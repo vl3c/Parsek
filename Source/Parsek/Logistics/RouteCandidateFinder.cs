@@ -168,7 +168,7 @@ namespace Parsek.Logistics
             Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
             DeriveCandidatesAndNearMisses(
-                RecordingStore.CommittedTrees, RouteStore.CommittedRoutes,
+                RecordingStore.CommittedTrees, RouteStore.CommittedAndDormantRoutes(),
                 RouteStore.DismissedCandidateTreeIds, out candidates, out nearMisses, trimOffer);
         }
 

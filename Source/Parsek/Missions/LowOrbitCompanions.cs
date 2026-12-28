@@ -48,6 +48,9 @@ namespace Parsek
 
         internal void AddComesDown(int index) => comeDown.Add(index);
 
+        /// <summary>True when any ship goes on alone.</summary>
+        internal bool AnyGoesOn => goOnMembers.Count > 0;
+
         internal bool GoesOn(int member, out Left left) => goOnMembers.TryGetValue(member, out left);
 
         internal bool GoesOn(string recordingId, out Left left)

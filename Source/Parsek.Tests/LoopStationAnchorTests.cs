@@ -221,6 +221,76 @@ namespace Parsek.Tests
             => LoopStationAnchor.MaxApproachSkewRate * (plan.MeetingUT - plan.RampStartUT)
                 / (LoopStationAnchor.SmoothstepPeakSlope + LoopStationAnchor.MaxApproachSkewRate);
 
+        // A path turned after a dock (todo ROUTE-DOCKED-TIME-IN-RUN): a station nudged since makes the ship late by more than its
+        // last stretch gives back.
+        private static LoopStationApproachPlan ShortApproachWithAStay()
+        {
+            LoopStationApproachPlan plan = LivePlan();
+            plan.HandOverEndUT = 1030.0;
+            plan.DockUT = 1040.0;
+            plan.DockedHoldEndUT = 2000.0;
+            return plan;
+        }
+
+        // catches: the late ship short of its port at the dock, where the stay then drew it on the port at once.
+        [Fact]
+        public void OnATurnedWay_ALateShip_MakesItsTimeUpBesideTheStation_AndLeavesItsOwnOrbitOnItsOwnTime()
+        {
+            LoopStationApproachPlan plan = ShortApproachWithAStay();
+            const double late = -15.0, dt = 0.05;
+            double beside = plan.MeetingUT, weight = 0.0;
+            for (double t = plan.MeetingUT - late; t < plan.DockUT; t += dt)
+            {
+                LoopStationApproachFrame f = LoopStationAnchor.ComputeFrame(plan, t, late, onTurnedWay: true);
+                Assert.InRange(f.BesideUT - beside, -1e-9, 2.5 * dt + 1e-9);
+                Assert.InRange(f.Weight, weight, 1.0);
+                if (f.Weight < 1.0)
+                {
+                    Assert.Equal(t + late, f.PositionUT, 9);
+                    Assert.Equal(late, f.SkewSeconds, 9);
+                }
+                beside = f.BesideUT;
+                weight = f.Weight;
+            }
+            LoopStationApproachFrame atDock = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, late, onTurnedWay: true);
+            Assert.Equal(plan.DockUT, atDock.BesideUT, 9);
+            Assert.Equal(1.0, atDock.Weight, 9);
+            // Another launch flies its last seconds into the stay, as it always did.
+            LoopStationApproachFrame other = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, late);
+            Assert.Equal(plan.DockUT + late, other.PositionUT, 9);
+            Assert.Equal(0.0, other.AheadBesideSeconds);
+        }
+
+        // catches: a ship too late to make its time up that is still partly on its own path at the dock, and jumps when the stay
+        // draws it beside the station alone.
+        [Fact]
+        public void OnATurnedWay_AShipTooLateToMakeItUp_IsBesideTheStationAloneAtTheDock()
+        {
+            LoopStationApproachPlan plan = ShortApproachWithAStay();
+            LoopStationApproachFrame atDock = LoopStationAnchor.ComputeFrame(plan, plan.DockUT, -30.0, onTurnedWay: true);
+            Assert.Equal(plan.DockUT - 30.0, atDock.PositionUT, 9);
+            Assert.Equal(0.0, atDock.AheadBesideSeconds);
+            Assert.Equal(1.0, atDock.Weight, 9);
+            Assert.InRange(LoopStationAnchor.ComputeFrame(plan, plan.DockUT, -30.0).Weight, 0.1, 0.5);
+        }
+
+        // catches: the whole way of a ship moved at once by a nudge of its station, and a lead too short for the leftover.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(20.0)]
+        [InlineData(-90.0)]
+        [InlineData(5000.0)]
+        public void OnATurnedWay_TheLeadBeginsNoSoonerThanTheLeftoverNeeds(double leftover)
+        {
+            LoopStationApproachPlan plan = LivePlan();
+            plan.RampStartUT = -20000.0;
+            double from = LoopStationAnchor.TurnedWayRampStartUT(plan, leftover), lead = plan.MeetingUT - from;
+            Assert.InRange(from, plan.RampStartUT, plan.MeetingUT - LoopStationAnchor.TurnedWayLeadSeconds);
+            LoopStationAnchor.ClampLeftoverToRate(leftover, lead, out bool clamped);
+            Assert.Equal(from == plan.RampStartUT, clamped);
+            Assert.Equal(0.0, LoopStationAnchor.ComputeFrame(plan, from - 1.0, leftover, onTurnedWay: true).SkewSeconds);
+        }
+
         // --- Lead stretch ---
 
         [Theory]

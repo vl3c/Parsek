@@ -402,12 +402,7 @@ namespace Parsek
                 return false;
             }
 
-            NoSaveSceneExit.Arm(destination);
-            if (destination != GameScenes.MAINMENU)
-            {
-                SaveFileLoadIntent.Arm(double.NaN, "FLIGHT (quit without saving)",
-                    SaveFileLoadIntentRealtime(), SaveFileLoadIntentFrame());
-            }
+            ArmFollowTheSave(destination, "quit without saving");
             var flight = ParsekFlight.Instance;
             bool liveTree = flight != null && flight.HasActiveTree;
             ParsekLog.Info("SceneExit",
@@ -415,6 +410,16 @@ namespace Parsek
                 $"flight since the last save is dropped with the world (liveTree={liveTree} " +
                 $"pendingTree={PendingTreeSlot.HasPendingTree}); no merge dialog, no commit, no persistent write");
             return true;
+        }
+
+        internal static void ArmFollowTheSave(GameScenes destination, string cause)
+        {
+            NoSaveSceneExit.Arm(destination);
+            if (destination != GameScenes.MAINMENU)
+            {
+                SaveFileLoadIntent.Arm(double.NaN, "FLIGHT (" + cause + ")",
+                    SaveFileLoadIntentRealtime(), SaveFileLoadIntentFrame());
+            }
         }
 
         /// <summary>Test seams for the clock the save-file load intent is armed with.</summary>

@@ -136,13 +136,16 @@ namespace Parsek
                         ? ReadCirclingBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
                             spanStartUT, spanEndUT, bodyInfo, out noCirclingBack, besideLater)
                         : null;
+                    string notTurned = null;
+                    TurnedAfterDock afterDock = waitsAfterDock
+                        ? ReadTurnedAfterDock(request, (fliesOn || returnStrict ? 1 : 0) + further.Legs.Count, out notTurned) : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             request.ReferenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, request.RotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
                             stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack,
-                            ladderFurther: further.Legs)
+                            ladderFurther: further.Legs, ladderAfterDock: afterDock)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -177,7 +180,8 @@ namespace Parsek
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
                                       $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]" +
                                       (mayCircle ? $" circlingBack=[{circlingBack?.ToString() ?? "none: " + noCirclingBack}]" : "")
-                                    : "") + furtherWords,
+                                    : "") + furtherWords +
+                                (waitsAfterDock ? $" afterDock=[{afterDock?.ToString() ?? "none: " + notTurned}]" : ""),
                                 60.0);
                         return null;
                     }

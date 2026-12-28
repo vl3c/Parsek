@@ -24,11 +24,17 @@ namespace Parsek
         /// <summary>The seconds flown since the clock stopped.</summary>
         internal readonly double LeadSeconds;
         internal readonly double LapSeconds;
+        /// <summary>The orbit whose place at <see cref="HoldUT"/> the ship is drawn at while the clock stands:
+        /// <see cref="Orbit"/>, or that of a way down which begins beside the recorded place
+        /// (<see cref="IAimedLaunch.OrbitLeftOn"/>). The carry starts there, so the ship is on
+        /// <see cref="Orbit"/> all through the wait.</summary>
+        internal readonly OrbitSegment DrawnFrom;
 
-        internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null)
+        internal LoopCircling(in LoopInsert insert, double leadSeconds, LaunchSideTurn inSpace = null, OrbitSegment? drawnFrom = null)
         {
             InSpace = inSpace != null;
             Orbit = InSpace ? inSpace.WholeOn(insert.Orbit.bodyName).Turn(insert.Orbit) : insert.Orbit;
+            DrawnFrom = drawnFrom ?? Orbit;
             HoldUT = insert.AtUT;
             LeadSeconds = leadSeconds;
             LapSeconds = insert.LapSeconds;

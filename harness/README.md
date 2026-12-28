@@ -1443,7 +1443,7 @@ authoring summary.
 
 `RouteCommand action=cargo route=<sel> item=<resource or part name> [stop=<n>] [deliver=true|false]
 [spaces=1..99]` (2026-12-27) presses a cargo row of the route's details; RVR-35 is its lane. A route
-stores each part type in one inventory space unless a lane raises it, so a spec whose later runs are to
+stores each part type in one inventory slot unless a lane raises it, so a spec whose later runs are to
 store the same part again sets `spaces=` first (RVR-2, RVR-16).
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
@@ -2485,7 +2485,9 @@ Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
 Missing scenario on both sides skips the facet; on one side it is a mismatch.
 A facet listed in `known` is reported and never gates (an entry with a
 `key = "<prefix>"` covers only the lines whose key starts with it, e.g. one
-milestone path, and the rest of that facet still gates); one that showed no
+milestone path, and the rest of that facet still gates; one with `added = <n>`
+covers only up to n items per pair that the candidate has and the reference
+lacks, e.g. a stand-in kerbal, whose name differs in every run); one that showed no
 mismatch on any pair is reported as `knownButClean` (the bug may be fixed).
 `minCompared` gates when a facet compared fewer items than declared on any
 pair (the comparer looked at nothing). A missing pair file or a parse error

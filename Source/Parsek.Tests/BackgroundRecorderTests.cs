@@ -2510,6 +2510,56 @@ namespace Parsek.Tests
             Assert.True(bgRecorder.GetOnRailsHasOpenSegment(100));
         }
 
+        // catches: UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT, a coasting background ship that a mod
+        // moves to another orbit; and a cut written for an orbit that only looks different.
+        [Fact]
+        public void OrbitWasMoved_AnotherPlaceOrSpeedOnly()
+        {
+            const double kerbinMu = 3.5316e12;
+            OrbitSegment recorded = OpenBgSegment(428.0);
+            Func<OrbitSegment, bool> moved = live =>
+                BackgroundRecorder.OrbitWasMoved(recorded, live, kerbinMu, 900.0, out double _);
+
+            Assert.False(moved(recorded));
+            OrbitSegment live2 = recorded;
+            live2.startUT = 900.0;
+            Assert.False(moved(live2));
+
+            // The probe of lane PRB-1, 20 km higher.
+            OrbitSegment higher = recorded;
+            higher.semiMajorAxis += 20000.0;
+            Assert.True(moved(higher));
+            // The same orbit, 7 km further along it.
+            OrbitSegment further = recorded;
+            further.meanAnomalyAtEpoch += 0.01;
+            Assert.True(moved(further));
+            // The same place at UT 900, another speed there: seen a quarter turn on.
+            OrbitSegment atPeriapsis = recorded, faster = recorded;
+            atPeriapsis.epoch = faster.epoch = 900.0;
+            atPeriapsis.meanAnomalyAtEpoch = faster.meanAnomalyAtEpoch = 0.0;
+            faster.eccentricity = 0.01;
+            faster.semiMajorAxis = recorded.semiMajorAxis * (1.0 - recorded.eccentricity) / (1.0 - 0.01);
+            Assert.True(BackgroundRecorder.OrbitWasMoved(atPeriapsis, faster, kerbinMu, 900.0, out double _));
+            OrbitSegment mun = recorded;
+            mun.bodyName = "Mun";
+            Assert.True(moved(mun));
+
+            // A little lower: below the tolerance until the steps have added up.
+            OrbitSegment decayed = recorded;
+            decayed.semiMajorAxis -= 10.0;
+            Assert.False(moved(decayed));
+            // The same circle told with its periapsis elsewhere.
+            recorded.eccentricity = 0.0;
+            OrbitSegment turned = recorded;
+            turned.argumentOfPeriapsis = 90.0;
+            turned.meanAnomalyAtEpoch = recorded.meanAnomalyAtEpoch - Math.PI / 2.0;
+            Assert.False(moved(turned));
+            // Elements nobody can propagate cut nothing.
+            OrbitSegment broken = recorded;
+            broken.semiMajorAxis = double.NaN;
+            Assert.False(moved(broken));
+        }
+
         [Fact]
         public void CheckpointAllVessels_EmptyBackgroundMap_LogsAllZeroSummary()
         {

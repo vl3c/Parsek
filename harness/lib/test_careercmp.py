@@ -500,6 +500,28 @@ class EvaluateTests(unittest.TestCase):
             {"facet": "milestones", "todo": "Z"}]))
         self.assertEqual([], ok)
 
+    def test_known_added_covers_new_items_only_and_only_so_many(self):
+        def kerbals(*names):
+            return _save(kerbals=[_kerbal(n) for n in names])
+        known = [{"facet": "kerbals", "todo": "X", "added": 1}]
+        one = self._eval(_block(known=known), kerbals("Val"), kerbals("Val", "Linsen"))
+        self.assertEqual(("PASS", []), (one.status, one.mismatches))
+        self.assertEqual(1, len(one.known_mismatches))
+        two = self._eval(_block(known=known), kerbals("Val"), kerbals("Val", "Linsen", "Jedzer"))
+        self.assertEqual(("FAIL", 1), (two.status, len(two.mismatches)))
+        lost = self._eval(_block(known=known), kerbals("Val", "Bob"), kerbals("Val", "Linsen"))
+        self.assertEqual(("FAIL", 1), (lost.status, len(lost.mismatches)))
+        self.assertIn("kerbals Bob: ref=present cand=missing", lost.mismatches[0])
+
+    def test_known_added_is_validated(self):
+        def errs(entry):
+            return careercmp.validate_career_compare_expectations(_block(known=[dict(
+                {"facet": "kerbals", "todo": "X"}, **entry)]))
+        self.assertEqual([], errs({"added": 1}))
+        self.assertTrue(errs({"added": 0}))
+        self.assertTrue(errs({"added": True}))
+        self.assertTrue(errs({"added": 1, "key": "Val"}))
+
     def test_min_compared_gates_a_comparer_that_looked_at_nothing(self):
         res = self._eval(_block(minCompared={"milestones": 1}),
                          _save(progress=""), _save(progress=""))

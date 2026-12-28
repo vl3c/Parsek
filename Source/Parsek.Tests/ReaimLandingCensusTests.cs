@@ -17,8 +17,7 @@ namespace Parsek.Tests
     /// (W1 landings PR E1: "-" for an orbit-turn unit, which the landing gate never reads, else
     /// ELIGIBLE or the first declining reason). Pinned so a change that moves any committed re-aim
     /// unit onto or off the trigger, or changes its hold, its cadence or its landing turn, is seen
-    /// here. No committed unit is landing-turn eligible: the one direct planet landing
-    /// (duna-one) passes Ike on the way in (moon-pass, today's look by owner ruling), duna-park
+    /// here. A landing that passes a moon on the way in turns too (duna-one, past Ike); duna-park
     /// departs from a solar parking orbit, the Duna-Ike, Eve-Gilly and Jool-moon lines end on a
     /// moon or in orbit and the interbody route ends docked (not-landing), and the stock Eve
     /// landing copy (eve3-landing-stock) drops two stages at Eve that this census load leaves
@@ -63,7 +62,7 @@ namespace Parsek.Tests
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
             "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
             "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
-            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
+            "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=ELIGIBLE",
             "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=19645699 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             // 1.6 turns round the Sun: the whole one is left out, the rest is aimed.
@@ -373,13 +372,16 @@ namespace Parsek.Tests
             // 153 units since the flown jool-fast-trip-recorded; without it the other 152 read 9887ae62b282699b unchanged.
             // 156 units since the derived fixture rover-relay-c-parts-only (a unit for each of its three trees);
             // without it the other 153 read 6b1c5eed9f3073e1 unchanged.
-            Assert.Equal("156 units digest=eaa366dd36ab13b4", Got(0));
+            // 155 units since a landing past a moon turns (duna-one-recorded has one); the other 155 read
+            // f95e04fbed4d1ea1 before it too.
+            Assert.Equal("155 units digest=f95e04fbed4d1ea1", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).
             Assert.Equal("3 units digest=d83a976238b8abeb", Got(1));
             Assert.Equal("1 units digest=82c3737b7bde8628", Got(2));
-            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded", "duna-station-landing-recorded" }, turned.Distinct());
+            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded",
+                "duna-one-recorded", "duna-station-landing-recorded" }, turned.Distinct());
         }
     }
 }

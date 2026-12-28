@@ -19,6 +19,17 @@ namespace Parsek.Tests
         private static string Val(List<KeyValuePair<string, string>> p, string key)
             => p.First(kv => kv.Key == key).Value;
 
+        [Theory]
+        [InlineData(null, true, false)]
+        [InlineData("ship-missing", true, true)]
+        [InlineData("Ship-Missing", false, false)]
+        [InlineData("", false, false)]
+        public void Fault_AcceptsOneValueOnly(string raw, bool accepted, bool shipMissing)
+        {
+            Assert.Equal(accepted, TestCommandInvokeRewind.TryParseFault(raw, out bool parsed));
+            Assert.Equal(shipMissing, parsed);
+        }
+
         [Fact]
         public void ContextPending_WithinBudget_NoMarker_StillWaiting()
         {

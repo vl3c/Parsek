@@ -171,10 +171,10 @@ namespace Parsek
         // One the player moved or lost keeps these changes: no launch may change by such a move, and the station after it
         // is met with them counted. The ground turns on under a ship that leaves seconds later: with a descent after it,
         // the stay is as recorded.
-        private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request)
+        private static List<StationUndock> ReadUndocks(in LaunchPlanRequest request, bool ofRoutesToo = false)
         {
             var undocks = new List<StationUndock>();
-            if (!request.Settings.CountsFromItsAnchor || request.Settings.FollowsEarlierRules || request.Trip == null)
+            if (!(request.Settings.CountsFromItsAnchor || ofRoutesToo) || request.Settings.FollowsEarlierRules || request.Trip == null)
                 return undocks;
             double flownAloftUT = LastNearTheGroundUT(request);
             foreach (MissionTripStop stop in request.Trip.Stops)

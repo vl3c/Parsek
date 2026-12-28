@@ -69,8 +69,9 @@ namespace Parsek.Reaim
     // goes from its last sample over to its predicted fall, joins up.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
-        private readonly IPlaybackTrajectory inner;
-        private readonly List<OrbitSegment> segments;
+        // Written once more by WithLeave alone, on a copy nobody has seen yet.
+        private IPlaybackTrajectory inner;
+        private List<OrbitSegment> segments;
         private readonly List<PartEvent> partEventsOverride; // re-timed in-capture events (FIX #2), or null => delegate
         private readonly double arrivalTurnDeg;         // orbit-arrival turn (0 => terminal LAN delegated)
         private readonly TurnedBodies arrivalTurnBodies;
@@ -89,9 +90,9 @@ namespace Parsek.Reaim
         private readonly double launchSideEndUT = double.NaN;
         private readonly bool launchSideTurned;
         private readonly double departureTurnDeg;
-        // The end of the burn a kept first leg is aimed from (NaN: none) and KeptFirstLeg.ThrustTurn there.
-        private readonly double aimedBurnUT;
-        private readonly Quaternion aimedBurnTurn;
+        // The ends of the burns the window is aimed from, a kept first leg's or a tour's (TourKeptBurn), null for none, and
+        // KeptFirstLeg.ThrustTurn there.
+        private readonly KeyValuePair<double, Quaternion>[] aimedBurns;
         private readonly LaunchCutClock tour; // the turns of a tour's launch, null on every other window
         private readonly ReaimedTrajectory asFlown; // a tour's: this launch with the recording's samples in it
         private readonly bool hasSamples;           // true on that one alone
@@ -148,7 +149,7 @@ namespace Parsek.Reaim
         /// (<see cref="TryFindLandingTurnSection"/>). <paramref name="recordedSoiExitUT"/> is where
         /// the launch side ends (<see cref="DrawnSourceAt"/>; NaN: the window borrows no launch) and
         /// <paramref name="departureTurnDeg"/> the turn its launch-side conics carry.
-        /// <paramref name="aimedBurnUT"/> and <paramref name="aimedBurnTurn"/>: <see cref="TryGetAimedBurn"/>.
+        /// <paramref name="aimedBurnUT"/> and <paramref name="aimedBurnTurn"/>: <see cref="TryGetAimedBurn(double, double, out Quaternion)"/>.
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
@@ -158,8 +159,8 @@ namespace Parsek.Reaim
             double aimedBurnUT = double.NaN, Quaternion aimedBurnTurn = default(Quaternion))
         {
             this.departureTurnDeg = departureTurnDeg;
-            this.aimedBurnUT = aimedBurnUT;
-            this.aimedBurnTurn = aimedBurnTurn;
+            if (!double.IsNaN(aimedBurnUT))
+                aimedBurns = new[] { new KeyValuePair<double, Quaternion>(aimedBurnUT, aimedBurnTurn) };
             LandingTurnBodies = landingTurnBodies;
             this.landingTurnArrivalUT = recordedArrivalUT;
             this.arrivalTurnDeg = arrivalTurnDeg;
@@ -201,17 +202,17 @@ namespace Parsek.Reaim
         /// samples are drawn, <paramref name="segments"/> are its orbits near the planets, turned, and the aimed arcs.
         /// </summary>
         internal ReaimedTrajectory(IPlaybackTrajectory inner, LaunchCutClock turns, List<OrbitSegment> segments,
-            List<PartEvent> events, double startUT, double endUT, bool withSamples = false)
+            List<PartEvent> events, double startUT, double endUT, KeyValuePair<double, Quaternion>[] burns = null, bool withSamples = false)
         {
             this.inner = inner;
             hasSamples = withSamples;
-            asFlown = withSamples ? null : new ReaimedTrajectory(inner, turns, segments, events, startUT, endUT, true);
+            asFlown = withSamples ? null : new ReaimedTrajectory(inner, turns, segments, events, startUT, endUT, burns, true);
             this.segments = segments;
             partEventsOverride = events;
             tour = turns;
             spanStartUT = startUT;
             spanEndUT = endUT;
-            aimedBurnUT = double.NaN;
+            aimedBurns = burns;
             landingTurnArrivalUT = double.NaN;
             LaunchSideTurn atEnd = turns.TurnAt(endUT);
             if (atEnd != null && !string.IsNullOrEmpty(inner.TerminalOrbitBody))
@@ -221,6 +222,21 @@ namespace Parsek.Reaim
                 terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
                 atEnd.WholeOn(inner.TerminalOrbitBody).TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
             }
+        }
+
+        /// <summary>The same window without the coast from a real station (<see cref="StationLeaveCoast"/>); null when it
+        /// has none.</summary>
+        internal ReaimedTrajectory WithoutLeave { get; private set; }
+
+        /// <summary>This window with the first coast after an undock aimed anew: <paramref name="leaving"/> in place of
+        /// <see cref="Inner"/> and <paramref name="orbits"/> of its own.</summary>
+        internal ReaimedTrajectory WithLeave(IPlaybackTrajectory leaving, List<OrbitSegment> orbits)
+        {
+            var window = (ReaimedTrajectory)MemberwiseClone();
+            window.inner = leaving;
+            window.segments = orbits;
+            window.WithoutLeave = this;
+            return window;
         }
 
         /// <summary>The recorded trajectory this window wraps (a Recording, or another window).</summary>
@@ -344,13 +360,29 @@ namespace Parsek.Reaim
         internal bool PlacesOnSamplesOf(TrackSection section)
             => IsOnBorrowedStretch(section.startUT) || IsLandingTurnSection(section, LandingTurnBodies, landingTurnArrivalUT);
 
-        /// <summary>The burn the window was aimed from: its recorded end and the turn of its push in the
-        /// ship's orbital frame (<see cref="KeptFirstLeg.ThrustTurn"/>). False on every other window. Pure.</summary>
+        /// <summary>The burn the window was aimed from that ended after <paramref name="fromUT"/> and by
+        /// <paramref name="untilUT"/> as recorded: the turn of its push in the ship's orbital frame
+        /// (<see cref="KeptFirstLeg.ThrustTurn"/>). False where there is none. Pure.</summary>
+        internal bool TryGetAimedBurn(double fromUT, double untilUT, out Quaternion turn)
+        {
+            turn = default(Quaternion);
+            for (int i = 0; aimedBurns != null && i < aimedBurns.Length; i++)
+                if (aimedBurns[i].Key > fromUT && aimedBurns[i].Key <= untilUT)
+                {
+                    turn = aimedBurns[i].Value;
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>The first of them; false on a window aimed from none. Pure.</summary>
         internal bool TryGetAimedBurn(out double burnUT, out Quaternion turn)
         {
-            burnUT = aimedBurnUT;
-            turn = aimedBurnTurn;
-            return !double.IsNaN(aimedBurnUT);
+            KeyValuePair<double, Quaternion> burn = aimedBurns != null && aimedBurns.Length > 0
+                ? aimedBurns[0] : new KeyValuePair<double, Quaternion>(double.NaN, default(Quaternion));
+            burnUT = burn.Key;
+            turn = burn.Value;
+            return !double.IsNaN(burnUT);
         }
 
         // The launch side, or, on a tour, near any of its planets, and on the ground of one.

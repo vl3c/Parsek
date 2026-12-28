@@ -84,8 +84,7 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(audit.Table());
             Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && audit.Worst(LoopEventKind.Landing) < 5.0, audit.Table());
             Assert.True(audit.WorstEdgeFraction < 1e-3, audit.Table());
-            // The wait for Minmus' ground ends up to 2% of the way to its middle off (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
-            Assert.True(audit.WorstJump < 0.02 * 110e3, audit.Table());
+            Assert.True(audit.WorstJump < 5.0, audit.Table());
         }
 
         // Every ship of launch `cycle` that is drawn at that moment, by its row.

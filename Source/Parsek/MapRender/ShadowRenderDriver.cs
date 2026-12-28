@@ -786,7 +786,7 @@ namespace Parsek.MapRender
                 CoastBridgePlayback.NoteMapUse(traj.RecordingId, CoastBridgePlayback.SiteDirector);
 
             ulong windowDigest = GhostMapPresence.ResolveReaimWindowDigest(
-                idx, traj.RecordingId, recorded, units, windowIndex);
+                idx, traj.RecordingId, recorded, units, windowIndex, currentUT, copyCycle);
             // Another list without a window is a circling ship's, which no recorded count tells.
             if (chainHasReaimedSegments && windowIndex < 0)
                 windowDigest = GhostMapPresence.CirclingDigest(effective);

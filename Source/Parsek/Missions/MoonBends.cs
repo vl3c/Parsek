@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -11,7 +12,7 @@ namespace Parsek
     /// where it costs least over one lap of the moon. On the way from one moon to another both ends may be
     /// aimed, with the recorded path between the two burns. Pure.
     /// </summary>
-    internal sealed class MoonBends
+    internal sealed partial class MoonBends
     {
         /// <summary>What a burn on the way may cost: the change of plane at its worst, one and a half times
         /// the sideways speed of the moon's own tilt (owner ruling 2026-12-23: 41 m/s for Minmus, 130 Pol,
@@ -65,6 +66,11 @@ namespace Parsek
             /// <summary>A big burn soon after the moon's edge stays, and the coast after it is aimed
             /// (<see cref="MoonBend.Burn"/>).</summary>
             public bool KeepsEarlyBurn;
+            /// <summary>A ship that is let go on a coast that is aimed goes along on it (<see cref="Rider"/>), instead of holding
+            /// the other one to its recorded path until they part.</summary>
+            public bool TakesRiders;
+            /// <summary>The planet, whose turn says where the samples of such a ship are; set with <see cref="TakesRiders"/>.</summary>
+            public TrajectoryMath.BoundaryFrame.BodyRotation Planet;
             /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
             public double? GroundRadius;
         }
@@ -120,6 +126,8 @@ namespace Parsek
             public double StartUT;
             public double EndUT;
             public List<OrbitSegment> Bridges;
+            /// <summary>Set for a ship let go on another one's coast that is aimed again.</summary>
+            public Rider Rider;
         }
 
         internal bool TryGetBendsOf(string recordingId, out Drawn drawn) => drawnBy.TryGetValue(recordingId, out drawn);
@@ -190,7 +198,13 @@ namespace Parsek
                     ? a.Segment.startUT.CompareTo(b.Segment.startUT) : a.Segment.endUT.CompareTo(b.Segment.endUT));
 
             var result = new MoonBends { Limit = targets[0].Limit };
-            foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)
+            Dictionary<uint, Rider> letGo = ways.TakesRiders ? FindRiders(trip, pieces, orbits, flown, ways.Planet) : null;
+            // One that is let go is aimed after the ship it begins on.
+            var crossings = new List<MoonTrip.Crossing>(trip.ShipCrossings);
+            if (letGo != null)
+                crossings = crossings.FindAll(c => !letGo.ContainsKey(c.Ship)).Concat(crossings.FindAll(c => letGo.ContainsKey(c.Ship)))
+                    .ToList();
+            foreach (MoonTrip.Crossing crossing in crossings)
             {
                 if (!TryFindTarget(targets, crossing.MoonOf(trip.PlanetName) ?? trip.MoonName, out Target moon)
                     || moon.OnPath
@@ -203,9 +217,11 @@ namespace Parsek
                     reason = "a ship passes the moon's edge without a recorded orbit";
                 else if (atMoon < 0 && BurnsBetween(pieces, crossing.Ship, crossing.UT, ship[atPlanet].Segment))
                     reason = "a ship burns on its way through the moon's edge";
+                else if (RidesTo(letGo, crossing, result.bends, out Rider rider))
+                    bend = ToTheEdgeWith(rider, crossing, moon, ship, atPlanet, atMoon, planetGravParameter, out reason);
                 else
-                    bend = Aimed(crossing, HalfWay(trip, crossing, targets), moon, ship, atPlanet, atMoon, pieces, orbits, flown, beside,
-                        result.bends, planetGravParameter, clearRadius, double.NaN, ways, out reason);
+                    bend = Aimed(crossing, HalfWay(trip, crossing, targets), moon, ship, atPlanet, atMoon, pieces, orbits,
+                        WithoutRiders(flown, letGo, crossing.Ship), beside, result.bends, planetGravParameter, clearRadius, double.NaN, ways, out reason);
                 if (bend == null)
                     return null;
                 result.bends.Add(bend);
@@ -246,6 +262,8 @@ namespace Parsek
                 reason = "a ship is on no recorded orbit on its way between the planet and the moon";
                 return null;
             }
+            if (letGo != null && !result.TryAddRiders(letGo, orbits, flown, beside, planetGravParameter, ways.GroundRadius, out reason))
+                return null;
             for (int i = 0; i < pieces.Count; i++)
                 if (!result.TryAddDrawn(pieces[i]))
                 {
@@ -361,7 +379,8 @@ namespace Parsek
                         && rec.TrackSections[i].endUT > bends[b].StartUT + SameInstantSeconds)
                         return false;
             }
-            if (drawn.Bends.Count > 0)
+            drawn.Rider = riders.Find(r => r.Ship == rec.VesselPersistentId && r.PartsUT < drawn.EndUT && r.FromUT > drawn.StartUT);
+            if (drawn.Bends.Count > 0 || drawn.Rider != null)
                 drawnBy[rec.RecordingId] = drawn;
             return true;
         }

@@ -73,6 +73,9 @@ namespace Parsek
             return double.NaN;
         }
 
+        // The loop kept on the clock it had before the hand-over.
+        private delegate bool EarlierBuild(out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray);
+
         /// <summary>
         /// The hand-over of a loop whose flight lasts longer than the time between two launches, so that several of its ships
         /// are under way at <paramref name="fromUT"/> and at every time after it: each of them flies on, and none launches on
@@ -88,7 +91,7 @@ namespace Parsek
         /// ship is never dropped.</para>
         /// </summary>
         private static bool TryFinishSeveralRuns(
-            Mission mission, UnitBuild Build, in UnitTiming before, in GhostPlaybackLogic.LoopUnit earlier, double fromUT,
+            Mission mission, UnitBuild Build, EarlierBuild TryKeepEarlier, in GhostPlaybackLogic.LoopUnit earlier, double fromUT,
             ref GhostPlaybackLogic.LoopUnit unit, ref int[] memberArray)
         {
             double step = earlier.OverlapCadenceSeconds, laps = unit.LapsLeftOutSeconds;
@@ -118,7 +121,7 @@ namespace Parsek
                     $"laps={laps.ToString("F1", ic)}s earlierStep={step.ToString("F1", ic)}s " +
                     $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)}");
             }
-            return fits || Build(before, out unit, out memberArray);
+            return fits || TryKeepEarlier(out unit, out memberArray);
         }
 
         // Until when the ship only coasts on the orbit of its laps, which are recorded from lapsStartUT until lapsEndUT. Low

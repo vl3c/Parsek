@@ -44,7 +44,7 @@ tier = "nightly"
 #   * inventory as committed: one evaChute, one DeployedCentralStation and a stack of two
 #     evaScienceKits (it holds four). At the default of one space per part type (owner ruling
 #     2026-12-27) runs 0 and 1 each put one kit on the stack, run 1 on the unloaded rover, and
-#     hold the other two parts back; run 2 stores nothing. RE-PINNED 2026-12-27, NOT FLOWN SINCE
+#     hold the other two parts back; run 2 stores nothing. RE-PINNED 2026-12-27, FLOWN GREEN `2026-12-27_2241`
 #     (the containers used to be cleared, and with the stack rule that would let four runs land).
 # The third run (cycle-2) is the partial one; from cycle-3 on nothing fits, and the hold
 # names the fuel (resources before stored parts).

@@ -23,6 +23,8 @@ namespace Parsek
             public Parsek.Reaim.TourLaunches Tour; // the launches of all ships of a tour; null on every other flight
             public List<int> Rows;    // the committed rows every further ship gets
             public List<RecordingTree> Trees;
+            public bool IsOf106;      // the ships as 1.0.6 sent them, read for the runs they have under way
+            public double LeaveFromUT = double.NaN; // from when the ships leave after the rules of 1.0.7 began
         }
 
         /// <summary>
@@ -169,6 +171,8 @@ namespace Parsek
             foreach (ShipPlan plan in plans)
             {
                 var units = new List<GhostPlaybackLogic.LoopUnit> { plan.Recorded };
+                GhostPlaybackLogic.EarlierLoopRun[] runs = RunsOf106(
+                    plan, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful, supersedes);
                 var firstLaunch = new List<long> { 0 };
                 string refused = null;
                 for (int ship = 1; ship < plan.Ships && refused == null; ship++)
@@ -178,7 +182,7 @@ namespace Parsek
                     try
                     {
                         refused = TryBuildShip(
-                            plan, ship, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                            plan, ship, ship, runs?[ship], trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
                             forceFaithful, supersedes, out unit, out first);
                     }
                     catch (Exception ex)
@@ -248,9 +252,58 @@ namespace Parsek
             }
         }
 
-        // One further ship; the reason it cannot fly, null when it can.
+        /// <summary>
+        /// The runs the further ships of a loop had under way when the rules of 1.0.7 began, each to be finished first by the
+        /// ship it stands at in the array; null for a flight that finishes no run of 1.0.6. Also says from when the ships
+        /// leave after that (<see cref="ShipPlan.LeaveFromUT"/>): a window that one of them has flown is not flown again.
+        /// The loop as 1.0.6 had it is worked out from saved data alone, so every load finds the same runs.
+        /// </summary>
+        private static GhostPlaybackLogic.EarlierLoopRun[] RunsOf106(
+            ShipPlan plan, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows, Dictionary<string, int> indexById,
+            double autoLoopIntervalSeconds, IBodyInfo bodyInfo, TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            GhostPlaybackLogic.LoopUnit? loop = plan.Clock.EarlierRun?.LoopOf106;
+            if (plan.Tour != null || loop == null)
+                return null;
+            var before = new ShipPlan
+            {
+                Mission = plan.Mission, Recorded = loop.Value, Clock = loop.Value, Rows = plan.Rows, Trees = plan.Trees, IsOf106 = true,
+            };
+            before.Ships = PlannedShips(loop.Value, out before.Windows, out before.Stride);
+            double fromUT = plan.Mission.LoopRules107FromUT;
+            double lastUT = LastLaunchOfTheRecordedFlight(plan.Clock.EarlierRun, fromUT);
+            var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
+            int next = 1, dropped = 0;
+            for (int ship = 1; ship < before.Ships; ship++)
+            {
+                // Where all of today's ships have a run already it is worked out on the last one's rows, to be counted.
+                int row = Math.Min(next, plan.Ships - 1);
+                if (TryBuildShip(before, ship, row, null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
+                        transitedBodyRotationMode, forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit flying, out _) != null)
+                    continue;
+                bool underWay = TryGetRunUnderWay(flying, fromUT, out double launchUT, out double untilUT);
+                if (launchUT <= fromUT)
+                    lastUT = double.IsNaN(lastUT) ? launchUT : Math.Max(lastUT, launchUT);
+                if (!underWay)
+                    continue;
+                if (next < plan.Ships)
+                    runs[next++] = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, untilUT);
+                else
+                    dropped++;
+            }
+            plan.LeaveFromUT = LaunchesFrom(fromUT, lastUT, 0.5 * plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds);
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "ships-of-106|" + plan.Mission.Id + "|" + next + "|" + dropped,
+                    $"MissionLoopUnit: mission='{plan.Mission.Name}' further ships finish their runs: shipsBefore={before.Ships} " +
+                    $"finishing={next - 1} withoutAShip={dropped} from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"newLaunchesFrom={plan.LeaveFromUT.ToString("F1", CultureInfo.InvariantCulture)}", 60.0);
+            return runs;
+        }
+
+        // One further ship, on the rows of ship `row`, after the run it finishes first; the reason it cannot fly, null when it can.
         private static string TryBuildShip(
-            ShipPlan plan, int ship, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
+            ShipPlan plan, int ship, int row, GhostPlaybackLogic.EarlierLoopRun finishes, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
             Dictionary<string, int> indexById, double autoLoopIntervalSeconds, IBodyInfo bodyInfo,
             TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
@@ -271,7 +324,9 @@ namespace Parsek
             // Windows from the recorded flight's own first one, always the ship's own place between its launches.
             // While that flight still finishes a run on an earlier clock the ship may leave before it.
             long first = (long)ship * plan.Stride;
-            double leaveFromUT = ShipsLeaveFrom(plan.Mission, recorded, window);
+            double leaveFromUT = double.IsNaN(plan.LeaveFromUT) ? ShipsLeaveFrom(plan.Mission, recorded, window) : plan.LeaveFromUT;
+            if (finishes != null)
+                leaveFromUT = Math.Max(leaveFromUT, finishes.UntilUT);
             double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
@@ -281,9 +336,9 @@ namespace Parsek
             first += turns * plan.Windows;
             firstLaunch = ship + (turns - gone) * plan.Ships;
 
-            Mission mission = plan.Mission.ForShip(ship);
-            List<RecordingTree> shipTrees = TreesOfShip(plan, ship, trees, rows, indexById);
-            IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = SupersedesOfShip(supersedes, ship);
+            Mission mission = plan.Mission.ForShip(row);
+            List<RecordingTree> shipTrees = TreesOfShip(plan, row, trees, rows, indexById);
+            IReadOnlyList<RecordingSupersedeRelation> shipSupersedes = SupersedesOfShip(supersedes, row);
             Dictionary<string, int> counting = CountingRows(indexById, rows, shipSupersedes);
 
             // Half a window before the one wanted, then once more by as many windows as it came out off:
@@ -293,6 +348,11 @@ namespace Parsek
                 ref long firstWindow, ref long number, out GhostPlaybackLogic.LoopUnit built)
             {
                 built = default;
+                UnitTiming From(double ut)
+                {
+                    UnitTiming timing = UnitTiming.From(ut, finishing).AsTrial();
+                    return plan.IsOf106 ? timing.AsOf106() : timing;
+                }
                 for (int attempt = 0; attempt < 4; attempt++)
                 {
                     bool ok;
@@ -300,7 +360,7 @@ namespace Parsek
                     using (ParsekLog.SuppressScope())
                         ok = TryBuildMissionUnit(
                             mission, shipTrees, rows, counting, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
-                            forceFaithful, null, null, shipSupersedes, UnitTiming.From(notBeforeUT, finishing).AsTrial(),
+                            forceFaithful, null, null, shipSupersedes, From(notBeforeUT),
                             out built, out members);
                     if (!ok)
                         return "no unit";
@@ -326,8 +386,8 @@ namespace Parsek
             }
 
             string refused = TryBuildFrom(
-                recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, null, ref first, ref firstLaunch, out unit);
-            if (TripTiming.KnowsItsStations(plan.Mission))
+                recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, finishes, ref first, ref firstLaunch, out unit);
+            if (plan.IsOf106 || TripTiming.KnowsItsStations(plan.Mission))
                 return refused;
             if (refused != null)
             {
@@ -402,10 +462,16 @@ namespace Parsek
             GhostPlaybackLogic.EarlierLoopRun earlier = recorded.EarlierRun;
             if (earlier == null)
                 return fromUT;
+            return LaunchesFrom(fromUT, LastLaunchOfTheRecordedFlight(earlier, fromUT), 0.5 * window);
+        }
+
+        // The last launch the recorded flight makes on its earlier clock: one announced at fromUT that is flown still, or the one before.
+        private static double LastLaunchOfTheRecordedFlight(GhostPlaybackLogic.EarlierLoopRun earlier, double fromUT)
+        {
             double lastUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier.Unit, fromUT);
             if (!(lastUT < earlier.UntilUT))
                 TryGetRunUnderWay(earlier.Unit, fromUT, out lastUT, out _);
-            return LaunchesFrom(fromUT, lastUT, 0.5 * window);
+            return lastUT;
         }
 
         private static List<RecordingTree> TreesOfShip(

@@ -92,9 +92,11 @@ namespace Parsek.Tests
                 r.Points.Add(Pt("Duna", 2010.0, 0.0));
                 r.TerminalStateValue = TerminalState.Landed;
             }, (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.LoiterCutEndUTs = new[] { 1700.0 }));
-            // A pass of Ike keeps today's look (owner ruling), as does a clock without the rotation hold.
-            Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, DecideAir(AirCapture(cut),
-                r => r.OrbitSegments.Insert(r.OrbitSegments.Count - 1, Seg("Ike", 1700.0, 1800.0))));
+            // A pass of Ike turns, but in a run on the timing of 1.0.6; a clock without the rotation hold never does.
+            foreach (bool turns in new[] { false, true })
+                Assert.Equal(turns ? null : OrbitArrivalTurn.ReasonMoonPass, DecideAir(AirCapture(cut),
+                    r => r.OrbitSegments.Insert(r.OrbitSegments.Count - 1, Seg("Ike", 1700.0, 1800.0)),
+                    (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.TurnsPastMoons = turns));
             Assert.Equal(OrbitArrivalTurn.ReasonNoRotationHold, DecideAir(AirCapture(cut),
                 also: (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.HoldApplied = false));
         }

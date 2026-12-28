@@ -163,6 +163,13 @@ namespace Parsek.Tests
                 Assert.Empty(outcome.TurnedRiderIds);
             }
 
+            // A stage that went to Ike too turns like another ship, now that a landing past Ike turns.
+            Recording atIke = OrbitStage("ike");
+            atIke.OrbitSegments.Add(Seg("Ike", 1900.0, 2500.0));
+            OrbitArrivalTurn.LandingEligibilityInputs pastIke = RiderInputs(atIke);
+            pastIke.TurnsPastMoons = pastIke.TurnsCompanions = true;
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(pastIke, new OrbitArrivalTurn.LandingRiderOutcome()));
+
             // A loiter cut that ends after the arrival and after the release (a destination parking
             // stretch the clock excises, the P4 re-timer's shape): before its end the planet stands
             // short of psi by the cut's rotation, so the stage would miss the ship. Checked after
