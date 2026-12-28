@@ -81,7 +81,7 @@ On replays, Bluedog's Mariner scan platforms stand still, HabTech2's roll-out so
 
 Built in but not tested in a flight yet: [StageRecovery](https://github.com/linuxgurugamer/StageRecovery) (a stage it recovers ends recovered, and is paid once) and the original TweakScale.
 
-Not supported: [KIS](https://github.com/ihsoft/KIS) (use KSP's own inventories and EVA construction) and [VesselMover](https://github.com/jrodrigv/VesselMover) (moving a ship by hand breaks the timeline).
+Not supported: [KIS](https://github.com/ihsoft/KIS) (use KSP's own inventories and EVA construction), [VesselMover](https://github.com/jrodrigv/VesselMover) (moving a ship by hand breaks the timeline), [Kerbal Powers Armory](https://github.com/KerbalPowers/KP-Armory) (weapons) and, for now, [Kerbal Powers Interstellar](https://github.com/KerbalPowers/KP-Dynamics).
 
 ## Installation
 

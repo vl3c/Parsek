@@ -142,6 +142,9 @@ not downloaded, tested or supported. The rule and what was checked are in sectio
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
+**Kerbal Powers Armory: not supported** (owner, 2026-12-28; weapons, needs BDArmory), and **Kerbal Powers
+Interstellar** not for now. Kerbal Powers Naval is open: section 5 of the plan above.
+
 **Left out** (owner, 2026-12-16; not tested, nothing built): Kerbalism, Realism Overhaul / RP-1, KSP
 Interstellar Extended and BDArmory. **Life support mods** (TAC LS, USI-LS, Snacks) are only noted:
 nothing is built for them, and their supply timers live in the mod's own save data, so a rewind puts

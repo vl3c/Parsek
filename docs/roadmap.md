@@ -786,7 +786,7 @@ Textures Unlimited, interstellar engines.
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars (unless
-players ask).
+players ask), Kerbal Powers Armory (weapons) and, for now, Kerbal Powers Interstellar (owner, 2026-12-28).
 
 Left out, nothing built and not tested (owner, 2026-12-16): Kerbalism, Realism Overhaul with RP-1 and
 Real Fuels, KSP Interstellar Extended, BDArmory. Principia is recommended as unsupported. Life support
