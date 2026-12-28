@@ -1810,20 +1810,25 @@ namespace Parsek
         /// whoever keeps something made from the samples can tell two views apart.</summary>
         [NonSerialized] internal long ViewPathKey;
 
+        /// <summary>On such a view of a launch whose ways down begin beside their recorded places, the orbits they begin on
+        /// (<see cref="OrbitAcrossShortHole.LeftOnOf"/>).</summary>
+        [NonSerialized] internal List<OrbitSegment> ViewLeftOn;
+
         /// <summary>
         /// <see cref="CreateReadViewWithTrackSections"/> with the samples and orbits of another path as well: what a
         /// launch flies that is aimed again (<see cref="IAimedLaunch"/>). <paramref name="bridges"/> is kept
-        /// by the owner of the path, which outlives the view.
+        /// by the owner of the path, which outlives the view; <paramref name="leftOn"/> is <see cref="ViewLeftOn"/>.
         /// </summary>
         internal Recording CreateReadViewWithPath(
             List<TrajectoryPoint> points, List<OrbitSegment> segments, List<TrackSection> trackSections,
-            UnrecordedCoastBridgeCache bridges, long pathKey)
+            UnrecordedCoastBridgeCache bridges, long pathKey, List<OrbitSegment> leftOn = null)
         {
             Recording view = CreateReadViewWithTrackSections(trackSections);
             view.Points = points;
             view.OrbitSegments = segments;
             view.CoastBridgeCache = bridges;
             view.ViewPathKey = pathKey;
+            view.ViewLeftOn = leftOn;
             return view;
         }
 

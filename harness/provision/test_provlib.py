@@ -575,6 +575,44 @@ class ModdedSitesProfileTests(unittest.TestCase):
         self.assertEqual("pinned", d({"name": "A", "pin": "a", "repoFolder": "gamedata/A"}, True))
 
 
+class ModdedTerrainProfileTests(unittest.TestCase):
+    """modded-terrain (todo BURSTPQS-SUPPORT, lanes BPQ-1 and BPQ-2) is stock-minimal plus EXACTLY
+    BurstPQS and what it needs: four pinned mods and the dev install's ModularFlightIntegrator."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_burstpqs_and_its_dependencies_to_stock_minimal(self):
+        sm, mt = self._load("stock-minimal.toml"), self._load("modded-terrain.toml")
+        self.assertEqual(["burstpqs", "kspburst", "kspburstcompiler", "kopernicus",
+                          "ksptextureloader"], [o.get("pin") for o in mt["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mt["optionalMods"]))
+        self.assertEqual(sm["devSourcedMods"] + ["ModularFlightIntegrator"], mt["devSourcedMods"])
+        self.assertEqual("modded-terrain", mt["name"])
+        self.assertEqual("automation/modded-terrain", mt["instanceDir"])
+        for key in set(sm) | set(mt):
+            if key not in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
+                self.assertEqual(sm.get(key), mt.get(key), key)
+
+    def test_the_two_zips_that_share_the_kspburst_folder_have_no_common_entry(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        mt = self._load("modded-terrain.toml")
+        self.assertEqual([], provlib.pinned_mod_conflicts(pins, mt))
+        plugins, compiler = (pins[k]["gamedataFolders"] for k in ("kspburst", "kspburstcompiler"))
+        names = ["GameData/000_KSPBurst/Plugins/KSPBurst.dll", "GameData/000_KSPBurst/KSPBurst.cfg",
+                 "GameData/000_KSPBurst/DependencyCompat.cfg", "GameData/000_KSPBurst/KSPBurst.version",
+                 "GameData/000_KSPBurst/ReadMe.md", "GameData/000_KSPBurst/com.unity.burst@1.7.4.zip"]
+        got = [e for e, _ in provlib.plan_pinned_mod_install(names, plugins)]
+        self.assertEqual(names[:4], got)
+        self.assertEqual([(names[5], names[5])], provlib.plan_pinned_mod_install(names, compiler))
+        self.assertEqual([], provlib.pinned_mod_missing_entries(
+            provlib.plan_pinned_mod_install(names, plugins), plugins))
+        self.assertEqual(["000_KSPBurst/com.unity.burst@1.7.4.zip"], provlib.pinned_mod_missing_entries(
+            provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
+
+
 class ModdedDiscoveryProfileTests(unittest.TestCase):
     """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
     ResearchBodies, the Contract Configurator it needs and the test contracts of lane CCR-1."""
@@ -595,6 +633,27 @@ class ModdedDiscoveryProfileTests(unittest.TestCase):
         for key in set(sm) | set(md):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), md.get(key), key)
+
+
+class ModdedStrategiaProfileTests(unittest.TestCase):
+    """modded-strategia (todo STRATEGIA-SUPPORT) is stock-minimal plus EXACTLY ReStrategia and the
+    two mods it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-strategia.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ms = loaded
+        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
+                          ("CustomBarnKit", "custombarnkit"), ("ReStrategia", "restrategia")],
+                         [(o["name"], o.get("pin")) for o in ms["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ms["optionalMods"]))
+        self.assertEqual("modded-strategia", ms["name"])
+        self.assertEqual("automation/modded-strategia", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

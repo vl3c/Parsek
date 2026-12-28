@@ -62,6 +62,9 @@ namespace Parsek
             }
 
             if (!foundSegment)
+                foundSegment = GhostPlaybackEngine.TryFindOrbitAcrossShortHole(traj, ut, out seg, out segmentIndex);
+
+            if (!foundSegment)
             {
                 // No segment covers the UT. A re-aim window flies its recorded launch there, and a
                 // arrival-turned one names the member's own recorded sections; anything else leaves
