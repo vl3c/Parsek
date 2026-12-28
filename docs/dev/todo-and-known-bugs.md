@@ -189,11 +189,11 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
-## ~~KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light; ghosts, visual, low; BUILT, flights owed]
+## ~~KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light; ghosts, visual, low; DONE, PR 3986]
 
 - Was: no recorder read `KerbalEVA.lampOn`, and nothing gave the ghost the lamp's light; the small flares on the helmet were drawn whether it was on or off.
 - Fixed: each change is a `LightOn` / `LightOff` of the kerbal's part, from both recorders (`PartStatePoller.PollKerbalLamp`), and the ghost's lamp object, a copy of the suit's own light with its flares, is switched by them (`GhostVisualBuilder.BuildKerbalLampInfo`). Older recordings show the lamp as their snapshot saved it (`lampOn`). Beyond 1000 m the light is off and the flares stay, so many kerbals cost little. Design: `docs/parsek-flight-recorder-design.md` 4.16.
-- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Owed: EVA-28 (night, on and off) and EVA-27's new cell.
+- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
 
 ## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
 

@@ -15,9 +15,11 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) EVA-27's host; that lane is by day and holds other stops;
 # (2) explicit-UT waits only; (3) dwells are seconds; (4)(5) no burns or coasts; (6) every verb refuses at
-# once; (7) exact patterns; (8) operator until a p50 exists; (9) owed.
+# once; (7) exact patterns; (8) operator until a p50 exists; (9) 148 s.
 #
-# STATUS: AUTHORED 2026-12-28, not flown yet.
+# STATUS: PASS on its first flight, 2026-12-28_1645 (attempt 1, 148 s). The replay picture with the lamp on shows a
+# pool of light on the pad in front of him, the one with it off none. The live picture is taken from too far away to
+# show the ground; the live light is compared with the replayed one in EVA-27's in-game category.
 # =============================================================================
 # Budget: load 300, warp 120, EVA verbs 120 + 90 + 90 + 120, waits 180, commit / exit / two saves 480,
 # rewatch 300 + 300, its waits 360.
