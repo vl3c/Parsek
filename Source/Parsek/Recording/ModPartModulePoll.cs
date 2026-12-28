@@ -34,17 +34,30 @@ namespace Parsek
         /// <summary>The clip's playing speed, for a shared clip and a
         /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row; null, or a null answer, when it cannot be read.</summary>
         internal Func<float?> sharedClipSpeed;
-        /// <summary><see cref="ModPartModuleRow.clipStartsState"/> rows: whether the clip runs now, and
-        /// whether it ran at any poll, which stays.</summary>
+        /// <summary><see cref="ModPartModuleRow.clipStartsState"/> rows: whether the clip runs now.</summary>
         internal Func<bool> deployClipPlaying;
-        private bool clipStarted;
+
+        /// <summary>The live modules whose <see cref="deployClipPlaying"/> was seen running, which stays. Kept
+        /// with the module and not with this entry, because a staging and a change of recorder read the
+        /// part's modules again; a module loaded anew, its model back at rest, is not in it.</summary>
+        private static readonly ConditionalWeakTable<object, object> StartedClips =
+            new ConditionalWeakTable<object, object>();
+
+        private bool ClipStarted()
+        {
+            if (module == null) return false;
+            if (StartedClips.TryGetValue(module, out _)) return true;
+            if (deployClipPlaying?.Invoke() != true) return false;
+            StartedClips.Add(module, module.moduleName ?? string.Empty);
+            return true;
+        }
 
         /// <summary>The module's state now. A broken part has no opinion of its deploy state.</summary>
         internal ModPartStateRead ReadState()
         {
             if (state == null) return ModPartStateRead.Unreadable;
             if (ReadBroken() == true) return ModPartStateRead.NoOpinion;
-            if (row.clipStartsState && (clipStarted = clipStarted || deployClipPlaying?.Invoke() == true))
+            if (row.clipStartsState && ClipStarted())
                 return ModPartStateRead.On;
             if (sharers != null)
             {

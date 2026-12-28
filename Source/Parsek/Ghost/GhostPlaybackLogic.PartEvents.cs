@@ -442,20 +442,12 @@ namespace Parsek
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.
                 case PartEventType.ConverterActivated:
-                    tally.Record(
-                        evt.eventType,
-                        GhostPartEventSurface.ConverterLoop,
-                        evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: true, activeSinceUT: evt.ut));
-                    break;
                 case PartEventType.ConverterDeactivated:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.ConverterLoop,
                         evt.partPersistentId,
-                        ApplyConverterLoopStateWithOutcome(
-                            state, evt.partPersistentId, active: false, activeSinceUT: evt.ut));
+                        ApplyConverterEvent(state, evt, trajectoryStartUT));
                     break;
                 // S4: all six EVA members share one applier so the plume gate lives in one
                 // place. The RAGDOLL pair gates the plume; the limp body itself is an EvaMotion.
