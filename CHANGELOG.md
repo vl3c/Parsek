@@ -42,6 +42,8 @@ Not released yet.
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
+- **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
+  (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -138,6 +140,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
+  long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 
 ## 1.0.6
 
