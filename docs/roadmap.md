@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, SCANsat, ResearchBodies, Kerbal Konstructs, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next with its arm packs, SCANsat, ResearchBodies, Kerbal Konstructs, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -737,7 +737,7 @@ Done:
   replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
-- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
+- **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute

@@ -127,6 +127,7 @@ namespace Parsek
                 {
                     ParsekLog.Info("Spawner", "RespawnVessel: preserving vessel identity (chain-tip spawn)");
                 }
+                ReleaseAbsentPortPartners(spawnNode, "RespawnVessel");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "RespawnVessel");
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
@@ -375,6 +376,19 @@ namespace Parsek
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +
                 $" linkTargetsRemapped={linkTargetsRemapped}");
             return uidMap;
+        }
+
+        /// <summary>
+        /// A ConnectionSystem port that held another ship when the snapshot was taken spawns open
+        /// (<see cref="DockingPortModules.ReleasePortsWithAbsentPartner"/>). After the identity
+        /// step, which gives the parts the numbers the ports name.
+        /// </summary>
+        private static void ReleaseAbsentPortPartners(ConfigNode spawnNode, string context)
+        {
+            int released = DockingPortModules.ReleasePortsWithAbsentPartner(spawnNode);
+            if (released > 0)
+                ParsekLog.Info("Spawner",
+                    $"{context}: {released} latched docking port(s) released, their partner part is not aboard");
         }
 
         // Kept out of RegenerateVesselIdentity so the Release JIT cannot inline the Unity

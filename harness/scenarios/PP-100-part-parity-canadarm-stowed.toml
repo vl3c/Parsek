@@ -1,0 +1,90 @@
+schema = 1
+id = "PP-100-part-parity-canadarm-stowed"
+tier = "operator"
+# PART GHOST PARITY OF IR-CANADARM 1.0.3, STOWED (todo INFERNAL-ROBOTICS-CONNECTION-PACKS).
+# Its 14 parts (booms, servos, latching ends, grapple fixtures), each in every skin beside its
+# Parsek ghost, in LKO on the modded-parts install. PP-48's shape with `source = "IRCanadarm"`.
+#
+# A part standing alone: every servo is a root part, which the mod builds no joint for. A real
+# arm is PP-101's in-game cells.
+#
+# SIZING. 14 parts, three of them with three skins: one step holds them all. The three run steps
+# are the family's; a step after the sweep is done answers at once. If the last step answers
+# `done=false` the run reads INVALID(parity-incomplete).
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate.
+# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-48's host and steps. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator.
+# (9) flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-28 in a session with no KSP).
+description = "AUTHORED 2026-12-28, never flown (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-100"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Clear the label directory so no earlier run's files mix in.
+  { cmd = "PartParitySweep", args = { label = "pp100", op = "reset" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp100", op = "run", source = "IRCanadarm", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp100", op = "run", source = "IRCanadarm", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp100", op = "run", source = "IRCanadarm", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp100 op=run ok=true label=pp100 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp100 elapsed=[0-9.]+s label=pp100 done=(true|false) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
+# (2160 s), plus the slower boot of the modded install.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

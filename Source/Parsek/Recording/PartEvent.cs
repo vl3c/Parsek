@@ -179,7 +179,26 @@ namespace Parsek
         /// all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>), <c>value</c> the target: signed
         /// degrees, or 0 / 1 for one with two ends. One event per change, never sampled angles.
         /// </summary>
-        ModulePoseSet = 52
+        ModulePoseSet = 52,
+
+        // ------------------------------------------------------------------
+        // Infernal Robotics (members 53-54, explicit and append-only; additive, no schema bump, the
+        // P8 forward-compat argument above applies: an older build leaves both unhandled, so its
+        // ghost's rotor stands and its arm keeps the end it hung by).
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// A servo that turns without end (InfernalRoboticsServo.IsRotor) spins at this speed from
+        /// here on: value = signed RPM of its joint value. Follows the RoboticMotionStarted that
+        /// carries the angle, repeats on a change of speed, and ends at the RoboticMotionStopped.
+        /// </summary>
+        RoboticSpinRate = 53,
+
+        /// <summary>
+        /// An arm docked at both ends let go of one inside the same vessel and hangs by the other
+        /// (DockedEndSwitch): partPersistentId = the part that holds, partName = the details.
+        /// </summary>
+        DockedEndSwitched = 54
     }
 
     /// <summary>

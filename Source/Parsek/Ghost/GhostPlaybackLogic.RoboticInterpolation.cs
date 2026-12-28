@@ -29,6 +29,7 @@ namespace Parsek
         {
             return type == PartEventType.RoboticMotionStarted
                 || type == PartEventType.RoboticPositionSample
+                || type == PartEventType.RoboticSpinRate
                 || type == PartEventType.RoboticMotionStopped;
         }
 
@@ -180,14 +181,18 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>Drops every servo's segment (a walk that starts over from the first event).</summary>
+        /// <summary>Drops every servo's segment and spin (a walk that starts over from the first event).</summary>
         internal static void ClearRoboticSegments(GhostPlaybackState state)
         {
             if (state == null || !state.roboticSegmentsArmed) return;
             state.roboticSegmentsArmed = false;
             if (state.roboticInfos == null) return;
             foreach (var kv in state.roboticInfos)
-                if (kv.Value != null) kv.Value.hasSegment = false;
+            {
+                if (kv.Value == null) continue;
+                kv.Value.hasSegment = false;
+                kv.Value.spinRpm = 0f;
+            }
         }
 
         /// <summary>

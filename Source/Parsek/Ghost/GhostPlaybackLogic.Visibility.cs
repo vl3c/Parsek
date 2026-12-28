@@ -279,6 +279,7 @@ namespace Parsek
                     info.active = false;
                     info.lastUpdateUT = double.NaN;
                     info.hasSegment = false;
+                    info.spinRpm = 0f;
                     // S3 wheel steering: the eased caliper angle is per-cycle state like
                     // currentValue. RestoreRoboticSpawnBaselines puts the TRANSFORM back.
                     info.steeringAngleDegrees = 0f;

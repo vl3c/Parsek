@@ -21,6 +21,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## INFERNAL-ROBOTICS-CONNECTION-PACKS: the packs of Infernal Robotics Next: ConnectionSystem, Canadarm, Kinematics [owner go 2026-12-28 "nevermind the old one, support the new oness"; BUILT 2026-12-28, not flown]
+
+Read from the source of all four mods and their library DockingFunctions, checked against the released DLLs. Facts and rules: `docs/dev/mod-compatibility-notes.md`, "Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics".
+
+- ~~A walking arm vanished from its replay.~~ Letting go of one end breaks an attach joint inside one ship, and the recorder wrote a `Decoupled` event for it. Recordings made before the fix keep that event.
+- ~~A servo in rotor mode was recorded as four angles a second,~~ which looked wrong when fast and grew the recording. It is recorded as a speed.
+- ~~A supply route refused a stop docked with a latching end or a berthing ring,~~ and the parts of a visitor docked that way counted as the station's.
+- Left: fly PP-100 and PP-101, and PP-47 and PP-48 again (their install gained two mods and the KAS cells' rig helper was split). Then pin PP-101's `passed=`.
+- Limits that stay, with the reason for each, are listed in the notes.
+
+---
+
 ## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.

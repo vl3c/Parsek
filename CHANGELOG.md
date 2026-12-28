@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
+  rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **Supply routes accept docks made with its latching arm ends and berthing rings.**
+  (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a

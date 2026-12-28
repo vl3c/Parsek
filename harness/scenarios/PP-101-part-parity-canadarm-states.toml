@@ -1,0 +1,111 @@
+schema = 1
+id = "PP-101-part-parity-canadarm-states"
+tier = "operator"
+# PART GHOST PARITY OF IR-CANADARM 1.0.3, DEPLOYED STATES, AND ITS ARMS AT WORK (todo
+# INFERNAL-ROBOTICS-CONNECTION-PACKS). In LKO on the modded-parts install, PP-47's shape with
+# `source = "IRCanadarm"`.
+#
+# WHAT GETS A CASE. The lamps of the two latching ends (ModuleLight with an animation). The
+# servos and the latches do not: PartParityStateRules plans stock families only.
+#
+# THE IN-GAME CELLS (category InfernalArms), each on real ships beside the active one:
+#   ALatchingEndDocksAnotherShip   a latching end takes hold of a grapple fixture on another
+#     ship (capture, latch), docks and undocks while recorded: nothing, a dock of kind
+#     DockingPort, an undock with a recording for each ship.
+#   AWalkingArmStandsOnItsOtherEnd an arm docked at both ends of its ship lets go of the end it
+#     was built on and bends: one recording, one DockedEndSwitched event, and the ghost arm
+#     stands like the real one.
+#   ASpinningRotorAndItsGhostMatch a servo in rotor mode: recorded as a speed, and the ghost
+#     turns with it and stops where it stops.
+# The first two press the mod's own menu buttons, so its capture and latch joints are real
+# physics: the cell retries a failed latch three times and logs every button and state.
+#
+# SIZING. A handful of state cases; the three run steps are the family's. The batch: about
+# 30 s, 25 s and 30 s of game time.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
+# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-47's host and steps. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator.
+# (9) flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-28 in a session with no KSP).
+description = "AUTHORED 2026-12-28, never flown (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part with a deployed or lit state beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only); then a grapple dock, a walking arm and a rotor as in-game cells."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "infernal-robotics", "PP-101"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Clear the label directory so no earlier run's files mix in.
+  { cmd = "PartParitySweep", args = { label = "pp101", op = "reset" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp101", op = "run", source = "IRCanadarm", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp101", op = "run", source = "IRCanadarm", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp101", op = "run", source = "IRCanadarm", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # A grapple dock between two ships, an arm that changes the end it hangs by, a rotor.
+  { cmd = "RunTests",   args = { category = "InfernalArms" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp101 op=run ok=true label=pp101 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp101 elapsed=[0-9.]+s label=pp101 done=(true|false) ",
+  # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Three cells; the split is pinned whole off the first green flight.
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=InfernalArms scene=FLIGHT",
+  # A cell skips without its mods; this install carries them all, so each must pass.
+  "PASSED: RouteDockCaptureInGameTest\\.ALatchingEndDocksAnotherShip ",
+  "PASSED: RouteDockCaptureInGameTest\\.AWalkingArmStandsOnItsOtherEnd ",
+  "PASSED: InfernalRoboticsGhostTests\\.ASpinningRotorAndItsGhostMatch ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
+# (2160 s), the in-game batch 540, plus the slower boot of the modded install.
+budgetSeconds = 2950
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

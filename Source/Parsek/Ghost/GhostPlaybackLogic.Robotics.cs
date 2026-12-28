@@ -21,6 +21,13 @@ namespace Parsek
             return rpm * 6f * (float)deltaSeconds;
         }
 
+        /// <summary>Pure: a joint angle after <paramref name="deltaSeconds"/> at
+        /// <paramref name="rpm"/>, kept within one turn.</summary>
+        internal static float AdvanceSpin(float angle, float rpm, double deltaSeconds)
+        {
+            return (angle + ComputeRotorDeltaDegrees(rpm, deltaSeconds)) % 360f;
+        }
+
         /// <summary>
         /// True exactly once per ghost build: the first time playback turns a RotorRpm rotor
         /// (<see cref="RoboticGhostInfo.rotorSpinLogged"/> starts false on every freshly built
@@ -307,6 +314,19 @@ namespace Parsek
             if (FlightRecorder.IsWheelSuspensionModuleName(info.moduleName))
                 return GhostPartEventOutcome.IgnoredRecordedSignal;
 
+            if (evt.eventType == PartEventType.RoboticSpinRate)
+            {
+                if (info.visualMode != RoboticVisualMode.Rotational)
+                    return GhostPartEventOutcome.IgnoredRecordedSignal;
+                info.spinRpm = evt.value;
+                info.hasSegment = false;
+                info.active = true;
+                info.lastUpdateUT = currentUT;
+                state.roboticSegmentsArmed = true;
+                return GhostPartEventOutcome.Applied;
+            }
+
+            info.spinRpm = 0f;
             info.currentValue = evt.value;
             // The walk re-arms the segment to this module's next event right after this call
             // (ArmRoboticInterpolation); any other caller poses and holds.
@@ -337,7 +357,10 @@ namespace Parsek
             GhostPlaybackState state, double currentUT, List<TrackSection> trackSections)
         {
             if (state == null || state.roboticInfos == null || state.roboticInfos.Count == 0)
+            {
+                HoldDockedArms(state);
                 return;
+            }
 
             // Wheel-spin inputs are resolved ONCE per ghost per frame, not once per wheel: the
             // ground-contact gate, the body lookup, the surface normal and the ground-speed vector
@@ -396,7 +419,18 @@ namespace Parsek
                 // Timeline jumps/loop boundaries rebuild ghosts, but guard large UT gaps anyway.
                 deltaSeconds = Math.Min(deltaSeconds, 1.0);
 
-                if (info.visualMode == RoboticVisualMode.RotorRpm && info.active)
+                if (info.spinRpm != 0f)
+                {
+                    // Which way it stands cannot be told apart at speed, so the angle runs on from
+                    // the last one; the Stopped event states where it came to rest.
+                    info.currentValue = AdvanceSpin(info.currentValue, info.spinRpm, deltaSeconds);
+                    ApplyRoboticPose(info, info.currentValue);
+                    if (ConsumeFirstRotorSpin(info))
+                        ParsekLog.Verbose("GhostVisual", FormatRotorSpinLine(
+                            info.partPersistentId, info.moduleName, info.spinRpm,
+                            ComputeRotorDeltaDegrees(info.spinRpm, deltaSeconds), info.followers?.Count ?? 0));
+                }
+                else if (info.visualMode == RoboticVisualMode.RotorRpm && info.active)
                 {
                     float deltaDegrees = ComputeRotorDeltaDegrees(info.currentValue, deltaSeconds);
                     if (Mathf.Abs(deltaDegrees) > 0.0001f)
@@ -506,6 +540,7 @@ namespace Parsek
             }
 
             ApplyLookAtConstraints(pendingConstraints);
+            HoldDockedArms(state);
         }
 
         /// <summary>

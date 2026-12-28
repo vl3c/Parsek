@@ -134,6 +134,8 @@ namespace Parsek
         // placement's LoopTurnBack. Never persisted.
         internal StartStationPhase startStationPhase;
         public Dictionary<uint, List<uint>> partTree;
+        // The snapshot's own tree while partTree carries an arm that changed ends, else null.
+        internal Dictionary<uint, List<uint>> snapshotPartTree;
         // Y4: the snapshot the ghost was built from (the one partTree is read from), and its part
         // tree and attach nodes, read on the first recorded joint break only; the last decouple
         // burst drawn, so an omni decoupler's several joints burst once.
@@ -166,6 +168,9 @@ namespace Parsek
         public CelestialBody cachedAudioBody;                // cached body for atmosphere lookup (avoid per-frame Find)
         public string cachedAudioBodyName;                   // body name the cache was built for
         public Dictionary<ulong, RoboticGhostInfo> roboticInfos; // key = EncodeEngineKey(pid, moduleIndex)
+        // Arms that changed the end they hang by (GhostPlaybackLogic.DockedEnds). Null until the
+        // first such event; kept across a restarted walk, which first moves each arm back.
+        internal List<GhostDockedArm> dockedArms;
         public Dictionary<uint, DeployableGhostInfo> deployableInfos;
         public Dictionary<uint, WheelDamageGhostInfo> wheelDamageInfos;
         // S2: the deployable families with an interpolated stow<->deploy transition in flight this
@@ -432,6 +437,7 @@ namespace Parsek
             cachedAudioBodyName = null;
             wheelGroundContact = default;
             roboticInfos = null;
+            dockedArms = null;
             deployableInfos = null;
             wheelDamageInfos = null;
             activeDeployableTransitions = null;

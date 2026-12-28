@@ -16,6 +16,8 @@ namespace Parsek.InGameTests
     public class InfernalRoboticsGhostTests
     {
         private const string Category = "InfernalRobotics";
+        // With the grapple cells of RouteDockCaptureInGameTest: lane PP-47 pins Category's count.
+        private const string ArmsCategory = "InfernalArms";
         private const string LogTag = "TestRunner";
         private const string CorePart = "probeCoreOcto2.v2";
         private const string TipPart = "batteryBankMini";
@@ -46,6 +48,17 @@ namespace Parsek.InGameTests
             new Link { part = "IR.Rotatron.OffAxis.v3", ownNode = "top", parentNode = "top", size = 1f },
             new Link { part = TipPart, ownNode = "bottom", parentNode = "bottom", size = 1f },
         };
+
+        private static readonly Link[] RotorRig =
+        {
+            new Link { part = CorePart, size = 1f },
+            new Link { part = "IR.Rotatron.Basic.v3", ownNode = "bottom", parentNode = "top", size = 1f },
+            new Link { part = TipPart, ownNode = "bottom", parentNode = "top", size = 1f },
+        };
+        // About 12 turns a minute: slow enough that the replayed angle is held to the recorded one.
+        private const float RotorSpeedPercent = 50f;
+        // The recorder writes an angle when a replay would be 10 degrees off.
+        private const float SpinningDegrees = 20f;
 
         private struct Pose
         {
@@ -102,39 +115,166 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static ConfigNode AuthorArm(Vessel anchor)
+        [InGameTest(Category = ArmsCategory, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "A servo set to rotor mode turns without end: it is recorded as a speed, and the ghost turns the same way at the same speed and stops where the real one stops")]
+        public IEnumerator ASpinningRotorAndItsGhostMatch()
         {
-            List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(Arm.Length);
-            var nodes = new ConfigNode[Arm.Length];
-            var pose = new Pose { rotation = Quaternion.identity };
-            for (int i = 0; i < Arm.Length; i++)
+            foreach (Link link in RotorRig)
+                if (PartLoader.getPartInfoByName(link.part) == null)
+                    InGameAssert.Skip(link.part + " is not installed");
+            IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
+            while (unpack.MoveNext()) yield return unpack.Current;
+            Vessel anchor = FlightGlobals.ActiveVessel;
+
+            Vessel real = null;
+            GhostCoOrbitalRig.LiveGhost ghost = null;
+            try
             {
-                Link link = Arm[i];
+                uint pid = GhostCoOrbitalRig.SpawnCoOrbital(AuthorRig(anchor, RotorRig, "parsektest-infernal-rotor", rotor: true),
+                    anchor, AlongTrackMeters, "infernal-rotor", LogTag);
+                if (pid == 0) InGameAssert.Skip("the rotor could not be spawned");
+                IEnumerator live = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, "infernal-rotor", v => real = v);
+                while (live.MoveNext()) yield return live.Current;
+                InGameAssert.IsNotNull(real, "the rotor never loaded");
+                yield return new WaitForSeconds(3f);
+                foreach (Part part in real.parts)
+                    foreach (PartResource r in part.Resources)
+                        if (r.resourceName == "ElectricCharge") r.amount = r.maxAmount;
+
+                List<Part> parts = real.parts.ToList();
+                PartModule servo = parts.Select(ServoOf).Single(m => m != null);
+                PropertyInfo running = servo.GetType().GetProperty("IsRunning");
+                PropertyInfo speed = servo.GetType().GetProperty("BaseSpeed");
+                InGameAssert.IsTrue(running != null && speed != null, "the mod's servo has IsRunning and BaseSpeed");
+
+                ConfigNode before = FlightRecorder.TryBackupSnapshot(real);
+                InGameAssert.IsNotNull(before, "no snapshot");
+                double startUT = Planetarium.GetUniversalTime();
+                var sink = new TestCommands.PartParityPollSink();
+                Action poll = RecorderPoll(real, 1, sink);
+                poll();
+                speed.SetValue(servo, RotorSpeedPercent, null);
+                running.SetValue(servo, true, null);
+
+                var seen = new List<KeyValuePair<double, Dictionary<string, Pose>>>();
+                foreach (float seconds in new[] { 6f, 2.1f, 3.3f })
+                {
+                    IEnumerator turning = PollFor(seconds, poll);
+                    while (turning.MoveNext()) yield return turning.Current;
+                    seen.Add(new KeyValuePair<double, Dictionary<string, Pose>>(
+                        Planetarium.GetUniversalTime(), LivePoses(real, parts)));
+                }
+                running.SetValue(servo, false, null);
+                // The mod brakes over 4 fixed frames for each percent of speed.
+                IEnumerator braking = PollFor(10f, poll);
+                while (braking.MoveNext()) yield return braking.Current;
+                double endUT = Planetarium.GetUniversalTime();
+                Dictionary<string, Pose> endPoses = LivePoses(real, parts);
+
+                List<PartEvent> rates = sink.Events.Where(e => e.eventType == PartEventType.RoboticSpinRate).ToList();
+                float top = rates.Count == 0 ? 0f : rates.Max(e => Mathf.Abs(e.value));
+                ParsekLog.Info(LogTag, string.Format(IC, "InfernalRobotics rotor: events={0} rates={1} top={2:F1} rpm seconds={3:F1}",
+                    sink.Events.Count, rates.Count, top, endUT - startUT));
+                InGameAssert.IsTrue(top > 5f && top < 60f, "the rotor is recorded as a speed, top " + top.ToString("F1", IC) + " rpm");
+                InGameAssert.IsTrue(rates.All(e => e.value * rates[0].value > 0f), "it never turned back");
+                InGameAssert.IsTrue(sink.Events.Count(e => e.eventType == PartEventType.RoboticMotionStopped) == 1,
+                    "one stop is one event");
+                InGameAssert.IsTrue(sink.Events.Count < 4 * (endUT - startUT), "a speed takes fewer events than angles would");
+
+                InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromSnapshot(before, "parsektest-infernal-rotor",
+                    "ParsekTest_InfernalRotor", sink.Events, real.vesselName, real.persistentId, startUT,
+                    out ghost, out string fail), "no ghost: " + fail);
+                double ut = startUT;
+                foreach (KeyValuePair<double, Dictionary<string, Pose>> at in seen)
+                {
+                    PlayUntil(ghost, ref ut, at.Key);
+                    CompareAt(ghost, at.Key, at.Value, parts, "rotor at " + (at.Key - startUT).ToString("F1", IC) + " s",
+                        MovingMeters, SpinningDegrees);
+                }
+                PlayUntil(ghost, ref ut, endUT);
+                CompareAt(ghost, endUT, endPoses, parts, "rotor at rest", RestMeters, MovingDegrees);
+            }
+            finally
+            {
+                GhostCoOrbitalRig.DestroyLiveGhost(ghost);
+                if (real != null && real.state != Vessel.State.DEAD) real.Die();
+            }
+        }
+
+        private static IEnumerator PollFor(float seconds, Action poll)
+        {
+            for (float until = Time.time + seconds; Time.time < until;)
+            {
+                yield return null;
+                poll();
+            }
+        }
+
+        /// <summary>Plays the ghost forward in steps of a frame: a spin runs on from frame to frame.</summary>
+        private static void PlayUntil(GhostCoOrbitalRig.LiveGhost ghost, ref double ut, double untilUT)
+        {
+            while (ut < untilUT)
+            {
+                ut = Math.Min(untilUT, ut + 0.02);
+                GhostPlaybackLogic.ApplyPartEvents(-1, ghost.Recording, ut, ghost.State);
+                GhostPlaybackLogic.UpdateActiveRobotics(ghost.State, ut, null);
+            }
+        }
+
+        /// <summary>The recorder's own poll over the vessel's servos, into <paramref name="sink"/>.</summary>
+        private static Action RecorderPoll(Vessel real, int servos, TestCommands.PartParityPollSink sink)
+        {
+            var modules = FlightRecorder.CacheRoboticModules(real);
+            InGameAssert.AreEqual(servos, modules.Count, "the recorder watches every servo");
+            var active = new HashSet<ulong>();
+            var lastPosition = new Dictionary<ulong, float>();
+            var lastSample = new Dictionary<ulong, double>();
+            var windows = new Dictionary<ulong, FlightRecorder.RoboticMotionWindow>();
+            var logged = new HashSet<ulong>();
+            return () => PartStatePoller.PollRobotics(real, modules, active, lastPosition, lastSample,
+                windows, logged, FlightRecorder.roboticSampleIntervalSeconds, Planetarium.GetUniversalTime(), sink);
+        }
+
+        private static ConfigNode AuthorArm(Vessel anchor) => AuthorRig(anchor, Arm, "parsektest-infernal-arm", rotor: false);
+
+        private static ConfigNode AuthorRig(Vessel anchor, Link[] links, string name, bool rotor)
+        {
+            List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(links.Length);
+            var nodes = new ConfigNode[links.Length];
+            var pose = new Pose { rotation = Quaternion.identity };
+            for (int i = 0; i < links.Length; i++)
+            {
+                Link link = links[i];
                 AvailablePart info = PartLoader.getPartInfoByName(link.part);
                 var attached = new Dictionary<string, int>();
                 if (i > 0)
                 {
-                    AttachNode parentNode = NodeOf(PartLoader.getPartInfoByName(Arm[i - 1].part), link.parentNode);
+                    AttachNode parentNode = NodeOf(PartLoader.getPartInfoByName(links[i - 1].part), link.parentNode);
                     AttachNode ownNode = NodeOf(info, link.ownNode);
                     Quaternion rotation = Quaternion.FromToRotation(
                         ownNode.orientation, -(pose.rotation * parentNode.orientation));
-                    pose.position += pose.rotation * parentNode.position * Arm[i - 1].size
+                    pose.position += pose.rotation * parentNode.position * links[i - 1].size
                         - rotation * ownNode.position * link.size;
                     pose.rotation = rotation;
                     attached[link.ownNode] = i - 1;
                 }
-                if (i + 1 < Arm.Length) attached[Arm[i + 1].parentNode] = i + 1;
+                if (i + 1 < links.Length) attached[links[i + 1].parentNode] = i + 1;
                 string size = link.size.ToString("R", IC);
                 nodes[i] = GhostCoOrbitalRig.AuthorPartNode(info, ids[i], Math.Max(0, i - 1), pose.position, attached, null,
-                    (module, name) =>
+                    (module, moduleName) =>
                     {
-                        if (name == InfernalRoboticsServo.SizeModuleName)
+                        if (moduleName == InfernalRoboticsServo.SizeModuleName)
                             module.AddValue(InfernalRoboticsServo.SizeFactorKey, size);
+                        if (!rotor || !InfernalRoboticsServo.IsServoModuleName(moduleName)) return;
+                        // The editor's Mode choice; it cannot be changed in flight.
+                        module.AddValue(InfernalRoboticsServo.ModeField, InfernalRoboticsServo.RotorModeName);
+                        module.AddValue("modeIndex", "1");
                     });
                 nodes[i].SetValue("rotation", KSPUtil.WriteQuaternion(pose.rotation), true);
             }
             Orbit o = anchor.orbit;
-            return ProtoVessel.CreateVesselNode("parsektest-infernal-arm", VesselType.Probe,
+            return ProtoVessel.CreateVesselNode(name, VesselType.Probe,
                 new Orbit(o.inclination, o.eccentricity, o.semiMajorAxis, o.LAN, o.argumentOfPeriapsis,
                     o.meanAnomalyAtEpoch, o.epoch, o.referenceBody), 0, nodes);
         }
@@ -179,15 +319,7 @@ namespace Parsek.InGameTests
             InGameAssert.IsNotNull(before, what + ": no snapshot");
             double startUT = Planetarium.GetUniversalTime();
             var sink = new TestCommands.PartParityPollSink();
-            var modules = FlightRecorder.CacheRoboticModules(real);
-            InGameAssert.AreEqual(targets.Count, modules.Count, what + ": the recorder watches every servo");
-            var active = new HashSet<ulong>();
-            var lastPosition = new Dictionary<ulong, float>();
-            var lastSample = new Dictionary<ulong, double>();
-            var windows = new Dictionary<ulong, FlightRecorder.RoboticMotionWindow>();
-            var logged = new HashSet<ulong>();
-            Action poll = () => PartStatePoller.PollRobotics(real, modules, active, lastPosition, lastSample,
-                windows, logged, FlightRecorder.roboticSampleIntervalSeconds, Planetarium.GetUniversalTime(), sink);
+            Action poll = RecorderPoll(real, targets.Count, sink);
 
             Dictionary<string, Pose> startPoses = LivePoses(real, parts);
             poll();

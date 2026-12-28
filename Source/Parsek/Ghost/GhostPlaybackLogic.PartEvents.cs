@@ -97,7 +97,11 @@ namespace Parsek
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
+            {
                 ClearRoboticSegments(state);
+                RestartDockedArms(state);
+                tree = state.partTree;
+            }
             // And the chutes: a canopy an earlier walk opened is stowed again before the replay.
             if (ShouldRestoreParachuteSpawnLookOnWalkRestart(evtIdx, state.parachuteEventsApplied))
                 RestoreParachuteSpawnLookForWalkRestart(state);
@@ -137,6 +141,8 @@ namespace Parsek
                 ApplyNozzleGlowEvent(state, evt);
                 ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 ApplyDeployLinkedMods(state, evt, trajectoryStartUT);
+                if (evt.eventType == PartEventType.DockedEndSwitched)
+                    tree = state.partTree;
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
@@ -570,11 +576,19 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
                     tally.Record(
                         evt.eventType,
                         GhostPartEventSurface.Robotic,
                         evt.partPersistentId,
                         ApplyRoboticEvent(state, evt, currentUT));
+                    break;
+                case PartEventType.DockedEndSwitched:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.Robotic,
+                        evt.partPersistentId,
+                        ApplyDockedEndSwitchEvent(state, evt));
                     break;
                 case PartEventType.InventoryPartPlaced:
                     tally.Record(

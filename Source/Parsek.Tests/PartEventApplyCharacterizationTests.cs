@@ -429,7 +429,28 @@ namespace Parsek.Tests
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
                 PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
+                PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched,
             };
+
+        /// <summary>The rotor speed (53) and the arm that changes ends (54) go to the robotic surface.</summary>
+        [UnityEntryFact]
+        public void InfernalRobotics_OneEventOnAGhostWithoutItsParts_TalliesTheRoboticSurface()
+        {
+            var tally = new GhostPartEventApplyTally();
+            var state = new GhostPlaybackState();
+            bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
+            HashSet<uint> placed = null;
+            foreach (PartEventType type in new[] { PartEventType.RoboticSpinRate, PartEventType.DockedEndSwitched })
+                GhostPlaybackLogic.ApplyOnePartEvent(
+                    tally, state, null, null, null, Evt(10.0, type, 100000u, 1f), 10.0, true,
+                    ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+
+            List<string> lines = Rendered(tally, 9);
+            Assert.Equal(2, lines.Count);
+            Assert.All(lines, l => Assert.Contains("surface=" + "robotic", l));
+            Assert.All(lines, l => Assert.Contains("reason=no-family-state", l));
+            Assert.False(visibilityChanged);
+        }
 
         /// <summary>
         /// RCSNozzles (48): the RCS arm, on a ghost with no RCS state, reports no-family-state on

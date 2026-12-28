@@ -90,7 +90,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
-| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
+| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. ConnectionSystem, Canadarm and Kinematics: built 2026-12-28, lanes PP-100 and PP-101 to fly. The legacy version is not covered (owner, 2026-12-28) | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Large for Textures Unlimited, not picked |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
@@ -156,7 +156,9 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
    resource scan rule of 2026-10-06 applied to maps; he confirmed it on 2026-12-23.
 10. Infernal Robotics Next. Built and flown green 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
     recorded by the stock robotics poll (`PartStatePoller.PollRobotics`) and turn or slide on the
-    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`).
+    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`). Its packs
+    (ConnectionSystem, Canadarm, Kinematics; owner go 2026-12-28) are todo
+    INFERNAL-ROBOTICS-CONNECTION-PACKS: walking arms, rotor mode and docks by their own ports.
 11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not
     modelled (`PartParityCaseAuthoring.TextureSwitchModules`, `skin-not-modelled:b9`). One
     adapter per switcher reads the chosen skin from the recording and applies it. B9 texture

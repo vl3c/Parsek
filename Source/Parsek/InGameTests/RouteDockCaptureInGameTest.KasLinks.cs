@@ -253,6 +253,13 @@ namespace Parsek.InGameTests
                     nodes[i].SetValue("srfN", "srfAttach, 0", true);
                     nodes[i].SetValue("attm", "1", true);
                 }
+                return SpawnRig(nodes, label, type, offset, onLive);
+            }
+
+            /// <summary>Spawns the authored parts near the recorded ship and waits until they are live.</summary>
+            internal IEnumerator SpawnRig(
+                ConfigNode[] nodes, string label, VesselType type, double offset, Action<Vessel> onLive)
+            {
                 Orbit o = ActiveVessel.orbit;
                 ConfigNode vessel = ProtoVessel.CreateVesselNode(RunId + "-" + label, type,
                     new Orbit(o.inclination, o.eccentricity, o.semiMajorAxis, o.LAN, o.argumentOfPeriapsis,
@@ -264,7 +271,7 @@ namespace Parsek.InGameTests
                 while (wait.MoveNext()) yield return wait.Current;
                 if (live == null) InGameAssert.Skip("the " + label + " rig never loaded");
                 spawnedVessels.Add(live);
-                // KAS sets its link modules up at the end of the first frames.
+                // KAS and Infernal Robotics set their modules up in the first frames.
                 for (int i = 0; i < 10; i++) yield return null;
                 onLive(live);
             }

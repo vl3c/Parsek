@@ -40,6 +40,8 @@ namespace Parsek
                 case PartEventType.Decoupled:
                 case PartEventType.Destroyed:
                 case PartEventType.ParachuteDestroyed:
+                // Every switch of an arm, in order: the first names the arm, the last says where it holds.
+                case PartEventType.DockedEndSwitched:
                     return true;
                 default:
                     return false;
@@ -388,6 +390,12 @@ namespace Parsek
                     case PartEventType.ModulePoseSet:
                         modPoseStates[key] = BuildTransientState(evt, active: evt.value != 0f, value: evt.value);
                         break;
+                    // A servo turning without end goes on turning in the tail; its angle there
+                    // cannot be told apart.
+                    case PartEventType.RoboticSpinRate:
+                        roboticStates[key] = BuildTransientState(
+                            evt, active: true, value: evt.value, seedEventType: PartEventType.RoboticSpinRate);
+                        break;
                     case PartEventType.RoboticMotionStarted:
                     case PartEventType.RoboticPositionSample:
                     case PartEventType.RoboticMotionStopped:
@@ -610,6 +618,9 @@ namespace Parsek
                     return boundaryEvent.eventType == PartEventType.RCSNozzles;
                 case PartEventType.LightBlinkEnabled:
                     return boundaryEvent.eventType == PartEventType.LightBlinkEnabled;
+                case PartEventType.RoboticSpinRate:
+                    return boundaryEvent.eventType == PartEventType.RoboticSpinRate
+                        || boundaryEvent.eventType == PartEventType.RoboticMotionStopped;
                 case PartEventType.RoboticMotionStopped:
                     // Any robotic event at the same key on the boundary already carries a
                     // pose for this servo, so the seed would only re-apply the same value
@@ -676,6 +687,7 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
                 // S7: the converter running loop is a plain reversible on/off pair - a player
                 // toggle. The INACTIVE direction is not redundant: nothing else stops the loop, so
                 // a tail whose head span ended with the drill switched off needs to be told, or the
@@ -712,6 +724,7 @@ namespace Parsek
         {
             return type == PartEventType.RoboticMotionStarted
                 || type == PartEventType.RoboticPositionSample
+                || type == PartEventType.RoboticSpinRate
                 || type == PartEventType.RoboticMotionStopped;
         }
 
@@ -763,6 +776,7 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
                     return 10;
                 case PartEventType.ConverterActivated:
                 case PartEventType.ConverterDeactivated:
@@ -994,7 +1008,8 @@ namespace Parsek
         /// tail's own first robotic event fires, which on a rewind fork may be never.
         /// <c>RoboticMotionStopped</c> is the right carrier because
         /// <c>GhostPlaybackLogic.ApplyRoboticEvent</c> applies the pose and parks the
-        /// motion; a still-travelling servo is re-armed by the tail's own next sample.
+        /// motion; a still-travelling servo is re-armed by the tail's own next sample. A servo
+        /// spinning without end (<c>RoboticSpinRate</c>) seeds its speed instead of a pose.
         /// </summary>
         private static int AppendRoboticStateSeeds(
             Dictionary<ulong, TransientPartState> states,
@@ -1013,7 +1028,9 @@ namespace Parsek
                 {
                     ut = splitUT,
                     partPersistentId = state.PartPersistentId,
-                    eventType = PartEventType.RoboticMotionStopped,
+                    eventType = state.SeedEventType == PartEventType.RoboticSpinRate
+                        ? PartEventType.RoboticSpinRate
+                        : PartEventType.RoboticMotionStopped,
                     partName = state.PartName,
                     value = state.Value,
                     moduleIndex = state.ModuleIndex

@@ -49,6 +49,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
+| PP-100 | modded-parts | `pp100` (IR-Canadarm, stowed, every skin) | no |
+| PP-101 | modded-parts | `pp101` (IR-Canadarm, lit lamps, then the InfernalArms in-game cells) | no |
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`) | no |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
 | PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, stowed, every skin) | no |
