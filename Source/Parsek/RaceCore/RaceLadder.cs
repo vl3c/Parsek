@@ -6,12 +6,12 @@ namespace Parsek
     /// <summary>One row of a ladder: a first a player can hold, and what it is worth.</summary>
     internal sealed class LadderMilestone
     {
-        /// <summary>The first of <see cref="StockIds"/>; unique in its ladder.</summary>
+        /// <summary>The first of <see cref="StockIds"/>, or a name of its own (<see cref="LadderAchievements"/>); unique in its ladder.</summary>
         internal readonly string Id;
 
         /// <summary>
         /// The milestone ids that reach the row, whichever came first, spelled as the ledger holds them
-        /// (<c>GameStateRecorder.QualifyMilestoneId</c>): <c>Mun/Landing</c>, <c>ReachedSpace</c>.
+        /// (<c>GameStateRecorder.QualifyMilestoneId</c>): <c>Mun/Landing</c>, <c>ReachedSpace</c>. Empty for a set.
         /// </summary>
         internal readonly IReadOnlyList<string> StockIds;
 
@@ -21,21 +21,44 @@ namespace Parsek
         /// <summary>A date counts only with <see cref="StandingMilestone.InOrbit"/>.</summary>
         internal readonly bool OnlyInOrbit;
 
-        internal LadderMilestone(int points, params string[] stockIds) : this(points, false, stockIds)
+        /// <summary>
+        /// Of a set (<see cref="RaceSets"/>): what it is made of, for each part the milestone ids that reach it, whichever came first.
+        /// They are ids of other rows. Empty for any other row.
+        /// </summary>
+        internal readonly IReadOnlyList<string[]> Parts;
+
+        /// <summary>So many of <see cref="Parts"/> complete the set.</summary>
+        internal readonly int PartsNeeded;
+
+        internal bool IsSet => Parts.Count > 0;
+
+        internal LadderMilestone(int points, params string[] stockIds) : this(stockIds[0], points, false, stockIds, new string[0][], 0)
         {
         }
 
-        private LadderMilestone(int points, bool onlyInOrbit, string[] stockIds)
+        private LadderMilestone(string id, int points, bool onlyInOrbit, string[] stockIds, string[][] parts, int partsNeeded)
         {
-            Id = stockIds[0];
+            Id = id;
             StockIds = Array.AsReadOnly(stockIds);
             Points = points;
             OnlyInOrbit = onlyInOrbit;
+            Parts = Array.AsReadOnly(parts);
+            PartsNeeded = partsNeeded;
         }
 
         internal static LadderMilestone InOrbitOnly(int points, string stockId)
         {
-            return new LadderMilestone(points, true, new[] { stockId });
+            return new LadderMilestone(stockId, points, true, new[] { stockId }, new string[0][], 0);
+        }
+
+        internal static LadderMilestone Named(string id, int points, params string[] stockIds)
+        {
+            return new LadderMilestone(id, points, false, stockIds, new string[0][], 0);
+        }
+
+        internal static LadderMilestone Set(string id, int points, int partsNeeded, IEnumerable<string[]> parts)
+        {
+            return new LadderMilestone(id, points, false, new string[0], new List<string[]>(parts).ToArray(), partsNeeded);
         }
     }
 
@@ -80,7 +103,7 @@ namespace Parsek
             return rowOf.TryGetValue(stockId, out row);
         }
 
-        /// <summary>The body in a stock milestone id; null for one that names none (<c>ReachedSpace</c>).</summary>
+        /// <summary>The body in a stock milestone id or a row's; null for one that names none (<c>ReachedSpace</c>).</summary>
         internal static string BodyOf(string stockId)
         {
             int end = stockId.IndexOf('/');

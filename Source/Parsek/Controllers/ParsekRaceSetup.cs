@@ -420,6 +420,8 @@ namespace Parsek
                     return false;
                 }
                 RaceLinkCodec.Write(proto.GetData(), link);
+                game.Seed = RaceIds.GameSeed(link.RaceId);
+                ParsekLog.Info(Tag, "Mark: seed=" + game.Seed.ToString(CultureInfo.InvariantCulture) + " raceId=" + link.RaceId);
                 GamePersistence.SaveGame(game, SaveFile, saveName, SaveMode.OVERWRITE);
 
                 // SaveGame answers the same whether or not the file is whole.

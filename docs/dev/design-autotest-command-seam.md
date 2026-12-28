@@ -886,6 +886,9 @@ the updates below record how each verb arrived.
 > Update (CheatTeleport, 2026-12-09): one ADDITIVE op, `op=orbit-direct` (the same call outside
 > the player scope; single-phase; no implemented-verb count change).
 
+> Update (CheatTeleport, 2026-12-28): one ADDITIVE op, `op=position-direct body= at= [alt=]` (stock's Set Position to the pad, the
+> runway, the grounds beside the pad or a named surface object, outside the player scope; single-phase; no implemented-verb count change).
+
 > Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
 > table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
 > named non-active, unloaded vessel on the home world in FLIGHT: the one recovery a game makes
@@ -6428,6 +6431,15 @@ no finite number or the op is `orbit`.
 The optional `inc=<0 to 180>` and `lan=<degrees>` (2026-12-27, lane RACE-50) tilt that orbit. The angles are then counted from
 its ascending node, so `axisUT` is when the ship is there. With them the player's ship flies along with a ship whose orbit
 the lane knows. Refused `cheatteleport-angle-arg-invalid` when one is no such number or the op is `orbit`.
+
+**op=position-direct** (additive, 2026-12-28, multiplayer R7-15, lane RACE-54). Grammar `cmd=CheatTeleport op=position-direct body=<body name> at=<place>
+[alt=<metres>]`: stock's own `FlightGlobals.SetVesselPosition`, the call of the Set Position page, outside the player scope like `orbit-direct`. `at=pad` and `at=runway` are the
+launch points of the game's own space center, moved or not, and `at=grounds` is its level ground nearest to the pad, with the ship near enough for the ground to be loaded (`SpaceCenterGrounds`, which
+logs the ground's tags); any other `at=` is the name of an object stock puts on that body's surface (`Monolith01`, case-sensitive).
+`alt=` (0 when absent, at most 1000000) is the height of the ship's lowest part over that point, standing on its tail; below 1000 m stock's ease-in lets it down at a tenth of its weight.
+Refused `cheatteleport-body-arg-missing`, `-at-arg-missing`, `-alt-arg-invalid` (deterministic), `-place-not-found`, `-body-not-found`, `-no-active-vessel`. SINGLE-PHASE: logs `cheatteleport
+position: stock SetVesselPosition ran outside the player scope vessel= body= at= alt= lat= lon= ut=` (Info) and answers OK with the payload `op body at alt vessel lat lon ut`. The ship is
+packed at first and then comes down, so a lane waits before it reads where it stands. Pure half `TestCommandCheatTeleportPosition`, applier `ParsekTestCommandAddon.CheatTeleportPosition.cs`.
 
 #### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
 

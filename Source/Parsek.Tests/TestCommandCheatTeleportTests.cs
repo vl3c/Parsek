@@ -181,6 +181,50 @@ namespace Parsek.Tests
             Assert.False(TestCommandCheatTeleport.IsDirect(null));
         }
 
+        [Theory]
+        [InlineData("Kerbin", "pad", null, null, 0.0)]
+        [InlineData(" Kerbin ", " Monolith01 ", "60.5", null, 60.5)]
+        [InlineData("Kerbin", "runway", "1000000", null, 1000000.0)]
+        [InlineData("Kerbin", "grounds", null, null, 0.0)]
+        [InlineData(null, "pad", null, "cheatteleport-body-arg-missing", 0.0)]
+        [InlineData("Kerbin", " ", null, "cheatteleport-at-arg-missing", 0.0)]
+        [InlineData("Kerbin", "pad", "", "cheatteleport-alt-arg-invalid", 0.0)]
+        [InlineData("Kerbin", "pad", "-1", "cheatteleport-alt-arg-invalid", 0.0)]
+        [InlineData("Kerbin", "pad", "NaN", "cheatteleport-alt-arg-invalid", 0.0)]
+        [InlineData("Kerbin", "pad", "1000001", "cheatteleport-alt-arg-invalid", 0.0)]
+        public void PositionDirect_TakesAPlaceAndAHeight(string body, string at, string alt, string reason, double expected)
+        {
+            Assert.Equal(reason, TestCommandCheatTeleportPosition.ParseArgs(body, at, alt, out string readBody, out string readAt, out double readAlt));
+            Assert.Equal(reason == null ? body.Trim() : null, readBody);
+            Assert.Equal(reason == null ? at.Trim() : null, readAt);
+            Assert.Equal(expected, readAlt);
+            if (reason != null)
+                Assert.Contains(reason, TestCommandCheatTeleport.Reasons);
+            Assert.True(TestCommandCheatTeleportPosition.IsPosition("position-direct"));
+            Assert.False(TestCommandCheatTeleportPosition.IsPosition("orbit-direct"));
+        }
+
+        // catches: a craft set into the paving, or too high above it on ground under the sea level.
+        [Theory]
+        [InlineData(70.0, 0.0, 5.0, 65.0, 10.3)]
+        [InlineData(70.0, 75000.0, 5.0, 65.0, 75010.3)]
+        [InlineData(3.0, 0.0, 2.0, -40.0, 5.3)]
+        [InlineData(60.0, 0.0, 0.0, 65.0, 0.1)]
+        public void PositionDirect_StandsOnThePlace(double place, double alt, double lowest, double ground, double expected)
+        {
+            Assert.Equal(expected, TestCommandCheatTeleportPosition.StockAltitude(place, alt, lowest, ground), 6);
+        }
+
+        [Fact]
+        public void PositionDirect_AnswersWhatItLogs()
+        {
+            Assert.Equal("cheatteleport position: stock SetVesselPosition ran outside the player scope vessel=Jumping Flea body=Kerbin at=runway alt=0 "
+                + "lat=-0.0486 lon=12.2756 ut=33.5",
+                TestCommandCheatTeleportPosition.FormatLine("Jumping Flea", "Kerbin", "runway", 0, -0.0486, 12.2756, 33.5));
+            Assert.Equal("op=position-direct body=Kerbin at=runway alt=0 vessel=Jumping Flea lat=-0.0486 lon=12.2756 ut=33.5", string.Join(" ",
+                TestCommandCheatTeleportPosition.BuildOkPayload("Jumping Flea", "Kerbin", "runway", 0, -0.0486, 12.2756, 33.5).Select(p => p.Key + "=" + p.Value)));
+        }
+
         [Fact]
         public void ParseArgs_IsCultureInvariant()
         {
@@ -224,6 +268,7 @@ namespace Parsek.Tests
                 TestCommandCheatTeleport.BodyArgMissingReason, TestCommandCheatTeleport.SmaArgMissingReason,
                 TestCommandCheatTeleport.SmaArgInvalidReason, TestCommandCheatTeleport.ConfirmArgInvalidReason,
                 TestCommandCheatTeleport.AxisUtArgInvalidReason, TestCommandCheatTeleport.AngleArgInvalidReason,
+                TestCommandCheatTeleport.AtArgMissingReason, TestCommandCheatTeleport.AltArgInvalidReason, TestCommandCheatTeleport.PlaceNotFoundReason,
                 TestCommandCheatTeleport.NoActiveVesselReason, TestCommandCheatTeleport.BodyNotFoundReason,
                 TestCommandCheatTeleport.SmaBelowSurfaceReason, TestCommandCheatTeleport.RefusedReason,
                 TestCommandCheatTeleport.NotInterceptedReason,

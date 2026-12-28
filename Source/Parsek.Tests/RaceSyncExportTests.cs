@@ -897,8 +897,8 @@ namespace Parsek.Tests
             Assert.Equal(1, driver.Board.Players[0].Applied.Seq);
             Assert.Equal(new[]
             {
-                "[Parsek][INFO][RaceBoard] Board computed: players=1 rows=93 held=0",
-                "[Parsek][VERBOSE][RaceBoard] Board computed: players=1 rows=93 held=0",
+                "[Parsek][INFO][RaceBoard] Board computed: players=1 rows=116 held=0",
+                "[Parsek][VERBOSE][RaceBoard] Board computed: players=1 rows=116 held=0",
             }, logLines.FindAll(l => l.Contains("[RaceBoard]")));
         }
 
