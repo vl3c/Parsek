@@ -21,11 +21,41 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~DEEPFREEZE-THAW-READS-AS-A-RESCUE: with the mod DeepFreeze, thawing a kerbal books him as rescued~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test]
+
+- DeepFreeze Updated 1.33.0.3 (github.com/linuxgurugamer/DeepFreezeUpdated) takes a kerbal it freezes out of his seat and makes him `Unowned` and `Dead` in the roster. A thaw (`ThawKerbalStep0`, `ThawFrozenCrew`) and a death in the freezer (`KillFrozenCrew`) first turn him back into `Crew`, while he still reads Dead.
+- `GameStateRecorder.OnKerbalTypeChange` took every `Unowned` to `Crew` change for a rescue pickup: a "rescued" row on the Timeline and in the ledger, and after a rewind the hold of a kerbal waiting to be rescued, with no stand-in.
+- Fix: `GameStateRecorder.IsRescuePickup` wants a living kerbal. Stock makes the change only in `RecoverAsset.OnParameterStateChange` (decompiled), for a kerbal aboard or recovered. Test: `RescuedKerbalRosterTests.IsRescuePickup_IsALivingUnownedKerbalMadeCrew`.
+
+---
+
+## DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28: build it with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, after the current bug fixes; OPEN]
+
+A frozen kerbal is in no seat and in no crew list. Who is frozen, and in which ship and part, stands only in the mod's own save node (`DFGameSettings`, by kerbal name, with the ship's guid and the part's flight id).
+
+- **He counts as dead.** `KerbalsModule.InferCrewEndState`: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` then holds him for good (until his respawn date with respawn on). Thawing him in a later flight, or recovering the ship later, does not lift the hold: the crew dialog refuses him and he has a stand-in. It is the usual way to use the mod: freeze the crew, leave the ship in orbit, end the recording. A flight that ends recovered, or that thaws him again, is right, as long as the ship does not split (undock, decouple) while he is frozen: then no piece's start crew names him, the split has no hand-over for him, and he is held with no end even when the ship is recovered.
+- **After a rewind he is not aboard.** The recorded ship comes back from an end snapshot without him, and the mod's list is that of the save the rewind went back to. Where that list has him frozen and the recorded flight thawed him, he is seated while the roster still has him `Unowned` and `Dead`.
+- **A Re-Fly can kill him.** `PostLoadStripper` and the other removals call `Vessel.Die()`, which fires `onVesselWillDestroy`; the mod then kills everyone frozen in that ship. Parsek hears nothing of it (crew events are suppressed there).
+- **The freeze itself is not recorded:** nothing on the Timeline. In the cabin view of a watched ship his seat goes empty from then on (`CrewSeatingTracker` reads the seats). The Cryofreezer's outside doors, which move only with JSI Advanced Transparent Pods installed, stay shut on replays.
+
+What works: Parsek's replays have no freezer the mod could find, so it neither freezes, thaws nor kills on them, and Glykerol is an ordinary resource, so supply routes carry it.
+
+Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, found by name). At the end of a recording a kerbal frozen in that ship is aboard, not dead, which needs a mark on the recording, since the end crew alone cannot tell him from one who left. When Parsek puts a recorded ship back, it gives the mod's list its entry back under the new ship's guid and part id; when it removes a ship, it takes the entries out first. The first point overlaps with "a kerbal taken out on the pad while a recording runs counts as dead", filed for the mod Crew Manifest (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, PR 3952): that one left the ship and is free, a frozen one is still aboard, so decide both in one place. Needs the mod and BackgroundResources in a test install, and one lane (freeze, end the recording, rewind, watch the ship come back, thaw).
+
+---
+
 ## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
 - Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
 - The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
+
+---
+
+## ~~KEI-SCIENCE-RECALC-PER-RESULT~~: a payment of Kerbin Environmental Institute recalculates the whole career once per result [FILED and FIXED 2026-12-28; found by reading; unit tests, not flown]
+
+- The mod pays every unlocked experiment for every KSC area in one frame. Each `OnScienceReceived` books a row and ran `RecalculateAndPatchForLiveTimelineEvent` at once: the fault of ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT~~ (there 64 walks of 116 to 395 ms, about 13 s, on a 1400-row career) at a door no recovery scope covers. The length of KEI's own stop was not measured. It comes when the mod is first switched on in a long career, with each new instrument, and again after a rewind to before a payment.
+- **Fix:** `KerbinInstituteScienceBatchPatch` opens a `LiveRecalcBatch` around the mod's two paying methods. `KerbinInstituteTests`: 24 results give 1 walk instead of 24 and the same science; paid again after a rewind they count once.
 
 ---
 

@@ -14,7 +14,8 @@ namespace Parsek
     /// submits every recovered science subject, pays the recovery funds, archives the crew's XP
     /// and completes progress nodes, and each of those ledger doors used to run a full live-event
     /// recalculation of the ledger as soon as its row was in. A long crewed mission brought back 60 subjects, and the Space Center hung
-    /// for one walk per subject (about 13 s on a career of 1400 rows).
+    /// for one walk per subject (about 13 s on a career of 1400 rows). A payment of the mod
+    /// Kerbin Environmental Institute is such a burst too (<c>KerbinInstituteCompat</c>).
     /// </para>
     ///
     /// <para>
