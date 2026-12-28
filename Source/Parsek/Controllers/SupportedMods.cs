@@ -257,6 +257,13 @@ namespace Parsek
                 Type("Firefly.ConfigManager", "Instance", "TryGetBodyConfig", "partConfigs", "particleConfigs"),
                 Type("Firefly.ModSettings", "I", "fields"),
                 Type("Firefly.GUI.WindowManager", "Instance", "fireflyWindow")),
+            Mod(BackgroundResourceBridge.ModName, BackgroundResourceBridge.AssemblyName,
+                Type(BackgroundResourceBridge.ModuleTypeName, BackgroundResourceBridge.ProcessorField,
+                    BackgroundResourceBridge.MarkDirtyMethod, BackgroundResourceBridge.DirtyUpdateMethod,
+                    BackgroundResourceBridge.CompleteWorkMethod, BackgroundResourceBridge.RecordStateMethod),
+                Type(BackgroundResourceBridge.ProcessorTypeName, BackgroundResourceBridge.LastUpdateField + ":Double",
+                    BackgroundResourceBridge.NextChangepointField + ":Double",
+                    BackgroundResourceBridge.UpdateStateMethod, BackgroundResourceBridge.LinkSnapshotsMethod)),
             // Only their presence is read.
             Mod("Persistent Rotation", FlightRecorder.PersistentRotationAssemblyNames),
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),

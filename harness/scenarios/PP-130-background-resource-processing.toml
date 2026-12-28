@@ -1,0 +1,135 @@
+schema = 1
+id = "PP-130-background-resource-processing"
+tier = "operator"
+# Background Resource Processing 0.3.4 (todo BACKGROUND-RESOURCE-PROCESSING) on the install
+# modded-background. NEVER FLOWN: its first flight is a READING run.
+#
+# HOST: MINE-2's `miner-rover-landed`: "Mining Rover RC", a crewless rover on ore with four drills,
+# tanks empty, and `Observer Probe` in low Kerbin orbit, which keeps FLIGHT possible after the
+# rewind takes the rover away. The ISRU stays off here, so the Ore stays in the two 75-unit tanks.
+#
+# THE STORY. Record half an hour of drilling, commit, Rewind-to-Launch, reload the rewound save on
+# the probe. The rover is put back far away and stays unloaded for the rest of the lane:
+#   * PUT BACK THROUGH A JUMP: TimeJump past the recording's end. The rover comes with the Ore of
+#     its end snapshot; the 3670 s jumped over are taken out of the mod's clock.
+#   * A JUMP OVER THE UNLOADED ROVER: 100000 s more. The drills make about 0.00085 Ore a second
+#     (MINE-9's flight), so a jump that counted would add about 85; the tolerance is one minute.
+#   * A SUPPLY ROUTE'S EYES AND HANDS: the in-game cell reads and takes the rover's Ore through the
+#     route's own probe and writer while the drills go on.
+#   * TIME THAT REALLY PASSED: a Space Center warp long enough to fill the tanks (150 Ore needs
+#     about 49 hours). Stock leaves them untouched until the next visit, so a full rover here can
+#     only come from the mod, working on the ship Parsek put back.
+description = "PP-130: with Background Resource Processing installed, a mining rover put back after a rewind through a time jump holds exactly its recorded Ore, a second time jump of 100000 s adds none, a supply route reads and takes what the unloaded rover holds now, and a Space Center warp fills its tanks."
+instanceProfile = "modded-background"
+tags = ["mod-support", "background-resources", "mining", "rewind", "time-jump", "PP-130"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-landed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" },   expect = "OK" },
+  # The drills' deploy animation must finish before stock shows their Start button.
+  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "startconverter", part = "MiniDrill", converter = "Surface Harvester", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "70", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "1830", maxRate = "100" },                 expect = "OK", budget = 300 },
+  { cmd = "ReadVesselResources", args = { pid = "110406740", resources = "Ore,ElectricCharge" }, label = "r1", expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active rover; stop it (RC-6).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp130-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",            args = { name = "pp130-rewound" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp130-rewound" },  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # PUT BACK THROUGH A JUMP.
+  { cmd = "TimeJump",            args = { ut = "5500" },                                  expect = "OK", budget = 120 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp130-put-back-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore", expectSnapshot = "true", tolerance = "0.05" }, label = "rp", expect = "OK" },
+  # A JUMP OVER THE UNLOADED ROVER.
+  { cmd = "TimeJump",            args = { ut = "105500" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "pp130-jumped" },                       expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore", expect = "Ore:${rp.Ore}", tolerance = "0.05" }, label = "rj", expect = "OK" },
+  # A SUPPLY ROUTE'S EYES AND HANDS.
+  { cmd = "RunTests",            args = { category = "BackgroundResources" },             expect = "OK", budget = 240 },
+  # TIME THAT REALLY PASSED.
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "605500", maxRate = "100000" },            expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "pp130-warped" },                       expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rw", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[BackgroundResources\\] Background Resource Processing found: version=0\\.3\\.4",
+  "partaction applied button=startconverter pid=110406740 part='MiniDrill' [^\\r\\n]*converter='Surface Harvester' [^\\r\\n]*count=4",
+  "committree committed=true",
+  "MISSIONMARK label=pp130-committed-1-[0-9a-f]{32} ",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # The put-back rover: its tanks and converters found under their new part ids, its clock moved over
+  # the 5500 - 1830 s that were jumped, its Ore that of the end snapshot and not zero.
+  "Background production clock shifted \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=Mining Rover RC removed=36[67][0-9]\\.[0-9] ",
+  " backgroundRemapped=[1-9][0-9]* ",
+  "MISSIONMARK label=pp130-put-back-true-[0-9]+ ",
+  "(?s)MISSIONMARK label=pp130-put-back-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
+  "(?s)MISSIONMARK label=pp130-put-back-true-(?:(?!readvesselresources total).)*?readvesselresources total vessels=1 Ore=(?:0\\.[1-9]|[1-9])",
+  # The jump over the unloaded rover: taken out, and nothing made in it.
+  "\\[BackgroundResources\\] Jump taken out of background production \\([^)]*\\): pre=55[0-9][0-9]\\.[0-9] post=1055[0-9][0-9]\\.[0-9] ships=[1-9]",
+  "(?s)MISSIONMARK label=pp130-jumped (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=BackgroundResources scene=FLIGHT",
+  "\\[TestRunner\\] Background miner: pid=[0-9]+ first=",
+  # Full tanks from the warp alone.
+  "(?s)MISSIONMARK label=pp130-warped (?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[BackgroundResources\\]",
+  # An exception with the mod at the top of its stack.
+  "\\[EXC [^\\n]*\\n\\s*BackgroundResourceProcessing\\.",
+  "partaction rejected",
+  "invokerewindtolaunch refused",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  "uidCollisions=[1-9]",
+]
+
+[runtime]
+# Four loads (up to 300 s each), 70 s of 1x, two warps of 1760 s and 500000 s, two jumps, one cell.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

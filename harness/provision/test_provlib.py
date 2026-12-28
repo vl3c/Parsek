@@ -655,6 +655,26 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), ms.get(key), key)
 
 
+class ModdedBackgroundProfileTests(unittest.TestCase):
+    """modded-background (todo BACKGROUND-RESOURCE-PROCESSING, lane PP-130) is stock-minimal plus
+    EXACTLY Background Resource Processing and the KSPBurst it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-background.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mb = loaded
+        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler"],
+                         [o.get("pin") for o in mb["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mb["optionalMods"]))
+        self.assertEqual("modded-background", mb["name"])
+        self.assertEqual("automation/modded-background", mb["instanceDir"])
+        for key in set(sm) | set(mb):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mb.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

@@ -2469,7 +2469,7 @@ Passive background processes (science lab processing, ore drilling, ISRU convers
 
 **This is not a gap.** All passive earnings were already captured during the original playthrough and exist as committed game actions on the timeline. The game actions system's recalculation walk processes them regardless of ghost status. Science a lab transmits (or pays out on recovery) during the recording's time span is an immutable `ScienceLabEarning` action on the timeline; data the lab is still processing travels in the spawned vessel's snapshot. Funds from contract milestones are on the timeline. Everything is on the timeline.
 
-After the chain tip fires and the real vessel spawns, all passive processes resume normally from that point forward. A Parsek time jump (fast-forward, Real Spawn Control warp) is not production time: both jump kinds shift every converter's `lastUpdateTime` by the jump delta, loaded or not (`ConverterJumpPolicy`). Any new passive earnings are captured when the player eventually commits.
+After the chain tip fires and the real vessel spawns, all passive processes resume normally from that point forward. A Parsek time jump (fast-forward, Real Spawn Control warp) is not production time: both jump kinds shift every converter's `lastUpdateTime` by the jump delta, loaded or not (`ConverterJumpPolicy`). The same holds for a mod that runs converters on unloaded ships (Background Resource Processing): the jumped time is taken out of its clock, and a ship put back from a recording starts with the tanks and the clock of its recording's end. Any new passive earnings are captured when the player eventually commits.
 
 ### 15.8 Ghost Visual Effects and Audio
 
