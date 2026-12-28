@@ -27,7 +27,8 @@ namespace Parsek
     /// </list>
     /// <para>Repeatable types (tourism, rescue, satellite, station, base, ISRU, ARM, survey,
     /// construction, repair, grand tour, the Trivial plant flag, part test <c>ALWAYS</c>) and
-    /// Contract Configurator contracts carry no goal key, so a legitimate repeat is never
+    /// Contract Configurator contracts carry no goal key (nor does a repeat of a Station Science
+    /// contract), so a legitimate repeat is never
     /// blocked; the rule never keys on type and target alone.</para>
     ///
     /// <para>Positive evidence only: an accept row with neither identity captured (an older
