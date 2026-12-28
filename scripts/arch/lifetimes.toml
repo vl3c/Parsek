@@ -1640,6 +1640,12 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.PutBackShips"
+reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
+[type.fields]
+moments = "process: read only within 5 s or 60 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
+
+[[type]]
 name = "Parsek.SettledSceneNotices"
 reason = "the screen messages that wait for the next settled scene"
 [type.fields]
@@ -1674,6 +1680,12 @@ members = "process: the reflection handles of the mod's types, null without the 
 nextSampleRealtime = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
 orders = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
 driving = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+
+[[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
 
 [[type]]
 name = "Parsek.BackgroundResourceBridge"

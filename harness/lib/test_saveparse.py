@@ -899,6 +899,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # engineer Bill aboard (harness/tools/build_eva2_lko_descent.py, the EVA-25 host).
         # Inherits the node.
         "eva2-lko-descent": True,
+        # `eva2-lko-crewed` with a Decoupler Shroud module on Kerbal X's TD-25 (harness/tools/
+        # build_eva2_lko_shroud.py, the PP-93 / PP-94 host). Inherits the node.
+        "eva2-lko-shroud": True,
         # `eva2-lko-crewed` with a Station Science Spectrometron on its probe
         # (harness/tools/build_eva2_lko_spectrometer.py, the PP-108 host). Inherits the node.
         "eva2-lko-spectrometer": True,

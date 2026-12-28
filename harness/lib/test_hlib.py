@@ -8272,7 +8272,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
         "SOI-4-clock-jump-other-ships": ("SPACECENTER", {
             "ClockJumpCrewLoss": 1,
-            "ClockJumpOtherShips": 6,
+            "ClockJumpOtherShips": 8,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
@@ -19416,7 +19416,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
+                  "JettisonToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
