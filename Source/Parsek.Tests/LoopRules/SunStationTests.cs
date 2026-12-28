@@ -207,7 +207,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = Fly(way, false);
             uint pid = world.StationPids.First();
-            double undocked = RuleAudit.Run(f, 1).Of(LoopEventKind.Undock).First().Event.UT, mu = world.Bodies.GravParameter("Sun");
+            double undocked = RuleAudit.ReadEvents(f).First(e => e.Kind == LoopEventKind.Undock).UT, mu = world.Bodies.GravParameter("Sun");
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(world.StationOrbit(pid), mu, out var orbit));
             orbit.GetStateAtUT(undocked, out Vector3d at, out Vector3d goes);
             BallisticExtrapolator.TwoBodyOrbit.TryCreate(at, goes + push * goes.normalized, mu, undocked, out orbit);
