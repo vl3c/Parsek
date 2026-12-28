@@ -17,6 +17,9 @@ namespace Parsek.Tests.LoopRules
     public class RouteRules107HandOverTests : IDisposable
     {
         private const string Duna3 = "duna3-landing-stock", PastIke = "kerbin-past-ike-duna-landing";
+        // Past Ike to a base on Duna and 1.6e7 s there: a run of 2.2e7 s, with a launch window every 1.96e7 s. So the next ship
+        // leaves about 2.7e6 s before the one before it is done.
+        private const string LongPastIke = "kerbin-past-ike-duna-base-long";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private readonly LoopWorld world;
@@ -76,7 +79,10 @@ namespace Parsek.Tests.LoopRules
             LoopFlight f;
             if (name.Contains("-past-"))
             {
-                ForgedFlight forged = ForgedFlights.Make(world, name);
+                ForgedFlight forged = name == LongPastIke
+                    ? FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.FlyBy("Ike", 20e3),
+                        Stop.AtBase("Duna Base", "Duna", waitSeconds: 1.6e7))
+                    : ForgedFlights.Make(world, name);
                 forged.PutInStore();
                 f = LoopFlight.FromStore(world, forged.Name);
             }
@@ -177,12 +183,12 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain()
         {
-            // The docks of three flights' time, by a route saved by 1.0.6 and loaded with two ships under way, or by one left alone.
+            // The docks of four flights' time, by a route saved by 1.0.6 and loaded with two ships under way, or by one left alone.
             List<double> Docks(bool update)
             {
                 Reset();
                 Arm();
-                Route route = Over(Duna3);
+                Route route = Over(LongPastIke);
                 RouteStore.AddRoute(route);
                 RouteOrchestrator.SetClockRate(1000.0);
                 double firstUT = GhostPlaybackLogic.NextLoopLaunchUT(RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value, 1.0), clock = firstUT - 1e6;
@@ -196,8 +202,11 @@ namespace Parsek.Tests.LoopRules
                 Assert.Equal(2, unit.Ships.Count);
                 double secondUT = unit.Ships.NextLaunchUT(clock);
                 Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit.Ships[0], clock, out _, out double firstEndUT));
-                Assert.True(secondUT + 2e6 < firstEndUT, "the two ships are never under way together");
+                Assert.True(secondUT + 2e6 < firstEndUT, string.Format(IC,
+                    "the two ships are never under way together: {0:F0}..{1:F0}, next {2:F0}", firstUT, firstEndUT, secondUT));
                 Fly(secondUT + 1e6);
+                for (int ship = 0; ship < 2; ship++)
+                    Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit.Ships[ship], clock, out _, out _), "ship " + ship + " is not under way");
                 if (update)
                 {
                     Assert.True(double.IsNaN(route.LoopRules107FromUT) && !double.IsNaN(route.ShipsFromUT), "no save of 1.0.6 with several ships");
@@ -209,7 +218,7 @@ namespace Parsek.Tests.LoopRules
                     for (int ship = 0; ship < 2; ship++)
                         Assert.False(unit.Ships[ship].ReaimPlan.Value.LandingTurnEligible, "ship " + ship + " is on another path");
                 }
-                Fly(firstUT + 3.0 * (firstEndUT - firstUT));
+                Fly(firstUT + 4.0 * (firstEndUT - firstUT));
                 List<double> docks = Delivered();
                 if (update)
                 {
