@@ -52,6 +52,19 @@ namespace Parsek.InGameTests
         private static void ClickShip(object controller, Vessel ship) =>
             Click(controller, EasyVesselSwitch.SwitchClickMethod, ship.rootPart);
 
+        /// <summary>A part taken off a ship still on rails stays frozen: stock's
+        /// <c>Part.decouple</c> makes the new ship off rails, so <c>Vessel.GoOffRails</c> returns
+        /// before it unpacks the part, and gravity never moves it.</summary>
+        private static IEnumerator WaitForOffRails(Vessel ship)
+        {
+            float start = Time.realtimeSinceStartup;
+            while (!FlightGlobals.ready || ship.packed || ship.parts.Exists(p => p.packed))
+            {
+                InGameAssert.IsTrue(Time.realtimeSinceStartup - start < WaitSeconds, "the flown ship stayed on rails");
+                yield return null;
+            }
+        }
+
         private static Part TakePartOff(Vessel ship)
         {
             Part piece = ship.parts.FindLast(p => p != ship.rootPart && p.children.Count == 0);
@@ -62,7 +75,7 @@ namespace Parsek.InGameTests
         private static IEnumerator WaitForSecondShip(Part piece, Vessel ship)
         {
             float start = Time.realtimeSinceStartup;
-            while (piece.vessel == null || piece.vessel == ship || !piece.vessel.loaded || piece.vessel.packed)
+            while (piece.vessel == null || piece.vessel == ship || !piece.vessel.loaded || piece.vessel.packed || piece.packed)
             {
                 InGameAssert.IsTrue(Time.realtimeSinceStartup - start < WaitSeconds, "the part taken off is no ship of its own");
                 yield return null;
@@ -99,6 +112,19 @@ namespace Parsek.InGameTests
             ParsekLog.Info("TestRunner", "Easy Vessel Switch " + what + ": " + Describe());
         }
 
+        /// <summary>A switch that has a recording to decide is refused, with stock's message, while
+        /// stock is not clear to save.</summary>
+        private static IEnumerator WaitForClearToSave()
+        {
+            float start = Time.realtimeSinceStartup;
+            while (FlightGlobals.ClearToSave(false) != ClearToSaveStatus.CLEAR)
+            {
+                InGameAssert.IsTrue(Time.realtimeSinceStartup - start < WaitSeconds,
+                    "the game stayed not clear to save: " + FlightGlobals.ClearToSave() + " " + Describe());
+                yield return null;
+            }
+        }
+
         [InGameTest(Category = "EasyVesselSwitch", Scene = GameScenes.FLIGHT,
             AllowBatchExecution = false, RestoreBatchFlightBaselineAfterExecution = true,
             BatchSkipReason = "takes a part off the ship to have a second one; run it isolated",
@@ -108,6 +134,7 @@ namespace Parsek.InGameTests
             object mod = RequireMod();
             ParsekFlight flight = RequireIdleFlight();
             Vessel first = FlightGlobals.ActiveVessel;
+            yield return WaitForOffRails(first);
             Part piece = TakePartOff(first);
             yield return WaitForSecondShip(piece, first);
             Vessel second = piece.vessel;
@@ -155,6 +182,7 @@ namespace Parsek.InGameTests
 
                 // The click back: that segment is decided first, and the step switches.
                 yield return new WaitForSeconds(2f);
+                yield return WaitForClearToSave();
                 Guid left = session.SessionId;
                 ClickShip(mod, first);
                 yield return WaitForSwitch(first, "click back from a segment");
@@ -192,6 +220,7 @@ namespace Parsek.InGameTests
             int ghost = FindWatchableGhost(flight);
             if (ghost < 0) InGameAssert.Skip("no ghost in watch range");
 
+            yield return WaitForOffRails(ship);
             Part piece = TakePartOff(ship);
             yield return WaitForSecondShip(piece, ship);
             Vessel second = piece.vessel;
