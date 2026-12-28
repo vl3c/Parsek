@@ -31,7 +31,7 @@ id = "RF-31-failed-refly-puts-the-game-back"
 # FAST-LANE CHECKLIST: 1 MRW-26 re-flies once, after a visit; a failure ends the flight it needs.
 # 2 explicit-UT WarpToUT only. 3 the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: NOT GREEN YET. 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
+# STATUS: LIVE-PROVEN 2026-12-28_0029 (317 s, on 51323adcbb). Before it, 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
 # since the split were first booked as a loss of funds in the world that was then dropped; fixed.
 # =====================================================================================
 tier = "operator"

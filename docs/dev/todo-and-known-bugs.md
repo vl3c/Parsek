@@ -536,7 +536,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, not flown yet: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
 - What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
 - Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
@@ -544,7 +544,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Found by RF-31 (`2026-12-27_2337`): the failure recalculated the career in the world it was about to drop, which booked the ships launched since the separation as a loss of funds. That recalculation now runs only when the kept game cannot be put back.
 - Left as it was: a Restart of a running Re-Fly keeps no such file, because its running game belongs to the attempt it cancels. If that Restart fails after its load, the player stays at the separation (or, without a ship, goes to the Space Center there).
 - Cost: one more save of the game at each Re-Fly, beside a scene load.
-- Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only).
+- Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only); green in `2026-12-28_0029`.
 
 ---
 
