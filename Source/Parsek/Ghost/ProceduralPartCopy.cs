@@ -70,7 +70,8 @@ namespace Parsek
 
         /// <summary>Whether a transform of a hidden copy is switched off, itself or by a parent under the
         /// model: the mods switch off the wing edges and booster bells that were not chosen. The copy's
-        /// own root is always off, so <c>activeInHierarchy</c> cannot tell.</summary>
+        /// own root is always off, so <c>activeInHierarchy</c> cannot tell. Not asked of a plain decoupler
+        /// with a shroud: what is off there is a variant's, which the variant rules decide.</summary>
         internal static bool IsSwitchedOff(Transform t, Transform modelRoot)
         {
             for (; t != null && t != modelRoot; t = t.parent)
@@ -81,12 +82,7 @@ namespace Parsek
         private static ProceduralPartKind KindOfPrefab(Part prefab)
         {
             if (prefab == null || prefab.Modules == null) return ProceduralPartKind.None;
-            for (int i = 0; i < prefab.Modules.Count; i++)
-            {
-                ProceduralPartKind kind = ProceduralPartShape.KindOfModule(prefab.Modules[i]?.moduleName);
-                if (kind != ProceduralPartKind.None) return kind;
-            }
-            return ProceduralPartKind.None;
+            return ProceduralPartShape.KindOfModules(prefab.Modules.Count, i => prefab.Modules[i]?.moduleName);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -109,12 +105,16 @@ namespace Parsek
                     case ProceduralPartKind.FairingSide: ShapeFairingSide(copy, partNode); break;
                     case ProceduralPartKind.Wing: ShapeWing(copy, partNode); break;
                     case ProceduralPartKind.SidedModel: SwapSidedModel(copy); break;
+                    case ProceduralPartKind.DecouplerShroud: SizeDecoupler(copy, partNode); break;
                 }
+                bool shroud = ProceduralPartShape.ShowsShroud(partNode)
+                    && TryAttachShroud(copy, partNode, partName, persistentId, required: kind == ProceduralPartKind.DecouplerShroud);
                 copy.gameObject.SetActive(false);
                 cacheNames[copy.GetInstanceID()] =
                     partName + "#" + (++copySerial).ToString(CultureInfo.InvariantCulture);
                 ParsekLog.Verbose(Tag, $"ProceduralShape built part='{partName}' " +
                     $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind} " +
+                    (shroud ? "shroud=yes " : string.Empty) +
                     $"copy=#{copySerial.ToString(CultureInfo.InvariantCulture)} " +
                     $"ms={clock.Elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"kept={(copies.Count + 1).ToString(CultureInfo.InvariantCulture)}");
@@ -122,11 +122,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
-                Exception cause = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
-                ParsekLog.WarnRateLimited(Tag, "procedural-shape-failed|" + partName,
-                    $"ProceduralShape failed part='{partName}' " +
-                    $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind}: " +
-                    $"{cause.GetType().Name}: {cause.Message}; the ghost keeps the default shape");
+                WarnFailed(partName, persistentId, kind, ex, "the ghost keeps the default shape");
                 if (copy != null)
                 {
                     copy.gameObject.SetActive(false);
@@ -134,6 +130,15 @@ namespace Parsek
                 }
                 return null;
             }
+        }
+
+        private static void WarnFailed(string partName, uint persistentId, ProceduralPartKind kind, Exception ex, string outcome)
+        {
+            Exception cause = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+            ParsekLog.WarnRateLimited(Tag, "procedural-shape-failed|" + partName + "|" + kind,
+                $"ProceduralShape failed part='{partName}' " +
+                $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind}: " +
+                $"{cause.GetType().Name}: {cause.Message}; {outcome}");
         }
 
         private static void DropOldest()
@@ -266,7 +271,80 @@ namespace Parsek
             Call(wing, "UpdateGeometry", false);
         }
 
+        /// <summary>ModuleDecouplerScaler.Start without its editor callback: every child of the model takes
+        /// the player's diameter. Before the shroud, which the mod leaves out of it.</summary>
+        private static void SizeDecoupler(Part copy, ConfigNode partNode)
+        {
+            PartModule size = Find(copy, ProceduralPartShape.DecouplerSizeModuleName);
+            if (size == null || !ProceduralPartShape.IsSizedDecoupler(partNode)) return;
+            LoadModule(size, partNode);
+            Call(size, "setScale");
+        }
+
+        /// <summary>The shroud on a part that has a shape of its own as well: one that cannot be built costs
+        /// the ghost its shroud, not the shape. <paramref name="required"/>: the shroud is all there is.</summary>
+        private static bool TryAttachShroud(Part copy, ConfigNode partNode, string partName, uint persistentId, bool required)
+        {
+            try
+            {
+                AttachShroud(copy, partNode);
+                return true;
+            }
+            catch (Exception ex) when (!required)
+            {
+                WarnFailed(partName, persistentId, ProceduralPartKind.DecouplerShroud, ex, "the ghost goes without its shroud");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// ModuleDecouplerShroud.createNewShroudGO without its drag cube, which it renders in flight. The
+        /// mod makes the meshes and the materials; the objects are made here, once both are there.
+        /// A live shroud is made when the part starts, after a resize mod sized the model, and keeps its own
+        /// world size under it; the ghost builder sizes the copy's model later, so the size is taken
+        /// out of the shroud first and put into the node's place, as those mods do.
+        /// </summary>
+        private static void AttachShroud(Part copy, ConfigNode partNode)
+        {
+            PartModule shroud = Required(copy, ProceduralPartShape.ShroudModuleName);
+            LoadModule(shroud, partNode);
+            AttachNode top = copy.FindAttachNode("top") ?? copy.FindAttachNode("InnerNode");
+            Transform model = copy.FindModelComponent<Transform>();
+            if (top == null || model == null) throw new MissingMemberException("top node or model");
+
+            // Reads the saved texture's index, which is not saved itself.
+            Call(shroud, "getTextureNames");
+            Call(shroud, "generateShroud");
+            var meshes = Get(Get(Get(shroud, "shroudShaper"), "multiCylinder"), "meshes") as Mesh[];
+            Call(shroud, "changeMaterial");
+            var materials = Get(shroud, "shroudMats") as Material[];
+            // The module destroys the materials it still holds with its part, and ghosts share them.
+            Set(shroud, "shroudMats", null);
+            if (meshes == null || meshes.Length == 0 || materials == null || materials.Length == 0)
+                throw new MissingMemberException("shroud meshes or materials");
+
+            float size = GhostPartScale.ResolveFactor(partNode);
+            var root = new GameObject(ProceduralPartShape.ShroudObjectName);
+            root.transform.parent = model;
+            root.transform.localScale /= size;
+            root.transform.localPosition = top.position * size;
+            root.transform.localRotation = Quaternion.identity;
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                var segment = new GameObject("ShroudSegment: " + i.ToString(CultureInfo.InvariantCulture));
+                segment.transform.SetParent(root.transform, false);
+                segment.AddComponent<MeshFilter>().sharedMesh = meshes[i];
+                segment.AddComponent<MeshRenderer>().sharedMaterials = materials;
+            }
+        }
+
         // ----- helpers -----
+
+        private static void LoadModule(PartModule module, ConfigNode partNode)
+        {
+            ConfigNode saved = ProceduralPartShape.SavedModule(partNode, module.moduleName, 0);
+            if (saved != null) module.Load(saved);
+        }
 
         // PartModule.Load is what a live part runs: the saved fields, then the module's own OnLoad.
         private static void LoadShapeModules(Part copy, ConfigNode partNode, ProceduralPartKind kind, string skip)
@@ -303,7 +381,8 @@ namespace Parsek
             return null;
         }
 
-        internal static object Get(object target, string field) => FieldOf(target.GetType(), field)?.GetValue(target);
+        internal static object Get(object target, string field)
+            => target == null ? null : FieldOf(target.GetType(), field)?.GetValue(target);
 
         internal static void Set(object target, string field, object value)
             => FieldOf(target.GetType(), field)?.SetValue(target, value);

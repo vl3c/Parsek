@@ -142,7 +142,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT).
+# PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
+# DECOUPLER-SHROUD-SUPPORT).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
@@ -1134,7 +1135,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
-    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall|takeall (the EVA
+    #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
+    #     ModuleJettison's or ModuleDecouplerShroud's)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -4958,7 +4960,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall",
+    "collectall", "takeall", "jettison",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

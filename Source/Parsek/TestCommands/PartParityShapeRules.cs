@@ -39,6 +39,8 @@ namespace Parsek.TestCommands
         private const string Base = ProceduralPartShape.FairingBaseModuleName;
         private const string Side = ProceduralPartShape.FairingSideModuleName;
         private const string Wing = ProceduralPartShape.WingModuleName;
+        private const string Shroud = ProceduralPartShape.ShroudModuleName;
+        private const string Ring = ProceduralPartShape.DecouplerSizeModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
 
         private const string MirrorKey = "mirrorTexturing";
@@ -77,7 +79,36 @@ namespace Parsek.TestCommands
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
                 "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6", "sharedColorSTSaturation=1", "sharedColorSTBrightness=0.9",
                 "sharedColorSBOpacity=1", "sharedColorSBHue=0.05", "sharedColorSBSaturation=1", "sharedColorSBBrightness=0.9"),
+            // Decoupler Shroud. The mod works the shell count out of segmentIndex (0 = one that stays).
+            Case("shroud-shells", ProceduralPartKind.DecouplerShroud, Shroud, 3.0, ShroudFields(
+                "topWidth=1.25", "botWidth=2.5", "height=2", "segmentIndex=2", "segments=3", "textureName=Striped")),
+            Case("shroud-flag", ProceduralPartKind.DecouplerShroud, Shroud, 3.0, ShroudFields(
+                "topWidth=2.5", "botWidth=2.5", "height=2.5", "vertOffset=0.2", "thickness=0.2", "segmentIndex=0",
+                "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
+            Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
+                "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
+            // Procedural Parts' decoupler has the two pill shapes and no other. A length of 1 m keeps its top
+            // node where the part config has it: on a part loaded from a save the mod hangs the shroud on that
+            // node before Procedural Parts moves it, so a shorter one floats on the live part.
+            Case("pill-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Pill.diameter=2.5",
+                With(Prefix + "Pill.length=1", ShroudFields(
+                    "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
         };
+
+        // Without autoDetectSize the mod keeps the sizes as authored.
+        private static string[] ShroudFields(params string[] fields)
+        {
+            var all = new List<string> { Shroud + ".shroudEnabled=True", Shroud + ".autoDetectSize=False" };
+            foreach (string f in fields) all.Add(Shroud + "." + f);
+            return all.ToArray();
+        }
+
+        private static string[] With(string first, string[] rest)
+        {
+            var all = new List<string> { first };
+            all.AddRange(rest);
+            return all.ToArray();
+        }
 
         private static PartParityShapeCase Case(string label, ProceduralPartKind kind, string needs, double size, params string[] fields)
             => new PartParityShapeCase { Label = label, Kind = kind, NeedsModule = needs, SizeMeters = size, Fields = fields };
@@ -102,8 +133,8 @@ namespace Parsek.TestCommands
         /// <c>isMirrored</c> under another name.</summary>
         internal static string LiveMember(string savedKey) => savedKey == MirrorKey ? "isMirrored" : savedKey;
 
-        /// <summary>The shapes a part offers, by its config's modules. The heat shield and the booster each
-        /// take their own case and leave out the tank ones that would only repeat it.</summary>
+        /// <summary>The shapes a part offers: its config has every module the shape writes to. The heat shield
+        /// and the booster each take their own case and leave out the tank ones that would only repeat it.</summary>
         internal static List<PartParityShapeCase> CasesOf(ConfigNode partConfig)
         {
             var cases = new List<PartParityShapeCase>();
@@ -114,9 +145,35 @@ namespace Parsek.TestCommands
             {
                 if (c.Kind != kind) continue;
                 if (shield && c.NeedsModule != Shield) continue;
-                if (c.NeedsModule == null || GhostPartScale.FindModule(partConfig, c.NeedsModule) != null) cases.Add(c);
+                if (c.NeedsModule != null && GhostPartScale.FindModule(partConfig, c.NeedsModule) == null) continue;
+                if (HasEveryModule(partConfig, c)) cases.Add(c);
             }
             return cases;
+        }
+
+        private static bool HasEveryModule(ConfigNode partConfig, PartParityShapeCase c)
+        {
+            foreach (string f in c.Fields)
+            {
+                Split(f, out string module, out _, out _);
+                if (GhostPartScale.FindModule(partConfig, module) == null) return false;
+                if (module == Shroud && !KeepsShroudModule(partConfig)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Decoupler Shroud's patch gives its module to every part with a ModuleDecouple, and the
+        /// module takes itself off when the part starts without one of these two nodes
+        /// (<c>destroyShroudIfNoTopNode</c>, 0.9.2): a radial decoupler never has a shroud.</summary>
+        private static bool KeepsShroudModule(ConfigNode partConfig)
+        {
+            if (partConfig.HasValue("node_stack_top") || partConfig.HasValue("node_stack_InnerNode")) return true;
+            foreach (ConfigNode node in partConfig.GetNodes("NODE"))
+            {
+                string id = node.GetValue("name");
+                if (id == "top" || id == "InnerNode") return true;
+            }
+            return false;
         }
 
         internal static List<PartParitySkinOption> EnumerateOptions(ConfigNode partConfig, int firstOrdinal)
@@ -135,7 +192,8 @@ namespace Parsek.TestCommands
             => kind == ProceduralPartKind.ProceduralPart ? Tank
                 : kind == ProceduralPartKind.FairingBase ? Base
                 : kind == ProceduralPartKind.FairingSide ? Side
-                : kind == ProceduralPartKind.Wing ? Wing : null;
+                : kind == ProceduralPartKind.Wing ? Wing
+                : kind == ProceduralPartKind.DecouplerShroud ? Shroud : null;
 
         /// <summary>
         /// Writes a shape option into the authored PART node, and for a tank the name its shape goes by in
