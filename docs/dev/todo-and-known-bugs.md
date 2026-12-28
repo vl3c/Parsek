@@ -298,6 +298,19 @@ Known gaps: that section.
 
 ---
 
+## ~~PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender~~ [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; DONE 2026-12-28, lanes PP-98 and PP-99 green]
+
+Read from the mod's source (1.22.0) and decompiled KSP. What went wrong and what was built:
+
+1. **The recording ended for a far landed ship.** The mod makes such a ship active for about two seconds; Parsek read that as two ship switches. Fix: `BorrowedFocus` tells the mod's own focus change from the player's, the recorder stays on the flown ship, and a lifted background ship is not sampled.
+2. **A far watch with the long range on.** Ships would load around the camera drone and the mod could take the focus from it. Fix: the mod's range steps are skipped while the camera is away, its settings untouched; a far watch waits while the mod holds the focus.
+3. **A watched ship close to the camera was cut off,** because the mod moves the near clip plane by the player's ship. Fix: the plane is stock's during a watch.
+4. **Ghost map markers asked to be loaded every frame** after the mod wrote their ranges. Fix: the refused load zeroes them again.
+
+Seen in the game: PP-98 (`2026-12-28_1815`) proves 1; one far ship loaded costs no measurable frame time (6.34 against 6.36 ms). PP-99 (`2026-12-28_2101`) proves 2 with a ship at the Mun. 4 has a unit test. 3 is by reading only: neither a lane nor a test looks at the near clip plane.
+
+---
+
 ## ~~IMPACT-GUN-SHOTS: the shots of Impact!'s gun are missing on a replay, and its large spectrometer stays folded~~ [owner go 2026-12-28; parts of a mod, low; DONE 2026-12-28, lanes PP-91 and PP-92 green]
 
 Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from decompiled stock 1.12.5.

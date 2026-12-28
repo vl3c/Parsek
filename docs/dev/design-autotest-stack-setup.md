@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-ferram`, `modded-lights` and `modded-background`.
+  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-lights` and `modded-background`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -583,6 +583,12 @@ that write into the one folder `000_KSPBurst`, so their pins own single entries 
 unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
 50500. Lanes BPQ-1 and BPQ-2.
+
+`modded-range.toml` (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT) is `stock-minimal` plus one pinned mod,
+Physics Range Extender 1.22.0 (23 KB, no dependencies) with its own default settings, 100 km. It is an
+install of its own because the mod changes the load ranges of every ship of every save flown on it.
+`test_provlib.ModdedRangeProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50560. Lanes PP-98 and PP-99.
 
 `modded-ferram.toml` (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS) is `modded-restock` plus Ferram Aerospace
 Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jobs run uncompiled) and
@@ -1045,7 +1051,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-ferram 50580, modded-lights 50600, modded-background 50620) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

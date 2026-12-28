@@ -30032,6 +30032,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
         "BackgroundRecorder.Finalization.cs",
         "BackgroundRecorder.GameEventHandlers.cs",
         "BackgroundRecorder.MemberReconcile.cs",
+        "BackgroundRecorder.ModHold.cs",
         "BackgroundRecorder.RelativeAnchors.cs",
         "BackgroundRecorder.Sampling.cs",
         "BackgroundRecorder.SplitDetection.cs",

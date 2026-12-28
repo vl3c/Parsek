@@ -1332,6 +1332,22 @@ sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
 
 # ---------------------------------------------------------------------------
+# The range mod of modded-range (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT).
+# ---------------------------------------------------------------------------
+
+[physicsrangeextender]
+# Physics Range Extender 1.22.0 (jrodrigv), Unlicense, source read at 7abbcd4. The digest is the one
+# CKAN records and the downloaded zip hashes to it; its DLL (sha256 f32b42ad...) is the repository's
+# own byte for byte, and that decompiles to the same code as a build of the source. No dependencies.
+# The bundled settings.cfg is the mod's default: 100 km, ground builder on. 23285 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.22.0"
+downloadUrl = "https://github.com/jrodrigv/PhysicsRangeExtender/releases/download/1.22.0/PhysicsRangeExtender.1.22_11282026.zip"
+sha256 = "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"
+gamedataFolders = ["PhysicsRangeExtender"]
+
+# ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
 # the digest CKAN records for it when it was downloaded. Every zip bundles copies of what it needs:
 # each shared folder has one owner here, and SystemHeat 0.9.1 comes from the [systemheat] pin. B9
