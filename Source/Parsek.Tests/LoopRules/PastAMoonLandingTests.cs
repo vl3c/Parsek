@@ -191,6 +191,7 @@ namespace Parsek.Tests.LoopRules
         // numbers are that version's own, read off its code: a loop imitated by today's would lack what is lost today.
         // catches: the second ship gone at the update, or sent on another launch; one launch flown by two ships after it.
         [Theory]
+        [InlineData(102682211.0, 102681211.0)] // the recorded flight lands soon after: it must not take the same launch
         [InlineData(103681211.0, 102681211.0)]
         [InlineData(107673389.0, 102681211.0)]
         [InlineData(142988347.0, 141971611.0)]

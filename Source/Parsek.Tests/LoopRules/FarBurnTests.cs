@@ -108,6 +108,13 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal("", ToldOf(report, 3));
             Assert.Equal("", ToldOf(report, 4));
 
+            // catches: a rebuild after the old launches were taken over handing the tour over a second time, which loses its ship.
+            Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
+            l.Build();
+            Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
+            Assert.Null(l.Unit.EarlierRun);
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 4).Select(x => x.UT));
+
             // The same after another load, and nothing of it on a loop switched on today.
             MissionLoopUnitBuilder.ForgetToursForTesting();
             Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 4).Select(x => x.UT));

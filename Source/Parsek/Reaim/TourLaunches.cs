@@ -142,6 +142,7 @@ namespace Parsek.Reaim
             : this(tour, firstNotBeforeUT, spacingSeconds, oneShip)
         {
             earlier = before.earlier;
+            HandsOver = before.HandsOver;
             changedUT = before.changedUT;
             notBeforeUT = Math.Max(notBeforeUT, changedUT);
             TakeOver(before, leftByUT, false);
@@ -170,11 +171,12 @@ namespace Parsek.Reaim
         internal static TourLaunches HandedOver(MissionTour tour, double firstNotBeforeUT, double spacingSeconds, bool oneShip, TourLaunches before, double changedUT)
             => new TourLaunches(tour, firstNotBeforeUT, spacingSeconds, oneShip)
             {
-                earlier = before, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT),
+                earlier = before, HandsOver = true, changedUT = changedUT, notBeforeUT = Math.Max(firstNotBeforeUT, changedUT),
             };
 
-        /// <summary>A run under way when the rules of 1.0.7 began is finished by these launches themselves.</summary>
-        internal bool HandsOver => earlier != null;
+        /// <summary>A run under way when the rules of 1.0.7 began is finished by these launches themselves; stays true once
+        /// they have been taken over, since a later rebuild asks again.</summary>
+        internal bool HandsOver { get; private set; }
 
         // Nothing more will leave up to that time.
         private bool KnowsAllUntil(double liveUT) => IsKnownAfter(liveUT) || notBeforeUT > liveUT;
