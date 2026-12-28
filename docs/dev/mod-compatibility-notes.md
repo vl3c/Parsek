@@ -282,6 +282,8 @@ Limits:
 - Mission Controller's payment for a stage that no recording holds stays without a name, as with StageRecovery.
 - A period that earned money on one timeline and cost money on the other counts both, once each.
 
+**Safety.** The release DLLs of the three mods, FlightTracker 3.0.0.3 and KerbalChangelog 1.4.2 match builds of the source at the release tags, method by method (2026-12-28; State Funding differs in its version stamp, KerbalChangelog in what the compiler adds). Each zip holds one DLL. None has network code; KerbalChangelog can open a mod's page in the browser. Only Mission Controller uses Harmony, on the pause menu and the reverts. Bureaucracy also writes its settings into the save's folder. Its zip's version file still says 1.8.13.
+
 **Status:** Unit tests (`PayingModTests`). Lane FMP-1 on `modded-funding`: never flown. It does not fly Mission Controller's stage recovery, revert fee and seat bonus, or Bureaucracy's training, retirement and penalties.
 
 ## Contract Configurator
