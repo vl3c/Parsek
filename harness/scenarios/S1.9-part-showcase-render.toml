@@ -94,12 +94,12 @@ id = "S1.9-part-showcase-render"
 #   all 243 engine rows - `endUT=75.160` (baseUT+54, the 24 s rows) and `endUT=81.160`
 #   (baseUT+60, the 30 s rover). Nothing else.
 #
-# THE JUMP. One ABSOLUTE `TimeJump ut=55` (3.84 s into the window, and inside the SHORT
+# THE JUMP. One ABSOLUTE `TimeJump ut=52.5` (55 until 2026-12-28; 1.34 s into the window, and inside the SHORT
 # rows' window too, so all 243 are due at once), issued IMMEDIATELY after the second
 # LoadGame so as little flight time as possible has elapsed. Forward-jump margin,
 # measured rather than hoped: reading run 1 took 6.0 s of wall clock from
 # `Scenario load summary` to its first seam probe, so the clock is at ~UT 27 when the
-# jump is issued and the target is ~28 s ahead - a 4.6x margin on the measured figure.
+# jump is issued and the target is ~25 s ahead - a 4x margin on the measured figure.
 # The four FOLLOW-UP jumps use `deltaSeconds`, which is forward BY CONSTRUCTION, so
 # `timejump refused reason=backward-jump` is structurally impossible on them however
 # slow the machine is.
@@ -117,11 +117,11 @@ id = "S1.9-part-showcase-render"
 #   * 4 probes (1.0 s) at each of three interior phases, so part events are consumed and
 #     applied with the mesh on screen at several points of the clip.
 #   * deltaSeconds 5 + 3 x 8 = 29 s of clock (after the 1x hold to UT 58, 2026-10-12) traverses
-#     [55, 81.16] and LANDS PAST THE END on the jumps ALONE - 55 -> 60 -> 68 -> 76 -> 84, 2.84 s past
+#     [52.5, 81.16] and LANDS PAST THE END on the jumps ALONE - 52.5 -> 57.5 -> 65.5 -> 73.5 -> 81.5, 0.34 s past
 #     the union window end WITHOUT crediting any of the ~6 s the probe chains themselves
 #     advance the clock (live reach is ~93). That conservative form is what
 #     `PartShowcaseWindowSyncTests` asserts, so trimming the probes later cannot silently
-#     leave playback mid-window. Three interior samples (55 / 63 / 71) sit inside the
+#     leave playback mid-window. Three interior samples (58 / 63 / 71) sit inside the
 #     24 s rows' window and the fourth (79) inside the 30 s rover's.
 #   * 10 probes (2.5 s) after the last jump so the completion pass runs and the
 #     MeshDestroyed lines land before FlushAndQuit.
@@ -276,9 +276,9 @@ steps = [
   # STEP 5. THE ENTRY JUMP - the fix reading run 1 bought. ABSOLUTE and issued FIRST,
   #     before the setting re-pins, so the least possible flight time has elapsed and the
   #     forward-jump margin is at its widest (measured 6.0 s of flight before the first
-  #     seam probe on run 1 => clock ~27 vs a target of 55). 55 sits 3.84 s inside the
+  #     seam probe on run 1 => clock ~27 vs a target of 52.5). 52.5 sits 1.34 s inside the
   #     window and inside the SHORT rows' window too, so all 243 are due at once.
-  { cmd = "TimeJump",   args = { ut = "55" },                                     expect = "OK", budget = 120 },
+  { cmd = "TimeJump",   args = { ut = "52.5" },                                    expect = "OK", budget = 120 },
   # STEPS 6-7. Re-pin the two GameParameters-only settings the reload reverted.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },  expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },       expect = "OK" },
@@ -303,11 +303,16 @@ steps = [
   # above last about 0.3 s, not 3.0 s, and run 2026-10-12_2125 red on 21 showcase rows whose
   # MeshSpawned never printed (87 spawned). A 1x WarpToUT to UT 58 holds 3 s past the entry
   # jump; the staircase's first step drops 8.0 -> 5.0 s so it still ends at UT 87.
+  # LONGER SINCE 2026-12-28: the entry jump moved from UT 55 to 52.5, so the hold is 5.5 s, not
+  # 3 s. Runs 2026-12-27_0012 (225 of 243) and 2026-12-28_1323 (230 of 243, quiet PC) ran out of
+  # it. Two ghosts are built a frame, and a frame takes longer since every ghost has a map vessel
+  # of its own (PR 3076; cost measured and accepted, todo MAP-ICON-FRAME-COST). It was thin
+  # before: on the green 2026-11-24_0845 the last two ghosts came at UT 63, after the next jump.
   { cmd = "WarpToUT",   args = { ut = "58", maxRate = "1" },                      expect = "OK", budget = 120 },
   # STEPS 20-34. THE STAIRCASE. Every one is `deltaSeconds`, so it is forward BY
   #     CONSTRUCTION and `timejump refused reason=backward-jump` cannot happen however
-  #     slow the machine is. Four steps (5 s, then three of 8 s) cover the 26.16 s from
-  #     the entry jump to the window end on the jumps alone (55 -> 60 -> 68 -> 76 -> 84; with
+  #     slow the machine is. Four steps (5 s, then three of 8 s) cover the 28.66 s from
+  #     the entry jump to the window end on the jumps alone (52.5 -> 57.5 -> 65.5 -> 73.5 -> 81.5; with
   #     the 1x hold to 58 the live run reads 62.9 / 71.1 / 79.3 / 87.5); the four probes
   #     after each buy frames at that phase so part events are consumed and applied with
   #     the mesh on screen.
@@ -326,7 +331,7 @@ steps = [
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
   { cmd = "RecordingState",                                                       expect = "OK" },
-  # STEP 35. THE LAST JUMP lands the clock PAST the union window end (87 on the jumps
+  # STEP 35. THE LAST JUMP lands the clock PAST the union window end (81.5 on the jumps
   #     alone, ~93 live, vs 81.16), so
   #     every row is past-end and playback COMPLETES rather than being cut off by the
   #     quit - which is what makes the MeshDestroyed token and `requireBalanced` honest.
