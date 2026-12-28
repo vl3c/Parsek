@@ -393,10 +393,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT: a looped flight to Minmus steps by 931 km at its edge [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, low; OPEN]
+## ~~LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT: a looped flight to Minmus steps by 931 km at its edge~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-28 for loops, unit tests only; mission loops, low]
 
-- Mission 25, 0.41 of its sphere, going in and coming out. `MoonTurn` refuses to turn the flight: the moon's orbit is too tilted or stretched. The rules allow no step at a moon.
-- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS: 35 and 48 Ike (0.10 and 0.32), 46 the Mun (0.66), and 51 leaving Laythe by 4.4 of its spheres, more than the 1.4 the rules file names.
+- Mission 25, 0.41 of its sphere, going in and coming out. The rules allow no step at a moon.
+- Cause, found on made-up flights (the save of mission 25 was not at hand, so that it is the same there is a guess until the check on the PC): not the tilt itself, which every Minmus flight has and the aimed coast takes up. The ship dropped a stage close to the edge of the moon's space, and two ships that part have to do so where they did. So the ship was held to its recorded path until then, and what was left of the way was too short to aim (`MoonBends`).
+- Fix: the one that is let go goes along on the new coast (`MoonBends.Rider`, `MoonBend.Carrier`): they part at the recorded instant, place and speed against each other, and its samples from before it has an orbit of its own are put beside the ship. It is tried only when the ship cannot be aimed otherwise. Tests: `MoonAimTests.AStageLetGoNearTheMoon_*`, `AStageThatEndsOnTheWay_KeepsTheShipOnItsPath`.
+- Open: a stage that falls to the ground or is destroyed on the way still holds the ship to its path; supply routes keep the old times. Owed: the owner's career checked again on the PC.
+- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS: 35 and 48 Ike (0.10 and 0.32; those with a landing at Duna are met since 2026-12-28), 46 the Mun (0.66), and 51 leaving Laythe by 4.4 of its spheres, more than the 1.4 the rules file names.
 
 ---
 
@@ -1276,7 +1279,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 - Step 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`; then the crossing census can gate the lanes that loop these shapes. Test set: the owner's Moho, Dres and Jool-Tylo fly-bys of 2026-12-19 (evidence on his PC only, `logs\analysis\2026-12-19_w1-flyby\report.md`, never upload it).
 - Past a moon of the planet it starts from, computed for `sarnus-past-tekto-havous` (Outer Planets Mod and Minor Planets Expansion): Tekto is met 2 of its spheres off, the trip leaves every sixth window and can take 2.8 times the flown time, far over the 20% of rule G7. Rows `PastAMoon` in `MinorPlanetsMatrixTests` and `OuterPlanetsMatrixTests`.
-- Past the Mun and on to Gilly (`TourPlan.OneTimeSuitsTheArrival`); a moon that has to be met together with a ground or another moon (Ike up to 0.36 of its sphere).
+- Past the Mun and on to Gilly (`TourPlan.OneTimeSuitsTheArrival`); a moon that has to be met together with a ground or another moon, except Ike with a landing at Duna (loops only, 2026-12-28, `MoonBesideTheGroundTests`; a supply route is still up to 0.36 of its sphere off).
 - One moon passed before a dock round its planet: not with a station tilted by more than about 1.4 degrees, nor when the flight comes back to that moon after the dock.
 - Docks on such a flight: docked time trimmed by a route; a station with a landing or another station at one planet, or on a tilted orbit with a moon there; a station round a moon on the way.
 - A station round the Sun: a flight that starts in an orbit round the Sun and goes to such a station and to no planet (`starts-round-the-sun`), two such stations in one visit, and a docked time that a route's Trim changes.
