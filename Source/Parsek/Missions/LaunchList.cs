@@ -246,8 +246,8 @@ namespace Parsek
             tooLongOnes = ms > TooLongMs ? tooLongOnes + 1 : 0;
             int ahead = Ahead(nowUT);
             bool goesOn = any && ahead < Wanted && tooLongOnes < 2;
-            // One that is under way and none ahead would be filled up at once, by one that waits for nothing.
-            IsCutShort = goesOn && !GoesOn && longOnes >= 2 && ahead > 0;
+            // Only with one to tell ahead: with none ahead it would be filled up at once, and those that cannot be said tell nothing.
+            IsCutShort = goesOn && !GoesOn && longOnes >= 2 && Launches.Exists(l => l.LaunchUT > nowUT);
             if (goesOn && !IsCutShort)
                 return true;
             IsRead = true;

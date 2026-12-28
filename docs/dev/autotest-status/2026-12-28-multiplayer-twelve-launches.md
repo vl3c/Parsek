@@ -6,6 +6,9 @@ Space Center the game works out one launch a second until each ship has twelve a
 First flight, run 2026-12-28_2159: green. Twelve launches of a ship took 1.09 to 1.19 s in all, 100 to 149 ms the longest. Since then a list reads two launches of a loop that is shared already, and the lane goes to the Tracking Station
 and back to see it.
 
+Second flight, run 2026-12-28_2231: `PARSEK-FAIL`. The second ship had two launches ahead and not twelve on the first visit (it got its twelve on the second): two launches in a row took over 100 ms (103 and 101), which ended a list
+then. The game takes about 100 ms for each of this tour, so chance said how many were told. Fixed: slow launches only cut a list short, and it goes on to twelve once it is told (`LaunchList.LongMs`, `r7-owner-review.md`).
+
 Its patterns were tried on sample lines before the flight, and on the same lines with too few launches and without the third ship.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

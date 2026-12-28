@@ -330,8 +330,11 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: on a slow PC, a route whose first ship is under way and that is told a minute late, after twelve launches.
-        [Fact]
-        public void ARouteThatNeverSent_OnASlowPC_IsToldWithItsFirstShips()
+        // The list may still have a launch ahead that was read during the wait, and it was never told.
+        [Theory]
+        [InlineData(200.0)]
+        [InlineData(0.0)]
+        public void ARouteThatNeverSent_OnASlowPC_IsToldWithItsFirstShips(double msWhileItWaits)
         {
             LaunchList.BetweenPlanetsForTesting = null;
             FlyRoute("kerbin-ground-duna-base");
@@ -339,7 +342,8 @@ namespace Parsek.Tests.LoopRules
             Share(flight.NowUT);
             List<double> at = rows.Single().Launches.Select(l => l.UT).Where(ut => ut > flight.NowUT).ToList();
 
-            Take(n => 200.0);
+            double ms = msWhileItWaits;
+            Take(n => ms);
             source = Source();
             rows = new List<StandingLoop>();
             route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = at[0] } };
@@ -348,6 +352,7 @@ namespace Parsek.Tests.LoopRules
             Assert.Empty(rows);
             route.HeldLaunches[0] = new HeldLaunch { LaunchUT = at[0], Passed = true };
             asked = 0;
+            ms = 200.0;
             LookOn(at[1] + 5.0);
             Assert.InRange(asked, 1, 3);
             rows = Next();
