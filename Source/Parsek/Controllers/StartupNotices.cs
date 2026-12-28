@@ -66,6 +66,7 @@ namespace Parsek
             (new[] { "Hullcam" }, "HullcamVDS Continued cameras while watching"),
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
             (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
+            (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

@@ -79,6 +79,16 @@ namespace Parsek
             // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
             MapViewSwitchRenderState.ApplyAfterVesselChange(newVessel, newVesselIsDrone, "onVesselChange");
 
+            // Physics Range Extender borrows the focus for a far landed ship and gives it back
+            // (BorrowedFocus): the player still flies his ship, so nothing of a switch applies. Only
+            // a watch's camera goes back to its ghost, which stock's focus change took it from.
+            BorrowedFocusSwitch focusChange = BorrowedFocus.OnFocusChanged(newVessel);
+            if (focusChange == BorrowedFocusSwitch.Borrowed || focusChange == BorrowedFocusSwitch.Returned)
+            {
+                watchMode.OnVesselSwitchComplete();
+                return;
+            }
+
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder
             if (restoringActiveTree)
             {

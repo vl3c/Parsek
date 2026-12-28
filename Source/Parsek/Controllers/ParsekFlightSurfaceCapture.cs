@@ -217,7 +217,7 @@ namespace Parsek
 
         void RecordGroundPartPlacement(string partName, GroundPartPlacementSource source)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             Vessel created = lastCreatedVesselForGroundPart;
             bool createdThisFrame = created != null && lastCreatedVesselFrame == Time.frameCount;
             var protoParts = created?.protoVessel?.protoPartSnapshots;
@@ -388,7 +388,7 @@ namespace Parsek
         internal ForeignInventoryTransferVerdict EvaluateForeignAdoptionGate(
             uint changedPid, out Recording activeRec)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint activePid = active != null ? active.persistentId : 0u;
             activeRec = TryGetActiveTreeRecording(host.activeTree);
             return ForeignInventoryTransfer.Evaluate(
@@ -540,7 +540,7 @@ namespace Parsek
         {
             Part part = module != null ? module.part : null;
             Vessel changed = part != null ? part.vessel : null;
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = changed != null ? changed.persistentId : 0u;
             uint activePid = active != null ? active.persistentId : 0u;
             uint containerPid = part != null ? part.persistentId : 0u;
@@ -640,7 +640,7 @@ namespace Parsek
 
         void RecordForeignConstructionChange(Vessel changed, Part part, bool attached)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = changed != null ? changed.persistentId : 0u;
             uint activePid = active != null ? active.persistentId : 0u;
             uint partPid = part != null ? part.persistentId : 0u;
@@ -761,7 +761,7 @@ namespace Parsek
             if (deathKind != VesselDeathKind.Disassembled)
                 return false;
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = v.persistentId;
             uint activePid = active != null ? active.persistentId : 0u;
             // The part the kerbal took: on a multi-part vessel stock removes the rest with it.
