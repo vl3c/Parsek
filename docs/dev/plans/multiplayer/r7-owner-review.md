@@ -659,7 +659,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Told now:* 71 of the 76 loops and 159 of the 167 routes. Left out: two tours, two that fly beside another ship, two turns at one tilted body, one bad orbit, `refly-autopilot`, a base on the ground.
 - *How exact:* three launches, 50 dates: within 1.5 m. `duna-two-stations-recorded` as a route waits in space for 30 days round Kerbin; there the ship is up to 5.5 km off, between two of its 7,200 samples (1.4 km with twice
   as many). Nobody is near it there, so the limit stays.
-- *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests`, `LoopRules/LaunchStretchesTests`.
+- *The same loop:* the way in is read off the orbit the station is on at the time, and that is never quite the same again once the station was loaded. So a share compares it by place, within 0.1 degrees as seen from the
+  ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
+- *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
   No lane shows such a ship yet.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)

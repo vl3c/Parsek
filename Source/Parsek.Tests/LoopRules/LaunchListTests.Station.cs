@@ -233,6 +233,33 @@ namespace Parsek.Tests.LoopRules
             Assert.True(drawn.Worst <= 1.0 && drawn.WorstOnMap <= 1.0, drawn.Worst + " m: " + drawn.Where);
         }
 
+        /// <summary>The way in along a station's orbit is read off that orbit, which is never quite the same again once the station was loaded.
+        /// The loop stays the one that was told, or its row would be written anew after every visit.</summary>
+        [Theory]
+        [InlineData("ike-station-recorded", 1e-9, 0.0, 0.0)]
+        [InlineData("ike-station-recorded", 0.0, 1e-7, 0.0)]
+        [InlineData("ike-station-recorded", 0.0, 0.0, 1e-4)]
+        [InlineData("duna-two-stations-recorded", 1e-9, 0.0, 0.0)]
+        [InlineData("duna-two-stations-recorded", 0.0, 1e-7, 0.0)]
+        [InlineData("duna-two-stations-recorded", 0.0, 0.0, 1e-4)]
+        public void AStationThatShookALittle_LeavesTheLoopTheSame(string fixture, double share, double eccentricity, double inclination)
+        {
+            Fly(fixture);
+            Share(flight.NowUT);
+            Assert.Contains(rows.Single().LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.Along.Count > 0);
+            double later = rows[0].Launches[Math.Min(2, rows[0].Launches.Count - 1)].UT + 10.0;
+            for (int visit = 1; visit <= 3; visit++)
+            {
+                foreach (uint pid in world.StationPids.Where(p => !world.StationOnSurface(p)).ToList())
+                    world.ShakeStation(pid, share, eccentricity, inclination);
+                flight.NowUT = later + visit;
+                Plan();
+                source = Source();
+                Share(flight.NowUT);
+                Assert.Single(rows);
+            }
+        }
+
         /// <summary>A ship leaves a base on its own path while the base stands where the recording left it. From one that was moved
         /// its owner sees it leave elsewhere, and no launch is told. A ship that lands at a base lands where it was recorded.</summary>
         [Theory]

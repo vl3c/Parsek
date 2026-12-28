@@ -123,10 +123,11 @@ namespace Parsek.Tests
             Assert.Equal(loops, rows.Count);
         }
 
-        /// <summary>Another way in along the station's orbit is another loop, and a hair of it is not.</summary>
+        /// <summary>Another way in along the station's orbit is another loop. One that moved with a shake of the station is not, also
+        /// where it has one row more: 0.1 degrees seen from 9 km are 16 m.</summary>
         [Theory]
         [InlineData(0.0, 1)]
-        [InlineData(0.0001, 1)]
+        [InlineData(12.0, 1)]
         [InlineData(500.0, 2)]
         public void AShipLedInAnotherWay_IsAnotherLoop(double meters, int loops)
         {
@@ -134,6 +135,8 @@ namespace Parsek.Tests
             {
                 var beside = new StandingLoopBeside();
                 beside.Along.Add(new StandingLoopPlace { RecordedUT = 200, Y = -9000 + by, RotationW = 1f });
+                if (by > 0.0)
+                    beside.Along.Add(new StandingLoopPlace { RecordedUT = 250, Y = -4550 + 0.5 * by, RotationW = 1f });
                 beside.Along.Add(new StandingLoopPlace { RecordedUT = 300, Y = -100, RotationW = 1f });
                 loop.LoopWays[0].Ships[0].Besides.Add(beside);
                 return loop;

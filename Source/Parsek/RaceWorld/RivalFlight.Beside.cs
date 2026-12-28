@@ -322,12 +322,16 @@ namespace Parsek
             return true;
         }
 
+        private const double SoonOnItsOrbitSeconds = 10.0;
+
         // Where the recording has no samples the ship has the attitude its recorded orbit was given.
         private static bool TryAttitudeOnOrbit(RivalFlight flown, in BesideStation station, double turnDegrees, double recordedUT, double ut, out Quaternion attitude)
         {
             attitude = Quaternion.identity;
             string body = station.BodyName;
             int at = flown.orbitSegments.FindIndex(s => s.startUT <= recordedUT && s.endUT >= recordedUT && s.bodyName == body);
+            if (at < 0) // a stretch may begin some seconds before its recorded orbit does
+                at = flown.orbitSegments.FindIndex(s => s.startUT > recordedUT && s.startUT <= recordedUT + SoonOnItsOrbitSeconds && s.bodyName == body);
             if (at < 0)
                 return false;
             Quaternion toItsPath = flown.orbitSegments[at].orbitalFrameRotation;
