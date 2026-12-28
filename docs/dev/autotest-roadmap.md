@@ -2738,7 +2738,8 @@ Clusters, in the design doc's phase order:
   spec; the L-track grand oracle (depends on the `STOCK_AWARD_PATTERNS` rewrite).
 - **Mission-fleet growth** (after the gates above): `b5_decide` body sweeps; a
   curated craft fleet including vetted downloaded craft (persisted-VESSEL intake
-  for career; the dead `[fixture].craft` spec key needs fixing or deleting);
+  for career; the dead `[fixture].craft` spec key needs fixing or deleting; six
+  generated ships, lanes `GEN-1` to `GEN-6`, are the first of it, 2026-12-28);
   Duna landing; rendezvous-without-docking; perf/soak scenarios (ghost-count
   frame-cost budgets, long-recording round-trip budgets).
 - **Loop-render coverage** (operator-tier calibration flights, NOT nightly

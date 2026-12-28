@@ -184,8 +184,6 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("VesselRecovery")]
         [InlineData("ScienceTransmission")]
-        [InlineData("CrewRecruited")]
-        [InlineData("StrategySetup")]
         [InlineData("None")]
         [InlineData("")]
         [InlineData(null)]
@@ -199,8 +197,6 @@ namespace Parsek.Tests
             // case-shifted or comma-combined spelling that could only come from a
             // TransactionReasons rendering this door has never seen - keeps the historical
             // behaviour rather than guessing that some unexamined channel records gross.
-            // CrewRecruited and StrategySetup carry gross rows too, but no stock strategy
-            // names either reason, so they stay out until one does.
             Assert.Empty(StrategyConversionCapture.EvaluateLegs(
                 Query(inF: 100000.0, dF: -5000.0, reason: reason)));
 

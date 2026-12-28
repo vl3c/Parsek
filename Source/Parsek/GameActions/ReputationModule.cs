@@ -233,8 +233,10 @@ namespace Parsek
                 return 0.0;
             double shadowRep = shadowStart.Before(action.CaptureSequence, (double)runningRep - effect + shadowDivergence)
                 + effect;
-            var curved = ApplyReputationCurve(action.TakeBackRep, (float)shadowRep);
-            double delta = curved.actualDelta;
+            // A live-only row holds what stock applied, so its take-back does too.
+            double delta = IsAppliedAsStored(action)
+                ? action.TakeBackRep
+                : ApplyReputationCurve(action.TakeBackRep, (float)shadowRep).actualDelta;
             if (delta == 0.0)
                 return 0.0;
             shadowDivergence += delta;
@@ -247,6 +249,13 @@ namespace Parsek
                 $"shadowRep={shadowRep.ToString("R", IC)} takeBack={delta.ToString("R", IC)} " +
                 $"(reputation; {action.TakeBackWitness ?? "no witness"})");
             return delta;
+        }
+
+        /// <summary>Pure: a live-only change read off stock's own pool, past the curve.</summary>
+        private static bool IsAppliedAsStored(GameAction action)
+        {
+            return IsLiveOnlyLoss(action) || (action.Type == GameActionType.ReputationEarning
+                && action.RepSource == ReputationSource.LiveOnly);
         }
 
         private void Dispatch(GameAction action)
@@ -328,7 +337,9 @@ namespace Parsek
             // applied as stored, never curved again.
             if (action.RepSource == ReputationSource.LiveOnly)
             {
-                float applied = action.NominalRep;
+                // A mod's gain another timeline already earned is not credited again
+                // (LiveOnlyIncome.DecideAbsorb; 0 on a cheat).
+                float applied = action.NominalRep - action.LiveOnlyAbsorbed;
                 action.EffectiveRep = applied;
                 runningRep += applied;
                 ParsekLog.Verbose(Tag,
@@ -392,7 +403,9 @@ namespace Parsek
                 || action.RepPenaltySource == ReputationPenaltySource.ContractDecline
                 || action.RepPenaltySource == ReputationPenaltySource.LiveOnly)
             {
-                float effective = -action.NominalPenalty; // already-effective (negative)
+                // Already effective (negative), less what another timeline already lost (a mod's
+                // loss only, LiveOnlyIncome.DecideAbsorb).
+                float effective = -(action.NominalPenalty - action.LiveOnlyAbsorbed);
                 action.EffectiveRep = effective;
                 runningRep += effective;
 
