@@ -14,6 +14,8 @@ Not released yet.
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.

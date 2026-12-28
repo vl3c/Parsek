@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~KERBALLOONS-SUPPORT: a KerBalloons balloon stays folded on a replay while the real one lifted the ship~~ [owner go 2026-12-28, "i want the baloons, they're cool"; mod support; DONE 2026-12-28, flown in BLN-1 and PP-105]
+
+- KerBalloons Continued 0.6.0.1 (github.com/linuxgurugamer/KerballoonsReinflated, MIT). Its one balloon part has a module of its own, `ModuleKerBalloon`, that scales and turns three objects of the model every physics frame. Parsek knew nothing of it, so a replayed ship rose with a folded balloon.
+- Built: one more pose in `ModPartModulePoll` (`ModPoseKind.Balloon`, rules in `Recording/KerBalloonModule.cs`, the drawing in `Ghost/GhostKerBalloon.cs`). Only the state is recorded (folded, out, gone), with the share it was let out from: at most two events a flight, unless a kerbal repacks it. Size and tilt are worked out where the replay is. No save format change.
+- Left as it is: a balloon still filling when a recording starts, or when a ship splits, stands full at once on the replay; one that fills in physics warp fills at the normal pace; replays are silent for the mod's inflate and burst sounds, as they are for parachutes.
+- Not a fault of the replay: a balloon ship left behind in the air ends as a crash. KSP itself deletes a ship it stops simulating in thick air, and nothing brings a balloon down. Land it before you leave it.
+- Lanes: BLN-1 (a probe goes up under a balloon, lands under parachutes, then the rewatch and the Space Center show it again; category `KerBalloonGhost`), PP-105 (the mod's parts beside their ghosts in every look). Both on `modded-parts`. Both green 2026-12-28 (`2026-12-28_2259`, `2026-12-28_1812`).
+- The mod does not save how full a balloon is, so one let out after a load vanishes at once in place of emptying over 2 s, and the replay shows the same.
+
+---
+
 ## STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays [BUILT 2026-12-28 on the owner's go of that day; flown the same day, the faults the flights showed fixed; mods, ghosts, logistics, medium]
 
 - What was wrong, read from the mods' public source and part files: launch pad arms, Raidernick's doors, decouplers and engine clips stood still; the packs' own paint and shape switches showed the default; ReStock's two ore converters stayed closed; Sterling's antennas and fuel cells kept one glow and its two-way panels did not tilt; heat and stored charge counted as supply route cargo and could make a route refused.
