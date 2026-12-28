@@ -352,7 +352,7 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. No lane flies a KSP without Parsek, since every lane is
     driven through it; a cell turns Parsek's readers off instead.
   - Seen in a KSP without Parsek on 2026-12-28 (the owner's request): refused in the main menu, at the Space Center and in flight, and no save file
-    changed. `python tools/save_without_parsek.py` in a copy provisioned with `--without-parsek`; the table is in the research note.
+    changed. At the Space Center the Load window is stuck afterwards, which needs a multiplayer quicksave copied by hand into another save. `python tools/save_without_parsek.py` in a copy provisioned with `--without-parsek`; the table is in the research note.
 
 ### R7-12 Rivals' loops and supply routes are drawn
 

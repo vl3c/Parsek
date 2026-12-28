@@ -10,7 +10,7 @@ It is a tool and not a lane, because every lane is driven through Parsek:
   `provision.py --lease` puts it back. A copy without it is marked incomplete, so no lane flies there meanwhile.
 - `tools/save_without_parsek.py --save <folder> --out <folder>` starts that copy with a small test plugin (`provision/probes/SaveLockProbe`),
   which clicks stock's own windows, photographs them and quits, and compares every file of the save before and after. Exit 0 is refused and
-  unchanged.
+  unchanged, with stock's own refusal seen at every way in; a window that never came is no answer.
 - `provision/test_without_parsek.py` holds the rules of both without a game.
 
 The unit side is lane `RACE-42-saves-need-parsek`, which runs stock's code with Parsek's readers off.

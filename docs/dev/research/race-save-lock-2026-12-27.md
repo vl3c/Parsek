@@ -1,7 +1,7 @@
 # Can a multiplayer save be made to open only with Parsek? (R7-11, 2026-12-27)
 
-Read in the decompiled KSP 1.12.5 (`Assembly-CSharp.dll`) and in the source of KSPCommunityFixes (51b2d2c). Nothing here
-was flown; lane RACE-42 is to prove it in the game. The idea: the save file names a KSP version that KSP refuses, and
+Read in the decompiled KSP 1.12.5 (`Assembly-CSharp.dll`) and in the source of KSPCommunityFixes (51b2d2c). Lane
+RACE-42 proves it in the game with Parsek, and the last section without. The idea: the save file names a KSP version that KSP refuses, and
 Parsek puts the real one back before stock reads it.
 
 **Answer:** yes, with `0.0.0.Parsek` as the version. A plain version below 0.21.0 is refused too, but it is not safe (see below).
@@ -33,7 +33,7 @@ Parsek puts the real one back before stock reads it.
 
 The Load button of an incompatible save is not grey. A click asks "Confirmation Needed: Save is incompatible with this version of
 KSP. Are you sure you want to continue?". Ok throws as in the table, so nothing loads, nothing says why, and the question stays
-until Cancel.
+until Cancel. In the Load window of the Space Center it leaves the window stuck too (last section).
 
 ## Holes, and what closes them
 
@@ -57,8 +57,9 @@ save: `harness/tools/save_without_parsek.py`, result `REFUSED, UNCHANGED`.
 | Main menu, Resume Saved | The row says "Save incompatible" and can be picked. Load asks as above; Ok throws `FormatException` and the question stays |
 | The same, for a save copied over by hand (its `.loadmeta` is older than the file) | The same. KSP reads the save again and writes a new `.loadmeta` |
 | `GamePersistence.LoadGame` on it | Null, and "The persistent SFS file is incompatible with this version of KSP." |
-| Space Center, Load, a locked quicksave | As from the main menu |
+| Space Center, Load, a locked quicksave | The same question, and Ok throws. Then the Load window cannot be closed any more: stock takes the pause menu away before it reads the file, and Cancel throws on the menu that is gone (`KSCPauseMenu.onLoadDialogDismiss`). The window was still there in flight afterwards; no file is touched. It takes a locked quicksave in the folder of a save without the lock, so a file copied there by hand: a multiplayer save does not get to the Space Center at all |
 | Flight, quickload of a locked quicksave | `FormatException`, the flight goes on |
 | The same kind of save without the lock | It opens |
 
-Every file of each save was hashed before and after: the same, but for the new `.loadmeta` of the copied one.
+Every file of the two locked saves and of the locked quicksave was hashed before and after: the same, but for the new `.loadmeta`
+of the copied one.

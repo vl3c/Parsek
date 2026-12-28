@@ -11,9 +11,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 import provision  # noqa: E402
 import save_without_parsek as check  # noqa: E402
 
-REFUSED = ["parsekLoaded=False", "menu1 afterConfirm scene=MAINMENU x", "menu2 afterConfirm scene=MAINMENU x",
-           "loadGame game=null", "spaceCenter scene=SPACECENTER x", "spaceCenterLoad forced scene=SPACECENTER x",
-           "flight scene=FLIGHT x", "flightF9 scene=FLIGHT x", "done"]
+THREW = "error=Exception: FormatException: Input string was not in a correct format."
+
+
+def _window(step, scene):
+    return ["%s %s" % (step, s) for s in (
+        "row=a compatible=False kspVersion=0.0.0.Parsek", "picked=True loadButton=True",
+        "afterLoad popup=Confirmation Needed | Save is incompatible", "confirmed=True", "afterConfirm " + THREW,
+        "afterConfirm scene=%s x" % scene)]
+
+
+REFUSED = (["parsekLoaded=False"] + _window("menu1", "MAINMENU") + _window("menu2", "MAINMENU")
+           + ["loadGame game=null", "spaceCenter scene=SPACECENTER x"] + _window("spaceCenterLoad", "SPACECENTER")
+           + ["flight scene=FLIGHT x", "flightF9 " + THREW, "flightF9 scene=FLIGHT x", "done"])
 
 
 class TakeParsekOutTests(unittest.TestCase):
@@ -55,8 +65,21 @@ class JudgeTests(unittest.TestCase):
 
     def test_a_step_that_is_missing_is_no_answer(self):
         for gone in REFUSED:
-            if gone != "loadGame game=null":
+            if gone != "loadGame game=null" and THREW not in gone:
                 self.assertEqual(2, check.judge([ln for ln in REFUSED if ln != gone], {}, "b")[0], gone)
+
+    def test_a_window_that_never_came_is_no_answer(self):
+        for step, scene in check.WINDOW_STEPS:
+            for said in ("NO DIALOG", "ROW MISSING"):
+                lines = [ln for ln in REFUSED if not ln.startswith(step + " ")]
+                lines[-1:] = ["%s %s" % (step, said), "%s closed scene=%s x" % (step, scene), "done"]
+                self.assertEqual(2, check.judge(lines, {}, "b")[0], step)
+
+    def test_a_load_that_ends_in_its_own_scene_is_wrong(self):
+        # Quickload ends in flight again, and the Load of the Space Center at the Space Center.
+        for step in ("menu1", "menu2", "spaceCenterLoad", "flightF9"):
+            lines = [ln for ln in REFUSED if not (ln.startswith(step + " ") and THREW in ln)]
+            self.assertEqual(1, check.judge(lines, {}, "b")[0], step)
 
     def test_changes(self):
         self.assertEqual(["added c", "changed b", "gone a"], check.changes({"a": "1", "b": "1"}, {"b": "2", "c": "1"}))

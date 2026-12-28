@@ -58,6 +58,19 @@ def changes(before: Dict[str, str], after: Dict[str, str]) -> List[str]:
                   + ["changed " + p for p in before if p in after and before[p] != after[p]])
 
 
+# What a refusal leaves in the probe's lines, for each way in. A scene that stays proves nothing by itself: a window
+# that never came leaves it too, and a load can end in the scene it began in.
+THREW = "error=Exception: FormatException"
+WINDOW_STEPS = (("menu1", "MAINMENU"), ("menu2", "MAINMENU"), ("spaceCenterLoad", "SPACECENTER"))
+
+
+def tried(step: str, lines: List[str]) -> List[str]:
+    """What is missing of the click through stock's window: the row, the button, the question and Ok."""
+    of = "\n".join(ln for ln in lines if ln.startswith(step + " "))
+    return [w for w in ("compatible=False", "picked=True loadButton=True", "afterLoad popup=Confirmation Needed",
+                        "confirmed=True") if w not in of]
+
+
 def judge(lines: List[str], changed: Dict[str, List[str]], retimed: str) -> Tuple[int, List[str]]:
     """(exit code, what is wrong). ``retimed`` is the copy whose dates are new: stock may rewrite its list file, the
     .loadmeta, and nothing else."""
@@ -69,12 +82,15 @@ def judge(lines: List[str], changed: Dict[str, List[str]], retimed: str) -> Tupl
     wrong = []
     if "loadGame game=null" not in said:
         wrong.append("LoadGame opened the save")
-    for step, scene in (("menu1", "MAINMENU"), ("menu2", "MAINMENU"), ("spaceCenterLoad", "SPACECENTER"),
-                        ("flightF9", "FLIGHT")):
+    for step, scene in WINDOW_STEPS + (("flightF9", "FLIGHT"),):
         states = [ln for ln in lines if ln.startswith(step + " ") and " scene=" in ln]
-        if not states:
-            return 2, ["%s was not tried" % step]
+        missing = [] if step == "flightF9" else tried(step, lines)
+        if not states or missing:
+            return 2, ["%s was not tried%s" % (step, "".join(": no '%s'" % m for m in missing))]
         wrong += ["%s left its scene: %s" % (step, s) for s in states if " scene=%s " % scene not in s]
+        at = step if step == "flightF9" else step + " afterConfirm"
+        if not any(ln.startswith("%s %s" % (at, THREW)) for ln in lines):
+            wrong.append("%s: stock did not refuse the file" % step)
     for save, what in changed.items():
         allowed = {"changed persistent.loadmeta"} if save == retimed else set()
         wrong += ["%s: %s" % (save, w) for w in what if w not in allowed]
@@ -112,7 +128,7 @@ def main() -> int:
             or not harness_run.ensure_instance_slot_lock(instance, umbrella, runtime, logger, "save-without-parsek"):
         return 2
     plugin = os.path.join(instance, "GameData", "SaveLockProbe")
-    proc = None
+    proc, staged = None, []
     try:
         dev = os.path.join(umbrella, "Kerbal Space Program")
         subprocess.run(["dotnet", "build", PROBE, "-c", "Release", "-p:KSPDir=" + dev, "--nologo", "-v", "minimal"],
@@ -122,6 +138,7 @@ def main() -> int:
                         os.path.join(plugin, "SaveLockProbe.dll"))
         saves, stamp = os.path.join(instance, "saves"), time.strftime("%H%M%S")
         as_saved, retimed, control = ("lock%s-%s" % (stamp, n) for n in ("as-saved", "copied", "plain"))
+        staged += [os.path.join(saves, s) for s in (as_saved, retimed, control)]
         stage(args.save, os.path.join(saves, as_saved), True)
         stage(args.save, os.path.join(saves, retimed), False)
         stage(CONTROL, os.path.join(saves, control), True)
@@ -143,6 +160,7 @@ def main() -> int:
             print("still running after %d s; stopped" % BUDGET_SECONDS)
             runtime.kill_tree(proc)
             time.sleep(5)
+        # Read before the saves are moved to the result folder.
         after = {s: tree(os.path.join(saves, s)) for s in before}
         changed = {s: changes(before[s], after[s]) for s in locked}
         changed["quicksave in " + control] = [c for c in changes(before[control], after[control])
@@ -161,8 +179,14 @@ def main() -> int:
         print({0: "REFUSED, UNCHANGED", 1: "WRONG", 2: "DID NOT RUN"}[code], *wrong, sep="\n  ")
         return code
     finally:
-        # The test plugin never stays in the copy's GameData.
-        if os.path.isdir(plugin) and (proc is None or proc.poll() is not None):
+        if proc is not None and proc.poll() is None:
+            runtime.kill_tree(proc)
+            time.sleep(5)
+        # The test plugin and the saves do not stay in the copy.
+        for save in staged:
+            if os.path.isdir(save):
+                shutil.move(save, os.path.join(out, "saves", os.path.basename(save)))
+        if os.path.isdir(plugin):
             kept = os.path.join(instance, provision.WITHOUT_PARSEK_DIR, "SaveLockProbe-%d" % int(time.time()))
             os.makedirs(os.path.dirname(kept), exist_ok=True)
             os.replace(plugin, kept)
