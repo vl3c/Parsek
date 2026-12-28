@@ -198,8 +198,18 @@ each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Pref
 itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
+## Magico13's small mods, read on 2026-12-28
+Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
+
+- **Tree Toppler 1.1.4.4.** A cheat that opens tech nodes without taking science. They are filed as free unlocks (todo MOD-FREE-TECH-UNLOCK-CHARGED). Its Lock All changes the node states without an event, so Parsek may open again the nodes its timeline holds.
+- **Editor Time 1.0.7.4.** Adds the real time spent in the VAB or SPH to the game's clock (`flightState.universalTime`). Parsek reads that clock, so later flights can start or end while the player builds; what is due happens in the next scene.
+- **Dated QuickSaves 1.2.5.2.** Renames quicksaves and adds its own timed saves. Parsek keeps the recording files every kept save names, and a Mission Rewatch copies the save folder first, so many kept saves cost disk space and time there.
+- **NIMBY 1.1.3.4.** Refuses a recovery far from the space center or a beacon ship, then runs stock's own button action, so Parsek's checks still apply. The Recover button on a space center marker is not covered by the mod.
+- **Ship Save Splicer 1.1.6.2.** An imported ship gets a new launch id and counts as a ship Parsek did not record. Kerbals it brings along appear without a hire; what a rewind does with them was not checked.
+- **Sensible Screenshot 1.2.5.6, Wwwwwwwww 1.1.4.4.** Screenshot file names, and a held walk key on EVA. Nothing to build.
+
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control upgrade ahead gives the contract limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`); the Administration strategy limit still reads the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control or Administration upgrade ahead gives the contract or strategy limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`, `StrategySlotLimits`); the Career window still shows the strategy limit of the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
 
 It changes the number of levels only through a config: its own config keeps stock levels, prices and limits (since 1.1.23; 1.1.22 shipped wrong reputation and hire values). It reads the config once per game start, and a save stores a building's level as a fraction, so adding a config with other level counts to a career moves its buildings to other levels.
 
@@ -210,9 +220,15 @@ Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namesp
 
 - Works by construction: switching a strategy on and off is captured, and every multiplier goes through stock's currency query like a stock strategy's.
 - A program (`ContractEffect`) is a Contract Configurator contract the mod accepts on its own: next section.
-- Not handled yet: money the mod pays directly under `TransactionReasons.Strategies`, the I / II / III levels of one strategy and strategies that exclude each other, the mod's own number of strategy slots, and what an effect remembers in its saved node.
+- Money the mod pays directly under `TransactionReasons.Strategies` is counted once after a rewind (`Patches/StrategiaPatches.cs`, design 3.15 step 9): Massive Launches' bonus for a heavy ship in orbit, To Boldly Go's rewards for a new biome or planet, Local Research's extra science, Media Circus' reputation for kerbals coming home and for a building that falls, Free Ice Cream's monthly cost and reputation, the penalty of a cancelled program.
+- Its CustomBarnKit settings pay 2.5 reputation for every kerbal aboard a recovered ship, where stock pays none: on the timeline as "Income (Crew recovered)", once per kerbal and launch (`CrewRecoveryScope`).
+- A price its effects change is on the ledger as what was paid: the upgrade of a strategy to its next level, a cheaper or dearer hire, tech node, repair or launch. The extra reputation Media Circus takes when a kerbal dies is in the death's own row.
+- The levels I / II / III (`UpgradeableStrategy`, one family by config name), the exclusions (`IncompatibleRequirement`, `IncompatibleGroupRequirement`) and the slot the mod keeps free count in the activation block (`GameActions/StrategiaStrategies.cs`, design 11.3). A level the timeline switches on takes over the reputation the level before it gave (design 11.7).
+- Astronaut Training needs nothing: the mod gives its experience from `onKerbalTypeChange`, which stock fires from the `ProtoCrewMember.type` setter (decompiled), so a hire the timeline makes again (`KerbalsModule.PromoteReachedCommittedHires`) gets it while the strategy runs.
+- The mod's own fault, seen in SGA-1: Free Ice Cream does not forget the reputation it gave after taking it back, so leaving the Space Center right after switching it off throws a `NullReferenceException` in `ReputationTicker.OnUnregister`. The pools did not change.
+- Limits: after a rewind the Slot Machine draws new numbers for contracts not finished yet. With more than three Administration levels (Komplexity) the Career window shows the slot number of the nearest of the three ledger levels; the activation block reads the exact one.
 
-**Status:** Support is being built (owner go 2026-12-28). Not flown.
+**Status:** Supported (owner go 2026-12-28). Lanes SGA-1 and SGA-2 on `modded-strategia` are green (2026-12-28) with ReStrategia: monthly payment, level change, slot and exclusions across a rewind. The other payments have unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`, `StrategiaStrategiesTests`); the original Strategia was not flown.
 
 ## Contract Configurator
 Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.
@@ -226,6 +242,17 @@ The mod makes its offers itself, so stock's generation hook never sees them, and
 Known limits: what a contract does when it is accepted beyond stock's own work (kerbals or ships it creates, values its expressions store) is not done again for a contract the timeline puts back (todo CONTRACT-PACK-ACCEPT-EFFECTS). A contract that counts vessels may count a ghost (user guide, Other Mods and Rewinds).
 
 **Status:** Unit tests on stand-in types (`ContractPackRuleTests`); lane CCR-1 on `modded-discovery`, green 2026-12-28.
+
+## Dang It! (read on 2026-12-28)
+Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. It needs ModuleManager, ToolbarController, ClickThroughBlocker and SpaceTuxLibrary.
+
+- **What it does.** Part modules age and roll for a random failure, on the ship being flown only (`FailureModule.FixedUpdate` compares with `FlightGlobals.ActiveVessel`). A kerbal repairs a part on EVA with spare parts. Age and failure are saved with the part.
+- **Nothing fails on a replay, a loop, a supply route or a ship left alone.** A ghost has no part modules, and an unloaded ship never rolls. A loop or a route repeats the flight as it was flown, its failures included.
+- **After a rewind** the replayed flight keeps its failures, and the ship comes back from its snapshot with the age and the failures it had. A new flight or a Re-Fly rolls again from the state in the save it starts from.
+- **On the replay:** a failed engine goes out, a burst tyre and its repair show, a part that explodes is gone. A leak, a drained battery and a dead reaction wheel have nothing to show. The red glow, the alarm and the messages belong to the moment and are not replayed. A failed lamp goes dark (todo LOST-LAMP-STAYS-LIT). Two cosmetic gaps are open: a thruster that fails while firing (todo FAILED-THRUSTER-KEEPS-ITS-PLUME) and a failed antenna, which breaks off on the replay while the real one still stands (`deployState` is set to BROKEN and the model is left alone).
+- **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
+- **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
+- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
@@ -668,13 +695,19 @@ A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by i
 **Status:** read from the source only, nothing built.
 
 ## Station Science - labs and long experiments
-Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
+Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; needs ModuleManager and SpaceTuxLibrary). Parts and results read 2026-12-23; the whole source, the contracts, visits and routes read 2026-12-28. The GitHub download carries the source's files, and its DLL decompiles to the same code as a build of the source. No network access, no file writes, no Harmony patches. SpaceTuxLibrary was not read.
 
+- What it does. The Research Lab makes Eurekas, the Cyclotron Kuarqs and the Zoology Bay Bioproducts (from Kibbal). They fill an experiment pod over hours or days; a full pod gives its result.
 - Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already. With SystemHeat installed the mod's own patch replaces the module that switches them on three labs (Research Lab, Cyclotron, Zoology Bay) and they stay dark in the game too.
-- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`).
-- Rewind. The mod keeps the experience its labs gained in its own save data (`StnSciScenario`), which a rewind takes back to the rewind point like any mod's.
+- Progress. How full a pod is and when it was finished are saved with the ship (resources, `StationExperiment.launched` / `completed`, the converter's `lastUpdateTime`). A rewind takes them back with the ship, a station put back at a recording's end gets them from its snapshot, and stock catches the labs up when the ship loads. A Parsek time jump is no working time for a lab (`ConverterJumpPolicy`). Replays run no part modules, so they make and pay nothing.
+- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`). The mod adds no science behind stock's back.
+- Contracts. "Do this experiment in orbit of X and bring the pod home" (`StnSciContract`) is paid by stock's contract system, so the timeline has it. The first one per experiment and planet pays 30 times the funds. After a rewind that first-time offer can come twice: todo STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE.
+- Experience. The labs' experience (`StnSciScenario.xp`, half of each finished contract's value) decides how hard and well paid the next offers are. A rewind takes it back, and a contract the timeline completes again does not add it (Parsek files it without `OnCompleted`), so offers stay smaller for a while. Accepted limit ("Any mod with its own saved state").
+- Visits. A lab switches its own lights when it starts or stops working and each time its ship loads. Parsek records that as a part unfolding, so a look at a station with a working lab is probably kept as a flight: todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION.
+- Supply routes. Kibbal is ordinary cargo. Eurekas, Kuarqs and Bioproducts cannot be pumped (transfer NONE), and pods cannot be stored as cargo, so a route brings no pods and no results; the player flies those. A run that also takes a pod with Bioproducts or half its Eurekas away from the station makes no route (`FlowDoesNotClose`: the ship leaves with something it neither launched nor loaded). Fly the Kibbal run without a pod.
+- The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
-**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts, visits and routes read, not flown; two gaps open in the todo.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
@@ -686,6 +719,25 @@ Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1
 - Not Parsek's: its payment after a building upgrade does not happen in Lite and Medium, because `OnKSCFacilityUpgraded` first uses a button those modes never make and throws.
 
 **Status:** xUnit-proven (`KerbinInstituteTests`), not flown.
+
+## Orbital Material Science (NEOS) - station labs, pod and EVA experiments
+Version 0.10.0 (CKAN NehemiahEngineeringOrbitalScience, mwerle/OrbitalMaterialScience, GPL-3; needs ModuleManager and KIS), read 2026-12-28 from its whole source and against decompiled stock 1.12.5. This is the maintained line; the older packages on CKAN (OrbitalMaterialScience, KerbalLifeScience) give way to it. The GitHub zip has the hash CKAN lists, and its DLL decompiles to the same code as a build of the source. No network access, no Harmony patch, no program started; it writes one file, its own `settings.cfg` in GameData.
+
+Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and MEP-825 labs with racks and experiment containers), Kerbal Life Science (kerbals as test subjects in the MPL-600) and KEES (experiments a kerbal hangs outside with KIS).
+
+- **KIS.** KEES needs it, and Parsek does not support KIS (owner ruling above). CKAN always brings KIS along. A manual install without KIS and without the `KEES` folder keeps the other three; with the folder but no KIS its carrier shows an "Attach PEC" button that couples the ship to a part prefab (the mod's fault, by reading). The zip also carries ModuleManager 4.2.3: skip it when a newer one is installed.
+- Progress. Lab time, exposure and the like are part resources, the steps of an experiment are saved in its part module (`NE_ExperimentData`), and the mod has no scenario module. A rewind or Re-Fly takes them back with the ship, and a station put back at a recording's end gets them from its snapshot.
+- Away from the station. A lab notes when it last worked (`Lab.last_active`) and catches up when its ship loads, as far as the electricity aboard goes. Time warp counts, as in stock. A Parsek time jump should not and does: todo NEOS-LAB-WORKS-THROUGH-A-JUMP.
+- Science. Results are stock `ModuleScienceExperiment` data with their own subjects, sent or recovered the stock way, so the timeline has them. No configured lab pays science behind stock's back.
+- Contracts. "Run this experiment in orbit of X and bring it home" (`KEESExperimentContract`, `KeminiExperimentContract`) is paid by stock's contract system. There is no first-time bonus: the same pair can be offered again at the same pay, so it needs no goal key. A Kemini contract lends its experiment part until it is bought; one the timeline puts back after a rewind does not (todo CONTRACT-PACK-ACCEPT-EFFECTS).
+- Moving experiments. "Move" hands an experiment to another container of the same ship, docked ships included. It is saved with the ship and is right after a dock and undock. Nothing of it shows from outside.
+- Visits. Starting, moving or finishing an experiment is no event Parsek records. A visit in which the player does only that is dropped like one that only pumps fuel (flight recorder design, "No-op auto-discard"). The running game keeps the work; after a rewind to before the visit it has to be done again. A visit with a dock, an EVA or a burn is kept. The labs do not switch lights through an animation, so ANIMATED-LIGHT-COUNTS-AS-AN-ACTION does not touch them.
+- Test subjects. The mod knows its test subject by name. When a kerbal held for a later flight is swapped for a stand-in aboard the ship the player flies (`SwapReservedCrewInFlight`), the running step stops ("Test subject left lab") and starts over with another kerbal. Accepted limit.
+- Supply routes. Experiments are neither stock inventory parts nor pumped, so a route brings none; the player flies them. A delivery ship whose own lab works on the way gains lab time, which refuses the route as cargo with no recorded source. The rule for weightless, untransferable resources in PR 3945 (`EnergyResources`) covers all of the mod's resources.
+- Replays. The racks are inside the ship. Three things do not move: the MEP-825's exposure platform and robot arm with its warning light, the picture on an experiment container, and the lid of a KEES case. Todo NEOS-PLATFORM-NOT-ON-REPLAYS.
+- By design of the mod: the MEP-825's arm jams at random until an Engineer repairs it on EVA. A rewind rolls the dice again.
+
+**Status:** read from the source only, not flown, nothing built.
 
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
@@ -821,6 +873,19 @@ DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-
 
 **Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
 
+## Losket - scorch, soot and dust on parts (read on 2026-12-28)
+Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) after the owner's question. Not every file was read in full: its windows, storms, ground, hull and heat shield tile code were only searched. The GitHub release zip is the file CKAN lists (same sha256) and holds one DLL, one shader bundle, configs and textures. The DLL is the code of the tagged source (built, decompiled and compared; only the version stamp differs) and the configs have the same text. The bundle holds the source's four shaders with the same settings and passes; their compiled code was not compared. Not flown with Parsek, and not supported yet.
+
+- **What it does.** It adds three modules to every part but kerbals, asteroids and comets: reentry scorch, engine soot and dust. Each keeps its totals with the part and draws them with an extra see-through copy of the part's mesh and a shader of its own. It needs only ModuleManager.
+- **No clash found.** No Harmony patches and no network use. It writes no files but its own style presets, and works on the parts of loaded ships only, so it leaves replays alone. Dust lowers what a real solar panel makes, which changes nothing Parsek writes down that was found.
+- **Replays show clean parts.** A ghost is built from the part's prefab and runs no modules. The numbers are not lost: a recording keeps the part's `MODULE` nodes in its start and end snapshots, so a flight recorded with the mod installed could show its marks once support is built.
+- **Career, by reading.** Rewind and Re-Fly load a save, and the marks are in it. A ship Parsek puts back at the end of a recording comes from the end snapshot, with its marks. The mod itself cleans a ship on the pad (except scorch painted in the editor), and says recovery cleans too.
+- **Recordings get bigger with the mod installed, supported or not.** Estimated with made-up values in the snapshots of two test ships: about 40 bytes for a clean part and 300 for a part with all three marks. A snapshot of 68 parts went from 17 KB to 20 KB clean and 38 KB fully marked.
+
+How replays could show the marks, with the sizes and the open points: todo LOSKET-MARKS-ON-REPLAYS.
+
+**Status:** read from the source; nothing built, nothing flown.
+
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
 
@@ -854,6 +919,36 @@ Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBl
 - **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
 - **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
 - **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
+
+## Resurfaced and Technicolor (read on 2026-12-28)
+Read from the public source (Tantares/Resurfaced, GPL-3.0, release v1.3 of 2025-05-25) after the owner's question. Not flown with Parsek. No support is built.
+
+- **Two mods in one zip.** Resurfaced is two shader bundles and one config: metal and paint materials other mods can ask for. Technicolor is a paint tool for the editor. It needs Shabby (so Harmony), which Deferred needs too.
+- **What was checked.** The GitHub zip is the file CKAN lists (same sha256). The shipped `Technicolor.dll` is the one in the repository's v1.3 tag; it was decompiled, its method list compared with the source and its paint code read beside it: no difference found, and no network use or file writes. The compiled shader bundles cannot be compared with their source.
+- **CKAN installs the shaders only**, not Technicolor. By hand, leave out `Technicolor/Plugins/0Harmony.dll`: it is a second copy of Harmony, and HarmonyKSP then warns about multiple installations at every start. Take the release, not the repository's `GameData`: the newer DLL there calls code that Shabby 0.4.2 does not have.
+- **Alone it changes nothing the player sees.** Only parts whose mod names its shaders use them, for example MirrorShields, Boring Crew Services, Big Blue Refilled, and newer builds of Tantares and Bluedog Design Bureau. Stock and ReStock parts get them, and the paint tool, from ReStockPBR (next section).
+- **Replays: the materials are right.** They sit on the part's model, and a ghost takes the prefab's materials. The shaders keep stock's names for tint and glow (`_Color`, `_EmissiveColor`).
+- **Replays: the chosen paint is missing** (todo TECHNICOLOR-PAINT-ON-REPLAYS). Technicolor puts the colours on the real part's renderers from its part module (a property block), which a ghost does not have. The ghost shows the colours stored in the model file or in the part's Shabby material config, for example white with black trim on the one ReStockPBR tank looked at: not pink, not black. Fairing panels show the texture of the stock fairing module.
+- **Real ships keep their paint**, also ones Parsek spawns: it is saved with the part, and so in every recording made with the mod.
+- **Deferred** is recommended by the author, and required by ReStockPBR. Textures Unlimited can be installed beside it as long as no part gets both.
+
+## ReStockPBR (read on 2026-12-28)
+ReStockPBR (Nertea and Kavaeric, github.com/PorktoberRevolution/ReStockPBR) gives most stock and ReStock parts new metal-and-paint surfaces and lets the player paint them with Technicolor. Newest release 0.0.6 of 2025-06-26, called an alpha by its authors, the repository quiet since 2025-07-06. Not on CKAN. The owner asked for support on 2026-12-28 (plan: todo TECHNICOLOR-PAINT-ON-REPLAYS). Read from its public files; nothing was flown.
+
+- **No code of its own.** Configs (MIT), models and pictures (all rights reserved; Parsek ships none of them). The part configs in the 0.0.6 zip are those of its tag, text for text. The download is 341 MB, about 1.1 GB on disk, and ReStock's own pictures stay loaded beside it, so the game needs more memory.
+- **Needs** ReStock 1.5.1, ModuleManager, Shabby 0.4.1, Deferred 1.2.6 and Resurfaced with Technicolor 1.3, or newer. It goes on top of ReStock and replaces nothing of its files. ReStockPlus is optional.
+- **Its zip also carries test builds of Shabby (0.4.3) and Technicolor, and a second `0Harmony.dll`.** Their method names match the public source (Shabby's `mpb` branch, Resurfaced at b1ade18). Shabby's test build changes how stock parts are highlighted and tinted by heat. The mod's issue 99 reports that StageRecovery fails to start with it and works with the released Shabby.
+- **Use the released ones instead:** from the zip take only `ReStockPBR` and `ReStockPlusPBR`, with Shabby 0.4.2 from CKAN and Technicolor from Resurfaced v1.3 (without its `0Harmony.dll`). By reading this is enough: its readme asks for no more, and every paint zone and colour name its configs use is the same in both Technicolor versions. Not tried in the game.
+- **Open reports of the mod itself:** radiators lose their paint in flight (96), lamp glow does not work with painted parts (15), Ferram (85), decouplers that do not decouple (101; its text could not be read). These are about real ships and not for Parsek to fix.
+- **What it changes on parts:** 475 configs that change a part and 19 new parts. A paint module on 477; new models; 233 of the changes remove a part's stock variant module and most add one with other variant names. A ship saved before the mod was installed can show another variant, as the authors warn, and so can its replay: a ghost then takes the variant stock's own load takes (`MatchVariantNode`). Cargo bay animations have new names, which ghosts read from the installed part. Fuel lines and struts stretch two more pictures, by the key ghosts already read (`stretchTextures`).
+- **Replays today: new models and surfaces, wrong paint.** Technicolor writes every paintable part's colours when the part loads, also when the player picked none. A ghost shows the colours stored in the model instead, close to the default look on the one tank looked at.
+
+## MirrorShields (read on 2026-12-28)
+MirrorShields 1.3 (Lonelykermit, GPL-3.0) is one part: a mirror in five shapes with a choice of pattern, frame and tint. Read from its public repository after the owner's question. Not flown with Parsek.
+
+- **No code.** One config, one model, three pictures. It needs Resurfaced (with Shabby), B9PartSwitch and ModuleManager. CKAN downloads it from SpaceDock; that zip was not opened, but its unpacked size on CKAN is that of the repository's files to the byte. The folder `GameData/MirrorShields` of the GitHub tag 1.3 is the whole mod.
+- **Replays, by reading: nothing to build.** The mirror is the model's own material, which a ghost takes over. Shape, pattern, frame and tint are B9PartSwitch choices made with `transform` lists and `scaleOffset`, both of which ghosts already follow (`GhostB9Subtypes`).
+- **Reflections** come from the game's reflection box, 500 m wide in stock (`FlightReflectionProbe`, decompiled). It hangs on the camera's pivot (`FlightCamera`), so it goes along to a watched replay. A mirror more than about 250 m from what the camera follows can lose them, a real one as well as a replayed one.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
