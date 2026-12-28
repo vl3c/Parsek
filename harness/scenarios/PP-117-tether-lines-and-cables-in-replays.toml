@@ -19,7 +19,7 @@
 #
 # HOST: EVA-17's (`eva2-lko-crewed`) on `modded-parts`. Its times too: she turns while the pack fires, so
 # "down" does not undo "up" and she leaves at about 1.5 m/s; the hatch is in reach only right after the
-# four bursts. F2 around each picture hides the windows of the other mods.
+# four bursts. F2 around the replay's pictures hides the windows of the other mods.
 #
 # READING A RED. No `Valentina Kerman tethered to`: the mod clipped no line (its key, its reach of 3 m).
 # That line but no `Cable: CableHeld ... kind=line`: its list was not read (`[KspTethers]`). Recorded but
@@ -30,7 +30,9 @@
 # (6) every verb refuses at once; (7) the recording count is EVA-17's shape; (8) operator until a p50
 # exists; (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: NOT YET GREEN. 2026-12-28_1825: GhostCables 2 of 2 passed; the spacewalk had no line (above).
+# STATUS: NOT YET GREEN. GhostCables passed 2 of 2 on both flights. 2026-12-28_1825: no line (above).
+# 2026-12-28_1846: the line was clipped on but not recorded, because the lane had switched off
+# autoRecordOnFirstModificationAfterSwitch, which no player can; and MenusKey was refused in the rewatch.
 # =============================================================================
 schema = 1
 id = "PP-117-tether-lines-and-cables-in-replays"
@@ -61,6 +63,9 @@ steps = [
   { cmd = "StartRecording", expect = "OK", budget = 180 },
   # Room for the rewatch, which starts at the recording's start, to stop before she is clipped on.
   { cmd = "WarpToUT",   args = { ut = "488", maxRate = "1" }, expect = "OK", budget = 60 },
+  # On again, as every player has it: while she is flown and nothing is changed on her yet, it is what
+  # keeps her recording fed (PhysicsFramePatch.ShouldSampleActiveVesselInBackground).
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "pp117-exit" }, expect = "OK" },
   { cmd = "EvaExit",    args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "2" }, label = "ex", expect = "OK", budget = 120 },
   # Y is the mod's here: the first press starts its aiming, the second clips to the nearest part. The
@@ -69,10 +74,7 @@ steps = [
   { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK", budget = 60 },
   { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "pp117-key-done" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "${ex.ut+7}", maxRate = "1" }, expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "pp117-live-line" }, expect = "OK" },
-  { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
   { cmd = "EvaMove",    args = { mode = "jetpack", dir = "up", seconds = "0.5" }, label = "out", expect = "OK", budget = 90 },
   { cmd = "EvaMove",    args = { mode = "jetpack", dir = "down", seconds = "0.5" }, expect = "OK", budget = 90 },
   { cmd = "EvaMove",    args = { mode = "jetpack", dir = "down", seconds = "0.5" }, expect = "OK", budget = 90 },
@@ -90,7 +92,10 @@ steps = [
   { cmd = "EnterWatchMode", args = { index = "${w.watchedAfter}", distance = "8", pitch = "10", heading = "60" }, expect = "OK", budget = 120 },
   { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "${ex.ut+7}", maxRate = "1" }, expect = "OK", budget = 60 },
+  # From two sides: one of them has the sun behind it.
   { cmd = "CaptureScreenshot", args = { label = "pp117-replay-line" }, expect = "OK" },
+  { cmd = "EnterWatchMode", args = { index = "${w.watchedAfter}", distance = "8", pitch = "10", heading = "240" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp117-replay-line-other-side" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${end.endUT}", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "pp117-replay-moving" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
@@ -136,7 +141,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two loads 600, batch 300, warp 180, recording 180, EVA verbs 120 + 4 x 90 + 120, waits 120, keys 7 x 60,
+# Two loads 600, batch 300, warp 180, recording 180, EVA verbs 120 + 4 x 90 + 120, waits 120, keys 4 x 60,
 # commit / exit 240, rewatch 420 + 420, its waits 420.
 budgetSeconds = 3600
 
