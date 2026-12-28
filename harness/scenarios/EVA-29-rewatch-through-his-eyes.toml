@@ -26,6 +26,7 @@
 # (8) operator until a p50 exists (first flight: 194 s); (9) done. No mouse, no focus.
 #
 # STATUS: LIVE-PROVEN 2026-12-28 on its first flight, `2026-12-28_1716`, flown under the number EVA-28.
+# CHANGED the same day, not flown since: he gets up with the view on, was: the normal view came back.
 # =============================================================================
 schema = 1
 id = "EVA-29-rewatch-through-his-eyes"
@@ -91,9 +92,9 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "eva29-seated-down" },                     expect = "OK" },
   { cmd = "MissionMark",       args = { label = "eva29-gets-up" },                         expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+36}", maxRate = "1" },               expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva28-got-up" },                          expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-got-up" },                          expect = "OK" },
   # ---- he walks, with the view still his ----
-  { cmd = "MissionMark",       args = { label = "eva28-walks" },                           expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva29-walks" },                           expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${mv.startUT+2}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva29-walking" },                         expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
@@ -126,10 +127,10 @@ required = [
   "(?s)MISSIONMARK label=eva29-on-foot .*?Kerbal head hidden for his own view: part='ghost_part_[0-9]+' meshes=[1-9][0-9]*.*?Watch mounted camera view on: [^\\r\\n]*'EVA, Jebediah Kerman' part=kerbalEVA pid=[0-9]+ module=-2.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch kerbal picture check: [^\\r\\n]*eyes=\\([^)]*\\) headMeshes=[1-9][0-9]* hidden=True.*?MISSIONMARK label=eva29-sits-down ",
   "(?s)MISSIONMARK label=eva29-on-foot .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=EVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?rewatch probe check=Look look=left pitch=0 yaw=-100.*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Kerbal head shown again: .*?Watch mounted camera view on: .*?MISSIONMARK label=eva29-sits-down ",
   # Seated: the ship's ghost carries him as the same part, and the view is still his.
-  "(?s)MISSIONMARK label=eva28-sits-down .*?Watch mounted cameras read: [^\\r\\n]*vessel='SEAT1 Seat Pod' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?MISSIONMARK label=eva28-gets-up ",
+  "(?s)MISSIONMARK label=eva29-sits-down .*?Watch mounted cameras read: [^\\r\\n]*vessel='SEAT1 Seat Pod' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?MISSIONMARK label=eva29-gets-up ",
   # He gets up: the watch goes with him to his own row, and the view is still his (design 7.12).
-  "(?s)MISSIONMARK label=eva28-gets-up .*?Watch mounted cameras read: [^\\r\\n]*vessel='Jebediah Kerman' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?MISSIONMARK label=eva28-walks ",
-  "(?s)MISSIONMARK label=eva28-walks .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?Kerbal head shown again: [^\\r\\n]*gone=0.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=eva28-watched ",
+  "(?s)MISSIONMARK label=eva29-gets-up .*?Watch mounted cameras read: [^\\r\\n]*vessel='Jebediah Kerman' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?MISSIONMARK label=eva29-walks ",
+  "(?s)MISSIONMARK label=eva29-walks .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?Kerbal head shown again: [^\\r\\n]*gone=0.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=eva29-watched ",
   "\\[Rewatch\\] Leave reason=Seam",
 ]
 forbidden = [

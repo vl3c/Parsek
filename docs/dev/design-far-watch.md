@@ -482,7 +482,7 @@ The owner's choice of 2026-12-28, "Follow the kerbal everywhere": "The view goes
 - **When he is gone** (dead, or on no ghost of the flight), the normal view comes back and the watch goes on with the ship he was last on.
 - **Nothing is recorded for it** and no recording is changed.
 - **Log** (tag `CameraFollow`): `Watch read where '<name>' is in the flight: tree= ship= stays=n [#row from..to aboard|eva]` (`?` marks a stay known only from the start of the ship), `Watch follows the kerbal whose eyes are the view: '<name>' from=# to=# vessel= ut= waitedS=`, `Watch mounted camera moved with the kerbal: rec=# from .. to ..`, `Watch no longer follows the kerbal whose eyes were the view: ... reason=`; `inCabins=` on 7.8's `Watch mounted cameras read:` counts the kerbals in cabins, `cabins=` the cabins; `Cabin seen by another kerbal: ... viewer=` (tag `GhostCabin`).
-- **Proof:** `WatchKerbalFollowTests`, the in-game category `CabinView`, lanes EVA-29 (hatch out and in), EVA-28 (outside seat), IVA-2 (cabin to cabin). A looped mission and a separation have unit tests only.
+- **Proof:** `WatchKerbalFollowTests`, the in-game category `CabinView`, lanes EVA-30 (hatch out and in), EVA-29 (outside seat), IVA-2 (cabin to cabin). A looped mission and a separation have unit tests only.
 
 ## 8. The Ship-Safety Check
 
