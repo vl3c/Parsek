@@ -191,7 +191,7 @@ namespace Parsek
 
         private static Recording View(Recording recorded, Recording aimed, Path path)
             => path.Sections == null ? aimed
-                : recorded.CreateReadViewWithPath(path.Points ?? aimed.Points, aimed.OrbitSegments, path.Sections, path.Bridges, path.Key);
+                : recorded.CreateReadViewWithPath(path.Points ?? aimed.Points, aimed.OrbitSegments, path.Sections, path.Bridges, path.Key, aimed.ViewLeftOn);
 
         // ------------------------------------------------------------------ the stretches of a recording
 

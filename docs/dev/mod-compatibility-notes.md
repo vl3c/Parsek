@@ -157,6 +157,42 @@ icons. No GameEvent announces a change.
 - **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
   check starts again at each load.
 
+## Mk-33, MOLE, Pathfinder and the Wild Blue plugins (read on 2026-12-28)
+
+Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. None of them was flown with Parsek. No support is built.
+
+**Mk-33** (configs GPL-3, art all rights reserved)
+- Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
+- No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
+- Dark on replays: the landing light on the nose and main gear, and the brake light (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
+- Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
+
+**MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
+- Safe by source: no network, no other programs, no Harmony; pictures for its screens are read from disk. Its plugin and the Wild Blue DLLs in the GitHub zip match builds of the source (one iterator in WBIResources is printed differently by the decompiler), and so does KerbalActuators (the copy in Pathfinder's zip). The ModuleManager in the zip was not compared. Install by CKAN: the zip brings its own, older ModuleManager.
+- WBIResources changes stock parts: the Hitchhiker can also work as a laboratory, the RTG and the large fuel cell move to another tech node, fuel cells also make water, and both drills use the mod's own drill module.
+- Experiments give stock science with stock subjects, so the timeline counts them once. The laboratories pay beside that, see the next two points. A rare result unlocks a tech node; Parsek files that as a free unlock (`FreeTechUnlockCapturePatch`).
+- Laboratory science can be earned twice after a rewind (todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result).
+- Both are paid for the time a Parsek time jump skips (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP).
+- A miner that Parsek puts back at the end of its recording can stop mining (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+- Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
+
+**Pathfinder** (code GPL-3, art all rights reserved; the same five plugins as MOLE plus its own; Classic Stock Resources, KAS, KIS and Buffalo 2 only recommended)
+- Safe by source: no network, no other programs, no Harmony. It reads and renames only its own play mode files. Its DLL matches a build of the source, and the four Wild Blue DLLs in its zip are the same files as in MOLE's. Install by CKAN, for the same reason as MOLE.
+- **Bases on replays.** Unfolding is stock's own animation module, extended (`WBIManagedAnimation`, with WildBlueCore `WBIModuleAnimateGenericExtended`), so a base that is set up or packed during a recording should do so on the replay. The same holds for its solar panels and for window lights made with `ModuleColorChanger`.
+- **Switching a module's role** changes tanks, converters and the cabin inside, not the outside. The ship's snapshot holds the choice.
+- **Wrong on replays** (todo WILD-BLUE-LOOKS-ON-REPLAYS): logo panels that are off by default are drawn, lamps (`WBILight`: Gaslight, Conestoga, the Rangeland launch pad) stay dark, the smoke pipe does not rise, and tracking dishes do not turn.
+- **Science:** the shared faults above, plus two payments of the same kind: the geology lab's bonus for analysing a biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
+- **Mass drivers** send cargo to another ship without docking, and the shipment waits in the mod's own save data. A supply route needs a dock, so it cannot be made from one. After a rewind to before the shot, the cargo is back in the save and the replay does not send it again.
+- **Airpark** (KerbalActuators) holds a ship still in the air and calls it landed. What Parsek makes of a recording that ends that way was not traced.
+- It also gives three stock wings switchable tanks and adds Pathfinder parts to stock's outpost contracts.
+
+**Psi Wedge** (CC BY-NC-ND, configs only): its lights and part switches are handled already. It shares the laboratory science and time jump faults through the older copy of the same code in WildBlueTools. Its `ModuleTimedScienceExperiment` was not read.
+
+**Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
+
+**What support would take:** one medium PR for all four mods: mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the three payments, both cycle clocks in `ConverterJumpPolicy`, drills found by type, and one test install with a parity lane. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -868,6 +904,17 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **Replayed ships are left alone.** The mod acts on loaded ships and their parts. A ghost has neither, and Parsek never loads a map marker's vessel. Its motion detector looks for real kerbals only.
 - **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
+
+## KRASH (practice flights, read on 2026-12-28)
+Read from its public source (github.com/linuxgurugamer/KRASH e208075, version 0.5.34.2, for KSP 1.12, MIT with GPL parts; needs ToolbarController and ClickThroughBlocker) after the owner's question. The DLL in the GitHub release, decompiled, holds the names and texts of that source and nothing more, and the zip has the checksum CKAN lists. No Harmony, no network, no writes outside its own settings, the save folder and `Ships/krash_temp.craft`. Not flown with Parsek.
+
+**Do not use it in a save with Parsek yet, career, science or sandbox: the practice flight stays on the timeline** (todo KRASH-PRACTICE-JOINS-THE-TIMELINE).
+
+- **What it does.** Simulate in the VAB or SPH saves the game as `KRASHRevert`, sets `shelterSimulationActive` in its scenario module `KRASHPersistent`, pays the ship's price in, and launches as stock does (`FlightDriver.StartWithNewLaunch`). A few frames later it can put the ship in an orbit or above a landing place (`SetShipOrbit`). Its own pause menu ends the practice: Terminate loads `KRASHRevert`, writes it over `persistent` and starts it in the editor. A Restart is stock's revert to launch.
+- **Why the flight stays.** That load is one Parsek does not know ("An unannounced load" above): `LoadReconcilePolicy` reads it as `InSessionOther` and keeps memory's timeline. Leaving the flight has committed it by then. The clock is back before the launch, so the practice lies ahead: it plays as a ghost, its ship becomes real at the end, its kerbals are held or die on that date, and its science, milestones and contract rewards are paid. A flight on the timeline cannot be deleted. A practice that never left the pad is discarded, as any idle flight is. Closing the game in the middle of a practice can end the same way: when the game was saved after the practice took off (stock's autosave), the next start commits the saved flight before KRASH loads its save.
+- **Money.** The ship's price that KRASH pays in (`TransactionReasons.Any`) is kept as a mod's reward, once per timeline. KRASH takes its own price for the practice only when the funds after the return equal the funds before it to the last digit; any row Parsek applies in between makes the practice free.
+- **What works without a change.** A practice starts from the editor only, where no Re-Fly or Rewatch is open.
+- **Practice without it.** Stock's Revert before leaving the flight keeps it off the timeline, and a cheat teleport switches Parsek off until the save from before it is loaded (user guide, "Teleports leave the timeline").
 
 ## Kerbal OverEngineering (read on 2026-12-28)
 Read in version 0.18.5 (rockmeowstar/KSP_koe, MIT with a GPL-3.0 part) after the owner's question. A performance mod for KSP 1.12.5: faster loading, less memory, faster flight physics. The source was read, the shipped DLLs were decompiled and compared with it, and nothing of it was run or flown with Parsek. **Not recommended for now, not supported.**

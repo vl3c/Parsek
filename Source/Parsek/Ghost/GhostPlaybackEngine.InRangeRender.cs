@@ -524,7 +524,8 @@ namespace Parsek
                     }
                     else if (!TryPositionRelativeSectionAtPlaybackUT(
                                  i, traj, state, playbackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
+                                 out usedBodyFixedPrimary)
+                             && !TryPositionAcrossShortHole(i, window, state, playbackUT))
                     {
                         positioner.InterpolateAndPosition(i, traj, state, playbackUT, suppressVisualFx);
                     }
@@ -540,7 +541,8 @@ namespace Parsek
                     }
                     else if (!TryPositionRelativeSectionAtPlaybackUT(
                                  i, traj, state, playbackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
+                                 out usedBodyFixedPrimary)
+                             && !TryPositionAcrossShortHole(i, window, state, playbackUT))
                     {
                         positioner.PositionAtPoint(i, traj, state, traj.Points[0]);
                     }
@@ -551,7 +553,7 @@ namespace Parsek
                 }
                 else if (traj.HasOrbitSegments)
                 {
-                    positioner.PositionFromOrbit(i, traj, state, playbackUT);
+                    PositionOnOrbitsAlone(i, window, traj, state, playbackUT);
                 }
                 CarryRoundCirclingOrbit(i, traj, state, playbackUT);
             }

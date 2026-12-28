@@ -25,11 +25,54 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
 - Works, read in the code: home world, calendar, body sizes, air, warp limits, launch sites, records and heat effects all come from the running game. 406 made-up flights each as a loop and as a route: JNSQ 366 as in stock, 9 better, 29 worse; stock 2.5 times larger 384, 8, 10; 10 times larger 364, 4, 34 (the rest cannot be made up there). 62 of them are tests now (`RescaledMatrixTests`).
-- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, not flown yet; the scaled side needs the test install of step 4.
+- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, green 2026-12-28 (`2026-12-28_1527`); the scaled side needs the test install of step 4.
 - OPEN, recording cuts: `SplitRuleV4.BodyOf` takes a body by its name alone, though its design (3.1) says a body whose radius or SOI does not match is not known. So in JNSQ or a rescale Kerbin counts as the stock one, a climb reads as an orbit from 670 km on, and rows can be cut in the wrong place when a flight is saved, for good. The replay is right. Needs split rule version 5, with the bodies' own numbers kept beside the recording; version 4 is never edited. `RescaledTableTests.SplitRule4_TakesALargerKerbinForTheStockOne` holds what happens today.
-- OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. A change of rule G5, so the owner decides.
+- OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. DECIDED 2026-12-28: the 100, 700 and 1,000 m/s grow with the home planet's orbit speed (rule G9), on the simulator now, the game next. Measured over the 406 flights, each as a loop and as a route, worse than stock before and after: JNSQ 29 and 25, 2.5 times 10 and 4, 10 times 34 and 26. The one that gets worse: a landing on Gilly at 2.5 times waits 5.8 days at the edge.
 - OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); two rare launches (Laythe and Tylo at 2.5 times, Moho past Eve at 10 times).
 - Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
+
+---
+
+## RENAMED-DRILL-STOPS-AFTER-A-REPLAY: with a mod that renames the stock drills, a miner put back after its recording can stop mining [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mod support, low; OPEN]
+
+- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It finds them by the exact module name `ModuleResourceHarvester`.
+- WBIResources (needed by MOLE and Pathfinder) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they are passed over and stay off.
+- Fix: take every subclass of `ModuleResourceHarvester`, as `ConverterJumpPolicy.IsConverterModuleName` does for converters, and match a drill by its own module name.
+
+---
+
+## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; OPEN, no go to build yet]
+
+- Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger files no row for either reason, and the next update books the change as a nameless `StockPoolAdjustment` on that date.
+- After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
+- WildBlueTools, which Psi Wedge uses, holds older copies of the same classes in another assembly.
+- Fix: a `ModMoneyScope` around each of the three, in both assemblies. The laboratories are keyed by the ship's launch id (`BuildVesselReason`, as Kerbal Konstructs' recovery payment is), the biome analysis by planet and biome.
+
+---
+
+## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; OPEN, no go to build yet]
+
+- `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` (WBIResources) and `WBIResourceConverter` (WBIScience, the base of the experiment laboratory) count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
+- Fix: move `cycleStartTime` of both too, on loaded ships, unloaded ships and ships put back after a jump.
+
+---
+
+## GEAR-LANDING-LIGHT-DARK-ON-REPLAYS: a landing light that is an animation on a landing gear, and a gear's brake light, stay dark on replays [FOUND 2026-12-28 by reading Mk-33's configs, not seen in the game; replays, low; OPEN]
+
+- The recorder's animation poll skips every part that has a `ModuleWheelDeployment`, so that the gear's own fold is not recorded twice. Mk-33's nose and main gear carry their landing light as a second `ModuleAnimateGeneric` (`Mk33LandingLight`), which is skipped with it. The ghost builder skips such an animation as well (`GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation`).
+- With WBIResources installed (always beside MOLE or Pathfinder) the same light is a `WBILight`, which Parsek does not read (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- `ModuleStatusLight`, which Mk-33 uses as a brake light, is read nowhere in Parsek. Whether a stock part uses it was not checked.
+- Fix: in the recorder and the ghost builder, skip only the animation that belongs to the gear. Record the light as a light, not as a deploy (see ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+
+---
+
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE and Pathfinder, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; OPEN, no go to build yet]
+
+- Wet workshops (`WBIWetWorkshop`): tank and workshop are drawn at once, and the conversion in flight is not recorded.
+- Station and drydock lights (`MOLEModuleLight`) and the lamps of Pathfinder and Mk-33 (`WBILight`, `WBIGaslight`) stay dark. The Skylab solar panel (`WBIModuleMirroredSolarPanel`) shows both sides.
+- Pathfinder: logo panels that are off (`WBIMeshToggle`, `meshesVisible` with the names in `objects`) are drawn; the smoke pipe (`WBICoolingTower`, a `WBIInflatablePartModule`) does not rise or steam; tracking dishes do not turn.
+- Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture.
+- Where each fits, and the size: compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins".
 
 ---
 
@@ -343,15 +386,8 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 - Two stages of `mun-landing-recorded` (cee839f7, 940b1f5a; runs `2026-12-27_1712` and `2026-12-27_1855` of CLG-2), 12 km up in Kerbin's air. Their points end at recorded 92.7 and 92.9, and their predicted path is known from 120.8 on. They fly at about 300 m/s before the last point, 550 to 640 m/s for the ten seconds after it, then 20 to 40 m/s.
 - Cause: a predicted path that begins at most 30 s after the last point (`GhostPlaybackEngine.PredictedOrbitTailBridgeMaxGapSeconds`) is run backwards over the gap, as an orbit without air. At the last point it lies 5 km from the stage (log: `Predicted orbit-tail continuity: ... rawMeters=5004.00`), and `TryResolvePredictedOrbitTailContinuityOffset` fades the 5 km out in ten seconds.
+- Not touched by PR 3926: that one moves where the fade past the last point begins by metres; the 5 km and the ten seconds stay as they are.
 - Direction: over a gap in the air use the slide that gaps over 30 s have (`TryFindPredictedOrbitTailSlide`), which keeps the speed at both ends; or use it wherever the two lie further apart than the stage flies in the fade. The stage is over 2 km from the ship then, so few will see it.
-
----
-
-## GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays, medium, rare; OPEN]
-
-- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
-- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
-- Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
 
 ---
 
@@ -474,6 +510,19 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - The merge's second walk stays. `ParsekFlightMergeFlow.CommitTreeFlight` recalculates again after `LedgerOrchestrator`'s own commit walk, at the same UT. In between, the commit spawns the tree's crewed vessels and swaps the reserved crew, and the roster patch decides on stand-ins from the live vessels, so the second result can differ from the first. When the commit filed no row, the first walk does not run at all and the second is the only one.
 - "Conversion legs follow their cause: walking again" stays too. The first pass decides the shares from a walk in which every leg counts in full; starting from the last walk's shares would change what it decides, and with the lines off the second pass is the cheap part.
 - Tests: `LedgerWalkRowLinesTests`, `RowLinesOffTests` in `harness/lib/test_ledgeraudit.py`.
+
+---
+
+## KRASH-PRACTICE-JOINS-THE-TIMELINE: a practice flight of the mod KRASH is committed like a real one [FOUND 2026-12-28 by reading the mod's source, stock and our code after the owner's question, not seen in the game; mod support; OPEN, needs the owner's go]
+
+- KRASH (`mod-compatibility-notes.md` "KRASH") ends a practice by loading its own save from before it. No revert is armed, so the load is `InSessionOther` and memory's recordings and ledger stay, with the practice committed on the way out (`ParsekFlightMergeFlow.CommitTreeSceneExit`, then the auto-commit outside flight). It replays, spawns its ship, holds or kills its kerbals and pays its rewards. A quit in mid-practice ends the same way at the next start when `persistent` was saved after the recording began (stock's autosave; the saves of the launch itself come before it). Science and sandbox games too, money aside.
+- By reading, a rarer case loses the restore itself: when the player switched to another ship in the practice and changed nothing there, leaving auto-discards that visit and `SceneExitInterceptor.SafeWritePersistent` writes the practice world over the `persistent` file KRASH has just restored, which the editor then loads.
+- Shape of a fix (one PR, a second cause for the existing off-timeline state of `design-teleport-test-mode.md`):
+  1. A load whose `KRASHPersistent` node has `shelterSimulationActive = True` puts Parsek off the timeline: nothing recorded, booked, replayed or held. The marker is in the save, so a restart and a quit in mid-practice are covered.
+  2. The return is an unmarked save in the same folder, which `OffTimelineMode.DecideLoad` already reads as `ReturnToTimeline` and loads cold, so nothing of the practice stays, the ship's price KRASH paid in included. The return goes to the editor, where stock never sets the clock back (`FlightState.Load` does, only in scenes with a planetarium): `ParsekScenario.LoadLedgerRecalc.DeferredSeedAndRecalculate` reads the live clock, still at the practice's end, and must use the save's, or rows up to that time apply early.
+  3. KRASH's price for the practice gets a name of its own for each practice (`ModMoneyScope`), so a rewind keeps it and a second practice is not taken for the first. It is dated by the save's clock too. Parsek must not move the funds between the return and KRASH's exact comparison; to be measured.
+  4. Two cases to settle: with `KRASHRevert.sfs` missing, KRASH clears its flag without loading anything (`KRASH.Deactivate`), and Parsek must not take the practice world for the timeline; and a save left in mid-practice after KRASH was removed stays off with nothing to end it.
+  5. A line of its own instead of the teleport wording (after a quit it must not appear once KRASH has restored the save), unit tests, an install with KRASH and its two helper mods, and one lane with two game starts: a practice with a milestone, ended, then timeline, funds and roster equal to before except the price; and a quit in mid-practice.
 
 ---
 
@@ -665,7 +714,40 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Past its last recorded point a stage is drawn on its predicted orbit, and what the two lie apart at that point fades over 5 to 10 s (`ParsekFlightGhostPositioner.TryResolvePredictedOrbitTailContinuityOffset`). The point was placed over the ground where the planet stood in the frame that asked first, the orbit where it was at the point's own time. So the offset held the turn of the planet between the two: about 176 m for each second at Kerbin's surface, more further out.
 - Proof: two runs of CLG-1 replay one recording. The log gives `rawMeters=45.04` when the first frame past the point is 0.256 s late and `rawMeters=19.50` when it is 0.111 s late (rec 40f18aac). The value was kept for the whole fade. High warp makes the first frame late, so the step was largest there.
 - Fix: `ContinuityAnchorInSpace` takes the point back to where it was in space at its own time, on top of the turn a loop draws the stretch before it with. The Space Center has the same rule (`ParsekKSC.TryResolveKscTailPose`). In a loop the offset is measured anew each frame, because every launch turns the point by another amount, and a stage recorded beside its parent now takes its parent's turn (it took none). The map icon has no fade and was right. A tail that starts more than 30 s after the last point (the slide) measured both sides alike already.
-- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, an orbit that starts 8 s later, the Space Center).
+- Two follow-ups from the review: a launch turned about an axis that is not the pole (from Minmus, a tour) read that turn with the ground of the drawn moment instead of the point's own (`BodyFixedTurn.SinceTheSample`; no step, but calculated up to 3 m aside at Minmus and 55 m at 700 km from Kerbin's centre during the fade). And over the Space Center a stage recorded beside its parent had no fade at all: its flat point is an offset, so the section's own body-fixed sample is now read there.
+- And from the review of the loops with one ship at a time: a loop turned to its moon draws a ship recorded beside another ship of the flight from its own samples, but asked that at the drawn moment, which past the last section has none. With that other ship unticked in the mission the fade then lost the turn of the launch, a wrong place for 5 to 10 s. Past the last section that section now answers (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), for flight, the map and the Space Center.
+- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, a launch turned about a tilted axis, a fall that ends on the ground, an orbit that starts 8 s later, the Space Center).
+
+---
+
+## ~~GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT: a stage stands still for up to half a second where its recording goes over to an orbit, then jumps~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, low; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47: rec d41239ef stops for 0.04 s over the Mun and jumps 24 m, rec 24216999 for 0.18 s at Kerbin and jumps 307 m. Of the 667 recordings of that career, 19 end their samples this way and 30 more places lie in the middle of a recording (up to 0.4 s); two go from the orbit back to samples.
+- Cause: the recorder closes the samples with the last physics frame and opens the stored orbit a few frames later. No section and no orbit holds the moment between. Such a hole counts as covered (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`), but the flat points drew it, held on the last one. Only a predicted orbit was flown back to the last point.
+- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. Every draw path of the engine asks it before the flat points (`GhostPlaybackEngine.TryPositionAcrossShortHole`: in range, a loop's ships and its early second one, a model just built, a station approach), and so do the place every distance reads, the map icon and, past the last sample, the Space Center. A launch that is turned or aimed again asks with its own orbits, before the engine swaps it for the recording it borrows its samples from: the recorded orbit was 1000 km from them (`eve3-landing-stock`). With none of its own beside the hole it stays on its samples, the icon too (`GhostMapPresence.NoOrbitOfItsOwn`). A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
+- A launch that waits where the orbit ends (review, 2026-12-28; calculated on forged flights with 0.2 s left out there). The orbit flown on over the hole was the one from before the wait, so the ghost left its place for the hole, and at a wait that stands on the end of the orbit for the whole wait. Now the moment belongs to what follows the wait: `LoopTurnBack.ConicTurn` turns the orbit by the drawn time from the landing wait on (up to 1400 km aside before), a way down that begins beside its recorded place is flown on from there (`OrbitAcrossShortHole.LeftOnOf`, 431 to 606 m aside before), the map reads the orbit as begun at its end (`OnTheMap`, 56 to 1300 km aside before), and a circling wait knows its ship on that orbit too, which stood still for the wait and then jumped (up to 1392 km).
+- Left, both read in the code and not measured (review, 2026-12-28): a low-orbit wait at the end of the recording's LAST orbit, with only samples after it, has the ghost at its place but turned as on the recorded orbit, by at most the course the wait may differ in; no test has that shape. And another ship of the flight that begins within 1 s before a landing wait and is on rails across it: its map line does not turn with the ground after the wait, its icon and the ship do.
+- The log names every hole that is flown over (`Short hole flown along the orbit beside it: rec= hole= orbit=`, tags `Engine` and `KSCGhost`), at most once in 5 s for one hole.
+- Not covered: the preview of a recording in flight and the ghosts of a chain (`ParsekFlightPlaybackHost`) place their flat points themselves and still stop over such a hole.
+- Tests: `GhostJointStepTests` (the place read, every draw path of the engine against it, a turned launch with and without an orbit of its own there, a row of orbits without points, the icon, the Space Center; `EveryDrawPathAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints` lists the draw paths, so a new one that does not ask fails), `ShortHoleAfterAWaitTests` and `LandingAfterLapsTests.AMomentLeftOutAfterTheWait_IsFlownOverTheGroundOfTheWayDown` (ghost, placed icon and map with the hole against the same flight without it, in the wait, in the hole and after it, and the hole before the next orbit).
+
+---
+
+## GHOST-CHILD-IN-ITS-ANCHORS-SHORT-HOLE: a ship recorded beside another one is not carried on over a moment the other's recording left out [FOUND 2026-12-28 by a review, read in the code, not measured; replays and loops, low]
+
+- `OrbitAcrossShortHole` carries a ship over the up to 0.5 s its own recording leaves out beside an orbit. A ship beside it asks `RelativeAnchorResolver` for its anchor's place, and that has a rule of its own: a hole of a few physics ticks is drawn from the anchor's flat points, a longer one has no place at all. `LoopTurnBackBodies.FindOrbitLeftInSpace` finds no section there either, so in a loop over its ground the child can stand for that moment where the ground is and not where its anchor is.
+- Not a small fix: the resolver also serves the recorders, and the orbit has to be the one the launch is drawn on.
+- A doubt from the same review, not checked: a ship recorded relative to a ghost beside an anchor of guessed attitude, before the fix below, holds offsets from where that ghost was drawn then, up to 3.4 km from where it is drawn now. Its own places over the ground are right.
+
+---
+
+## ~~GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, medium, rare; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then took an attitude along the path (`ParsekFlight.ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset was turned by the difference to the real one.
+- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre.
+- Fix: an anchor pose now says when its attitude is a guess (`AnchorPose.AttitudeIsGuessed`), and `RelativeAnchorResolver.SettleOnOwnSamples` then takes the anchor pose the section's own samples lead back to. Flight view, map, Space Center and a ship anchored to that lander all ask there. An anchor of known attitude places the ship as before.
+- In a loop that goes with the ground, an orbit without points stays where it was in space. A launch that is not a whole number of days later left what is placed over the ground behind: the lander half a planet from its mothership. `LoopTurnBack.AnchoredShiftFor` now asks whether the anchor rides such an orbit (`LoopTurnBackBodies.RidesAnOrbitLeftInSpace`) and turns the sample back with it. The map icon and line read the same rule. There it also moves a ship beside an anchor of known attitude, which only the flight view had drawn beside it.
+- Tests: `GhostJointStepTests` (replay, loops drawn in space, over the ground, with points beside the orbit and turned whole, a kerbal beside the lander, past the last sample, the map, the Space Center).
 
 ---
 
@@ -767,6 +849,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: the recorder closed a Relative section on the first sample of the next coast, so the section holds one sample and an orbit-only one follows. The lander it is recorded beside had ended 90 s earlier, and one sample draws nothing by itself.
 - Main has it too: the map icon is refused there at the same time (`RelativeNotCovered`, all three launches), and so is a replay without the lander still flying. The loop's ship in flight was drawn on main only because the lander is still a real ship in that career and the loop was put beside it, 159 km off; since LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION it is not, and the gap shows.
 - Fix: such a section goes on along the last stretch of the section before it, for at most 3 s (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, which flight, the map and the Space Center all ask). Test: `ParentAnchoredSectionSeamTests.LoneSampleBeforeACoast_GoesOnAlongTheWayItCame`.
+- From the review: the speed of that stretch can come from two samples 0.1 s apart, one of them a physics tick old (the entry below), so the ghost was up to 18 m off there, calculated for a low orbit round Kerbin some hundred metres and more, and stepped onto the coast. Now the stretch goes the way the recorded orbit goes and ends where the coast starts (`DebrisRelativePlaybackPolicy.OntoTheCoast`); so does a section with more samples. Only a sample within 100 m of that orbit is taken onto it: the samples of a piece turned with its planet are longitudes of their own. Test: `AStretchFlownOnToACoast_EndsWhereTheCoastStarts`.
 
 ---
 
@@ -837,9 +920,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 246 m beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
 
-- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 108 to 133 m (150422130.76; 1,294 to 1,297 m before PR 3926), a little different on each launch.
 - Looked at 2026-12-28, likely but not proven: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
 - The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
 - One more separation there is 1.2 m off (150423689.79), as recorded.
