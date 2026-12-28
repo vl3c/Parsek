@@ -51,9 +51,9 @@ namespace Parsek.Patches
     internal sealed class HaystackShape
     {
         internal const string WindowTypeName = "HaystackReContinued.HaystackContinued";
-        internal const string ListTypeName = WindowTypeName + "+VesselListController";
-        internal const string ButtonsTypeName = WindowTypeName + "+BottomButtons";
-        internal const string ShipInfoTypeName = WindowTypeName + "+ExpandedVesselInfo";
+        internal const string ListTypeName = "HaystackReContinued.HaystackContinued+VesselListController";
+        internal const string ButtonsTypeName = "HaystackReContinued.HaystackContinued+BottomButtons";
+        internal const string ShipInfoTypeName = "HaystackReContinued.HaystackContinued+ExpandedVesselInfo";
         internal const string UtilsTypeName = "HaystackReContinued.HSUtils";
 
         internal const string FilterMethod = "removeFilteredVesslesFromList";
