@@ -301,7 +301,24 @@ namespace Parsek.Tests
             Assert.Equal(new[] { Jeb }, retired.Keys);
         }
 
-        private static KerbalsModule Walk(params Recording[] recordings)
+        // The same through the whole walk, which has to hand the collector who was taken out (the KSC
+        // retirement half: KscPadRetirementTests.Crew_TakenOutBeforeAPadRetiredFlightEnds_IsNotFreedByIt).
+        [Fact]
+        public void InTheWalk_TerminatingTheShipHeLeftKeepsHimOnTheShipHeBoarded()
+        {
+            Recording left = Flight("left", new[] { Jeb, Bill }, new[] { Jeb }, TerminalState.Landed, 100, 500);
+            left.CrewTakenOutAlive = new List<CrewTakenOut> { Out(150, Bill) };
+            Recording boarded = Flight("boarded", new[] { Bill }, new[] { Bill }, TerminalState.Landed, 200, 400);
+            var end = new GameAction { UT = 900, Type = GameActionType.VesselTerminated, RecordingId = "left" };
+
+            KerbalsModule module = Walk(end, left, boarded);
+            Assert.False(module.IsReservedAt(Jeb, 901));
+            Assert.True(module.IsReservedAt(Bill, 901));
+        }
+
+        private static KerbalsModule Walk(params Recording[] recordings) => Walk(null, recordings);
+
+        private static KerbalsModule Walk(GameAction shipEnd, params Recording[] recordings)
         {
             RecordingStore.ResetForTesting();
             var tree = new RecordingTree
@@ -321,6 +338,7 @@ namespace Parsek.Tests
                         EndUT = (float)rec.EndUT, KerbalEndStateField = member.EndState,
                     });
             }
+            if (shipEnd != null) actions.Add(shipEnd);
             RecordingStore.AddCommittedTreeForTesting(tree);
             foreach (Recording rec in recordings) RecordingStore.AddCommittedInternal(rec);
 

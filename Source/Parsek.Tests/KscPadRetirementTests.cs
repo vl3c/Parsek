@@ -849,6 +849,24 @@ namespace Parsek.Tests
                 && l.Contains("1 KSC-retired recording(s) free 1 aboard crew hold(s)"));
         }
 
+        // A kerbal a crew mod took out earlier was not aboard at the retirement, so it frees only Jeb
+        // (his own closure frees Bill). catches: the walk not telling the collector who was taken out.
+        [Fact]
+        public void Crew_TakenOutBeforeAPadRetiredFlightEnds_IsNotFreedByIt()
+        {
+            const string bill = "Bill Kerman";
+            var rec = MakeOnPad("rec-crew-pad-out", Jeb);
+            rec.CrewTakenOutAlive = new List<CrewTakenOut> { new CrewTakenOut { UT = 150.0, Kerbal = bill } };
+            RecordingStore.AddRecordingWithTreeForTesting(rec);
+            Ledger.AddAction(Assignment(rec.RecordingId, Jeb, 100.0, 200.0, KerbalEndState.Aboard, 1));
+            Ledger.AddAction(Assignment(rec.RecordingId, bill, 100.0, 200.0, KerbalEndState.Unknown, 2));
+
+            LedgerOrchestrator.RecalculateAndPatchForCurrentTimelineUT(250.0, "ksc-retire-test");
+            Assert.False(Kerbals.IsReservedNow(bill));
+            Assert.Contains(logLines, l => l.Contains("[KerbalsModule]")
+                && l.Contains("1 KSC-retired recording(s) free 1 aboard crew hold(s)"));
+        }
+
         // LOOP-RECORDING-CREW-NEVER-RESERVED: a looped pad flight's first run is the real
         // flight (design 12.7), so its crew are held through it and freed by the same
         // retirement as a non-looped one; the loop replays hold nobody.
