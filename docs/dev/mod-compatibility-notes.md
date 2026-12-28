@@ -468,7 +468,7 @@ SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on sto
 
 Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change, also when a part carries several such modules.
 
-Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
+Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. The clip of a one-shot module (StagedAnimation, the animated decouplers) is held by nothing until it is played, because those modules only set its layer and time in OnStart; one played before the recording left its pose on the part and had stopped the other clips of its layer. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
 
 Propellers. `WBIPropSpinner` turns `rotorTransformName` about `rotorRotationAxis` (default 0,0,1, the rotor's own frame) at `rotorRPM` * 60 degrees per second. `mirrorRotation` and `reverseThrust` are saved per part and each turn it round. `standardBladesName` is a comma list (propfan and turboprop name eight blades each). The disc shows from `minThrustRotorBlur` percent of maximum thrust, 30 on every Near Future part, and turns itself at `blurredRotorRPM` * 60. Parsek's 30% reads the recorded throttle, so the switch can come slightly earlier or later than live.
 
@@ -983,6 +983,48 @@ Known gaps. Bumps are not seen (no spring motion between resting and hanging), n
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
 
+## Sterling Systems, Modular Launch Pads, the Raidernick packs and smaller part packs
+Todo STERLING-AND-SMALL-PACKS, installs `modded-sterling` and `modded-raidernick`, and four packs more in `modded-usi`. Read 2026-12-28 from the packs' part configs and models and from the public source of every plugin they ship or need: Sterling Systems 0.7 (JadeOfMaar), StagedAnimation 2.0 (KSP-RO), BDAnimationModules 0.6.7.1 (Raidernick), Animated Decouplers 1.5.0 (Starwaster).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleStagedAnimation` (Modular Launch Pads' swing arms, umbilicals and hold-downs) | on from the moment its clip runs; the mod never sets its own `hasPlayed` | the clip, from the staging. Nothing holds it before: the mod only sets the clip's layer and time when the craft loads, so an arm that a button of the part moves too stands where the button put it (`DeployableGhostInfo.notHeldOnLoad`) |
+| `ModuleAnimateGenericExtra` (StagedAnimation) | as stock's `ModuleAnimateGeneric`, whose code and saved keys it has | as stock's |
+| `BDFSanimateGeneric` (Raidernick's doors and booms) | deployed, at the press; it is Firespitter's `FSanimateGeneric` under another name | the clip |
+| `BDAnimatedDec`, `BDAnimDecAnchor`, `ModuleAnimatedDecoupler`, `ModuleAnimatedAnchoredDecoupler` | open from the moment the clip runs, which can be before the part lets go | the clip, from its own start; until then as the row above |
+| `AnimatedEngine` (four Raidernick engines) | nothing of its own, the engine's events | the clip, from the ignition |
+| `BDFSmeshSwitch`, `BDFStextureSwitch2` | nothing | the saved shape and paint, by the rules of Firespitter's modules (`GhostMeshSwitches`) |
+| `ModuleDualAxisSolarPanel`, `ModuleDualAxisDeployableRadiator` (Sterling Systems) | deployed, as stock's panel | turns as stock's, then tilts the second pivot to the sun's height within the part's own limits (`GhostSunPitch`) |
+| a stock deployable whose clip only changes colours (Sterling Systems' 34 fixed antennas) | deployed, as stock's | the dish lights up and goes dark |
+| `ModuleAnimationGroup` whose running clip changes colours (Sterling Systems' fuel cells, excavators) | converter on and off, as stock's | the glow pulses at the clip's own pace |
+
+ReStock's converters (`ModuleRestockISRUAnimation`) are in the ReStock section below.
+
+- Heat, stored charge and the like (ThermalPower, StoredCharge, WasteHeat of the Community Resource Pack) are never supply route cargo, as electricity is not. The rule is by weight and transfer mode, not by name: `docs/parsek-logistics-supply-routes-design.md` 19.4, the transferability rule.
+- Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, FASA, Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets needed no code of their own beyond Animated Decouplers. HabTech Robotics 1.0.1 is the same part folder, byte for byte, that HabTech2's zip bundles, so lanes PP-62 to PP-65 cover it.
+
+Known gaps:
+
+- A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
+- Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
+- USI's Orion and Medusa pulse engines fly on without their blasts on a replay: `USI_PulseDrive` switches on emitters of the part's own model, for 0.03 s per charge, and plays a shock clip; neither is drawn (todo USI-PULSE-ENGINES-NO-BLASTS).
+- FTT's 'Honeybadger' engine has thrusters that puff nothing in the game either: its config names a nozzle transform (`RCSThruster`) the model does not have.
+- Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
+- The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
+- Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
+- The Light action group switches a lamp and the glow of a colour changer on one part together, in the recording and on the replay; Knes' `.Knes.mrk` parts have both, and pressing only one of them in the game shows only that one there.
+- Swing arms of Modular Launch Pads whose umbilical has two clips on one animation layer (the general and the Saturn tower arm): the plug at the tip starts its replayed swing up to 0.3 m from where the real one starts and ends in the same place: two resting clips of one layer blend in the game, and the replay shows the later one.
+- `AnimatedEngine` lights its engine only once the clip has come part of the way; on the replay the clip starts with the flame.
+- Raidernick's Venera 1 (`rn_venera1`) has a stock solar panel beside a `BDFSanimateGeneric` of its own, the dish. The stock panel owns the part's deploy events, so the dish stands on the replay as it was saved when the recording began, and opening it later is not shown.
+- A part repainted in flight keeps the paint it was launched with, as with Firespitter.
+- Overheating glow of two kinds of Sterling part. The preheaters' own glow follows their coolant loop (`ModuleSystemHeatColorAnimator`), which is not recorded, and hides the overheating glow the replay shows; the heat shields' is brighter in the game, where `ModuleRestockHeatEffects` adds to it.
+- Knes' `x.knes.l3s.pap` booster burns with a flame about a quarter longer on a replay. Its nozzle is stretched unevenly in the model and tilted, and Unity turns that stretch when the game hangs the flame there (`NestToParent`); the ghost keeps it along the nozzle's own axes.
+- Rational Resources' `RREngineMET` has a blue disc in its nozzle that is lit in the model itself, with no module that switches it. A replay darkens every such light, so the disc is dark.
+- `rn.parom.rcs` has 32 thruster nozzles in one module, more than the 24 a recording can tell apart, so all of them puff weakly on a replay. A thruster the game barely opens (`rn.titan34d.transtage.rcs`) shows a small puff on the replay and none in the game.
+- Two module names in Sterling's 0.7 configs are in no plugin of that release, so those parts do nothing in the game either: `ModuleAnimateActiveSecondary` (three parts), and `ModuleDualAxisDeployableRadiator` (one radiator), whose source is public already and which Parsek reads once a release brings it.
+
+**Status:** xUnit-proven (`ConverterClipAndSunTiltTests`, `PartPackModuleTests`, `StationPackModuleTests`, `ResourceTransferabilityTests`). PP-79 and PP-83 (parts deployed) were flown 2026-12-28 and again with the first fixes: PASS, `SterlingParts` 7 of 7, `RaidernickParts` 4 of 4. The stowed sweeps PP-78 and PP-82, the motion sweep PP-84 and the effect sweep PP-85 passed the same day. Together these showed ten faults, all fixed at once: staged launch pad arms covered the pose of the part's own buttons, fuel cells and heaters wrote their glow on a copy nothing showed, battery bands kept the default colour, a shroud modelled at a hundredth of its size (FASA) was drawn 100 times too large, a motion marked at its start did not stop the other clip of its layer, launch tower lifts slower than 30 s were played in 30 s, the dish of Venera 1 stood open whatever was saved, the nozzle bell of the IUS second stage did not move with its bars, clips shorter than 0.25 s were played in 0.25 s, and an engine with the old `fx_*` flame on a part whose thrusters have an `EFFECTS` node burned with the thrusters' puff. The motion sweep PP-80 passed too, and the effect sweep PP-81, which showed three faults more, fixed and flown again: engines whose glow starts late (Knes, 14 s) glowed at once, an engine with its glow modules twice (Rational Resources' NERVA-R) never glowed (the second driver lights it at once, without the ramp), and a thruster whose shape shows few of the nozzles in its model (Sterling's cluster) had no flame. PP-82 to PP-85 have flown again with the fixes and show no fault of the replay. PP-66 to PP-68 were flown again 2026-12-28 for the four packs added to `modded-usi` and show nothing new; PP-69 passed again with the BNTR-50's flame fixed.
+
 ## Umbra Space Industries - the whole family, read on 2026-12-28
 Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mods of the author's page were read from their public GitHub source and part configs; nothing below was flown for this, and no plugin was compared with its source. All are version 112.0.1 of May 2022, for KSP 1.8 to 1.12, with no change since. Code and configs are GPLv3 (Community Resource Pack and Community Category Kit CC-BY-NC-SA). Todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS.
 
@@ -1409,12 +1451,21 @@ from the decompiled Waterfall 0.11:
 
 - Engine glow: ReStock drives `ModuleColorChanger` (`heatColor`, `throttleColor`) through stock's
   `FXModuleThrottleEffects`; `GhostVisualBuilder.BuildThrottleGlows` plays it from the recorded power.
-  Stock shows the module's own ramp (`animRate` per second, on from half throttle). With
+  Stock shows the module's own ramp (`animRate` per second, on from half throttle). The setter reaches
+  that half after its own delay: at once on ReStock's parts, after 14 s on Knes' (`responseSpeed`
+  0.002; `GhostPlaybackLogic.NozzleGlowSwitchDelay`). With
   KSPCommunityFixes' ModuleColorChangerOptimization the module writes only while the ramp moves, so a
   ramp that stands shows the throttle itself; read from the Harmony owners of
   `ModuleColorChanger.Update` (`KSPCommunityFixes`), once per process.
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
+- Ore converters (todo STERLING-AND-SMALL-PACKS): ReStock moves both by its own
+  `ModuleRestockISRUAnimation`, which unfolds the part when a converter starts, runs a loop, and folds it
+  when the last one stops, first ending the loop's turn where the part says so. Converter on and off was
+  always recorded, so flights recorded before 1.0.7 show it too. The pose is a closed form of the time
+  and the last two edges (`GhostConverterClips.ConverterClipAt`). Not shown: ReStock also folds a
+  converter while the ship has no electricity, which nothing records, and the heat glow of
+  `ModuleRestockHeatEffects`, which begins at 798 K.
 
 ## Aviation Lights and Surface Mounted Lights
 
@@ -1480,15 +1531,16 @@ ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/Gh
 value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
 (position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
 lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
-subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTURE` go on the first
+subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT`, `COLOR` and `TEXTURE` go on the first
 material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
 it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
 belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and most `MODULE` rules; the parity sweep flags a subtype carrying either
+the part config and the snapshot. A colour is read as B9 writes it, `#RGB` to `#RRGGBBAA` or three to four
+numbers from 0 to 1 (Sterling Systems' battery bands, SimpleRepaint's paints). Not modelled: a colour
+given by name and most `MODULE` rules; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
 (`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`),
 `ModuleDeployableEngine` (`moduleActive`) and `ModuleWaterfallFX`, whose plume the ghost draws; a rule on an engine, a gimbal, a converter and the like that

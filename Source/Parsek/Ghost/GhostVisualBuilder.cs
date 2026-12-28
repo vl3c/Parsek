@@ -325,6 +325,11 @@ namespace Parsek
                 if (sink.converterLoops == null) sink.converterLoops = new List<ConverterLoopGhostInfo>();
                 sink.converterLoops.AddRange(part.converterLoops);
             }
+            if (part.converterClips != null)
+            {
+                if (sink.converterClips == null) sink.converterClips = new List<ConverterClipGhostInfo>();
+                sink.converterClips.AddRange(part.converterClips);
+            }
             if (part.modSpins != null)
             {
                 if (sink.modSpins == null) sink.modSpins = new List<ModSpinGhostInfo>();
@@ -1532,7 +1537,7 @@ namespace Parsek
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
-                plumeRcsModules);
+                damagedFilterNames, plumeRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1602,7 +1607,8 @@ namespace Parsek
                     hasRoboticModules);
 
             bool hasModPartModules = HasModPartVisualModule(prefab);
-            if (needsFullHierarchy || hasModPartModules)
+            bool hasRestockConverter = HasRestockConverterClips(prefab);
+            if (needsFullHierarchy || hasModPartModules || hasRestockConverter)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
             // Before everything that looks for the propeller's blades.
             if (hasModPartModules)
@@ -1701,6 +1707,9 @@ namespace Parsek
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
             if (hasModPartModules)
+                PoseClipsBesideStockDeploy(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
                 PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
                     heatInfo, lightInfo, colorChangerInfos);
             if (hasModPartModules)
@@ -1713,6 +1722,12 @@ namespace Parsek
             if (hasModPartModules)
                 BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
                     partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
+
+            if (hasRestockConverter)
+                BuildRestockConverterClips(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                    heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
+            AddConverterLoopColors(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                heatInfo, lightInfo, colorChangerInfos, deployableInfo, ref synthesizedMotionInfos);
 
             BuildPulseEngines(prefab, modelRoot, modelNode.transform, cloneMap, animatedColors, heatInfo, lightInfo,
                 colorChangerInfos, waterfallPlumeSets, pulseEngines, persistentId, partName);
