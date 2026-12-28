@@ -90,7 +90,7 @@ namespace Parsek
                 string liveOnly = FormatLiveOnlyIncome(action);
                 if (liveOnly != null)
                     return liveOnly;
-                return GetDescriptionCore(action, currentMode) + " (" + action.IncomeReason + ")";
+                return GetDescriptionCore(action, currentMode) + " (" + ModMoneyScope.DisplayReason(action.IncomeReason) + ")";
             }
             return GetDescriptionCore(action, currentMode);
         }

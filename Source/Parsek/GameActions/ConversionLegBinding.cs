@@ -50,8 +50,9 @@ namespace Parsek
 
         /// <summary>Pure: a row type a strategy leg can follow (a stock award with a
         /// <see cref="ConversionCauseScope"/> around its payment, a gross purchase / repair
-        /// row whose discount the leg carries, or a facility upgrade whose
-        /// <c>StructureConstruction</c> charge the leg rode on).</summary>
+        /// row whose discount the leg carries, a facility upgrade whose
+        /// <c>StructureConstruction</c> charge the leg rode on, or a strategy's setup, a hire or
+        /// a tech node whose gross cost another strategy changed).</summary>
         internal static bool IsCauseType(GameActionType type)
         {
             switch (type)
@@ -66,6 +67,9 @@ namespace Parsek
                 case GameActionType.ContractCancel:
                 case GameActionType.ScienceEarning:
                 case GameActionType.ScienceLabEarning:
+                case GameActionType.StrategyActivate:
+                case GameActionType.KerbalHire:
+                case GameActionType.ScienceSpending:
                     return true;
                 default:
                     return false;
@@ -77,7 +81,8 @@ namespace Parsek
         /// qualified milestone id, the contract guid (with the parameter path for a parameter),
         /// the science subject id, the surveyed body, the purchased part or upgrade
         /// (<see cref="PartPurchaseKey"/> / <see cref="PartUpgradeKey"/>), the repaired
-        /// building or the upgraded facility. Null for any other row, a strategy leg's own
+        /// building or the upgraded facility, the activated strategy, the hired kerbal or the
+        /// researched tech node. Null for any other row, a strategy leg's own
         /// <c>FundsSpending</c> and a stock Rebuild (<see cref="GameAction.FacilityDowngrade"/>:
         /// no scope opens around <c>DowngradeFacility</c>) among them.
         /// </summary>
@@ -109,6 +114,12 @@ namespace Parsek
                     return Empty(row.SubjectId);
                 case GameActionType.ScienceLabEarning:
                     return Empty(row.ScanBodyName);
+                case GameActionType.StrategyActivate:
+                    return Empty(row.StrategyId);
+                case GameActionType.KerbalHire:
+                    return Empty(row.KerbalName);
+                case GameActionType.ScienceSpending:
+                    return Empty(row.NodeId);
                 default:
                     return null;
             }
@@ -434,6 +445,14 @@ namespace Parsek
                 case GameActionType.FacilityRepair:
                 case GameActionType.FacilityUpgrade:
                     return pool == StockPool.Funds ? cause.FacilityCost : 0.0;
+                case GameActionType.StrategyActivate:
+                    return pool == StockPool.Funds ? cause.SetupCost
+                        : pool == StockPool.Science ? cause.SetupScienceCost
+                        : cause.SetupReputationCost;
+                case GameActionType.KerbalHire:
+                    return pool == StockPool.Funds ? cause.HireCost : 0.0;
+                case GameActionType.ScienceSpending:
+                    return pool == StockPool.Science ? cause.Cost : 0.0;
                 default:
                     return 0.0;
             }
