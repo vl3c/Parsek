@@ -237,6 +237,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
 | Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. Owner's go of 2026-12-28: everything, the career part first, after the current bug fixes |
 | Dang It! | not looked up | READ 2026-12-28 (compatibility notes, "Dang It!"). Parts fail on the flown ship only; a failed lamp goes dark on replays since (todo LOST-LAMP-STAYS-LIT); two cosmetic gaps open; not flown with Parsek |
+| Oh Scrap! (with ScrapYard) | not looked up | READ 2026-12-28 (compatibility notes, "Oh Scrap! and ScrapYard"). Failures replay like any other change of the ship; ScrapYard's part inventory does not follow a rewind (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND); nothing built for it |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
 | KIU Pack | not added up (seven packages, 29k to 40k each) | READ 2026-12-28 (compatibility notes, "KIU Pack"). No clash found; longer tanks, one engine cluster, a launch tower and the booster net need work (todo KIU-PACK-SUPPORT; owner's go 2026-12-28 for all of it, after the current bug fixes) |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
@@ -251,6 +252,10 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
 (todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
+
+Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
+reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
+install `modded-parts`, lane EVS-1).
 
 ### Far Future Technologies (Nertea)
 
@@ -287,7 +292,7 @@ per row:
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
 | Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
-| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Background Resource Processing is done (lane PP-130) |
 
 ## 9. In work since 2026-12-28
 

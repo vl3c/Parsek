@@ -199,6 +199,7 @@ namespace Parsek.TestCommands
                 }
                 return;
             }
+            BackgroundResourceBridge.Settle(v, "ReadVesselResources");
             ProtoVessel pv = v.protoVessel;
             if (pv == null || pv.protoPartSnapshots == null) return;
             foreach (ProtoPartSnapshot pp in pv.protoPartSnapshots)
