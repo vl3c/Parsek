@@ -267,6 +267,18 @@ required = true
 pin = "impact"
 reason = "Owner request 2026-12-28: Impact! 1.9.2, its gun and its large spectrometer; lanes PP-91 / PP-92."
 
+[[optionalMods]]
+name = "CrewManifest"
+required = true
+pin = "crewmanifest"
+reason = "Owner request 2026-12-28: Crew Manifest 6.5.2, its buttons against the kerbal holds; lane CRM-1."
+
+[[optionalMods]]
+name = "FreeIva"
+required = true
+pin = "freeiva"
+reason = "Named by the owner 2026-12-28: FreeIva 0.2.20.2, a seat in another part against the kerbal holds; lane CRM-1."
+
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"

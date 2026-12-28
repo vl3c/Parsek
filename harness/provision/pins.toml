@@ -904,6 +904,29 @@ downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/
 sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
 gamedataFolders = ["EasyVesselSwitch"]
 
+[crewmanifest]
+# Crew Manifest 6.5.2 (linuxgurugamer, MIT): fills, moves and edits the crew of the ship on the pad
+# (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). It needs ToolbarController, ClickThroughBlocker (dev
+# install) and SpaceTuxLibrary (pinned here), and has no parts. 29702 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.5.2"
+downloadUrl = "https://github.com/linuxgurugamer/CrewManifest/releases/download/6.5.2/CrewManifest-1.12.5-6.5.2.zip"
+sha256 = "fc1cb2170acbc8bfe6da82836567931164ac38dae8c01dc812d9d9aab5c79dc1"
+gamedataFolders = ["CrewManifest"]
+
+[freeiva]
+# FreeIva 0.2.20.2 (FirstPersonKSP, GPL-2.0): a kerbal floats through the cabins and takes another
+# seat (todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL). It needs ModuleManager (dev install), changes cabins
+# and adds one docking port patch, no parts. The checksum is also CKAN's. Named by the owner for the
+# test copies on 2026-12-28. 22696608 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.20.2"
+downloadUrl = "https://github.com/FirstPersonKSP/FreeIva/releases/download/0.2.20.2/FreeIva-0.2.20.2.zip"
+sha256 = "d5c2efb437dd2c05095d34adb6df33485d6dce15a66b79f2d012fb8af3133f73"
+gamedataFolders = ["FreeIva"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

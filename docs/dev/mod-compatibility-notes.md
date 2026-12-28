@@ -1027,7 +1027,7 @@ Read from their public source after the owner's question; none of them was flown
 - **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button is the one gap (todo KAC-JUMP-TO-SHIP-SKIPS-GATES).
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
-- **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
+- **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, not flown yet). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its parachutes, flaps and spoilers are supported (next two sections).
 
 ## Ferram Aerospace Research - parachutes
@@ -1177,12 +1177,19 @@ Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<na
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
 
-## Crew Manifest - moves crew past the kerbal holds
+## Crew Manifest - its crew windows follow the kerbal holds
 Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
 
-It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). A kerbal it takes out of a ship that is being recorded is free from then on, and its crew changes on the pad start no recording.
+It does not use the stock crew transfer, so Parsek stands on the mod's own methods, found by name (`Patches/CrewModPatches.cs`, `Crew/ModCrewScope.cs`; todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES):
 
-**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
+- Add and Transfer refuse a kerbal a later flight needs, with the dialog the crew dialog and stock's Transfer show. Fill Vessel and Add a Kerbal take the next free one.
+- Apply in the roster editor refuses a new name or type for a kerbal of the timeline, in the mod's own red line.
+- A kerbal the mod makes gets a free hire row under the mod's name, so he is still there after a rewind.
+- A kerbal it takes out of a ship that is being recorded is free from then on, and its crew changes on the pad start no recording.
+
+**Log** (tag `ModCrew`): `Crew Manifest found: crew scope on 6 of 6 method(s)`, `Crew Manifest made kerbal ...: filed as a free hire`, `Blocked a roster edit by Crew Manifest: ...`; a warning `has another shape than the version read` when a method is not found.
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. xUnit-proven (`CrewModPatchTests`); in-game cell `CrewManifest` (FLIGHT, skips without the mod), lane CRM-1 on `modded-parts`, not flown yet.
 
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
