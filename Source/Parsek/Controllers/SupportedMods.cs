@@ -194,7 +194,10 @@ namespace Parsek
                     FerramChuteRead.DeploymentSpeedName, FerramChuteRead.CurrentAreaName,
                     FerramChuteRead.InvertCanopyName, FerramChuteRead.CanopyNameName,
                     FerramChuteRead.CapNameName, FerramChuteRead.SemiDeployedAnimationName,
-                    FerramChuteRead.FullyDeployedAnimationName)),
+                    FerramChuteRead.FullyDeployedAnimationName),
+                Module(ModPartModuleTable.FerramSurfaceModuleName, "CalculateSurfaceFunctions",
+                    "AoAOffsetFromFlapDeflection"),
+                Module(GhostVisualBuilder.FerramGeometryModuleName)),
 
             // Mods Parsek binds to outside the parts.
             Mod("SCANsat", ScanSatProgressAdapter.AssemblyName, Module(ModPartModuleTable.ScanSatModuleName),

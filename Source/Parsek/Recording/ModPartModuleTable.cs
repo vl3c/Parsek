@@ -1005,7 +1005,11 @@ namespace Parsek
                         row.poses[i].axisField, row.poses[i].fromField, row.poses[i].toField, row.poses[i].turnsFlag,
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
-                        row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag);
+                        row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
+                        row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
+                        row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
+                        row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
+                        row.poses[i].unsetFlag, row.poses[i].unsetGate);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
