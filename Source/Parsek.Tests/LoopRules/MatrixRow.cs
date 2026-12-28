@@ -111,16 +111,18 @@ namespace Parsek.Tests.LoopRules
         /// <summary>What the row is held to by a check of its class, with every other check of it (<see cref="RowChecks"/>).</summary>
         private protected void Hold(RowChecks rows, string key, RowCheck check) => rows.Hold(key, check, output);
 
-        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true)
+        internal void Check(MatrixRow row, Func<LoopWorld, LoopFlight> load, int launches, bool recordedShip = true, bool furtherShips = true, int from = 0, bool rowGoesOn = false)
         {
             // The world is made after the constructor's reset, which takes a world's seams out of the product.
             using (LoopWorld world = make())
-                Check(row, load(world), launches, output.WriteLine, recordedShip, furtherShips);
+                Check(row, load(world), launches, output.WriteLine, recordedShip, furtherShips, from, rowGoesOn);
         }
 
         /// <summary>Holds the flight to its row: every ship that is looked at, or the recorded ship alone, or the further ones
-        /// alone.</summary>
-        internal static void Check(MatrixRow row, LoopFlight f, int launches, Action<string> say, bool recordedShip = true, bool furtherShips = true)
+        /// alone, each over as many launches as asked, the first of them its launch <paramref name="from"/>.
+        /// <paramref name="rowGoesOn"/>: another test holds the row's last launches, and a known gap that is not in these may be in those.</summary>
+        internal static void Check(MatrixRow row, LoopFlight f, int launches, Action<string> say, bool recordedShip = true, bool furtherShips = true,
+            int from = 0, bool rowGoesOn = false)
         {
             if (row.Refusal != null)
             {
@@ -142,7 +144,7 @@ namespace Parsek.Tests.LoopRules
             var tables = new System.Text.StringBuilder();
             foreach (LoopFlight of in ships)
             {
-                AuditResult audit = RuleAudit.Run(of, launches);
+                AuditResult audit = RuleAudit.Run(of, launches, LaunchTable.JustBefore(of.Unit, from));
                 Assert.Equal(launches, audit.Launches.Count);
                 Assert.Equal(row.Situation, Situations.Of(of, audit));
                 if (f.Ships > 1 && everyLaunch == null)
@@ -160,7 +162,7 @@ namespace Parsek.Tests.LoopRules
                 say(string.Format(CultureInfo.InvariantCulture, "{0:G4} {1}", b.Size, b));
             string against = row.Against(broken);
             Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + tables);
-            string unanswered = OwnerAnswersToday.Against(row.Key, answers);
+            string unanswered = OwnerAnswersToday.Against(row.Key, answers, rowGoesOn);
             Assert.True(unanswered == null, row.Key + ": " + unanswered + "\n" + tables);
         }
 

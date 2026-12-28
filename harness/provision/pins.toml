@@ -869,6 +869,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[easyvesselswitch]
+# Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
+# the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;
+# it does nothing until a key is held, except ease the camera over after a switch (0.3 s). The
+# checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/EasyVesselSwitch/ only. 161675 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.3"
+downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/EasyVesselSwitch_v2.3.zip"
+sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
+gamedataFolders = ["EasyVesselSwitch"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
@@ -1262,6 +1275,19 @@ version = "1.7.4.11"
 downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.11/KSPBurst_Compiler_1.7.4.11.zip"
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
+
+[backgroundresourceprocessing]
+# Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while
+# the player is away; the added mod of modded-background (2026-12-28, todo
+# BACKGROUND-RESOURCE-PROCESSING). MIT, source read at the tag and the release's DLLs compared with
+# it; the digest is also CKAN's. It needs ModuleManager 4.2.3, Harmony 2 and KSPBurst 1.7.4.11 or
+# newer. 660660 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.3.4"
+downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/releases/download/v0.3.4/BackgroundResourceProcessing.zip"
+sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
+gamedataFolders = ["BackgroundResourceProcessing"]
 
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.

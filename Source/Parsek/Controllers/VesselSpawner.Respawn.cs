@@ -177,6 +177,7 @@ namespace Parsek
 
                 // Zero velocity for surface spawns to prevent physics jitter (#239)
                 ApplyPostSpawnStabilization(pv.vesselRef, spawnNode.GetValue("sit"));
+                PutBackShips.Note(pv.vesselRef.persistentId, Planetarium.GetUniversalTime());
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "RespawnVessel");
 
@@ -363,6 +364,8 @@ namespace Parsek
             int seatOccupantsRemapped = VesselSnapshotOps.RemapSeatOccupantUids(spawnNode, uidMap);
             // Science data names its holding part by flightID (an aborted send returns there).
             int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
+            // Background Resource Processing names its tanks and converters' parts by flightID.
+            int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -372,6 +375,7 @@ namespace Parsek
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped}" +
+                (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +

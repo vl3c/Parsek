@@ -484,6 +484,7 @@ namespace Parsek
 
                 // Zero velocity for surface spawns to prevent physics jitter (#239)
                 ApplyPostSpawnStabilization(pv.vesselRef, sit);
+                PutBackShips.Note(pv.vesselRef.persistentId, Planetarium.GetUniversalTime());
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "SpawnAtPosition");
 
@@ -602,7 +603,7 @@ namespace Parsek
         /// destroyed ship stays destroyed. Just over the G-force grace a spawn gets (240 physics
         /// frames, 4.8 s).
         /// </summary>
-        internal const double SpawnDeathPhysicsWindowSeconds = 5.0;
+        internal const double SpawnDeathPhysicsWindowSeconds = PutBackShips.SpawnDeathSeconds;
 
         /// <summary>
         /// Pure: <see cref="SpawnDeathPhysicsWindowSeconds"/>, cut short to three quarters of the

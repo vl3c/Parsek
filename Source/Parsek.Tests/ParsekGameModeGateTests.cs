@@ -310,6 +310,8 @@ namespace Parsek.Tests
             "Parsek.Patches.KerbalDismissalPatch.Prefix",
             "Parsek.Patches.KerbalHirePatch.Prefix",
             "Parsek.Patches.KerbalEngineerSwitchPatch.Prefix",
+            "Parsek.Patches.EasyVesselSwitch.Switch",
+            "Parsek.Patches.EasyVesselSwitch.AllowFocusClick",
             "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
             "Parsek.Patches.KscVesselMarkerFlyPatch.Prefix",

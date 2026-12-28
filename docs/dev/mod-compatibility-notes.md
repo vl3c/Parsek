@@ -224,6 +224,20 @@ BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building fo
 
 **Status:** no Parsek code for it. Lanes BPQ-1 (the landed ship after a far watch round the same body) and BPQ-2 (ghosts on the ground) on `modded-terrain`, both on the Mun, live-proven 2026-12-28.
 
+## Background Resource Processing (tanks of unloaded ships)
+Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release matches the source) runs drills, converters, labs, solar panels and the like of unloaded ships. It needs ModuleManager 4.2.3, Harmony and KSPBurst 1.7.4.11 or newer, and refuses to run beside Kerbalism.
+
+- **Where the amounts are.** The vessel module `BackgroundResourceProcessor` holds a `ResourceProcessor`: per tank an amount and a rate, the clock `lastUpdate` they are true at, and `nextChangepoint`, when a rate changes next (a tank full or empty, sunrise). `ProtoPartResourceSnapshot.amount` is written only at such a change. So Parsek calls `UpdateState(now, true)` before it reads or writes an unloaded ship (`BackgroundResourceBridge.Settle`; a second call in the same tick does nothing).
+- **Which tanks it writes.** The mod looks for a ship's tank snapshots once per scene, and on an unload it looks before stock makes the new `ProtoVessel`. A ship that unloads later in the scene would be stepped without snapshots or on old ones. Parsek links them again as soon as stock reports the unload (`BackgroundResourceBridge.NoteUnloaded`), before any step: later, the mod would read the unload's amounts back and lose what it made since, in the tanks and in a lab's data and science. Alone, the mod can lose production there; that is its own fault, seen by reading.
+- **After a write** the mod must take over the new amounts (its solve reads its own, and no time passes before it), or a drill that rested on a full tank stays at rest; then the rates are solved again. `MarkDirty()` alone is not enough: the mod's dispatcher switches itself off while no ship waits and `MarkDirty` does not wake it, so Parsek also calls `OnDirtyLateUpdate()`, which queues the solve.
+- **A step that fills or empties a tank** returns true and needs a new solve too: the mod only compares the tanks around its own step.
+- **A time jump** goes through `ConverterJumpPolicy`: settle at the old time, `lastUpdate` to the new time, solve again.
+- **Snapshots.** A loaded ship's module keeps the state of the last game save. `DebugRecordVesselState()` makes a fresh one before a snapshot. A snapshot that could not get one (a ship breaking up, the periodic safety copies) loses the node, or the ship put back would get the time in between twice. Without a state the mod starts at the next visit and stock catches up as it always did.
+- **Part ids.** Its nodes `INVENTORY` and `CONVERTER` name parts by flight id, so a ship put back under new ids needs them mapped.
+- It ships an add-on for BonVoyage, which feeds a driving rover's power use to it.
+
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
@@ -755,13 +769,13 @@ Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; 
 - Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already. With SystemHeat installed the mod's own patch replaces the module that switches them on three labs (Research Lab, Cyclotron, Zoology Bay) and they stay dark in the game too.
 - Progress. How full a pod is and when it was finished are saved with the ship (resources, `StationExperiment.launched` / `completed`, the converter's `lastUpdateTime`). A rewind takes them back with the ship, a station put back at a recording's end gets them from its snapshot, and stock catches the labs up when the ship loads. A Parsek time jump is no working time for a lab (`ConverterJumpPolicy`). Replays run no part modules, so they make and pay nothing.
 - Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`). The mod adds no science behind stock's back.
-- Contracts. "Do this experiment in orbit of X and bring the pod home" (`StnSciContract`) is paid by stock's contract system, so the timeline has it. The first one per experiment and planet pays 30 times the funds. After a rewind that first-time offer can come twice: todo STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE.
+- Contracts. "Do this experiment in orbit of X and bring the pod home" (`StnSciContract`) is paid by stock's contract system, so the timeline has it. The first one per experiment and planet pays 30 times the funds. After a rewind the mod does not offer that first one again before the date the timeline accepts it (`ContractGoalKey.StationExperimentType`; todo STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE); every later one, at normal pay, is offered as the mod likes. A contract accepted before this version carries no key, so there the old gap stays.
 - Experience. The labs' experience (`StnSciScenario.xp`, half of each finished contract's value) decides how hard and well paid the next offers are. A rewind takes it back, and a contract the timeline completes again does not add it (Parsek files it without `OnCompleted`), so offers stay smaller for a while. Accepted limit ("Any mod with its own saved state").
-- Visits. A lab switches its own lights when it starts or stops working and each time its ship loads. Parsek records that as a part unfolding, so a look at a station with a working lab is probably kept as a flight: todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION.
+- Visits. A lab switches its own lights when it starts or stops working and each time its ship loads. Parsek records that as a part unfolding, which the replay shows, but counts it as lights: it keeps no idle visit and claims no station (`LightOnlyClips`, by part name; the four clips change only the glow color in the model files; todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - Supply routes. Kibbal is ordinary cargo. Eurekas, Kuarqs and Bioproducts cannot be pumped (transfer NONE), and pods cannot be stored as cargo, so a route brings no pods and no results; the player flies those. A run that also takes a pod with Bioproducts or half its Eurekas away from the station makes no route (`FlowDoesNotClose`: the ship leaves with something it neither launched nor loaded). Fly the Kibbal run without a pod.
 - The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
-**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts, visits and routes read, not flown; two gaps open in the todo.
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts and visits: unit tests (`StationScienceTests`); the visit flown, lane PP-108 (green 2026-12-28). Routes read, not flown.
 
 ## Impact! - crash science, a gun and spectrometers
 Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-12-28 from its source. It needs ModuleManager only.
@@ -992,6 +1006,21 @@ Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), 
 
 **Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
 
+## Easy Vessel Switch - a click on another ship
+Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public domain), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
+
+**What was read.** The mod has no Harmony patches and writes nothing to the save. A ghost has no parts, so the mouse never finds one. After any switch the mod eases the camera over in 0.3 s; a watch puts its own camera back every frame.
+
+**The two clicks.** With its switch key held (left Alt), a click on a part runs `Controller.HandleVesselSelection`, which calls `FlightGlobals.ForceSetActiveVessel` for the part's ship: stock's call for the `[` / `]` keys, without Parsek's rules for them. With its focus key held (O), a click runs `HandleCameraFocusSelection`, which makes the part the camera's target.
+
+**What Parsek does.** `EasyVesselSwitchClickPatch` replaces that one call in the mod's method by `EasyVesselSwitch.Switch`, which gives it the gates of `VesselCycleReFlySwitchPatch`: refused for a ship outside a Re-Fly or while vessel switching is locked, then the merge / discard step, which switches by itself, else the mod's own switch with no intent armed. Unlike the keys, which only leave a watch, a click names a ship: in a near watch it ends the watch and then switches, as every Switch To does in a far watch (`design-far-watch.md` 8.5). A click that has a recording to decide is refused, with stock's own message, while the game cannot be saved (under acceleration, in the atmosphere, moving over the ground), as with the keys. The game's `CanSwitchVesselsNear` rule is not read, as the mod never read it. A ghost and a click during a far watch or a Mission Rewatch go to the patches of the stock method, as from any caller. `EasyVesselSwitchFocusPatch` skips the camera click while `HoldsFlightCameraForWatch`.
+
+**When the mod changes.** Both methods are found by name at load. If one is gone, or holds no such call: one warning, and that click works as before.
+
+**Log** (tag `EasyVesselSwitch`): `Easy Vessel Switch found: version=`, `Easy Vessel Switch click targetPid= route= preSwitch= watchEnded=`, `Easy Vessel Switch camera focus skipped`.
+
+**Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, flown green 2026-12-28 (`2026-12-28_1758`).
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 
@@ -1049,7 +1078,7 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **What it does.** It switches lights by itself: a crewed part's when a kerbal moves in or out, lamps outside the light action group at sunset and sunrise, a lamp with its motion detector on when a kerbal comes near, the helmet lamp when a kerbal steps out in the dark. A ship met at 200 m blinks a Morse greeting. It uses the stock switches (`ModuleLight.LightsOn` / `LightsOff`, `ModuleColorChanger.ToggleEvent`, `ModuleAnimateGeneric.Toggle` for a mod part's lamp clip), so Parsek records the result as if the player had done it.
 - **Replays** show the lamps and cabin lights of the ship being flown as they were. Two gaps that also exist without the mod: the helmet lamp (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS) and cabin lights of another ship nearby (todo CABIN-LIGHTS-OF-THE-OTHER-SHIP).
 - **Replayed ships are left alone.** The mod acts on loaded ships and their parts. A ghost has neither, and Parsek never loads a map marker's vessel. Its motion detector looks for real kerbals only.
-- **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+- **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. A mod part whose light is an animation (`ModuleAnimateGeneric`) needs its name in `LightOnlyClips` for that; Station Science's four lab parts are there (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
 ## KRASH (practice flights, read on 2026-12-28)

@@ -23,6 +23,10 @@ namespace Parsek.InGameTests
     /// same path that a committed future flight holds, and a landed one, live through the jump;
     /// and a ship that dips to 15 km over Kerbin lives through warp and jump, because stock's
     /// thick-air rule does not run at the Space Center.</para>
+    /// <para>Two cells need no jump, only stock's rails warp at the Space Center (todo
+    /// PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN): a ship Parsek put back that hits the Mun later is
+    /// lost for good, with its timeline row, and one that stock removes at its first check is a failed
+    /// spawn, with none.</para>
     /// <para>The category <c>ClockJumpCrewLoss</c> is one cell with a kerbal aboard the ship that
     /// hits the Mun: the dead crew and, in a career, the reputation stock takes for it must be
     /// the same in the jump as in the warp. Stock reports each kerbal of such a ship killed
@@ -54,6 +58,7 @@ namespace Parsek.InGameTests
         /// <summary>Undeflected distance that ends on the ground of the Mun, about 13000 s in.</summary>
         private const double ImpactOffsetMeters = 1000.0;
         private const double PastTheImpactSeconds = 20000.0;
+        private const double DepthUnderTheMunMeters = 20000.0;
         /// <summary>1000x.</summary>
         private const int WarpRateIndex = 5;
         private const float WarpTimeoutSeconds = 90f;
@@ -193,6 +198,94 @@ namespace Parsek.InGameTests
                 PastTheImpactSeconds, heldAlive, landedAlive));
             InGameAssert.IsTrue(heldAlive, "the jump removed a ship that a committed future flight holds");
             InGameAssert.IsTrue(landedAlive, "the jump removed a ship that stands on the ground");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "A ship Parsek put back that hits the Mun later, under rails warp at the Space Center, gets its lost row")]
+        public IEnumerator WarpLosesAPutBackShipForGood()
+        {
+            yield return RunPutBackCell("lost", mun => EncounterOrbit(mun, ImpactOffsetMeters),
+                spawnedInWarp: false, expectedRows: 1);
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "A ship Parsek puts back under the ground in rails warp at the Space Center is a failed spawn, with no lost row")]
+        public IEnumerator WarpSpawnUnderTheGroundIsAFailedSpawn()
+        {
+            yield return RunPutBackCell("failed spawn", mun => new Orbit(0.0, 0.0, mun.Radius - DepthUnderTheMunMeters,
+                    0.0, 0.0, 0.0, Planetarium.GetUniversalTime(), mun),
+                spawnedInWarp: true, expectedRows: 0);
+        }
+
+        /// <summary>A committed recording whose ship Parsek puts back through the real spawn, then
+        /// rails warp until stock removes the ship.</summary>
+        private static IEnumerator RunPutBackCell(
+            string cell, Func<CelestialBody, Orbit> orbitOf, bool spawnedInWarp, int expectedRows)
+        {
+            CelestialBody mun = FlightGlobals.GetBodyByName("Mun");
+            if (!ProbePartExists() || mun == null || mun.orbit == null)
+            {
+                InGameAssert.Skip("No stock Mun or no part named " + ProbePart + " on this install");
+                yield break;
+            }
+
+            yield return new WaitForSecondsRealtime(FrameShiftSettleSeconds);
+            double t0 = Planetarium.GetUniversalTime();
+            List<KeyValuePair<Vessel, Orbit>> world = SnapshotUnloadedOrbits();
+            var rec = new Recording
+            {
+                RecordingId = "clockjump-putback-" + Guid.NewGuid().ToString("N"),
+                VesselName = "ClockJump put back " + cell,
+                VesselPersistentId = FlightGlobals.GetUniquepersistentId(),
+                RecordedVesselGuid = Guid.NewGuid().ToString("N"),
+                ExplicitStartUT = t0 - 100.0,
+                ExplicitEndUT = t0 - 1.0,
+                TerminalStateValue = TerminalState.Orbiting,
+            };
+            Vessel ship = null;
+            RecordingStore.AddCommittedInternal(rec);
+            try
+            {
+                if (spawnedInWarp)
+                {
+                    TimeWarp.SetRate(WarpRateIndex, true);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
+                double putBackUT = Planetarium.GetUniversalTime();
+                int putBackFrame = Time.frameCount;
+                uint pid = VesselSpawner.RespawnVessel(
+                    ProbeNode("put back " + cell, orbitOf(mun), ProbePart, VesselType.Probe), nameSource: rec);
+                InGameAssert.IsTrue(pid != 0u && FlightGlobals.FindVessel(pid, out ship) && ship != null,
+                    "Parsek must have put the ship back");
+                rec.VesselSpawned = true;
+                rec.SpawnedVesselPersistentId = pid;
+
+                float deadline = Time.realtimeSinceStartup + WarpTimeoutSeconds;
+                TimeWarp.SetRate(WarpRateIndex, true);
+                while (ship != null && ship.state != Vessel.State.DEAD)
+                {
+                    InGameAssert.IsTrue(Time.realtimeSinceStartup < deadline
+                            && Planetarium.GetUniversalTime() < putBackUT + PastTheImpactSeconds,
+                        "the cell's own premise: stock's rails warp removes the ship");
+                    yield return new WaitForFixedUpdate();
+                }
+                int rows = 0;
+                foreach (GameAction a in Ledger.Actions)
+                    if (a != null && a.Type == GameActionType.VesselDestroyed && a.LostRecordingId == rec.RecordingId)
+                        rows++;
+                ParsekLog.Info(Tag, string.Format(IC,
+                    "put back ship at the Space Center: cell={0} pid={1} seconds={2:F0} frames={3} lostRows={4}",
+                    cell, pid, Planetarium.GetUniversalTime() - putBackUT, Time.frameCount - putBackFrame, rows));
+                InGameAssert.AreEqual(expectedRows, rows, "rows that keep the ship lost");
+            }
+            finally
+            {
+                TimeWarp.SetRate(0, true);
+                RestoreWorld(t0, world);
+                RemoveProbe(ship != null ? ship.protoVessel : null);
+                Ledger.RemoveWhere(a => a.LostRecordingId == rec.RecordingId, "in-game test cleanup");
+                RecordingStore.RemoveCommittedInternal(rec);
+            }
         }
 
         [InGameTest(Category = CrewCategory, Scene = GameScenes.SPACECENTER,
