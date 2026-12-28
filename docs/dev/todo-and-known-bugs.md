@@ -61,7 +61,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Seen: a route made after the flight, then a Re-Fly of the part after its last undock. The clock goes back to before the route was made, the route sleeps, and when the clock is there again it came back paused, so deliveries stopped until the player noticed.
 - Owner ruling 2026-12-27 22:26: it switches itself back on if it was running before, and stays paused if he had paused it.
-- Fix: the Re-Fly marks a route it puts to sleep while switched on (`Route.RunsWhenBack`, sparse key `runsWhenBack`); `RouteStore.MaterializeDueDormantRoutes` activates it as of its creation UT. The message says whether the route is running or paused.
+- Fix: the Re-Fly marks a route it puts to sleep while switched on (`Route.RunsWhenBack`, sparse key `runsWhenBack`); `RouteStore.MaterializeDueDormantRoutes` activates it as of its creation UT. The message says whether the route is running or paused. The tooltip of Dormant Routes no longer says that every route comes back paused.
 - A discarded Re-Fly does the same, also when the route had come back and was running by then. A quickload takes the routes, and the mark, from the save it loads.
 - Known: the plain rewind and a stock revert to before the route was made still bring it back paused (S7-G2, not ruled).
 - Tests: `RouteRewindDormantTests` (every status, a second Re-Fly, a discarded one, missing recordings, the plain rewind, save and load).

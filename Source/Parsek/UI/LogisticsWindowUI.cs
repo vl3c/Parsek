@@ -1069,7 +1069,7 @@ namespace Parsek
         private int cachedDormantHeaderCount = -1;
         private bool cachedDormantHeaderExpanded;
         private const string DormantSectionTooltip =
-            "Routes created after the rewind point you rewound past. Each is dormant (not running, not visible elsewhere) and reappears Paused when the game reaches its creation date again. Delete removes one for good.";
+            "Routes created after the rewind point you rewound past. Each is dormant (not running, not visible elsewhere) and comes back when the game reaches its creation date again. Delete removes one for good.";
 
         // M3 near-miss subsection key (collapsible via the shared expandedRows set).
         private const string NearMissSectionKey = "nearmiss:section";
