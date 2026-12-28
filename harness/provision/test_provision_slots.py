@@ -204,7 +204,8 @@ class CopyRemovalDecisionTests(unittest.TestCase):
         self.assertTrue(d(1, True, False, False, False, "modded-ferram").ok)
         self.assertEqual(d(1, True, False, False, True, "modded-ferram").reason, "ksp-running")
         for kept in provlib.ALWAYS_KEPT_PROFILES:
-            self.assertEqual(d(1, True, False, False, False, kept).reason, "profile-always-kept")
+            for spelled in (kept, kept.title()):
+                self.assertEqual(d(1, True, False, False, False, spelled).reason, "profile-always-kept")
         ok = d(3, True, False, False, False)
         self.assertTrue(ok.ok)
         self.assertEqual(ok.reason, "ok")

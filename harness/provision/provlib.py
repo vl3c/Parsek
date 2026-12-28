@@ -1146,7 +1146,7 @@ def decide_copy_removal(copy: int, alias_ok: bool, instance_is_link: bool,
     KSP may run from it (an unreadable process path counts as running)."""
     if copy <= 1 and finished_profile is None:
         return CopyRemovalDecision(False, "copy-1-never-removed")
-    if finished_profile in ALWAYS_KEPT_PROFILES:
+    if (finished_profile or "").lower() in ALWAYS_KEPT_PROFILES:  # Windows ignores case in folder names
         return CopyRemovalDecision(False, "profile-always-kept")
     if not alias_ok:
         return CopyRemovalDecision(False, "instance-aliases-dev-install")
