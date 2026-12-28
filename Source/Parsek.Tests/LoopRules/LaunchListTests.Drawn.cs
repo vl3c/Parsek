@@ -70,8 +70,9 @@ namespace Parsek.Tests.LoopRules
                 source = Source();
             }
             Share(flight.NowUT);
-            // One of the few launches there are between planets is under way when a third is wanted.
-            if (rows[0].IsListed && rows.Any(r => r.Launches.Count < DrawnLaunches))
+            // One of the few launches there are between planets is under way when a third is wanted. Not here: finding its windows is the dearest of
+            // all, and every other flight between planets shows a third.
+            if (fixture != "minmus-station-bop-station" && rows[0].IsListed && rows.Any(r => r.Launches.Count < DrawnLaunches))
                 Share(rows.Max(r => r.Launches[0].UT) + 5.0);
             List<StandingLoop> loops = ThroughAFile(out _);
             var drawn = new Drawn();

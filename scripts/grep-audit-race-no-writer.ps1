@@ -91,10 +91,14 @@ foreach ($d in $deny) {
     }
     $patterns.Add([pscustomobject]@{ Key = $d.Key; Re = $re })
 }
+# One look for any of the names: hardly a line has one, and the patterns one by one over every line took most of the
+# gate's time. A member's name stands after a '.', a blank or an '@', so these bounds never miss it.
+$anyName = [regex]::new('(?<![A-Za-z0-9_])(?:' + (($deny | ForEach-Object { $_.Name }) -join '|') + ')(?![A-Za-z0-9_])')
 
 foreach ($file in $scan.Files) {
     for ($i = 0; $i -lt $file.Lines.Length; $i++) {
         if (Test-RaceStructural $file $i $violations) { continue }
+        if (-not $anyName.IsMatch($file.Lines[$i])) { continue }
         foreach ($p in $patterns) {
             $hits = $p.Re.Matches($file.Lines[$i]).Count
             if ($hits -eq 0) { continue }

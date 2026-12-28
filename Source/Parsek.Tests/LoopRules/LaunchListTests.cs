@@ -82,7 +82,7 @@ namespace Parsek.Tests.LoopRules
         {
             flight.Build();
             Assert.Null(flight.Refusal);
-            At(Set(), flight.NowUT);
+            At(flight.EveryUnit, flight.NowUT);
         }
 
         /// <summary>A frame of the scene at that date, as the hosts have it: a loop whose first launch is to come is not among
