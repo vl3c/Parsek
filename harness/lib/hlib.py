@@ -150,7 +150,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
-# USI-FOUNDRIES-PARTS).
+# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
+# modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
+# Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
+# PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -177,7 +181,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets", "modded-terrain",
+                                      "modded-minor-planets", "modded-sterling",
+                                      "modded-raidernick", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
                                       "modded-background", "modded-cryo")
 
@@ -7678,7 +7683,7 @@ PARTPARITY_TILE_RANGE: Tuple[int, int] = (256, 1024)
 PARTPARITY_MAX_SECONDS_RANGE: Tuple[int, int] = (60, 480)
 PARTPARITY_LIMIT_RANGE: Tuple[int, int] = (1, 100000)
 PARTPARITY_MAX_SHARDS = 64
-PARTPARITY_MAX_FILTER_LENGTH = 128
+PARTPARITY_MAX_FILTER_LENGTH = 2048
 # The C# default when maxSeconds= is absent (DefaultMaxSeconds).
 PARTPARITY_DEFAULT_MAX_SECONDS = 480
 PARTPARITY_REASONS: Tuple[str, ...] = (
@@ -7819,7 +7824,7 @@ def select_partparity_archive_files(label_dirs: Dict[str, Iterable[str]]
     return rows
 _PARTPARITY_DECIMAL_RE = re.compile(r"[0-9]+")
 _PARTPARITY_ID_CHARS_RE = re.compile(r"[A-Za-z0-9._-]+")
-_PARTPARITY_FILTER_RE = re.compile(r"[A-Za-z0-9._*?-]+")
+_PARTPARITY_FILTER_RE = re.compile(r"[A-Za-z0-9._*?-]+(?:,[A-Za-z0-9._*?-]+)*")
 
 
 def _partparity_int_in_range(text: str, lo: int, hi: int) -> bool:
@@ -7935,7 +7940,7 @@ def _partparity_views_ok(text: str) -> bool:
 
 
 def _partparity_filter_ok(text: str) -> bool:
-    """IsValidFilter: 1..128 chars of ``[A-Za-z0-9._-]`` plus the wildcards ``*`` / ``?``."""
+    """IsValidFilter: a csv of globs, 1..2048 chars, each ``[A-Za-z0-9._-]`` plus ``*`` / ``?``."""
     return (0 < len(text) <= PARTPARITY_MAX_FILTER_LENGTH
             and bool(_PARTPARITY_FILTER_RE.fullmatch(text)))
 
@@ -7947,7 +7952,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     ``label=`` is REQUIRED and filename-safe (CaptureScreenshot's rule, which the C#
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
-    1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
+    csv of ``[A-Za-z0-9._-*?]`` globs (1..2048 chars, no empty item), ``source`` a csv of ``[A-Za-z0-9._-]`` names,
     ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
@@ -7999,7 +8004,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
 
     closed("op", PARTPARITY_OP_VALUES, "op-arg-invalid")
     shaped("filter", _partparity_filter_ok,
-           "a 1..%d-char glob of [A-Za-z0-9._-] plus * and ?" % PARTPARITY_MAX_FILTER_LENGTH,
+           "a csv of [A-Za-z0-9._-*?] globs with no empty item, 1..%d chars" % PARTPARITY_MAX_FILTER_LENGTH,
            "filter-arg-invalid")
     shaped("source", _partparity_source_ok,
            "a csv of [A-Za-z0-9._-] source names with no empty item", "source-arg-invalid")
