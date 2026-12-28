@@ -274,6 +274,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                                    ["IRConnectionSystem"]),
             "dockingfunctions": ("1.0.11", "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085",
                                  ["DockingFunctions"]),
+            "ircanadarm": ("1.0.3", "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69",
+                           ["IRCanadarm"]),
+            "irkinematics": ("1.0.307", "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e",
+                             ["IRKinematics"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -393,6 +397,9 @@ class PinnedModArtifactTests(unittest.TestCase):
                         ["ROUtils"]),
             "serializationfix": ("1.0.1", "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445",
                                  ["000_SerializationFix"]),
+            # Downloaded 2026-12-28.
+            "decouplershroud": ("0.9.2", "7208cd744b9f9d38f8685190ebcf839aaa2b6dca67730b010d7c8025b014c699",
+                                ["DecouplerShroud"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]

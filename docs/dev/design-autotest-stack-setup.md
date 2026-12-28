@@ -539,7 +539,9 @@ mods whose parts take the shape the player gives them, each pinned: Procedural P
 Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; its example craft stay in
 the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50320. Lanes PP-49 and PP-50.
+50320. Lanes PP-49 and PP-50. Since 2026-12-28 it also carries Decoupler Shroud 0.9.2 (todo
+DECOUPLER-SHROUD-SUPPORT, zip 1 MB; its library SpaceTuxLibrary comes with modded-restock), lanes PP-93
+and PP-94.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -642,7 +644,8 @@ it (Scatterer, EVE volumetric clouds, Parallax, TUFX, Firefly, ReStock, Waterfal
 rest), so the render lanes of todo RENDER-PROBE-WHITE-MASK can fly where the owner sees
 the white mask; no other profile carries Scatterer or EVE. The provisioned copy is
 PERMANENT (owner, 2026-12-03): it is kept for later mod-compatibility testing, and
-nothing tears it down or removes it automatically (`--remove` refuses copy 1 by design,
+nothing tears it down or removes it automatically (`--remove` refuses copy 1 and
+`--remove-finished-profile` refuses this profile, both by design,
 no tool deletes a copy on its own, a full run provisions only the profiles its plan
 flies). Five profile keys, all optional and absent from every other profile
 (`test_base_install.SteamMirrorProfileTests` pins that), make it work; a profile without
@@ -1069,6 +1072,13 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   tree, so the delete can never follow a junction into the dev install. It logs
   to stdout only, since the instance's `provision-log.txt` is being deleted.
   `--remove` with `--repair` is refused.
+- **A finished profile's own copy (`--remove-finished-profile`; owner, 2026-12-28:
+  "yes, if they're disposable").** The one option that deletes copy 1, for the owner's
+  cleanup command; a test session never passes it. Same guards as above, no other
+  option beside it but `--dry-run`, and `EC-PRE` for `provlib.ALWAYS_KEPT_PROFILES`
+  (stock-minimal, steam-mirror, modded-parts). Whether a profile is finished is the
+  cleanup command's list, not decided here. The gain is small: 3.44 GB of
+  each copy are hard links to the dev install, so a copy frees 0.3 to 3 GB.
 
 ## Edge Cases
 

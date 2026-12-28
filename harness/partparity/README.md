@@ -49,8 +49,11 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
-| PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`) | no |
+| PP-100 | modded-parts | `pp100` (IR-Canadarm, stowed, every skin) | no |
+| PP-101 | modded-parts | `pp101` (IR-Canadarm, lit lamps, then the InfernalArms in-game cells) | no |
+| PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | no |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
+| PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | no |
 | PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, stowed, every skin) | no |
 | PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
 | PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |

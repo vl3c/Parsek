@@ -373,6 +373,8 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
+                pid => FindGhostPartTransform(build.root, pid));
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
@@ -1130,6 +1132,8 @@ namespace Parsek
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
             bool proceduralShape = !ReferenceEquals(prefab, stockPrefab);
+            bool dropSwitchedOff = proceduralShape
+                && ProceduralPartShape.KindOf(partNode) != ProceduralPartKind.DecouplerShroud;
             Transform modelRoot = FindModelRoot(prefab);
 
             // Dump full hierarchy for engine parts to diagnose missing nozzle/shroud meshes.
@@ -1223,6 +1227,11 @@ namespace Parsek
             Quaternion localRot;
             if (TryParseQuaternion(GetPartRotationRaw(partNode), out localRot))
                 partRoot.transform.localRotation = localRot;
+
+            // A decal part's model is the paper it shows in the editor: in flight the decal is drawn on the
+            // part below, which is built by the end of the ghost (GhostDecal.AttachAll).
+            if (GhostDecal.TryMark(partRoot, prefab, partNode, partName, persistentId))
+                return true;
 
             bool added = false;
 
@@ -1352,7 +1361,7 @@ namespace Parsek
                     continue;
                 }
                 if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames)
-                    || (proceduralShape && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
+                    || (dropSwitchedOff && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
                 {
                     damagedSkipped++;
                     continue;

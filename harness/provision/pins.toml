@@ -942,6 +942,27 @@ downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/
 sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
 gamedataFolders = ["DockingFunctions"]
 
+[ircanadarm]
+# IR-Canadarm 1.0.3: the robot arms of the Shuttle and the station, with their latching ends and
+# grapple fixtures (todo INFERNAL-ROBOTICS-CONNECTION-PACKS). Parts only; its licence is
+# restricted, so none of its files is ever committed. 1480726 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.3"
+downloadUrl = "https://github.com/meirumeiru/IR-Canadarm/releases/download/v1.0.3/IR-Canadarm_v1.0.3.zip"
+sha256 = "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69"
+gamedataFolders = ["IRCanadarm"]
+
+[irkinematics]
+# IR-Kinematics 1.0.307: a window that moves a whole arm to a point through the servos' own
+# interface. No parts. 128441 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.307"
+downloadUrl = "https://github.com/meirumeiru/IR-Kinematics/releases/download/v1.0.307/IR-Kinematics_v1.0.307.zip"
+sha256 = "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e"
+gamedataFolders = ["IRKinematics"]
+
 # ---------------------------------------------------------------------------
 # Procedural part mods of modded-procedural (2026-12-23, todo PROCEDURAL-PART-SUPPORT). Each
 # zip hashed to the digest CKAN records for it when it was downloaded. None of their files is
@@ -995,6 +1016,17 @@ version = "1.0.1"
 downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
 sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
 gamedataFolders = ["000_SerializationFix"]
+
+[decouplershroud]
+# Decoupler Shroud 0.9.2 (linuxgurugamer): a shroud on every decoupler, and a decoupler of any
+# diameter (todo DECOUPLER-SHROUD-SUPPORT). MIT. Its DLL was compared with one built from the
+# source of the release, 2026-12-28. Needs SpaceTuxLibrary, pinned above. 1048171 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.2"
+downloadUrl = "https://github.com/linuxgurugamer/DecouplerShroud/releases/download/0.9.2/DecouplerShroud-1.12.5-0.9.2.zip"
+sha256 = "7208cd744b9f9d38f8685190ebcf839aaa2b6dca67730b010d7c8025b014c699"
+gamedataFolders = ["DecouplerShroud"]
 
 # ---------------------------------------------------------------------------
 # Part packs of modded-b9aero (2026-12-24, todo B9-SXT-VEN-PARTS): B9 Aerospace, SXT Continued,
@@ -1357,3 +1389,25 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
+# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[conformaldecals]
+# Conformal Decals 0.4.2 (Andrew Cassidy, code Apache-2.0): flags, texts and signs drawn on the part
+# they hang on (GhostDecal). Checksum from CKAN; the folder inside the zip is the one the mod's
+# packing script makes. 20075206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releases/download/0.4.2/ConformalDecals-0.4.2.zip"
+sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
+gamedataFolders = ["ConformalDecals"]
+gamedataRoot = "ConformalDecals-0.4.2/GameData"
