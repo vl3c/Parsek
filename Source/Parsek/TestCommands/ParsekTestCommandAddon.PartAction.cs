@@ -26,6 +26,8 @@ namespace Parsek.TestCommands
             // The break buttons call the stock method the physics path calls.
             internal ModuleDeployablePart Deployable;
             internal ModuleWheels.ModuleWheelDamage WheelDamage;
+            // The repaint button calls the paint mod's own methods.
+            internal PartModule Paint;
         }
 
         private void PartActionImpl(ParsedCommand cmd)
@@ -189,6 +191,12 @@ namespace Parsek.TestCommands
                 {
                     PartModule module = p.Modules[m];
                     if (module == null) continue;
+                    if (kind == PartActionKind.Repaint)
+                    {
+                        if (RepaintPress.IsPaintModule(module))
+                            found.Add(new PartActionCandidate { Part = p, Paint = module, EventName = RepaintPress.EventName });
+                        continue;
+                    }
                     if (kind == PartActionKind.LabProcess)
                     {
                         if (!(module is ModuleScienceExperiment exp)) continue;
@@ -528,6 +536,8 @@ namespace Parsek.TestCommands
                     else if (kind == PartActionKind.Explode)
                         // Stock's crash path on the part itself: FX, then Die().
                         c.Part.explode();
+                    else if (c.Paint != null)
+                        RepaintPress.Press(c.Paint);
                     else if (c.Deployable != null)
                         // The over-speed / impact break: stock flings the subtree off itself.
                         c.Deployable.breakPanels();

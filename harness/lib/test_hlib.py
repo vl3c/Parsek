@@ -19421,7 +19421,7 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
                   "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
-                  "JettisonToken")
+                  "JettisonToken", "RepaintToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -23427,15 +23427,20 @@ class RepaintInFlightLaneTests(unittest.TestCase):
         shown = ("[Parsek][VERBOSE][GhostVisual] GhostPaint repainted part='mk1pod.v2' pid=7 meshes=3 "
                  "ownMaterials=1 paint=%s")
         batch = "BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
-        lines = [event % magenta, event % yellow, batch % (1, 1, "RepaintRecording"),
-                 "MISSIONMARK label=pp158-countdown ut=1", shown % magenta, shown % yellow,
+        lines = [event % magenta, event % yellow, "MISSIONMARK label=pp158-countdown ut=1", shown % magenta, shown % yellow,
                  "MISSIONMARK label=pp158-done ut=2",
-                 "[Parsek][INFO][TestRunner] Repaint cell: parts=24 repainted=24 problems=0",
-                 batch % (2, 2, "RepaintGhost")]
+                 "[Parsek][INFO][TestRunner] Repaint cell: parts=24 repainted=24 problems=0 sameLook=",
+                 batch % (1, 1, "RepaintGhost"), batch % (2, 2, "RepaintRecording")]
         met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
         self.assertEqual([True] * 4, met("\n".join(lines)))
-        # A replay that misses the second paint.
-        self.assertEqual([True, True, False, True], met("\n".join(lines[:5] + lines[6:])))
+        # A replay that misses the second paint, and one whose second paint was never recorded.
+        self.assertEqual([True, True, False, True], met("\n".join(lines[:4] + lines[5:])))
+        self.assertEqual([True, False, True, True], met("\n".join(lines[:1] + lines[2:])))
+        # Each of the ship's three paintable parts is pressed twice, outside the test batches, which put
+        # the ship back as it was.
+        presses = [s["args"]["part"] for s in spec["driver"]["steps"] if s.get("args", {}).get("button") == "repaint"]
+        self.assertEqual(presses[:3] * 2, presses)
+        self.assertEqual(3, len(set(presses)))
         self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
 
 

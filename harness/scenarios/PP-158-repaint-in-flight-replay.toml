@@ -9,20 +9,22 @@ id = "PP-158-repaint-in-flight-replay"
 # chute ReStock Recolour can paint.
 #
 # THE ACTS.
-#   1. Recorded from UT 30. The category RepaintRecording paints every paintable part twice through the
-#      mod's own methods, first as a player drags a colour slider (21 colours, ending in magenta), then
-#      in one step to yellow, and asserts one event for each. Lazy Painter paints through the same
-#      methods. A picture of the ship, then its booster lit.
+#   1. Recorded from UT 30. Capsule, booster and chute are painted magenta, 12 s later yellow, through the
+#      mod's own methods (`PartAction button=repaint`), which Lazy Painter calls too. A picture of the ship,
+#      then its booster lit. The presses are steps and not a test batch: a batch puts the ship and the
+#      recording back when it ends.
 #   2. The Mission Rewatch: a picture on the pad before the repaint and one after it, which must show
 #      the ship of the first picture, and one in the climb.
 #   3. Back on the pad from a save made there, the category RepaintGhost: up to three parts of each kind
 #      that puts materials of its own on a ghost (engines, lamps, flags, heat, canopies, variants),
 #      repainted by the event, against a ghost built in that paint, material by material, and against
-#      the built one after a restart.
+#      the built one after a restart. Then, recording again, the category RepaintRecording: every paintable
+#      part painted as a player drags a colour slider (21 colours) and once more in one step, one event for
+#      each.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: KER-3's host and launch,
 # on another install. 2 explicit-UT WarpToUT, in the rewatch keyed on the captured start. 3 dwells: 1x on
-# the pad, for the batch and the two pictures. 4/5 no burn to time, no coast. 6 retry "none". 7 exact
+# the pad, 12 s between the paints (a repaint is finished after 1 s of rest) and for the pictures. 4/5 no burn to time, no coast. 6 retry "none". 7 exact
 # batch counts. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no
 # focus.
 # =====================================================================================
@@ -49,7 +51,15 @@ steps = [
   { cmd = "WarpToUT",          args = { ut = "30", maxRate = "1" },                        expect = "OK", budget = 60 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "pp158-real-before" },                     expect = "OK" },
-  { cmd = "RunTests",          args = { category = "RepaintRecording" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "40", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "PartAction",        args = { button = "repaint", part = "mk1pod.v2", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "repaint", part = "solidBooster.sm.v2", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "repaint", part = "parachuteSingle", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "52", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "PartAction",        args = { button = "repaint", part = "mk1pod.v2", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "repaint", part = "solidBooster.sm.v2", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "repaint", part = "parachuteSingle", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "64", maxRate = "1" },                        expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "pp158-real-after" },                      expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "80", maxRate = "1" },                        expect = "OK", budget = 120 },
   { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
@@ -69,6 +79,11 @@ steps = [
   # ---- repainted ghosts against ghosts built in the paint ----
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "pp158-pad" },         expect = "OK", budget = 300 },
   { cmd = "RunTests",          args = { category = "RepaintGhost" },                       expect = "OK", budget = 300 },
+  # ---- one event for each finished repaint, a dragged slider too ----
+  { cmd = "WarpToUT",          args = { ut = "60", maxRate = "1" },                        expect = "OK", budget = 90 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "RunTests",          args = { category = "RepaintRecording" },                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
 ]
 
@@ -80,12 +95,12 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 batchVacuityOptOut = true
-batchVacuityOptOutReason = "two one-cell categories in one boot, one before and one after the rewatch; one pattern requires both batch lines whole and in order"
+batchVacuityOptOutReason = "two one-cell categories in one boot; one pattern requires both batch lines whole and in order"
 required = [
   # The counts run over the whole boot, so the second line holds the first batch's cell too.
-  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RepaintRecording scene=FLIGHT.*?MISSIONMARK label=pp158-countdown .*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RepaintGhost scene=FLIGHT",
-  # The capsule, magenta-and-blue at the end of the slider, then yellow.
-  "(?s)Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,",
+  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RepaintGhost scene=FLIGHT.*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RepaintRecording scene=FLIGHT",
+  # The capsule, magenta, then yellow, in the recording the replay plays.
+  "(?s)Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-countdown ",
   # The replay puts both on, in the same order.
   "(?s)MISSIONMARK label=pp158-countdown .*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0,1,.*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-done ",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] Repaint cell: parts=[1-9][0-9]* repainted=[1-9][0-9]* problems=0",

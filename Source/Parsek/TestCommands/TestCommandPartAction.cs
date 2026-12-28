@@ -130,6 +130,8 @@ namespace Parsek.TestCommands
         /// <summary>"Jettison" on a shroud: the event is named the same on stock's
         /// <c>ModuleJettison</c> and on Decoupler Shroud's <c>ModuleDecouplerShroud</c>.</summary>
         Jettison,
+        /// <summary>Paints a part with Textures Unlimited's own methods (<see cref="RepaintPress"/>).</summary>
+        Repaint,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -268,7 +270,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall|takeall [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall|jettison|repaint [part=&lt;part name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -453,6 +455,7 @@ namespace Parsek.TestCommands
         internal const string CollectAllToken = "collectall";
         internal const string TakeAllToken = "takeall";
         internal const string JettisonToken = "jettison";
+        internal const string RepaintToken = "repaint";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
         /// every takeall (the container's, the same event name).</summary>
@@ -510,7 +513,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken,
+            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, RepaintToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -689,6 +692,7 @@ namespace Parsek.TestCommands
                 case CollectAllToken: kind = PartActionKind.CollectAll; return null;
                 case TakeAllToken: kind = PartActionKind.TakeAll; return null;
                 case JettisonToken: kind = PartActionKind.Jettison; return null;
+                case RepaintToken: kind = PartActionKind.Repaint; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -727,6 +731,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.CollectAll: return CollectAllToken;
                 case PartActionKind.TakeAll: return TakeAllToken;
                 case PartActionKind.Jettison: return JettisonToken;
+                case PartActionKind.Repaint: return RepaintToken;
                 default: return "unknown";
             }
         }

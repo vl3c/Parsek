@@ -5562,7 +5562,7 @@ way a player clicks them, and read the part's module state back.
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
-jettison>
+jettison|repaint>
 [part=<part name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5666,6 +5666,10 @@ counted around the press: the applied line and payload add `dataBefore=<n> dataA
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
 `button=jettison part=<name>` (2026-12-28, lane PP-93) presses the `Jettison` event of a shroud, the same name on stock's
 `ModuleJettison` and on Decoupler Shroud's `ModuleDecouplerShroud`; a shroud already thrown is `partaction-event-unavailable`.
+`button=repaint part=<name>` (2026-12-28, lane PP-158) paints the part through Textures Unlimited's own
+`enableTextureSet` and `setSectionColors` on its `KSPTextureSwitch`, the calls Lazy Painter makes: the module's last
+texture set, magenta at the first press and yellow on a part that is magenta. A part without that module is
+`partaction-event-unavailable`. A test batch cannot do this for a lane: it puts the ship back when it ends.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
