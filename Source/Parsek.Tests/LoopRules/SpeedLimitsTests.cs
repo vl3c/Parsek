@@ -101,11 +101,11 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        private static Dictionary<int, Vector3d> GhostsAt(ReplayProbe probe, double ut)
+        internal static Dictionary<int, Vector3d> GhostsAt(ReplayProbe probe, double ut)
             => probe.Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
 
         // How far the ghosts of the run launched first are from where `was` has them, from a tenth of the way on.
-        private static double MostMoved(LoopFlight now, List<double> uts, List<Dictionary<int, Vector3d>> was)
+        internal static double MostMoved(LoopFlight now, List<double> uts, List<Dictionary<int, Vector3d>> was)
         {
             now.SetUnit(now.Unit.At(uts[0]));
             var probe = new ReplayProbe(now);
@@ -297,41 +297,6 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(l.EveryShip[ship].At(loadUT).Limits.AreStock, "ship " + ship + " is aimed anew");
                     Assert.False(l.EveryShip[ship].At(now[ship][0]).Limits.AreStock);
                 }
-            }
-        }
-
-        // catches: a supply route that ran before the update with other launches than its deliveries are counted by, or with its
-        // ship aimed anew; one made or started since that keeps the stock limits.
-        [Theory]
-        [InlineData("2.5x:kerbin-past-eve-duna-station")]
-        [InlineData("2.5x:kerbin-ground-laythe-tylo-stations")]
-        [InlineData("jnsq:kerbin-ground-station-tilted")]
-        public void ARouteThatRan_KeepsTheStockLimitsUntilItStartsAgain(string name)
-        {
-            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
-            {
-                RescaledFlights.Make(w, name).PutInStore();
-                LoopFlight l = LoopFlight.FromStore(w, name).AsRoute();
-                Assert.True(l.Refusal == null, l.Refusal);
-                Assert.False(l.Unit.Limits.AreStock);
-
-                l.Route.LimitsOfHome = false;
-                l.Mission = RouteBackingMission.BuildMission(l.Route, l.NowUT);
-                List<double> uts = TimesOfTheFirstRun(l.Build(), out double loadUT);
-                var probe = new ReplayProbe(l);
-                List<Dictionary<int, Vector3d>> was = uts.Select(ut => GhostsAt(probe, ut)).ToList();
-                List<double> launches = LaunchTable.First(l.Unit, 4).Select(x => x.UT).ToList();
-
-                l = l.Reload(loadUT);
-                Assert.True(l.Unit.Limits.AreStock);
-                Assert.Equal(launches, LaunchTable.First(l.Unit, 4).Select(x => x.UT).ToList());
-                Assert.InRange(MostMoved(l, uts, was), 0.0, 1.0);
-
-                RouteOrchestrator.RestartLoopObservation(l.Route, loadUT, shipsFlyOn: true);
-                Assert.False(l.Route.LimitsOfHome);
-                RouteOrchestrator.RestartLoopObservation(l.Route, loadUT);
-                Assert.True(l.Route.LimitsOfHome);
-                Assert.True(l.Reload(loadUT).Route.LimitsOfHome);
             }
         }
     }

@@ -49,7 +49,12 @@ namespace Parsek.Tests.LoopRules
 
         internal static IReadOnlyList<Entry> All => entries;
         internal static IEnumerable<string> Names => entries.Select(e => e.Name);
-        internal static Entry Get(string name) => entries.Find(e => e.Name == name) ?? throw new ArgumentException("no forged flight " + name);
+        /// <summary>Also by the name of <see cref="ForgedSave.OldRoute"/>'s presets: the same flight.</summary>
+        internal static Entry Get(string name)
+        {
+            string flight = name.StartsWith(ForgedSave.OldRoute, StringComparison.Ordinal) ? name.Substring(ForgedSave.OldRoute.Length) : name;
+            return entries.Find(e => e.Name == flight) ?? throw new ArgumentException("no forged flight " + name);
+        }
 
         /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live;
         /// switched on <paramref name="laterYears"/> after its end.</summary>

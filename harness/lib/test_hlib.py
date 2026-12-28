@@ -4309,7 +4309,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
-        "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
+        # 2026-12-28: three more (the volume of a ghost's explosions).
+        "H30-ghost-audio":           ("GhostAudio", 12, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
@@ -5262,6 +5263,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # lane the set was read by nothing, and every branch that added a lane wrote the same
     # line of it: CommittedBatchTallySourceSyncTests gates such a lane's `total=`, and its row
     # in docs/dev/autotest-status/ says that the split is still open.
+    # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
+    # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -5899,6 +5902,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # pad host and on the parked Kerbin orbit. Wholly batch-disabled (H21's shape).
         "LGT-1-ghost-lighting-night": ("GhostLighting", 1),
         "LGT-2-ghost-lighting-orbit-shadow": ("GhostLighting", 1),
+        # Easy Vessel Switch's clicks (todo EASY-VESSEL-SWITCH-SKIPS-GATES): two FLIGHT
+        # cells, each takes a part off the flown probe and one switches vessels, so both
+        # are isolated-only and the ordinary ceiling is zero. A two-cell pass by
+        # construction (no run-time skip on this host), so it is pinned whole.
+        "EVS-1-easy-vessel-switch-clicks": ("EasyVesselSwitch", 2),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -5928,6 +5936,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # synthetic drill tree, two metadata-only recordings (they write no `.prec` at
     # inject; the produced-save count is measured by the reading run).
     INJECTED_SUBJECT_IDS = {"HV-1-harvest-route-analysis": ("drill-harvest-route", 2)}
+
+    # Isolated members that boot an EMPTY template and commit their subject in their own
+    # steps before the batch: id -> the recordings those steps commit. EVS-1 records one
+    # flight to watch, commits it and rewinds to its launch.
+    COMMITTED_SUBJECT_IDS = {"EVS-1-easy-vessel-switch-clicks": 1}
 
     PARTLY_BATCH_DISABLED_IDS = {"R7a-rewind-session-absent",
                                  # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
@@ -7252,6 +7265,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # GhostLighting's one cell flies a landed OR an orbiting host (it warps either into
         # the planet's shadow) and needs only a real craft to snapshot and render.
         "GhostLighting": "loaded-vessel",
+        # Both EasyVesselSwitch cells take a part off the flown craft for a second ship, so
+        # they need a real craft; the watch cell's ghost comes from the lane's own steps.
+        "EasyVesselSwitch": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -7588,6 +7604,20 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
                                          "%s injects a %d-recording subject; a wider "
                                          "band would accept a leaked tree"
                                          % (sid, subject_recordings))
+                    continue
+                if not staged and sid in self.COMMITTED_SUBJECT_IDS:
+                    # An EMPTY template plus the flight the lane's own steps commit before
+                    # the batch: exactly those recordings, so a leaked tree or a failed
+                    # baseline revert still reds.
+                    committed = self.COMMITTED_SUBJECT_IDS[sid]
+                    self.assertEqual("none", fixture.get("injectedRecordings"), sid)
+                    cmds = [(st or {}).get("cmd") for st in
+                            (spec.get("driver", {}) or {}).get("steps", []) or []]
+                    self.assertEqual(
+                        committed, cmds[:cmds.index("RunTests")].count("CommitTree"),
+                        "%s: the CommitTree steps before the batch must be the "
+                        "recordings it declares" % sid)
+                    self.assertEqual({"min": committed, "max": committed}, count, sid)
                     continue
                 if not staged:
                     self.assertEqual("none", fixture.get("injectedRecordings"), sid)
@@ -8242,7 +8272,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
         "SOI-4-clock-jump-other-ships": ("SPACECENTER", {
             "ClockJumpCrewLoss": 1,
-            "ClockJumpOtherShips": 6,
+            "ClockJumpOtherShips": 8,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
@@ -8302,9 +8332,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
-    # PP-136 ENTERED on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT), never flown: 7 / 0 predicted for
-    # TerrainClearance, whose sixth cell has guards on the live ground. It leaves on its first green flight.
-    INTERIM_PIN_IDS: set = {"PP-136-rescaled-pad-flag-commit"}
+    # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8317,9 +8346,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {
-        "PP-136-rescaled-pad-flag-commit": {"TerrainClearance"},
-    }
+    INTERIM_CONSTITUENTS: dict = {}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
@@ -15824,6 +15851,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-31-rewatch-a-mission-that-docks",
         # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
         "EVA-27-kerbals-move-in-replays",
+        # A visit that watches a kerbal walk with his helmet lamp on: the save comes back as it was.
+        "EVA-28-helmet-lamp-lights-on-replay",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19393,7 +19422,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
+                  "JettisonToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -21084,6 +21114,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
@@ -21095,6 +21126,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
             ({"mode": "jetpack", "dir": "up", "seconds": True}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 1, "stow": "yes"}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "stow": True}, "evamove-stow-invalid"),
+            ({"mode": "walk", "dir": "left", "seconds": 1, "lamp": "true"}, "evamove-lamp-invalid"),
         ]
         for args, reason in bad:
             errs = v(3, args)
@@ -22774,7 +22806,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52 (todo PART-MOD-SUPPORT-PRIORITY): eight groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92 (todo PART-MOD-SUPPORT-PRIORITY): nine groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22788,11 +22820,12 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
         "hullcam": "HullCameraVDS",
+        "impact": "Impact",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
-               "hullcam": (51, 52)}
+               "hullcam": (51, 52), "impact": (91, 92)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -22843,7 +22876,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
                     "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
-                    "KerbalEngineer"}
+                    "KerbalEngineer",
+                    "EasyVesselSwitch"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

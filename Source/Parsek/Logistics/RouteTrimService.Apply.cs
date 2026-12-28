@@ -248,8 +248,7 @@ namespace Parsek.Logistics
             Route scratch = preview.Scratch;
             string missionId = RouteBackingMission.MissionIdFor(scratch);
             double runLength = scratch.RunLengthSeconds, interval = scratch.DispatchInterval, anchor = scratch.LoopAnchorUT;
-            double shipsFrom = scratch.ShipsFromUT;
-            bool limitsOfHome = scratch.LimitsOfHome;
+            double shipsFrom = scratch.ShipsFromUT, rulesFrom = scratch.LoopRules107FromUT;
             StationLoopCancel.ForgetTrialBuild(missionId);
             GhostPlaybackLogic.LoopUnit? unit;
             try
@@ -260,8 +259,7 @@ namespace Parsek.Logistics
                     scratch.RunLengthSeconds = preview.TransitSeconds < scratch.TransitDuration
                         ? preview.TransitSeconds : double.NaN;
                     scratch.DispatchInterval = RouteCadence.DeriveDispatchInterval(scratch.CadenceMultiplier, scratch.RunSeconds);
-                    scratch.LoopAnchorUT = currentUT;
-                    scratch.LimitsOfHome = true;
+                    scratch.LoopAnchorUT = scratch.LoopRules107FromUT = currentUT;
                     scratch.ShipsFromUT = double.NaN;
                     unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
                     if (unit.HasValue && RouteOrchestrator.StartsWithFurtherShips(unit.Value))
@@ -274,10 +272,10 @@ namespace Parsek.Logistics
             finally
             {
                 scratch.ShipsFromUT = shipsFrom;
-                scratch.LimitsOfHome = limitsOfHome;
                 scratch.RunLengthSeconds = runLength;
                 scratch.DispatchInterval = interval;
                 scratch.LoopAnchorUT = anchor;
+                scratch.LoopRules107FromUT = rulesFrom;
                 StationLoopCancel.ForgetTrialBuild(missionId);
             }
             if (unit.HasValue && !RouteOrchestrator.TryGetRunGaps(unit.Value, scratch.CadenceMultiplier,
@@ -662,11 +660,11 @@ namespace Parsek.Logistics
             to.CountedDock = from.CountedDock;
             to.CountedUntilUT = from.CountedUntilUT;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
+            to.LoopRules107FromUT = from.LoopRules107FromUT;
             to.ShipsFromUT = from.ShipsFromUT;
             to.OpenRuns = from.OpenRuns;
             to.DroppedRunIds = from.DroppedRunIds;
             to.RunsTodaysTiming = from.RunsTodaysTiming;
-            to.LimitsOfHome = from.LimitsOfHome;
             to.CopyLadderBaseFrom(from);
         }
 

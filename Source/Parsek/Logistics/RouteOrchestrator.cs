@@ -311,21 +311,17 @@ namespace Parsek.Logistics
         /// it was stopped are rebased away rather than fired as a backlog. No-op for a
         /// non-loop route.
         /// </summary>
-        /// <param name="shipsFlyOn">A ship launched before may still be up, so its launches are aimed as they were
-        /// (<see cref="Route.LimitsOfHome"/>).</param>
-        internal static void RestartLoopObservation(Route route, double currentUT, bool shipsFlyOn = false)
+        internal static void RestartLoopObservation(Route route, double currentUT)
         {
             if (!route.IsLoopRoute)
                 return;
             DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
-            route.LoopAnchorUT = currentUT;
+            route.LoopAnchorUT = route.LoopRules107FromUT = currentUT;
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
             // the unit's.
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
-            if (!shipsFlyOn)
-                route.LimitsOfHome = true;
             route.ShipsFromUT = double.NaN;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the

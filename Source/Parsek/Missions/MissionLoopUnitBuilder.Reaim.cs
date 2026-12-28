@@ -328,8 +328,8 @@ namespace Parsek
             double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT, span = request.Span;
             double referenceUT = request.ReferenceUT;
             ConstraintExtraction extraction = request.Extraction;
-            // A loop under way at the update to 1.0.7 lands past a moon as it did.
-            bool turnsPastMoons = !request.Settings.FollowsTimingOf106;
+            // A loop or route under way at the update to 1.0.7 lands past a moon as it did.
+            bool turnsPastMoons = request.Settings.TurnsPastMoons;
             bool landsWithItsProbes = request.Settings.LandsWithItsProbes;
 
             // Classify across ALL members' segments (the mission's combined SOI chain): a real
@@ -552,7 +552,8 @@ namespace Parsek
                     // in a SEPARATE member is the documented follow-up (plan B1: gather across
                     // VesselLaunchIdentity.RecordingsShareLaunch members, the M4b pattern).
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
-                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
+                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter,
+                            lapsAsFlown: request.Settings.CountsLapsAsFlown);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
                         WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.

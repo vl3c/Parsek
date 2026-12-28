@@ -474,11 +474,27 @@ namespace Parsek.Logistics
                     if (routes[i] != null && routes[i].IsLoopRoute)
                     {
                         routes[i].TrueWindowsFromUT = loadedSaveUT;
+                        routes[i].LoopRules107FromUT = RulesOf107From(routes[i], loadedSaveUT);
                         count++;
                     }
             ParsekLog.Verbose(LogTag,
                 $"Route timing hand-over: {count.ToString(IC)} loop route(s) count today's timing from " +
                 loadedSaveUT.ToString("R", IC));
+        }
+
+        /// <summary>From when the rules of 1.0.7 hold for a route as <paramref name="saved"/>: its own date, or the loaded
+        /// clock when it has none (a save of 1.0.6) or one ahead of the clock (a load that went back), as a loop's
+        /// (<see cref="MissionStore.RestampLoopsAheadOfClock"/>). A route that has not started counting yet has no run from
+        /// before them: they hold from its loop anchor. One without a date that counts several ships stays without: only a loop
+        /// of one ship can be told from its saved clock, so its ships could not end their runs on the old path. Pure.</summary>
+        internal static double RulesOf107From(Route saved, double loadedSaveUT)
+        {
+            double fromUT = saved.LoopRules107FromUT;
+            if (double.IsNaN(fromUT) && !double.IsNaN(saved.ShipsFromUT))
+                return double.NaN;
+            if (!IsUsableCutoffUT(loadedSaveUT) || fromUT == saved.LoopAnchorUT || (fromUT > saved.LoopAnchorUT && fromUT <= loadedSaveUT))
+                return fromUT;
+            return Math.Max(loadedSaveUT, saved.LoopAnchorUT);
         }
 
         /// <summary>
@@ -558,6 +574,8 @@ namespace Parsek.Logistics
                     anchorsRestored++;
                 }
 
+                kept.LoopRules107FromUT = RulesOf107From(saved, loadedSaveUT);
+
                 // A linked pair alternates on LastConsumedPartnerCycle against the partner's
                 // CompletedCycles, which the shared reconcile rebuilds from the kept rows; left at
                 // the abandoned future's value it holds both routes. Only for the same partner.
@@ -595,7 +613,7 @@ namespace Parsek.Logistics
                 // were counted: on the save's older anchor the route would owe every run since.
                 if (kept.IsLoopRoute && newerRow != null && newerRow.Type == RouteEventType.RouteResumed)
                 {
-                    RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT, shipsFlyOn: true);
+                    RouteOrchestrator.RestartLoopObservation(kept, newerRow.UT);
                     // Its ships since that press were checked in the time that went on, not at this load.
                     kept.ClearLaunchChecks();
                     continue;
@@ -639,7 +657,6 @@ namespace Parsek.Logistics
                 kept.CountedDock = saved.CountedDock;
                 kept.CountedUntilUT = saved.CountedUntilUT;
                 kept.RunsTodaysTiming = saved.RunsTodaysTiming;
-                kept.LimitsOfHome = saved.LimitsOfHome;
                 if (kept.IsLoopRoute)
                     kept.TrueWindowsFromUT = loadedSaveUT;
                 // So does the ladder chain those cursors count in (lock plan 4.6 item 4).

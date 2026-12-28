@@ -931,6 +931,15 @@ namespace Parsek
                         $"CreateVesselCostActions: recovery payout near the end of '{recordingId}' " +
                         $"already has its own row (dedupKey='{bookedDedupKey}') - no second row");
                 }
+                else if (LedgerRecoveryFundsPairing.HasRecoveryChargeNear(
+                    GameStateStore.Events, endUT, recoveryIdentity))
+                {
+                    // Only a mod's charge under the recovery reason, no payout. The points'
+                    // funds difference may be any other change of the flight.
+                    ParsekLog.Verbose(Tag,
+                        $"CreateVesselCostActions: a recovery charge but no payout near the end of " +
+                        $"'{recordingId}' - no recovery row");
+                }
                 else if (rec.Points.Count >= 2)
                 {
                     AddHeuristicRecoveryFundsAction(result, recordingId, endUT, rec);

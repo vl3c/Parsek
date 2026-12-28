@@ -56,6 +56,8 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-minor-planets": 50440,
     "modded-terrain": 50500,
     "modded-strategia": 50520,
+    "modded-ferram": 50580,
+    "modded-background": 50620,
     "modded-rescale": 50680,
 }
 

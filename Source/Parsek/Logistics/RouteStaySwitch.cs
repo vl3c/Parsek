@@ -163,7 +163,7 @@ namespace Parsek.Logistics
 
             state.WaitLaunchUT = double.NaN;
             Write(route, runLength, currentUT, "running");
-            RouteOrchestrator.RestartLoopObservation(route, anchorUT, shipsFlyOn: anchorUT < currentUT);
+            RouteOrchestrator.RestartLoopObservation(route, anchorUT);
             // The restarted cursors count the new unit's clock from here.
             GhostPlaybackLogic.LoopUnit? restarted = RouteOrchestrator.ResolveLoopUnit(route, currentUT);
             if (restarted.HasValue)

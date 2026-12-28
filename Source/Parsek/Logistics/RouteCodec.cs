@@ -308,12 +308,12 @@ namespace Parsek.Logistics
             }
             if (!double.IsNaN(route.ShipsFromUT))
                 node.AddValue("shipsFromUT", route.ShipsFromUT.ToString("R", ic));
+            // Sparse (additive key): absent in a save of 1.0.6 or older.
+            if (!double.IsNaN(route.LoopRules107FromUT))
+                node.AddValue("loopRules107FromUT", route.LoopRules107FromUT.ToString("R", ic));
             // Sparse (additive key): absent on a route of 1.0.5 or one still finishing its run.
             if (route.RunsTodaysTiming)
                 node.AddValue("runsTodaysTiming", route.RunsTodaysTiming.ToString());
-            // Sparse (additive key): absent on a route that has not started since.
-            if (route.LimitsOfHome)
-                node.AddValue("limitsOfHome", route.LimitsOfHome.ToString());
             // Sparse place in a launch list (additive keys): a save without them keeps its cursors.
             if (route.HasCountedLaunch)
             {
@@ -571,7 +571,7 @@ namespace Parsek.Logistics
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
             TryParseDoubleWithDefault(node.GetValue("cursorSeedFromUT"), inv, ic, double.NaN, out route.CursorSeedFromUT);
             TryParseBool(node.GetValue("runsTodaysTiming"), out route.RunsTodaysTiming);
-            TryParseBool(node.GetValue("limitsOfHome"), out route.LimitsOfHome);
+            TryParseDoubleWithDefault(node.GetValue("loopRules107FromUT"), inv, ic, double.NaN, out route.LoopRules107FromUT);
             TryParseDoubleWithDefault(node.GetValue("launchesCheckedUT"), inv, ic, double.NaN,
                 out route.LaunchesCheckedUT);
             foreach (ConfigNode held in node.GetNodes(HeldLaunchNode))

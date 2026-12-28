@@ -96,8 +96,8 @@ namespace Parsek.Display
         /// <summary>
         /// How far (degrees about the body's pole) the window turned the conics a leg is anchored between:
         /// the node of <paramref name="turned"/>, the window's piece before the leg, less that of the
-        /// recorded piece it was made from (the window joins pieces of one orbit and keeps the first one's
-        /// elements; it cuts the one an aimed coast ends on). The samples take it before the fit, which is then left with next to nothing: the fit
+        /// recorded piece it was made from (the window joins pieces of one orbit and keeps the elements
+        /// of the one flown longest, which need not be the first; it cuts the one an aimed coast ends on). The samples take it before the fit, which is then left with next to nothing: the fit
         /// swings each end along the shortest arc, which is not the way round the pole, so on its own it
         /// carries the middle of a long leg, or of any leg on an inclined orbit, off its path (todo
         /// REAIM-MAP-LEG-TURN-LEFTOVERS). 0 for a leg anchored to the recording's own segments, and for a
@@ -110,7 +110,7 @@ namespace Parsek.Display
             for (int i = 0; recorded != null && i < recorded.Count; i++)
             {
                 OrbitSegment was = recorded[i];
-                if (!(was.startUT <= turned.startUT && turned.startUT < was.endUT)
+                if (!(was.startUT < turned.endUT && turned.startUT < was.endUT)
                     || was.semiMajorAxis != turned.semiMajorAxis || was.eccentricity != turned.eccentricity
                     || !string.Equals(was.bodyName, turned.bodyName, StringComparison.Ordinal))
                     continue;
