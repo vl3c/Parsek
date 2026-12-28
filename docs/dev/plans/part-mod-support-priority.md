@@ -180,11 +180,15 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Left out (owner, 2026-12-16): whole-game overhauls with their own career. |
 | KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16): its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
 | BDArmory | 0.99M | Left out (owner, 2026-12-16): combat, outside what Parsek is for. |
+| Kerbal Powers Armory | 0.02M | Not supported (owner, 2026-12-28): weapons, and it needs BDArmory. |
+| Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
+| Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
 | Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
 
-The README names KIS and VesselMover as not supported. The four left-out groups are only noted, here
-and in `docs/dev/mod-compatibility-notes.md`.
+The README names KIS, VesselMover, Kerbal Powers Armory and Kerbal Powers Interstellar as not supported.
+The four groups left out on 2026-12-16 are only noted, here and in `docs/dev/mod-compatibility-notes.md`.
+Kerbal Powers Core, which the other Kerbal Powers mods need, holds only agencies and logos.
 
 ## 6. How a part mod is measured
 
