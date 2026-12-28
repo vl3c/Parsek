@@ -622,6 +622,14 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
+## LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS: a loop there and back between planets whose interval nobody set flies one ship and misses windows [FOUND 2026-12-28 in the owner's career, 1 of its 56 missions; mission loops, medium; FIXED 2026-12-28; lane FFL-11 with the new interval not flown yet]
+
+- Seen: a flight of 735 days to another planet and back, whose window opens every 527 days, looped with one ship: it stayed home at every second window. `route-and-loop-rules.md` ("Loops too", owner 2026-12-25) sends one ship for each window.
+- Cause: `MissionLoopUnitBuilder.LaunchesOf` gave a tour the mission's interval as the least time between launches. The interval a mission is made with (10 s) counted as asked for, and `TourLaunches` flies one ship wherever one was asked for. Auto was right.
+- Fix: an interval nobody set (`IsUntouchedInterval`, under `LaunchSettings.UntouchedFliesOneShip`) asks for nothing there. An interval set by hand is flown as before, and routes are as before.
+- A loop that ran before the update finishes the run under way as it left (`TourLaunches.HandedOver`, from `Mission.LoopRules107FromUT`); the next ship leaves at the first window after the update, also while that run is under way. A flight that sends one ship either way (past a third planet, or one that ships part from) is not handed over.
+- Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`. Lane FFL-11 loops with the 10 s and requires two ships.
+
 ## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
 - Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.

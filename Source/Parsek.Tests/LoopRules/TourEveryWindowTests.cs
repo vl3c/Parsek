@@ -72,6 +72,71 @@ namespace Parsek.Tests.LoopRules
             Assert.True(now.Zip(alone, (a, b) => Math.Abs(a - b)).Max() < 1.0, string.Join(" ", now) + "\n" + string.Join(" ", alone));
         }
 
+        private static void AsMade(Mission m)
+        {
+            m.LoopTimeUnit = LoopTimeUnit.Sec;
+            m.LoopIntervalSeconds = LoopTiming.UntouchedLoopIntervalSentinel;
+        }
+
+        // catches: the seconds a mission is made with read as asked for by the player, which kept the next ship home until the
+        // last one was back.
+        [Fact]
+        public void AnIntervalNobodySet_SendsAShipInEveryWindow()
+        {
+            LoopFlight f = Play("kerbin-duna-base-and-back");
+            List<double> auto = LaunchTable.First(f.Unit, 3).Select(l => l.UT).ToList();
+            AsMade(f.Mission);
+            f.Mission.LoopRules107FromUT = f.Mission.LoopAnchorUT;
+            f.Build();
+            Assert.Equal(2, f.Ships);
+            Assert.Equal(auto, LaunchTable.First(f.Unit, 3).Select(l => l.UT).ToList());
+        }
+
+        // catches: a loop that ran one ship at a time before the update whose ship under way is lost or moved by it, and one
+        // that goes on with a single ship after it.
+        [Fact]
+        public void AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate()
+        {
+            LoopFlight f = Play("kerbin-duna-base-and-back");
+            double onUT = f.Mission.LoopAnchorUT;
+            // Any interval that is asked for flies as 1.0.6 did with the one it was made with.
+            f.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            f.Mission.LoopIntervalSeconds = LoopTiming.UntouchedLoopIntervalSentinel + 1.0;
+            f.Build();
+            Assert.Equal(1, f.Ships);
+            List<double> before = LaunchTable.First(f.Unit, 3).Select(l => l.UT).ToList();
+            double run = f.Unit.SpanEndUT - f.Unit.SpanStartUT, loadUT = before[1] + 0.3 * run;
+            AsMade(f.Mission);
+            f.Mission.LoopRules107FromUT = loadUT;
+            LoopFlight now = f.Reload(loadUT);
+            Assert.True(now.Refusal == null, now.Refusal);
+            Assert.Equal(onUT, now.Mission.LoopAnchorUT);
+            Assert.Equal(2, now.Ships);
+            List<double> all = Enumerable.Range(0, 2).SelectMany(s => LaunchTable.First((s == 0 ? now : now.FurtherShip(s)).Unit, 3).Select(l => l.UT))
+                .OrderBy(ut => ut).ToList();
+            string what = "before: " + string.Join(" ", before) + "\nnow: " + string.Join(" ", all) + "\nload: " + loadUT;
+            Assert.True(Math.Abs(all[0] - before[0]) < 1.0 && Math.Abs(all[1] - before[1]) < 1.0, what);
+            Assert.True(all[2] > loadUT && all[2] < before[2] - 0.5 * Window, what);
+            for (int i = 3; i < 5; i++)
+                Assert.True(Math.Abs((all[i] - all[i - 1]) / Window - 1.0) < 0.1, what);
+        }
+
+        // catches: a flight that sends one ship at a time either way handed over all the same, which searches its next launch anew.
+        [Fact]
+        public void AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate()
+        {
+            LoopFlight f = Play("kerbin-past-eve-moho");
+            double loadUT = LaunchTable.First(f.Unit, 1)[0].UT + 1000.0;
+            f.Mission.LoopRules107FromUT = loadUT;
+            LoopFlight now = f.Reload(loadUT);
+            bool handsOver = now.Unit.RelaunchSchedule.HandsOverItself;
+            List<double> auto = LaunchTable.First(now.Unit, 3).Select(l => l.UT).ToList();
+            AsMade(now.Mission);
+            now.Build();
+            Assert.Equal(handsOver, now.Unit.RelaunchSchedule.HandsOverItself);
+            Assert.Equal(auto, LaunchTable.First(now.Unit, 3).Select(l => l.UT).ToList());
+        }
+
         // catches: several ships on a route there and back, or on a flight past a third planet, whose windows are not even.
         [Theory]
         [InlineData("kerbin-duna-base-and-back", true)]

@@ -137,7 +137,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a route to another planet and back, and every flight past a third planet. A loop to another
-planet and back in one recording sends a ship at every window too (12-25): Duna and back, 1,127 days long, flies two ships, one every 910 days. Every launch of a route is checked against the room that all ships under way
+planet and back in one recording sends a ship at every window too (12-25): Duna and back, 1,127 days long, flies two ships, one every 910 days, also when nobody set the interval (since 1.0.7). Every launch of a route is checked against the room that all ships under way
 leave and against what the start station has; a ship that stays home is not shown until its own next launch, the others stay in view. "Every N" counts the
 windows of all ships together. After "Send once", or with a pause after this run, only the one ship flies. A route that ran with one ship until now finishes
 that one, and the others leave from then on. Its stops may lie further apart than a window, with several ships between the first and the last.
