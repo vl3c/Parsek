@@ -318,7 +318,7 @@ class PartPackProfileTests(unittest.TestCase):
     ADDED = {
         "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
                           "optcontinued", "optlegacy", "airplaneplus", "firespitter",
-                          "interstellarfuelswitch"],
+                          "interstellarfuelswitch", "kerbalaircraftexpansion"],
         "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
                            "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",

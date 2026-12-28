@@ -562,6 +562,17 @@ Known gaps. Bluedog's three scan platforms that turn to the planet beside their 
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`, all green 2026-12-23. The parts moved by code: `FirespitterPoseTests`, in-game cells `ModPartPoses` (3) and lanes PP-70 (motion) and PP-71 (end poses), green 2026-12-25 with every picture read matching. No whole flight with these packs is recorded yet.
 
+### Kerbal Aircraft Expansion
+Todo KERBAL-AIRCRAFT-EXPANSION. Version 2.8.1.2 (net-lisias-ksp/KAX), read 2026-12-28 from the tagged source, the release's files and the decompiled `KAX.dll`. 16 parts: nine propeller engines, a jump jet, a helicopter's main and tail rotor, four fuselage pieces. Nothing of its own had to be added.
+- Its plugin has no part module: a filter in the editor's parts list and a start-up check that Firespitter is there. The release's configs, models and sounds are the ones of the source.
+- `FSplanePropellerSpinner` beside a stock engine: the table above. Every propeller, blade and disc its configs name is on the model, so every disc shows, also with two spinners on one part or on one transform (the Kuey and the tail rotor).
+- `FStextureSwitch2` (the five paints of both radial engines): the table above.
+- `FSswitchEngineThrustTransform` (reverse thrust) turns the thrust only. The smoke hangs on another transform, so nothing of it can be seen.
+- `FSengineSounds`: sounds only, see ENGINE-SOUND-BY-PROPELLANT in the todo. `FSengineMenuCleaner`: menus only.
+- The jump jet's glow and the intakes are stock modules. The mod has no tail hook.
+
+**Status:** read, and lane PP-127 authored 2026-12-28; not flown yet.
+
 ## B9 Aerospace, SXT Continued and Ven's Stock Revamp (with SmokeScreen and B9 Animation Modules)
 Todo B9-SXT-VEN-PARTS, read 2026-12-24 from the packs' configs and the decompiled DLLs. Most parts use stock modules, B9PartSwitch and Firespitter modules and replay as those do (the section above). Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
 

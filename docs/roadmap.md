@@ -753,7 +753,8 @@ Done:
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
-  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. The
+  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines.
+  Kerbal Aircraft Expansion too, which needed no change (2026-12-28). The
   parts were compared with their ghosts; no whole flight with these packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,

@@ -133,7 +133,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
 # modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
-# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT); modded-planes also has Kerbal Aircraft
+# Expansion, for PP-127 (todo KERBAL-AIRCRAFT-EXPANSION).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);

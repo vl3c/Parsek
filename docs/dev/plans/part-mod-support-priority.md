@@ -64,7 +64,7 @@ Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
 Science, Station Science, KAS, Infernal Robotics Next, SCANsat, Kerbal Planetary Base Systems, Mk2 and
-Mk3 Expansion, OPT, Airplane Plus, Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
+Mk3 Expansion, OPT, Airplane Plus, Kerbal Aircraft Expansion (2026-12-28), Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
 Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
