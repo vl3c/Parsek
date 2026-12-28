@@ -1413,3 +1413,25 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
+# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[conformaldecals]
+# Conformal Decals 0.4.2 (Andrew Cassidy, code Apache-2.0): flags, texts and signs drawn on the part
+# they hang on (GhostDecal). Checksum from CKAN; the folder inside the zip is the one the mod's
+# packing script makes. 20075206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releases/download/0.4.2/ConformalDecals-0.4.2.zip"
+sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
+gamedataFolders = ["ConformalDecals"]
+gamedataRoot = "ConformalDecals-0.4.2/GameData"

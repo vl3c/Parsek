@@ -22880,7 +22880,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
                     "EasyVesselSwitch", "CrewManifest", "FreeIva",
-                    "ShipManifest", "TRP-Hire"}
+                    "ShipManifest", "TRP-Hire",
+                    # A decal alone in space explodes; the PartOverlays cells put them on a tank.
+                    "Shabby", "ConformalDecals"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

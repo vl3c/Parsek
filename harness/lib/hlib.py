@@ -129,6 +129,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-51, PP-52, PP-91 and PP-92,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
