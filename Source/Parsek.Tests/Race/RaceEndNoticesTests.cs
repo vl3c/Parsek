@@ -182,5 +182,53 @@ namespace Parsek.Tests.Race
             Scene(own, new SyncMemory(), true).Sync.Step();
             Assert.Equal(2, shown.Count);
         }
+
+        private static ConfigNode EndsIn(double minutes)
+        {
+            ConfigNode race = RaceCfg();
+            race.SetValue("endRealTime", RaceTimestamp.Format(DateTime.UtcNow.AddMinutes(minutes)), true);
+            return race;
+        }
+
+        // catches: "Time is up" after the winner was named already.
+        [Fact]
+        public void AtTheSpaceCenter_TheResultTakesThePlaceOfTheSecond()
+        {
+            foreach (bool named in new[] { true, false })
+            {
+                shown.Clear();
+                RaceClock.AheadForTesting = TimeSpan.Zero;
+                InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", LocalCfg()).With("race.cfg", EndsIn(30));
+                RaceSession center = Scene(own, new SyncMemory(), false);
+                center.Sync.Step();
+                RaceClock.AheadForTesting = TimeSpan.FromMinutes(30.5);
+                center.Sync.Step();
+                Assert.Single(shown);
+                if (named)
+                    center.Sync.Post(new SyncResult { Told = new RaceTold(), Final = RaceFinal.Compute(center.Manifest, new RacePlayerRecord[0], null, RaceClock.UtcNow) });
+                RaceClock.AheadForTesting = TimeSpan.FromMinutes(32);
+                center.Sync.Step();
+                Assert.Equal(named ? 1 : 2, shown.Count);
+                Assert.NotNull(RaceSession.Open(RaceSessionTests.Link(), own).Local.EndPassedTold);
+            }
+        }
+
+        // catches: a note written while the save folder is put back, and one that is forgotten because of it.
+        [Fact]
+        public void WhileNoRaceFileMayBeWritten_ItIsSaid_AndNotedLater()
+        {
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", LocalCfg()).With("race.cfg", EndsIn(30));
+            RaceSession session = Scene(own, new SyncMemory(), true);
+            bool frozen = true;
+            RaceFreeze.Install(() => frozen);
+            session.Sync.Step();
+            Assert.Single(shown);
+            Assert.Null(RaceSession.Open(RaceSessionTests.Link(), own).Local.EndSoonTold);
+            frozen = false;
+            RaceClock.AheadForTesting = TimeSpan.FromSeconds(5);
+            session.Sync.Step();
+            Assert.Single(shown);
+            Assert.NotNull(RaceSession.Open(RaceSessionTests.Link(), own).Local.EndSoonTold);
+        }
     }
 }
