@@ -423,8 +423,11 @@ the landing comes first and is exact on every launch, no path goes through the p
 beyond what is said above. The moon then:
 
 - One that turns with its planet's ground (Ike): it comes round with the landing place, so it is met on every launch. Its stretched orbit
-  still puts it up to about 0.4 of its space beside the path, and one small burn on the way to it and one on the way from it take that up, on the
-  recorded flights 102 and 172 m/s at the most. No launch is left out for a big burn, as in section 16.
+  still puts it up to about 0.4 of its space beside the path, and one small burn on the way to it and one on the way from it take that up: at
+  most 102 m/s to it and 175 m/s from it on the flights checked. No launch is left out for a big burn, as in section 16. This is how it is
+  built, not a ruling: G5 names 100 m/s for a landing place. In a loop, what the ship lets go after that moon (a relay, a stage) goes along on
+  its new way (2026-12-28): they part at the recorded place and speed against each other, and each is back on its recorded path before it
+  burns or comes down. Until then the ship had to be back on its path before it let anything go, and Ike was missed on some launches.
 - One that goes round at its own pace (Mun, Minmus, Gilly): the ship arrives up to one lap of the moon later, on a turn at
   which both the landing place and the moon are in place. A launch that finds no such path is turned for the landing place
   alone, and the ship steps over to the moon at the edge of its space and back, as in the next case.
@@ -434,9 +437,10 @@ beyond what is said above. The moon then:
 - Laps between the moon and the landing are left out in whole days of the planet, so that both still fit: up to 10 laps stay (6 of
   328 on the recorded Duna flight, 3.6 days). For some lap counts they do not fit exactly: with 40 low laps of Duna the ship
   leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
+  From a level orbit that is too many: the ship should land within one lap (12-23 23:15). A fault, todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. Loops
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
-  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before, and for a supply route until new and restarted ones follow,
+  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before, and for a supply route still,
   such a landing went through the planet).
 - A take-off or a flight out of an orbit past a moon of the planet it leaves is section 12: it never goes through the planet.
 
@@ -661,13 +665,13 @@ in the low orbit before the landing. 2. A flight that starts at a station round 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
 | **Decided** | Leaves up to 3.3 days earlier or later, when the Mun is in place, with no wait and no jump (12-24 11:13 "yes"; "Rare alignments", line 7). Without an orbit before leaving, the launch site has to fit as well. | Same as loops (12-23 21:04). |
-| **Today** | One launch at every transfer window, within half a lap of the Mun of its best time, when the Mun stands where the path passes it. From a round, level low orbit (tilted by 2 degrees at most) both the launch site and the Mun are exact: the ship launches from its own ground and goes on round that orbit for less than a lap more, until the Mun is met. An orbit tilted by a degree or two has no smooth way on about half a lap round; then the ship goes round a few times more, 7 at the most. From a stretched or tilted low orbit both are exact too: the ship goes round whole laps more, 12 at the most, and leaves up to 4 degrees off its best direction, on the hour at which the Mun and the launch site fit together. From an orbit so high that the ship hardly moves over the ground, or with something of the mission left standing at the launch site, or straight up, it leaves on the day of the site on which the Mun fits best, which is up to 7 degrees off; a loop makes that up with a small burn on the way to the Mun and one on the way from it, on the same launches as before (2026-12-28; before, the ship stepped at the edge of the Mun's space, by up to 0.66 of it on a flown career mission). A landing on a moon that turns under its own orbit (Gilly) after a pass of the Mun is still timed by the landing alone, so it jumps at the Mun. | As recorded: every route meets a station or a base. |
+| **Today** | One launch at every transfer window, within half a lap of the Mun of its best time, when the Mun stands where the path passes it. From a round, level low orbit (tilted by 2 degrees at most) both the launch site and the Mun are exact: the ship launches from its own ground and goes on round that orbit for less than a lap more, until the Mun is met. An orbit tilted by a degree or two has no smooth way on about half a lap round; then the ship goes round a few times more, 7 at the most. From a stretched or tilted low orbit both are exact too: the ship goes round whole laps more, 12 at the most, and leaves up to 4 degrees off its best direction, on the hour at which the Mun and the launch site fit together. From an orbit so high that the ship hardly moves over the ground, or with something of the mission left standing at the launch site, or straight up, it leaves on the day of the site on which the Mun fits best, which is up to about 10 degrees off; a loop makes that up with a small burn on the way to the Mun and one on the way from it, on the same launches as before (2026-12-28; before, the ship stepped at the edge of the Mun's space, by up to 0.83 of it on a flown career mission). A landing on a moon that turns under its own orbit (Gilly) after a pass of the Mun is still timed by the landing alone, so it jumps at the Mun. | As recorded: every route meets a station or a base. |
 
 ## 13. `burn-round-the-sun`: a big burn on the way between two planets
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. On a flight past other planets (section 14) a burn of 700 m/s or more far from any planet stays too, wherever round the Sun it was made (2026-12-27): between two aimed arcs, where and when it suits the launch, as strong as flown; what its size differs by counts in the 1,000 m/s of "Rare alignments", line 4. One burn for each way between two planets; smaller ones are corrections and go. A loop that ran at the update finishes its run without the burn. | Same, but on a flight past other planets the burn is still left out. |
+| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. On a flight past other planets (section 14) a burn of 700 m/s or more (a choice of the build, not a ruling) far from any planet stays too, wherever round the Sun it was made (2026-12-27): between two aimed arcs, where and when it suits the launch, as strong as flown; what its size differs by counts in the 1,000 m/s of "Rare alignments", line 4. One burn for each way between two planets; smaller ones are corrections and go. A loop that ran at the update finishes its run without the burn. | Same, but on a flight past other planets the burn is still left out. |
 | **Decided** | The burn stays, once, between the same two arcs; its place, time and size are worked out anew for every launch (12-24 11:11: "yes, placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route"). A burn kept at its recorded place costs 300 to 2,700 m/s more in the median window. | The same. |
 
 ## 14. `fits-no-rule`: gravity assists, or the way back in the same recording

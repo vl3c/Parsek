@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Parsek.Reaim;
 using Xunit;
+using static Parsek.Tests.LoopRules.LandingCompanionTests;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -70,6 +73,105 @@ namespace Parsek.Tests.LoopRules
             LoopCheckReport report = LoopCheck.Run(f, 3);
             Assert.True(!report.Faults.Any(), report.Details());
             Assert.Contains(report.Events, e => e.Kind == "Landing" && e.Body == plan.TargetBody);
+        }
+
+        private static FlightForge.Piece FromIkeDown(ForgedFlight f)
+            => f.Pieces.Last(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna");
+
+        // A piece of the ship that lasts a second, on the ship's own path: it is no member of the loop.
+        private void Drop(ForgedFlight f, Recording from, double ut)
+        {
+            OrbitSegment way = from.OrbitSegments.Last(s => s.bodyName == "Duna" && s.startUT <= ut && s.endUT > ut + 1.0);
+            TrajectoryMath.BoundaryFrame.BodyRotation duna = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Duna").Value;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, duna.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            var samples = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 4; i++)
+            {
+                double at = ut + 0.25 * i;
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(orbit.GetPositionAtUT(at), duna, at, out double lat, out double lon, out double alt));
+                samples.Add(new TrajectoryPoint { ut = at, bodyName = "Duna", latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity });
+            }
+            var bit = new Recording
+            {
+                RecordingId = "bit", TreeId = from.TreeId, VesselName = "Bit", VesselPersistentId = 992u, RecordedVesselGuid = "bit-launch", IsDebris = true,
+                ParentAnchorRecordingId = ShipRows(f)[0].RecordingId, ExplicitStartUT = ut, ExplicitEndUT = ut + 1.0, TerminalStateValue = TerminalState.Destroyed,
+                EndpointBodyName = "Duna", Points = samples,
+            };
+            bit.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = ut, endUT = ut + 1.0,
+                frames = new List<TrajectoryPoint>(samples), checkpoints = new List<OrbitSegment>(),
+            });
+            f.Tree.AddOrReplaceRecording(bit);
+            f.Committed.Add(bit);
+        }
+
+        // The probe names the first recording of the ship, which ended long before the moon.
+        private ForgedFlight WithAProbeLetGoAfterIke(out double parts)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, PastIke);
+            FlightForge.Piece way = FromIkeDown(f);
+            double at = parts = way.StartUT + 0.1 * (way.EndUT - way.StartUT);
+            Recording ship = ShipRows(f).Last(r => r.StartUT <= at);
+            LetGo(f, at)[0].ParentAnchorRecordingId = ShipRows(f)[0].RecordingId;
+            Drop(f, ship, at);
+            return f;
+        }
+
+        // catches: a moon missed because a probe let go on the way from it holds the ship to its recorded path; a probe, or a piece that is no
+        // member of the loop, left on the recorded path while the ship is on its new one; a landing beside its place.
+        [Fact]
+        public void WhatIsLetGoAfterTheMoon_GoesAlong_AndEachLandsAsRecorded()
+        {
+            Listen();
+            ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
+            FlightForge.Piece way = FromIkeDown(f);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
+            l.Build();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
+            Assert.Contains(log, s => s.Contains("lands on Duna past Ike") && s.Contains("letGoBy="));
+
+            LoopCheckReport report = LoopCheck.Run(l, 4);
+            Assert.True(!report.Faults.Any(), report.Details());
+            Assert.InRange(Apart(l, Over(parts, way.EndUT - 60.0), 4), 0.0, 1.0);
+            Assert.InRange(OffTheGround(l, 4, out int landed), 0.0, 1.0);
+            Assert.Equal(2, landed);
+
+            var view = new ReplayProbe(l);
+            int bit = l.Committed.FindIndex(r => r.RecordingId == "bit");
+            Assert.DoesNotContain(bit, l.Unit.MemberIndices);
+            for (long k = 0; k < 4; k++)
+            {
+                double live = LiveAt(l, k, parts + 0.5);
+                var shown = new List<ProbeGhost>();
+                view.Member(bit, live, shown);
+                ProbeGhost piece = Assert.Single(shown);
+                Assert.True(piece.Placed, piece.Reason);
+                Assert.InRange((piece.Pos - Drawn(l, view, live, false).Pos).magnitude, 0.0, 5.0);
+            }
+        }
+
+        // catches: a supply route whose ship is on another path than before, until routes take the rules of 1.0.7 together.
+        [Fact]
+        public void ARoute_IsBackOnItsRecordedPathBeforeItLetsAnythingGo()
+        {
+            Listen();
+            ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
+            l.Mission.IsRouteOwned = true;
+            log.Clear();
+            l.Build();
+            Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
+            string aimed = log.Single(s => s.Contains("lands on Duna past Ike") && s.Contains("aimed=["));
+            Assert.DoesNotContain("letGoBy=", aimed);
+            MatchCollection back = Regex.Matches(aimed, @"from ship=\d+ burnUT=([0-9.]+)");
+            Assert.NotEmpty(back);
+            Assert.All(back.Cast<Match>(), m => Assert.True(double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) <= parts, aimed));
         }
 
         // Two moons are not aimed at together with the landing place: the landing is turned for its place, and the moons are
