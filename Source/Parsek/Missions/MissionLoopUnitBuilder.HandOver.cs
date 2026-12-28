@@ -53,6 +53,11 @@ namespace Parsek
             {
                 if (!BuildOnce(timing, out built, out members))
                     return false;
+                // After a run it finishes, the window before its own next one is another ship's of the same flight, which is
+                // free for it in time. A loop read as 1.0.6 had it keeps the launches it had.
+                if (timing.EarlierRun != null && !timing.IsOf106 && WindowsPerLaunch(built) > 1
+                    && !LaunchSettings.For(mission).ShipsFollowTheFirst)
+                    return true;
                 WindowPaths paths = built.PathClock != null ? built.ReaimSchedule?.Paths : null;
                 if (paths == null || !paths.WindowBeforeIsOpen())
                     return true;
@@ -81,10 +86,7 @@ namespace Parsek
             }
             if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
-                // The window before its own next one is another ship's of the same flight.
-                bool ok = WindowsPerLaunch(unit) > 1
-                    ? BuildOnce(finishing, out unit, out memberArray) : Build(finishing, out unit, out memberArray);
-                if (!ok)
+                if (!Build(finishing, out unit, out memberArray))
                     return false;
                 // The next change of its stations is judged by the launches the player sees, not by the first build's.
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);

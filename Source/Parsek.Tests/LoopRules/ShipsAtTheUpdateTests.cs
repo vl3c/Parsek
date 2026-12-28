@@ -191,10 +191,17 @@ namespace Parsek.Tests.LoopRules
         // catches: three ships on their way to Jool, of which two were gone at the first load after the update, because a lap
         // counted a millisecond longer moved every launch by a third of a second; and a loop that keeps the old lap, and with it
         // the jump, for all launches after them (owner 2026-12-23 21:04: new timing counts from the next launch).
+        // Also catches: a window with no ship or with two, as the recorded flight's ship took the one before its own next (todo
+        // LOOP-SHIPS-UNDER-WAY-GONE-AT-THE-UPDATE). `into`: how far that ship is into its flight at the load, over 1 = past it.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void EveryShipBetweenPlanets_FliesToItsEnd_AndTheNextOnesCountTheirLapsAsFlown(bool andHome)
+        [InlineData(false, 0.05)]
+        [InlineData(false, 0.2)]
+        [InlineData(false, 0.4)]
+        [InlineData(false, 0.6)]
+        [InlineData(false, 0.8)]
+        [InlineData(false, 1.0)]
+        [InlineData(true, 0.05)]
+        public void EveryShipBetweenPlanets_FliesToItsEnd_AndTheNextOnesCountTheirLapsAsFlown(bool andHome, double into)
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, andHome
                 ? new[] { Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Duna", 80e3, 3), Stop.Orbit("Kerbin", 100e3, 2) }
@@ -225,7 +232,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight old = AsItWas(l, false, onUT, neverUT);
             Assert.Equal(andHome, old.Unit.RelaunchSchedule?.FlightOfSeveralShips != null);
             // Soon after a launch: the ship before that one is still under way, and to Duna and back only for the last part of it.
-            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + (andHome ? 0.05 : 0.4) * lasts;
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + into * lasts;
             Assert.True(loadUT + 3.0 * lasts < neverUT, "the update comes too early");
             // Switched on today its laps are counted on the orbit it stayed on, so it launches at another moment. It leaves for
             // the other planet at the same one: a ship past its wait is at the same place either way.
