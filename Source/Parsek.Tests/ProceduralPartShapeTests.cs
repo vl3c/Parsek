@@ -150,6 +150,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "wide", "narrow" }, Labels(Part(Module("ProceduralFairingBase"))));
             Assert.Equal(new[] { "half-shell", "third-interstage" }, Labels(Part(Module("ProceduralFairingSide"))));
             Assert.Equal(new[] { "swept", "mirrored-coloured" }, Labels(Part(Module("WingProcedural"))));
+            Assert.Equal(new[] { "longer-tank" }, Labels(Part(Module("ConfigurableTank"))));
             Assert.Empty(Labels(Part()));
         }
 
@@ -172,6 +173,21 @@ namespace Parsek.Tests
             Assert.Empty(PartParitySkinRules.GhostFlags(proof));
             proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin());
             Assert.Equal(new[] { PartParitySkinRules.FlagSkinMismatch }, PartParitySkinRules.GhostFlags(proof));
+        }
+
+        [Fact]
+        public void ALongerTankIsWrittenAndReadBack()
+        {
+            ConfigNode config = Part(Module("ConfigurableTank", "segments", "1"));
+            PartParitySkinOption o = Assert.Single(PartParityShapeRules.EnumerateOptions(config, 1));
+            ConfigNode part = Part(Module("ConfigurableTank", "segments", "1"));
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(o, null, null);
+            Assert.NotEqual("longer-tank", PartParitySkinRules.SnapshotSkin(part, proof));
+            Assert.True(PartParityShapeRules.Author(part, config, o));
+            Assert.Equal("5", part.GetNodes("MODULE")[1].GetValue("segments"));
+            Assert.Equal("longer-tank", PartParitySkinRules.SnapshotSkin(part, proof));
+            Assert.Equal("longer-tank", PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin { proceduralShape = true }));
+            Assert.Null(PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin()));
         }
 
         [Fact]

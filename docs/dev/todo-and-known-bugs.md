@@ -374,16 +374,16 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything", after the current bug fixes; OPEN]
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; first part BUILT 2026-12-28, not flown yet; launch tower and catch OPEN]
 
-What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What to build, smallest first:
+What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
-- **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
-- **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
-- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
+- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. Unit tests only; to be flown with the catch below.
+- ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
+- ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
 - **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
 - **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
-- Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
+- Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---
 

@@ -150,6 +150,8 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   snapshot; `ghost` is the label when the builder used a hidden copy (`GhostAppliedSkin.proceduralShape`).
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
+- **A tank the player lengthens** (the KIU Pack's `ConfigurableTank`): one case, `shape=longer-tank`,
+  also only under `skins=shaped`: five segments, so both ends of the model moved.
 
 Skin proof per case, the sidecar's `skin` block, all recorded (`PartParitySkinProof`):
 `module` / `moduleId` (the option's; a base case of a variant part names `ModulePartVariants`, of a

@@ -198,12 +198,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual(["RealChute"], self.pins["realchute"]["gamedataFolders"])
         self.assertEqual("1.4.10.1", self.pins["realchute"]["version"])
 
-    def test_only_modded_realchute_pins_realchute(self):
+    def test_the_two_installs_with_realchute_parachutes_pin_realchute(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = [n for n in names
                    if any(o.get("pin") == "realchute"
                           for o in _load("profiles/" + n).get("optionalMods", []))]
-        self.assertEqual(["modded-realchute.toml"], holders)
+        self.assertEqual(["modded-kiu.toml", "modded-realchute.toml"], holders)
+
+    def test_the_kiu_pack_pin_is_one_commit_and_one_install_holds_it(self):
+        # GitHub's archive of the commit, downloaded twice on 2026-12-28 with the same digest.
+        pin = self.pins["kiupack"]
+        self.assertEqual("99eb4b4f4841ae6248bfa5cf605c11dbf712e63c91b53e4b02c8f29633af7132", pin["sha256"])
+        commit = pin["downloadUrl"].rsplit("/", 1)[1][:-len(".zip")]
+        self.assertEqual(40, len(commit))
+        self.assertTrue(commit.startswith(pin["version"]))
+        self.assertEqual("KIU-Pack-" + commit, pin["gamedataRoot"])
+        self.assertEqual(["KIU"], pin["gamedataFolders"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-kiu.toml"],
+                         [n for n in names if any(o.get("pin") == "kiupack"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
 
     def test_the_outer_planets_pin_carries_the_owners_download(self):
         # Pinned on 2026-12-21 from the download hashed on the owner's PC; one zip, three

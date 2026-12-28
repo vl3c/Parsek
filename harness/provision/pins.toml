@@ -1268,6 +1268,21 @@ downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/relea
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
 
+[kiupack]
+# KIU Pack at its commit of 2026-12-28 (Armo00): Chinese launch vehicles, crewed ships, space
+# station and deep space probes; the added mod of modded-kiu (2026-12-28, todo KIU-PACK-SUPPORT).
+# CC BY-NC-SA 4.0: nothing of it is ever committed here. GitHub's archive of the commit, because
+# the longer tanks, the CZ-10B with its tower and the booster net are newer than the releases CKAN
+# carries. The four plugins were built from the sources beside them and compared (2026-12-28).
+# Downloaded twice for this digest. 1181756674 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7466cc9"
+downloadUrl = "https://github.com/Armo00/KIU-Pack/archive/7466cc9c4f1d1dbee8b6178feda29acc67c7826f.zip"
+sha256 = "99eb4b4f4841ae6248bfa5cf605c11dbf712e63c91b53e4b02c8f29633af7132"
+gamedataRoot = "KIU-Pack-7466cc9c4f1d1dbee8b6178feda29acc67c7826f"
+gamedataFolders = ["KIU"]
+
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
 mode = "release"

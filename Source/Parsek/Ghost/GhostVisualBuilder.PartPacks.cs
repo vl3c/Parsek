@@ -65,11 +65,11 @@ namespace Parsek
 
         /// <summary>Gives a KIU Pack tank its saved length (<see cref="GhostConfigurableTank"/>): the two
         /// ends move apart and copies of the template, already painted, fill the gap.</summary>
-        private static void BuildConfigurableTank(
+        private static bool BuildConfigurableTank(
             ConfigurableTankPlan plan, Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
             uint persistentId, string partName)
         {
-            if (plan == null) return;
+            if (plan == null) return false;
             Transform bottom = TankPiece(plan.BottomTransform, modelRoot, cloneMap);
             Transform top = TankPiece(plan.TopTransform, modelRoot, cloneMap);
             Transform template = TankPiece(plan.TemplateTransform, modelRoot, cloneMap);
@@ -78,7 +78,7 @@ namespace Parsek
                 // The module refuses such a model too, and leaves it as it is.
                 LogModPartMiss(partName, persistentId, GhostConfigurableTank.ModuleName,
                     $"no '{plan.BottomTransform}', '{plan.TopTransform}' or '{plan.TemplateTransform}' on the ghost model");
-                return;
+                return false;
             }
             bottom.localPosition = Vector3.up * plan.BottomOffset;
             top.localPosition = Vector3.up * plan.TopOffset;
@@ -93,10 +93,11 @@ namespace Parsek
                 copy.gameObject.SetActive(true);
             }
             template.gameObject.SetActive(false);
-            ParsekLog.VerboseRateLimited("GhostVisual", $"configurable-tank-{partName}",
+            ParsekLog.VerboseRateLimited("GhostVisual", $"configurable-tank-{partName}-{plan.Segments}",
                 string.Format(CultureInfo.InvariantCulture,
                     "    Configurable tank '{0}' pid={1}: segments={2} bottom={3:F2} top={4:F2}",
                     partName, persistentId, plan.Segments, plan.BottomOffset, plan.TopOffset), 60.0);
+            return true;
         }
 
         private static Transform TankPiece(

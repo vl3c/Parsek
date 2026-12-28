@@ -4,7 +4,8 @@ using System.Globalization;
 
 namespace Parsek.TestCommands
 {
-    /// <summary>One shape of a procedural part: what a player's own edits would have saved on it.</summary>
+    /// <summary>One shape of a procedural part, or one length of a tank the player lengthens
+    /// (<see cref="GhostConfigurableTank"/>, kind None): what the player's own edits would have saved on it.</summary>
     internal sealed class PartParityShapeCase
     {
         /// <summary>The skin label after <c>shape=</c>.</summary>
@@ -40,6 +41,7 @@ namespace Parsek.TestCommands
         private const string Side = ProceduralPartShape.FairingSideModuleName;
         private const string Wing = ProceduralPartShape.WingModuleName;
         private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
+        private const string LongTank = GhostConfigurableTank.ModuleName;
 
         private const string MirrorKey = "mirrorTexturing";
 
@@ -77,6 +79,8 @@ namespace Parsek.TestCommands
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
                 "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6", "sharedColorSTSaturation=1", "sharedColorSTBrightness=0.9",
                 "sharedColorSBOpacity=1", "sharedColorSBHue=0.05", "sharedColorSBSaturation=1", "sharedColorSBBrightness=0.9"),
+            // An odd number: three segments below the body, two above.
+            Case("longer-tank", ProceduralPartKind.None, LongTank, 32.0, LongTank + "." + GhostConfigurableTank.SegmentsKey + "=5"),
         };
 
         private static PartParityShapeCase Case(string label, ProceduralPartKind kind, string needs, double size, params string[] fields)
@@ -108,7 +112,6 @@ namespace Parsek.TestCommands
         {
             var cases = new List<PartParityShapeCase>();
             ProceduralPartKind kind = ProceduralPartShape.KindOf(partConfig);
-            if (kind == ProceduralPartKind.None) return cases;
             bool shield = GhostPartScale.FindModule(partConfig, Shield) != null;
             foreach (PartParityShapeCase c in All)
             {
@@ -125,11 +128,18 @@ namespace Parsek.TestCommands
             foreach (PartParityShapeCase c in CasesOf(partConfig))
                 options.Add(new PartParitySkinOption
                 {
-                    Module = ModuleOf(c.Kind), Value = c.Label, Shape = c,
+                    Module = ModuleOf(c), Value = c.Label, Shape = c,
                     Skin = SkinLabel + PartParitySkinRules.B9SkinSeparator + c.Label, Ordinal = firstOrdinal + options.Count,
                 });
             return options;
         }
+
+        /// <summary>True for a module whose saved fields are a shape case's.</summary>
+        internal static bool Owns(string module)
+            => module == LongTank || ProceduralPartShape.KindOfModule(module) != ProceduralPartKind.None;
+
+        private static string ModuleOf(PartParityShapeCase c)
+            => c.Kind == ProceduralPartKind.None ? c.NeedsModule : ModuleOf(c.Kind);
 
         internal static string ModuleOf(ProceduralPartKind kind)
             => kind == ProceduralPartKind.ProceduralPart ? Tank
@@ -168,7 +178,7 @@ namespace Parsek.TestCommands
         {
             foreach (PartParityShapeCase c in All)
             {
-                if (c.Label != label || ModuleOf(c.Kind) != module) continue;
+                if (c.Label != label || ModuleOf(c) != module) continue;
                 foreach (string f in c.Fields)
                 {
                     Split(f, out string m, out string key, out string value);

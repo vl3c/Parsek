@@ -1609,7 +1609,8 @@ namespace Parsek
         public float partScale = 1f;
 
         /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
-        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
+        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab, or its tank was built at the saved
+        /// length (<see cref="GhostConfigurableTank"/>).</summary>
         public bool proceduralShape;
     }
 
