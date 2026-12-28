@@ -246,6 +246,20 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
+## ~~DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays~~ [owner go 2026-12-28 "Build it"; mod support; DONE 2026-12-28, lanes PP-93, PP-94 and PP-49 green]
+
+Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
+
+Fix: the hidden copy of PROCEDURAL-PART-SUPPORT also takes a shroud. `ProceduralPartShape` reads the saved fields into the shape key and says whether the shroud still stands; `ProceduralPartCopy.TryAttachShroud` has the mod's own code make the shells and `SizeDecoupler` its ring. Throwing it off is a Shroud row of `ModPartModuleTable` on the module's `jettisoned` field, one `ShroudJettisoned` for each throw. All of it is read from the ship snapshot, so older flights show their shrouds too. Contract: `docs/dev/mod-compatibility-notes.md`, "Decoupler Shroud".
+
+Flown 2026-12-28: PP-93 (`2026-12-28_1720`, in-game cells 3 of 3), PP-94 (`2026-12-28_1722`), PP-49 (`2026-12-28_1725`, 120 of its 121 cases match). Three faults of the picture test itself, corrected after it: no stock decoupler stood in PP-93's sweep (their source is ReStock on that install), a shroud was asked of radial decouplers, off which the mod takes its module, and of Procedural Parts' decoupler in a cylinder shape it does not have.
+
+Corrected sweep flown: PP-93 (`2026-12-28_1754`, 54 of 54), PP-94 (`2026-12-28_1757`), PP-49 (`2026-12-28_1800`, 120 of 121). PP-49's last case shows a fault of the two mods together, not of the replay: on a loaded save the shroud floats 0.4 m above Procedural Parts' decoupler (see that section). The case now uses a length without it: `2026-12-28_1834`, 121 of 121.
+
+Known gaps: that section.
+
+---
+
 ## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 green 2026-12-28; mod support, low]
 
 - Easy Vessel Switch 2.3, `EasyVesselSwitch.Controller.HandleVesselSelection`: with Alt held, a click on a part calls `FlightGlobals.ForceSetActiveVessel` for its ship. No Re-Fly check and no merge / discard step. A ghost, a far watch and a Mission Rewatch are covered (`GhostVesselForceSwitchPatch`, `CameraDroneSwitchTokenPatch`).
@@ -867,6 +881,25 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~KER-NUMBERS-OF-THE-CAMERA~~: in a far watch and a Mission Rewatch Kerbal Engineer shows the numbers of Parsek's camera, not of the ship on screen [FOUND 2026-12-24 with KER-SWITCH-TO-TARGET-SKIPS-GATES, read from the mod's source; mod support; owner go 2026-12-28 ("has to be well supported and not conflicting"); FIXED 2026-12-28, unit tests, lanes KER-2 `2026-12-28_1705` and KER-3 `2026-12-28_1709` green]
+
+- The mod reads the active vessel, which there is the camera drone. The drone flies the watched ship's path, so the orbit, place, speed, air and attitude numbers were already the ship's. Wrong were the name ("Parsek Camera Drone"), the situation (the drone never lands), height and vertical speed near the ground (the drone keeps 20 m above it) and everything read from parts: delta-v, thrust, mass, charge, heat, G-force. In a career whose access comes from an Engineer or an Engineer part, the panels were gone.
+- Fix (`KerbalEngineerWatchPatches.cs`): the ship's altitude, height, speeds, situation and name are lent to the drone's fields while the mod computes or draws, and given back at once; a number that needs the real ship reads "--", the mod's own text for a number it cannot give; the throttle is the ship's; the career rule is asked of the watched ship. A near watch is unchanged: there the player's own ship is active.
+- Second look for conflicts, same day, by reading: the target list shows replays as the stock map does; picking a real ship as target or in focus is refused in a Rewatch by the rules on stock's own calls; the mod has no keys set by default; in a Re-Fly it reads the real ship. One fault found and fixed: in the Tracking Station the mod kept showing the orbit of a replay that was gone.
+- Tests: `KerbalEngineerWatchTests`; in-game cell `KerbalEngineerWatch` (lane KER-2), pictures and log in a rewatch (lane KER-3).
+- Left as it is: G-force, delta-v and thrust stay "--". The recording has no masses or forces, and a G-force worked out from the path jumps at every sample.
+
+---
+
+## WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; OPEN]
+
+- On the pad in the countdown the altimeter reads about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
+- Cause: the altimeter reads the active vessel, the camera drone, which is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Higher up the drone is at the ship's own place and the altimeter is right. Under time warp the floor grows, up to 1 km, so a landed ship can read up to 1 km too high (by the formula, not seen).
+- The vertical speed gauge should be off in the same places, since the floor takes out the drone's downward speed; not measured. The cabin view's instruments and Kerbal Engineer read the ship and are right.
+- Direction: give the two stock gauges the watched ship's values (`FarWatchController.TryReadWatchedShip`) while they draw, as `KerbalEngineerWatchPatches` does for the mod.
+
+---
+
 ## ~~GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT: a dropped stage steps up to 200 m aside where its recorded points end~~ [FOUND 2026-12-27 by the ghost comparison, seen in the game's samples and log; replays and loops, low; FIXED 2026-12-27, unit tests, the calculated comparison and CLG-2 `2026-12-28_1553`]
 
 - Past its last recorded point a stage is drawn on its predicted orbit, and what the two lie apart at that point fades over 5 to 10 s (`ParsekFlightGhostPositioner.TryResolvePredictedOrbitTailContinuityOffset`). The point was placed over the ground where the planet stood in the frame that asked first, the orbit where it was at the point's own time. So the offset held the turn of the planet between the two: about 176 m for each second at Kerbin's surface, more further out.
@@ -1133,6 +1166,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Looked at 2026-12-28, likely but not proven: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
 - The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
 - One more separation there is 1.2 m off (150423689.79), as recorded.
+
+---
+
+## ~~LOOP-CHECK-FLIES-ANOTHER-FLIGHT-THAN-THE-GAME: the calculated flight stands beside the ghost on orbits, and lasts 100 s longer~~ [FOUND 2026-12-28 with the flown lane CLG-2; test tooling, no fault of the game; FIXED 2026-12-28]
+
+- On an orbit: the game draws a ghost on the orbit moved from the ship's centre of mass to its root part (`OrbitPointJoin`, PR 3916). That asks for the live bodies, and the test host has none, so the calculated flight and the expected places stayed on the bare orbit. The comparison of run `2026-12-28_1553` called 1.4 to 9 m beside it a fault, and the joins the game had measured were just as long.
+- Fix: `OrbitPointJoin.BodiesForTesting`, set by `LoopWorld.JoinOrbits` for the comparison and for the calculated samples (other loop tests hold a ghost to the bare orbit), and `GhostExpectations.Raw` joins an orbit too.
+- At the end: the game runs the optimizer on every save it loads, which cuts the time a ship only stands at the end of its recording, 99.6 s in `mun-landing-recorded`. The calculated flight of a save did not, so lane CLG-2 asked to stop a watch that had ended with the flight (`2026-12-28_1553` and `_1608`, INVALID).
+- Fix: `CareerLoopSweepTests.Load` runs the same pass. It also cuts recordings in two (three cuts in that save), and a second half has a new id at every load and its ship from the first half. So the craft files are read before the pass, `--dry` takes samples and expectations from one load, a run is compared with the save it left behind, and `make_loop_lane.py` refuses a watch on a recording the save does not hold.
+- Also: a flight whose recording ends in the space of its last planet was read as one that passes that planet, by the way out of its predicted orbit, and its corner on the way in as "not measured" (`LoopCheck.Rules.cs`, `Edges`). It passes nothing there and is held to the rule for a way in.
+- Tests: `GhostExpectationsTests.OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt`, `TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName`; `test_looplanes.py`.
 
 ---
 

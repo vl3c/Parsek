@@ -95,6 +95,10 @@ Downloads are CKAN lifetime totals (section 6).
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Medium to large for Textures Unlimited; picked by the owner 2026-12-28, not started (section 10) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
+Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
+the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
+them. Lanes PP-93 and PP-94.
+
 Not ranked, in work since the owner's go of 2026-12-28, not supported yet: the career mods Contract
 Configurator (contracts across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown)
 and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
@@ -251,7 +255,9 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
-(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
+(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green). In a far watch and a
+Mission Rewatch it shows the ship on screen since 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA, lanes KER-2
+and KER-3).
 
 Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,

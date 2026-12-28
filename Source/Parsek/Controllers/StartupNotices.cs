@@ -34,6 +34,7 @@ namespace Parsek
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
             (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "EasyVesselSwitchClick" }, "vessel switch recording"),
+            (new[] { "KerbalEngineerWatch" }, "Kerbal Engineer's numbers while watching"),
             (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),

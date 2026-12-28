@@ -750,7 +750,8 @@ Done:
   Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
   packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
   Expansion), the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch, and the
-  shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings. Since 2026-12-25
+  shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings (from 1.0.7 also
+  the shrouds and the sized decoupler of Decoupler Shroud). Since 2026-12-25
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
@@ -768,7 +769,8 @@ Done:
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
   TUFX, Deferred, Distant Object Enhancement, PlanetShine, Chatterer and Lonapse. Watch and Mission
   Rewatch got fixes for the ground of Parallax and the skies of Scatterer, EVE and Deferred.
-- **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6).
+- **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6), and in a far watch
+  and a Mission Rewatch it shows the ship on screen (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).

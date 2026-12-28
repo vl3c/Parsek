@@ -16,6 +16,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
+  gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
@@ -136,6 +138,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.

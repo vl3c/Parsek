@@ -698,6 +698,21 @@ A part whose builder throws logs `ProceduralShape failed part='..'` once per sha
 
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
+## Decoupler Shroud - shrouds on any decoupler, and a decoupler of any diameter
+Todo DECOUPLER-SHROUD-SUPPORT. Read 2026-12-28 from the source of linuxgurugamer's 0.9.2 (MIT); the DLL of the release decompiles to the same code as that source. It needs ModuleManager and SpaceTuxLibrary.
+
+ModuleManager puts `ModuleDecouplerShroud` on every part with a `ModuleDecouple`, switched off, except heat shields, engine plates and cargo shrouds; the module takes itself off a part with no `top` or `InnerNode` node. The mod's own part carries `ModuleDecouplerScaler` too. Both build on part start from saved fields, so they go through the hidden copy of the section above (`ProceduralPartShape`, `ProceduralPartCopy`), with these differences:
+- **A second step, not a kind of its own only.** A decoupler of Procedural Parts carries the shroud module as well, so the copy is shaped first and the shroud attached after it. A part whose only shaping module is the shroud has kind `DecouplerShroud`. The built line says `shroud=yes`.
+- **No copy without need.** The key is null for a decoupler with no shroud to show and no size of its own, so a ship full of bare decouplers costs nothing.
+- **What runs on the copy.** `getTextureNames`, `generateShroud` and `changeMaterial`. Not `createNewShroudGO`: in flight it renders a drag cube. The shells are built from the meshes and materials those three leave, under an object named `DecouplerShroud`, the mod's own name in English, so that the parity sweep pairs them with the real ones. The module's material list is then cleared, because its `OnDestroy` would destroy materials the ghosts share.
+- **Whether it still stands** (`ShowsShroud`): switched on, not `jettisoned`, not `invisibleShroud`. In the frame of a staging the snapshot can hold a fired decoupler whose shroud the mod has not thrown yet, so with two or more shells a fired decoupler with an empty top node shows none. A shroud in "Stay" mode (one shell) never leaves its decoupler.
+- **Throwing it.** The mod throws the shells when the part above changes after a decouple, or with its Jettison button; both set `jettisoned`. The table row has no `presentField`: with one, a bare decoupler would record a throw.
+- **Parsek's other rules leave the shells alone**: the switched-off renderer filter, the texture rules of part variants (stock lists the part's materials before the shroud exists), and the splash box, which is the decoupler's.
+
+Known gaps. Loose shells vanish at the throw; the real ones drift off for a while. They are physics objects without a vessel, so nothing records their path, and stock engine shrouds and fairing panels vanish on replays the same way. A decoupler that carries a stock `ModuleJettison` as well keeps that one's events, so its Decoupler Shroud stays until the decoupler leaves. A flight recorded before this support holds no throw event: a shroud thrown with the button, or by a decoupler that stays on the recorded ship, stays drawn there. The paint of Textures Unlimited is not drawn, on the shroud or on the ring. On Procedural Parts' decoupler the live shroud can float: a save does not hold node positions (`AttachNodeSnapshot`, decompiled), so after a load in flight the shroud module's `Start` reads the top node of the part config, 0.5 m up, before Procedural Parts moves it in `OnStartFinished`; the default decoupler, 0.2 m high, then shows a 0.4 m gap. In the editor and at launch, where the craft file holds the node, it sits on the decoupler, and the replay always draws it so. A shroud on a decoupler resized with TweakScale is placed as TweakScale Rescaled's source places it; not flown.
+
+**Status:** xUnit-proven (`ProceduralPartShapeTests`, `ModPartModuleTests` over both recorders). On `modded-procedural`: in-game cells `DecouplerShroud` (3, FLIGHT) and the picture sweep over the stock, ReStock+ and mod decouplers green in PP-93 (`2026-12-28_1754`, 54 of 54 pictures match); PP-94 (`2026-12-28_1757`) shows a staging and its replay.
+
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 
@@ -956,20 +971,40 @@ Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026
 
 **Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, live-proven `2026-12-25_0137`.
 
-## Kerbal Engineer Redux - the "Switch to Target" button
-Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
+## Kerbal Engineer Redux - the "Switch to Target" button and the readouts in a watch
+Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
 
-**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
+**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera; see "The readouts in a watch" below.
 
 **The one path that skipped the switch rules.** The button of its Target Selector calls `FlightEngineerCore.SwitchToVessel(target, activeVessel)`, which stores the request in three private statics. The next `FlightEngineerCore.Update` gives the target ship the old ship as its target and calls `FlightGlobals.SetActiveVessel`.
 
 **What Parsek does.** `KerbalEngineerSwitchPatch` reads the request at the start of that `Update` and gives it the rules of the alarm dialog's Jump: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent. When Parsek refuses or switches by itself, the request is dropped. The ship left becomes the target either way, as the mod does it, except the camera of a far watch.
 
-**When the mod changes.** The three statics and `Update` are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+**The readouts in a watch** (`KerbalEngineerWatchPatches.cs`). In a near watch the active vessel is the player's own ship and the mod shows it, as stock's instruments do. In a far watch and a Mission Rewatch the mod shows the watched ship, or "--":
 
-**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`.
+| Readouts | Shown | Where from |
+|---|---|---|
+| Orbital, Rendezvous, position, biome, Mach, pressures, attitude, gravity, impact point | the watched ship's | the camera drone, which flies the ship's path |
+| Altitude, height, vertical and horizontal speed and their accelerations, situation, name | the watched ship's | lent to the drone's `Vessel` fields for the length of the mod's `Update`, `FixedUpdate` and `SectionModule.Draw` (`LentVesselFields`): the drone stays 20 m over the ground and never lands |
+| Throttle | the watched ship's | the replay's engines, as the cabin view's lever |
+| G-force, terminal velocity, atmospheric efficiency, every Thermal readout and every other Vessel readout (delta-v, thrust, mass, charge, intake air, RCS, suicide burn) | "--" | need the real ship's parts or forces, which a recording has not got |
+| Body, clocks, separators, readouts of another mod | as ever | |
 
-**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
+- A Vessel readout of a later version that is not on the list of path readouts shows "--".
+- While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
+- A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
+- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there, while stock's altimeter reads the camera's (84.8 m): todo WATCH-ALTIMETER-READS-THE-CAMERA.
+- Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
+- In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
+- In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
+
+**Other things looked at, 2026-12-28.** Replays stand in the target list as on the stock map. In a Rewatch a real ship cannot be made the target or the focus from the mod's list either (`RewatchTargetBlockPatch`, `RewatchMapFocusPatch`). The mod sets no key by default in flight. In a Re-Fly it reads the ship flown.
+
+**When the mod changes.** Every member is found by name at load. If one of the button's is gone: one warning, no patch, and the button skips the rules as before. If one of the readouts' is gone: one warning, and all of their patches stay off.
+
+**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`, `readouts show the watched ship rec= vessel=`, `readouts blank: the camera follows no ship`, `readouts back on the ship flown`, `watched ship lent: alt= height= vertical= horizontal= onSurface= water=` (verbose), `career access of the watched ship rec= shown= engineerCounts=`, `Tracking Station reference dropped`.
+
+**Status:** the button: xUnit (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch`, lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452` and again on `2026-12-28_1712`. The readouts: xUnit (`KerbalEngineerWatchTests`), in-game cell `KerbalEngineerWatch` (lane KER-2, far watch) and lane KER-3 (Mission Rewatch), live-proven `2026-12-28_1705` and `2026-12-28_1709`; the career rule and the Tracking Station reference by unit test and reading only.
 
 ## Easy Vessel Switch - a click on another ship
 Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public domain), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.

@@ -1724,7 +1724,7 @@ namespace Parsek
                         $"    Part '{partName}' pid={persistentId} ModuleJettison[{moduleIndex}] '{jettisonNameList}': " +
                         (hideReason != JettisonSpawnHideReason.None ? "starts hidden" : "starts shown") +
                         $" (reason={hideReason} bottomNode='{jettison.bottomNodeName}' " +
-                        $"bottomEmpty={IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
+                        $"bottomEmpty={VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
                         $"ignoreNodes={jettison.ignoreNodes} isFairing={jettison.isFairing} " +
                         $"decoupleEnabled={jettison.decoupleEnabled} carrierIndex={moduleCarrierIndex} " +
                         $"transforms={moduleTransforms})", 60.0);
