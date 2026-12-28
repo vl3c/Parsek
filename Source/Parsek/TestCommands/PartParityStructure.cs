@@ -84,6 +84,10 @@ namespace Parsek.TestCommands
         internal string Field;
         internal string Real;
         internal string Ghost;
+
+        /// <summary>On a rendered difference only: why the side that draws the renderer shows
+        /// nothing by it (<see cref="PartParityRendererRef.NonVisual"/>'s values), else null.</summary>
+        internal string NonVisual;
     }
 
     /// <summary>The structural diff of one case (the sidecar's <c>structure</c> block).</summary>
@@ -450,10 +454,12 @@ namespace Parsek.TestCommands
         private static PartParityRendererRef Ref(string key, PartParityRendererRecord r)
             => new PartParityRendererRef
             {
-                Key = key, Mesh = r.Mesh, Rendered = r.Rendered,
-                NonVisual = r.Mesh == null ? NonVisualNoMesh
-                    : r.DepthMask ? NonVisualDepthMask : NonVisualReason(r.Shaders),
+                Key = key, Mesh = r.Mesh, Rendered = r.Rendered, NonVisual = NonVisualOf(r),
             };
+
+        private static string NonVisualOf(PartParityRendererRecord r)
+            => r.Mesh == null ? NonVisualNoMesh
+                : r.DepthMask ? NonVisualDepthMask : NonVisualReason(r.Shaders);
 
         private static void ComparePair(
             string key, PartParityRendererRecord r, PartParityRendererRecord g, PartParityStructureDiff diff)
@@ -481,8 +487,13 @@ namespace Parsek.TestCommands
                 r.VertexCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 g.VertexCount.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
-            AddIfDiffers(diff.RenderedDiffers, key, FieldRendered,
-                r.Rendered ? "true" : "false", g.Rendered ? "true" : "false");
+            if (r.Rendered != g.Rendered)
+                diff.RenderedDiffers.Add(new PartParityFieldDiff
+                {
+                    Key = key, Field = FieldRendered,
+                    Real = r.Rendered ? "true" : "false", Ghost = g.Rendered ? "true" : "false",
+                    NonVisual = NonVisualOf(r.Rendered ? r : g),
+                });
         }
 
         private static void AddIfDiffers(
