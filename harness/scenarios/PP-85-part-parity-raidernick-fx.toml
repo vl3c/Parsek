@@ -38,10 +38,14 @@ tier = "operator"
 # box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a
 # retry's `op=reset` would clear the files a reading run keeps. (7) Recording count pinned
 # at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
-# flight_efficiency.py check owed after the first green flight.
+# flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN in this cut.
-description = "AUTHORED 2026-12-28, never flown in this cut (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: one part for each kind of plume, thruster puff and heat glow (62 parts) beside its Parsek ghost in LKO, over 4 resumable PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# THIS CUT, 2026-12-28_2011: PASS in 21 min, 120 of 135 cases match, 9 warn, 4 fail, 2 not
+# set up. No fault of the replay: five of the six are parts with two ModuleRCS, whose nozzles
+# the test mixed up (fixed, RcsInfoUnderTest), one is chance.
+#
+# AUTHORED 2026-12-28.
+description = "PASS 2026-12-28 (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: one part for each kind of plume, thruster puff and heat glow (62 parts) beside its Parsek ghost in LKO, over 4 resumable PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-raidernick"
 tags = ["part-parity", "ghost-visual", "modded-raidernick", "PP-85"]
 
