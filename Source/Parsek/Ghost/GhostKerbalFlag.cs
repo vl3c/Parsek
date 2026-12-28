@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -47,14 +48,14 @@ namespace Parsek
             return -1;
         }
 
-        internal void Apply(KerbalMotionTimeline timeline, List<FlagEvent> flags, double ut)
+        internal void Apply(KerbalMotionTimeline timeline, List<FlagEvent> flags, double ut, Func<FlagEvent, bool> wouldPlant)
         {
             int at = At(timeline, flags, ut, out double seconds);
             // Asked once for each planting: the flag of an earlier pass may stand there, or the player took it away.
             if (at != judged)
             {
                 judged = at;
-                draws = at >= 0 && GhostPlaybackLogic.ReplayWouldPlant(flags[at]);
+                draws = at >= 0 && wouldPlant(flags[at]);
             }
             CelestialBody body = draws ? FlightGlobals.GetBodyByName(flags[at].bodyName) : null;
             if (body != null && !tried) { tried = true; Build(); }
@@ -99,6 +100,8 @@ namespace Parsek
                 drawn.localBounds = skin.localBounds;
                 drawn.sharedMaterials = skin.sharedMaterials;
                 drawn.updateWhenOffscreen = true;
+                // The clip switches the cloth on.
+                drawn.enabled = skin.enabled;
                 meshes++;
             }
             foreach (PartModule module in prefab.Modules)

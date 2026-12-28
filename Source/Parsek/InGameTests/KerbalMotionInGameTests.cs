@@ -114,7 +114,7 @@ namespace Parsek.InGameTests
                         for (int m = 0; m < motions.Count; m++)
                         {
                             double ut = t0 + Spacing * m + Settled;
-                            GhostKerbalAnimator.Apply(state, rec, ut);
+                            GhostKerbalAnimator.Apply(state, rec, ut, GhostPlaybackLogic.ReplayWouldPlant);
                             int moved = 0;
                             for (int i = 0; i < pairs.Count; i++)
                                 if (Quaternion.Angle(pairs[i].Key.localRotation, tPose[i]) > 5f) moved++;
@@ -177,7 +177,7 @@ namespace Parsek.InGameTests
                     GhostKerbalRig rig = RigOf(state, suit);
                     for (int m = 0; m < motions.Count; m++)
                     {
-                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + (m == 3 ? 0.2 : Settled));
+                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + (m == 3 ? 0.2 : Settled), GhostPlaybackLogic.ReplayWouldPlant);
                         foreach (TrackRigObject track in suit.partPrefab.GetComponentsInChildren<TrackRigObject>(true))
                         {
                             Transform end = BoneOf(track);
@@ -229,7 +229,7 @@ namespace Parsek.InGameTests
             ModPartModuleGhostTests.WithGhost(rec, state =>
             {
                 GhostKerbalRig rig = RigOf(state, suit);
-                GhostKerbalAnimator.Apply(state, rec, t0 + Settled);
+                GhostKerbalAnimator.Apply(state, rec, t0 + Settled, GhostPlaybackLogic.ReplayWouldPlant);
                 int emptyHanded = Drawn(state);
                 var shown = new List<string>();
                 for (int m = 1; m < motions.Count; m++)
@@ -238,7 +238,7 @@ namespace Parsek.InGameTests
                     double into = clips.TryGetValue(motions[m], out KerbalClip clip) ? rig.lengths[(int)clip] * 0.3 : Settled;
                     bool holds = motions[m] != EvaMotion.Idle;
                     if (motions[m] == EvaMotion.WeldGunPutAway) into = 0.1;
-                    GhostKerbalAnimator.Apply(state, rec, start + into);
+                    GhostKerbalAnimator.Apply(state, rec, start + into, GhostPlaybackLogic.ReplayWouldPlant);
                     int more = Drawn(state) - emptyHanded;
                     shown.Add(motions[m] + "=" + more.ToString(Ic));
                     InGameAssert.IsTrue(holds ? more > 0 : more == 0,
@@ -247,13 +247,13 @@ namespace Parsek.InGameTests
 
                 double golf = t0 + Spacing;
                 double inFlight = golf + rig.prefab.ballTime * rig.lengths[(int)KerbalClip.playingGolf] + 0.5;
-                GhostKerbalAnimator.Apply(state, rec, inFlight);
+                GhostKerbalAnimator.Apply(state, rec, inFlight, GhostPlaybackLogic.ReplayWouldPlant);
                 Transform ball = GhostKerbalRig.FindBelow(rig.transform, "golfBallInFlight");
                 InGameAssert.IsTrue(ball != null && ball.gameObject.activeInHierarchy, "the golf ball does not fly");
                 Vector3 first = ball.localPosition;
-                GhostKerbalAnimator.Apply(state, rec, golf + 0.5);
+                GhostKerbalAnimator.Apply(state, rec, golf + 0.5, GhostPlaybackLogic.ReplayWouldPlant);
                 InGameAssert.IsTrue(!ball.gameObject.activeSelf, "the golf ball flies before the swing");
-                GhostKerbalAnimator.Apply(state, rec, inFlight);
+                GhostKerbalAnimator.Apply(state, rec, inFlight, GhostPlaybackLogic.ReplayWouldPlant);
                 InGameAssert.IsTrue((ball.localPosition - first).magnitude < 0.001f, "the second replay's ball flies elsewhere");
                 ParsekLog.Info(Tag, $"tools: part={suit.name} {string.Join(" ", shown.ToArray())} ballAt={first.ToString("F1")}");
             });
@@ -278,20 +278,21 @@ namespace Parsek.InGameTests
             ModPartModuleGhostTests.WithGhost(rec, state =>
             {
                 GhostKerbalRig rig = RigOf(state, suit);
-                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 0.1);
+                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 0.1, GhostPlaybackLogic.ReplayWouldPlant);
                 Transform drawn = GhostKerbalRig.FindBelow(rig.transform, "plantedFlag");
                 InGameAssert.IsTrue(drawn != null && !drawn.gameObject.activeSelf, "the flag is out before he has it in hand");
-                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 2.0);
+                GhostKerbalAnimator.Apply(state, rec, t0 + Spacing + 2.0, GhostPlaybackLogic.ReplayWouldPlant);
                 Vector3 spot = here.mainBody.GetWorldSurfacePosition(flag.latitude, flag.longitude, flag.altitude);
                 int renderers = drawn.GetComponentsInChildren<Renderer>(false).Length;
                 InGameAssert.IsTrue(drawn.gameObject.activeSelf && renderers >= 4, "no flag while he plants it, renderers=" + renderers);
                 InGameAssert.IsTrue((drawn.position - spot).magnitude < 0.1f, "the flag is off its spot");
                 List<Transform> bones = ByPath(drawn).Values.ToList();
                 List<Quaternion> before = bones.Select(b => b.localRotation).ToList();
-                GhostKerbalAnimator.Apply(state, rec, planted - 0.1);
+                GhostKerbalAnimator.Apply(state, rec, planted - 0.1, GhostPlaybackLogic.ReplayWouldPlant);
                 int moved = bones.Where((b, i) => Quaternion.Angle(b.localRotation, before[i]) > 2f).Count();
                 InGameAssert.IsTrue(moved >= 1, "the flag does not unfold");
-                GhostKerbalAnimator.Apply(state, rec, planted + 0.1);
+                InGameAssert.IsTrue(drawn.GetComponentsInChildren<SkinnedMeshRenderer>(false).All(r => r.enabled), "the cloth is not drawn");
+                GhostKerbalAnimator.Apply(state, rec, planted + 0.1, GhostPlaybackLogic.ReplayWouldPlant);
                 InGameAssert.IsTrue(!drawn.gameObject.activeSelf, "the drawn flag stays with the planted one");
                 ParsekLog.Info(Tag, $"flag: part={suit.name} renderers={renderers} bonesMoved={moved}");
             });
@@ -329,13 +330,13 @@ namespace Parsek.InGameTests
                 // First drawn in the middle of placing a part: the part in front of him is not one of his.
                 GhostHeldPart.Apply(state, rec, t0 + 10.0, GhostVisualBuilder.BuildHeldPartVisual);
                 InGameAssert.IsNotNull(state.heldPartVisual, "he holds no part");
-                GhostKerbalAnimator.Apply(state, rec, t0 + 10.0);
+                GhostKerbalAnimator.Apply(state, rec, t0 + 10.0, GhostPlaybackLogic.ReplayWouldPlant);
                 KerbalMotionTimeline timeline = rig.GetComponent<GhostKerbal>().timeline;
                 EvaMotion motion = timeline.Spans[timeline.IndexAt(t0 + 10.0)].motion;
                 InGameAssert.IsTrue(timeline.Inferred && motion == EvaMotion.WalkForward, "he does " + motion);
                 List<Transform> bones = ByPath(rig.transform).Values.ToList();
                 List<Quaternion> before = bones.Select(b => b.localRotation).ToList();
-                GhostKerbalAnimator.Apply(state, rec, t0 + 10.3);
+                GhostKerbalAnimator.Apply(state, rec, t0 + 10.3, GhostPlaybackLogic.ReplayWouldPlant);
                 int moved = bones.Where((b, i) => Quaternion.Angle(b.localRotation, before[i]) > 2f).Count();
                 ParsekLog.Info(Tag, $"worked out: part={suit.name} motion={motion} bonesMovedIn0.3s={moved}");
                 InGameAssert.IsTrue(moved >= 6, "his legs stand still: " + moved + " bones moved");
@@ -375,7 +376,7 @@ namespace Parsek.InGameTests
                     for (int side = 0; side < 2; side++)
                     {
                         double into = play.loops ? Settled + 0.35 * length * side : length * (side == 0 ? 0.35 : 0.6);
-                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + into);
+                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + into, GhostPlaybackLogic.ReplayWouldPlant);
                         // A skinned mesh takes its bones' new places once a frame.
                         yield return new WaitForEndOfFrame();
                         List<Renderer> body = build.root.GetComponentsInChildren<Renderer>(false)

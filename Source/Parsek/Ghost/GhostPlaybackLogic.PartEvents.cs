@@ -2190,8 +2190,8 @@ namespace Parsek
         }
 
         /// <summary>Would the walk above plant this flag: none stands there and the player removed none?</summary>
-        internal static bool ReplayWouldPlant(FlagEvent evt)
-            => RemovedReplayFlags.FindBlocking(evt) < 0 && !FlagExistsAtPosition(evt, false);
+        internal static readonly Func<FlagEvent, bool> ReplayWouldPlant =
+            evt => RemovedReplayFlags.FindBlocking(evt) < 0 && !FlagExistsAtPosition(evt, false);
 
         /// <summary>
         /// Pure: is a standing flag of the given name, at the given squared distance from the event's

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -17,7 +18,8 @@ namespace Parsek
 
         private static readonly List<KerbalClipSample> samples = new List<KerbalClipSample>();
 
-        internal static void Apply(GhostPlaybackState state, IPlaybackTrajectory traj, double ut)
+        /// <param name="wouldPlant">Does the replay itself plant this flag at its moment? Then he is shown doing it.</param>
+        internal static void Apply(GhostPlaybackState state, IPlaybackTrajectory traj, double ut, Func<FlagEvent, bool> wouldPlant)
         {
             if (state?.ghost == null || traj == null) return;
             if (state.ghostKerbals == null)
@@ -38,7 +40,7 @@ namespace Parsek
                 if (samples.Count == 0) continue;
                 rig.Pose(samples, ut - traj.StartUT);
                 kerbal.props.Apply(timeline, ut, timeline.JetpackOutAt(ut, state.evaJetpackDeployed, out _));
-                kerbal.flag.Apply(timeline, traj.FlagEvents, ut);
+                kerbal.flag.Apply(timeline, traj.FlagEvents, ut, wouldPlant);
                 LogMotion(kerbal, traj, timeline, ut);
             }
         }

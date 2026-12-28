@@ -690,7 +690,7 @@ namespace Parsek
             GhostHeldPart.Apply(state, traj, ut, HeldPartVisualBuilder);
 
             // Kerbals move between events, and in recordings without any.
-            GhostKerbalAnimator.Apply(state, traj, ut);
+            GhostKerbalAnimator.Apply(state, traj, ut, GhostPlaybackLogic.ReplayWouldPlant);
         }
 
         /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:
