@@ -48,6 +48,7 @@ TIME_SECONDS = 0.1
 SHAPE_SHARE = 0.1                          # of the way flown between two samples, and of the change of speed over a burn
 SHAPE_SPEED = 8.0                          # m/s; a place may bend some metres between two points, read here over seconds
 FREE_SPEED = 1.5                           # m/s; a coast changes its speed by gravity alone
+ROUNDING = math.radians(2e-9)              # of the distance; the places are written to 9 decimals of a degree: 0.6 m at Jool, seen from the Sun
 CHORD_SECONDS = 5.0                        # the speeds of a burn are read over ways this long, a short burn over a quarter of itself
 # What a launch only repeats: seen in one pass of the run it need not be seen in each. Where a flight meets the ground, a
 # station or another body is decided anew for every launch, and is never excused.
@@ -129,10 +130,11 @@ class _Bodies(object):
 
     def changes(self, rows, prefix=""):
         """How the speed of a ship changes besides gravity, from its first way on: m/s along, across and out of its first way, in axes that
-        do not turn. Two flights of one burn give the same numbers wherever they are. None for fewer than two ways."""
+        do not turn. Two flights of one burn give the same numbers wherever they are, but for the second answer: how much of
+        a change the rounding of the places alone can be, in m/s. (None, 0) for fewer than two ways."""
         body, ways = rows[0][prefix + "body"], _ways([r["ut"] for r in rows])
         if not ways or body not in self.pull:
-            return None
+            return None, 0.0
         mu, turn = self.pull[body]
         at, fell, falls, before = [], (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), None
         for r in rows:
@@ -151,9 +153,10 @@ class _Bodies(object):
         along = tuple(q - p for p, q in zip(at[i][1], at[j][1]))
         out_of = _cross(at[i][1], along)
         if not _size(out_of):
-            return None
+            return None, 0.0
         axes = [tuple(p / _size(v) for p in v) for v in (along, _cross(out_of, along), out_of)]
-        return [tuple(_dot(axis, tuple(v - f for v, f in zip(speed, first))) for axis in axes) for speed in speeds]
+        blur = ROUNDING * max(_size(p) for _, p, _ in at) / min(at[j][0] - at[i][0] for i, j in ways)
+        return [tuple(_dot(axis, tuple(v - f for v, f in zip(speed, first))) for axis in axes) for speed in speeds], blur
 
 
 def _ways(times):
@@ -599,13 +602,13 @@ class _Comparison(object):
 
     def _shape(self, burn):
         """The kind of a whole stretch by its change of speed; "" for neither, None where it cannot be told."""
-        here, flown = self.bodies.changes(burn), self.bodies.changes(burn, "r")
+        (here, blur), (flown, blurred) = self.bodies.changes(burn), self.bodies.changes(burn, "r")
         if here is None or flown is None:
             return None
         burnt = max(map(_size, flown))
-        if max(map(_size, here)) <= FREE_SPEED < burnt:
+        if max(map(_size, here)) <= FREE_SPEED + blur < burnt:
             return "aimed arc in place of a burn"
-        return "burn carried on its aimed way" if max(map(_apart, here, flown)) <= SHAPE_SHARE * burnt + SHAPE_SPEED else ""
+        return "burn carried on its aimed way" if max(map(_apart, here, flown)) <= SHAPE_SHARE * burnt + SHAPE_SPEED + blur + blurred else ""
 
     # ------------------------------------------------------------------ the run of frames
 

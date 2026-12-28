@@ -315,6 +315,25 @@ class GhostCompareTests(unittest.TestCase):
         for short in ([0.0], [0.0, 10.0], [0.0, 10.0, 10.1], [0.0, 0.3, 0.6]):
             self.assertEqual([], gc._ways(short))
 
+    def test_the_rounding_of_a_place_far_from_the_sun_is_no_change_of_speed(self):
+        # A coast of 2 s as far out as Jool, its places written to 9 decimals of a degree.
+        mu, sun = 1.17233279483249e18, 261600000.0
+        bodies = gc._Bodies([{"k": "body", "name": "Sun", "radius": sun, "mu": mu, "day": 432000.0}])
+        over = 0
+        for far, start in [(far, start) for far in (6.88e10, 700000.0 + sun) for start in range(0, 360, 9)]:
+            rows = []
+            for i in range(9):
+                t = 0.25 * i
+                lon = start + 0.123456789 + math.degrees(math.sqrt(mu / far ** 3) - 2.0 * math.pi / 432000.0) * t
+                rows.append({"ut": t, "body": "Sun", "lat": 0.0, "lon": round(lon, 9), "alt": far - sun})
+            seen, blur = bodies.changes(rows)
+            most = max(map(gc._size, seen))
+            self.assertLessEqual(most, gc.FREE_SPEED + blur, (far, start))
+            over += most > gc.FREE_SPEED
+            if far < 1e9:
+                self.assertLess(blur, 0.05)
+        self.assertGreater(over, 0)
+
     def test_a_carried_burn_is_measured_past_the_frames_one_tick_away(self):
         # Where a ghost appears the run writes the frame before it too, so a sample can have both its neighbours within 0.2 s.
         self.run_.e = [e for e in self.run_.e if e.get("event") not in ("Liftoff", "Landing")]
