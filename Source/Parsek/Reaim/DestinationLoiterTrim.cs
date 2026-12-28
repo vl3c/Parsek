@@ -87,6 +87,12 @@ namespace Parsek.Reaim
             /// <summary>T_rot (the destination rotation period the hold aligns).</summary>
             public double AlignPeriodSeconds;
 
+            /// <summary>The laps are those of a level orbit (<see cref="LevelOrbit"/>), whatever wait that leaves.</summary>
+            public bool FromALevelOrbit;
+
+            /// <summary>The cut is <see cref="LevelOrbit.CutOverTheGround"/>.</summary>
+            public bool CutsOverTheGround;
+
             internal static DestinationLoiterTrimResult None =>
                 new DestinationLoiterTrimResult
                 {
@@ -100,6 +106,16 @@ namespace Parsek.Reaim
                     HoldAtUT = double.NaN,
                     AlignPeriodSeconds = double.NaN,
                 };
+        }
+
+        /// <summary>The parking orbit before the landing is level: the ship comes down within one lap (rules file,
+        /// "Arrives in orbit, then lands").</summary>
+        internal struct LevelOrbit
+        {
+            /// <summary>Set on a round one for a landing that passes a moon on its way in: laps as
+            /// the ground sees them, so the moon and the ground stand to the ship as recorded on both sides of the cut and what
+            /// is flown after it is turned back by as much as the ground turns meanwhile.</summary>
+            public GhostPlaybackLogic.LoopCut? CutOverTheGround;
         }
 
         /// <summary>
@@ -131,6 +147,8 @@ namespace Parsek.Reaim
         /// back from the aimed pass. With a moon that comes round once in the target's day the fewest laps are kept
         /// that make the cut a whole number of days, as nearly as leaves that moon within
         /// <see cref="PassedMoonReach"/> of its place; where none do, those that come nearest.</param>
+        /// <param name="level">Set on a landing that turns its way in, from a level parking orbit: no whole lap is kept, which
+        /// leaves less than one. Null: as many as the shortest hold asks for.</param>
         internal static DestinationLoiterTrimResult SolveTrimAndHold(
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> allRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
@@ -147,7 +165,8 @@ namespace Parsek.Reaim
             TransitedBodyRotationMode mode,
             int maxKeepRevs,
             IBodyInfo bodyInfo,
-            string passedMoon = null)
+            string passedMoon = null,
+            LevelOrbit? level = null)
         {
             // --- Gates (fail closed; the shipped ComputeArrivalHold owns each of these shapes) -------
             if (bodyInfo == null || string.IsNullOrEmpty(targetBody))
@@ -198,10 +217,14 @@ namespace Parsek.Reaim
             bool pastAMoon = passedMoon != null;
             bool moonInTheDay = pastAMoon && OrbitArrivalTurn.KeepsItsSide(bodyInfo.OrbitPeriod(passedMoon), rotationPeriod);
             double nearEnough = moonInTheDay ? PassedMoonReach * bodyInfo.SoiRadius(passedMoon) / bodyInfo.OrbitalVelocity(passedMoon) : 0.0;
-            double cutStartUT = pastAMoon ? destRun.StartUT + destRun.PeriodSeconds : destRun.StartUT;
+            if (level?.CutOverTheGround is GhostPlaybackLogic.LoopCut overTheGround)
+                return CutOverTheGround(overTheGround, destRun, launchSideCuts, targetBody, recordedArrivalUT, recordedDestSurfaceUT,
+                    rotationPeriod, phaseAnchorUT, spanStartUT, spanSeconds, mode);
+            bool withinALap = level.HasValue && !moonInTheDay;
+            double cutStartUT = pastAMoon && !withinALap ? destRun.StartUT + destRun.PeriodSeconds : destRun.StartUT;
             int bestR = -1;
             double bestW = double.PositiveInfinity, bestOff = double.PositiveInfinity;
-            for (int r = pastAMoon ? 2 : 1; r <= rMax; r++)
+            for (int r = withinALap ? 0 : pastAMoon ? 2 : 1; r <= rMax; r++)
             {
                 // The cut at keepRevs=r excises (WholeRevs - r) whole periods from the run start; r ==
                 // WholeRevs keeps the full loiter (no cut). r is capped <= WholeRevs by rMax.
@@ -250,7 +273,7 @@ namespace Parsek.Reaim
                     bestW = w;
                     bestOff = off;
                 }
-                if (moonInTheDay && bestOff <= nearEnough)
+                if (withinALap || (moonInTheDay && bestOff <= nearEnough))
                     break;
             }
 
@@ -276,6 +299,38 @@ namespace Parsek.Reaim
                 HoldSeconds = ArrivalHoldPlanner.WholePeriodWhenAligned(bestW, rotationPeriod),
                 HoldAtUT = recordedArrivalUT,
                 AlignPeriodSeconds = rotationPeriod,
+                FromALevelOrbit = withinALap,
+            };
+            LogSolve(targetBody, result, mode);
+            return result;
+        }
+
+        // The ground stands to the ship as recorded before the cut and after it, so the hold is that of a flight with no cut
+        // there.
+        private static DestinationLoiterTrimResult CutOverTheGround(
+            in GhostPlaybackLogic.LoopCut cut, in ReaimLoiterCompressor.LoiterRun run, IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsBefore,
+            string targetBody, double recordedArrivalUT, double recordedDestSurfaceUT, double rotationPeriod,
+            double phaseAnchorUT, double spanStartUT, double spanSeconds, TransitedBodyRotationMode mode)
+        {
+            if (GhostPlaybackLogic.TotalCutLength(cutsBefore) + cut.LengthSeconds >= spanSeconds)
+                return Fail("no-valid-keeprevs");
+            double w = GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(recordedDestSurfaceUT,
+                phaseAnchorUT + (GhostPlaybackLogic.CompressSpanUT(recordedDestSurfaceUT, cutsBefore) - spanStartUT), rotationPeriod);
+            if (double.IsNaN(w) || double.IsInfinity(w))
+                return Fail("degenerate-hold");
+            var result = new DestinationLoiterTrimResult
+            {
+                Applied = true,
+                DestinationKeepRevs = (int)Math.Max(1.0, Math.Floor((run.EndUT - run.StartUT - cut.LengthSeconds) / run.PeriodSeconds)),
+                DestinationWholeRevs = run.WholeRevs,
+                DestinationCut = cut,
+                HasDestinationCut = true,
+                ServedUT = recordedDestSurfaceUT,
+                HoldSeconds = ArrivalHoldPlanner.WholePeriodWhenAligned(w, rotationPeriod),
+                HoldAtUT = recordedArrivalUT,
+                AlignPeriodSeconds = rotationPeriod,
+                FromALevelOrbit = true,
+                CutsOverTheGround = true,
             };
             LogSolve(targetBody, result, mode);
             return result;
