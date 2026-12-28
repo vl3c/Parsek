@@ -687,6 +687,10 @@ namespace Parsek
             // paying, without paying.
             PatchContractParameters(contracts, currentContracts, parameterClockUT);
 
+            // 2c. A contract pack's offered copies and its counts of completed contracts live
+            // outside stock's lists.
+            SettleContractPack(activeIdSet, terminalIdSet, parameterClockUT);
+
             // 3. Fire contracts loaded event so UI refreshes
             try
             {

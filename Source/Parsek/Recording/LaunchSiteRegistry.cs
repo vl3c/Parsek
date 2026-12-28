@@ -42,6 +42,25 @@ namespace Parsek
 
         private const string RunwayPieceTagPrefix = "KSC_Runway";
 
+        /// <summary>One spawn point of a site a mod added.</summary>
+        internal struct SpawnSpot
+        {
+            public string Name;
+            public string BodyName;
+            public double Latitude;
+            public double Longitude;
+        }
+
+        /// <summary>
+        /// How near a vessel must stand to a site's spawn point to be on that site: the radius of
+        /// the put-away circles (<c>LaunchSiteExclusionZones</c>).
+        /// </summary>
+        internal const double SiteRadiusMeters = 50.0;
+
+        /// <summary>Test seam (this thread only): replaces the read of the mod sites' spawn points.</summary>
+        [ThreadStatic]
+        internal static Func<List<SpawnSpot>> SpotReaderForTesting;
+
         /// <summary>Test seam (this thread only): replaces the read of the game's two lists.</summary>
         [ThreadStatic]
         internal static Func<List<Entry>> ReaderForTesting;
@@ -163,6 +182,66 @@ namespace Parsek
             return HomeWorld.IsHomeBodyName(bodyName) || !StandsElsewhere(siteName, bodyName);
         }
 
+        /// <summary>
+        /// The site a mod added that a vessel at this position stands on: the one with the nearest
+        /// spawn point within <see cref="SiteRadiusMeters"/>, or null. Kerbal Konstructs copies of
+        /// the stock pad and runway carry the stock ones' Unity tags, which stock writes into
+        /// <c>landedAt</c> on contact (<c>Vessel.SetLandedAt</c>, decompiled KSP 1.12.5), so on a
+        /// copied runway only the position tells which one it is.
+        /// </summary>
+        internal static string AddedSiteAt(string bodyName, double latitude, double longitude, double bodyRadius)
+        {
+            Func<List<SpawnSpot>> reader = SpotReaderForTesting;
+            return NearestSite(reader != null ? reader() : ReadAddedSpotsCore(),
+                bodyName, latitude, longitude, bodyRadius);
+        }
+
+        /// <summary>Pure: <see cref="AddedSiteAt"/> over a list of spawn points.</summary>
+        internal static string NearestSite(
+            List<SpawnSpot> spots, string bodyName, double latitude, double longitude, double bodyRadius)
+        {
+            string nearest = null;
+            double nearestMeters = SiteRadiusMeters;
+            for (int i = 0; spots != null && i < spots.Count; i++)
+            {
+                if (!string.Equals(spots[i].BodyName, bodyName, StringComparison.Ordinal))
+                    continue;
+                double meters = LaunchAreaGeometry.SurfaceDistanceMeters(
+                    latitude, longitude, spots[i].Latitude, spots[i].Longitude, bodyRadius);
+                if (meters < nearestMeters)
+                {
+                    nearest = spots[i].Name;
+                    nearestMeters = meters;
+                }
+            }
+            return nearest;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<SpawnSpot> ReadAddedSpotsCore()
+        {
+            PSystemSetup setup = PSystemSetup.Instance;
+            if (object.ReferenceEquals(setup, null) || setup.SpaceCenterFacilities == null)
+                return null;
+            var result = new List<SpawnSpot>();
+            foreach (PSystemSetup.SpaceCenterFacility f in setup.SpaceCenterFacilities)
+            {
+                if (f == null || string.IsNullOrEmpty(f.name) || f.hostBody == null
+                    || IsStockName(f.name) || !f.IsLaunchFacility())
+                    continue;
+                for (int s = 0; s < f.spawnPoints.Length; s++)
+                {
+                    if (f.spawnPoints[s] != null && LiveHomeSpaceCenter.TryReadSpawnPoint(
+                            f, f.spawnPoints[s], out double lat, out double lon))
+                        result.Add(new SpawnSpot
+                        {
+                            Name = f.name, BodyName = f.hostBody.name, Latitude = lat, Longitude = lon,
+                        });
+                }
+            }
+            return result;
+        }
+
         private static List<Entry> Entries()
         {
             Func<List<Entry>> reader = ReaderForTesting;
@@ -261,6 +340,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             ReaderForTesting = null;
+            SpotReaderForTesting = null;
             cached = null;
             cachedFacilities = null;
             cachedFacilityCount = -1;

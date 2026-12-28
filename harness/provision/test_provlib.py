@@ -533,12 +533,15 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 class ModdedSitesProfileTests(unittest.TestCase):
     """modded-sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, lanes KKS-1 / KSW-1) is stock-minimal
-    plus EXACTLY the two launch-site mods, the library one of them needs and this repository's
-    test sites."""
+    plus EXACTLY the two launch-site mods, the library one of them needs, KSC Enhanced with its
+    three model packs (lanes KSCE-1 / KSCE-2) and this repository's test sites."""
 
     ADDED = [("KerbalKonstructs", "kerbalkonstructs"),
              ("CustomPreLaunchChecks", "customprelaunchchecks"),
-             ("KSCSwitcher", "kscswitcher"), ("ParsekTestLaunchSites", None)]
+             ("KSCSwitcher", "kscswitcher"),
+             ("KSCEnhanced", "kscenhanced"), ("OSSNTR", "stockalikestructures"),
+             ("OrdinaryKonstruction", "ordinarykonstruction"),
+             ("TundraSpaceCenter", "tundraspacecenter"), ("ParsekTestLaunchSites", None)]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -574,7 +577,7 @@ class ModdedSitesProfileTests(unittest.TestCase):
 
 class ModdedDiscoveryProfileTests(unittest.TestCase):
     """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
-    ResearchBodies and the Contract Configurator it needs."""
+    ResearchBodies, the Contract Configurator it needs and the test contracts of lane CCR-1."""
 
     def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
         loaded = []
@@ -582,9 +585,10 @@ class ModdedDiscoveryProfileTests(unittest.TestCase):
             with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
                 loaded.append(tomllib.load(fh))
         sm, md = loaded
-        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
-                          ("ResearchBodies", "researchbodies")],
-                         [(o["name"], o.get("pin")) for o in md["optionalMods"]])
+        self.assertEqual([("ContractConfigurator", "contractconfigurator", None),
+                          ("ResearchBodies", "researchbodies", None),
+                          ("ParsekTestContractPack", None, "gamedata/ParsekTestContractPack")],
+                         [(o["name"], o.get("pin"), o.get("repoFolder")) for o in md["optionalMods"]])
         self.assertTrue(all(o["required"] for o in md["optionalMods"]))
         self.assertEqual("modded-discovery", md["name"])
         self.assertEqual("automation/modded-discovery", md["instanceDir"])
