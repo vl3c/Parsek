@@ -95,7 +95,7 @@ namespace Parsek
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
             // While it comes over to the station from its own path, that path is the aimed one too.
             bool comes = look.AtStation != null;
-            if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < plan.HandOverEndUT && look.AtStation == SideOf(index, plan, at)))
+            if (plan?.Coast == null || look.On.HasValue || refusal != null || (comes && !(at < HandOverEndUT(index, plan) && look.AtStation == SideOf(index, plan, at)))
                 || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _))
                 return;
             StationApproachCoast.AimedApproach aimed = StationApproachCoast.AimedApproach.Of(aim);
@@ -128,7 +128,7 @@ namespace Parsek
             if (plan.HandOverEndUT > plan.MeetingUT)
             {
                 side.ComesFromUT = plan.MeetingUT;
-                side.ComesUntilUT = plan.HandOverEndUT;
+                side.ComesUntilUT = HandOverEndUT(index, plan);
             }
             var read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
             if (plan.Mode == StationApproachMode.TimingOnly)

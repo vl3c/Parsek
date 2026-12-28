@@ -222,7 +222,8 @@ namespace Parsek.Tests.LoopRules
             NeverPlaced.TryGetValue(fixture, out int neverPlaced);
             Assert.Equal(neverPlaced, told.Unplaced);
             // While that one waits on its parking orbit it goes round as far beside it as its last sample was; it is told on it.
-            Assert.True(told.WorstMetres < (fixture == "minmus-station-recorded" ? 8.0 : 1.0), told.WorstMetres + " m: " + told.Worst);
+            // The depot of the other one is told beside the ship that flies to it, whose samples are seconds apart: the own game draws it up to 5 m off.
+            Assert.True(told.WorstMetres < (fixture == "minmus-station-recorded" ? 8.0 : fixture == "depot-route-recorded" ? 5.0 : 1.0), told.WorstMetres + " m: " + told.Worst);
             Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out");
         }
 

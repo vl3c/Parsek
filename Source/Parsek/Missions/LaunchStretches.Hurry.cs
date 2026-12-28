@@ -58,13 +58,27 @@ namespace Parsek
             hurries.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
         }
 
+        private readonly Dictionary<int, double> handOverEnds = new Dictionary<int, double>();
+
+        /// <summary>When this launch's ship is wholly beside its station: a late one whose flight ends there is so earlier than
+        /// the plan has it.</summary>
+        private double HandOverEndUT(int index, LoopStationApproachPlan plan)
+        {
+            if (!handOverEnds.TryGetValue(index, out double end))
+            {
+                double applied = ApproachAt(index, unit.Launches.LaunchUT(launch) + EdgeSeconds, unit.SpanStartUT).AppliedLeftoverSeconds;
+                handOverEnds[index] = end = LoopStationAnchor.HandOverEndOf(plan, applied, plan.MeetingUT, plan.HandOverEndUT, plan.DockUT);
+            }
+            return end;
+        }
+
         // Where its clock may change.
         private void AddApproach(int index, List<double> changes)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
             if (plan == null)
                 return;
-            foreach (double at in new[] { plan.RampStartUT, plan.MeetingUT, plan.HandOverEndUT, plan.DockUT })
+            foreach (double at in new[] { plan.RampStartUT, plan.MeetingUT, HandOverEndUT(index, plan), plan.DockUT })
                 if (!double.IsNaN(at))
                     changes.Add(at);
             changes.Sort();
@@ -91,7 +105,7 @@ namespace Parsek
         private bool IsComingFrom(int index, double at, LaunchSide leaves, LaunchSide to)
         {
             LoopStationApproachPlan plan = unit.StationApproachOf(index);
-            if (to == leaves || !(at < plan.HandOverEndUT))
+            if (to == leaves || !(at < HandOverEndUT(index, plan)))
                 return true;
             if (leaves == null)
                 fromItsOwnPath.Add(to);

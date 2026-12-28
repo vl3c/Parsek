@@ -654,6 +654,19 @@ namespace Parsek
             return LateReturnRate(dockUT - end, lateSeconds) <= MaxLateReturnRateAtTheEnd ? end : handOverEndUT;
         }
 
+        // With a docked stay the rest of a late ship's approach runs into the stay at its own speed
+        // (GhostPlaybackLogic.DockedHoldUT). A flight that ends at this dock has no stay, and would stop being
+        // drawn short of the port.
+        private static bool IsLateAtItsEnd(LoopStationApproachPlan plan, double appliedLeftoverSeconds)
+            => appliedLeftoverSeconds < 0.0 && double.IsNaN(plan.DockedHoldEndUT);
+
+        /// <summary>Where the hand-over of a launch ends whose ship is <paramref name="appliedLeftoverSeconds"/> early
+        /// (negative: late), given the plan's own dates on any one axis. Pure.</summary>
+        internal static double HandOverEndOf(
+            LoopStationApproachPlan plan, double appliedLeftoverSeconds, double meetingUT, double handOverEndUT, double dockUT)
+            => IsLateAtItsEnd(plan, appliedLeftoverSeconds)
+                ? EarlierHandOverEndUT(meetingUT, handOverEndUT, dockUT, -appliedLeftoverSeconds) : handOverEndUT;
+
         /// <summary>The largest rate at which a last stretch of <paramref name="recordedSeconds"/> gives
         /// <paramref name="lateSeconds"/> back; infinite when it is no longer than they are. Pure.</summary>
         private static double LateReturnRate(double recordedSeconds, double lateSeconds) =>
@@ -873,12 +886,8 @@ namespace Parsek
                 return frame;
             }
 
-            // With a docked stay the rest of a late ship's approach runs into the stay at its own speed
-            // (GhostPlaybackLogic.DockedHoldUT). A flight that ends at this dock has no stay, and would stop being
-            // drawn short of the port.
-            bool lateAtItsEnd = l < 0.0 && double.IsNaN(plan.DockedHoldEndUT);
-            if (lateAtItsEnd)
-                h = EarlierHandOverEndUT(e, h, d, -l);
+            bool lateAtItsEnd = IsLateAtItsEnd(plan, l);
+            h = HandOverEndOf(plan, l, e, h, d);
 
             double u = loopUT + l;
             if (u < h)
