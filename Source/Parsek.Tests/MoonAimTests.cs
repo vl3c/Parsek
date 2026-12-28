@@ -216,7 +216,7 @@ namespace Parsek.Tests
         // The same for a flight that waits on its way for the ground of its moon (MissionLoopUnitBuilder.TwoGrounds): its launches
         // stand on no even grid, so they are played on the live clock. No step in the path that was not recorded, every ground
         // touched where it was, and every dropped stage beside the ship, whose path it was given, as long as both fly.
-        private void AssertPlayedWhole(Loop loop, int count)
+        private void AssertPlayedWhole(Loop loop, int count, double[] alsoAtUT = null)
         {
             using (LoopWorld world = World())
             {
@@ -227,7 +227,7 @@ namespace Parsek.Tests
                 };
                 RuleAudit.Film film = RuleAudit.Play(flight, count);
                 AuditResult audit = film.Result;
-                Assert.True(audit.Launches.Count == count && audit.WorstJump < 200.0, audit.Table() + Why());
+                Assert.True(audit.Launches.Count == count && audit.WorstJump < 200.0 && audit.WorstEdgeFraction < 0.001, audit.Table() + Why());
                 Assert.True(audit.Launches.All(l => l.Missing.Count == 0 && l.Unplaced.Count == 0), audit.Table());
 
                 // Asked while it stands there: these made-up flights are on the ground the instant their last orbit ends.
@@ -242,14 +242,15 @@ namespace Parsek.Tests
                             Assert.InRange((ship.Pos - world.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude, 0.0, 5.0);
                         }
 
+                alsoAtUT = alsoAtUT ?? new double[0];
                 var probe = new ReplayProbe(flight);
                 int beside = 0;
                 foreach (int s in Enumerable.Range(0, loop.Committed.Count).Where(i => loop.Committed[i].IsDebris))
                     foreach (int cycle in cycles)
-                        for (int i = 1; i < 20; i++)
+                        for (int i = 1; i < 20 + alsoAtUT.Length; i++)
                         {
                             Recording stage = loop.Committed[s];
-                            double ut = stage.StartUT + i / 20.0 * (stage.EndUT - stage.StartUT);
+                            double ut = i < 20 ? stage.StartUT + i / 20.0 * (stage.EndUT - stage.StartUT) : alsoAtUT[i - 20];
                             if (!film.When(cycle, ut, out double live, out _))
                                 continue;
                             var shown = new List<ProbeGhost>();
@@ -388,6 +389,159 @@ namespace Parsek.Tests
             MoonTurn moonTurn = loop.Moon ?? ((MoonMeeting)loop.Schedule.LadderGrid).Moon;
             Assert.Equal(new[] { 4242u, 12u }, moonTurn.Bends.All.Select(b => b.Ship).OrderByDescending(p => p));
             Assert.All(moonTurn.Bends.All, b => Assert.True(b.StartUT >= parting));
+        }
+
+        // How a stage is let go close to the edge of the moon's space, and where it goes from there.
+        public enum LetGo { OnTheWayThere, OnTheWayThereAndEndsThere, OnTheWayHome, OnTheWayHomeAndEndsThere }
+
+        // catches: the ship held to its recorded path by a stage it drops an hour or two before the moon's edge, or after it: too
+        // near to be aimed from there on, so the loop left whole months of the moon apart and stepped at its edge. The stage goes
+        // along on the new coast: beside the ship as recorded when they part and after, on every launch.
+        [Theory]
+        [InlineData("Minmus", LetGo.OnTheWayThere, false)]
+        [InlineData("Minmus", LetGo.OnTheWayThere, true)]
+        [InlineData("Minmus", LetGo.OnTheWayThereAndEndsThere, true)]
+        [InlineData("Minmus", LetGo.OnTheWayHome, false)]
+        [InlineData("Minmus", LetGo.OnTheWayHome, true)]
+        [InlineData("Minmus", LetGo.OnTheWayHomeAndEndsThere, true)]
+        [InlineData("Gilly", LetGo.OnTheWayThere, true)]
+        public void AStageLetGoNearTheMoon_GoesAlongOnTheNewCoast(string moon, LetGo how, bool besideFirst)
+        {
+            var flight = new MoonFlight(at, moon) { Lands = false, ComesBack = true };
+            Recording ship = flight.Build();
+            OrbitSegment last = ship.OrbitSegments.Last(o => o.bodyName == moon);
+            bool home = how >= LetGo.OnTheWayHome;
+            double way = home ? ship.OrbitSegments.Last().endUT - last.endUT : flight.EdgeUT - flight.LeaveUT;
+            double parting = home ? last.endUT + 0.01 * way : flight.EdgeUT - 0.01 * way;
+            double end = how == LetGo.OnTheWayThereAndEndsThere || how == LetGo.OnTheWayHomeAndEndsThere ? parting + 0.005 * way
+                : home ? ship.EndUT - 400.0 : last.endUT - 100.0;
+            double ownOrbitUT = parting + (besideFirst ? 30.0 : 0.0);
+            Recording stage = Dropped(MoonFlight.Part(ship, "stage", 12u, ownOrbitUT, end));
+            stage.ParentAnchorRecordingId = ship.RecordingId;
+            stage.TerminalStateValue = TerminalState.Orbiting;
+            if (besideFirst)
+                FlyBesideFirst(stage, ship, parting, ownOrbitUT, default, default);
+            Loop loop = Fly(flight, ship, stage);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            MoonBend rides = Assert.Single(loop.Moon.Bends.All, b => b.Carrier != null);
+            Assert.Equal(12u, rides.Ship);
+            Assert.Equal(4242u, rides.Carrier.Ship);
+            Assert.InRange(parting, rides.Carrier.StartUT, rides.Carrier.EndUT);
+            AssertPlayedWhole(loop, 6, besideFirst ? new[] { parting + 1.0, ownOrbitUT - 1.0, ownOrbitUT + 1.0 } : new[] { ownOrbitUT + 1.0 });
+        }
+
+        // catches: a stage that is put where the ship is, or left behind until its own orbit begins. It drifts off as recorded.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStageLetGoNearTheMoon_DriftsOffAsRecorded(bool there)
+        {
+            var flight = new MoonFlight(at, "Minmus") { Lands = false, ComesBack = true, SampledOnTheWay = false };
+            Recording ship = flight.Build();
+            double parting = there ? flight.EdgeUT - 4000.0 : ship.OrbitSegments.Last(o => o.bodyName == "Minmus").endUT + 4000.0;
+            double ownOrbitUT = parting + 30.0, end = parting + 2000.0;
+            Vector3d apart = new Vector3d(20.0, -10.0, 15.0), push = new Vector3d(0.4, 0.3, -0.5);
+            Recording stage = Dropped(MoonFlight.Part(ship, "stage", 12u, ownOrbitUT, end));
+            stage.ParentAnchorRecordingId = ship.RecordingId;
+            OrbitSegment on = Assert.Single(stage.OrbitSegments);
+            State(on, ownOrbitUT, out Vector3d position, out Vector3d velocity);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(position + apart + 30.0 * push, velocity + push,
+                at.GravParameter("Kerbin"), ownOrbitUT, out BallisticExtrapolator.TwoBodyOrbit own));
+            OrbitSegment drifts = BallisticExtrapolator.CreateSegmentStoredFrame(own, "Kerbin", ownOrbitUT, end);
+            stage.OrbitSegments[0] = drifts;
+            TrackSection coasts = Assert.Single(stage.TrackSections);
+            coasts.checkpoints = new List<OrbitSegment> { drifts };
+            stage.TrackSections[0] = coasts;
+            FlyBesideFirst(stage, ship, parting, ownOrbitUT, apart, push);
+            Loop loop = Fly(flight, ship, stage);
+            Assert.True(loop.Moon?.Bends != null, Why());
+
+            using (LoopWorld world = World())
+            {
+                var played = new LoopFlight
+                {
+                    World = world, Name = "drifts", Tree = loop.Tree, Trees = new List<RecordingTree> { loop.Tree },
+                    Committed = loop.Committed, Mission = loop.Mission, Unit = loop.Unit, Units = loop.Units, NowUT = loop.Unit.SpanEndUT,
+                };
+                RuleAudit.Film film = RuleAudit.Play(played, 4);
+                var probe = new ReplayProbe(played);
+                foreach (AuditLaunch launch in film.Result.Launches)
+                    foreach (double after in new[] { 0.5, 15.0, 29.5, 30.5, 200.0, 1900.0 })
+                    {
+                        double ut = parting + after;
+                        double recorded = (apart + after * push).magnitude;
+                        if (ut > ownOrbitUT)
+                        {
+                            State(ship.OrbitSegments.Last(o => o.startUT <= ut && o.endUT >= ut), ut, out Vector3d a, out _);
+                            State(drifts, ut, out Vector3d b, out _);
+                            recorded = (a - b).magnitude;
+                        }
+                        Assert.True(film.When((int)launch.Cycle, ut, out double live, out _));
+                        var shown = new List<ProbeGhost>();
+                        probe.DroppedStage(1, live, shown);
+                        ProbeGhost dropped = Assert.Single(shown);
+                        Assert.True(film.Where((int)launch.Cycle, live, out ProbeGhost flies) && dropped.Placed, dropped.Reason);
+                        double off = Math.Abs((dropped.Pos - flies.Pos).magnitude - recorded);
+                        Assert.True(off < 2.0, "launch " + launch.Cycle + " after " + after + " s: " + off.ToString("R") + " m of " + recorded.ToString("R"));
+                    }
+            }
+        }
+
+        // catches: a stage that falls to its end on the way flown somewhere else, and its ship aimed away from it.
+        [Fact]
+        public void AStageThatEndsOnTheWay_KeepsTheShipOnItsPath()
+        {
+            var flight = new MoonFlight(at, "Minmus") { Lands = false, ComesBack = true };
+            Recording ship = flight.Build();
+            Recording stage = Dropped(MoonFlight.Part(ship, "stage", 12u, flight.EdgeUT - 4000.0, flight.EdgeUT - 2000.0));
+            stage.ParentAnchorRecordingId = ship.RecordingId;
+            stage.TerminalStateValue = TerminalState.Destroyed;
+            Loop loop = Fly(flight, ship, stage);
+            Assert.Null(loop.Moon);
+            Assert.Contains("cannot be aimed", Why());
+        }
+
+        // catches: a stage that falls to its end, dropped long before the one near the moon, that stops the ship from being aimed at
+        // all: the new coast has to begin after it.
+        [Fact]
+        public void AnEarlierStageThatEndsOnTheWay_OnlyPutsTheBurnAfterIt()
+        {
+            var flight = new MoonFlight(at, "Minmus") { Lands = false, ComesBack = true };
+            Recording ship = flight.Build();
+            double way = flight.EdgeUT - flight.LeaveUT, early = flight.LeaveUT + 0.3 * way, parting = flight.EdgeUT - 0.01 * way;
+            Recording falls = Dropped(MoonFlight.Part(ship, "falls", 13u, early, early + 0.02 * way));
+            falls.TerminalStateValue = TerminalState.Destroyed;
+            Recording stage = Dropped(MoonFlight.Part(ship, "stage", 12u, parting, ship.OrbitSegments.Last(o => o.bodyName == "Minmus").endUT - 100.0));
+            stage.TerminalStateValue = TerminalState.Orbiting;
+            falls.ParentAnchorRecordingId = stage.ParentAnchorRecordingId = ship.RecordingId;
+            Loop loop = Fly(flight, ship, falls, stage);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            Assert.True(loop.Moon.Bends.All.Where(b => b.Arrives).Min(b => b.StartUT) >= early, Why());
+            AssertPlayedWhole(loop, 4);
+        }
+
+        // The first seconds as the recorder leaves them: metres from the ship, and the places over the ground.
+        private void FlyBesideFirst(Recording stage, Recording ship, double fromUT, double untilUT, Vector3d apart, Vector3d push)
+        {
+            OrbitSegment on = ship.OrbitSegments.Last(o => o.startUT <= fromUT && o.endUT >= untilUT);
+            var section = new TrackSection
+            {
+                startUT = fromUT, endUT = untilUT, referenceFrame = ReferenceFrame.Relative, environment = SegmentEnvironment.ExoBallistic,
+                anchorRecordingId = ship.RecordingId, source = TrackSectionSource.Background, sampleRateHz = 1f,
+                frames = new List<TrajectoryPoint>(), bodyFixedFrames = new List<TrajectoryPoint>(), checkpoints = new List<OrbitSegment>(),
+            };
+            for (double ut = fromUT; ut <= untilUT; ut += 1.0)
+            {
+                State(on, ut, out Vector3d position, out _);
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                    position + apart + (ut - fromUT) * push, at.BodyRotationOf(on.bodyName).Value, ut, out double lat, out double lon, out double alt));
+                section.frames.Add(new TrajectoryPoint { ut = ut, bodyName = on.bodyName, rotation = UnityEngine.Quaternion.identity });
+                section.bodyFixedFrames.Add(new TrajectoryPoint
+                    { ut = ut, bodyName = on.bodyName, latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity });
+            }
+            stage.TrackSections.Insert(0, section);
+            stage.Points.InsertRange(0, section.frames);
+            stage.ExplicitStartUT = fromUT;
         }
 
         // catches: a ship recorded against the one beside it, aimed away from it. Such a flight keeps its windows.

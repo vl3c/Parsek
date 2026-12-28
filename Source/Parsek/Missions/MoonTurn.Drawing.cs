@@ -38,6 +38,9 @@ namespace Parsek
             internal List<double> JointUTs;
             // What it draws over the unrecorded holes; null for none.
             internal List<OrbitSegment> Bridges;
+            // Set for a ship let go on another one's new coast: how that one flies it.
+            internal MoonBends.Rider Rider;
+            internal MoonBend.Aim CarrierAim;
             internal IPlaybackTrajectory Inner;
             internal IPlaybackTrajectory Trajectory;
             // What turns its part at a moon into the orbit of a station there; null for nothing.
@@ -126,6 +129,11 @@ namespace Parsek
                 surface.Inner = recorded;
                 List<TrackSection> sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody, surface.JointUTs);
                 List<TrajectoryPoint> points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs);
+                if (surface.Rider != null)
+                {
+                    points = BesideTheCarrier(points ?? recorded.Points, recorded.TrackSections, surface);
+                    sections = BesideTheCarrier(sections ?? recorded.TrackSections, surface);
+                }
                 if (surface.Tilts != null)
                 {
                     points = Tilted(points ?? recorded.Points, recorded.TrackSections, surface.Tilts);
@@ -137,7 +145,8 @@ namespace Parsek
                 {
                     Segments = surface.Segments, Sections = sections, Points = points,
                 }, 0.0, new TurnedBodies { Tilts = surface.Tilts }) { CoastBridges = surface.Bridges
-                    ?? (surface.JointUTs.Count == 0 ? Tilted(CoastBridgePlayback.Bridges(recorded), surface.Tilts) : null) };
+                    ?? (surface.JointUTs.Count != 0 ? null : surface.Tilts == null ? CoastBridgePlayback.Bridges(recorded)
+                        : Tilted(CoastBridgePlayback.Bridges(recorded), surface.Tilts)) };
             }
             return surface.Trajectory;
         }
@@ -175,11 +184,18 @@ namespace Parsek
                     surface.Coasts = coasts;
                     surface.DrawnCoasts = tilt == null ? coasts : Tilted(coasts, tilt);
                     // Nothing is flown where a ship that goes free ends: its last sample is on the coast too.
-                    surface.JointUTs = drawn.Bends.FindAll(b => !bends.All[b].GoesFree).ConvertAll(b => bends.All[b].JointUT);
+                    surface.JointUTs = drawn.Bends.FindAll(b => bends.All[b].MeetsTheRecordedPath).ConvertAll(b => bends.All[b].JointUT);
                     // A hole is drawn on its conic, which is in the list too, for the map.
-                    surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
+                    surface.Segments = coasts.Count == 0 ? recorded : TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
                         UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));
                     surface.Tilts = tilt;
+                    if (drawn.Rider != null)
+                    {
+                        surface.Rider = drawn.Rider;
+                        for (int b = 0; b < aimed.Length; b++)
+                            if (ReferenceEquals(bends.All[b], drawn.Rider.On))
+                                surface.CarrierAim = aimed[b];
+                    }
                     for (int i = 0; drawn.Bridges != null && i < drawn.Bridges.Count; i++)
                     {
                         OrbitSegment hole = drawn.Bridges[i];
@@ -196,6 +212,45 @@ namespace Parsek
             }
             surfaces[key] = surface;
             return surface;
+        }
+
+        // The samples of a ship from the instant it was let go until it is on an orbit of its own: as far from the other ship as
+        // recorded, wherever that one is on its new coast. Not those that are metres beside a ship, which go where it is.
+        private List<TrajectoryPoint> BesideTheCarrier(List<TrajectoryPoint> samples, List<TrackSection> flatIn, AimedSurface surface, bool besideAShip = false)
+        {
+            List<TrajectoryPoint> result = null;
+            MoonBends.Rider rider = surface.Rider;
+            for (int i = 0; samples != null && i < samples.Count; i++)
+            {
+                TrajectoryPoint p = samples[i];
+                if (!rider.IsBefore(p.ut, besideAShip) || !(p.ut <= rider.On.EndUT)
+                    || (flatIn != null && FlatPointFrameDispatch.Classify(flatIn, p, out _) != FlatPointFrame.BodyFixed)
+                    || !rider.TryCarrierAt(p.ut, planetBody, out Vector3d was) || !rider.On.TryStateOn(surface.CarrierAim, p.ut, out Vector3d now, out _)
+                    || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                        MoonBends.StoredFrame(p, planetBody) + (now - was), planetBody, p.ut, out double lat, out double lon, out double alt))
+                    continue;
+                p.latitude = lat;
+                p.longitude = lon;
+                p.altitude = alt;
+                (result = result ?? new List<TrajectoryPoint>(samples))[i] = p;
+            }
+            return result ?? samples;
+        }
+
+        private List<TrackSection> BesideTheCarrier(List<TrackSection> sections, AimedSurface surface)
+        {
+            List<TrackSection> result = null;
+            for (int i = 0; sections != null && i < sections.Count; i++)
+            {
+                TrackSection s = sections[i];
+                if (s.referenceFrame == ReferenceFrame.Relative)
+                    s.bodyFixedFrames = BesideTheCarrier(s.bodyFixedFrames, null, surface, besideAShip: true);
+                else
+                    s.frames = BesideTheCarrier(s.frames, null, surface);
+                if (!ReferenceEquals(s.frames, sections[i].frames) || !ReferenceEquals(s.bodyFixedFrames, sections[i].bodyFixedFrames))
+                    (result = result ?? new List<TrackSection>(sections))[i] = s;
+            }
+            return result ?? sections;
         }
 
         /// <summary>

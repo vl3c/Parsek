@@ -22,6 +22,8 @@ Not released yet.
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
+- **A looped flight meets its moon again** when it dropped a stage close to it, and Ike on the way
+  past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
