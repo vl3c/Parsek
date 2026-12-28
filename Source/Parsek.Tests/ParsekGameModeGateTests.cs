@@ -313,6 +313,8 @@ namespace Parsek.Tests
             "Parsek.Patches.KerbalEngineerWatchDrawnLinePatch.Prefix",
             "Parsek.Patches.KerbalEngineerWatchShipPatch.Prefix",
             "Parsek.Patches.KerbalEngineerWatchSourcePatch.Prefix",
+            "Parsek.Patches.EasyVesselSwitch.Switch",
+            "Parsek.Patches.EasyVesselSwitch.AllowFocusClick",
             "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
             "Parsek.Patches.KscVesselMarkerFlyPatch.Prefix",

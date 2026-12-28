@@ -1114,6 +1114,12 @@ their kerbals move too, by a movement worked out while they play.
 - **The flag he plants.** Stock puts the flag there as he begins and asks for its name when it stands; the replay plants
   the real one at that later moment. From his first move until then `GhostKerbalFlag` draws it, unfolding with stock's
   clip, on the recorded spot, unless a flag of an earlier pass stands there or the player took it away.
+- **The helmet lamp.** The replayed lamp goes on and off when it did, its flares with it, and lights what stands in front of
+  him with the suit's own light (stock: `KerbalEVA.headLamp`, on while `lampOn`). Each change is a `LightOn` / `LightOff` of
+  the kerbal's part (`PartStatePoller.PollKerbalLamp`, both recorders, also in a command seat). An older recording has only
+  the state its snapshot was saved with (`lampOn`): the lamp stays as it was when the recording began, on or off, the rule
+  for every part state without events. Every light draws its surroundings again, so beyond the same 1000 m the lamp keeps
+  its flares and casts no light (`GhostPlaybackLogic.KerbalLampLights`).
 - **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
   experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
   down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a
@@ -1884,7 +1890,7 @@ function IsIntermediateChainLink(chains, recording):
 
 **Does NOT trigger ghosting:**
 
-*Cosmetic:* toggling lights, animations without physical effect.
+*Cosmetic:* toggling lights, animations without physical effect. A mod part whose lights are an animation clip is recorded as a deploy so that the replay shows it, and counts as lights here and in the no-op check of Section 5.4 (`LightOnlyClips`, a list of parts whose clip was read to move nothing).
 
 *Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling.
 
@@ -2471,7 +2477,7 @@ Passive background processes (science lab processing, ore drilling, ISRU convers
 
 **This is not a gap.** All passive earnings were already captured during the original playthrough and exist as committed game actions on the timeline. The game actions system's recalculation walk processes them regardless of ghost status. Science a lab transmits (or pays out on recovery) during the recording's time span is an immutable `ScienceLabEarning` action on the timeline; data the lab is still processing travels in the spawned vessel's snapshot. Funds from contract milestones are on the timeline. Everything is on the timeline.
 
-After the chain tip fires and the real vessel spawns, all passive processes resume normally from that point forward. A Parsek time jump (fast-forward, Real Spawn Control warp) is not production time: both jump kinds shift every converter's `lastUpdateTime` by the jump delta, loaded or not (`ConverterJumpPolicy`). A mod's lab or converter that keeps a work clock of its own is shifted the same way once `ConverterJumpPolicy.ModClockKey` names it. Any new passive earnings are captured when the player eventually commits.
+After the chain tip fires and the real vessel spawns, all passive processes resume normally from that point forward. A Parsek time jump (fast-forward, Real Spawn Control warp) is not production time: both jump kinds shift every converter's `lastUpdateTime` by the jump delta, loaded or not (`ConverterJumpPolicy`). A mod's lab or converter that keeps a work clock of its own is shifted the same way once `ConverterJumpPolicy.ModClockKey` names it. So is the clock of a mod that runs converters on unloaded ships (Background Resource Processing): the jumped time is taken out of its clock, and a ship put back from a recording starts with the tanks and the clock of its recording's end. Any new passive earnings are captured when the player eventually commits.
 
 ### 15.8 Ghost Visual Effects and Audio
 

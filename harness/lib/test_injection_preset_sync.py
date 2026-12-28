@@ -116,7 +116,11 @@ class ForgedPresetFamilyTests(unittest.TestCase):
             install = re.search(r"(?m)^instanceProfile\s*=\s*\"([^\"]*)\"", text).group(1)
             prefix = next((p for p in packs if preset.startswith(p)), "forged-")
             flights, needs = packs.get(prefix, (stock, None))
-            self.assertIn(preset[len(prefix):], flights, name)
+            flight = preset[len(prefix):]
+            if flights is stock and flight.startswith("old-route-"):
+                # The same flight in a save that already holds its route (ForgedSave.OldRoute).
+                flight = flight[len("old-route-"):]
+            self.assertIn(flight, flights, name)
             if needs:
                 self.assertEqual(needs, install, name)
             else:
