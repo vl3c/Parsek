@@ -400,12 +400,11 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
-## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
+## ~~KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light; ghosts, visual, low; DONE, PR 3986]
 
-- What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
-- What happens: none of the code that gives a ghost its lights covers a kerbal. His lamp is `KerbalEVA.headLamp`, switched with `lampOn` (decompiled `KerbalEVA`, saved as `lightOn`). No recorder reads it.
-- Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
-- Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
+- Was: no recorder read `KerbalEVA.lampOn`, and nothing gave the ghost the lamp's light; the small flares on the helmet were drawn whether it was on or off.
+- Fixed: each change is a `LightOn` / `LightOff` of the kerbal's part, from both recorders (`PartStatePoller.PollKerbalLamp`), and the ghost's lamp object, a copy of the suit's own light with its flares, is switched by them (`GhostVisualBuilder.BuildKerbalLampInfo`). Older recordings show the lamp as their snapshot saved it (`lampOn`). Beyond 1000 m the light is off and the flares stay, so many kerbals cost little. Design: `docs/parsek-flight-recorder-design.md` 4.16.
+- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
 
 ## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
 
