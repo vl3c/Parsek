@@ -985,6 +985,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
   The map asks how far a turned orbit was turned by the recorded piece it was made from, and looked for that piece only where the joined orbit starts
   (`GhostTrajectoryPolylineRenderer.AnchorPoleTurnDegrees`); it takes any piece within the joined orbit now, or burn lines near the launch planet slid
   33 to 109 m off (tests: `ReaimTurnedArrivalBurnTests`).
+  A ship leaving a station also asks that (`StationLeaveCoast.TryTurnBetween`), by the first recorded piece alone: with a joined orbit of a later piece, a
+  few metres higher, the launch got no coast from the station and the ship slid 1 to 39 km over to its own path. It takes the piece the orbit was made
+  from now, and starts where the first one does. Found by review; no recording has it (test: `AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation`).
 - Left: a wait really flown on two orbits less than 10 m apart, for many laps each, is drawn on one of them, as before. A lap differs by up to 94 m, so 200 laps of the other put the ship up to 19 km off at one end of the wait; a supply route, and a loop whose wait has no one right lap length, count by the first orbit and may step by more than before where they leave laps out. By calculation; no wait recorded in the career has that shape.
 - Left with the lap of the first orbit, though the same timing rules hold for them: supply routes, and the coast between stations whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`). Filed as ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT.
 - Mission 20 is flown as a tour, so the first build of the fix did not reach it (sweep `depot-laps-1`: still 328 m). `TourPlan.Read` now takes the same count (`lapsAsFlown`), and the digest of a tour's launches knows the laps left out in a piece.

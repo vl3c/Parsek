@@ -102,9 +102,11 @@ namespace Parsek
                 ShipCoast.ReadCoasts(ask.Orbits, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             if (recorded.Count == 0 || coasts.Count == 0)
                 return Refuse("no coast after the undock", out reason);
-            if (!TryTurnBetween(recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn))
+            if (!TryTurnBetween(ask, recorded[0], coasts[0], out TrajectoryMath.AxisTurn turn, out bool ofLaterPiece))
                 return Refuse("the first coast is not the recorded one", out reason);
             TrajectoryMath.AxisTurn back = turn.Inverse();
+            // Drawn on a later piece of the coast: only the first one starts where the ship left the station.
+            TwoBodyOrbit? leaves = ofLaterPiece ? recorded[0].First : (TwoBodyOrbit?)null;
 
             List<LeaveLeg> best = null;
             double cost = double.NaN;
@@ -118,7 +120,7 @@ namespace Parsek
                         + (coasts[last].EndUT - coasts[last].StartUT) * k / StationApproachCoast.StartsPerCoast;
                     if (!ends && end - coasts[last].StartUT < StationApproachCoast.ShortestCoastSeconds)
                         break;
-                    if (TrySolveTo(ask, coasts, back, last, end, ends, out List<LeaveLeg> legs, out double costs) && !(costs >= cost))
+                    if (TrySolveTo(ask, coasts, back, leaves, last, end, ends, out List<LeaveLeg> legs, out double costs) && !(costs >= cost))
                     {
                         best = legs;
                         cost = costs;
@@ -141,8 +143,8 @@ namespace Parsek
         }
 
         private static bool TrySolveTo(
-            in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, int last, double endUT,
-            bool free, out List<LeaveLeg> legs, out double costs)
+            in LeaveAsk ask, List<ShipCoast> coasts, in TrajectoryMath.AxisTurn back, TwoBodyOrbit? leaves, int last,
+            double endUT, bool free, out List<LeaveLeg> legs, out double costs)
         {
             legs = new List<LeaveLeg>();
             costs = 0.0;
@@ -152,8 +154,12 @@ namespace Parsek
                 ShipCoast coast = coasts[i];
                 double start = coast.StartUT, end = i == last ? endUT : coast.EndUT;
                 coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
-                p0 = back.Rotate(p0) + Shift(ask, start);
-                v0 = back.Rotate(v0) + ShiftRate(ask, start);
+                p0 = back.Rotate(p0);
+                v0 = back.Rotate(v0);
+                if (i == 0 && leaves.HasValue)
+                    leaves.Value.GetStateAtUT(start, out p0, out v0);
+                p0 += Shift(ask, start);
+                v0 += ShiftRate(ask, start);
                 TwoBodyOrbit orbit;
                 if (i == last && free)
                 {
@@ -186,16 +192,38 @@ namespace Parsek
             return legs.Count > 0;
         }
 
-        // The turn a list of orbits has against the recorded one, read off the coast both start with.
+        // The turn a list of orbits has against the recorded one, read off the coast both start with. A joined coast is
+        // drawn on the piece flown longest (TrajectoryMath.CoalesceSameOrbitFragments), which need not be the first.
         private static bool TryTurnBetween(
-            in ShipCoast recorded, in ShipCoast drawn, out TrajectoryMath.AxisTurn turn)
+            in LeaveAsk ask, in ShipCoast recorded, in ShipCoast drawn, out TrajectoryMath.AxisTurn turn, out bool ofLaterPiece)
         {
             turn = NoTurn;
+            ofLaterPiece = false;
             double at = Math.Max(recorded.StartUT, drawn.StartUT);
             if (!(at < Math.Min(recorded.EndUT, drawn.EndUT)))
                 return false;
             recorded.First.GetStateAtUT(at, out Vector3d p, out Vector3d v);
             drawn.First.GetStateAtUT(at, out Vector3d q, out Vector3d w);
+            if (IsTurned(p, v, q, w, out turn))
+                return true;
+            foreach (OrbitSegment piece in ask.Ship.OrbitSegments)
+                if (piece.startUT < recorded.EndUT && piece.endUT > recorded.StartUT
+                    && string.Equals(piece.bodyName, ask.Body.BodyName, StringComparison.Ordinal)
+                    && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(piece, ask.Body.GravParameter, out TwoBodyOrbit orbit))
+                {
+                    orbit.GetStateAtUT(at, out Vector3d r, out Vector3d s);
+                    if (!IsTurned(r, s, q, w, out turn))
+                        continue;
+                    ofLaterPiece = true;
+                    return true;
+                }
+            return (p - q).magnitude < SamePlaceMeters;
+        }
+
+        // Whether q, w is p, v turned, and by what.
+        private static bool IsTurned(Vector3d p, Vector3d v, Vector3d q, Vector3d w, out TrajectoryMath.AxisTurn turn)
+        {
+            turn = NoTurn;
             if ((p - q).magnitude < SameShapeMeters && (v - w).magnitude < SameShapeMetersPerSecond)
                 return true;
             if (Math.Abs(p.magnitude - q.magnitude) < SameShapeMeters && Math.Abs(v.magnitude - w.magnitude) < SameShapeMetersPerSecond
@@ -204,7 +232,7 @@ namespace Parsek
                 turn = TrajectoryMath.AxisTurn.Onto(p, v, q, w);
                 return true;
             }
-            return (p - q).magnitude < SamePlaceMeters;
+            return false;
         }
 
         private static readonly TrajectoryMath.AxisTurn NoTurn = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), 0.0);
@@ -247,7 +275,7 @@ namespace Parsek
                 ShipCoast.ReadCoasts(drawn, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
             List<ShipCoast> own =
                 ShipCoast.ReadCoasts(ask.Ship.OrbitSegments, ask.Body.BodyName, mu, ask.EndUT, ask.UntilUT);
-            return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(own[0], theirs[0], out turn);
+            return theirs.Count > 0 && own.Count > 0 && TryTurnBetween(ask, own[0], theirs[0], out turn, out _);
         }
 
         // The aimed coasts as segments of a path turned by turn; the last one to the end of the drawn list when it flies free.
