@@ -48,6 +48,8 @@ namespace Parsek
                     if (indexByPid.TryGetValue(pid, out int partIndex))
                         info = JointTurn.IsPortRing(moduleIndex)
                             ? TryBuildPortRing(build, partIndex, pid, moduleIndex, turn.Value, out reason)
+                            : JointTurn.IsWeldSlide(moduleIndex)
+                            ? TryBuildWeldSlide(build, partIndex, pid, moduleIndex, turn.Value, out reason)
                             : TryBuildTurnJoint(build, partIndex, pid, moduleIndex, turn.Value, out reason);
                     if (info == null)
                     {
@@ -138,6 +140,55 @@ namespace Parsek
                     pid, moduleIndex, info.movingPartPid, snapshotDegrees, firstDegrees), 60.0);
             reason = null;
             return info;
+        }
+
+        /// <summary>
+        /// The frame the welded half of a ship moves up in (<see cref="JointTurn.WeldSlideIndex"/>): along
+        /// the line from the port it hung on to the port that was docked to, as the mod moves it.
+        /// </summary>
+        private static RoboticGhostInfo TryBuildWeldSlide(PendingGhostVisualBuild build, int moved,
+            uint pid, int moduleIndex, float firstMetres, out string reason)
+        {
+            if (!JointTurn.TryFindWeldPorts(build.partNodes, moved, index => IsDockingPort(build.partNodes[index]),
+                    out int port, out int farPort))
+            { reason = "no docked ports before it in the snapshot"; return null; }
+            if (build.servoAttachConfigsByPartIndex.ContainsKey(moved))
+            { reason = "the part already moves on another joint"; return null; }
+            Transform movedPart = FindGhostPartTransform(build.root, pid);
+            if (movedPart == null) { reason = "part not drawn"; return null; }
+            if (!TryParseVector3(GetPartPositionRaw(build.partNodes[moved]), out Vector3 position)
+                || !TryParseVector3(GetPartPositionRaw(build.partNodes[port]), out Vector3 portPosition)
+                || !TryParseVector3(GetPartPositionRaw(build.partNodes[farPort]), out Vector3 farPosition)
+                || (farPosition - portPosition).sqrMagnitude < 0.000001f)
+            { reason = "no part pose in the snapshot"; return null; }
+
+            var info = new RoboticGhostInfo
+            {
+                partPersistentId = pid,
+                moduleIndex = moduleIndex,
+                moduleName = JointTurnModuleName,
+                axisLocal = (farPosition - portPosition).normalized,
+                stowedRot = Quaternion.identity,
+                visualMode = RoboticVisualMode.Linear,
+                servoAttachConfig = ServoAttachConfig.ForWholePart(),
+                hasSnapshotGeometryPose = true,
+                snapshotGeometryRot = Quaternion.identity,
+                turnPivot = new GameObject(TurnPivotNamePrefix + pid + "_" + moduleIndex).transform,
+            };
+            info.turnPivot.SetParent(movedPart.parent, false);
+            info.turnPivot.localPosition = position;
+            info.servoTransform = new GameObject("moving").transform;
+            info.servoTransform.SetParent(info.turnPivot, false);
+            StandAt(info, firstMetres);
+            build.servoAttachConfigsByPartIndex[moved] = info.servoAttachConfig;
+            reason = null;
+            return info;
+        }
+
+        private static bool IsDockingPort(ConfigNode partNode)
+        {
+            Part prefab = ResolveAvailablePart(TryExtractPartName(partNode.GetValue("name")))?.partPrefab;
+            return prefab != null && prefab.FindModuleImplementing<ModuleDockingNode>() != null;
         }
 
         private static void StandAt(RoboticGhostInfo info, float degrees)

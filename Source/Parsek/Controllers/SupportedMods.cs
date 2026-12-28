@@ -113,6 +113,8 @@ namespace Parsek
                 Module(JointTurnPoll.NodeRotateModuleName, JointTurnPoll.MovingField, JointTurnPoll.NodeRotateNodeField,
                     JointTurnPoll.NodeRotatePartnerField),
                 Type(DockRotateWelder.TypeName, DockRotateWelder.JointsMethod, DockRotateWelder.PortMethod)),
+            Mod("Konstruction", Patches.KonstructionWeldPatch.AssemblyName,
+                Type(Patches.KonstructionWeldPatch.TypeName, Patches.KonstructionWeldPatch.MethodName)),
             Mod("KSPWheel", "KSPWheel", Module(KspWheelModule.BaseModuleName, KspWheelModule.ScaleField, "springRating"),
                 Module(KspWheelModule.DeploymentModuleName, "animationName", "animationSpeed", "invertAnimation"),
                 Module(KspWheelModule.GearModuleName, "animationSpeed", "maxSteeringAngle", "strutRotation",

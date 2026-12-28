@@ -383,7 +383,7 @@ namespace Parsek.InGameTests
 
         // ------------------------------------------------------------------ ship against ghost
 
-        private struct Pose
+        internal struct Pose
         {
             public Vector3 position;
             public Quaternion rotation;
@@ -401,7 +401,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Every part, and the turning ring of every docking port, seen from the root part.</summary>
-        private static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts)
+        internal static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts)
         {
             var poses = new Dictionary<string, Pose>();
             foreach (Part part in parts)
@@ -421,7 +421,7 @@ namespace Parsek.InGameTests
             return new Pose { position = inverse * (t.position - root.position), rotation = inverse * t.rotation };
         }
 
-        private static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
+        internal static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
             Dictionary<string, Pose> live, List<Part> parts, string what, float metres, float degrees)
         {
             if (!double.IsNaN(ut))

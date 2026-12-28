@@ -170,11 +170,11 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, not seen in the game; mod support, low; owner go 2026-12-28, after the current bug fixes; OPEN]
+## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, never seen in the game; mod support, low; owner go 2026-12-28; FIX BUILT 2026-12-28, lane PP-147 not flown yet]
 
-- Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. `FlightRecorder.OnPartJointBreak` finds a parent and the part's own attach joint, and records a Decoupled event. The deferred check finds no new vessel (`WithinSegment`) and keeps the event; `ApplyDecoupledPartEvent` hides the part and everything behind it.
-- Direction: when the check ends `WithinSegment` and the part is still on the recorded ship, it did not leave: take the Decoupled event back (and the PartDestroyed segment event made from it). That holds for any mod that swaps a joint. First confirm that no stock break relies on the event being kept. Every weld moves that half by the ports' thickness, so taking the event back is not enough: the replay also needs the ship as it is after the weld.
-- First step of a build: one flight with a weld, on `modded-usi` with Konstruction pinned.
+- Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. The recorder found a parent and the part's own attach joint, and wrote a Decoupled event, which hides the part and everything behind it.
+- Fix: the mod's weld is one call, so both recorders know a break inside it is no separation (`JointWeld`, as for Dock Rotate), and they write how far the weld moved the far half. The rule and its limits: `dock-undock-recording-structure.md` 2.3.
+- Flights already recorded with a weld stay as they are: the wrong event is in them.
 
 ---
 
@@ -186,7 +186,7 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 - MKS: the Tundra habitation ring does not spin (`secondaryAnimationName` of `USIAnimation`) and `USIAnimatedFuelTank` does not inflate. Small.
 - Not in the go: MKS colony and WOLF payments can be earned again after a rewind (small to medium, on the model of `ModMoneyScope`). Left as limits, large: its hire panel skips `KerbalRoster.HireApplicant`, its logistics follow the mod's own save, WOLF takes ships and crews out of the game.
 - Shipyard builds: a ship built at a base is linked to it, once for Konstruction, Extraplanetary Launchpads and Simple Construction, by the owner's ruling of 2026-12-16 (its own new flight, the base joins as a claimed member; `plans/launch-site-mod-support-priority.md`, rank 3). Medium. Without it a rewind can let the same parts be spent twice.
-- Order: the weld first (one flight that shows it), then the MKS motions and the arms and frames, then the shipyard link as its own PR.
+- Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames, then the shipyard link as its own PR.
 
 ---
 

@@ -1169,6 +1169,27 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/downloa
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
 
+[konstruction]
+# Konstruction 112.0.1 (todo USI-KONSTRUCTION-AND-MKS): docking ports that weld, cranes and
+# forklifts, orbital shipyards; with the Akita rover parts. Licence as above; the source of both
+# plugins was read at the tag. 61256117 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Konstruction/releases/download/v112.0.1/Konstruction_112.0.1.zip"
+sha256 = "2b18042bb826fdb5412e73df78c6c7c9b2c7df2d0168c86de05b388326ee0133"
+gamedataFolders = ["UmbraSpaceIndustries/Konstruction", "UmbraSpaceIndustries/Akita"]
+
+[mks]
+# MKS 112.0.1 (CKAN: UKS), the colony parts, with the Karibou rover and WOLF. It needs
+# Konstruction. Licence as above. 98991935 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/MKS/releases/download/v112.0.1/MKS_112.0.1.zip"
+sha256 = "ae27a4e88873cc9e8c3b31eb1bed9a4317b669841acfdfd3f3db214bacbd00dd"
+gamedataFolders = ["UmbraSpaceIndustries/MKS", "UmbraSpaceIndustries/Karibou", "UmbraSpaceIndustries/WOLF"]
+
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
 # repulsors. CC-BY-NC-SA-4.0. The KSPWheel and Textures Unlimited copies its zip bundles stay in

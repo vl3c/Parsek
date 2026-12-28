@@ -358,7 +358,12 @@ namespace Parsek.Tests
                     Assert.Equal(index, decoded);
                 }
             Assert.False(JointTurn.IsTurnChannel(JointTurn.PortJointBase - 1));
-            Assert.False(JointTurn.IsTurnChannel(JointTurn.PortRingBase + JointTurn.ChannelsPerKind));
+            Assert.True(seen.Add(JointTurn.WeldSlideIndex) && JointTurn.IsTurnChannel(JointTurn.WeldSlideIndex));
+            Assert.False(JointTurn.IsPortJoint(JointTurn.WeldSlideIndex) || JointTurn.IsPortRing(JointTurn.WeldSlideIndex));
+            Assert.False(JointTurn.IsTurnChannel(JointTurn.WeldSlideIndex + 1));
+            FlightRecorder.DecodeEngineKey(FlightRecorder.EncodeEngineKey(uint.MaxValue, JointTurn.WeldSlideIndex),
+                out _, out int slide);
+            Assert.Equal(JointTurn.WeldSlideIndex, slide);
             // A servo has its number among the servo modules of ONE part, counted from 0.
             Assert.True(JointTurn.PortJointBase >= 100);
         }
@@ -438,6 +443,24 @@ namespace Parsek.Tests
             foreach (string line in attached)
                 part.AddValue(line.StartsWith("srf") ? "srfN" : "attN", line);
             return part;
+        }
+
+        [Fact]
+        public void TheWeldedPartIsFoundOnlyBehindTwoDockedPorts()
+        {
+            // 0 root - 1 port A = 2 port B - 3 tank - 4 engine; 5 a tank behind port B's back.
+            var parts = new[]
+            {
+                Part(100, 0), Part(101, 0), Part(102, 1), Part(103, 2), Part(104, 3), Part(105, 1),
+            };
+            bool Find(int moved, out int port, out int far)
+                => JointTurn.TryFindWeldPorts(parts, moved, i => i == 1 || i == 2, out port, out far);
+            Assert.True(Find(3, out int behind, out int front));
+            Assert.Equal((2, 1), (behind, front));
+            // Behind one port only, not on a port, on no part, and a snapshot from after the weld.
+            foreach (int other in new[] { 4, 5, 0, -1, 9 }) Assert.False(Find(other, out _, out _));
+            parts[1] = parts[2] = null;
+            Assert.False(Find(3, out _, out _));
         }
 
         [Fact]

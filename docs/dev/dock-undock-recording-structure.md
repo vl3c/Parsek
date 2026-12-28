@@ -70,6 +70,7 @@ What is recorded. The servo events `RoboticMotionStarted`, `RoboticPositionSampl
 | 160 to 175 | the child part of a docked pair, k-th docking port | the angle of the joint |
 | 176 to 191 | the part with the k-th `ModuleNodeRotate` (Dock Rotate) | the angle of the joint at that node |
 | 192 to 207 | a docking port's part, k-th port | the angle of its ring against the part, 0 at rest |
+| 208 | the part behind the second port of a weld by Konstruction | how far the weld moved it, in metres |
 
 A servo's number is its place among the servos of its part, so no part comes near 160. A build without this code looks for a servo with such a number, finds none and skips the event: its ghost keeps the shape of the snapshot.
 
@@ -83,6 +84,13 @@ A servo's number is its place among the servos of its part, so no part comes nea
 - A turned port is an action of a visit (`SwitchSegmentNoOpClassifier`), like a servo's motion.
 
 **A weld by Dock Rotate** (`JointWelder`) removes both ports and hangs the parts behind them on each other, which fires stock's joint break and part death. `JointWeld` tells the recorders so: no separation is written, and the two ports go without an explosion.
+
+**A weld by Konstruction** (`ModuleWeldablePort.PerformWeld`, one call; `KonstructionWeldPatch`) does the same at once and also moves the part behind the second port, with everything beyond it, up into the ports' place. Its ports really explode, with a small blast, and are recorded so.
+
+- Rule: a welded ship stays whole on the replay, its two ports blow, and its far half stands where the weld put it, from the moment of the weld; a loop's next pass starts it as two docked ships again.
+- The move is written by whichever recorder has the ship when the second port dies (`JointWeld.RecordSlide`): the mod has moved the half by then. A `RoboticMotionStarted` at 0 and a `RoboticMotionStopped` at the full way, both at the time of the weld, on number 208.
+- The ghost moves that half along the line from the second port to the first, as the mod does (`TryBuildWeldSlide`). A ghost built from a snapshot taken after the weld has no two docked ports there and needs no move.
+- Not shown: "Compress Parts (Rotate)" also turns the one part behind the second port on the spot. The replay shows that from the ship's next recording on. The small struts the mod adds at a weld are not drawn.
 
 ---
 

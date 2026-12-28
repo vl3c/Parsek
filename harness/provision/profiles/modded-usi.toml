@@ -6,7 +6,8 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # modded-usi = modded-restock PLUS four part mods with their own moving pieces (2026-12-24,
 # todo USI-FOUNDRIES-PARTS), all PINNED in pins.toml: USI Exploration Pack, Freight Transport
 # Technologies, Karbonite (with Karbonite Plus) and Kerbal Foundries. The part ghost parity
-# lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts.
+# lanes PP-66 to PP-69 and PP-77 photograph their parts beside their ghosts. Konstruction and MKS
+# joined them on 2026-12-28 (todo USI-KONSTRUCTION-AND-MKS): they need the same shared folders.
 #
 # WHAT THEY NEED. USITools, Firespitter, CommunityResourcePack and CommunityCategoryKit (the
 # USI packs), the USI core parts (Freight Transport, Karbonite; the freighttransport pin owns
@@ -119,6 +120,18 @@ name = "TexturesUnlimited"
 required = true
 pin = "texturesunlimited"
 reason = "Required by Kerbal Foundries: it paints its parts."
+
+[[optionalMods]]
+name = "Konstruction"
+required = true
+pin = "konstruction"
+reason = "Vlad 2026-12-28: Konstruction 112.0.1 with the Akita rover; lanes PP-147, PP-148 and PP-66 to PP-69."
+
+[[optionalMods]]
+name = "MKS"
+required = true
+pin = "mks"
+reason = "Vlad 2026-12-28: MKS 112.0.1 with the Karibou rover and WOLF; lanes PP-148 and PP-66 to PP-69."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
