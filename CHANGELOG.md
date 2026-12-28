@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
-  tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
+- **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
+  a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
@@ -74,6 +74,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
   begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
+- **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
+  tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
@@ -140,6 +142,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
+  long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 
 ## 1.0.6
 

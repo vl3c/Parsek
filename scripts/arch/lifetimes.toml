@@ -598,7 +598,7 @@ reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid;
 [[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
-reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
+reason = "per-body deletion altitude bisected once from the body's pressure curve, and the factor a mod scales its ground by; celestial bodies do not change inside a KSP process"
 
 [[type]]
 name = "Parsek.LedgerTimelineSignal"
