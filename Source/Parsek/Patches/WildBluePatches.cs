@@ -19,9 +19,8 @@ namespace Parsek.Patches
     /// part, which stays the same part through docking, a separation and Parsek putting the ship
     /// back; a biome analysis, which the game allows once, by planet and biome.</para>
     ///
-    /// <para>The mods' clock for ships out of range is moved over a time jump here
-    /// (<see cref="SkipJumpedSpan"/>), the ones their parts keep by
-    /// <see cref="ConverterJumpPolicy.ModClockKey"/>.</para>
+    /// <para>The mods' clocks are moved over a time jump by <c>ConverterJumpPolicy</c>: the parts'
+    /// own (<c>ModClockKey</c>) and the one for ships out of range (<c>ModScenarioTypes</c>).</para>
     /// </summary>
     internal static class WildBlueCompat
     {
@@ -39,12 +38,6 @@ namespace Parsek.Patches
 
         /// <summary>The saved UT a Wild Blue converter, laboratory or manager counts its cycle from.</summary>
         internal const string ClockField = "cycleStartTime";
-
-        /// <summary>The save-wide managers that run the converters of unloaded ships, once an hour.</summary>
-        internal static readonly string[] ScenarioTypes =
-        {
-            "WBIResources.WBIOmniScenario", "WildBlueIndustries.WBIOmniManager",
-        };
 
         /// <summary>The paying methods: full type name, method.</summary>
         internal static readonly KeyValuePair<string, string>[] PayingMethods =
@@ -179,37 +172,6 @@ namespace Parsek.Patches
         {
             if (state > 0)
                 ModMoneyScope.CloseTo(state - 1);
-        }
-
-        // ---- the clock of unloaded ships ----
-
-        /// <summary>After a Parsek time jump: the jumped span is no production time for the ships
-        /// out of range either.</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void SkipJumpedSpan(double preJumpUT, double postJumpUT)
-        {
-            if (ScenarioRunner.Instance != null)
-                SkipJumpedSpan(ScenarioRunner.GetLoadedModules(), preJumpUT, postJumpUT);
-        }
-
-        /// <summary><see cref="SkipJumpedSpan(double, double)"/> over the running scenarios; how many
-        /// clocks moved.</summary>
-        internal static int SkipJumpedSpan(IEnumerable<object> scenarios, double preJumpUT, double postJumpUT)
-        {
-            int moved = 0;
-            foreach (object scenario in scenarios ?? new object[0])
-            {
-                if (scenario == null || Array.IndexOf(ScenarioTypes, scenario.GetType().FullName) < 0)
-                    continue;
-                ConverterJumpPolicy.ShiftOutcome outcome = ConverterJumpPolicy.ShiftLoadedModClock(
-                    scenario, ClockField, preJumpUT, postJumpUT, out double oldTime, out double newTime);
-                if (outcome == ConverterJumpPolicy.ShiftOutcome.Shifted)
-                    moved++;
-                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                    "Clock of unloaded ships over a time jump: {0} {1} old={2:F1} new={3:F1}",
-                    scenario.GetType().Name, outcome, oldTime, newTime));
-            }
-            return moved;
         }
     }
 

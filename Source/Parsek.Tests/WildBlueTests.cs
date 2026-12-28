@@ -264,14 +264,14 @@ namespace Parsek.Tests
             var older = new WildBlueIndustries.WBIOmniManager { cycleStartTime = 950.0 };
             var stranger = new GeoLab();
 
-            int moved = WildBlueCompat.SkipJumpedSpan(
+            int moved = ConverterJumpPolicy.ShiftModScenarios(
                 new object[] { null, stranger, current, older }, 1000.0, 51000.0);
 
             Assert.Equal(2, moved);
             Assert.Equal(50900.0, current.cycleStartTime);
             Assert.Equal(50950.0, older.cycleStartTime);
-            Assert.Contains(logLines, l => l.Contains("[WildBlue]") && l.Contains("WBIOmniScenario Shifted old=900.0 new=50900.0"));
-            Assert.Equal(0, WildBlueCompat.SkipJumpedSpan(null, 1000.0, 51000.0));
+            Assert.Contains(logLines, l => l.Contains("[TimeJump]") && l.Contains("WBIOmniScenario Shifted old=900.0 new=50900.0"));
+            Assert.Equal(0, ConverterJumpPolicy.ShiftModScenarios(null, 1000.0, 51000.0));
         }
     }
 }

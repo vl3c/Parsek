@@ -133,7 +133,7 @@ required = [
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   "MISSIONMARK label=wbi1-before-rewind ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=100\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=wbi1-rewound ",
   # The jump: the clocks move over it, the timeline's 12 comes on its date, the ship comes back.
-  "\\[WildBlue\\] Clock of unloaded ships over a time jump: WBIOmniScenario Shifted ",
+  "\\[TimeJump\\] Clock of unloaded ships over a time jump: WBIOmniScenario Shifted ",
   "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
   "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=LABX Orbital Lab modules=[1-9][0-9]* removed=490[89][0-9]\\.[0-9] ",
   "MISSIONMARK label=wbi1-put-back-true-[0-9]+ ",

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Parsek.Patches;
 
 namespace Parsek
@@ -31,7 +32,7 @@ namespace Parsek
     ///
     /// <para>The same two rules hold for the clock Background Resource Processing keeps per ship
     /// (<see cref="BackgroundResourceBridge"/>), and the first rule for the one clock Wild Blue's mods
-    /// keep for all unloaded ships (<see cref="WildBlueCompat"/>).</para>
+    /// keep for all unloaded ships (<see cref="ModScenarioTypes"/>).</para>
     ///
     /// <para>A mod whose labs or converters keep a clock of their own beside or instead of stock's
     /// has a row in <see cref="ModClockKey"/>, and that clock moves the same way.</para>
@@ -105,6 +106,42 @@ namespace Parsek
                 default:
                     return null;
             }
+        }
+
+        /// <summary>Scenario classes of a mod that run the converters of all unloaded ships off one
+        /// clock (Wild Blue, once an hour).</summary>
+        internal static readonly string[] ModScenarioTypes =
+        {
+            "WBIResources.WBIOmniScenario", "WildBlueIndustries.WBIOmniManager",
+        };
+
+        /// <summary>After a Parsek time jump: the jumped span is no production time for ships out of
+        /// range either.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShiftModScenarios(double preJumpUT, double postJumpUT)
+        {
+            if (ScenarioRunner.Instance != null)
+                ShiftModScenarios(ScenarioRunner.GetLoadedModules(), preJumpUT, postJumpUT);
+        }
+
+        /// <summary><see cref="ModScenarioTypes"/> among the running scenarios; how many clocks
+        /// moved.</summary>
+        internal static int ShiftModScenarios(IEnumerable<object> scenarios, double preJumpUT, double postJumpUT)
+        {
+            int moved = 0;
+            foreach (object scenario in scenarios ?? new object[0])
+            {
+                if (scenario == null || Array.IndexOf(ModScenarioTypes, scenario.GetType().FullName) < 0)
+                    continue;
+                ShiftOutcome outcome = ShiftLoadedModClock(scenario, WildBlueCompat.ClockField,
+                    preJumpUT, postJumpUT, out double oldTime, out double newTime);
+                if (outcome == ShiftOutcome.Shifted)
+                    moved++;
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Clock of unloaded ships over a time jump: {0} {1} old={2:F1} new={3:F1}",
+                    scenario.GetType().Name, outcome, oldTime, newTime));
+            }
+            return moved;
         }
 
         /// <summary>
@@ -232,7 +269,7 @@ namespace Parsek
 
             BackgroundResourceBridge.SkipJumpedSpan(
                 vessels, GhostMapPresence.IsGhostMapVessel, preJumpUT, postJumpUT, jumpKind);
-            WildBlueCompat.SkipJumpedSpan(preJumpUT, postJumpUT);
+            ShiftModScenarios(preJumpUT, postJumpUT);
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
