@@ -23,7 +23,8 @@ tier = "operator"
 # READING IT. One line per part, and `lightmods-lamps.png` and `lightmods-<engine>.png` in
 # results/<runId>_shots/ (the real craft on the left, its ghost on the right):
 #   [LightMods] lamp part='<name>' flashes= frames= lit= apart= realAfter= ghostAfter=
-#   [LightMods] engine part='<name>' throttle= frames= thrusting= lit=(,) real=[..] ghost=[..] after=(real, ghost) hold:
+#   [LightMods] engine part='<name>' throttle= frames= thrusting= lit=(,) real=[..] ghost=[..] after=(real, ghost) stockFlame=n [..] hold:
+#     (stockFlame: the light stock itself hangs in the flame, which a replay leaves out by owner ruling 2026-11-24)
 #   [LightMods] decoupler part='<name>' real=(i= r=) ghost=(i= r= on=)
 #   [LightMods] Engine light cost: replays= engines= lights= apart= offMs= onMs= lightMs= p95=( , ) pixelLights=
 #
@@ -45,6 +46,10 @@ tier = "operator"
 # were right. The engine cell let its engine fly out of physics range, where stock gives no thrust, so the
 # ghost was dark by the recorder's own rule; the engine is held in place since. Two pp123li plates stood
 # at the lamps' full range; they stand nearer now. lightMs was 0.07, 0.73 and 1.46 at 4 m.
+# AGAIN, 2026-12-28_2251, red on the engine cell alone: it counted stock's own flame light
+# (`fx_exhaustLight_*`) of three real engines among the mod's. They are told apart since. The sweeps, the
+# lamps and the decouplers passed; lightMs 0.13, 0.91 and 1.42 at 4 m, 0.05, 0.13 and 0.13 at 40 m.
+# The pictures wait three seconds: a flame just come into the camera's view is still short.
 # =====================================================================================
 description = "(todo MOD-LIGHTS-ON-REPLAYS) the lights of Aviation Lights, Surface Mounted Lights and Engine Lighting Relit on replays beside the real parts on modded-lights: lamps, flash patterns, engine lights, decoupler flashes, a removed mod, and the frame time of many engine lights."
 instanceProfile = "modded-lights"

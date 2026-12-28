@@ -23137,7 +23137,7 @@ class ModLightsLaneShapeTests(unittest.TestCase):
                 "onMs=5.00 lightMs=0.90 p95=(5.00,6.10) pixelLights=8")
         good = [lamp % ("lightnav.red", "True"), lamp % ("W485.Surface4WayLight", "False"),
                 "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 thrusting=180 lit=(180,180) "
-                "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00)",
+                "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00) stockFlame=180 [..]",
                 cost % (1, 9, 8, 4), cost % (6, 54, 24, 4), cost % (6, 54, 24, 40)]
         for line in good:
             with self.subTest(line=line):

@@ -1417,9 +1417,10 @@ Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decom
 - The keys its configs write as `lightPower` and `lightRange` are read by nothing: the fields are `_lightPower` and `_lightRange`. A replay follows the mod, so they do nothing there either.
 - **Decoupler flash:** where the ghost's own decoupler burst plays, for `lightDuration` seconds, as bright as the ejection force over 30.
 - **How many:** at most 8 per ghost (the strongest) and 24 over all ghosts, nearest ghosts first, none beyond 1 km. The mod itself has no such limit.
+- Stock's own flame light stays out: older stock engines (Terrier, Swivel, Nerv and others with an `fx_exhaustLight_*` key) carry a second, weaker light in `FXGroup.lights`. The mod adds its light and leaves that one on. A replay has never drawn it, with or without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24).
 - Not replayed: the random flicker (its mean is drawn), the fade of an eighth of a second at cut-off, and the dimming in the inside view. The Space Center has no engine lights, on real ships or on ghosts.
 
-**Status:** xUnit-proven (`EngineLightTests`), decoupler flashes right in PP-123's first flight (2026-12-28); the engine light waits for its second.
+**Status:** xUnit-proven (`EngineLightTests`), decoupler flashes right in PP-123's flights, and the light of the Dawn and the Hammer within 1% of the mod's (2026-12-28); three stock engines wait for its third, which tells stock's own light from the mod's.
 
 ## IndicatorLights lamps on ghosts
 

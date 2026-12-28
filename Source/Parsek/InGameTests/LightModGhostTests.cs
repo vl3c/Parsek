@@ -102,12 +102,12 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The lights of one part that shine now; a part fixed to it has its own transform tree.</summary>
-        private static List<Lamp> Shining(Transform part, Part real)
+        private static List<Lamp> Shining(Transform part, Part real, HashSet<Light> without = null)
         {
             var found = new List<Lamp>();
             foreach (Light l in part.GetComponentsInChildren<Light>(false))
             {
-                if (!l.enabled || l.intensity <= 0.02f) continue;
+                if (!l.enabled || l.intensity <= 0.02f || (without != null && without.Contains(l))) continue;
                 if (real != null && l.GetComponentInParent<Part>() != real) continue;
                 Quaternion inverse = Quaternion.Inverse(part.rotation);
                 found.Add(new Lamp
@@ -117,6 +117,21 @@ namespace Parsek.InGameTests
                 });
             }
             return found;
+        }
+
+        /// <summary>
+        /// The lights stock itself hangs in an engine's flame (the <c>fx_exhaustLight_*</c> keys): stock keeps
+        /// them in <c>FXGroup.lights</c>, and <c>ModuleEngines</c> copies them per nozzle into its own groups
+        /// (decompiled). A replay leaves them out, with or without a light mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING,
+        /// owner ruling 2026-11-24).
+        /// </summary>
+        private static HashSet<Light> StockFlameLights(Part part)
+        {
+            IEnumerable<FXGroup> groups = part.fxGroups;
+            foreach (ModuleEngines e in part.FindModulesImplementing<ModuleEngines>())
+                groups = groups.Concat(new[] { e.runningGroup, e.powerGroup })
+                    .Concat(e.runningGroups ?? new List<FXGroup>()).Concat(e.powerGroups ?? new List<FXGroup>());
+            return new HashSet<Light>(groups.Where(g => g != null && g.lights != null).SelectMany(g => g.lights).Where(l => l != null));
         }
 
         /// <summary>What sets the two parts' lights apart, or null. Both lists hold what shines now.</summary>
@@ -410,28 +425,33 @@ namespace Parsek.InGameTests
                 // The mod's flicker goes up and down about a mean, which is what the ghost shows.
                 var realMean = new Lamp();
                 var ghostMean = new Lamp();
-                int frames = 0, realLit = 0, ghostLit = 0, thrusting = 0;
+                var flameMean = new Lamp();
+                HashSet<Light> flame = StockFlameLights(part);
+                int frames = 0, realLit = 0, ghostLit = 0, flameLit = 0, thrusting = 0;
                 for (float until = Time.time + 3f; Time.time < until;)
                 {
                     yield return null;
                     frame();
                     frames++;
                     if (!real.packed && cached.Any(c => c.engine.finalThrust > 0f)) thrusting++;
-                    foreach (Lamp l in Shining(part.transform, part)) { Add(ref realMean, l); realLit++; }
+                    List<Lamp> mod = Shining(part.transform, part, flame);
+                    foreach (Lamp l in mod) { Add(ref realMean, l); realLit++; }
+                    foreach (Lamp l in Shining(part.transform, part).Except(mod)) { Add(ref flameMean, l); flameLit++; }
                     foreach (Lamp l in Shining(mine, null)) { Add(ref ghostMean, l); ghostLit++; }
                 }
                 Divide(ref realMean, Math.Max(1, realLit));
                 Divide(ref ghostMean, Math.Max(1, ghostLit));
+                Divide(ref flameMean, Math.Max(1, flameLit));
                 float power = cached[0].engine.currentThrottle;
-                yield return Photograph(real, ghost, "lightmods-" + name.Replace('.', '-'));
+                yield return Photograph(real, ghost, "lightmods-" + name.Replace('.', '-'), 3f);
 
                 foreach ((Part part, ModuleEngines engine, int moduleIndex) c in cached) c.engine.Shutdown();
                 for (float until = Time.time + 2f; Time.time < until;) { yield return null; frame(); }
-                List<Lamp> after = Shining(mine, null), realAfter = Shining(part.transform, part);
+                List<Lamp> after = Shining(mine, null), realAfter = Shining(part.transform, part, flame);
                 ParsekLog.Info(Tag, string.Format(IC,
-                    "engine part='{0}' throttle={1:F2} frames={2} thrusting={7} lit=({8},{9}) real=[{3}] ghost=[{4}] after=(real {5:F2}, ghost {6:F2}) hold: {10}",
+                    "engine part='{0}' throttle={1:F2} frames={2} thrusting={7} lit=({8},{9}) real=[{3}] ghost=[{4}] after=(real {5:F2}, ghost {6:F2}) stockFlame={11} [{12}] hold: {10}",
                     name, power, frames, realMean, ghostMean, realAfter.Sum(l => l.intensity), after.Sum(l => l.intensity),
-                    thrusting, realLit, ghostLit, hold.Describe()));
+                    thrusting, realLit, ghostLit, hold.Describe(), flameLit, flameMean));
 
                 bool solid = prefab.FindModuleImplementing<ModuleEngines>().throttleLocked;
                 string problem = thrusting != frames
@@ -659,8 +679,12 @@ namespace Parsek.InGameTests
             ghostRoot.position += root.position + root.right * GhostSide - mine.position;
         }
 
-        /// <summary>One picture, the real craft on the left and the ghost on the right, in Screenshots.</summary>
-        private static IEnumerator Photograph(Vessel real, GhostCoOrbitalRig.LiveGhost ghost, string label)
+        /// <summary>
+        /// One picture, the real craft on the left and the ghost on the right, in Screenshots.
+        /// <paramref name="settle"/> is for a flame: Unity may stop a particle system no camera sees, and one just
+        /// come into view is still short.
+        /// </summary>
+        private static IEnumerator Photograph(Vessel real, GhostCoOrbitalRig.LiveGhost ghost, string label, float settle = 0f)
         {
             InGameAssert.IsTrue(TestCommandCaptureScreenshot.IsValidLabel(label), "not a picture name: " + label);
             Camera.CameraCallback pose = c =>
@@ -678,6 +702,7 @@ namespace Parsek.InGameTests
             try
             {
                 yield return null;
+                for (float until = Time.time + settle; Time.time < until;) yield return null;
                 string folder = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty,
                     TestCommandCaptureScreenshot.ScreenshotsDirName);
                 if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
