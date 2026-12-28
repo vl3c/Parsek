@@ -44,6 +44,8 @@ Not released yet.
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **The crew of the ship you do not fly again no longer dies during a long Re-Fly** when crew
+  respawn is off, so the ship comes back with its crew. (REFLY-STRANDED-CREW-CAN-DIE)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
@@ -160,6 +162,8 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
+  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 
 ## 1.0.6
 
