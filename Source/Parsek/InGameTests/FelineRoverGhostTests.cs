@@ -330,13 +330,13 @@ namespace Parsek.InGameTests
             => WithGhost(rec, state =>
             {
                 string what = $"{prefab.partInfo.name} {when}";
-                ModPoseGhostInfo port = state.synthesizedMotionInfos?.modPoses?.Find(p => p.clip != null);
+                ModPoseGhostInfo port = state.synthesizedMotionInfos?.modPoses?.Find(p => p.heldClip != null);
                 InGameAssert.IsNotNull(port, what + ": the ghost has no height");
                 Play(rec, state, rec.ExplicitStartUT);
                 if (ut > rec.ExplicitStartUT + 100.0) Play(rec, state, rec.ExplicitStartUT + 100.0);
                 Play(rec, state, ut);
                 float worst = 0f;
-                foreach (ModClipTransform moved in port.clip.transforms)
+                foreach (ModClipTransform moved in port.heldClip.transforms)
                 {
                     List<Transform> same = Named(real.transform, moved.t.name);
                     InGameAssert.IsTrue(same.Count > 0, $"{what}: the real port has no '{moved.t.name}'");
@@ -347,7 +347,7 @@ namespace Parsek.InGameTests
                         what, moved.t.name, moved.t.localPosition.ToString("F3"), same[0].localPosition.ToString("F3")));
                 }
                 ParsekLog.Info("TestRunner", string.Format(IC, "{0} height: {1} transforms={2} worst={3:F4} m",
-                    Category, what, port.clip.transforms.Count, worst));
+                    Category, what, port.heldClip.transforms.Count, worst));
             });
 
         // ------------------------------------------------------------- lamps

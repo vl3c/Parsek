@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Parsek.Logistics;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.LoopRules
@@ -13,7 +14,8 @@ namespace Parsek.Tests.LoopRules
     /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
     /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
     /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
-    /// <c>modded-minor-planets</c> install), and the flights of <see cref="ProbesToJool"/>. A new flight in any list is a preset by its name alone.
+    /// <c>modded-minor-planets</c> install), the flights of <see cref="ProbesToJool"/> and those of <see cref="RetouchedFlights"/>.
+    /// A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
@@ -23,7 +25,10 @@ namespace Parsek.Tests.LoopRules
     internal static class ForgedSave
     {
         internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
-        private const double SecondsAfterTheEnd = 100.0;
+        /// <summary><c>forged-old-route-NAME</c>: the save holds a supply route of that flight as 1.0.6 wrote it, its first ship
+        /// <see cref="UnderWay"/> of the way along.</summary>
+        internal const string OldRoute = "old-route-";
+        private const double SecondsAfterTheEnd = 100.0, UnderWay = 0.6;
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
         private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
         private const uint FlatProbeLanderEnginePid = 101111;
@@ -42,6 +47,12 @@ namespace Parsek.Tests.LoopRules
         internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
             && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
 
+        /// <summary>The flights of <see cref="RetouchedFlights"/>: a forged one whose record holds one thing more.</summary>
+        internal static bool IsRetouched(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
+            && RetouchedFlights.Names.Contains(preset.Substring(Prefix.Length));
+
+        internal static bool IsOldRoute(string preset) => preset.StartsWith(Prefix + OldRoute, StringComparison.Ordinal);
+
         internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
             : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
@@ -54,6 +65,8 @@ namespace Parsek.Tests.LoopRules
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
             if (IsProbesToJool(preset))
                 return ProbesToJool.Make(world, preset.Substring(Prefix.Length));
+            if (IsRetouched(preset))
+                return RetouchedFlights.Make(world, preset.Substring(Prefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
                 return ForgedFlights.Make(world, preset.Substring(Prefix.Length));
             throw new ArgumentException("not a forged preset: " + preset);
@@ -63,7 +76,8 @@ namespace Parsek.Tests.LoopRules
         internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
             : ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
-            ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
+            ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : IsRetouched(preset)
+            ? RetouchedFlights.Get(preset.Substring(Prefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 
         /// <summary>The save's clock: whole seconds, so it is the same on every machine.</summary>
         internal static double ClockUT(ForgedFlight f) => Math.Ceiling(f.EndUT) + SecondsAfterTheEnd;
@@ -86,14 +100,48 @@ namespace Parsek.Tests.LoopRules
                 var mission = new ConfigNode("MISSION");
                 entry.Save(mission);
                 ScenarioWriter writer = new ScenarioWriter().AddTree(tree).AddScenarioNode("MISSION", mission);
+                double clock = ClockUT(f);
+                if (IsOldRoute(preset))
+                {
+                    var routes = new ConfigNode("PARSEK");
+                    clock = SaveARunningRouteOf106(world, f, routes);
+                    foreach (ConfigNode node in routes.GetNodes())
+                        writer.AddScenarioNode(node.name, node);
+                }
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
                 {
                     string host = File.ReadAllText(file);
-                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, ClockUT(f));
+                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, clock);
                     File.WriteAllText(file, host.Contains("\r\n") ? staged.Replace("\n", "\r\n") : staged);
                 }
             }
             LoopFlight.ResetStores();
+        }
+
+        /// <summary>Writes the route the product makes of the flight, running since the flight's end on the timing of 1.0.6 and
+        /// saved by it, and gives the clock: whole seconds.</summary>
+        private static double SaveARunningRouteOf106(LoopWorld world, ForgedFlight f, ConfigNode into)
+        {
+            LoopFlight l = ForgedFlights.Play(world, f, true);
+            if (l.Refusal != null) throw new InvalidOperationException(l.Refusal);
+            Route route = l.Route;
+            route.Name = "Route of 1.0.6";
+            route.LoopRules107FromUT = 1e12; // no rule of 1.0.7 for any launch: 1.0.6
+            LoopFlight.ForgetBuilds();
+            l.Mission = RouteBackingMission.BuildMission(route, l.NowUT);
+            GhostPlaybackLogic.LoopUnit unit = l.Build().Unit, old = unit.EarlierRun?.Unit ?? unit;
+            double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
+            if (!GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out double endUT))
+                throw new InvalidOperationException("no run of 1.0.6 under way");
+            double clock = Math.Floor(launchUT + UnderWay * (endUT - launchUT));
+            route.RunsTodaysTiming = true;
+            route.BackingCadenceSeconds = old.CadenceSeconds;
+            route.BackingPhaseAnchorUT = old.PhaseAnchorUT;
+            route.ReaimWindowBasisEngaged = RouteLoopClock.DeriveWindowBasis(old) == RouteWindowBasis.ReaimWindows;
+            route.LastObservedLoopCycleIndex = RouteLoopClock.DockCycleIndexAt(old, route.RecordedDockUT, clock);
+            route.LoopRules107FromUT = double.NaN;
+            RouteStore.SaveRoutesTo(into);
+            return clock;
         }
 
         /// <summary>Injects the flight into a copy of a host save in a new folder outside the repo, and gives the folder.</summary>
@@ -158,7 +206,7 @@ namespace Parsek.Tests.LoopRules
             const string close = "\n\t\t}\n";
             int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
             var nodes = new StringBuilder();
-            foreach (ForgedStation s in f.Stations)
+            foreach (ForgedStation s in f.Stations.Where(s => !s.Gone))
                 ScenarioWriter.WriteNode(nodes, StationVessel(preset, s, clock), "VESSEL", 2);
             return save.Insert(end, nodes.ToString().Replace("\r\n", "\n"));
         }

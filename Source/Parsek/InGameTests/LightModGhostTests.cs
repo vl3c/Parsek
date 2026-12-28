@@ -102,12 +102,12 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The lights of one part that shine now; a part fixed to it has its own transform tree.</summary>
-        private static List<Lamp> Shining(Transform part, Part real)
+        private static List<Lamp> Shining(Transform part, Part real, HashSet<Light> without = null)
         {
             var found = new List<Lamp>();
             foreach (Light l in part.GetComponentsInChildren<Light>(false))
             {
-                if (!l.enabled || l.intensity <= 0.02f) continue;
+                if (!l.enabled || l.intensity <= 0.02f || (without != null && without.Contains(l))) continue;
                 if (real != null && l.GetComponentInParent<Part>() != real) continue;
                 Quaternion inverse = Quaternion.Inverse(part.rotation);
                 found.Add(new Lamp
@@ -117,6 +117,21 @@ namespace Parsek.InGameTests
                 });
             }
             return found;
+        }
+
+        /// <summary>
+        /// The lights stock itself hangs in an engine's flame (the <c>fx_exhaustLight_*</c> keys): stock keeps
+        /// them in <c>FXGroup.lights</c>, and <c>ModuleEngines</c> copies them per nozzle into its own groups
+        /// (decompiled). A replay leaves them out, with or without a light mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING,
+        /// owner ruling 2026-11-24).
+        /// </summary>
+        private static HashSet<Light> StockFlameLights(Part part)
+        {
+            IEnumerable<FXGroup> groups = part.fxGroups;
+            foreach (ModuleEngines e in part.FindModulesImplementing<ModuleEngines>())
+                groups = groups.Concat(new[] { e.runningGroup, e.powerGroup })
+                    .Concat(e.runningGroups ?? new List<FXGroup>()).Concat(e.powerGroups ?? new List<FXGroup>());
+            return new HashSet<Light>(groups.Where(g => g != null && g.lights != null).SelectMany(g => g.lights).Where(l => l != null));
         }
 
         /// <summary>What sets the two parts' lights apart, or null. Both lists hold what shines now.</summary>
@@ -342,8 +357,10 @@ namespace Parsek.InGameTests
             {
                 for (int i = 0; i < engines.Count; i++)
                 {
-                    IEnumerator burn = BurnBeside(engines[i], 150.0 + 60.0 * i, wrong);
+                    IEnumerator burn = BurnBeside(engines[i], wrong);
                     while (burn.MoveNext()) yield return burn.Current;
+                    // The next engine takes the same place, inside the 200 m where stock unpacks a craft.
+                    yield return new WaitForSeconds(0.5f);
                 }
             }
             finally
@@ -354,12 +371,13 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(wrong.Count == 0, string.Join("; ", wrong.ToArray()));
         }
 
-        private static IEnumerator BurnBeside(Part prefab, double alongTrack, List<string> wrong)
+        private static IEnumerator BurnBeside(Part prefab, List<string> wrong)
         {
             const float percent = 60f;
             string name = prefab.partInfo.name;
             Vessel real = null;
             GhostCoOrbitalRig.LiveGhost ghost = null;
+            PartParityFxHold hold = null;
             try
             {
                 ConfigNode node = Author(FlightGlobals.ActiveVessel, new[] { prefab }, (module, moduleName) =>
@@ -369,8 +387,11 @@ namespace Parsek.InGameTests
                     module.SetValue("independentThrottlePercentage", percent.ToString(IC), true);
                     module.SetValue("exhaustDamage", "False", true);
                 });
-                IEnumerator spawn = Spawn(node, alongTrack, "engine " + name, v => real = v);
+                IEnumerator spawn = Spawn(node, 150.0, "engine " + name, v => real = v);
                 while (spawn.MoveNext()) yield return spawn.Current;
+                // A lone engine would be out of the 350 m in seconds, where stock packs it: no thrust, so the
+                // recorder writes a shutdown, while the mod goes on reading the throttle.
+                hold = PartParityFxHold.Attach(real, FlightGlobals.ActiveVessel);
 
                 ConfigNode cold = FlightRecorder.TryBackupSnapshot(real);
                 double startUT = Planetarium.GetUniversalTime();
@@ -404,29 +425,38 @@ namespace Parsek.InGameTests
                 // The mod's flicker goes up and down about a mean, which is what the ghost shows.
                 var realMean = new Lamp();
                 var ghostMean = new Lamp();
-                int frames = 0, realLit = 0, ghostLit = 0;
+                var flameMean = new Lamp();
+                HashSet<Light> flame = StockFlameLights(part);
+                int frames = 0, realLit = 0, ghostLit = 0, flameLit = 0, thrusting = 0;
                 for (float until = Time.time + 3f; Time.time < until;)
                 {
                     yield return null;
                     frame();
                     frames++;
-                    foreach (Lamp l in Shining(part.transform, part)) { Add(ref realMean, l); realLit++; }
+                    if (!real.packed && cached.Any(c => c.engine.finalThrust > 0f)) thrusting++;
+                    List<Lamp> mod = Shining(part.transform, part, flame);
+                    foreach (Lamp l in mod) { Add(ref realMean, l); realLit++; }
+                    foreach (Lamp l in Shining(part.transform, part).Except(mod)) { Add(ref flameMean, l); flameLit++; }
                     foreach (Lamp l in Shining(mine, null)) { Add(ref ghostMean, l); ghostLit++; }
                 }
                 Divide(ref realMean, Math.Max(1, realLit));
                 Divide(ref ghostMean, Math.Max(1, ghostLit));
+                Divide(ref flameMean, Math.Max(1, flameLit));
                 float power = cached[0].engine.currentThrottle;
-                yield return Photograph(real, ghost, "lightmods-" + name.Replace('.', '-'));
+                yield return Photograph(real, ghost, "lightmods-" + name.Replace('.', '-'), 3f);
 
                 foreach ((Part part, ModuleEngines engine, int moduleIndex) c in cached) c.engine.Shutdown();
                 for (float until = Time.time + 2f; Time.time < until;) { yield return null; frame(); }
-                List<Lamp> after = Shining(mine, null), realAfter = Shining(part.transform, part);
+                List<Lamp> after = Shining(mine, null), realAfter = Shining(part.transform, part, flame);
                 ParsekLog.Info(Tag, string.Format(IC,
-                    "engine part='{0}' throttle={1:F2} frames={2} real=[{3}] ghost=[{4}] after=(real {5:F2}, ghost {6:F2})",
-                    name, power, frames, realMean, ghostMean, realAfter.Sum(l => l.intensity), after.Sum(l => l.intensity)));
+                    "engine part='{0}' throttle={1:F2} frames={2} thrusting={7} lit=({8},{9}) real=[{3}] ghost=[{4}] after=(real {5:F2}, ghost {6:F2}) stockFlame={11} [{12}] hold: {10}",
+                    name, power, frames, realMean, ghostMean, realAfter.Sum(l => l.intensity), after.Sum(l => l.intensity),
+                    thrusting, realLit, ghostLit, hold.Describe(), flameLit, flameMean));
 
                 bool solid = prefab.FindModuleImplementing<ModuleEngines>().throttleLocked;
-                string problem = realLit != frames || ghostLit != frames
+                string problem = thrusting != frames
+                        ? string.Format(IC, "the real engine gave thrust on {0} of {1} frames", thrusting, frames)
+                    : realLit != frames || ghostLit != frames
                         ? string.Format(IC, "lit on {0} (real) and {1} (ghost) of {2} frames", realLit, ghostLit, frames)
                     : Math.Abs(ghostMean.intensity - realMean.intensity) > 0.1f * realMean.intensity + 0.05f ? "strength"
                     : Math.Abs(ghostMean.range - realMean.range) > 0.05f * realMean.range ? "range"
@@ -440,6 +470,7 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                if (hold != null) UnityEngine.Object.Destroy(hold.gameObject);
                 GhostCoOrbitalRig.DestroyLiveGhost(ghost);
                 if (real != null && real.state != Vessel.State.DEAD) real.Die();
             }
@@ -541,7 +572,7 @@ namespace Parsek.InGameTests
         // =====================================================================================
 
         [InGameTest(Category = CostCategory, Scene = GameScenes.FLIGHT,
-            Description = "Frame time of the engine lights of 1, 3 and 6 replays standing together, nine burning engines each, against the same replays with their lights off, uncapped (lane PP-123)")]
+            Description = "Frame time of the engine lights of 1, 3 and 6 replays, 4 m apart (every light falls on every ship) and 40 m apart (each on its own), nine burning engines each, against the same replays with their lights off, uncapped (lane PP-123)")]
         public IEnumerator EngineLightFrameTime()
         {
             Part engine = PartLoader.getPartInfoByName("liquidEngine3.v2")?.partPrefab;
@@ -559,6 +590,7 @@ namespace Parsek.InGameTests
                 // The test game runs at the lowest quality; a player's draws several lights per mesh.
                 QualitySettings.pixelLightCount = 8;
                 for (int g = 0; g < most; g++) ghosts.Add(BuildCluster(engine, enginesEach, t0, g));
+                foreach (float apart in new[] { 4f, 40f })
                 foreach (int count in new[] { 1, 3, most })
                 {
                     for (int g = 0; g < most; g++) ghosts[g].ghost.SetActive(g < count);
@@ -569,15 +601,15 @@ namespace Parsek.InGameTests
                         foreach (bool lit in new[] { false, true })
                             for (int f = -20; f < timed; f++)
                             {
-                                lights = Math.Max(lights, LightClusters(ghosts, count, lit));
+                                lights = Math.Max(lights, LightClusters(ghosts, count, lit, apart));
                                 yield return null;
                                 if (f >= 0) (lit ? on : off).Add(Time.unscaledDeltaTime * 1000.0);
                             }
                     ParsekLog.Info(Tag, string.Format(IC,
-                        "Engine light cost: replays={0} engines={1} lights={2} offMs={3:F2} onMs={4:F2} lightMs={5:F2} p95=({6:F2},{7:F2}) pixelLights={8}",
+                        "Engine light cost: replays={0} engines={1} lights={2} apart={9} offMs={3:F2} onMs={4:F2} lightMs={5:F2} p95=({6:F2},{7:F2}) pixelLights={8}",
                         count, count * enginesEach, lights, GhostFireReachTiming.Quantile(off, 0.5), GhostFireReachTiming.Quantile(on, 0.5),
                         GhostFireReachTiming.Quantile(on, 0.5) - GhostFireReachTiming.Quantile(off, 0.5),
-                        GhostFireReachTiming.Quantile(off, 0.95), GhostFireReachTiming.Quantile(on, 0.95), QualitySettings.pixelLightCount));
+                        GhostFireReachTiming.Quantile(off, 0.95), GhostFireReachTiming.Quantile(on, 0.95), QualitySettings.pixelLightCount, apart));
                     InGameAssert.AreEqual(Math.Min(count * GhostPlaybackLogic.EngineLightsPerGhost, EngineLightBudget.MaxInScene),
                         lights, "the lights that shine with " + count.ToString(IC) + " replays");
                 }
@@ -614,14 +646,14 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>One frame of <paramref name="count"/> ghosts in front of the camera; how many engine lights shine.</summary>
-        private static int LightClusters(List<GhostPlaybackState> ghosts, int count, bool lit)
+        private static int LightClusters(List<GhostPlaybackState> ghosts, int count, bool lit, float apart)
         {
             Transform cam = FlightCamera.fetch.mainCamera.transform;
             int shining = 0;
             for (int g = 0; g < count; g++)
             {
                 GhostPlaybackState state = ghosts[g];
-                state.ghost.transform.position = cam.position + cam.forward * 20f + cam.right * (4f * (g - (count - 1) * 0.5f));
+                state.ghost.transform.position = cam.position + cam.forward * (apart > 10f ? 150f : 20f) + cam.right * (apart * (g - (count - 1) * 0.5f));
                 state.ghost.transform.rotation = cam.rotation;
                 // The plumes stay out on both sides of the comparison: only the lights are measured.
                 foreach (EngineGhostInfo e in state.engineInfos.Values) e.currentPower = lit ? 1f : 0f;
@@ -647,8 +679,12 @@ namespace Parsek.InGameTests
             ghostRoot.position += root.position + root.right * GhostSide - mine.position;
         }
 
-        /// <summary>One picture, the real craft on the left and the ghost on the right, in Screenshots.</summary>
-        private static IEnumerator Photograph(Vessel real, GhostCoOrbitalRig.LiveGhost ghost, string label)
+        /// <summary>
+        /// One picture, the real craft on the left and the ghost on the right, in Screenshots.
+        /// <paramref name="settle"/> is for a flame: Unity may stop a particle system no camera sees, and one just
+        /// come into view is still short.
+        /// </summary>
+        private static IEnumerator Photograph(Vessel real, GhostCoOrbitalRig.LiveGhost ghost, string label, float settle = 0f)
         {
             InGameAssert.IsTrue(TestCommandCaptureScreenshot.IsValidLabel(label), "not a picture name: " + label);
             Camera.CameraCallback pose = c =>
@@ -666,6 +702,7 @@ namespace Parsek.InGameTests
             try
             {
                 yield return null;
+                for (float until = Time.time + settle; Time.time < until;) yield return null;
                 string folder = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty,
                     TestCommandCaptureScreenshot.ScreenshotsDirName);
                 if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);

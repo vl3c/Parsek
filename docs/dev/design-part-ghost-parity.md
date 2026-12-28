@@ -1803,6 +1803,11 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). The air controls keep the Mk16: on this install
   it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
   and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
+- Ferram Aerospace Research (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS; install `modded-ferram`,
+  lane PP-88). A `RealChuteFAR` part is cased like a RealChute part with one canopy (`-m<module>c0`
+  where a tiebreak is needed). The module is its own canopy: its `deployAltitude`, `PreDeploy()`,
+  `staged` / `armed` (it has no `wait`), `canopyName` and `invertCanopy` stand for RealChute's
+  fields (`PartParityRealChute`).
 
 ### D.5 The ghost side: three ghosts per state case
 
@@ -2240,6 +2245,13 @@ PP-33 names other sources and plans none.
 | `FSwing` slat (`leadingEdgeExtended`) | `toggleLeadingEdgeAction` | 1 | `OnUpdate`, 0.01 of the way a frame | the side authored, `autoDeployLeadingEdge` off |
 | `FSairBrake` (`targetAngle`) | `toggleAirBrakeAction` | `deployedAngle` (45) | `FixedUpdate`, 1 deg a tick | the active vessel |
 | `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
+| `FARControllableSurface` flap (`AoAdesiredFlap`, Ferram) | `IncreaseDeflect`, again until the target stands still (3 presses) | `maxdeflectFlap` | `FixedUpdate`, 10 s to the full angle | a ship that can be controlled, `isFlap` authored at step 0 |
+| `FARControllableSurface` spoiler (the same pose, word `spoiler`) | `ActivateSpoiler` | minus `maxdeflectFlap` | `FixedUpdate`, 0.75 s to the full angle | a ship that can be controlled, `isSpoiler` authored |
+
+Ferram (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS, lane PP-90) works its target out only in
+`FixedUpdate`, so the press then calls the module's own method for it, which moves nothing. A pose can
+have more than one press: each makes a case, the second with its word after the ordinal
+(`deployed-m0p0spoiler`).
 
 The press is always the module's own KSPAction, never a write to its target field: what is proven is
 what a player's key does.
@@ -2258,7 +2270,8 @@ The active vessel. The air brake and the tilting engine return from `FixedUpdate
 `PartParityActiveVesselTick`, a component on the part, calls the module's own `FixedUpdate` once a
 physics tick with `FlightGlobals.fetch.activeVessel` set to the case vessel for that one call and put
 back in a `finally` (decompiled: `Vessel.isActiveVessel` compares `FlightGlobals.ActiveVessel`, which
-returns that field). No event fires. One Info line per case says so, and a throw stops the ticks
+returns that field). Ferram's surface asks for `Part.isControllable` instead, and the same component
+sets the vessel's private `isControllable` for the call. No event fires. One Info line per case says so, and a throw stops the ticks
 with a Warn. Unity's own call of the same method goes on and moves nothing. `OnUpdate` needs none of
 this: stock's `Part.Update` runs it for every started part of a loaded vessel.
 

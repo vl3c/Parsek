@@ -300,7 +300,7 @@ MODULE { name = ModuleKerbetrotterTextureShift
 
         private static ModPoseGhostInfo DockingPort(bool folded) => new ModPoseGhostInfo
         {
-            partPersistentId = Pid, clip = new ModClipGhostInfo(), foldedValue = 0.2f, startsFolded = folded,
+            partPersistentId = Pid, heldClip = new ModClipGhostInfo(), foldedValue = 0.2f, startsFolded = folded,
             defaultTarget = 0.2f, unitsPerSecond = 0.5,
         };
 

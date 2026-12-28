@@ -382,7 +382,8 @@ namespace Parsek.Tests.LoopRules
                 foreach (string check in new[] { "A4", "A5" })
                     Say(check, CheckVerdict.Ok, launch, ship, "stays in the space of one body");
             List<LoopEvent> planets = events.Where(e => e.Kind == LoopEventKind.Edge && IsPlanet(e.Body)).ToList();
-            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT));
+            // A flight that ends in the space of its last planet passes none there: the way out is predicted, and no loop flies it.
+            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT && o.UT <= ship.FlownTo));
             List<AuditRow> clean = edges.Where(r => IsPlanet(r.Event.Body) && !double.IsNaN(r.MissMeters)).ToList();
             bool fits = clean.All(r => r.CornerDeg <= Corner) && clean.Sum(r => r.SpeedStep) <= CleanSpeeds;
             foreach (AuditRow r in edges)

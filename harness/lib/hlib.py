@@ -124,11 +124,13 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
-# Tools, Kerbal Engineer, Impact! and Feline Utility Rovers, the host of the mod part parity lanes PP-20 to
-# PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1 and of KER-1
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact! and Feline Utility
+# Rovers, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
+# PP-100, PP-101, PP-124 and PP-125,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3 and of EVS-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
@@ -140,7 +142,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT).
+# PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
+# DECOUPLER-SHROUD-SUPPORT).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
@@ -162,6 +165,14 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
 # Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
+# modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
+# (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
+# modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
+# the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
+# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
+# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
+# of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -170,7 +181,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-terrain",
-                                      "modded-strategia", "modded-lights")
+                                      "modded-strategia", "modded-range", "modded-ferram", "modded-lights",
+                                      "modded-background", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1129,7 +1141,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
-    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall|takeall (the EVA
+    #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
+    #     ModuleJettison's or ModuleDecouplerShroud's)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -1137,7 +1150,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)
+    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -1172,7 +1185,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     default 60 s: drives the active LANDED / SPLASHED vessel on its own wheel motors (a
     #     Vessel.OnFlyByWire wheelThrottle, Brakes released for the drive and restored after)
     #     until the game clock covered the span. OK only when the vessel really moved (max
-    #     srfSpeed >= 0.5 m/s): `moved=true gameSeconds= maxSrfSpeed= pathMeters=
+    #     srfSpeed >= 0.5 m/s; `maxSpeed=<m/s, (0, 10]>` cuts the throttle above that speed,
+    #     2026-12-28): `moved=true gameSeconds= maxSrfSpeed= pathMeters=
     #     displacementMeters= situation=`; otherwise ERROR drivevessel-did-not-move.
     #     Dock mode (2026-11-07): `untilDocked=true [maxSpeed=<m/s, (0, 1]>]` with
     #     wheelThrottle drives (throttle cut above maxSpeed, default 0.25) until stock couples
@@ -4931,6 +4945,7 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
 # decouple / controlfrom; `pid=` is OPTIONAL with Recover's grammar. `expectSnapshot=` (true |
 # false), `rec=` (a recording id) and `tolerance=` (a decimal >= 0) are for inspect only;
 # expectSnapshot=true needs rec=, and rec= / tolerance= need expectSnapshot=true.
+# `event=` (a BaseEvent.name) is REQUIRED on menu and refused on every other button.
 # `partPid=` (any button) is OPTIONAL with the same uint grammar as `pid=`; `resource=` is
 # REQUIRED on transfer and refused on every other button.
 PARTACTION_VERB = "PartAction"
@@ -4953,12 +4968,14 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall",
+    "collectall", "takeall", "jettison", "menu",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
 PARTACTION_BUTTONS_ACCEPTING_CONVERTER: Tuple[str, ...] = ("startconverter", "stopconverter")
 PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT: Tuple[str, ...] = ("experiment",)
+PARTACTION_EVENT_KEY = "event"
+PARTACTION_BUTTONS_ACCEPTING_EVENT: Tuple[str, ...] = ("menu",)
 PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
@@ -4990,6 +5007,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
     "partaction-collect-not-active-vessel",
     "partaction-experiment-arg-unexpected", "partaction-experiment-not-found",
+    "partaction-event-arg-missing", "partaction-event-arg-unexpected",
 )
 
 
@@ -5036,6 +5054,19 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
             "seam answers REJECTED partaction-experiment-arg-unexpected"
             % (index, PARTACTION_EXPERIMENT_KEY,
                " / ".join(PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT), act))
+    raw_event = step_args.get(PARTACTION_EVENT_KEY)
+    has_event = raw_event is not None and str(raw_event) != ""
+    if act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES:
+        if str(act) in PARTACTION_BUTTONS_ACCEPTING_EVENT and not has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: button=%s REQUIRES it; the seam answers REJECTED "
+                "partaction-event-arg-missing" % (index, PARTACTION_EVENT_KEY, act))
+        elif str(act) not in PARTACTION_BUTTONS_ACCEPTING_EVENT and has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-event-arg-unexpected"
+                % (index, PARTACTION_EVENT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_EVENT), act))
     raw_all = step_args.get(PARTACTION_ALL_KEY)
     if raw_all is not None and str(raw_all) != "" and "${" not in str(raw_all):
         # Step args are wire-encoded with str(value), so a TOML bool `true` is sent as `True`,
@@ -5187,7 +5218,8 @@ def validate_revert_to_launch_step(index: int, step_args: Dict) -> List[str]:
 # Settle mode: `settleBelow=` (m/s, finite, in (0, 0.1]) in place of `wheelThrottle=`,
 # with the same `seconds=` as its bound; giving both is refused.
 # Dock mode: the drive mode plus `untilDocked=true` (closed; refused with `settleBelow=`) and
-# an OPTIONAL `maxSpeed=` (m/s, finite, in (0, 1]; only with `untilDocked=`). It ends OK at
+# an OPTIONAL `maxSpeed=` (m/s, finite, in (0, 1]; a plain drive takes one in (0, 10], a settle
+# and a crash drive none). It ends OK at
 # stock's first couple of one of the vessel's Ready docking ports, else ERROR
 # drivevessel-did-not-dock when the span runs out.
 # Crash mode: the drive mode plus `untilCrash=true` (closed; refused with `settleBelow=` or
@@ -5205,6 +5237,7 @@ DRIVEVESSEL_UNTIL_CRASH_VALUES: Tuple[str, ...] = ("true",)
 DRIVEVESSEL_MAX_SECONDS = 30.0
 DRIVEVESSEL_MAX_SETTLE_BELOW = 0.1
 DRIVEVESSEL_MAX_DOCK_SPEED = 1.0
+DRIVEVESSEL_MAX_DRIVE_SPEED = 10.0
 DRIVEVESSEL_REASONS: Tuple[str, ...] = (
     "drivevessel-throttle-arg-missing", "drivevessel-throttle-arg-invalid",
     "drivevessel-settle-arg-conflict", "drivevessel-settle-arg-invalid",
@@ -5353,8 +5386,8 @@ def validate_read_vessel_resources_step(index: int, step_args: Dict) -> List[str
 def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``DriveVessel`` step: ``wheelThrottle=`` (drive) or
     ``settleBelow=`` (settle), never both, plus ``seconds=``, each REQUIRED and in range
-    (the C# validators' bounds); the dock mode's ``untilDocked=true`` (not with settle) and
-    its optional ``maxSpeed=``; the crash mode's ``untilCrash=true`` (not with settle or
+    (the C# validators' bounds); the dock mode's ``untilDocked=true`` (not with settle); the
+    optional ``maxSpeed=`` of a dock or plain drive; the crash mode's ``untilCrash=true`` (not with settle or
     dock); and no other key (the verb reads none, so it would be
     sent and silently ignored)."""
     errors: List[str] = []
@@ -5400,12 +5433,24 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
                 % (index, DRIVEVESSEL_SECONDS_KEY, raw, DRIVEVESSEL_MAX_SECONDS))
     docked = step_args.get(DRIVEVESSEL_UNTIL_DOCKED_KEY)
     max_speed = step_args.get(DRIVEVESSEL_MAX_SPEED_KEY)
-    if docked is None:
-        if max_speed is not None:
+
+    def check_max_speed(most: float) -> None:
+        value = _finite_float_or_none(max_speed)
+        if value is None or not 0.0 < value <= most:
             errors.append(
-                "driver.steps[%d].args.%s: only a dock drive (%s=true) reads it; the seam "
-                "answers REJECTED drivevessel-maxspeed-arg-unexpected"
-                % (index, DRIVEVESSEL_MAX_SPEED_KEY, DRIVEVESSEL_UNTIL_DOCKED_KEY))
+                "driver.steps[%d].args.%s: %r is not a speed in (0, %g] m/s; the seam answers "
+                "REJECTED drivevessel-maxspeed-arg-invalid"
+                % (index, DRIVEVESSEL_MAX_SPEED_KEY, max_speed, most))
+
+    if docked is None:
+        if max_speed is not None and (settle is not None
+                                      or step_args.get(DRIVEVESSEL_UNTIL_CRASH_KEY) is not None):
+            errors.append(
+                "driver.steps[%d].args.%s: neither a settle nor a crash drive reads it; the "
+                "seam answers REJECTED drivevessel-maxspeed-arg-unexpected"
+                % (index, DRIVEVESSEL_MAX_SPEED_KEY))
+        elif max_speed is not None:
+            check_max_speed(DRIVEVESSEL_MAX_DRIVE_SPEED)
     elif isinstance(docked, bool) or str(docked) not in DRIVEVESSEL_UNTIL_DOCKED_VALUES:
         errors.append(
             "driver.steps[%d].args.%s: %r is not the string 'true'; the seam answers REJECTED "
@@ -5416,12 +5461,7 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
             "drivevessel-dock-arg-conflict"
             % (index, DRIVEVESSEL_VERB, DRIVEVESSEL_UNTIL_DOCKED_KEY, DRIVEVESSEL_SETTLE_KEY))
     elif max_speed is not None:
-        value = _finite_float_or_none(max_speed)
-        if value is None or not 0.0 < value <= DRIVEVESSEL_MAX_DOCK_SPEED:
-            errors.append(
-                "driver.steps[%d].args.%s: %r is not a speed in (0, %g] m/s; the seam answers "
-                "REJECTED drivevessel-maxspeed-arg-invalid"
-                % (index, DRIVEVESSEL_MAX_SPEED_KEY, max_speed, DRIVEVESSEL_MAX_DOCK_SPEED))
+        check_max_speed(DRIVEVESSEL_MAX_DOCK_SPEED)
     crash = step_args.get(DRIVEVESSEL_UNTIL_CRASH_KEY)
     if crash is not None:
         if isinstance(crash, bool) or str(crash) not in DRIVEVESSEL_UNTIL_CRASH_VALUES:
@@ -16114,6 +16154,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-arg-missing": "driver-arg",
     "partaction-converter-arg-unexpected": "driver-arg",
     "partaction-experiment-arg-unexpected": "driver-arg",
+    "partaction-event-arg-missing": "driver-arg",
+    "partaction-event-arg-unexpected": "driver-arg",
     "partaction-experiment-not-found": "driver-arg",
     "partaction-all-arg-invalid": "driver-arg",
     "partaction-all-arg-unexpected": "driver-arg",
@@ -17318,6 +17360,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-resource-arg-unexpected",
     "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-experiment-arg-unexpected",
+    "partaction-event-arg-missing",
+    "partaction-event-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

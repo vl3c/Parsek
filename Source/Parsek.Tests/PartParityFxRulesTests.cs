@@ -753,8 +753,12 @@ namespace Parsek.Tests
         {
             Assert.True(PartParityFxRules.PlateLit(0.02));
             Assert.False(PartParityFxRules.PlateLit(0.019));
-            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot"));
-            Assert.Equal(1.0, PartParityFxRules.PlateDistanceM("Point"));
+            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot", 20.0));
+            Assert.Equal(3.0, PartParityFxRules.PlateDistanceM("Spot", 4.5));
+            // Surface Mounted Lights' lamps reach 3 and 4 m.
+            Assert.Equal(1.2, PartParityFxRules.PlateDistanceM("Spot", 3.0), 6);
+            Assert.Equal(1.6, PartParityFxRules.PlateDistanceM("Spot", 4.0), 6);
+            Assert.Equal(1.0, PartParityFxRules.PlateDistanceM("Point", 10.0));
             // A cone inside the range: the footprint is the cone's (spotLight1, gearLarge, spotLight3).
             Assert.Equal(4.32, PartParityFxRules.PlateSizeM("Spot", 58.0, 400.0, 3.0), 2);
             Assert.Equal(4.50, PartParityFxRules.PlateSizeM("Spot", 60.0, 1200.0, 3.0), 2);

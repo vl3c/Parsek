@@ -128,6 +128,17 @@ namespace Parsek
             if (!ran)
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            // The windows that open while that one ship is under way have their ships too, so the launches themselves finish it.
+            // A loop that was no tour then has ships of another kind in the air, which are finished below.
+            if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true)
+            {
+                bool BuildFinishing(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                    => Build(timing.FinishingOneShip(), out built, out members);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' a ship in every window hand-over from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} finishes=run-under-way");
+                return TryBuildOnItsClock(mission, BuildFinishing, out unit, out memberArray);
+            }
             if (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
                 : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT))
                 return true;
@@ -157,6 +168,8 @@ namespace Parsek
             double launchesFromUT = flying.RelaunchSchedule?.MinSpacingSeconds > 0.0
                 ? LaunchesFrom(untilUT, lastLaunchUT, flying.RelaunchSchedule.SpacingAfterLaunchAt(lastLaunchUT))
                 : byStations || IsUntouchedInterval(mission) ? untilUT : LaunchesFrom(untilUT, lastLaunchUT, mission.LoopIntervalSeconds);
+            if (isOf106)
+                launchesFromUT = Math.Max(launchesFromUT, FromItsOwnWindowAfter(mission, unit, flying, lastLaunchUT));
             if (!SuppressLogging)
             {
                 var ic = CultureInfo.InvariantCulture;
@@ -208,7 +221,8 @@ namespace Parsek
             bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT && !TripTiming.KnowsItsStations(mission);
             bool timedBy106 = TimingRulesMatter(unit);
             if (!RanBefore(mission, unit, fromUT) || !(rulesOf107Too || timedBy106)
-                || IsSavedClock(mission, unit))
+                // A path changed since 1.0.7 may leave on the very clock a route saved with 1.0.6.
+                || (!since107 && IsSavedClock(mission, unit)))
                 return true;
             // The loop as 1.0.6 had it, with the run of 1.0.5 it was finishing itself if that one is still in the air.
             bool BuildAsOf106(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
@@ -260,6 +274,9 @@ namespace Parsek
             string finishes = underWay ? "run-under-way" : "none";
             double nearSeconds = SameWindowSeconds(unit, earlier);
             double launchesFromUT = LaunchesFrom(untilUT, lastLaunchUT, nearSeconds);
+            // 1.0.5 sent one ship, 1.0.6 one for every window.
+            if (since107)
+                launchesFromUT = Math.Max(launchesFromUT, FromItsOwnWindowAfter(mission, unit, earlier, lastLaunchUT));
             if (!underWay)
             {
                 double announcedUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier, fromUT);
@@ -491,6 +508,23 @@ namespace Parsek
             bool turned = left.Launches.TurnsItsPathAt(nowUT);
             return turned == unit.Launches.TurnsItsPathAt(nowUT)
                 && (!turned || TurnedAfterDock.LeavesAlike(was, now, way.LeftUT, way.FromUT, SameWayRadians));
+        }
+
+        // The window of the launch of `was` at launchUT, whose own path may have left days before or after it.
+        private static double WindowOfLaunchUT(in GhostPlaybackLogic.LoopUnit was, double launchUT)
+            => WindowStartUT(was) + Math.Round((launchUT - was.PhaseAnchorUT) / was.CadenceSeconds) * was.CadenceSeconds;
+
+        // From when the recorded flight's ship of `unit` leaves after its launch at launchUT on the clock of `was`, which had other
+        // ships in the windows between: half a window before its own next one, as its own path may leave early. NegativeInfinity
+        // where nothing holds it.
+        private static double FromItsOwnWindowAfter(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit was, double launchUT)
+        {
+            int windows = WindowsPerLaunch(unit);
+            if (windows <= 1 || WindowsPerLaunch(was) <= 1 || double.IsNaN(launchUT) || LaunchSettings.For(mission).ShipsFollowTheFirst)
+                return double.NegativeInfinity;
+            return WindowOfLaunchUT(was, launchUT) + (windows - 0.5) * (unit.CadenceSeconds / windows)
+                - (WindowStartUT(unit) - unit.PhaseAnchorUT);
         }
 
         // One of several ships of a flight leaves again at its own next window, the one its launch at launchUT is
@@ -764,6 +798,8 @@ namespace Parsek
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             var ic = CultureInfo.InvariantCulture;
+            if (m.IsRouteOwned && double.IsNaN(m.LoopRules107FromUT))
+                sb.Append("R7:none|");
             if (m.LoopRules107FromUT > m.LoopAnchorUT)
                 sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)

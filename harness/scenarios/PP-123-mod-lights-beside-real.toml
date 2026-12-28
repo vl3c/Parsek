@@ -17,18 +17,20 @@ tier = "operator"
 #     EnginesShineAsTheRealOnes     five engines burn one by one, the ghost's light against the mod's;
 #     DecouplersFlashAsTheRealOnes  the flash of a stack and a radial decoupler against the mod's;
 #     ARemovedLightModReplaysDark   a recording whose light mod is gone;
-#   LightModsCost, one cell: the frame time of 1, 3 and 6 replays of nine burning engines each.
+#   LightModsCost, one cell: the frame time of 1, 3 and 6 replays of nine burning engines each, 4 m apart
+#   (every light falls on every ship) and 40 m apart (each light falls on its own).
 #
 # READING IT. One line per part, and `lightmods-lamps.png` and `lightmods-<engine>.png` in
 # results/<runId>_shots/ (the real craft on the left, its ghost on the right):
 #   [LightMods] lamp part='<name>' flashes= frames= lit= apart= realAfter= ghostAfter=
-#   [LightMods] engine part='<name>' throttle= frames= real=[..] ghost=[..] after=(real, ghost)
+#   [LightMods] engine part='<name>' throttle= frames= thrusting= lit=(,) real=[..] ghost=[..] after=(real, ghost) stockFlame=n [..] hold:
+#     (stockFlame: the light stock itself hangs in the flame, which a replay leaves out by owner ruling 2026-11-24)
 #   [LightMods] decoupler part='<name>' real=(i= r=) ghost=(i= r= on=)
-#   [LightMods] Engine light cost: replays= engines= lights= offMs= onMs= lightMs= p95=( , ) pixelLights=
+#   [LightMods] Engine light cost: replays= engines= lights= apart= offMs= onMs= lightMs= p95=( , ) pixelLights=
 #
 # GATES. The cells gate, and so do the sweeps' instrument gates (controls, completeness, the Python
 # recompute, the press gate). The sweeps' part verdicts are REPORT-ONLY: there is no baseline. No
-# millisecond gate: they are the machine's. The number to read is lightMs with 6 replays.
+# millisecond gate: they are the machine's. The numbers to read are lightMs with 6 replays at both distances.
 #
 # REACHABILITY OF THE SKIPS. The cells skip without their mod or out of orbit; this install has all
 # three and the host is in orbit: 4 / 0 and 1 / 0 predicted.
@@ -40,7 +42,14 @@ tier = "operator"
 # recordings. 8 tier operator: its product is pictures and milliseconds a person reads. 9
 # flight_efficiency.py after the first green flight.
 #
-# NOT FLOWN YET (written 2026-12-28).
+# FLOWN ONCE, 2026-12-28_2208, INVALID (parity-state-press): the lamps, the decouplers and the removed mod
+# were right. The engine cell let its engine fly out of physics range, where stock gives no thrust, so the
+# ghost was dark by the recorder's own rule; the engine is held in place since. Two pp123li plates stood
+# at the lamps' full range; they stand nearer now. lightMs was 0.07, 0.73 and 1.46 at 4 m.
+# AGAIN, 2026-12-28_2251, red on the engine cell alone: it counted stock's own flame light
+# (`fx_exhaustLight_*`) of three real engines among the mod's. They are told apart since. The sweeps, the
+# lamps and the decouplers passed; lightMs 0.13, 0.91 and 1.42 at 4 m, 0.05, 0.13 and 0.13 at 40 m.
+# The pictures wait three seconds: a flame just come into the camera's view is still short.
 # =====================================================================================
 description = "(todo MOD-LIGHTS-ON-REPLAYS) the lights of Aviation Lights, Surface Mounted Lights and Engine Lighting Relit on replays beside the real parts on modded-lights: lamps, flash patterns, engine lights, decoupler flashes, a removed mod, and the frame time of many engine lights."
 instanceProfile = "modded-lights"
@@ -95,9 +104,10 @@ required = [
   # One lamp of each kind and one engine, seen lit.
   "\\[LightMods\\] lamp part='lightnav\\.red' flashes=\\S+ frames=[1-9][0-9]* lit=[1-9]",
   "\\[LightMods\\] lamp part='W485\\.Surface4WayLight' flashes=False frames=[1-9][0-9]* lit=[1-9]",
-  "\\[LightMods\\] engine part='liquidEngine3\\.v2' throttle=0\\.6",
-  "\\[LightMods\\] Engine light cost: replays=1 engines=9 lights=8 ",
-  "\\[LightMods\\] Engine light cost: replays=6 engines=54 lights=24 ",
+  "\\[LightMods\\] engine part='liquidEngine3\\.v2' throttle=0\\.6[0-9]* frames=[1-9][0-9]* thrusting=[1-9][0-9]* ",
+  "\\[LightMods\\] Engine light cost: replays=1 engines=9 lights=8 apart=4 ",
+  "\\[LightMods\\] Engine light cost: replays=6 engines=54 lights=24 apart=4 ",
+  "\\[LightMods\\] Engine light cost: replays=6 engines=54 lights=24 apart=40 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

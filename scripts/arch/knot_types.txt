@@ -64,6 +64,7 @@ ConverterJumpPolicy                     core
 CrewRecoveryReservationClose            core
 CrewReservationManager                  core
 CrewSeatingTracker                      cut 2
+CrewTakenOutTracker                     cut 2
 CrossMemberSeamStitcher                 core
 DebrisParentStateGate                   core
 DeferredContractPatch                   core
@@ -112,6 +113,7 @@ ForeignInventoryTransfer                core
 FourWays                                cut 1
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
+FrozenCrewKeeper                        core
 FundsModule                             core
 FurtherStations                         cut 1
 GameActionDisplay                       core
@@ -429,6 +431,9 @@ RoundLaunch                             cut 1
 Route                                   cut 4
 RouteAnalysisEngine                     core
 RouteBackingMission                     core
+RouteBaseGate                           core
+RouteBasePlace                          core
+RouteBaseReadings                       core
 RouteBuildOutcome                       cut 4
 RouteBuilder                            core
 RouteCadence                            core

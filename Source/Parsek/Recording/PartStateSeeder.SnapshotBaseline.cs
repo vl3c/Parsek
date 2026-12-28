@@ -282,6 +282,11 @@ namespace Parsek
                         if (baseline.realChuteCanopyStates == null)
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(module);
                         continue;
+                    case FerramChuteRead.ModuleName:
+                        if (baseline.realChuteCanopyStates == null)
+                            baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
+                                FerramChuteRead.BuildSavedNode(module, null));
+                        continue;
                     case ModPartModuleTable.StockLightModuleName:
                     case ModPartModuleTable.EvaLightModuleName:
                         hasModuleLight = true;
@@ -614,7 +619,7 @@ namespace Parsek
         {
             for (int i = 0; row.poses != null && i < row.poses.Length; i++)
             {
-                float? target = row.poses[i].ReadTarget(module.GetValue(row.poses[i].targetField));
+                float? target = ModPartPoses.ReadSaved(row.poses[i], module);
                 if (!target.HasValue) continue;
                 if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
                 baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));
