@@ -100,7 +100,7 @@ count = { min = 0, max = 0 }
 #
 # 2026-12-28: a sixteenth cell (CockpitHatchEva_OfAHeldKerbal_IsRefused, todo
 # COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD) moves total and passed by one; its host needs, a crewed part
-# with a hatch, are this pod's. The new pin is unflown. The history below is of the first fifteen.
+# with a hatch, are this pod's. Flown `2026-12-28_1353`: PASS. The history below is of the first fifteen.
 #
 # EVIDENCE STANDING: MEASURED THREE TIMES, RE-MEASURED 2026-08-05 AFTER A
 # DELIBERATE MOVE. Flown 2026-08-04 (run `2026-08-04_2212_H31-crew-reservation`:
