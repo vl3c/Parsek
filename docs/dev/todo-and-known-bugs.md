@@ -46,7 +46,7 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
-## ~~LOST-LAMP-STAYS-LIT: a lamp that fails with Dang It! stays lit on the replay~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; recorder, visual, low; FIXED 2026-12-28, unit test, in-game cell in H37 not flown yet]
+## ~~LOST-LAMP-STAYS-LIT: a lamp that fails with Dang It! stays lit on the replay~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; recorder, visual, low; FIXED 2026-12-28, unit test, in-game cell green (H37, run `2026-12-28_1526`)]
 
 - Dang It! 0.7.21.1 switches a failed lamp off and takes its `ModuleLight` off the part in the same call (`ModuleLightsReliability.DI_Disable`), so that the ship's light switch no longer reaches it. The light poll reads that module, found none, and never wrote the LightOff.
 - Fix: `PartStatePoller.PollRemovedLamp`, called by both recorders' light loops for a part without a `ModuleLight`: a part noted as lit or blinking whose prefab has the module gets LightOff and LightBlinkDisabled, once. The set of lit parts also holds parts lit by a colour changer or a mod's own light module, which the prefab test and `OwnsFamily` leave alone. A repair puts the module back, and the ordinary poll records the lamp from there.

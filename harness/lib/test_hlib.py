@@ -4341,7 +4341,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
         # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
-        # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), unflown.
+        # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), flown green.
         "H37-part-event-fidelity":   ("PartEventFidelity", 8, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot

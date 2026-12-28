@@ -222,7 +222,7 @@ count = { min = 0, max = 0 }
 # (LampThatLosesItsModuleIsRecordedAsOff, todo LOST-LAMP-STAYS-LIT): a real one-lamp vessel is
 # spawned 150 m above the active one, lit, and its ModuleLight taken off the part; the
 # recorder's own light poll must write LightOff once. Stock always loads a lamp, so it is
-# pinned whole; its first flight is owed.
+# pinned whole; green on its first flight (`2026-12-28_1526`).
 required  = ["BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
