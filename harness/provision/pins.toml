@@ -1298,3 +1298,36 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[aviationlights]
+# Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo
+# MOD-LIGHTS-ON-REPLAYS). GitHub release asset; its AviationLights.dll decompiles to the tagged source.
+# Hash computed from that asset. 301054 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.2.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/AviationLights/releases/download/RELEASE/4.2.1.2/AviationLights-4.2.1.2.zip"
+sha256 = "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0"
+gamedataFolders = ["AviationLights"]
+
+[surfacelights]
+# Surface Mounted Lights 1.19 (ihsoft), CC-BY-NC-SA-4.0. GitHub release asset; its SurfaceLights.dll
+# decompiles to the tagged source. The zip also carries an old ModuleManager, which gamedataFolders
+# leaves out. Hash computed from that asset. 265863 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.19"
+downloadUrl = "https://github.com/ihsoft/SurfaceLights/releases/download/1.19/SurfaceLights_v1.19.zip"
+sha256 = "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1"
+gamedataFolders = ["SurfaceLights"]
+
+[enginelightrelit]
+# Engine Lighting Relit 1.6.4.1 (linuxgurugamer), MIT. GitHub release asset; its DLL decompiles to the
+# tagged source. Needs ToolbarController and ClickThroughBlocker, which stock-minimal sources from the
+# dev install. Hash computed from that asset. 25288 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.4.1"
+downloadUrl = "https://github.com/linuxgurugamer/EngineLightRelit/releases/download/1.6.4.1/EngineLightRelit-1.12.0-1.6.4.1.zip"
+sha256 = "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88"
+gamedataFolders = ["EngineLightRelit"]
