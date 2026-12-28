@@ -75,7 +75,9 @@ namespace Parsek.TestCommands
 
         /// <summary>One entry per pose of the table; a pose without one is excluded <c>no-control</c>.
         /// The tilting engine works out its inversion on its first frame from the part's place relative
-        /// to the scene origin, which a case part's slot decides, so it is authored as worked out.</summary>
+        /// to the scene origin, which a case part's slot decides, so it is authored as worked out.
+        /// KerBalloons' balloon has none: this family follows one transform to an end, and the balloon moves
+        /// three without one. <c>KerBalloonGhostTests</c> holds it against the real part.</summary>
         internal static readonly PartParityPosePress[] Presses =
         {
             new PartParityPosePress

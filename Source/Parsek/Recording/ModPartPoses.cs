@@ -16,6 +16,9 @@ namespace Parsek
         Turn,
         /// <summary>From one named transform's place to another's.</summary>
         Slide,
+        /// <summary>A KerBalloons balloon with its rope and cap. The target is <see cref="KerBalloonModule"/>'s
+        /// state, read from several flags; <see cref="ModPoseRow.targetField"/> names the main one.</summary>
+        Balloon,
     }
 
     /// <summary>
@@ -72,6 +75,9 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
+        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>);
+        /// null for every other pose.</summary>
+        internal Func<float?> readState;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
@@ -117,8 +123,11 @@ namespace Parsek
                     failure = pose.targetField;
                     continue;
                 }
+                Func<float?> readState = null;
+                if (pose.kind == ModPoseKind.Balloon
+                    && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
                 if (entries == null) entries = new List<ModPartPoseEntry>();
-                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target });
+                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target, readState = readState });
             }
             return entries;
         }
@@ -130,6 +139,23 @@ namespace Parsek
             if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
             return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
                 && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+        }
+
+        /// <summary>The pose's target in a saved MODULE node.</summary>
+        internal static float? ReadSavedTarget(ModPoseRow pose, ConfigNode module)
+            => pose.kind == ModPoseKind.Balloon
+                ? KerBalloonModule.SavedState(module) : ParseTarget(module.GetValue(pose.targetField));
+
+        private static float? ReadTarget(ModPartPoseEntry entry, object module)
+            => entry.readState != null ? entry.readState() : ParseTarget(entry.target.ReadText(module));
+
+        /// <summary>One poll of one pose of a live module: the event it writes, if any.</summary>
+        internal static PartEvent? PollTarget(
+            ModPartPoseEntry entry, object module, uint pid, string partName, Dictionary<ulong, float> targets, double ut)
+        {
+            PartEvent? evt = CheckTarget(entry, ReadTarget(entry, module), pid, partName, targets, ut);
+            return evt.HasValue && entry.row.kind == ModPoseKind.Balloon
+                ? KerBalloonModule.WithDeflateShare(evt.Value, module, KerBalloonModule.LivePressure) : evt;
         }
 
         /// <summary>Stores a target; the rest is the absence of one.</summary>
@@ -193,7 +219,7 @@ namespace Parsek
             int away = 0;
             for (int i = 0; targets != null && e.poses != null && i < e.poses.Count; i++)
             {
-                float? target = ParseTarget(e.poses[i].target.ReadText(e.module));
+                float? target = ReadTarget(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;

@@ -695,6 +695,18 @@ namespace Parsek
                     },
                 },
             },
+            // KerBalloons. Its size and its tilt follow the air and the ground below, so the state is all.
+            new ModPartModuleRow
+            {
+                moduleName = KerBalloonModule.ModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Balloon, targetField = KerBalloonModule.InflatedField,
+                        transformField = KerBalloonModule.BalloonNameField,
+                    },
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];

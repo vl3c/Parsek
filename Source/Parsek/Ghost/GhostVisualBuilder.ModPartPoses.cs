@@ -27,8 +27,9 @@ namespace Parsek
                     ModPoseRow pose = row.poses[i];
                     if (!ModPartPoses.HasPose(pose, module)) continue;
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
-                    ModPoseGhostInfo info = BindModPose(
-                        pose, module, left, modelRoot, modelNode, cloneMap, out string missing);
+                    ModPoseGhostInfo info = pose.kind == ModPoseKind.Balloon
+                        ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out string missing)
+                        : BindModPose(pose, module, left, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName, $"no transform '{missing}'");

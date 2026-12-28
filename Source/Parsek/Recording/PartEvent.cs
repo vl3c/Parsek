@@ -178,6 +178,8 @@ namespace Parsek
         /// flaps and slats, air brake and tilting engines). <c>moduleIndex</c> is the pose's place among
         /// all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>), <c>value</c> the target: signed
         /// degrees, or 0 / 1 for one with two ends. One event per change, never sampled angles.
+        /// A KerBalloons balloon writes its state: 0 packed, 1 filling or full, 2 gone, plus the share of
+        /// its size it was let out from (<see cref="KerBalloonModule"/>).
         /// </summary>
         ModulePoseSet = 52
     }

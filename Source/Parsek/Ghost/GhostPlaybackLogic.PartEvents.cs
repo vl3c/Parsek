@@ -65,8 +65,10 @@ namespace Parsek
         {
             if (rec.PartEvents == null || rec.PartEvents.Count == 0)
             {
-                // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
+                // A warm nozzle cools in a recording with no events (the KSC path reaches only here), and a
+                // balloon that was out from the start follows the air.
                 UpdateNozzleGlows(state, currentUT);
+                UpdateKerBalloons(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -182,6 +184,7 @@ namespace Parsek
             UpdateParachuteCanopyAim(state, currentUT);
             // Same again: a pure function of the recorded UTs, so a second call writes nothing.
             UpdateNozzleGlows(state, currentUT);
+            UpdateKerBalloons(state, currentUT);
         }
 
         /// <summary>
