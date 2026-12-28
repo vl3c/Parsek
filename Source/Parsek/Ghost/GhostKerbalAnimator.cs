@@ -47,7 +47,7 @@ namespace Parsek
         {
             int count = 0;
             foreach (GhostPartTag tag in ghost.GetComponentsInChildren<GhostPartTag>(true))
-                if (tag.name != GhostVisualBuilder.HeldPartObjectName) count++;
+                if (tag.name != GhostPartTag.HeldPartObjectName) count++;
             return count;
         }
 

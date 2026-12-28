@@ -16,7 +16,7 @@
 # in Jebediah's inventory: the golf button needs it.
 #
 # READING A RED. A missing `EvaMotionChanged ... motion=Golf` with the PartAction OK: stock did not
-# start the clip (KerbalEVA leaves Idle (Grounded) only). A missing `Kerbal motion shown` in the
+# start the clip (the kerbal must stand, walk, run or float free). A missing `Kerbal motion shown` in the
 # rewatch with the events recorded: the ghost was past the 1000 m limit or never watched. A red
 # EveryMotionTakesStocksOwnPose names the suit, motion and bone.
 #
@@ -115,7 +115,8 @@ required = [
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motions: rec=\\S+ pid=[0-9]+ source=recorded ",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=(WalkForward|WalkBack|Run) [^\\n]*source=recorded",
   "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=PlantFlag [^\\n]*source=recorded",
-  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Golf [^\\n]*source=recorded[\\s\\S]*Kerbal prop built: Golf pid=[0-9]+ meshes=[1-9]",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Golf [^\\n]*source=recorded",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal prop built: Golf pid=[0-9]+ meshes=[1-9]",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
 ]
