@@ -230,6 +230,10 @@ player's own pushes. When the undock is recorded and the station gets no piece o
 is left out, because the push of the undock is not in that orbit. A station with no crew and no command part gets no recorded undock at all: what follows in that
 recording is the ship's own flight home, so such a station is judged by the orbit it had at the dock. The coast had to be fitted first: a slide from the recorded path to the live station
 between 2,300 m and 200 m is about 37 m/s for 500 m, and about 940 m/s for a push of 10 m/s in low orbit (up to 12.5 km off).
+On the ground the limit is 100 m, the one he gave for a base that takes over from a lost one (12-13), and the place is read the same way: where the recorded flight leaves
+the base, a drive while docked or of its own in that flight included. BUILT 2026-12-28 for routes, for a stop's base and the base a route starts at (`RouteBasePlace.cs`,
+`RouteBaseGate.cs`); before that only stations in orbit were checked, and a base that was driven away still got its cargo while the ship docked at the empty spot. A
+base in a recording from before 2026-09, known by the number of its craft file alone, is not checked: that number may belong to a later launch of the same craft.
 In all 23 recorded docks in orbit whose station is in the save, the station nobody touched is still on the orbit it was left on (`StationLeftOrbitTests`).
 
 Worked out from that, case by case:
@@ -237,6 +241,7 @@ Worked out from that, case by case:
 | Case | Loop | Route |
 |---|---|---|
 | Nobody touched the station since the recording | Leaves when the real one is in place, docks with it, undocks and flies on to its end | Leaves when the real one is in place |
+| The player drove a base on the ground more than 100 m from its place | Goes on where the recording was flown | Holds, and goes on by itself when the base is back within 100 m |
 | The player flew the station on, from the tip of its recording | Goes on with a ghost of the station, and shows the flight to its end, the way home too | Holds: the cargo would arrive where no station is |
 | The station was refuelled, extended or docked to a bigger ship, on the same orbit | Docks with the real one | Docks at the same part, on the bigger ship, and fills what it has now |
 | The station was destroyed or recovered | Goes on with the ghost | Stops there: no new target in orbit; on the ground a base within 100 m takes over |

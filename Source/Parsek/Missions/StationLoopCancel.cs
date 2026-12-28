@@ -77,6 +77,7 @@ namespace Parsek
             // message names the station that held it (a route can be held for its origin
             // station or a stop's).
             public string HeldStationName;
+            public uint HeldStationPid;
             // True when the route is held for its origin station, false for a
             // stop's. The hold ends silently (no resumed message) when the reading of THIS kind
             // is gone (RouteStationOrbitGate.ObserveHold).
@@ -204,6 +205,10 @@ namespace Parsek
                 case StationOrbitClass.OtherBody:
                     cause = station + " now orbits another body";
                     break;
+                case StationOrbitClass.LeftItsPlace:
+                    cause = station + " was moved away from its place on this route";
+                    fix = "put it back within 100 m of it to resume deliveries";
+                    break;
                 case StationOrbitClass.Moved when movedBySpeed:
                     cause = station + " now passes the docking point at a different speed";
                     break;
@@ -216,10 +221,11 @@ namespace Parsek
         }
 
         /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>
-        internal static string FormatRouteResumedMessage(string routeName, string stationName)
+        internal static string FormatRouteResumedMessage(
+            string routeName, string stationName, StationOrbitClass heldFor = StationOrbitClass.Moved)
         {
             return RouteHead(routeName) + " resumed: " + NameOr(stationName, StationFallbackName)
-                + " is back on its recorded orbit.";
+                + (heldFor == StationOrbitClass.LeftItsPlace ? " is back in its place." : " is back on its recorded orbit.");
         }
 
         // The fix half as its own sentence.
@@ -462,6 +468,7 @@ namespace Parsek
                 {
                     Cancelled = held, Class = cls, MovedBySpeed = movedBySpeed,
                     HeldStationName = held ? reading.StationName : null,
+                    HeldStationPid = held ? reading.StationPid : 0u,
                     HeldForOrigin = held && heldForOrigin,
                 };
                 string seededLine =
@@ -481,7 +488,10 @@ namespace Parsek
             if (!stateChanged)
             {
                 if (held)
+                {
                     e.HeldForOrigin = heldForOrigin;
+                    e.HeldStationPid = reading.StationPid;
+                }
                 if (held && (e.Class != cls || e.MovedBySpeed != movedBySpeed
                     || !string.Equals(e.HeldStationName, reading.StationName, StringComparison.Ordinal)))
                 {
@@ -497,10 +507,12 @@ namespace Parsek
             }
 
             string releasedStation = e.HeldStationName ?? reading.StationName;
+            StationOrbitClass heldFor = e.Class;
             e.Cancelled = held;
             e.Class = cls;
             e.MovedBySpeed = movedBySpeed;
             e.HeldStationName = held ? reading.StationName : null;
+            e.HeldStationPid = held ? reading.StationPid : 0u;
             e.HeldForOrigin = held && heldForOrigin;
             string stateWord = held ? "held" : "released";
             double clock = ParsekLog.LogClockSeconds();
@@ -508,7 +520,7 @@ namespace Parsek
             {
                 string message = held
                     ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed)
-                    : FormatRouteResumedMessage(routeName, releasedStation);
+                    : FormatRouteResumedMessage(routeName, releasedStation, heldFor);
                 ParsekLog.ScreenMessage(message, MessageDurationSeconds);
                 ParsekLog.Info(Tag, $"Station route hold screen message: route='{routeName ?? "?"}' id={routeId}" +
                     $" {stateWord} text='{message}'");
@@ -526,14 +538,19 @@ namespace Parsek
 
         /// <summary>True when the route's station hold memory says it is held;
         /// <paramref name="heldForOrigin"/> is true when it is held for its origin station, false
-        /// for a stop's. False (and false) when the route is not held or was not observed since
-        /// the last load or <see cref="ForgetRouteHold"/>.</summary>
-        internal static bool TryGetRouteHoldKind(string routeId, out bool heldForOrigin)
+        /// for a stop's, with the cause and the pid of that station or base. False (and defaults) when
+        /// the route is not held or was not observed since the last load or <see cref="ForgetRouteHold"/>.</summary>
+        internal static bool TryGetRouteHoldKind(
+            string routeId, out bool heldForOrigin, out StationOrbitClass cls, out uint stationPid)
         {
             heldForOrigin = false;
+            cls = StationOrbitClass.Match;
+            stationPid = 0u;
             if (string.IsNullOrEmpty(routeId) || !byRoute.TryGetValue(routeId, out Entry e) || !e.Cancelled)
                 return false;
             heldForOrigin = e.HeldForOrigin;
+            cls = e.Class;
+            stationPid = e.HeldStationPid;
             return true;
         }
 
