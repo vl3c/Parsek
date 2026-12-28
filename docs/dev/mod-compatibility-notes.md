@@ -771,6 +771,19 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
+## Kerbal Memorial (read on 2026-12-28)
+
+Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBlocker, ToolbarController and SpaceTuxLibrary; CKAN also names ModuleManager). Read from its source, which compiles against KSP 1.12.5; the published download was not compared with it. Not flown with Parsek. No support is built.
+
+- It keeps a list of dead and missing kerbals in the save, from stock's crew events and a look at the roster every second. Its wall, statistics and accident signs read that list.
+- **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
+- **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
+- **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
+- **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
+- **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
