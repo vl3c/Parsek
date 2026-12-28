@@ -22,12 +22,12 @@
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) MRW-12's host; its flight has no walk, flag or kit;
 # (2) explicit-UT waits only; (3) dwells are the clips' lengths; (4)(5) no burns or coasts; (6) every
-# verb refuses at once; (7) the tree count is exact, the batch split is open until the first flight;
-# (8) operator until a p50 exists; (9) owed.
+# verb refuses at once; (7) the tree count and the batch split are exact;
+# (8) operator until a p50 exists; (9) one green run of 200 s.
 #
 # STATUS: AUTHORED 2026-12-28. Run 1 (2026-12-28_1333) red on 2 of 5 cells: lamp and parachute left behind
 # (fixed), and the plain female suit compared with the vintage one (the test, fixed). Run 2 (2026-12-28_1418):
-# all 6 cells green, the rewatch half refused at the camera step (fixed in the seam). A green run is owed.
+# all 6 cells green, the rewatch half refused at the camera step (fixed in the seam). Run 3 (2026-12-28_1433): PASS.
 # =============================================================================
 # Budget: load 300, batch 300, EVA verbs 120 + 90 + 180 + 120, waits 300, commit / exit / two saves 480,
 # rewatch 300 + 300, its waits 420.
@@ -60,7 +60,7 @@ steps = [
   { cmd = "MissionMark",       args = { label = "eva27 exit" },                            expect = "OK" },
   { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
-  # Sideways: held exactly behind him, stock never settles which way to turn and he stands still.
+  # Sideways, so that the camera sees him from the side for a while.
   { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "6" }, label = "mv", expect = "OK", budget = 90 },
   { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
   { cmd = "WarpToUT",          args = { ut = "${mv.endUT+20}", maxRate = "1" },            expect = "OK", budget = 60 },
@@ -108,8 +108,7 @@ minCompared = { kerbals = 1, vessels = 1 }
 
 [expectations.logContracts]
 required = [
-  # Six cells; the split is left open until the first flight.
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KerbalMotions scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=KerbalMotions scene=FLIGHT",
   "\\[KerbalMotions\\] sheet drawn: part=\\S+ motions=[1-9][0-9]+ ",
   "Tree branch created: type=EVA",
   # RECORDED: each thing he does, at its start.

@@ -40,6 +40,8 @@ Not released yet.
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
+- **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
+  RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -134,6 +136,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
+  your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 
 ## 1.0.6
 
