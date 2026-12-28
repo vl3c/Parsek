@@ -157,6 +157,31 @@ icons. No GameEvent announces a change.
 - **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
   check starts again at each load.
 
+## Mk-33, MOLE and the Wild Blue plugins (read on 2026-12-28)
+
+Angel-125's Mk-33 1.3.2 and MOLE 1.31.2, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses two of the same plugins. None of them was flown with Parsek. No support is built.
+
+**Mk-33** (configs GPL-3, art all rights reserved)
+- Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
+- No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
+- Dark on replays: the landing light on the nose and main gear, and the brake light (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
+- Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
+
+**MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
+- Safe by source: no network, no other programs, no Harmony; pictures for its screens are read from disk. The Wild Blue DLLs in the GitHub zip match builds of the source (one iterator in WBIResources is printed differently by the decompiler). KerbalActuators and the zip's ModuleManager were not compared. Install by CKAN: the zip brings its own, older ModuleManager.
+- WBIResources changes stock parts: the Hitchhiker can also work as a laboratory, the RTG and the large fuel cell move to another tech node, fuel cells also make water, and both drills use the mod's own drill module.
+- Experiments give stock science with stock subjects, so the timeline counts them once. A rare result unlocks a tech node; Parsek files that as a free unlock (`FreeTechUnlockCapturePatch`).
+- The "Science!" laboratory work (Hitchhiker and the station modules, 0.5 science every 6 hours) can be earned twice after a rewind (todo WILD-BLUE-LAB-SCIENCE-TWICE) and is paid for the time a Parsek time jump skips (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP).
+- A miner that Parsek puts back at the end of its recording can stop mining (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+- Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
+
+**Psi Wedge** (CC BY-NC-ND, configs only): its lights and part switches are handled already. It shares the laboratory science and time jump faults through WBIResources. Its `ModuleTimedScienceExperiment` was not read.
+
+**Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
+
+**What support would take:** one small to medium PR for all three mods: mesh rules in `GhostMeshSwitches`, light rows in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the laboratory payment, the cycle clock in `ConverterJumpPolicy`, drills found by type, and one test install with a parity lane. DockRotate would be a job of its own.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).

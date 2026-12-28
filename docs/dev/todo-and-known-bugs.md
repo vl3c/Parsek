@@ -33,6 +33,46 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## RENAMED-DRILL-STOPS-AFTER-A-REPLAY: with a mod that renames the stock drills, a miner put back after its recording can stop mining [FOUND 2026-12-28 by reading MOLE's plugins, not seen in the game; mod support, low; OPEN]
+
+- `SpawnedHarvesterRestore` turns a miner's drills on again after Parsek puts the ship back, because stock switches them off while the ship settles. It finds them by the exact module name `ModuleResourceHarvester`.
+- WBIResources (needed by MOLE) renames that module on both stock drills to `WBIGoldStrikeDrill`, a subclass, so they are passed over and stay off.
+- Fix: take every subclass of `ModuleResourceHarvester`, as `ConverterJumpPolicy.IsConverterModuleName` does for converters, and match a drill by its own module name.
+
+---
+
+## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE or Psi Wedge, "Science!" laboratory work can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; OPEN, no go to build yet]
+
+- `WBIOmniConverter.produceYieldResources` pays by a bare `AddScience(..., ScienceTransmission)` with no subject. The ledger files no row for it, and the next update books it as a nameless `StockPoolAdjustment` on that date.
+- After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
+- Fix: a `ModMoneyScope` around that method, keyed by the ship's launch id, as for ResearchBodies.
+
+---
+
+## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; OPEN, no go to build yet]
+
+- `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` counts its cycles from its own saved `cycleStartTime`, and pays every cycle that passed at once.
+- Fix: move `cycleStartTime` too, on loaded ships, unloaded ships and ships put back after a jump.
+
+---
+
+## GEAR-LANDING-LIGHT-DARK-ON-REPLAYS: a landing light that is an animation on a landing gear, and a gear's brake light, stay dark on replays [FOUND 2026-12-28 by reading Mk-33's configs, not seen in the game; replays, low; OPEN]
+
+- The recorder's animation poll skips every part that has a `ModuleWheelDeployment`, so that the gear's own fold is not recorded twice. Mk-33's nose and main gear carry their landing light as a second `ModuleAnimateGeneric` (`Mk33LandingLight`), which is skipped with it.
+- `ModuleStatusLight`, which Mk-33 uses as a brake light, is read nowhere in Parsek. Whether a stock part uses it was not checked.
+- Fix: skip only the animation that belongs to the gear. Record the light as a light, not as a deploy (see ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+
+---
+
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, and Mk-33 with the Decals mod, look wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; OPEN, no go to build yet]
+
+- Wet workshops (`WBIWetWorkshop`): tank and workshop are drawn at once, and the conversion in flight is not recorded.
+- Station and drydock lights (`MOLEModuleLight`) stay dark. The Skylab solar panel (`WBIModuleMirroredSolarPanel`) shows both sides.
+- Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture.
+- Where each fits, and the size: compatibility notes, "Mk-33, MOLE and the Wild Blue plugins".
+
+---
+
 ## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
 
 - Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.
