@@ -253,6 +253,18 @@ required = true
 pin = "kerbalengineer"
 reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button; lane KER-1."
 
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
+
+[[optionalMods]]
+name = "ConformalDecals"
+required = true
+pin = "conformaldecals"
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the DecalParts cells, lane PP-51."
+
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"
