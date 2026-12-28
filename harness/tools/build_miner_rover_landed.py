@@ -409,7 +409,8 @@ def expected_files() -> Dict[str, bytes]:
         for name in names:
             path = os.path.join(root, name)
             rel = os.path.relpath(path, BASE_DIR).replace(os.sep, "/")
-            if rel in EDITED:
+            # The base's own craft are for the lanes that launch them (BLN-1), not for this save.
+            if rel in EDITED or rel.startswith("Ships/"):
                 continue
             files[rel] = _read_bytes(path)
     sfs, meta = build_texts()

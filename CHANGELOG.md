@@ -16,6 +16,8 @@ Not released yet.
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
   Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.

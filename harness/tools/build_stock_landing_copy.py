@@ -61,7 +61,7 @@ import stocklandingcopy as slc  # noqa: E402
 SAVES_DIR = os.path.join(_HARNESS, "fixtures", "saves")
 LOCAL_SAVES_DIR = os.path.join(_HARNESS, "fixtures", "local-saves")
 DEFAULT_TEMPLATE = "fresh-sandbox"
-_TEMPLATE_SKIP_TOP = ("persistent.sfs", "persistent.loadmeta", "Parsek", "analysis")
+_TEMPLATE_SKIP_TOP = ("persistent.sfs", "persistent.loadmeta", "Parsek", "analysis", "Ships")
 
 
 def _read(path: str) -> bytes:
