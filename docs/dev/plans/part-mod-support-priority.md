@@ -47,7 +47,8 @@ works out of the box when it uses KSP's own modules. `PartStatePoller` records e
 `ModuleAnimateGeneric` deploys, `ModuleDeployablePart` (solar panels, radiators, antennas),
 wheels, cargo bays, chutes, stock robotics, and the ghost applies B9PartSwitch `TRANSFORM`
 subtypes; the polls cast to the stock type, so a mod's subclass counts too. Supply routes move
-any resource by name, so Community Resource Pack resources need nothing.
+any resource by name, so Community Resource Pack resources need nothing (but for its intake
+gases, todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO).
 
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
@@ -184,7 +185,7 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
 | Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
-| Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
+| Community Resource Pack | 2.34M | Supply routes already move its resources; its intake gases are still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
 
 The README names KIS, VesselMover, Kerbal Powers Armory and Kerbal Powers Interstellar as not supported.
 The four groups left out on 2026-12-16 are only noted, here and in `docs/dev/mod-compatibility-notes.md`.
@@ -277,8 +278,8 @@ part packs". In order of use:
 
 | Mods | CKAN downloads | Work |
 | --- | --- | --- |
-| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945 |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
 | Rational Resources | 0.10M | Its parts: section 9. Small: the intake air fault (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO), which supported mods meet too |
 | Psi Wedge | 0.02M | Later: its two Wild Blue plugins have to be read first |
-| Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older |
+| Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |
 | Impulse Party with Blueshift | not looked up | Advised against: a warp drive |
