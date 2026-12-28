@@ -11,6 +11,8 @@ namespace Parsek
     /// </summary>
     internal static class StrategySlotLimits
     {
+        private static string AdministrationId => KspFacilityIds.ToUpgradeableFacilityId("Administration");
+
         /// <summary>Test seam for the live table. Null in production.</summary>
         internal static Func<int, int> LiveLimitProviderForTesting;
 
@@ -18,6 +20,18 @@ namespace Parsek
         internal static int ForLevel(int level)
         {
             return Usable(LiveLimit(level), StrategiaStrategies.ReservedSlots());
+        }
+
+        /// <summary>
+        /// The limit at one 0-based level of a building a mod gave its own number of levels
+        /// (<see cref="CommittedFutureEntry.FacilityLevelCount"/>), asked the way stock asks it: at
+        /// the level's fraction. Several such levels share a ledger level, but not a limit.
+        /// </summary>
+        internal static int ForOwnLevel(int levelIndex, int levelCount)
+        {
+            float fraction = (float)levelIndex / (levelCount - 1);
+            int tier = StockFacilityLevels.LedgerLevelFromNormalized(AdministrationId, fraction);
+            return Usable(ReadOrStock(() => ReadLiveLimit(fraction, tier), tier), StrategiaStrategies.ReservedSlots());
         }
 
         /// <summary>Pure: the slots a new strategy may take of <paramref name="limit"/>.</summary>
@@ -41,9 +55,15 @@ namespace Parsek
         {
             var seam = LiveLimitProviderForTesting;
             if (seam != null) return seam(level);
+            return ReadOrStock(() => ReadLiveLimit(
+                StockFacilityLevels.NormalizedFromLedgerLevel(AdministrationId, level), level), level);
+        }
+
+        private static int ReadOrStock(Func<int> read, int level)
+        {
             try
             {
-                return ReadLiveLimit(level);
+                return read();
             }
             catch (Exception ex)
             {
@@ -54,12 +74,11 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int ReadLiveLimit(int level)
+        private static int ReadLiveLimit(float fraction, int level)
         {
             GameVariables variables = GameVariables.Instance;
             if (ReferenceEquals(variables, null)) return StockLimit(level);
-            return variables.GetActiveStrategyLimit(StockFacilityLevels.NormalizedFromLedgerLevel(
-                KspFacilityIds.ToUpgradeableFacilityId("Administration"), level));
+            return variables.GetActiveStrategyLimit(fraction);
         }
     }
 }

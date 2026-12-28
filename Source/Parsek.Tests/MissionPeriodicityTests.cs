@@ -2854,6 +2854,16 @@ namespace Parsek.Tests
             Assert.Equal(50.0, MissionPeriodicity_QuantizePublic(50.0, 0.0), 6);
         }
 
+        [Fact]
+        public void Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself()
+        {
+            // Guards: the multiple a hair short is taken (not a whole period more), and the result is still
+            // no shorter than the cadence, or a flight of that length overlaps itself.
+            Assert.Equal(145.000000000016, MissionPeriodicity_QuantizePublic(145.000000000016, 5.0));
+            Assert.Equal(145.0, MissionPeriodicity_QuantizePublic(144.999999999984, 5.0));
+            Assert.Equal(150.0, MissionPeriodicity_QuantizePublic(145.001, 5.0));
+        }
+
         // Thin wrapper so the quantize test reads through the builder's internal helper.
         private static double MissionPeriodicity_QuantizePublic(double cadence, double p)
             => MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP(cadence, p);

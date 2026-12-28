@@ -280,6 +280,33 @@ namespace Parsek.Tests
             Assert.True(Activate(Index(On(200.0, "B"), AdminUpgrade(250.0, 2)), "A", new string[0], 1).Blocked);
         }
 
+        // catches: a later level of an Administration building with its own number of levels
+        // read with the limit of its 1..3 tier. Level 5 of 10 is tier 2 and holds 2 here.
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public void Activation_ABuildingWithItsOwnLevels_IsAskedForThatLevel(int slotsAtThatLevel, bool blocked)
+        {
+            GameAction upgrade = AdminUpgrade(150.0, 2);
+            upgrade.FacilityLevelIndex = 4;
+            upgrade.FacilityLevelCount = 10;
+            var decision = StrategyReservationPredicates.EvaluateActivation(
+                Index(upgrade, On(200.0, "B"), On(210.0, "C")), "A", 100.0, new string[0], 1,
+                tier => throw new InvalidOperationException(),
+                slotsForOwnLevel: (level, count) => level == 4 && count == 10 ? slotsAtThatLevel : -1);
+            Assert.Equal(blocked, decision.Blocked);
+        }
+
+        // catches: another answer than stock's table when the game cannot be asked.
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(4, 3)]
+        [InlineData(9, 5)]
+        public void SlotsForAnOwnLevel_WithoutTheGame_AreStocks(int level, int expected)
+        {
+            Assert.Equal(expected, StrategySlotLimits.ForOwnLevel(level, 10));
+        }
+
         [Fact]
         public void Activation_OverflowOnlyNow_IsStocksOwnCheck_NotReported()
         {

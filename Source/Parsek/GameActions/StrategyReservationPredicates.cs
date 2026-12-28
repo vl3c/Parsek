@@ -141,6 +141,8 @@ namespace Parsek
         /// (<c>Administration.MaxActiveStrategies</c>).</param>
         /// <param name="slotsForLevel">Slot limit for a 1-based Administration level;
         /// null uses <see cref="LedgerOrchestrator.GetStrategySlots"/>.</param>
+        /// <param name="slotsForOwnLevel">The same for a building with its own number of levels
+        /// (0-based level, level count); null uses <see cref="StrategySlotLimits.ForOwnLevel"/>.</param>
         internal static StrategyActivationDecision EvaluateActivation(
             CommittedFutureIndex index,
             string strategyId,
@@ -148,7 +150,8 @@ namespace Parsek
             IEnumerable<string> activeNow,
             int currentLimit,
             Func<int, int> slotsForLevel = null,
-            IReadOnlyList<StrategyTagInfo> stockStrategies = null)
+            IReadOnlyList<StrategyTagInfo> stockStrategies = null,
+            Func<int, int, int> slotsForOwnLevel = null)
         {
             var none = new StrategyActivationDecision { Kind = StrategyActivationBlockKind.None };
             if (index == null || string.IsNullOrEmpty(strategyId)) return none;
@@ -184,6 +187,7 @@ namespace Parsek
             events.Sort(CompareSlotEvents);
 
             Func<int, int> slots = slotsForLevel ?? LedgerOrchestrator.GetStrategySlots;
+            Func<int, int, int> ownSlots = slotsForOwnLevel ?? StrategySlotLimits.ForOwnLevel;
             var active = new HashSet<string>(StringComparer.Ordinal);
             if (activeNow != null)
                 foreach (var id in activeNow)
@@ -198,7 +202,7 @@ namespace Parsek
                 {
                     case 0:
                         if (e.FacilityToLevel > 0)
-                            limit = (int)ContractSlotReservation.LimitAfterLevelChange(limit, e, slots);
+                            limit = (int)ContractSlotReservation.LimitAfterLevelChange(limit, e, slots, ownSlots);
                         break;
                     case 1:
                         active.Remove(e.Key);
