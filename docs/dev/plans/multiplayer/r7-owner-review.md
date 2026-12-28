@@ -350,7 +350,9 @@ Owner: "we need notification messages in the color of the player when they do so
   COUNTS and STAGES of the own standing, `Extend`), `StandingCodec.Stages`, `RivalImport.Stages` (a counted share of a rival is fetched and kept),
   `ParsekRaceStageEnd` and `RaceSetupDialog.Stages` (the dialog), `SpaceRaceText.Stages`. The dialog and the window ask `RaceSyncDriver` (`Finals`, `WaitsFor`,
   `CanExtend`, `Extend`, `StopPlaying`). The page for joining shows the end the game has now, from the standings in the folder.
-- **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19f.
+- **New rule** (owner, 2026-12-28 23:53 UTC): a winner is declared at the end, waiting for nobody, and the next stage starts when two players have chosen it. The design has it;
+  the build still has the rule before it (one player extends once everybody has synced).
+- **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19h.
 - **The steps:**
   1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included, made into one line of ends by the rules of 7.10 ("Two at once"). It answers which ends have passed,
      which one runs now, which standing of each player counts for each and who has not synced since the last. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
