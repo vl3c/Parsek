@@ -129,11 +129,13 @@ namespace Parsek
             GhostAssetOwner.Attach(root);
             root.SetActive(false);
 
+            Transform visualsRoot = EnsureGhostVisualsRoot(root.transform);
             return new PendingGhostVisualBuild
             {
                 rootName = rootName,
                 root = root,
-                visualsRoot = EnsureGhostVisualsRoot(root.transform),
+                visualsRoot = visualsRoot,
+                tiledShip = GhostTiledShip.Begin(visualsRoot, snapshotNode, partNodes, rec?.VesselName),
                 snapshotNode = snapshotNode,
                 partNodes = partNodes,
                 raiseLightVisualOnly =
@@ -203,7 +205,8 @@ namespace Parsek
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
-                            waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines);
+                            waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
+                            tiledShip: build.tiledShip, partIndex: build.nextPartIndex - 1);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -1111,7 +1114,7 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null)
+            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1229,6 +1232,9 @@ namespace Parsek
             // A decal part's model is the paper it shows in the editor: in flight the decal is drawn on the
             // part below, which is built by the end of the ghost (GhostDecal.AttachAll).
             if (GhostDecal.TryMark(partRoot, prefab, partNode, partName, persistentId))
+                return true;
+            // A tiled heat shield's model is a box for the parts list: its tiles are laid on the hull later.
+            if (GhostTiledShip.TryMark(tiledShip, partIndex, partRoot, prefab, partNode, persistentId))
                 return true;
 
             bool added = false;
@@ -1496,6 +1502,9 @@ namespace Parsek
                         : "(stock flight-start rule: empty bottom node or hide override)"),
                     5.0);
             }
+
+            // The part's look is complete here, and nothing has moved yet.
+            tiledShip?.Keep(partIndex, prefab, partNode, persistentId, partSize.Factor, partRoot.transform, cloneMap);
 
             // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
             // meshes and the jettison transforms; no FX, animation or module infos.

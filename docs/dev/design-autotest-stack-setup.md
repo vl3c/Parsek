@@ -539,7 +539,8 @@ mods whose parts take the shape the player gives them, each pinned: Procedural P
 Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; its example craft stay in
 the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50320. Lanes PP-49 and PP-50.
+50320. Lanes PP-49 and PP-50. Since 2026-12-28 (todo TILED-HEAT-SHIELDS) also Procedural Tiled
+Heatshield 2.0.0, zip 20 MB: one part, which the source filters of the parity lanes leave out. Lane PP-139.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -571,7 +572,8 @@ each folder has one pin: `usiexploration` owns `CommunityResourcePack` and `Comm
 Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinned apart from the
 older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
 pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
-key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
+key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77. Since
+2026-12-28 also Procedural Tiled Heatshield 2.0.0, which draws with Textures Unlimited when it is there. Lane PP-140.
 
 `modded-terrain.toml` (2026-12-28, todo BURSTPQS-SUPPORT) is `stock-minimal` plus BurstPQS 1.0.36 and what
 it needs: KSPBurst 1.7.4.15, the Burst compiler 1.7.4, Kopernicus 257 and KSPTextureLoader 1.0.47, each

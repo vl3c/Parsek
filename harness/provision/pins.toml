@@ -1357,3 +1357,14 @@ downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releas
 sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
 gamedataFolders = ["ConformalDecals"]
 gamedataRoot = "ConformalDecals-0.4.2/GameData"
+
+[proceduraltiledheatshield]
+# Procedural Tiled Heatshield 2.0.0 (timduebi, MIT): heat shield tiles laid on the part the shield is
+# glued to (GhostTiledShip). Needs ModuleManager. Its optional/ folder stays in the zip. Checksum from
+# CKAN, met by a download 2026-12-28. 20292218 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/timduebi/Procedural-Tiled-Heatshields/releases/download/v2.0.0/AblatorDecals-2.0.0.zip"
+sha256 = "44f368ba50dd248bad4d479985163490556c80b0298dd3948da5f6e6205028f7"
+gamedataFolders = ["AblatorDecals"]

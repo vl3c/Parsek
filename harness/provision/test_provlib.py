@@ -328,11 +328,12 @@ class PartPackProfileTests(unittest.TestCase):
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau", "fireflyapi", "firefly"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
-                              "routils", "serializationfix"],
+                              "routils", "serializationfix", "proceduraltiledheatshield"],
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
-                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
+                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
+                       "proceduraltiledheatshield"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {

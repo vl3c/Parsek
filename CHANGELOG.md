@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
+  glow and darken in reentry and open with doors and flaps. (TILED-HEAT-SHIELDS)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and

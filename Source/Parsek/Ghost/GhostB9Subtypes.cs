@@ -214,7 +214,7 @@ namespace Parsek
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
             WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
-            GhostDecalPlan.TextModuleName,
+            GhostDecalPlan.TextModuleName, GhostTilePlan.ShieldModuleName, GhostTilePlan.FinishModuleName,
         };
 
         /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>

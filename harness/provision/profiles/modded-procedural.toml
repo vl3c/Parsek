@@ -6,7 +6,8 @@ instanceDir = "automation/modded-procedural"   # created by CLONE
 # modded-procedural = modded-restock PLUS the three mods whose parts take the shape the player
 # gives them (2026-12-23, todo PROCEDURAL-PART-SUPPORT), all PINNED in pins.toml: Procedural
 # Parts, Procedural Fairings and B9 Procedural Wings. The part ghost parity lanes PP-49 and
-# PP-50 photograph their parts, reshaped, beside their ghosts.
+# PP-50 photograph their parts, reshaped, beside their ghosts. Since 2026-12-28 also Procedural
+# Tiled Heatshield (todo TILED-HEAT-SHIELDS, lane PP-139): one part, no other shape rule here.
 #
 # WHAT THEY NEED. ROUtils (Procedural Parts and Procedural Fairings) and, for ROUtils,
 # SerializationFix: both pinned. KSPCommunityFixes, Harmony and ModuleManager: the dev install's.
@@ -99,6 +100,12 @@ name = "SerializationFix"
 required = true
 pin = "serializationfix"
 reason = "Required by ROUtils."
+
+[[optionalMods]]
+name = "AblatorDecals"
+required = true
+pin = "proceduraltiledheatshield"
+reason = "Owner request 2026-12-28: Procedural Tiled Heatshield 2.0.0, its tiles on replays without Textures Unlimited; lane PP-139."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

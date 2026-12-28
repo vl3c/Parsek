@@ -698,6 +698,28 @@ A part whose builder throws logs `ProceduralShape failed part='..'` once per sha
 
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
+## Procedural Tiled Heatshield - tiles laid on other parts
+Todo TILED-HEAT-SHIELDS, version 2.0.0 (GameData folder `AblatorDecals`, MIT), read 2026-12-28 from its source; the released DLL is the one in the repository. It needs ModuleManager alone.
+
+Its one part, `ablativeDecal`, is a point on a hull. When the part starts, `ModuleAblativeDecal` hides the placeholder box, reads the meshes of the part it is glued to and of the parts round it, works out the tiles on a worker thread and hangs them on the pieces they lie on, flaps and doors on their own transforms. A ghost has no such module, so it showed no tiles.
+
+**How a replay gets them.** The mod lays them itself, on copies nobody sees.
+- `GhostTilePlan` (pure) reads the saved ship: its shields, the hull below each and what is at most two joints from it, which is what the mod looks at. `GhostTiledShip` notes how the ghost shows each of those parts (poses, hidden pieces, swapped and scaled meshes) before playback moves anything.
+- `GhostTileShop` makes copies of those parts, a few milliseconds a frame, joins them as saved and calls the mod's own steps through `GhostTileMod` (reflection). Every choice the player made is a saved field of the shield, so old recordings have tiles too and nothing new is recorded.
+- The finished tiles go on the ghost's own pieces under the mod's object name `AblativeDecalTiles`, so they turn with flaps, open with doors and leave with a part that comes off. All ghosts of the same saved ship share one set, its meshes and its materials.
+
+**What the mod may see.** The copies hang below an object that is active for the length of one call, so their `Start` never runs and they are drawn in no frame. They are in no vessel of the game: `part.vessel` is a `Vessel` component on an object that is never active. The mod's `OnStart` is not called, because it subscribes to game events; `GhostTileMod.Start` does the part of it that makes pictures. Of the mod's static state only `seats` (which hull a glued part sits on) takes our copies, and `ForgetSeats` takes them out again.
+
+**Cost and caps.** One ship at a time, 4 ms of copying a frame, two of the mod's builds at once; until the tiles are there the ghost shows its bare hull. At most 200 hull copies at rest, and 12 sets or two million vertices that no ghost uses; all of it is let go when a scene has loaded. A build stops when no ghost waits for it any more.
+
+**Glow and soot.** A recording holds no tile temperatures. They follow the ghost's reentry heat (`GhostTilePlan.TargetKelvin`), the colours and the soot come from the mod's own ramp and curves, and both are on the ghost alone: a property block for each submesh, and a copy of the mesh for the glow, whose strength is in the vertex colours. All ghosts together recolour at most 60000 vertices a frame.
+
+**Traps.** `AblativeDecalTilesMarker` deletes a cloned tile object on its first frame, so it is taken off a finished set. The mesh's last submesh is the glow and is drawn only while the renderer has a material for it. A younger shield leaves the area of an older one (lower `persistentId`) free, so the copies keep the saved ids and the older one is laid first. `Part.OnDestroy` raises `onPartDestroyed`, which is why hull copies are kept and used again within a scene.
+
+Known limits. Tiles come a moment after the ship. Tiles the mod sheds in flight stay on for the rest of that recording; the loss is saved on the shield (`battleLoss`), so the next recording starts without them. The glow follows the replay's plasma, not the measured heat of each tile. At the Space Center the seams at a neighbour part can differ, because the mod reads no neighbours outside flight and the editor.
+
+**Status:** xUnit-proven for what is pure (`GhostTilePlanTests`). In-game cells `TiledShields` (4 in FLIGHT, 1 at SPACECENTER, each skips without the mod); lanes PP-139 on `modded-procedural`, without Textures Unlimited, and PP-140 on `modded-usi`, with it: authored 2026-12-28, first flights owed.
+
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 
