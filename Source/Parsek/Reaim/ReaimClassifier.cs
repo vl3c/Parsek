@@ -113,6 +113,10 @@ namespace Parsek.Reaim
         // LandingTurnEligible; null on every other flight.
         public string[] PassedMoons;
 
+        // The landing turns only by the rules of 1.0.7: a probe or stage that comes down with it kept it from turning before
+        // (LandingRiderOutcome.NeedsRulesOf107). Set only with LandingTurnEligible; moves nothing by itself.
+        public bool LandsWithItsProbes;
+
         // The real station round the target the flight docks with (OrbitArrivalTurn.DecideStationArrival): the clock
         // waits by its lap instead of the target's day. Set only with LandingTurnEligible; 0 on every other flight.
         public uint ArrivalStationPid;
