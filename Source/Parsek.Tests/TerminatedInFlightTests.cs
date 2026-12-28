@@ -52,7 +52,7 @@ namespace Parsek.Tests
 
         private static bool Stamp(RecordingTree tree, string guid, Recording known, string name = "Probe") =>
             ParsekScenario.StampTreeForTerminalEvent(tree, "active", RecoveredVesselIdentity.FromRawName(name, guid),
-                TerminalState.Destroyed, 150.0, Pid, known);
+                TerminalState.Destroyed, 150.0, Pid, known, keepCommitted: true);
 
         // catches: an engine left burning on the replay, or the member still sampled after it is gone.
         [Fact]
@@ -109,6 +109,30 @@ namespace Parsek.Tests
             Assert.Null(member.TerminalStateValue);
             Assert.True(Stamp(tree, SpawnedGuid, member));
             Assert.Equal(TerminalState.Destroyed, member.TerminalStateValue);
+        }
+
+        // catches: the ship of an earlier, committed flight terminated while another ship of its
+        // mission flies on in a copy of that tree. The copy's row replaces the committed one at the
+        // commit, so an ending written on it would rewrite the committed recording.
+        [Fact]
+        public void CommittedRowOfTheFlightsCopy_KeepsItsOwnEnd()
+        {
+            RecordingTree committed = FlightTree(out _, out Recording saved);
+            saved.TerminalStateValue = TerminalState.Orbiting;
+            saved.ExplicitEndUT = 120.0;
+            RecordingStore.AddCommittedInternal(saved);
+            RecordingTree tree = RecordingTree.DeepClone(committed);
+            Recording copy = tree.Recordings["rec_probe"];
+
+            Assert.False(Stamp(tree, RecordedGuid, null));
+            Assert.Equal(TerminalState.Orbiting, copy.TerminalStateValue);
+            Assert.Equal(120.0, copy.ExplicitEndUT);
+            Assert.NotNull(copy.VesselSnapshot);
+            Assert.Contains(logLines, l => l.Contains("stamped=0 keptCommitted=1"));
+
+            // The one this flight records on in the background does end.
+            Assert.True(Stamp(tree, RecordedGuid, copy));
+            Assert.Equal(TerminalState.Destroyed, copy.TerminalStateValue);
         }
 
         [Fact]

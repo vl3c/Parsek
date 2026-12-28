@@ -726,7 +726,10 @@ namespace Parsek
         /// (<see cref="ParsekFlight.EndTerminatedVessel"/>). <paramref name="knownRecording"/> is a
         /// recording known to be this vessel's without the identity match: the background member
         /// the flight mapped to its live pid, which a spawned ship holds under another launch
-        /// guid than its recording.
+        /// guid than its recording. <paramref name="keepCommitted"/>: the running flight's tree can
+        /// be a copy of a committed one with its other ships in it, and those rows would replace
+        /// the committed ones at the commit, so each but <paramref name="knownRecording"/> keeps
+        /// its own end, as a committed recording does in the Tracking Station.
         /// </summary>
         internal static bool StampTreeForTerminalEvent(
             RecordingTree tree, string treeKind,
@@ -735,7 +738,8 @@ namespace Parsek
             double ut,
             uint vesselPid,
             Recording knownRecording = null,
-            IEnumerable<string> recoveredCrew = null)
+            IEnumerable<string> recoveredCrew = null,
+            bool keepCommitted = false)
         {
             bool anyUpdated = false;
             if (tree?.Recordings != null)
@@ -744,6 +748,7 @@ namespace Parsek
                 int skippedEarlierSegmentCount = 0;
                 int skippedReplacedCount = 0;
                 int stampedRenamedCount = 0;
+                int keptCommittedCount = 0;
                 var scenario = Instance;
                 IReadOnlyList<RecordingSupersedeRelation> supersedes =
                     object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
@@ -755,6 +760,13 @@ namespace Parsek
                     if (matchKind == VesselMatchKind.None
                         || !CanOverwriteTerminalState(rec.TerminalStateValue, state, rec.TerminalPredicted))
                         continue;
+
+                    if (keepCommitted && !ReferenceEquals(rec, knownRecording)
+                        && RecordingStore.IsCommittedRecordingId(rec.RecordingId))
+                    {
+                        keptCommittedCount++;
+                        continue;
+                    }
 
                     // An earlier segment of the same vessel (split parent, dock dominant
                     // parent, background or switch continuation) shares name + pid + guid
@@ -789,6 +801,14 @@ namespace Parsek
                         "stampedByLaunchIdentity={3} under a different recorded name " +
                         "(matched by launch guid; a vessel name is not its identity)",
                         identity.DisplayName, vesselPid, state, stampedRenamedCount));
+                }
+
+                if (keptCommittedCount > 0)
+                {
+                    ParsekLog.Info("Scenario", string.Format(CultureInfo.InvariantCulture,
+                        "UpdateRecordingsForTerminalEvent: vessel='{0}' pid={1} state={2} stamped={3} " +
+                        "keptCommitted={4} (a committed recording keeps its own end)",
+                        identity.DisplayName, vesselPid, state, stampedCount, keptCommittedCount));
                 }
 
                 if (skippedReplacedCount > 0)

@@ -776,7 +776,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(memberId))
                 tree.Recordings.TryGetValue(memberId, out member);
             bool ended = ParsekScenario.StampTreeForTerminalEvent(
-                tree, "active", identity, TerminalState.Destroyed, ut, pid, member);
+                tree, "active", identity, TerminalState.Destroyed, ut, pid, member, keepCommitted: true);
             if (member != null)
             {
                 flight.packStates.Remove(pid);
