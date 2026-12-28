@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.join(os.path.dirname(_HERE), "tools")
@@ -268,6 +269,28 @@ class StageLocalFixtureTests(unittest.TestCase):
         # With the flag off (the default) nothing is dropped either way.
         self.assertTrue(slf.classify_entry("quicksave.loadmeta",
                                            keep_quicksaves=True)[0])
+
+    def test_the_routes_of_a_staged_copy_can_be_taken_out(self):
+        src, target = tempfile.mkdtemp(prefix="parsek-fake-save-"), tempfile.mkdtemp(prefix="parsek-fake-staged-")
+        for d in (src, target):
+            self.addCleanup(shutil.rmtree, d, True)
+        kept = ["GAME", "{", "\tSCENARIO", "\t{", "\t\tid = 1", "\t}", "}", ""]
+        routes = ["\t\tROUTES", "\t\t{", "\t\t\tROUTE", "\t\t\t{", "\t\t\t\tSTOP", "\t\t\t\t{", "\t\t\t\t}", "\t\t\t}",
+                  "\t\t\tROUTE", "\t\t\t{", "\t\t\t}", "\t\t}"]
+        whole = "\r\n".join(kept[:5] + routes + kept[5:])
+        with open(os.path.join(src, "persistent.sfs"), "w", encoding="utf-8", newline="") as fh:
+            fh.write(whole)
+        with mock.patch.object(slf, "LOCAL_SAVES_DIR", target), mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(0, slf.stage(src, "x", True, False, drop_routes=True))
+        def text(*at):
+            with open(os.path.join(*at), encoding="utf-8", newline="") as fh:
+                return fh.read()
+        self.assertEqual("\r\n".join(kept), text(target, "x", "persistent.sfs"))
+        self.assertEqual(whole, text(src, "persistent.sfs"))
+        self.assertIn("supply routes: taken out", text(target, "x.staged.txt"))
+        self.assertEqual(2, slf.without_routes(whole)[1])
+        with self.assertRaises(ValueError):
+            slf.without_routes("ROUTES\n{\n")
 
     def test_plan_copy_walks_a_fake_save(self):
         src = tempfile.mkdtemp(prefix="parsek-fake-save-")

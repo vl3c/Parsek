@@ -116,7 +116,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The save's own clock, stations, names and mission settings.
-        private static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
+        internal static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
         {
             OptimizerRepeatPassSweepTests.LoadFixture(save);
             foreach (RecordingTree tree in RecordingStore.CommittedTrees.Where(t => t.BranchPoints.Exists(b => b.Type == BranchPointType.Undock)))
@@ -140,7 +140,7 @@ namespace Parsek.Tests.LoopRules
         private static IEnumerable<ConfigNode> AllNodes(ConfigNode under, string name)
             => under.GetNodes().SelectMany(c => c.name == name ? new[] { c } : AllNodes(c, name));
 
-        private static LoopFlight Looped(LoopWorld world, string tree, Dictionary<string, Mission> missions, double now)
+        internal static LoopFlight Looped(LoopWorld world, string tree, Dictionary<string, Mission> missions, double now)
         {
             LoopFlight f = LoopFlight.FromStore(world, "career", tree);
             f.NowUT = now;
