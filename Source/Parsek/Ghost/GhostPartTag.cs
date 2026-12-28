@@ -9,6 +9,9 @@ namespace Parsek
     /// </summary>
     internal sealed class GhostPartTag : MonoBehaviour
     {
+        /// <summary>The name of the part a ghost kerbal holds in front of him: drawn with the ghost, none of its parts.</summary>
+        internal const string HeldPartObjectName = "ghost_held_part";
+
         internal string partName;
     }
 }

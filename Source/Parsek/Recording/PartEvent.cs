@@ -179,7 +179,14 @@ namespace Parsek
         /// all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>), <c>value</c> the target: signed
         /// degrees, or 0 / 1 for one with two ends. One event per change, never sampled angles.
         /// </summary>
-        ModulePoseSet = 52
+        ModulePoseSet = 52,
+        /// <summary>
+        /// A kerbal on EVA started to do something else with his body: walk, run, jump, climb, swim, plant
+        /// a flag, run an experiment. <c>value</c> is the <see cref="EvaMotion"/>, <c>moduleIndex</c> how
+        /// far into it he already was (<see cref="EvaMotionElapsed"/>; 0 for a change that was seen). One
+        /// event per change, never sampled poses: the ghost plays the game's own clip from the event's UT.
+        /// </summary>
+        EvaMotionChanged = 53
     }
 
     /// <summary>

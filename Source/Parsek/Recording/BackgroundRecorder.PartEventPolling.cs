@@ -109,7 +109,8 @@ namespace Parsek
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
         ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed,
         ///                                       ModulePoseSet
-        ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded
+        ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded /
+        ///                                       EvaMotionChanged
         ///                                       (jetpack THRUST is flight-only by nature: a background
         ///                                        kerbal receives no input, so the edge never fires. That
         ///                                        is parity with reality, not a coverage gap.)
@@ -247,6 +248,8 @@ namespace Parsek
                     ParsekLog.Verbose("BgRecorder", $"Part event: {ragdollEvt.Value.eventType} '{partName}' " +
                         $"pid={p.persistentId} (bg vessel {state.vesselPid}, eva)");
                 }
+
+                EvaMotionPoll.Poll(eva, p.persistentId, partName, ut, state.evaMotionTracks, treeRec.PartEvents, "BgRecorder");
             }
         }
 
