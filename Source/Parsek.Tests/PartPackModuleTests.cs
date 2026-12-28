@@ -726,8 +726,8 @@ namespace Parsek.Tests
         public void AClipBesideAStockDeploy_StandsAsSaved(string moduleName, string saved, float expected)
         {
             Assert.True(ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row));
-            Assert.Equal(expected, GhostVisualBuilder.SavedClipPosition(row, Node("MODULE", "name=" + moduleName + "|" + saved)));
-            Assert.Equal(float.NaN, GhostVisualBuilder.SavedClipPosition(row, null));
+            Assert.Equal(expected, GhostVisualBuilder.ClipPositionFromSave(row, Node("MODULE", "name=" + moduleName + "|" + saved)));
+            Assert.Equal(float.NaN, GhostVisualBuilder.ClipPositionFromSave(row, null));
         }
 
         // ------------------------------------------------------------- B9 rules, nozzles, masks

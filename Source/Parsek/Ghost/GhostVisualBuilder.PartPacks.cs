@@ -378,7 +378,7 @@ namespace Parsek
                 int ordinal = 0;
                 for (int i = 0; i < m; i++)
                     if (prefab.Modules[i] != null && prefab.Modules[i].moduleName == module.moduleName) ordinal++;
-                float position = SavedClipPosition(row, FindModuleNode(partNode, module.moduleName, ordinal));
+                float position = ClipPositionFromSave(row, FindModuleNode(partNode, module.moduleName, ordinal));
                 if (float.IsNaN(position)) continue;
                 string clip = ResolveModPartClipName(row, module);
                 ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clip);
@@ -411,7 +411,7 @@ namespace Parsek
         /// <summary>Pure: where a deploy row's clip stands by the module's saved state: one of its two ends;
         /// NaN when nothing readable was saved, and for a one-shot clip that has not played, which leaves
         /// the model as it is.</summary>
-        internal static float SavedClipPosition(ModPartModuleRow row, ConfigNode moduleNode)
+        internal static float ClipPositionFromSave(ModPartModuleRow row, ConfigNode moduleNode)
         {
             switch (row.Classify(moduleNode?.GetValue(row.stateField)))
             {
