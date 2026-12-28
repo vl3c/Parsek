@@ -105,14 +105,6 @@ namespace Parsek
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
-
-        /// <summary>The recorded value of the pose now; null when it cannot be read.</summary>
-        internal float? Read(object module)
-        {
-            if (onlyWhile != null && !ModPartPoses.IsTrue(onlyWhile.ReadText(module))
-                || busy != null && ModPartPoses.IsTrue(busy.ReadText(module))) return 0f;
-            return ModPartPoses.ParseTarget(target.ReadText(module)) - row.restValue;
-        }
     }
 
     /// <summary>The recorder's side of <see cref="ModPoseRow"/>, called by <see cref="ModPartModulePoll"/>.</summary>
@@ -139,6 +131,14 @@ namespace Parsek
 
         internal static bool ReadFlag(object module, string field)
             => field != null && IsTrue(ModPartMember.ReadText(module, field));
+
+        /// <summary>The recorded value of the pose now; null when it cannot be read.</summary>
+        internal static float? Read(ModPartPoseEntry pose, object module)
+        {
+            if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
+                || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
+            return ParseTarget(pose.target.ReadText(module)) - pose.row.restValue;
+        }
 
         internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
 
@@ -258,7 +258,7 @@ namespace Parsek
             int away = 0;
             for (int i = 0; targets != null && e.poses != null && i < e.poses.Count; i++)
             {
-                float? target = e.poses[i].Read(e.module);
+                float? target = Read(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;

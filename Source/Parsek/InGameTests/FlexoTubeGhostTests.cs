@@ -40,6 +40,7 @@ namespace Parsek.InGameTests
         /// <summary>Longer than the recorder's half second and the ghost's slowest way back.</summary>
         private const float StandSeconds = 4f;
         private const double PlayStepSeconds = 0.05;
+        private const int DockedStop = 2;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>A moment at which the real tube stood still: where its transforms were, seen from the part.</summary>
@@ -151,8 +152,8 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(IsDocked(tube), "the tube is docked, it says " + tube.state);
                 ConfigNode startedDocked = Snapshot(tubePart.vessel, "docked");
                 stops.Add(StopNow("docked", tubePart));
-                float side = HeadMove(stops[1], stops[2]);
-                float tilt = Quaternion.Angle(stops[1].Poses[HeadTransform].rot, stops[2].Poses[HeadTransform].rot);
+                float side = HeadMove(stops[1], stops[DockedStop]);
+                float tilt = Quaternion.Angle(stops[1].Poses[HeadTransform].rot, stops[DockedStop].Poses[HeadTransform].rot);
                 ParsekLog.Info(LogTag, string.Format(IC, "FlexoTube: docked bent by {0:F3} m and {1:F1} deg, frames {2}",
                     side, tilt, Frames(tube)));
                 InGameAssert.IsTrue(side > 0.1f && tilt > 1.5f, string.Format(IC,
@@ -161,6 +162,8 @@ namespace Parsek.InGameTests
                 // ----- undocked: the head goes back to the middle -----
                 tube.Undock();
                 yield return null;
+                ships.Add(tubePart.vessel);
+                ships.Add(portPart.vessel);
                 InGameAssert.IsTrue(tubePart.vessel != portPart.vessel, "the ships are apart");
                 Move(portPart.vessel, tubePart.transform.right * 40f, tubePart.rb.velocity);
                 wait = PollUntil(poll, () => HeadInTheMiddle(tube), "the head goes back");
@@ -177,12 +180,10 @@ namespace Parsek.InGameTests
                 // ----- the replays -----
                 string wrong = ComparePlayed(startedIn, "started in", stops, 0, sink.Events, tubePart.persistentId, ghosts)
                     + ComparePlayed(startedOut, "started out", stops, 1, sink.Events, tubePart.persistentId, ghosts)
-                    + ComparePlayed(startedDocked, "started docked", stops, 2, sink.Events, tubePart.persistentId, ghosts);
+                    + ComparePlayed(startedDocked, "started docked", stops, DockedStop, sink.Events, tubePart.persistentId, ghosts);
 
                 // ----- the docked ship, put back as at the end of a replay -----
-                foreach (Vessel v in new[] { tubePart.vessel, portPart.vessel })
-                    if (v != null && v.state != Vessel.State.DEAD) v.Die();
-                ships.Clear();
+                KillAll(ships);
                 yield return new WaitForSeconds(1f);
                 spawn = Spawn(startedDocked, anchor, TubeAlongTrackMeters, "flexo-put-back", ships);
                 while (spawn.MoveNext()) yield return spawn.Current;
@@ -191,15 +192,21 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(IsDocked(TubeOf(putBack)), "the ship put back is still docked, its tube says "
                     + ((ModuleDockingNode)TubeOf(putBack)).state);
                 Stop back = StopNow("put back", putBack);
-                wrong += Compare("put back", stops[2].Poses, back.Poses, stops[2].Poses.Keys);
+                wrong += Compare("put back", stops[DockedStop].Poses, back.Poses, stops[DockedStop].Poses.Keys);
                 InGameAssert.IsTrue(wrong.Length == 0, wrong);
             }
             finally
             {
                 foreach (GhostCoOrbitalRig.LiveGhost ghost in ghosts) GhostCoOrbitalRig.DestroyLiveGhost(ghost);
-                foreach (Vessel v in ships)
-                    if (v != null && v.state != Vessel.State.DEAD) v.Die();
+                KillAll(ships);
             }
+        }
+
+        private static void KillAll(List<Vessel> ships)
+        {
+            foreach (Vessel v in ships)
+                if (v != null && v.state != Vessel.State.DEAD) v.Die();
+            ships.Clear();
         }
 
         /// <summary>Plays the recorded events on a ghost of the snapshot, in small steps as a replay does, and
@@ -223,9 +230,20 @@ namespace Parsek.InGameTests
                 t => moved.Contains(t.name) && t.Find(HeadTransform) != null), what + ": the ghost moves the tube's head");
             moved.Add(HeadTransform);
 
+            // Once up to the bent stop, then again from the start as the next cycle of a loop: nothing of the
+            // bent tube may be left over.
+            string wrong = PlayThrough(ghost, part, what, stops, from, DockedStop, moved);
+            GhostPlaybackLogic.ResetForLoopCycle(ghost.State, 1);
+            GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(ghost.State, ghost.Recording);
+            return wrong + PlayThrough(ghost, part, what + " again", stops, from, stops.Count - 1, moved);
+        }
+
+        private static string PlayThrough(GhostCoOrbitalRig.LiveGhost ghost, Transform part, string what,
+            List<Stop> stops, int from, int last, HashSet<string> moved)
+        {
             string wrong = string.Empty;
-            double ut = startUT;
-            for (int i = from; i < stops.Count; i++)
+            double ut = stops[from].UT;
+            for (int i = from; i <= last; i++)
             {
                 for (; ut < stops[i].UT; ut += PlayStepSeconds) ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, ut);
                 ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, stops[i].UT);

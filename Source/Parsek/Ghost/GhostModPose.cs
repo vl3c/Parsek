@@ -45,6 +45,9 @@ namespace Parsek
         public double target;
         public double segmentStartUT;
         public double segmentStartValue;
+        /// <summary>Clip pair: the rate that brings this event's stretch home in the time the real part took
+        /// since the event before; NaN for the pose's own rate.</summary>
+        public double segmentRate = double.NaN;
         /// <summary>The value last written; NaN before the first write.</summary>
         public double writtenValue = double.NaN;
     }
@@ -58,7 +61,8 @@ namespace Parsek
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
             bool back = Math.Abs(p.target) < Math.Abs(p.segmentStartValue) && !double.IsNaN(p.backUnitsPerSecond);
-            double moved = elapsed * (back ? p.backUnitsPerSecond : p.unitsPerSecond);
+            double rate = back ? p.backUnitsPerSecond : p.unitsPerSecond;
+            double moved = elapsed * (p.segmentRate > rate ? p.segmentRate : rate);
             return moved >= Math.Abs(travel) ? p.target : p.segmentStartValue + Math.Sign(travel) * moved;
         }
 
@@ -67,6 +71,7 @@ namespace Parsek
         {
             p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
             p.segmentStartUT = ut;
+            p.segmentRate = double.NaN;
             p.target = target;
         }
 
@@ -102,16 +107,26 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: whether the pose may write its transforms now. A clip pair moves the same ones as the part's
-        /// deploy clip, so it writes only while the part stands out; else it counts as standing at its rest,
-        /// which is where the deploy clip ends.
+        /// Whether the pose may write its transforms now. A clip pair shares transforms with the part's deploy
+        /// clip, so it writes only while the part stands out. Once it stops standing out, the pose goes to its
+        /// rest, which is where the deploy clip ends: the transforms the deploy clip leaves alone (the bones of
+        /// a tube's hose) are put there once, the others are the deploy clip's.
         /// </summary>
         internal static bool MayWriteModPose(GhostPlaybackState state, ModPoseGhostInfo p)
         {
             if (p.clip == null) return true;
             if (state.deployableInfos != null
                 && state.deployableInfos.TryGetValue(p.partPersistentId, out DeployableGhostInfo tube)
-                && tube != null && tube.currentDeployed && !tube.transitionActive) return true;
+                && tube != null)
+            {
+                if (tube.currentDeployed && !tube.transitionActive) return true;
+                if (p.writtenValue != 0.0)
+                {
+                    p.writtenValue = 0.0;
+                    WriteClipPair(p, tube.transforms);
+                }
+                return false;
+            }
             p.writtenValue = 0.0;
             return false;
         }
@@ -127,7 +142,10 @@ namespace Parsek
                 x => x.partPersistentId == evt.partPersistentId && x.ordinal == evt.moduleIndex);
             if (p == null) return GhostPartEventOutcome.NoInfoForPart;
             if (p.target == evt.value) return GhostPartEventOutcome.AlreadyInState;
+            double since = evt.ut - p.segmentStartUT;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
+            // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
+            if (p.clip != null && since > 0.0) p.segmentRate = Math.Abs(p.target - p.segmentStartValue) / since;
             return GhostPartEventOutcome.Applied;
         }
 
@@ -203,18 +221,40 @@ namespace Parsek
                 ModClipPoseAt(p.clip[index].samples, ModPoseClipPosition(p, p.writtenValue)),
                 ModClipPoseAt(p.partner.clip[index].samples, ModPoseClipPosition(p.partner, p.partner.writtenValue)), 0.5f);
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteModPose(ModPoseGhostInfo p, double value)
+        /// <summary>Pure: the transforms of a clip pair the part's deploy clip does not move.</summary>
+        internal static List<int> ClipPairOwnTransforms(ModPoseGhostInfo p, List<DeployableTransformState> deploy)
         {
-            p.writtenValue = value;
-            for (int i = 0; p.clip != null && i < p.clip.Count; i++)
+            var own = new List<int>();
+            for (int i = 0; i < p.clip.Count; i++)
             {
+                Transform t = p.clip[i].t;
+                if (deploy == null || !deploy.Exists(d => ReferenceEquals(d.t, t))) own.Add(i);
+            }
+            return own;
+        }
+
+        /// <summary>Writes a clip pair where its two values say, leaving out what <paramref name="deploy"/>
+        /// moves (null: nothing).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteClipPair(ModPoseGhostInfo p, List<DeployableTransformState> deploy)
+        {
+            List<int> own = deploy == null ? null : ClipPairOwnTransforms(p, deploy);
+            for (int n = 0; n < (own?.Count ?? p.clip.Count); n++)
+            {
+                int i = own?[n] ?? n;
                 if (p.clip[i].t == null) continue;
                 ConverterLoopPose pose = ModClipPairPose(p, i);
                 p.clip[i].t.localPosition = pose.pos;
                 p.clip[i].t.localRotation = pose.rot;
                 p.clip[i].t.localScale = pose.scale;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteModPose(ModPoseGhostInfo p, double value)
+        {
+            p.writtenValue = value;
+            if (p.clip != null) WriteClipPair(p, null);
             if (p.transform == null) return;
             if (!p.slides)
             {

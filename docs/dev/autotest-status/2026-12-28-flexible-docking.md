@@ -1,8 +1,8 @@
 # PP-126: Flexible Docking's tubes beside their replays
 
 Branch `claude/project-thread-biqde9`, todo FLEXIBLE-DOCKING-TUBE. Host `eva2-lko-crewed` on `modded-parts`,
-which gains the pin `flexibledocking`. Its file name and checksum are stand-ins until the release zip is
-downloaded on the PC, so the install refuses to provision before that. The in-game cell docks two real
+which gains the pin `flexibledocking`. Its checksum is a stand-in until the release zip is downloaded
+on the PC, so the install refuses to provision before that. The in-game cell docks two real
 ships through a bent tube with the module's own docking, not with a scripted couple.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

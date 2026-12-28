@@ -26,7 +26,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The module `FlexoTube` is a subclass of stock's `ModuleDockingNode` that plays a clip and holds four more by code. Parsek knew neither, so a replayed tube stood in and a ship docked through one floated beside it.
 - Fix: the clip is a Deploy row and the head's shift and tilt a Pose row of the new kind `ClipPair` in `ModPartModuleTable`; no new event and no format change. What is recorded and drawn: `docs/dev/mod-compatibility-notes.md`, "Flexible Docking".
 - `RouteEndpointPartScope.TryReadDockNode` read a saved dock by the module name `ModuleDockingNode` alone, so a route stop through a tube lost the docked ship's own parts; it takes `FlexoTube` too.
-- Owed: the pin of the release zip (file name and checksum, stand-ins until the PC downloads it), the comparison of its DLL with the source, and the first flight of PP-126.
+- Owed: the checksum in the pin of the release zip (a stand-in until the PC downloads it), the comparison of its DLL with the source, and the first flight of PP-126.
 
 ---
 

@@ -302,6 +302,42 @@ namespace Parsek.Tests
             Assert.True(GhostPlaybackLogic.MayWriteModPose(new GhostPlaybackState(), new ModPoseGhostInfo()));
         }
 
+        // The hose has bones the way out leaves alone, so nothing else would put them back.
+        [Fact]
+        public void TheBonesTheDeployClipLeavesAlone_AreTheOnesPutBackOnTheWayIn()
+        {
+            Transform head = Bone(), hose = Bone();
+            ModPoseGhostInfo a = Pose(ShiftY);
+            a.clip = new List<ModClipTransform> { new ModClipTransform { t = head }, new ModClipTransform { t = hose } };
+            var deploy = new List<DeployableTransformState> { new DeployableTransformState { t = head } };
+            Assert.Equal(1, Assert.Single(GhostPlaybackLogic.ClipPairOwnTransforms(a, deploy)));
+            Assert.Equal(new[] { 0, 1 }, GhostPlaybackLogic.ClipPairOwnTransforms(a, null));
+        }
+
+        private static Transform Bone()
+            => (Transform)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Transform));
+
+        // On Retract the real head goes back twice as fast as after an undock, and the tube goes in as soon as
+        // it stands in the middle.
+        [Theory]
+        [InlineData(120.0)]
+        [InlineData(60.0)]
+        [InlineData(290.0)]
+        public void TheHeadKeepsUpWithTheRecordedWayBack(double framesPerSecond)
+        {
+            ModPoseGhostInfo a = Pose(ShiftY, At(0f), At(1f)), b = Pose(ShiftX, At(0f), At(1f));
+            GhostPlaybackState state = StateOf(new DeployableGhostInfo { currentDeployed = true }, a, b);
+            void Set(double at, float value) => GhostPlaybackLogic.ApplyModPoseEvent(state, new PartEvent
+            {
+                ut = at, partPersistentId = Pid, eventType = PartEventType.ModulePoseSet, value = value, moduleIndex = ShiftY,
+            }, 0.0);
+            Set(50.0, 190f);
+            double ut = 100.0;
+            for (float value = 180f; value >= 0f; value -= 10f) Set(ut += 10.0 / framesPerSecond, value);
+            Assert.InRange(GhostPlaybackLogic.ModPoseValueAt(a, ut), 0.0, 10.01);
+            Assert.Equal(0.0, GhostPlaybackLogic.ModPoseValueAt(a, ut + 0.2), 6);
+        }
+
         // ------------------------------------------------------------- the table and the sweep
 
         [Fact]
