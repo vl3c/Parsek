@@ -1,6 +1,6 @@
 # RealPlume on replays
 
-PP-86 and PP-87 (todo REALPLUME-SUPPORT), authored 2026-12-28, never flown. New install `modded-realplume` (kRPC 50500: stock-minimal plus SmokeScreen, RealPlume and RealPlume Stock Configs). A new sweep word, `fx=plume-air`, holds every rocket engine's burn in the air (`design-part-ghost-parity.md` E.5). A new FLIGHT category, `SmokeScreenPlumes` (3 cells, `SmokeScreenPlumeGhostTests.cs`, in PP-86), checks the ghost's plumes against SmokeScreen's own code.
+PP-86 and PP-87 (todo REALPLUME-SUPPORT), authored 2026-12-28, never flown. New install `modded-realplume` (kRPC 50540: stock-minimal plus SmokeScreen, RealPlume and RealPlume Stock Configs). A new sweep word, `fx=plume-air`, holds every rocket engine's burn in the air (`design-part-ghost-parity.md` E.5). A new FLIGHT category, `SmokeScreenPlumes` (3 cells, `SmokeScreenPlumeGhostTests.cs`, in PP-86), checks the ghost's plumes against SmokeScreen's own code.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
