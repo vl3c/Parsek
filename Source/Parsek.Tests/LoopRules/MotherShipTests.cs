@@ -292,6 +292,44 @@ namespace Parsek.Tests.LoopRules
             Assert.False(GhostPlaybackLogic.OverlapsItself(l.Unit));
         }
 
+        // Before 1.0.7 such a flight to another planet and home had no launch rule, for the same reason, and sent copies.
+        // catches: those copies gone at the update, and the run of a ship that never flew drawn instead.
+        [Fact]
+        public void TheCopiesOfAFlightThereAndBack_FlyToTheirEnd_BeforeAShipLeavesInEveryWindow()
+        {
+            ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
+            const string trip = "Duna and home";
+            var (stops, lander) = Trips[trip];
+            double stay = MotherShip.StayToMeet(stops, lander, Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops(stay));
+            f.Name = trip;
+            MotherShip.Meeting m = MotherShip.Part(f, stops(stay), lander, 0.9);
+            Recording mother = f.Committed.Single(r => r.RecordingId == f.WaitingRowId);
+            Recording own = f.Committed.Single(r => IsLander(r) && r.TerminalStateValue == TerminalState.Docked);
+            LandingCompanionTests.CloseIn(world, own, mother, m.DockUT - 300.0, m.DockUT);
+            f.PutInStore();
+            // The real lander is still there: 1.0.6 took it for the station the launches wait for.
+            world.AddStation(own.VesselPersistentId, own.RecordedVesselGuid, own.VesselName, mother.OrbitSegments.Last());
+            var log = new List<string>();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = LoopFlight.FromStore(world, trip).Loop(mission =>
+            {
+                mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                mission.LoopIntervalSeconds = LoopTiming.UntouchedLoopIntervalSentinel;
+            });
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.Equal(2, l.Ships);
+            double loadUT = l.Mission.LoopAnchorUT + 3.4 * GhostPlaybackLogic.PlayedSpanSeconds(l.Unit);
+            l.Mission.LoopRules107FromUT = loadUT;
+            l = l.Reload(loadUT);
+            Assert.True(log.Any(s => s.Contains("one ship at a time hand-over") && s.Contains("finishes=ships-under-way")),
+                string.Join("\n", log.Where(s => s.Contains("hand-over") || s.Contains("Launch plan") || s.Contains("not timed past"))));
+            Assert.DoesNotContain(log, s => s.Contains("a ship in every window hand-over"));
+            Assert.True(FirstPassLandingTests.ShipsAt(l, loadUT).Count > 1);
+        }
+
         [Theory]
         [InlineData("A Mun B", 0.5, true)]
         [InlineData("A up B", 0.02, false)]

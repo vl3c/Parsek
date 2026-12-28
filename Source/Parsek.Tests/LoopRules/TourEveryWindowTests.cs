@@ -137,6 +137,28 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(auto, LaunchTable.First(now.Unit, 3).Select(l => l.UT).ToList());
         }
 
+        // catches: the ship under way of a flight that sends one at a time either way, gone while the launches of only one of the
+        // two timings are found yet: they have to be one search.
+        [Fact]
+        public void AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut()
+        {
+            LoopFlight f = Play("kerbin-past-eve-moho");
+            AsMade(f.Mission);
+            f.Build();
+            double firstUT = LaunchTable.First(f.Unit, 1)[0].UT, loadUT = firstUT + 0.3 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
+            f.Mission.LoopRules107FromUT = loadUT;
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            LoopFlight now = f.Reload(loadUT);
+            Assert.False(now.Unit.RelaunchSchedule.HandsOverItself);
+            Assert.True(double.IsNaN(GhostPlaybackLogic.NextLoopLaunchUT(now.Unit, loadUT)), "found at once");
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            Assert.False(double.IsNaN(GhostPlaybackLogic.NextLoopLaunchUT(now.Unit, loadUT)));
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            now.Build();
+            Assert.Null(now.Unit.EarlierRun);
+            Assert.Equal(firstUT, LaunchTable.First(now.Unit, 1)[0].UT);
+        }
+
         // catches: several ships on a route there and back, or on a flight past a third planet, whose windows are not even.
         [Theory]
         [InlineData("kerbin-duna-base-and-back", true)]

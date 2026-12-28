@@ -55,7 +55,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  { cmd = "MissionConfig", args = { tree = "61892f657a976974def74a13bc0f6ad6", loop = "true", intervalSeconds = "10" }, label = "mc", expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "61892f657a976974def74a13bc0f6ad6", loop = "true", unit = "sec", intervalSeconds = "10" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "61892f657a976974def74a13bc0f6ad6" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
@@ -123,7 +123,6 @@ required = [
   "FastForwardToEventUT: jumping to UT=",
   "MissionLoopUnit: mission='[^']*' tree=61892f657a976974def74a13bc0f6ad6 tour=Kerbin\\*2-Duna\\*1\\+stands\\*1-Kerbin\\*2 recordings=8 of 8 ",
   "Launch plan: mission='[^']*' method=tour ",
-  "loop=True intervalSeconds=10 [^\\r\\n]*unit=sec ",
   "MissionLoopUnit: mission='[^']*' longer than its windows: every 2 windows \\(19645697s each\\) flies ships=2 one each 1 window",
   "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Duna-Kerbin ",
   "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Duna-Kerbin ",

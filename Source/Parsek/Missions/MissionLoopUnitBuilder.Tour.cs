@@ -61,7 +61,7 @@ namespace Parsek
                 return LaunchRefusals.Direct;
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
                 tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
-                request.Settings.UntouchedFliesOneShip);
+                request.Settings.UntouchedFliesOneShip, request.Settings.FinishesOneShip);
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
                 launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,
                 request.ReferenceUT, request.Mission.Name);
@@ -131,12 +131,14 @@ namespace Parsek
         }
 
         // An interval nobody set asks for nothing: a ship leaves in every window, also while one is under way. 1.0.6 read the seconds a
-        // mission is made with as asked for, which is one ship at a time; a loop that ran then finishes that ship's run first.
-        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT, bool oneShip, bool untouchedAsksForNothing)
+        // mission is made with as asked for, which is one ship at a time; a loop that ran so then finishes that ship's run first
+        // (`finishesOneShip`). A flight of one ship either way keeps those seconds, and with them the search 1.0.6 had.
+        private static TourLaunches LaunchesOf(MissionTour tour, Mission mission, double referenceUT, double nowUT, bool oneShip, bool untouchedAsksForNothing,
+            bool finishesOneShip)
         {
             double asked = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
-            double spacing = untouchedAsksForNothing && IsUntouchedInterval(mission) ? 0.0 : asked;
-            bool handsOver = tour.AsOf106 != null || spacing != asked && !oneShip && mission.LoopRules107FromUT > referenceUT && TourLaunches.SendsSeveral(tour);
+            double spacing = untouchedAsksForNothing && IsUntouchedInterval(mission) && TourLaunches.SendsSeveral(tour) ? 0.0 : asked;
+            bool handsOver = tour.AsOf106 != null || finishesOneShip && spacing != asked && mission.LoopRules107FromUT > referenceUT;
             ulong Of(ulong flight)
             {
                 ulong of = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(flight, referenceUT), spacing), oneShip ? 1 : 0);
