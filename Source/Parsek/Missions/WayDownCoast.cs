@@ -504,9 +504,18 @@ namespace Parsek
                         Sections = Place(flown.TrackSections),
                         Points = Place(flown.Points, flown.TrackSections),
                     }, 0.0, new TurnedBodies { Tilts = Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(flown).Tilts })
-                    { CoastBridges = before?.CoastBridges };
+                    { CoastBridges = before?.CoastBridges, LeftOn = LeftOn(before) };
                 }
                 return one.Trajectory;
+            }
+
+            // Those of the ways down before it, and its own.
+            private List<OrbitSegment> LeftOn(Reaim.ReaimedPieceTrajectory before)
+            {
+                var leftOn = new List<OrbitSegment> { BallisticExtrapolator.CreateSegmentStoredFrame(ship, owner.BodyName, owner.WaitUT, owner.EndUT) };
+                if (before?.LeftOn != null)
+                    leftOn.InsertRange(0, before.LeftOn);
+                return leftOn;
             }
 
             public Recording DrawnRecording(Recording recorded, double offsetSeconds)
@@ -520,7 +529,8 @@ namespace Parsek
                 IPlaybackTrajectory now = AimedTrajectory(recorded, offsetSeconds);
                 return recorded.CreateReadViewWithPath(
                     now.Points, now.OrbitSegments, now.TrackSections, one.Bridges,
-                    (BitConverter.DoubleToInt64Bits(offset) * 31L ^ BitConverter.DoubleToInt64Bits(wait)) * 31L ^ before.ViewPathKey | 1L);
+                    (BitConverter.DoubleToInt64Bits(offset) * 31L ^ BitConverter.DoubleToInt64Bits(wait)) * 31L ^ before.ViewPathKey | 1L,
+                    OrbitAcrossShortHole.LeftOnOf(now));
             }
 
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => first?.TiltAt(bodyName);

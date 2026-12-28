@@ -1011,6 +1011,48 @@ namespace Parsek
                 && ShouldUseOrbitTailPlayback(traj, loopUT);
         }
 
+        /// <summary>
+        /// The orbit that carries <paramref name="flown"/>, what the engine was given to draw, over a moment its recording
+        /// left out beside an orbit (<see cref="OrbitAcrossShortHole"/>). A re-aim window flies orbits of its own over the
+        /// recorded sections, so this asks before <see cref="Reaim.ReaimedTrajectory.DrawnSourceAt"/> puts the recording,
+        /// with the orbits it flew then, in the window's place. Pure.
+        /// </summary>
+        internal static bool TryFindOrbitAcrossShortHole(
+            IPlaybackTrajectory flown, double playbackUT, out OrbitSegment orbit, out int orbitIndex)
+            => OrbitAcrossShortHole.TryFind(
+                SectionsAroundShortHole(flown), flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _,
+                OrbitAcrossShortHole.LeftOnOf(flown));
+
+        private static List<TrackSection> SectionsAroundShortHole(IPlaybackTrajectory flown)
+            => flown is Reaim.ReaimedTrajectory window ? window.Inner?.TrackSections : flown?.TrackSections;
+
+        /// <summary>
+        /// Every draw path asks here before it places a ghost by its flat points: over a short hole beside an orbit of
+        /// <paramref name="flown"/> the ghost is placed on that orbit, as every distance reads it. False, placing nothing,
+        /// everywhere else, and for a launch that has no orbit of its own beside the hole: that one stays on its samples.
+        /// </summary>
+        private bool TryPositionAcrossShortHole(int index, IPlaybackTrajectory flown, GhostPlaybackState state, double playbackUT)
+        {
+            List<TrackSection> sections = SectionsAroundShortHole(flown);
+            if (!OrbitAcrossShortHole.TryFind(sections, flown?.OrbitSegments, playbackUT,
+                    out OrbitSegment orbit, out _, out int orbitSection, OrbitAcrossShortHole.LeftOnOf(flown)))
+                return false;
+            OrbitAcrossShortHole.LogDrawn("Engine", flown.RecordingId, sections, orbitSection, orbit, playbackUT);
+            positioner.PositionFromOrbit(index, flown, state, playbackUT);
+            return true;
+        }
+
+        // A row with orbits and no samples. A launch that borrows its recording there (drawn) is not taken over a short
+        // hole along an orbit of the recorded flight.
+        private void PositionOnOrbitsAlone(
+            int index, IPlaybackTrajectory flown, IPlaybackTrajectory drawn, GhostPlaybackState state, double playbackUT)
+        {
+            if (TryPositionAcrossShortHole(index, flown, state, playbackUT)
+                || (!ReferenceEquals(flown, drawn) && TryFindOrbitAcrossShortHole(drawn, playbackUT, out _, out _)))
+                return;
+            positioner.PositionFromOrbit(index, drawn, state, playbackUT);
+        }
+
         internal static bool AuthoredFrameGapHasShadowCoverage(
             IPlaybackTrajectory traj, double playbackUT)
         {
