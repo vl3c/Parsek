@@ -16,12 +16,12 @@ namespace Parsek.InGameTests
     {
         private const string Category = "UsiParts";
 
-        private static readonly string[] ClipModules = { "ModuleAirbag", "FloaterModule", "LifeBoat", "USIAnimation" };
+        private static readonly string[] ClipModules = { "ModuleAirbag", "FloaterModule", "LifeBoat", "USIAnimation", "ModuleAnimatedDecoupler" };
 
         private static readonly string[] WheelModules = { KspWheelModule.BaseModuleName };
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Every USI airbag, float, life boat and landing frame moves its part on its own event")]
+            Description = "Every USI airbag, float, life boat, landing frame and payload fairing moves its part on its own event")]
         public void EveryInflatableMovesItsPart() => OnEveryPart("usi clips", ClipModules, ClipProblem);
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,

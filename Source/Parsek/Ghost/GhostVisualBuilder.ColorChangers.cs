@@ -150,7 +150,8 @@ namespace Parsek
             {
                 var patterns = new List<ColorChangerPattern>(plans.Count);
                 for (int i = 0; i < plans.Count; i++) patterns.Add(plans[i].pattern);
-                int[] frameOrder = ResolveColorChangerFrameOrder(patterns);
+                int[] frameOrder = ResolveColorChangerFrameOrder(
+                    patterns, patterns.Contains(ColorChangerPattern.ThrottleGlow) && ColorChangerWritesOnlyWhileRamping());
 
                 var renderers = new List<Renderer>();
                 Renderer[] all = ghostModelNode.GetComponentsInChildren<Renderer>(true);
@@ -453,13 +454,21 @@ namespace Parsek
         /// <summary>
         /// The order the writers run in one frame: every module's own Update in declaration
         /// order, then the ablator-driven char modules (written from ModuleAblator.Update, which
-        /// the KV pod atlas shows lands after the cabin light).
+        /// the KV pod atlas shows lands after the cabin light). With
+        /// <paramref name="restWritesOnce"/> (KSPCommunityFixes: a standing ramp is written at the
+        /// part's start and never again) the rest-state modules come first, under a glow that writes
+        /// every frame: Rational Resources' NERVA-R carries its two glow modules twice, and stock's
+        /// setter drives the first copy only.
         /// </summary>
-        internal static int[] ResolveColorChangerFrameOrder(IList<ColorChangerPattern> patterns)
+        internal static int[] ResolveColorChangerFrameOrder(
+            IList<ColorChangerPattern> patterns, bool restWritesOnce = false)
         {
             var order = new List<int>();
+            for (int i = 0; restWritesOnce && i < patterns.Count; i++)
+                if (patterns[i] == ColorChangerPattern.RestState) order.Add(i);
             for (int i = 0; i < patterns.Count; i++)
-                if (patterns[i] != ColorChangerPattern.AblationChar) order.Add(i);
+                if (patterns[i] != ColorChangerPattern.AblationChar
+                    && !(restWritesOnce && patterns[i] == ColorChangerPattern.RestState)) order.Add(i);
             for (int i = 0; i < patterns.Count; i++)
                 if (patterns[i] == ColorChangerPattern.AblationChar) order.Add(i);
             return order.ToArray();
