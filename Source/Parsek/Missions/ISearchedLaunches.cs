@@ -38,5 +38,7 @@ namespace Parsek
         /// <summary>True when the recording is on the way between two planets at <paramref name="recordedUT"/>: there it
         /// is on the launch's own orbits alone, whatever was recorded.</summary>
         bool FliesAnArcAt(string recordingId, double recordedUT);
+        /// <summary>The same path for who asks beside the scenes, which keep what they were handed.</summary>
+        ILaunchPath Beside();
     }
 }

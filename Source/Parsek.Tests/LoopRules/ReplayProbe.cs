@@ -243,7 +243,7 @@ namespace Parsek.Tests.LoopRules
                 return;
             shown.Add(Place(i, live, loopUT, cycle, GhostPlaybackLogic.PrimaryCopyCycle,
                 GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(parent, live, loopUT, units, i),
-                unit.RelaunchSchedule == null ? unit.LaunchCutForCycle(cycle)?.ForIndex(i) : null, default(StartStationPhase)));
+                unit.TakesLaunchCut ? unit.LaunchCutForCycle(cycle)?.ForIndex(i) : null, default(StartStationPhase)));
         }
 
         // GhostPlaybackEngine.UpdateUnitMemberSelfOverlap and UpdateOverlapPlayback: a mission launched again before it is

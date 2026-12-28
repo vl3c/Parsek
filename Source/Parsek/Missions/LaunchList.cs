@@ -86,7 +86,7 @@ namespace Parsek
             return why == null;
         }
 
-        internal bool IsBetweenPlanets => unit.IsReaim;
+        internal bool IsBetweenPlanets => unit.FliesAimedOrbits;
         /// <summary>A supply route flies it, and a launch may stay home.</summary>
         internal bool IsOfARoute => mission.IsRouteOwned;
 
@@ -179,8 +179,8 @@ namespace Parsek
             double launchUT;
             DrawnLaunch drawn = null;
             string why = null;
-            // The game writes a line for each window it works out, when it does.
-            using (IsBetweenPlanets ? ParsekLog.SuppressScope() : null)
+            // The game writes a line for each window it works out, when it does. The launches of a tour are found once, for both.
+            using (unit.IsReaim ? ParsekLog.SuppressScope() : null)
             using (ReaimPlaybackResolver.Ask(beside))
             {
                 any = TryNext(nowUT, out long launch, out launchUT);

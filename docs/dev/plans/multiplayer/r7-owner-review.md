@@ -572,9 +572,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 
 - *What was missing:* a launch to a station round another body is turned into that station's orbit first, about an axis that is not the body's pole, and then about the pole. Only the second
   turn was in the file, so such a launch was left out (`tilted-turn`): three of four ships to a station round the Mun, nearly all to Minmus, Duna and Jool.
-- *Now* a `LAUNCH` says that first turn, once for each body: `tilt = Minmus -2.22 -59.77 10.58` (latitude and longitude of the axis, degrees). It is said in space at the date of the launch, so it is the
+- *Now* a `LAUNCH` says that first turn, once for each body (since pull request 11 as often as the launch needs): `tilt = Minmus -2.22 -59.77 10.58` (latitude and longitude of the axis, degrees). It is said in space at the date of the launch, so it is the
   same for every part at that body. The reader (`LaunchStretches.cs`, `TryReadTilt`) takes it from the launch's own trajectory; orbits of the launch are told turned already.
-  `tilted-turn` is still the reason where a ship stands on the ground of a body that is turned so, or where one launch has two turns at one body.
+  `tilted-turn` is still the reason where a ship stands on the ground of a body that is turned so (and was, until pull request 11, where one launch has two turns at one body).
 - *Drawn:* `RivalFlight.Launch.cs` turns samples and recorded orbits by it before the pole turn, `RivalFlight.Beside.cs` the way to the station.
 - *Told now:* 75 of the 167 routes that the 76 committed flights (20) and the forged ones (147) offer, 23 of them by this. Left out: `starts-at-a-station` 41, `station-on-the-ground` 30, `hides-parts` 13,
   `led-along-the-station's-orbit` 6, `tour` 2. Of the 76 loops 49: `minmus-duna`, `minmus-kpark-duna` and `minmus-station` are new.
@@ -663,6 +663,24 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
 - *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
   No lane shows such a ship yet.
+
+**As built, the last shapes** (2026-12-28; pull request 11; design 6.1, 7.7)
+
+- *What was missing:* what the parts before had left out: loops and routes past other planets, or out and home again (a tour), whose launches are searched for one by one; two turns at one tilted
+  body in one launch; two routes with a ship beside another ship, and one with an orbit that no reader took.
+- *Tours:* the reader asks the launch itself for the path it draws (`ILaunchPath.Beside`, `LaunchStretches.OfTheWindow`), for the ship and for what it drops. A tour that goes round Kerbin before it leaves is told on
+  the orbit it flies there (`ReadCircling`): that orbit is turned already.
+- *Two turns at one body:* a `LAUNCH` may have several `tilt` lines for one body, and a part names the one it takes with a seventh word. The first needs no word, so rows as before read as before.
+- *Beside another ship:* a section that names a ship of the flight itself only by its number in the game is that ship's, and is told (`IsBesideAKnownShip`).
+- *The orbit:* a fast pass of a very light moon has an axis of less than a metre on a path of kilometres. The own game measures such a path by its lowest point, and `StockOrbitLimits` does the same now, down
+  to a thousandth of a millimetre; stock's solver ends there within a few steps (`AFastPassOfALightMoon_IsSolvedInAFewSteps`).
+- *Told now:* 73 of the 76 loops and 167 of the 168 routes (one more than the parts before counted). Left out: `station-stay-recorded` as a route, `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c`
+  (`station-on-the-ground`) and `interbody-route` (`waits-between-two-bodies`).
+- *The one route left:* its ship waits for its station while it is on the way over to it from the one it left. The own game draws it round an orbit then and part of the way over at once, up to 10 km beside that orbit.
+  Told as that orbit alone, the ship would jump by as much when the wait begins, so it stays out (`beside-another-ship`).
+- *How exact:* three launches, 50 dates: the tours within a millimetre, the route home by the first station within 4 cm.
+- *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
+- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. No lane shows a tour or two turns yet.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 

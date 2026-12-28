@@ -65,6 +65,8 @@ namespace Parsek.Reaim
             return false;
         }
 
+        public ILaunchPath Beside() => new TourPath(tour, launch);
+
         public bool FliesAnArcAt(string recordingId, double recordedUT)
             => !IsTurned(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
 

@@ -173,8 +173,8 @@ namespace Parsek
 
         // ------------------------------------------------------------------ on the way out
 
-        // The flight's own ships are told by their recordings, and a station that one of them flies to by its plan. Any other may
-        // be a vessel of the game that nobody asked about.
+        // The flight's own ships are told by their recordings, also one that a section names by its vessel alone, and a station
+        // that one of them flies to by its plan. Any other may be a vessel of the game that nobody asked about.
         private bool IsBesideAKnownShip(in TrackSection section)
         {
             if (Stations == null)
@@ -185,6 +185,10 @@ namespace Parsek
             for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
                 if (plan.StationPid == section.anchorVesselId)
                     return true;
+            if (tree != null && section.anchorVesselId != 0u)
+                foreach (Recording own in tree.Recordings.Values)
+                    if (own.VesselPersistentId == section.anchorVesselId)
+                        return true;
             return false;
         }
 

@@ -19,7 +19,7 @@ namespace Parsek
         private LoopStationApproachFrame ApproachAt(int index, double ut, double loopUT)
             => GhostPlaybackEngine.ResolveStationApproachFrame(unit, index, ut, loopUT);
 
-        private GhostPlaybackLogic.UnitMemberRenderDecision Decide(Recording rec, double ut, out double at, out long cycle)
+        private GhostPlaybackLogic.UnitMemberRenderDecision Decide(IPlaybackTrajectory rec, double ut, out double at, out long cycle)
             => GhostPlaybackLogic.DecideUnitMemberRenderAt(unit, ut, rec.StartUT, rec.EndUT, out at, out cycle, out _);
 
         private bool TryGetHurried(int index, double ut, double loopUT, out LoopStationApproachFrame frame)

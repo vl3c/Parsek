@@ -15,6 +15,9 @@ namespace Parsek
     // What was recorded at a body where the launch is turned into the tilted orbit of a station takes that turn first, about an
     // axis in the frame of the orbits:
     //   tilt = <body> <latitude of the axis> <longitude of it> <degrees>
+    // A flight that is at a body twice may have several there. A part that takes another one than the first has its number, from 1,
+    // as a seventh word, after the BESIDE it is drawn from (0 for none); 0 degrees are no turn. A build that does not know this
+    // leaves out the row.
     // A ship that flies faster or slower to meet a station has a clock of its own, which the seconds of its parts are read on. From
     // one date to another it gains some seconds on the game's, or loses them, slowly at first and at the end (StationHurry):
     //   hurry = <number of the SHIP in the WAY, from 1> <seconds> <seconds after the launch, of the game> <and until when>
@@ -63,7 +66,7 @@ namespace Parsek
                     foreach (StandingLoopPart part in ship.Parts)
                         of.AddValue(KeyPart, string.Join(" ", Number(part.AfterSeconds), Number(part.RecordedUT), Number(part.Seconds), Number(part.TurnDegrees),
                             part.Stands && !part.InSpace ? PartStands : (part.Stands ? PartHangs : part.Orbit < 0 ? PartAsRecorded : "") + (part.Orbit < 0 ? "" : Number(part.Orbit)))
-                            + (part.Beside == 0 ? "" : " " + Number(part.Beside)));
+                            + (part.Beside == 0 && part.Tilt == 0 ? "" : " " + Number(part.Beside)) + (part.Tilt == 0 ? "" : " " + Number(part.Tilt)));
                     AddBesides(of, ship);
                 }
             }
@@ -157,7 +160,8 @@ namespace Parsek
                     StandingLoopTilt tilt;
                     if (!TryReadTilt(text, out tilt, out reason))
                         return false;
-                    if (launch.Tilts.Exists(t => t.BodyName == tilt.BodyName) || launch.Tilts.Count == MaxLoopTilts)
+                    // More than one at a body only where a part names it.
+                    if (launch.Tilts.Count(t => t.BodyName == tilt.BodyName) > loop.LoopWays[launch.Way].MostTilt || launch.Tilts.Count == MaxLoopTilts)
                         return Bad(KeyTilt, out reason);
                     launch.Tilts.Add(tilt);
                 }
@@ -208,7 +212,7 @@ namespace Parsek
             {
                 string[] words = text.Split(' ');
                 var part = new StandingLoopPart { Orbit = -1 };
-                if (words.Length < 5 || words.Length > 6 || ship.Parts.Count == MaxLoopParts)
+                if (words.Length < 5 || words.Length > 7 || ship.Parts.Count == MaxLoopParts)
                     return Bad(KeyPart, out reason);
                 if (!TryReadNumbers(KeyPart, words, 0, 4, out double[] n, out reason))
                     return false;
@@ -222,8 +226,11 @@ namespace Parsek
                 if (words[4] != PartStands && words[4] != PartAsRecorded && words[4] != PartHangs
                     && !(int.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out part.Orbit) && part.Orbit < MaxLoopParts))
                     return Bad(KeyPart, out reason);
-                if (words.Length == 6 && !(int.TryParse(words[5], NumberStyles.None, CultureInfo.InvariantCulture, out part.Beside)
-                    && part.Beside > 0 && part.Beside <= ship.Besides.Count))
+                if (words.Length >= 6 && !(int.TryParse(words[5], NumberStyles.None, CultureInfo.InvariantCulture, out part.Beside)
+                    && (part.Beside > 0 || words.Length == 7) && part.Beside <= ship.Besides.Count))
+                    return Bad(KeyPart, out reason);
+                if (words.Length == 7 && !(int.TryParse(words[6], NumberStyles.None, CultureInfo.InvariantCulture, out part.Tilt)
+                    && part.Tilt > 0 && part.Tilt < MaxLoopTilts))
                     return Bad(KeyPart, out reason);
                 if (part.AfterSeconds < 0.0 || part.AfterSeconds < free - LoopPartSlack || !(part.Seconds > 0.0) || Math.Abs(part.TurnDegrees) > 360.0)
                     return Bad(KeyPart, out reason);

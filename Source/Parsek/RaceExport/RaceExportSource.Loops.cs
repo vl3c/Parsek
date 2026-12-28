@@ -171,13 +171,14 @@ namespace Parsek
                 // All ships of a launch are turned alike, in every loop there is so far: what is beside it is written with the part.
                 var launch = new StandingLoopLaunch { UT = drawn.LaunchUT, TurnDegrees = drawn.Ships[0].Stretches[0].TurnDegrees };
                 var way = new StandingLoopWay();
+                foreach (KeyValuePair<string, TrajectoryMath.AxisTurn?> tilt in drawn.Tilts)
+                    AddTilt(launch, tilt.Key, tilt.Value);
                 foreach (LaunchShip ship in drawn.Ships)
                 {
                     var of = new StandingLoopWayShip { RecordingId = ship.RecordingId };
                     var told = new List<LaunchSide>();
                     foreach (LaunchStretch stretch in ship.Stretches)
                     {
-                        AddTilt(launch, stretch);
                         // A docked ship is turned with its station.
                         double turn = stretch.AtStation != null && stretch.Stands ? 0.0 : Math.IEEERemainder(stretch.TurnDegrees - launch.TurnDegrees, 360.0);
                         of.Parts.Add(new StandingLoopPart
@@ -187,6 +188,7 @@ namespace Parsek
                             TurnDegrees = Math.Abs(turn) < 1e-9 ? 0.0 : turn,
                             Stands = stretch.Stands, InSpace = stretch.InSpace, Orbit = stretch.Orbit.HasValue && (!stretch.Stands || stretch.InSpace) ? OrbitOf(launch, stretch.Orbit.Value) : -1,
                             Beside = BesideOf(of, launch, told, stretch.AtStation, leftBy ?? ((pid, guid) => null)),
+                            Tilt = drawn.TiltNumberOf(stretch),
                         });
                     }
                     way.Ships.Add(of);
@@ -202,12 +204,12 @@ namespace Parsek
             return row;
         }
 
-        private static void AddTilt(StandingLoopLaunch launch, LaunchStretch stretch)
+        // No turn, at a body that has one at another time, is one by 0 degrees.
+        private static void AddTilt(StandingLoopLaunch launch, string body, TrajectoryMath.AxisTurn? tilt)
         {
-            if (!stretch.Tilt.HasValue || launch.Tilts.Exists(t => t.BodyName == stretch.Body))
-                return;
-            stretch.Tilt.Value.ToAxisPlace(out double latitude, out double longitude, out double degrees);
-            launch.Tilts.Add(new StandingLoopTilt { BodyName = stretch.Body, AxisLatitude = latitude, AxisLongitude = longitude, Degrees = degrees });
+            double latitude = 90.0, longitude = 0.0, degrees = 0.0;
+            tilt?.ToAxisPlace(out latitude, out longitude, out degrees);
+            launch.Tilts.Add(new StandingLoopTilt { BodyName = body, AxisLatitude = latitude, AxisLongitude = longitude, Degrees = degrees });
         }
 
         private static int OrbitOf(StandingLoopLaunch launch, OrbitSegment orbit)

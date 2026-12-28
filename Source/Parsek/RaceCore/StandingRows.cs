@@ -216,8 +216,8 @@ namespace Parsek
         /// <summary>Orbits this launch flies in place of recorded ones, which the parts of the way name by their place here.
         /// They are read at the recorded dates too; their first and last dates are not told.</summary>
         internal readonly List<OrbitSegment> Orbits = new List<OrbitSegment>();
-        /// <summary>How what was recorded at a body is turned before that, into the tilted orbit of a station there; at most
-        /// one for a body. Not for <see cref="Orbits"/>, which are flown as they are.</summary>
+        /// <summary>How what was recorded at a body is turned before that, into the tilted orbit of a station there. A flight that is
+        /// at a body twice may have several there, and the part says which (<see cref="StandingLoopPart.Tilt"/>). Not for <see cref="Orbits"/>, which are flown as they are.</summary>
         internal readonly List<StandingLoopTilt> Tilts = new List<StandingLoopTilt>();
         /// <summary>By recording: where the ship flies faster or slower, in dates of the game. The seconds of its parts are those of
         /// its own clock then.</summary>
@@ -241,6 +241,19 @@ namespace Parsek
     internal sealed class StandingLoopWay
     {
         internal readonly List<StandingLoopWayShip> Ships = new List<StandingLoopWayShip>();
+
+        /// <summary>The highest <see cref="StandingLoopPart.Tilt"/> of a part.</summary>
+        internal int MostTilt
+        {
+            get
+            {
+                int most = 0;
+                foreach (StandingLoopWayShip ship in Ships)
+                    foreach (StandingLoopPart part in ship.Parts)
+                        most = System.Math.Max(most, part.Tilt);
+                return most;
+            }
+        }
 
         /// <summary>When nothing of a launch is drawn any more.</summary>
         internal double OverUT(StandingLoopLaunch launch)
@@ -282,6 +295,8 @@ namespace Parsek
         /// <summary>Which of the ship's <see cref="StandingLoopWayShip.Besides"/> it is drawn from in place of its own path, from 1;
         /// 0 for none. With <see cref="Stands"/> it is docked there.</summary>
         internal int Beside;
+        /// <summary>Which of the turns its launch has at the body (<see cref="StandingLoopLaunch.Tilts"/>), from 0.</summary>
+        internal int Tilt;
 
         internal double UntilSeconds => AfterSeconds + Seconds;
     }

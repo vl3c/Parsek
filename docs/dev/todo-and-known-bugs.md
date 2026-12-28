@@ -1580,7 +1580,7 @@ What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own ti
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
 Fix: give the rival engine a resolver of its own over the rows of the rival's flight (branch point, pieces that split off at the ending); `TrajectoryRecordingCastGateTests.Sites` names the place.
 
-## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 in 5 parts, lanes RACE-43 to RACE-48 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
+## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 to 2026-12-28 in 11 parts, lanes RACE-43 to RACE-51 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
@@ -1605,10 +1605,11 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - With main's loop rules of 1.0.7 (merged 2026-12-28) a loop round one planet has one ship under way, so 67 of the 76 committed loops are told. The flight's own ships are on the unit's list of vessels drawn as recorded since then; they are no stations (`PlainLoops.FliesToOneAsRecorded`). A late ship whose flight ends at the dock is
   wholly beside its station earlier than the plan has it (`LoopStationAnchor.HandOverEndOf`), and it is told so. Open: `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c` (`station-on-the-ground`).
 - Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. No lane shows one yet.
+- Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
+  routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). No lane shows a tour yet.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
-- Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
-  flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
+- Open: loops launched again before they are over round one planet. Until then each shows its flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
 - RACE-44 (a loop to the Mun) is LIVE-PROVEN 2026-12-27 on 50e6feb9b3. RACE-45 on d9c884bf6d (thirty loops cost
   0.18 to 0.53 ms a frame on its first flight, which was red by counts the lane had wrong).
 - Open: a loop turned off keeps no date in the own save, so its row ends at the first sync that sees it, not at the click.

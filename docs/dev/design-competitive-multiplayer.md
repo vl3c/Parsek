@@ -370,7 +370,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A rival's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
   replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet, to its moons and
-  to planets are built 2026-12-27, and those that dock with a station round Kerbin; supply routes 2026-12-27 too; other stations come later.
+  to planets are built 2026-12-27, supply routes and all stations and bases to 2026-12-28, tours past several planets last.
 - Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
@@ -972,8 +972,11 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               longitude of an axis, degrees) is how what was
                               recorded at that body is turned into the orbit of a
                               station there before it is turned about the body's
-                              own axis; one for each body at most, and the launch's own
-                              orbits have it already. A WAY is written once for all
+                              own axis; the launch's own orbits have it already. A
+                              flight that is at a body twice may have several there:
+                              a part takes the first, or the one its seventh word
+                              names (from 1; the sixth is 0 then where it is beside no
+                              station), and 0 degrees are no turn. A WAY is written once for all
                               launches that fly alike; a part is seconds after the
                               launch, the recorded date, its length, degrees beside
                               the launch's turn, and "-" for the recording, "stands"
@@ -2430,7 +2433,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
     A ship that starts at a station leaves the rival's station in the same way. At a base on the ground it flies its own path; once
     the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked for more than about a quarter of an hour, it has samples for the
     minutes round the date that is shown only, written again as the clock goes on, and is on the station's own orbit before and after them and with a clock too fast to see the difference (`RivalFlight.Stay.cs`). A launch that flies beside a station,
-    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. A ship that is led in along the orbit of its station (at Duna and Ike) is told so: how far it is ahead or behind, above and beside, along that orbit.
+    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. A ship that is led in along the orbit of its station (at Duna and Ike) is told so: how far it is ahead or behind, above and beside, along that orbit. A tour past several planets, or out and home again, is told launch by launch like a flight to one planet.
+    Left out is a ship that waits on an orbit while it is on the way from one station over to the next.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its

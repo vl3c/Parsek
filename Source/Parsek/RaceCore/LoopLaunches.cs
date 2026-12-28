@@ -195,7 +195,12 @@ namespace Parsek
             foreach (StandingLoopWayShip ship in row.LoopWays[a.Way].Ships)
                 if (!HurriesTheSame(a.HurriesOf(ship.RecordingId), b.HurriesOf(ship.RecordingId)))
                     return false;
-            return a.Tilts.Count == b.Tilts.Count && a.Tilts.TrueForAll(t => b.Tilts.Exists(u => IsSameTilt(t, u)));
+            // Those of one body are told apart by their place among them.
+            return a.Tilts.Count == b.Tilts.Count && a.Tilts.TrueForAll(t =>
+            {
+                List<StandingLoopTilt> of = a.Tilts.FindAll(u => u.BodyName == t.BodyName), with = b.Tilts.FindAll(u => u.BodyName == t.BodyName);
+                return of.Count == with.Count && IsSameTilt(t, with[of.IndexOf(t)]);
+            });
         }
 
         // What a launch to a station does follows the place of that station, which may be a little beside the one the row was written with
@@ -258,7 +263,7 @@ namespace Parsek
                 for (int k = 0; k < of.Count; k++)
                 {
                     StandingLoopPart p = of[k], q = with[k];
-                    if (p.Stands != q.Stands || p.InSpace != q.InSpace || p.Orbit != q.Orbit || p.Beside != q.Beside || Math.Abs(p.AfterSeconds - q.AfterSeconds) > edge || Math.Abs(p.UntilSeconds - q.UntilSeconds) > edge
+                    if (p.Stands != q.Stands || p.InSpace != q.InSpace || p.Orbit != q.Orbit || p.Beside != q.Beside || p.Tilt != q.Tilt || Math.Abs(p.AfterSeconds - q.AfterSeconds) > edge || Math.Abs(p.UntilSeconds - q.UntilSeconds) > edge
                         || Math.Abs((p.AfterSeconds - p.RecordedUT) - (q.AfterSeconds - q.RecordedUT)) > place || !IsSameAngle(p.TurnDegrees, q.TurnDegrees, degrees))
                         return false;
                 }

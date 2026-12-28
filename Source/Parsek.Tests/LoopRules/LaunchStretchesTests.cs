@@ -178,7 +178,6 @@ namespace Parsek.Tests.LoopRules
         private static readonly Dictionary<string, string> Refused = new[]
         {
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
-            (LaunchStretchReader.Tour, "eve-orbit jool-fast-trip"),
             (LaunchStretchReader.Overlaps, "refly-autopilot"),
             ("station-on-the-ground", "rover-relay-c"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
@@ -196,7 +195,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 71 said; shorter-than-the-flight 1, station-on-the-ground 1, tour 2, waits-between-two-bodies 1",
+            Assert.Equal("76 loops, 73 said; shorter-than-the-flight 1, station-on-the-ground 1, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }

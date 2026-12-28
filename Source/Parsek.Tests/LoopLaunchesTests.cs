@@ -99,6 +99,34 @@ namespace Parsek.Tests
             Assert.Equal(loops, rows.Count);
         }
 
+        /// <summary>Of a flight that is at one body twice, the first turn there and the second are not to be mixed up, nor which part has which.</summary>
+        [Theory]
+        [InlineData(6.0, 0.0, 1, 1)]
+        [InlineData(6.05, 0.05, 1, 1)]
+        [InlineData(0.0, 6.0, 1, 2)]
+        [InlineData(6.0, 6.0, 1, 2)]
+        [InlineData(6.0, 0.0, 0, 2)]
+        public void ALaunchWithItsTurnsMixedUp_IsAnotherLoop(double first, double second, int number, int loops)
+        {
+            Func<double, double, double, int, StandingLoop> twice = (now, one, two, of) =>
+            {
+                StandingLoop loop = Plan(now);
+                foreach (StandingLoopWay way in loop.LoopWays)
+                {
+                    StandingLoopPart part = way.Ships[0].Parts[1];
+                    part.Tilt = of;
+                    way.Ships[0].Parts[1] = part;
+                }
+                foreach (StandingLoopLaunch launch in loop.Launches)
+                    foreach (double by in new[] { one, two })
+                        launch.Tilts.Add(new StandingLoopTilt { BodyName = "Mun", AxisLatitude = 10.0, AxisLongitude = 20.0, Degrees = by });
+                return loop;
+            };
+            Share(40000, twice(40000, 6.0, 0.0, 1));
+            Share(50001, twice(50001, first, second, number));
+            Assert.Equal(loops, rows.Count);
+        }
+
         /// <summary>How much a ship hurries follows its station, which shakes a little; by more it is another launch.</summary>
         [Theory]
         [InlineData(-3.0, 0.0, 1)]
