@@ -18,16 +18,15 @@ id = "SGA-2-strategia-slot-and-exclusion-after-rewind"
 # The mod itself allows all three then: nothing is active. Its `CanBeActivated` needs the open
 # Administration screen, so every press runs with it open.
 #
-# STATUS: flown once, 2026-12-28_1503, PARSEK-FAIL(expectations). All refusals and the crossing
-# read as planned; unmet were the `rewound` pattern (a rewind goes back 15 s before the launch) and
-# the clamp line of the pilot's 2.5 reputation, which had no ledger row. Both fixed in the same PR
-# (`CrewRecoveryScope`). Not flown again yet.
+# STATUS: LIVE-PROVEN 2026-12-28_1613, PASS attempt 1. The first flight, 2026-12-28_1503, was
+# PARSEK-FAIL(expectations): the pilot's 2.5 reputation had no ledger row (`CrewRecoveryScope` gives it
+# one), and the `rewound` pattern missed the 15 s a rewind goes back before the launch.
 # =====================================================================================
 tier = "operator"
 description = "Strategia's slot and exclusions after a rewind (todo STRATEGIA-SUPPORT): on career-pad-craft with ReStrategia installed (one strategy at the first Administration level), Pilot Focus I is activated after a committed launch; after a Rewind-to-Launch it is refused as reserved, Engineer Focus I as excluded by it and Free Ice Cream I because its slot is needed, and the crossing switches Pilot Focus I on once with the pools where the rewind began."
 instanceProfile = "modded-strategia"
 tags = ["SGA-2", "career", "ledger", "rewind", "rewind-to-launch", "strategies", "mod-compat",
-        "action-blocking", "stock-ui", "timeline-ops", "reading-run"]
+        "action-blocking", "stock-ui", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/career-pad-craft"
@@ -82,6 +81,8 @@ steps = [
 
 [dimensionsCovered]
 # Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["strategies", "ksp-state-patcher", "action-blocking"]
+D9  = ["rewind-to-launch"]
 D14 = ["career", "scene-ksc"]
 
 [expectations]

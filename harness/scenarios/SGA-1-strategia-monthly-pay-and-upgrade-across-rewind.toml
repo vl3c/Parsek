@@ -36,16 +36,15 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 #     another amount than computed (242.1 before the launch, 244.6 after the month, 303.7).
 #   - `Money scope resolved on` fewer methods than asked: the mod's class names changed.
 #
-# STATUS: flown once, 2026-12-28_1506, PARSEK-FAIL(results). The strategies did what the plan says
-# and the pools at `crossed` equal those at `before-rewind`; LedgerGroundTruth missed the pilot's 2.5
-# reputation, which had no ledger row. Fixed in the same PR (`CrewRecoveryScope`), and the
-# `rewound` pattern takes the 15 s a rewind goes back before the launch. Not flown again yet.
+# STATUS: LIVE-PROVEN 2026-12-28_1616, PASS attempt 1, batch 3 with 2 passed and 1 skipped (no
+# KerbalExperience row in the ledger). The first flight, 2026-12-28_1506, was PARSEK-FAIL(results): the
+# pilot's 2.5 reputation had no ledger row (`CrewRecoveryScope` gives it one).
 # =====================================================================================
 tier = "operator"
 description = "Strategia across a rewind (todo STRATEGIA-SUPPORT): on career-pad-craft with ReStrategia installed, Free Ice Cream I is activated after a committed launch, pays its first month, and is upgraded to level II; after a Rewind-to-Launch both levels are refused as reserved, the crossing switches level I on without a cost, the month the mod pays again is counted once, level II replaces level I and takes over the reputation it gave, and the pools end where the rewind began."
 instanceProfile = "modded-strategia"
 tags = ["SGA-1", "career", "ledger", "rewind", "rewind-to-launch", "strategies", "mod-compat",
-        "action-blocking", "timeline-ops", "reading-run"]
+        "action-blocking", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/career-pad-craft"
@@ -125,6 +124,8 @@ steps = [
 
 [dimensionsCovered]
 # Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["funds", "reputation", "strategies", "recalc-engine", "ksp-state-patcher", "action-blocking", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
 D14 = ["career", "scene-ksc"]
 
 [expectations]
@@ -161,7 +162,7 @@ required = [
   "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-switched-off )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only loss filed: type=ReputationPenalty [^\\r\\n]*reason=Strategia: Free Ice Cream ",
   "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-downgraded )[\\s\\S])*?PatchStrategies: stock is switching a strategy - left to the recalculation after it(?:(?!MISSIONMARK label=sga1-downgraded )[\\s\\S])*?kscaction action=activate-strategy target=FreeIceCream1 applied=true ",
   "kscaction action=deactivate-strategy target=FreeIceCream1 applied=true",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
 ]
 forbidden = [
