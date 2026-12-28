@@ -159,7 +159,7 @@ icons. No GameEvent announces a change.
 
 ## Mk-33, MOLE, Pathfinder and the Wild Blue plugins (read on 2026-12-28)
 
-Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. None of them was flown with Parsek. No support is built.
+Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. None of them was flown with Parsek. Support is to be built after the current bug fixes, the career part first (owner, 2026-12-28).
 
 **Mk-33** (configs GPL-3, art all rights reserved)
 - Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
@@ -173,7 +173,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - Experiments give stock science with stock subjects, so the timeline counts them once. The laboratories pay beside that, see the next two points. A rare result unlocks a tech node; Parsek files that as a free unlock (`FreeTechUnlockCapturePatch`).
 - Laboratory science can be earned twice after a rewind (todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result).
 - Both are paid for the time a Parsek time jump skips (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP).
-- A miner that Parsek puts back at the end of its recording can stop mining (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+- A miner with the renamed drills goes on mining when Parsek puts it back at the end of its recording (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY, fixed).
 - Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
 - When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
 
@@ -191,7 +191,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 
 **Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
 
-**What support would take:** one medium PR for all four mods: mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the three payments, both cycle clocks in `ConverterJumpPolicy`, drills found by type, and one test install with a parity lane. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+**What support takes,** in two PRs, the career part first: mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the three payments, both cycle clocks in `ConverterJumpPolicy`, and one test install with a parity lane. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
@@ -292,6 +292,21 @@ Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after t
 - **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
 - **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
 - **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
+
+## Oh Scrap! and ScrapYard (read on 2026-12-28)
+
+Oh Scrap! 2.2.0.0 needs ScrapYard and ModuleManager (both zer0Kerbal; released under MIT, the repositories are GPL-2.0 now). Read from their public source after the owner's question. The GitHub zip of Oh Scrap! has CKAN's hash, and its DLL differs from the tagged source only in translated texts and three settings nothing reads (built, decompiled and compared). CKAN takes ScrapYard 2.2.2.1 from SpaceDock only and no GitHub file of it was found; GitHub's 2.2.1.0-prerelease holds the same plugin by the mod's changelog (2.2.1.23), and that DLL equals its source. No Harmony, no network, files only in their own folders. Not flown with Parsek. No support is built.
+
+- **What they do.** Oh Scrap! gives parts a chance to fail, lower for a part type built often, higher for a used part. A solid booster of a type built for the first time has a 50% chance to go out at ignition. ScrapYard keeps recovered parts as an inventory for the editor and counts how often each type was built. Both save their lists in the game's save, and the state of each part with the part.
+- **Nothing fails on a replay, a loop, a supply route or an unloaded ship.** Only the ship being flown rolls (`UPFMUtils.CheckForFailures`), and a ghost has no part modules. In a far watch or a rewatch the active vessel is Parsek's camera, which has no part that can fail. In a near watch the player's own ship still rolls, and a failure drops the time warp.
+- **On the replay:** an engine or thruster that fails goes out (`Shutdown`, `rcsEnabled`), a cut chute is cut, a part that explodes is gone. Leaks, drained batteries, weak engines and stuck flaps have nothing of their own to show. A replayed relay whose antenna failed still counts at full power, because Parsek takes the power from the part type.
+- **A ship put back** has the failures, the part age and the part ids of its snapshot.
+- **Used parts after a rewind or a Re-Fly.** The inventory and the build counts go back with the save. Parts of a flight recovered after that date do not come back when the date passes, because a replayed recovery is no stock recovery. Parts a later flight used are in the inventory again. This is the rule for a mod's own progress (owner, 2026-12-23, `ModProgressKeeper`), not built for this mod.
+- **Parsek's own clean-up of a duplicate ship** goes through stock's recovery, so ScrapYard adds that ship's parts to the inventory.
+- **Money.** With ScrapYard's defaults no funds move. With its setting that overrides funds (off by default) it charges recovered parts, refunds used ones and pays for sold ones. Parsek keeps such money as stock left it, with no name. A part sold after the rewind date can then be sold again; a recovery keeps its row (todo MOD-CHARGE-HIDES-THE-RECOVERY, fixed). Leave the setting off, and Oh Scrap!'s "Override Stage Recovery" too.
+- **Without Contract Configurator** leave out `ScrapYard_ContractConfigurator.dll`, which needs it.
+- **Dang It! or Oh Scrap!, not both:** two mods would fail the same parts. Dang It! keeps everything with the ships, so a rewind loses nothing of it.
+- **What support would take:** a progress adapter for the inventory and the build counts, which must also take parts out (today's adapters only add), an install of its own and about two lanes.
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
@@ -747,6 +762,23 @@ Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; 
 - The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
 **Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts, visits and routes read, not flown; two gaps open in the todo.
+
+## Impact! - crash science, a gun and spectrometers
+Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-12-28 from its source. It needs ModuleManager only.
+
+**The gun.** `KineticImpactorExperiment` loads a projectile part, calls `AddComponent<Vessel>()` and `Vessel.Initialize()` on it, clears its parent, pushes it off and moves the focus to it once the part has started. Stock fires `onVesselCreate` from `Initialize` and nothing else: no `onPartUndock`, `onVesselsUndocking`, `onPartDeCouple` or `onPartJointBreak`.
+- The projectile is told by its module `KineticImpactor`. During `onVesselCreate` its part still has the ship's root part as parent, which names the ship that fired it.
+- `ParsekFlightSplitBrancher` notes the shot there and records it from the flight update, or at once when the focus or the recording is about to change. It becomes a branch of the gun ship's recording, cause DECOUPLE, as a controlled child: through the live recorder, through the separation window of a background ship, or by starting the recording of a ship that is only watched. The first shot takes the focus, so the later ones of a series mostly come from a background ship.
+- A shot is no Re-Fly slot. It carries a command module, but nothing that steers it.
+- The mod does not save how many shots are left, so the gun is full again after each scene load. That is the mod's own behaviour.
+
+**The spectrometers.** The large one plays the clip `animationName` when the player deploys it (`Spectrometer`, flag `deployed`, a row in `ModPartModuleTable`). The two small ones name no clip.
+
+**Crash science.** A hard crash on a body without air writes its result into every landed ship with a seismometer and every orbiting ship with a spectrometer in view, unloaded ships too. The mod listens to stock's `onCrash` / `onCollision`, which a replay never fires, so replays make no results.
+
+Known gap. A result not yet sent or recovered, on a ship that belongs to an earlier mission, is lost by a rewind to before the crash; the contract's crash step goes back too. Science already sent stays.
+
+**Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-91 (`2026-12-28_1730`) and PP-92 (`2026-12-28_1754`) on the `modded-parts` install, both green: every part and the unfolded spectrometer look right beside their ghosts, and both shots got a recording of their own.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
