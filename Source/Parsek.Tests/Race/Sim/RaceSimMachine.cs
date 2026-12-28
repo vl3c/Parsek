@@ -223,6 +223,7 @@ namespace Parsek.Tests.Race.Sim
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
         /// <summary>Why a mission cannot be read, by its id.</summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
+        internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
         internal bool InReFly;
         /// <summary>The flights the player took back: discarded, replaced, or not in the older save that is played on.</summary>
         internal readonly HashSet<string> TakenBack = new HashSet<string>(StringComparer.Ordinal);
@@ -307,6 +308,8 @@ namespace Parsek.Tests.Race.Sim
         }
 
         internal bool InScene => driver != null;
+        /// <summary>The scene's; null outside one.</summary>
+        internal RaceSyncDriver Driver => driver;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
@@ -411,6 +414,8 @@ namespace Parsek.Tests.Race.Sim
         {
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
+            own.Milestones.Clear();
+            own.Milestones.AddRange(Milestones);
             own.Pending = Flies;
             own.Vessel = Vessel;
             own.Discards = Discards;

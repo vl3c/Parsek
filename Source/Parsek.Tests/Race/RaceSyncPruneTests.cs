@@ -264,7 +264,9 @@ namespace Parsek.Tests.Race
             DaysLater(1);
             StartGame();
             Scene();
-            Assert.Equal(3, Newest().Seq);
+            // The first look after the end writes that the third one counts, which goes out with it.
+            Assert.Equal(4, Newest().Seq);
+            Assert.Equal(3, Newest().Counts.Share.Seq);
             Assert.DoesNotContain("Mun/Landing", memory.Final.Board.HoldersText());
             Assert.Equal(2, memory.Final.Board.Players.Single().BeforeEnd.Seq);
             transport.Missing = false;

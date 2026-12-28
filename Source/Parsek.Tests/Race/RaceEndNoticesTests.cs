@@ -118,6 +118,23 @@ namespace Parsek.Tests.Race
             Assert.Equal(End, RaceEndNotices.CurrentEnd(new RaceManifest { EndRealTime = End }, null));
         }
 
+        // catches: the dialog before the result is known, twice for one end, and not at the next one.
+        [Fact]
+        public void WhatNext_IsAskedOnceForEachEnd_WhenTheResultIsKnown()
+        {
+            DateTime second = End.AddDays(30);
+            Assert.False(notices.IsAskDue(null));
+            Assert.False(notices.IsAskDue(End));
+            notices.NoteResult(End);
+            Assert.True(notices.IsAskDue(End));
+            Assert.False(notices.IsAskDue(second));
+            notices.NoteAsked(End);
+            Assert.False(notices.IsAskDue(End));
+            Assert.True(notices.IsUnsaved);
+            notices.NoteResult(second);
+            Assert.True(notices.IsAskDue(second));
+        }
+
         // ------------------------------------------------------------------ in the game
 
         private readonly List<string> log = new List<string>();
