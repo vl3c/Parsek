@@ -435,6 +435,22 @@ namespace Parsek.Reaim
             return body != null && planet != null && body.Parent == at.Planet && OrbitArrivalTurn.KeepsItsSide(body.LapSeconds, planet.DaySeconds) ? moon : null;
         }
 
+        /// <summary>
+        /// The one moon that <paramref name="piece"/> only passes, with nothing else there that says when, where the moon's orbit is
+        /// stretched or tilted (Ike): the piece is turned with it, and the coasts to and from it make up for the rest. Null for
+        /// any other piece, and for one in or before an orbit, whose laps keep it where it was flown.
+        /// </summary>
+        internal string MoonOnlyPassed(int piece, ITourBodies bodies)
+        {
+            TourPiece at = Pieces[piece];
+            if (at.Ties.Count == 0 || piece == 0 || !at.HasEntry || !at.HasExit || at.Station != null || IsInOrbit(piece - 1)
+                || piece < Pieces.Count - 1 && IsInOrbit(piece)
+                || !at.Ties.TrueForAll(tie => !tie.IsExact && tie.Body == at.Ties[0].Body))
+                return null;
+            TourBody moon = bodies.Find(at.Ties[0].Body);
+            return moon != null && moon.Parent == at.Planet && moon.StraysBy > NoticedShare * moon.SoiRadius ? moon.Name : null;
+        }
+
         /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
         internal bool PassesAMoonAtHome { get; private set; }
 
@@ -454,6 +470,8 @@ namespace Parsek.Reaim
         }
 
         private const double LockedShare = 1e-3;
+        // Tylo's orbit takes it 0.6% of its space off, Ike's 18%.
+        private const double NoticedShare = 0.01;
 
         /// <summary>The planets whose weak passes were left out, in the order flown.</summary>
         internal IReadOnlyList<string> LeftOut { get; private set; }

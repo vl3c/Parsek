@@ -85,7 +85,8 @@ namespace Parsek
         internal readonly bool KeepsFarBurns;
 
         /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round
-        /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>). Off as <see cref="KeepsFarBurns"/> is.</summary>
+        /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>), and one that only passes a moon at that
+        /// moon (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Off as <see cref="KeepsFarBurns"/> is.</summary>
         internal readonly bool MeetsMoonsBesideTheGround;
 
         /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one

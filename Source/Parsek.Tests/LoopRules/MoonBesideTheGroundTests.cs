@@ -8,7 +8,8 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// A flight past planets that passes a moon and touches the ground of its planet, where the moon goes round with that ground
     /// (Ike at Duna): the days suit the ground, the coasts to and from the moon make up for the rest
-    /// (<see cref="Reaim.TourPlan.MoonBesideTheGround"/>). Rules file: no step at a moon.
+    /// (<see cref="Reaim.TourPlan.MoonBesideTheGround"/>). And one that only passes such a moon, whose stretched orbit the turn of
+    /// the way alone does not make up for (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Rules file: no step at a moon.
     /// </summary>
     [Collection("Sequential")]
     public class MoonBesideTheGroundTests : IDisposable
@@ -38,6 +39,8 @@ namespace Parsek.Tests.LoopRules
             {
                 case "past-ike-and-back": return new[] { Pad, Stop.FlyBy("Ike", 20e3), Stop.Ground("Duna"), Stop.Ground("Kerbin") };
                 case "past-eve-and-ike": return new[] { Pad, Stop.FlyBy("Eve", 120e3), Stop.FlyBy("Ike", 20e3), Stop.Ground("Duna") };
+                case "only-past-ike":
+                case "past-ike-to-dres": return new[] { Pad, Stop.FlyBy("Ike", 20e3), Stop.Orbit("Dres", 50e3) };
                 default: return new[] { Pad, Stop.FlyBy("Eve", 120e3), Stop.FlyBy("Ike", 60e3), Stop.Ground("Duna") };
             }
         }
@@ -46,11 +49,34 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = FlightForge.Forge(world, notBeforeUT, false, Stops(name));
             f.Name = name;
+            if (name == "only-past-ike")
+                EndOnTheWayFrom(f, "Duna", 2e6);
             f.PutInStore();
             MissionLoopUnitBuilder.SuppressLogging = false;
             LoopFlight l = LoopFlight.FromStore(world, name).Loop();
             Assert.Null(l.Refusal);
             return l;
+        }
+
+        // The shape of the owner's Duna fly-by: the flight is over while the ship goes round the Sun.
+        private static void EndOnTheWayFrom(ForgedFlight f, string planet, double afterSeconds)
+        {
+            Recording ship = f.Committed.Single(r => r.OrbitSegments.Any(s => s.bodyName == planet));
+            double endUT = ship.OrbitSegments.Where(s => s.bodyName == planet).Max(s => s.endUT) + afterSeconds;
+            ship.OrbitSegments.RemoveAll(s => s.startUT >= endUT);
+            OrbitSegment last = ship.OrbitSegments[ship.OrbitSegments.Count - 1];
+            last.endUT = ship.ExplicitEndUT = endUT;
+            ship.OrbitSegments[ship.OrbitSegments.Count - 1] = last;
+            ship.TrackSections.RemoveAll(s => s.startUT >= endUT);
+            for (int i = 0; i < ship.TrackSections.Count; i++)
+                if (ship.TrackSections[i].endUT > endUT)
+                {
+                    TrackSection cut = ship.TrackSections[i];
+                    cut.endUT = endUT;
+                    ship.TrackSections[i] = cut;
+                }
+            ship.Points.RemoveAll(p => p.ut > endUT);
+            Assert.Equal(endUT, ship.EndUT);
         }
 
         private static double EdgeOf(AuditResult audit, AuditLaunch launch)
@@ -69,12 +95,26 @@ namespace Parsek.Tests.LoopRules
                 && audit.Worst(LoopEventKind.Landing) < 5.0, audit.Table());
         }
 
+        // catches: a launch that is turned to the moon's side of the planet and comes to its edge up to 0.18 of its space off,
+        // because the moon is further out or in at that place of its lap.
+        [Theory]
+        [InlineData("only-past-ike")]
+        [InlineData("past-ike-to-dres")]
+        public void AFlightThatOnlyPassesTheMoon_MeetsItAtEveryLaunch(string name)
+        {
+            AuditResult audit = RuleAudit.Run(Loop(name, 1e5), 3);
+            Assert.Contains(log, x => x.Contains(" tour=") && x.Contains("moonOnlyPassed=aimed "));
+            Assert.True(audit.Launches.Count == 3 && audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 200.0, audit.Table());
+        }
+
         // catches: a loop that ran at the update and whose launches of then are flown on the new coasts; one that stays on the old
         // ones after them; a case in which the old launches met the moon too, which would prove nothing above.
-        [Fact]
-        public void ALoopThatRan_FinishesItsRunAsItWas()
+        [Theory]
+        [InlineData("past-ike-and-back")]
+        [InlineData("only-past-ike")]
+        public void ALoopThatRan_FinishesItsRunAsItWas(string name)
         {
-            LoopFlight l = Loop("past-ike-and-back", 1e5);
+            LoopFlight l = Loop(name, 1e5);
             l.Mission.LoopRules107FromUT = l.NowUT + 40.0 * Situations.YearSeconds;
             List<LaunchTable.Launch> old = LaunchTable.First(l.Build().Unit, 2);
             double loadUT = old[1].UT + 0.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);

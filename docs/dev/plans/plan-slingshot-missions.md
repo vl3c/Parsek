@@ -357,7 +357,8 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 
 10. A moon that comes round with the ground the flight touches (Ike with a landing at Duna; loops only, `MoonBesideTheGroundTests`,
     2026-12-28). The tie to the ground sets the time, and the coasts to and from the moon are aimed at it as in section 16 of the
-    rules file (`TourPlan.MoonBesideTheGround`).
+    rules file (`TourPlan.MoonBesideTheGround`). So are they at a moon the flight only passes, which says the time itself, where its
+    orbit takes it more than 1% of its sphere off the turned way (`TourPlan.MoonOnlyPassed`).
 
 After that: a moon with a pace of its own met exactly together with a ground, or two moons; the docks left out in "Docks".
 
