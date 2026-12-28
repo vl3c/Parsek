@@ -98,6 +98,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/rules.js` | Loads `src/` for the other checks, as one script |
 | `check/launches.js` | `node check/launches.js [stock, opm, x25 or jnsq] [route or loop]`: the first six Ideal launches of every numbered example that the planets have, as JSON, to compare them with the game or another program |
 | `check/examples.js` | Every numbered example with its own planets, as a route, as a looped mission and in today's game, against `check/examples.json`; `--write` after a change that was meant |
+| `check/larger.js` | The same examples among the larger planets: each has launches, and a way past a moon straight down to the ground never circles before it lands |
 | `check/pairs.js` | Writes `src/pairs.json` (about a minute; `check/pairs.js jnsq` writes that system only); `--check 7` compares every 7th pair with the rules |
 | `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |

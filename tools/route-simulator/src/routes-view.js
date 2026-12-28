@@ -244,7 +244,7 @@ function onWay(p, u) {
     sw = c.turn || r.aim || (was && own(l) && c.k2) ? mod(g2 - g1, TAU) : Math.PI;
   const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
     out = c.r1 < c.r2,
-    Ek = kep(Math.PI * f + (out ? 0 : Math.PI), e),
+    Ek = kepE(Math.PI * f + (out ? 0 : Math.PI), e),
     nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(Ek / 2), Math.sqrt(1 - e) * Math.cos(Ek / 2)),
     w = f >= 1 ? Math.PI : mod(nu - (out ? 0 : Math.PI), TAU) || 0;
   return pol(((c.r1 + c.r2) / 2) * (1 - e * Math.cos(Ek)), g1 + (w * sw) / Math.PI);
@@ -1483,6 +1483,7 @@ const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduce
 function load(i, show) {
   tripListed = false;
   if (!here(EXR[i])) system(EXR[i][2] || STOCK);
+  limits();
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
@@ -1611,7 +1612,7 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #59&x25; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
   if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
@@ -1621,6 +1622,8 @@ function goTo(h) {
     tab = "r";
     engine();
     load(NUM[m[1] - 1]);
+    const v = Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h));
+    if (v && !EXR[NUM[m[1] - 1]][2]) among(v);
     tab = pair(h) ? "s" : "r";
     modes();
     replays();
@@ -1785,6 +1788,7 @@ function system(name) {
 // what grows with the planets
 function limits() {
   E("sysn").hidden = !larger();
+  E("sysn").textContent = "";
   if (!larger()) return;
   const kept = 700 * GROW,
     clean = 1000 * GROW;
@@ -1795,19 +1799,26 @@ function limits() {
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
-    system(v);
-    if (tab == "t") tripsShow();
-    // the route stays where all of its places exist there too
-    // a flight past other planets is one of stock
-    if (!ST.every((s) => O[s.b] && !(s.tour && larger()))) load(first());
-    else {
-      for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
-      if (!ST.some(special)) fixS();
-      solve();
-      edit();
-    }
+    among(v);
     toLink();
   });
+// The route that is set, among the planets v. It stays where all of its places exist there too, and a flight past several planets is one of
+// stock: else the first example comes in its place, and the page says so.
+function among(v) {
+  system(v);
+  if (tab == "t") tripsShow();
+  if (!ST.every((s) => O[s.b] && (!s.past || O[s.past]) && !(s.tour && larger()))) {
+    const why = ST.some((s) => s.tour) ? "passes several planets and is worked out for the stock planets only" : "has a place that is not among these planets";
+    load(first());
+    E("sysn").textContent = `The flight you had ${why}, so this is the first example. ` + E("sysn").textContent;
+    E("sysn").hidden = false;
+  } else {
+    for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
+    if (!ST.some(special)) fixS();
+    solve();
+    edit();
+  }
+}
 systems();
 replays();
 tabs();

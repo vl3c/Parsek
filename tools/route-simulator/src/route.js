@@ -551,7 +551,8 @@ function bySling(l, due) {
     const d = Y.o.w - TAU / m.T;
     // the ground of a planet that turns once in a lap of the moon (Duna and Ike) is in place whenever the moon is
     l.still = TAU / Math.abs(d) > YEARS();
-    if (loops() && !l.still) {
+    // else a way straight down gets no lap the flight did not have: the ship comes when the moon and the ground are in place together
+    if ((loops() || Y.g) && !l.still) {
       c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau + Y.dn) - Y.sd - m.l0 - Math.PI, d), m: m.n, s: Y });
     }
   }

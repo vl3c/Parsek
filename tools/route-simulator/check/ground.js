@@ -16,6 +16,17 @@ function walk(c, seconds) {
 }
 let bad = 0,
   n = 0;
+// the place on a stretched path (kepE), up to the most stretched ones: far trips and small stations need them. Every view draws with it
+for (const e of [0, 0.3, 0.6, 0.79, 0.81, 0.9, 0.95, 0.9707, 0.9731, 0.9735, 0.9765, 0.98, 0.99, 0.995])
+  for (let k = 0; k <= 2000; k++) {
+    const M = (TAU * k) / 2000,
+      E = kepE(M, e);
+    n++;
+    if (!(Math.abs(E - e * Math.sin(E) - M) < 1e-9)) {
+      bad++;
+      console.log("BAD place on a path stretched by", e, "at", M);
+    }
+  }
 // the low orbit first: the ship stands over its launch site at the start and where the path begins at the end, the station is at the
 // recorded place, and the wait there is less than a lap
 for (const [body, orbit, turn] of [
