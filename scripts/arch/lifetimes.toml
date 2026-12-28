@@ -1667,6 +1667,12 @@ kept = "process: at most 256, found again only by equal terms (orbits, times and
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
 
 [[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
+
+[[type]]
 name = "Parsek.BackgroundResourceBridge"
 reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
 [type.fields]

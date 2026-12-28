@@ -266,7 +266,7 @@ reason = "Owner request 2026-12-24: Camera Tools Continued 1.37.1 in a Rewatch a
 name = "KerbalEngineer"
 required = true
 pin = "kerbalengineer"
-reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button; lane KER-1."
+reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button, and since 2026-12-28 its readouts in a watch (todo KER-NUMBERS-OF-THE-CAMERA); lanes KER-1 to KER-3."
 
 [[optionalMods]]
 name = "EasyVesselSwitch"

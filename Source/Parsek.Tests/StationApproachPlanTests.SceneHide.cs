@@ -95,6 +95,89 @@ namespace Parsek.Tests
                 unit, 0, LiveUTAt(1150.0), 1150.0, live));
         }
 
+        // Member 0 is another mission's station: recorded to 1100, and drawn on until member 1 records it again at 1200.
+        private static GhostPlaybackLogic.LoopUnitSet StationTailSet(LoopStationApproachPlan plan = null)
+        {
+            var station = new LoopStationApproachPlan { Mode = StationApproachMode.TimingOnly, StationPid = 3620499050u };
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(UnitSet(BiasedSchedule(), plan)).WithMemberWindows(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+                {
+                    { 0, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000.0, 1200.0, 1100.0, "b", stationTail: station) },
+                    { 1, new GhostPlaybackLogic.LoopUnit.MemberWindow(1200.0, 1300.0) },
+                });
+            return new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } }, new Dictionary<int, int> { { 0, 0 }, { 1, 0 } });
+        }
+
+        // catches: a depot drawn twice, the real one and its ghost, between two recordings of it (rules, The ship is always
+        // drawn); the real one asked for while the recording itself plays.
+        [Fact]
+        public void Predicate_AStationPastItsRecording_HiddenOnlyWhileTheRealOneIsThere()
+        {
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(StationTailSet());
+            var live = new FakeLiveQuery { Live = true };
+            bool Hidden(int member, double loopUT) => GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                unit, member, LiveUTAt(loopUT), loopUT, live);
+
+            Assert.False(Hidden(0, 1050.0));
+            Assert.False(Hidden(0, 1100.0));
+            Assert.False(Hidden(1, 1250.0));
+            Assert.Equal(0, live.Queries);
+            Assert.True(Hidden(0, 1150.0));
+            live.Live = false;
+            Assert.False(Hidden(0, 1150.0));
+            Assert.Equal(2, live.Queries);
+
+            // The windows moved to other rows, or begun later, still know their station.
+            live.Live = true;
+            Assert.True(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                unit.WithRowsMoved(5), 5, LiveUTAt(1150.0), 1150.0, live));
+            GhostPlaybackLogic.LoopUnit.MemberWindow window = new GhostPlaybackLogic.LoopUnit.MemberWindow(
+                1000.0, 1200.0, 1100.0, "b", stationTail: new LoopStationApproachPlan());
+            Assert.NotNull(window.BeginningAt(1010.0).StationTail);
+            Assert.NotNull(window.Held(1100.0, 1101.0).StationTail);
+
+            // A real one that was moved: the loop flies to the recorded one, which is then drawn.
+            LoopStationApproachPlan moved = EnginePlan();
+            moved.AsRecorded = true;
+            unit = UnitOf(StationTailSet(moved));
+            Assert.Equal(3620499050u, moved.StationPid);
+            Assert.False(Hidden(0, 1150.0));
+        }
+
+        [Fact]
+        public void MapSeam_AStationPastItsRecording_RenderHiddenWhileTheRealOneIsThere()
+        {
+            var live = new FakeLiveQuery { Live = true };
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = live;
+            GhostPlaybackLogic.LoopUnitSet set = StationTailSet();
+
+            GhostPlaybackLogic.ResolveTrackingStationSampleUT(0, 1000.0, 1100.0, LiveUTAt(1150.0), set, out bool hidden);
+            Assert.True(hidden);
+            Assert.Contains(ApproachLines(), l => l.Contains("scene station hide: member=#0") && l.Contains("station pid=3620499050 is live"));
+            live.Live = false;
+            double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(0, 1000.0, 1100.0, LiveUTAt(1150.0), set, out hidden);
+            Assert.False(hidden);
+            Assert.Equal(1150.0, effUT, 6);
+        }
+
+        // catches: the flight scene drawing what the map hides.
+        [UnityEntryFact]
+        public void Engine_AStationPastItsRecording_HiddenWhileTheRealOneIsThere()
+        {
+            var positioner = new FakeStationPositioner { StationLive = true };
+            GhostPlaybackEngine engine = NewEngine(positioner, StationTailSet());
+            var station = Traj("station", 1000.0, 1100.0);
+            var trajs = new List<IPlaybackTrajectory> { station, Traj("b", 1200.0, 1300.0) };
+
+            Drive(engine, 0, station, trajs, 1150.0);
+            Assert.Contains(ApproachLines(), l => l.Contains("after-dock hide: member=#0") && l.Contains("station pid=3620499050 is live"));
+            logLines.Clear();
+            positioner.StationLive = false;
+            Drive(engine, 0, station, trajs, 1160.0);
+            Assert.DoesNotContain(ApproachLines(), l => l.Contains("after-dock hide"));
+        }
+
         // catches: E3 itself. The map / Tracking Station seam returned the loop UT for an after-dock
         // member while the flight engine hid it, so the map drew a second station.
         [Fact]
