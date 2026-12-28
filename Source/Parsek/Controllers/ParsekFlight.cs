@@ -3970,6 +3970,9 @@ namespace Parsek
         internal string WatchedIdentityGuidForPolicy => watchMode != null
             ? watchMode.WatchedIdentityGuid
             : null;
+        internal int KerbalRowForWarpForPolicy(int watchedIndex, double currentUT) => watchMode != null
+            ? watchMode.KerbalRowForWarp(watchedIndex, currentUT)
+            : -1;
         internal string DescribeWatchFocusForLogs() => watchMode != null
             ? watchMode.DescribeWatchFocusForLogs()
             : "watch=uninitialized";

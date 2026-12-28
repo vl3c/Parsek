@@ -1999,6 +1999,8 @@ namespace Parsek
                 // Another ship is a cut (7.7): no turn of the last picture runs on over it.
                 StopWatchCameraRoll("ghost-switch");
                 ParsekLog.Info("CameraFollow", $"Switching watch from #{watchedRecordingIndex} to #{index} \"{committed[index].VesselName}\"");
+                // The player's choice wins over the kerbal whose eyes are the view.
+                ResetKerbalFollow();
                 exitingForWatchSwitch = true;
                 try
                 {
@@ -3691,6 +3693,12 @@ namespace Parsek
         /// </summary>
         internal int FindNextWatchTarget(int currentIndex, Recording currentRec)
         {
+            // The kerbal whose eyes are the view comes before the ship he left. A launch of an
+            // overlapping mission is followed by TryFollowKerbal, which names its copy.
+            int kerbalRow = FindKerbalRow(currentIndex, out long? cycle);
+            if (kerbalRow >= 0 && kerbalRow != currentIndex && !cycle.HasValue)
+                return kerbalRow;
+
             var scenario = ParsekScenario.Instance;
             var supersedes = object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
             ParsekLog.VerboseRateLimited("Watch", "findNextWatch",
@@ -4029,9 +4037,15 @@ namespace Parsek
                 return;
             }
 
+            // The view through a kerbal's eyes goes where he goes (owner 2026-12-28).
+            if (TryFollowKerbal())
+                return;
+
             // A split the watched recording flies on past, where control left it (owner
             // 2026-12-19): the watch goes to the ship that took the controllers.
-            if (TryFollowControlAtContinuingSplit())
+            if (KerbalFollowOwnsSplits)
+                ResetControlSplitFollow(watchedRecordingId, CurrentUTNow());
+            else if (TryFollowControlAtContinuingSplit())
                 return;
 
             // Safety net: orphaned -2 state with invalid timer -- clear to -1 so

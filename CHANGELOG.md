@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
-  Rewatch. (KERBAL-EYES-OUTSIDE)
+- **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
+  them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,

@@ -28,13 +28,17 @@ namespace Parsek
         // Interiors that would not build; left out of V's round for the rest of the scene.
         private readonly HashSet<string> unusableInteriors = new HashSet<string>(StringComparer.Ordinal);
 
+        // Kerbals without a figure to look from, left out in the same way.
+        private readonly HashSet<string> kerbalsWithoutEyes = new HashSet<string>(StringComparer.Ordinal);
+
         private GhostCabin cabin;
         private Camera camera;
         private readonly WatchHeadLook look = new WatchHeadLook();
         private bool orbitSpeed;
         private bool orbitSpeedRead;
 
-        /// <summary>The cabins of a ship as entries of V's round, after its mounted cameras.</summary>
+        /// <summary>The kerbals in the cabins of a ship as entries of V's round, after its mounted cameras:
+        /// cabin by cabin in the order of the parts, seat by seat.</summary>
         internal List<WatchMountedCamera> ReadCabinCameras(ConfigNode snapshot, Func<string, string> partNameOf,
             CrewSeating seating)
         {
@@ -42,7 +46,9 @@ namespace Parsek
             var cameras = new List<WatchMountedCamera>();
             float lens = cabins.Count > 0 ? ReadRestLens() : FallbackLensDegrees;
             for (int i = 0; i < cabins.Count; i++)
-                cameras.Add(EntryOf(cabins[i], lens));
+                foreach (GhostCabinSpec view in GhostCabinRules.ViewsOf(cabins[i]))
+                    if (!kerbalsWithoutEyes.Contains(view.Crew[view.Viewer]))
+                        cameras.Add(EntryOf(view, lens));
             return cameras;
         }
 
@@ -54,6 +60,7 @@ namespace Parsek
                 PartName = cabin.PartName,
                 ModuleIndex = WatchMountedCamera.CabinModuleIndex,
                 Name = GhostCabinRules.ViewName(cabin),
+                Kerbal = cabin.Crew[cabin.Viewer],
                 Cabin = cabin,
                 NearClip = FlightNearClip
             }.WithEyeLens(lens);
@@ -79,14 +86,20 @@ namespace Parsek
 
         /// <summary>
         /// The cabin and its camera stand ready for <paramref name="entry"/>: kept for the same
-        /// part and crew, built anew for others. False when the interior cannot be built; it is
-        /// then left out of V's round.
+        /// part and crew, built anew for others. False when the interior cannot be built, or its
+        /// kerbal has no eyes to look from; the one or the other is then left out of V's round.
         /// </summary>
         internal bool Ensure(WatchMountedCamera entry)
         {
             GhostCabinSpec spec = entry.Cabin;
             if (cabin != null && cabin.Alive && camera != null && spec.SameCabin(cabin.Spec))
             {
+                if (cabin.Spec.Viewer != spec.Viewer && !cabin.TryUseEyesOf(spec))
+                {
+                    kerbalsWithoutEyes.Add(spec.Crew[spec.Viewer]);
+                    ParsekLog.Warn(Tag, "Watch cabin view has no eyes for '" + spec.Crew[spec.Viewer] + "' in " + spec.InteriorName);
+                    return false;
+                }
                 SetShown(true);
                 return true;
             }
