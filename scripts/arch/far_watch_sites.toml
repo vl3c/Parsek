@@ -31,6 +31,7 @@ members = [
 
 [sites.ActiveVessel]
 "Parsek.GhostSampler::Scene(Parsek.GhostSampleLog/Line)" = { count = 1, codes = ["CAMERA-OK"], audit = "ghost samples (plan-career-loop-check.md): writes where the scene is, the flown ship or the drone of a far watch, on purpose, since the range a ghost's mesh is drawn in counts from there; reads only, and inert unless PARSEK_GHOST_SAMPLES is set" }
+"Parsek.Patches.KerbalEngineerWatchShipPatch::Prefix(Parsek.Patches.LentVesselFields&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo KER-NUMBERS-OF-THE-CAMERA: read only after CameraDrone.IsActive answered true, so it is the drone: its fields take the watched ship's values for one call of the mod Kerbal Engineer, which reads the active vessel" }
 "Parsek.ParsekToggleKeyInput::IsEvaKerbalFlown()" = { count = 1, codes = ["CAMERA-OK"], audit = "Parsek menus key: asks only whether the flown vessel is an EVA kerbal, so stock's Deploy Parachute key keeps a shared key; the camera drone is never an EVA kerbal, so during a far watch the key opens and closes the menus" }
 "Parsek.Patches.FarWatchRendezvousFencePatch::ActiveIsGhostMapVesselCore()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: the Rendezvous reference stock pairs a loaded vessel with is the active vessel; read only to ask whether it is a ghost map vessel, so a drone here is neither a ghost nor a pay target" }
 "Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
@@ -224,7 +225,7 @@ members = [
 "Parsek.ChainTipStaleVessel::FindLiveVessel(uint32,Vessel&,ProtoVessel&)" = { count = 2, codes = ["DRONE-NA"], audit = "C Recording/ChainTipStaleVessel.cs:1036; C Recording/ChainTipStaleVessel.cs:1051" }
 "Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:213; C Patches/ClaimedVesselDisposalGate.cs:236 (the future-use arm skips a ghost map ProtoVessel too)" }
 "Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:129" }
-"Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
+"Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177; the second skips a ghost map vessel for Background Resource Processing's clock, and the camera drone has no tank and no converter" }
 "Parsek.CrewReservationManager::DescribeLiveShipCarryingCore(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the live vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
 "Parsek.CrewReservationManager::DescribeShipCarrying(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the saved vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
 "Parsek.CrewReservationManager::ReadCrewNamesAboard(System.Collections.Generic.List`1<Vessel>)" = { count = 1, codes = ["DRONE-NA"], audit = "todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: who is still aboard a live vessel after the EVA removal pass; a ghost map vessel is skipped and the camera drone is crewless" }
@@ -373,6 +374,7 @@ guards = [
 [handlers.entries]
 "Parsek.BackgroundRecorder::OnBackgroundPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.CrewSeatingTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
+"Parsek.CrewTakenOutTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
 "Parsek.FlightRecorder::OnPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.GameStateRecorder::OnVesselRecoveryProcessingForExperience(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "guard" }
 "Parsek.KerbalsWindowUI::OnCrewBoardEvent(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew and no seat" }

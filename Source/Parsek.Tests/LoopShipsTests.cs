@@ -58,6 +58,16 @@ namespace Parsek.Tests
             Assert.Equal(stride, every);
         }
 
+        // catches: a ship that is still on its way when its own window comes: nothing leaves at that one.
+        [Theory]
+        [InlineData(4, 1, 4, 0.5, new[] { 1, 2, 3 })]
+        [InlineData(4, 1, 4, 2.3, new[] { 3, 1, 2 })] // windows 3, 5 and 6; the recorded flight takes 4
+        [InlineData(4, 1, 4, 7.0, new[] { 3, 1, 2 })] // a window at that very time is not over
+        [InlineData(3, 2, 6, 2.5, new[] { 2, 1 })]
+        [InlineData(1, 1, 1, 5.0, new int[0])]
+        public void ShipsByNextWindow_StartWithTheOneThatLeavesFirst(int ships, int stride, int windows, double fromWindow, int[] order)
+            => Assert.Equal(order, MissionLoopUnitBuilder.ShipsByNextWindow(ships, stride, windows, fromWindow));
+
         // The clock keeps its last answer for the other members of the unit: a setting it reads but does not
         // compare would hand one ship another ship's time.
         [Fact]
@@ -449,6 +459,68 @@ namespace Parsek.Tests
                             lastUT = ut;
                         }
                 }
+            }
+        }
+
+        // catches: a loop that came from 1.0.5 to 1.0.6 between a window's even step and the launch on its own path. 1.0.6 sent no
+        // ship there. The update to 1.0.7 half a window later gave it one, in the middle of a flight that never began. With both
+        // updates at once the launch is still ahead and is flown.
+        [Fact]
+        public void LoopThatRanBefore_GetsNoShipThatLeftBeforeTheRulesOf107()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, "kerbin-jool-orbit", false);
+                RecordingTree tree = f.Trees.Single();
+                GhostPlaybackLogic.FlightShips On(double from106UT, double from107UT)
+                {
+                    Mission m = Loop(tree, 1.0, from106UT);
+                    m.LoopRules107FromUT = from107UT;
+                    world.BuildUT = from107UT;
+                    GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                        new[] { m }, f.Trees, f.Committed.ToList(), 30.0, world.Bodies, TransitedBodyRotationMode.Loose);
+                    Assert.True(set.Ships.TryGet(set.UnitsByOwner.Values.First(u => u.OwnerIndex < f.Committed.Count).OwnerIndex,
+                        out GhostPlaybackLogic.FlightShips ships));
+                    return ships;
+                }
+                // The launches of the further ships from `from` up to `to`, half a window on: only the window that is still open has one.
+                List<double> LeftOver(GhostPlaybackLogic.FlightShips ships, double from, double to)
+                {
+                    var found = new List<double>();
+                    for (int s = 1; s < ships.Count; s++)
+                        for (long n = 0; n < 3; n++)
+                        {
+                            double ut = ships[s].Launches.LaunchUT(n);
+                            if (ut >= from && ut < to)
+                                found.Add(ut);
+                        }
+                    return found;
+                }
+
+                GhostPlaybackLogic.FlightShips all = On(1.0, 1.0);
+                double window = all[0].ReaimSchedule.Value.SynodicPeriodSeconds;
+                int asked = 0, flown = 0, leftOut = 0;
+                // Not the windows of the first ship: those the one ship of 1.0.5 flew, so no further ship has its place there.
+                for (int s = 1; s < all.Count; s++)
+                    for (long n = 1; n < 120 && asked < 4 * s; n++)
+                    {
+                        double leavesUT = all[s].Launches.LaunchUT(n), late = leavesUT - (all[s].PhaseAnchorUT + n * all[s].CadenceSeconds);
+                        if (!(late > 7200.0))
+                            continue;
+                        asked++;
+                        double from106UT = leavesUT - 0.5 * late, from107UT = leavesUT + 0.5 * window;
+                        flown += LeftOver(On(from106UT, from106UT), from106UT, from107UT).Count(ut => Math.Abs(ut - leavesUT) < 1.0);
+                        GhostPlaybackLogic.FlightShips ships = On(from106UT, from107UT);
+                        Assert.Null(ships[0].EarlierRun?.LoopOf106);
+                        // 1.0.6 counts the windows from the first launch of the recorded flight. Where that one leaves later after its
+                        // even step than this one, the window was still ahead for it and its ship is under way.
+                        bool sent = Enumerable.Range(1, 3).Any(k => Math.Abs(ships[0].PhaseAnchorUT - k * window - leavesUT) < 0.25 * window
+                            && ships[0].PhaseAnchorUT - k * window >= from106UT);
+                        leftOut += sent ? 0 : 1;
+                        Assert.Equal(sent ? 1 : 0, LeftOver(ships, from106UT, from107UT).Count);
+                    }
+                Assert.True(leftOut > 0, "1.0.6 left out none of the " + asked + " windows that leave after their even step");
+                Assert.True(flown == asked, flown + " of " + asked + " such windows are flown with both updates at once");
             }
         }
 

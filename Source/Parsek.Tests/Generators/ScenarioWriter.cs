@@ -1511,6 +1511,7 @@ namespace Parsek.Tests.Generators
                 rec.DeltaVSnapshots = new List<DeltaVSnapshot>(deltaVSnapshots);
             rec.ScienceDataMoves = ScienceDataMoveList.Copy(builder.GetScienceDataMoves());
             rec.CrewSeatings = CrewSeatingList.Copy(builder.GetCrewSeatings());
+            rec.CrewTakenOutAlive = CrewTakenOutList.Copy(builder.GetCrewTakenOut());
             rec.IsDebris = builder.GetIsDebris();
             // v13 debris parent-anchor contract: stamp adjacent to IsDebris
             // so cloned/merged/serialized synthetic debris recordings carry the

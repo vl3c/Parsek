@@ -288,6 +288,12 @@ namespace Parsek
                 return;
             }
 
+            if (DockedEndSwitchCall.IsRunningOn(vesselPid))
+            {
+                DockedEndSwitchCall.LogJointBreakSkipped("BgRecorder", joint.Child.persistentId, vesselPid);
+                return;
+            }
+
             // A piece still held by an open separation window is not a background member
             // yet: emit that window now so the piece's own separation is recorded.
             if (!tree.BackgroundMap.ContainsKey(vesselPid))

@@ -15,7 +15,9 @@ Entry point:
 --copy K (default 1) provisions the parallel-run slot copy K (harness/lib/slots.py):
 copy 1 is the profile's own instanceDir, copy K >= 2 is automation/<profile>-<K>,
 provisioned identically except for its kRPC ports. --remove deletes copy K >= 2,
-unlinking its junctions without following them.
+unlinking its junctions without following them. A profile's own instance goes only
+with --remove-finished-profile, which the owner's cleanup command passes; no test
+session uses it.
 
 Behavior phases (design docs/dev/design-autotest-stack-setup.md), each a
 function, each idempotent and logged:
@@ -3493,6 +3495,7 @@ def _scoped_delete_instance_subtree(ctx: ProvisionContext, target: str) -> bool:
 
 # ---------------------------------------------------------------------------
 # --remove: delete an extra slot copy (k >= 2) without following its junctions.
+# --remove-finished-profile: the same for a profile's own instance (copy 1).
 # ---------------------------------------------------------------------------
 
 
@@ -3573,7 +3576,8 @@ def _remove_instance_tree(ctx: ProvisionContext, root: str) -> bool:
 
 
 def remove_copy(ctx: ProvisionContext, lister=None) -> int:
-    """``--copy <k> --remove``: delete slot copy k >= 2 of the profile.
+    """``--copy <k> --remove``: delete slot copy k >= 2 of the profile, or with
+    ``--remove-finished-profile`` the profile's own instance.
 
     Takes the machine lock like a provision (a runner holding it may dispatch to
     this slot at any moment), refuses while the slot's own lock is live or a KSP
@@ -3589,9 +3593,11 @@ def remove_copy(ctx: ProvisionContext, lister=None) -> int:
         dev_real = os.path.normcase(os.path.realpath(ctx.dev_install))
         alias = provlib.check_instance_dir_alias(real, dev_real, ctx.instance_rel)
     is_link = _is_link_entry(ctx.instance_dir)
-    early = provlib.decide_copy_removal(ctx.copy, alias.ok, is_link, False, False)
+    finished = ctx.profile_name if getattr(ctx, "remove_finished", False) else None
+    early = provlib.decide_copy_removal(ctx.copy, alias.ok, is_link, False, False, finished)
     if not early.ok:
-        abort(ctx, "Remove", "EC-16" if early.reason != "copy-1-never-removed" else "EC-PRE",
+        abort(ctx, "Remove",
+              "EC-PRE" if early.reason in ("copy-1-never-removed", "profile-always-kept") else "EC-16",
               "refuse --remove of %s: %s" % (ctx.slot, early.reason))
         return _finish(ctx, 2)
 
@@ -3633,7 +3639,7 @@ def remove_copy(ctx: ProvisionContext, lister=None) -> int:
     if not _refuse_on_live_slot_locks(ctx, "Remove", only_slot=ctx.slot):
         return _finish(ctx, 2)
     running = _ksp_running_in_dir(ctx.instance_dir, lister)
-    decision = provlib.decide_copy_removal(ctx.copy, True, False, False, bool(running))
+    decision = provlib.decide_copy_removal(ctx.copy, True, False, False, bool(running), finished)
     if not decision.ok:
         abort(ctx, "Remove", "EC-1", "refuse --remove of %s: KSP running from it (%s)"
               % (ctx.slot, ", ".join("pid=%s exe=%s" % (pid, exe or "unreadable") for pid, exe in running)))
@@ -3810,6 +3816,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--remove", action="store_true",
                    help="with --copy K >= 2: delete that copy (refused for copy 1, while its slot "
                    "lock is live, or while a KSP runs from it); junctions are unlinked, never followed")
+    p.add_argument("--remove-finished-profile", action="store_true",
+                   help="delete the profile's OWN instance; only for the owner's cleanup command, "
+                   "never for a test session. Same guards as --remove; refused for %s"
+                   % ", ".join(sorted(provlib.ALWAYS_KEPT_PROFILES)))
     args = p.parse_args(argv)
 
     if args.seed_cache_from:
@@ -3819,6 +3829,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not args.profile:
         p.error("--profile is required (unless --seed-cache-from is given)")
     umbrella = args.umbrella_root or os.path.abspath(os.path.join(WORKTREE_ROOT, ".."))
+    if args.remove_finished_profile and (args.lease or args.repair or args.remove
+                                         or args.copy is not None):
+        p.error("--remove-finished-profile goes with --profile and --dry-run only")
     lease = None
     if args.lease:
         if args.remove:
@@ -3864,8 +3877,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         copy=args.copy,
         lease=lease,
     )
-    if args.remove:
+    if args.remove or args.remove_finished_profile:
         ctx.remove = True  # type: ignore[attr-defined]
+        ctx.remove_finished = args.remove_finished_profile  # type: ignore[attr-defined]
         return remove_copy(ctx)
     return run(ctx)
 

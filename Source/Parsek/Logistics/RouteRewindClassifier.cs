@@ -158,6 +158,9 @@ namespace Parsek.Logistics
             // save's own clock back with its cursors. Not counted: it follows the cursors.
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
+            // For a route the loaded save does not carry; the restore sets the save's own date.
+            if (route.LoopRules107FromUT > cutoffUT && route.LoopRules107FromUT > route.LoopAnchorUT)
+                route.LoopRules107FromUT = Math.Max(cutoffUT, route.LoopAnchorUT);
             route.ShipsFromUT = double.NaN;
             route.OpenRuns = null;
             route.DroppedRunIds = null;
@@ -714,7 +717,7 @@ namespace Parsek.Logistics
             route.ClearLaunchChecks();
             route.CursorSeedPending = false;
             route.CursorSeedFromUT = double.NaN;
-            route.LoopAnchorUT = -1.0;
+            route.LoopAnchorUT = route.LoopRules107FromUT = -1.0;
             route.CurrentCycleStartUT = null;
             route.CurrentSegmentIndex = -1;
             route.PendingDeliveryUT = null;

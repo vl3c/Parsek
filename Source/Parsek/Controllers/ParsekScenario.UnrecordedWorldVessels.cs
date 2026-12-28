@@ -154,18 +154,18 @@ namespace Parsek
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
             NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
-                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnInThisFlight,
+                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnNow,
                 ParsekFlight.Instance?.policy?.ShipLosses);
         }
 
         /// <summary>
         /// Live <c>isFreshSpawn</c>: <see cref="ParsekPlaybackPolicy.IsFreshSpawn"/> of the running
-        /// flight. True outside flight, where no one watched the put-back vessel stand.
+        /// flight, <see cref="PutBackShips.IsFresh(uint, double)"/> outside flight.
         /// </summary>
-        private static bool IsFreshSpawnInThisFlight(uint pid, double ut)
+        private static bool IsFreshSpawnNow(uint pid, double ut)
         {
             ParsekPlaybackPolicy policy = ParsekFlight.Instance?.policy;
-            return policy == null || policy.IsFreshSpawn(pid, ut);
+            return policy != null ? policy.IsFreshSpawn(pid, ut) : PutBackShips.IsFresh(pid, ut);
         }
 
         /// <summary>
