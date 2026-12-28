@@ -67,6 +67,8 @@ namespace Parsek
             {
                 // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
                 UpdateNozzleGlows(state, currentUT);
+                // A lamp lit from the start blinks, and a helmet lamp minds the distance, without events too.
+                UpdateBlinkingLights(state, currentUT);
                 return;
             }
             if (state.ghost == null)

@@ -1112,6 +1112,12 @@ their kerbals move too, by a movement worked out while they play.
 - **The flag he plants.** Stock puts the flag there as he begins and asks for its name when it stands; the replay plants
   the real one at that later moment. From his first move until then `GhostKerbalFlag` draws it, unfolding with stock's
   clip, on the recorded spot, unless a flag of an earlier pass stands there or the player took it away.
+- **The helmet lamp.** The replayed lamp goes on and off when it did, its flares with it, and lights what stands in front of
+  him with the suit's own light (stock: `KerbalEVA.headLamp`, on while `lampOn`). Each change is a `LightOn` / `LightOff` of
+  the kerbal's part (`PartStatePoller.PollKerbalLamp`, both recorders, also in a command seat). An older recording has only
+  the state its snapshot was saved with (`lampOn`): the lamp stays as it was when the recording began, on or off, the rule
+  for every part state without events. Every light draws its surroundings again, so beyond the same 1000 m the lamp keeps
+  its flares and casts no light (`GhostPlaybackLogic.KerbalLampLights`).
 - **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
   experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
   down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a

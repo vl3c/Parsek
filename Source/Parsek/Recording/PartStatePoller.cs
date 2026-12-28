@@ -1094,7 +1094,8 @@ namespace Parsek
         /// <summary>
         /// The active recorder's light poll: ModuleLight on / off and blink edges, and on a part
         /// with no ModuleLight the first toggleable ModuleColorChanger (cabin lights) as
-        /// LightOn / LightOff. The background recorder keeps its own ModuleLight-only loop.
+        /// LightOn / LightOff; on a kerbal his helmet lamp. The background recorder keeps its own loop,
+        /// without the cabin lights.
         /// <paramref name="eventBuffer"/> is the caller's scratch list for the blink edges.
         /// </summary>
         internal static void PollLights(Vessel v, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
@@ -1139,7 +1140,7 @@ namespace Parsek
                 // Parts with both ModuleLight and ModuleColorChanger toggle together via the
                 // Light action group, so the lightsOn HashSet deduplicates via partPersistentId.
                 // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
-                if (!hasModuleLight)
+                if (!hasModuleLight && !PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag))
                 {
                     bool foundToggleableColorChanger = false;
                     var modules = p.Modules;
@@ -1166,6 +1167,27 @@ namespace Parsek
                         continue;
                 }
             }
+        }
+
+        /// <summary>
+        /// The helmet lamp of a kerbal, on foot or in a command seat, as LightOn / LightOff of his part.
+        /// False for a part that is no kerbal. A suit's own ModuleColorChanger is not read beside it: stock's
+        /// <c>KerbalEVA.ToggleLamp</c> (KSP 1.12.5, decompiled) switches both together.
+        /// </summary>
+        internal static bool PollKerbalLamp(
+            Part p, HashSet<uint> lightsOn, double ut, List<PartEvent> events, string logTag)
+        {
+            KerbalEVA kerbal = p.FindModuleImplementing<KerbalEVA>();
+            if (kerbal == null) return false;
+            var evt = FlightRecorder.CheckLightTransition(
+                p.persistentId, p.partInfo?.name ?? "unknown", kerbal.lampOn, lightsOn, ut);
+            if (evt.HasValue)
+            {
+                events.Add(evt.Value);
+                ParsekLog.Verbose(logTag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                    $"pid={evt.Value.partPersistentId} (helmet lamp)");
+            }
+            return true;
         }
 
         /// <summary>

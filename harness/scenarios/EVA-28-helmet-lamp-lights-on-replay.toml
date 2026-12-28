@@ -1,0 +1,108 @@
+# =============================================================================
+# EVA-28: A REPLAYED KERBAL'S HELMET LAMP LIGHTS WHEN IT DID (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS).
+#
+# WHAT IT PROVES. Jebediah leaves the pod on the pad at night, switches his helmet lamp on, walks, switches
+# it off and boards. The recording notes both changes on his part, and in a Mission Rewatch his ghost's lamp
+# goes on and off at the same moments and lights the ground. BEFORE: no light, and the small flares on the
+# helmet were always drawn. The suits' own lights are compared in EVA-27's in-game category.
+#
+# HOST: EVA-27's `gloops-airshow` pod without the kit, warped on the pad to UT 12600 (midnight there is near
+# UT 9900). The pad's floodlights stay on, so the pair of replay pictures (on / off, same camera) is what shows
+# the lamp.
+#
+# READING A RED. `(helmet lamp)` missing with `evamove lamp on=true` there: the recorder did not read it.
+# Events recorded and no `Kerbal helmet lamp shown`: the ghost has no lamp, or was never drawn at that time.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-27's host; that lane is by day and holds other stops;
+# (2) explicit-UT waits only; (3) dwells are seconds; (4)(5) no burns or coasts; (6) every verb refuses at
+# once; (7) exact patterns; (8) operator until a p50 exists; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-28, not flown yet.
+# =============================================================================
+# Budget: load 300, warp 120, EVA verbs 120 + 90 + 90 + 120, waits 180, commit / exit / two saves 480,
+# rewatch 300 + 300, its waits 360.
+schema = 1
+id = "EVA-28-helmet-lamp-lights-on-replay"
+tier = "operator"
+description = "EVA-28 (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS): at night a kerbal switches his helmet lamp on, walks and switches it off; both are recorded and his ghost's lamp does the same in a Mission Rewatch."
+instanceProfile = "stock-minimal"
+tags = ["EVA-28", "eva", "helmet-lamp", "rewatch", "far-watch", "watch-mode", "kerbin", "sandbox", "save-compare"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "12600", maxRate = "1000" },                  expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva28 exit" },                            expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "4", lamp = "on" },  label = "on",  expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${on.endUT+8}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva28-live-lamp-on" },                    expect = "OK" },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "forward", seconds = "1", lamp = "off" }, label = "off", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${off.endUT+8}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "eva28-ref" },                              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
+  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "6", pitch = "15", heading = "60" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${on.endUT+5}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva28-replay-lamp-on" },                  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${off.endUT+4}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva28-replay-lamp-off" },                 expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "eva28-after" },                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "eva28-ref", candidate = "eva28-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "Tree branch created: type=EVA",
+  "evamove lamp on=true",
+  "Part event: LightOn 'kerbalEVA' pid=[0-9]+ \\(helmet lamp\\)[\\s\\S]*Part event: LightOff 'kerbalEVA' pid=[0-9]+ \\(helmet lamp\\)",
+  "committree committed=true",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal helmet lamp shown: pid=[0-9]+ on=True lights=1[\\s\\S]*Kerbal helmet lamp shown: pid=[0-9]+ on=False",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evaboard (failed|refused)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
