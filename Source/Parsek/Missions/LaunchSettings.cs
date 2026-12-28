@@ -23,7 +23,7 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            KeepsFarBurns = MeetsMoonsBesideTheGround = !timing.IsOf106 && !mission.IsRouteOwned;
+            KeepsFarBurns = MeetsMoonsBesideTheGround = LandsWithItsProbes = !timing.IsOf106 && !mission.IsRouteOwned;
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -88,6 +88,12 @@ namespace Parsek
         /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>), and one that only passes a moon at that
         /// moon (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Off as <see cref="KeepsFarBurns"/> is.</summary>
         internal readonly bool MeetsMoonsBesideTheGround;
+
+        /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
+        /// stage whose predicted path leaves the planet after the flight, comes down with it
+        /// (<see cref="Reaim.OrbitArrivalTurn.LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>). Off as
+        /// <see cref="KeepsFarBurns"/> is.</summary>
+        internal readonly bool LandsWithItsProbes;
 
         /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one
         /// every 10 s or up to 20 at once, as before 1.0.7. A route's owner always sets the interval.</summary>

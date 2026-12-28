@@ -44,6 +44,7 @@ namespace Parsek.Tests.LoopRules
                 case "past-ike-to-dres": return new[] { Pad, Stop.FlyBy("Ike", 20e3), Stop.Orbit("Dres", 50e3) };
                 // The lowest point of the orbit before the burn is in the air: no orbit to go on in.
                 case "past-the-mun-out-of-the-air": return new[] { Pad, Stop.Orbit("Kerbin", 59e3, 0.7, inc: 12), Stop.FlyBy("Mun", 20e3), Stop.Orbit("Duna", 80e3, 2) };
+                case "past-minmus-out-of-the-air": return new[] { Pad, Stop.Orbit("Kerbin", 59e3, 0.7, inc: 12), Stop.FlyBy("Minmus", 20e3), Stop.Orbit("Duna", 80e3, 2) };
                 default: return new[] { Pad, Stop.FlyBy("Eve", 120e3), Stop.FlyBy("Ike", 60e3), Stop.Ground("Duna") };
             }
         }
@@ -120,6 +121,22 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(log, x => x.Contains(" tour=") && x.Contains("moonPastTheLaunchSite=aimed "));
             Assert.True(audit.Launches.Count == 3 && audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 200.0, audit.Table());
 
+            List<double> now = LaunchTable.First(l.Unit, 3).ConvertAll(x => x.UT);
+            l.Mission.LoopRules107FromUT = l.NowUT + 40.0 * Situations.YearSeconds;
+            Assert.Equal(LaunchTable.First(l.Build().Unit, 3).ConvertAll(x => x.UT), now);
+        }
+
+        // Minmus goes round on a tilted orbit, so how far it is off in its lap and how far it is off in space name different days.
+        // catches: a launch that leaves on another day since its ship is aimed at the moon.
+        [Theory]
+        [InlineData(1e5)]
+        [InlineData(3e7)]
+        [InlineData(7e7)]
+        [InlineData(1.3e8)]
+        public void ALaunchPastATiltedMoon_LeavesWhenItDid(double notBeforeUT)
+        {
+            LoopFlight l = Loop("past-minmus-out-of-the-air", notBeforeUT);
+            Assert.Contains(log, x => x.Contains(" tour=") && x.Contains("moonPastTheLaunchSite=aimed "));
             List<double> now = LaunchTable.First(l.Unit, 3).ConvertAll(x => x.UT);
             l.Mission.LoopRules107FromUT = l.NowUT + 40.0 * Situations.YearSeconds;
             Assert.Equal(LaunchTable.First(l.Build().Unit, 3).ConvertAll(x => x.UT), now);

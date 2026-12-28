@@ -29,7 +29,7 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             TransitedBodyRotationMode mode, double phaseAnchorUT, double spanStartUT, double spanEndUT,
             IBodyInfo bodyInfo, double effectiveCadence, double span, double launchHoldPeriodSeconds,
-            bool descDirectPath, bool descentTriggerEngaged, bool roomToWaitAtTarget, bool turnsPastMoons,
+            bool descDirectPath, bool descentTriggerEngaged, bool roomToWaitAtTarget, bool turnsPastMoons, bool landsWithItsProbes,
             out ArrivalHoldPlanner.ArrivalHoldResult hold, out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
         {
             hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
@@ -75,7 +75,8 @@ namespace Parsek
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,
                     CollectLoopRiders(committed, memberIndices, tree));
                 // Both came with 1.0.7.
-                asked.TurnsPastMoons = asked.FollowsAnchorsThroughSplits = turnsPastMoons;
+                asked.TurnsPastMoons = turnsPastMoons;
+                asked.FollowsAnchorsThroughSplits = landsWithItsProbes;
                 // The same ship flown on later is part of the line the turn takes along. Another ship at the
                 // target is not asked for (TurnsCompanions stays off): the cut serves its way down.
                 asked.TurnedLinePieces = LandingTurnLinePieces(IdentifyUnitLaterPieces(

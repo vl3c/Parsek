@@ -99,6 +99,10 @@ namespace Parsek.Reaim
             /// declined the unit.</summary>
             internal readonly List<Recording> TurnedCompanions = new List<Recording>();
             internal string DeclinedCompanionId;
+
+            /// <summary>One of them turns only by what came with 1.0.7 (<see cref="LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>,
+            /// <see cref="LandingEligibilityInputs.StagesMayLeaveFromUT"/>), so a loop under way at the update did not turn.</summary>
+            internal bool NeedsRulesOf107;
         }
 
         /// <summary>The rotation hold must sit at the recorded SOI entry (the turn's wait is added
@@ -218,6 +222,7 @@ namespace Parsek.Reaim
             {
                 riders.TurnedRiderIds.Clear();
                 riders.TurnedCompanions.Clear();
+                riders.NeedsRulesOf107 = false;
             }
             return reason;
         }
@@ -313,7 +318,10 @@ namespace Parsek.Reaim
                         return riderReason;
                     }
                     if (kind == LandingRiderKind.Turned && riders != null)
+                    {
                         riders.TurnedRiderIds.Add(rider.RecordingId);
+                        riders.NeedsRulesOf107 |= ClassifyLandingRider(rider, AsOf106(i), out _) == LandingRiderKind.Declined;
+                    }
                 }
             }
             return null;
@@ -331,8 +339,19 @@ namespace Parsek.Reaim
             if (reason != null && outcome != null)
                 outcome.DeclinedCompanionId = other.RecordingId;
             if (turned && outcome != null)
+            {
                 outcome.TurnedCompanions.Add(other);
+                outcome.NeedsRulesOf107 |= ClassifyLandingCompanion(other, AsOf106(i), out _) != null;
+            }
             return reason == null;
+        }
+
+        // The probes and stages asked as 1.0.6 asked them.
+        private static LandingEligibilityInputs AsOf106(LandingEligibilityInputs i)
+        {
+            i.FollowsAnchorsThroughSplits = false;
+            i.StagesMayLeaveFromUT = null;
+            return i;
         }
 
         /// <summary>
