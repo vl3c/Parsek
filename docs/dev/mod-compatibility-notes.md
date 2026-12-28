@@ -654,7 +654,9 @@ Read and computed on 2026-12-28, never flown (todo RESCALED-SYSTEMS-SUPPORT; fin
 
 - Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
   `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
-  bodies the game shows, so whatever Parsek reads live is right.
+  bodies the game shows, so what Parsek reads live is right, except the highest ground: its last terrain part multiplies the finished
+  height by `Resize * landscape`, and the game's `PQS.radiusMax` does not know of it. `OrbitClearance.ResolveMaxTerrainAltitude`
+  asks that part for its factor.
 - Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
   sliders. Recorded chutes are not touched by it.
 - JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a

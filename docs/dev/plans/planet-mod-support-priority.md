@@ -218,7 +218,7 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 
 | Step | What the player sees today | Work | State |
 | --- | --- | --- | --- |
-| 1 | A replayed ship on ground above 10 km can sink into it (in stock only on Bop) | small | built 2026-12-28 |
+| 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
 | 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | waits for the owner's answer |
 | 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | waits for the owner's go |
 | 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | waits for the owner's go |

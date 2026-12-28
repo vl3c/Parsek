@@ -21,7 +21,7 @@ namespace Parsek.InGameTests
         public void TerrainClampCeiling_IsAboveTheHighestGroundOfEveryBody()
         {
             var problems = new List<string>();
-            int bodies = 0, aboveTheLeastCeiling = 0;
+            int bodies = 0, aboveTheLeastCeiling = 0, groundAboveMaxTerrain = 0;
             foreach (CelestialBody body in FlightGlobals.Bodies)
             {
                 if (body == null || body.pqsController == null)
@@ -36,6 +36,8 @@ namespace Parsek.InGameTests
                 double ceiling = DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(maxTerrain);
                 if (highest > DistanceThresholds.GhostFlight.TerrainClampLeastCeilingMeters)
                     aboveTheLeastCeiling++;
+                if (highest > maxTerrain)
+                    groundAboveMaxTerrain++;
                 string line = string.Format(IC,
                     "Terrain clamp ceiling: body={0} highestSampled={1:F0}m maxTerrain={2:F0}m ceiling={3:F0}m",
                     body.name, highest, maxTerrain, ceiling);
@@ -46,7 +48,8 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(bodies > 0, "no body with terrain");
             InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems.ToArray()));
             ParsekLog.Info(Tag, string.Format(IC,
-                "Terrain clamp ceilings PASS: bodies={0} groundAboveLeastCeiling={1}", bodies, aboveTheLeastCeiling));
+                "Terrain clamp ceilings PASS: bodies={0} groundAboveLeastCeiling={1} groundAboveMaxTerrain={2}",
+                bodies, aboveTheLeastCeiling, groundAboveMaxTerrain));
         }
     }
 }
