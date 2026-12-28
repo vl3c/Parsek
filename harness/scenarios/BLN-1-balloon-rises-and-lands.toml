@@ -4,8 +4,9 @@ tier = "operator"
 # =====================================================================================
 # BLN-1: A KERBALLOONS BALLOON FILLS, LIFTS A PROBE, IS LET OUT AND THE PROBE LANDS UNDER ITS
 # PARACHUTES; THE REPLAY SHOWS THE SAME BALLOON, IN A MISSION REWATCH AND AT THE SPACE CENTER.
-# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28; its first
-# flight (`2026-12-28_1804`, 456 s) met everything but the let-out share, see THE BATCH.
+# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28. Its first
+# flight (`2026-12-28_1804`, 456 s) met everything but the let-out share, see THE BATCH; its second
+# (`2026-12-28_1846`, 479 s) everything but the landing: the recording stopped 19 m above the pad.
 #
 # THE HOST. `fresh-sandbox` with the craft `Balloon Probe` (committed there, this lane is its only
 # user): an OKTO2, a battery with two radial parachutes, the mod's smallest Kerbin balloon on top.
@@ -13,9 +14,9 @@ tier = "operator"
 # craft goes through the VAB; launched any other way its module throws at the start.
 #
 # THE FLIGHT, from the inflate press (T): the balloon fills in 4 s and the probe leaves the pad at
-# about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). T+40 the parachutes, T+48
-# the balloon is let out at about 150 to 200 m (2 s to empty), then down in 60 to 80 s at the 2.5 m/s
-# two of these parachutes give 0.26 t (scaled from GS-1's 4.3 m/s for six on 2.3 t).
+# about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). T+26 the parachutes, T+34
+# the balloon is let out at about 135 m above the pad (2 s to empty), then down at the 1.8 m/s both
+# flights measured. By those logs it touches down at about T+34+82; the recording runs to T+34+125.
 #
 # THE BATCH flies last, on a second ship that is not recorded: it ends by loading the flight again,
 # and the mod does not save how full a balloon is, so a balloon let out after a load vanishes at once
@@ -25,8 +26,7 @@ tier = "operator"
 # the batch, which holds a ghost of the second ship against the real balloon (shown parts, place,
 # tilt, size); in the rewatch and at the Space Center the replay's balloon out, full, aimed up and gone.
 #
-# GUESSES (read a first red against these): the UTs of the climb; the size, 1.02 at the pad's
-# 100.6 kPa and 1.05 at 200 m; the recording count, since the split rules may cut at the liftoff
+# GUESSES (read a red against these): the landing time above; the recording count, since the split rules may cut at the liftoff
 # and the landing.
 #
 # NOT COVERED: a burst (it takes an hour's climb to 5 kPa; the batch shows one on a built ghost),
@@ -37,7 +37,7 @@ tier = "operator"
 # burns, no coasts. 6 retry "none". 7 count window. 8 tier operator (modded install). 9
 # flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
-description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 150 m and the probe lands under two parachutes. A Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go; then the KerBalloonGhost batch holds a ghost against the real balloon of a second, unrecorded launch. Flies on modded-parts only."
+description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 135 m and the probe lands under two parachutes. A Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go; then the KerBalloonGhost batch holds a ghost against the real balloon of a second, unrecorded launch. Flies on modded-parts only."
 instanceProfile = "modded-parts"
 tags = ["BLN-1", "kerballoons", "part-events", "mod-pose", "rewatch", "far-watch", "ksc-ghost", "rewind-to-launch",
         "editor-route", "modded-parts", "ingame-batch", "kerbin", "sandbox"]
@@ -64,13 +64,13 @@ steps = [
   { cmd = "MissionMark", args = { label = "bln1-inflate" }, label = "inf",       expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${inf.ut+14}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "bln1-live-climb" },             expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "${inf.ut+40}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+26}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "PartAction", args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "${inf.ut+48}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+34}", maxRate = "1" },           expect = "OK", budget = 60 },
   # ---- let out, and down ----
   { cmd = "PartAction", args = { button = "retract", part = "universalBalloonHP" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "bln1-let-out" }, label = "out",       expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "${out.ut+110}", maxRate = "1" },          expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+125}", maxRate = "1" },          expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "bln1-live-landed" },            expect = "OK" },
   { cmd = "StopRecording",                                                       expect = "OK" },
   { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
