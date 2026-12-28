@@ -450,6 +450,16 @@ class GateTests(unittest.TestCase):
         hidden = {"renderedDiffers": [{"key": "model/obj_damask", "real": "true", "ghost": "false"}]}
         self.assertEqual(["hidden"], [f.group for f in pp.qualitative_differences(_case("a--x--1", structure=hidden))])
 
+    def test_an_off_engines_plume_mesh_is_no_difference_but_a_ghost_only_plume_is(self):
+        def groups(real, ghost, reason):
+            entry = {"key": "model/x", "field": "rendered", "real": real, "ghost": ghost, "nonVisual": reason}
+            doc = _case("a--x--1", structure={"renderedDiffers": [entry]})
+            return [f.group for f in pp.qualitative_differences(doc)]
+        self.assertEqual([], groups("true", "false", "fx"))
+        self.assertEqual(["drawn"], groups("false", "true", "fx"))
+        self.assertEqual(["hidden"], groups("true", "false", None))
+        self.assertEqual([], groups("false", "true", "no-mesh"))
+
     def test_a_hidden_renderer_or_an_unmodelled_state_reds_on_a_passing_noisy_case(self):
         noisy = [_entry("a--x--1", "*", "*", noisy=True)]
         base = {"a--x--1": _case("a--x--1")}

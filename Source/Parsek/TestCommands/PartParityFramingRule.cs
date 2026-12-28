@@ -106,6 +106,11 @@ namespace Parsek.TestCommands
     /// Waterfall plume meshes, invisible at zero throttle) that blew a 2 m part's box to
     /// 10 m (P0, Appendix B finding 2). The shared box is the union of the ghost box and
     /// the real box; one box frames both sides, nothing re-centred.</para>
+    ///
+    /// <para>An effect mesh (a Waterfall shader) the real part draws and the ghost switches
+    /// off counts as unpaired: a stock engine that is off keeps its plume meshes switched on
+    /// and invisible, and the pair would frame a 2 m engine by a 30 m plume. An effect the
+    /// ghost draws (the flare of a lit lamp) frames like any other mesh.</para>
     /// </summary>
     internal static class PartParityFramingRule
     {
@@ -131,6 +136,10 @@ namespace Parsek.TestCommands
             d.Structure = PartParityStructure.Diff(real, ghost);
             var missing = new HashSet<string>(StringComparer.Ordinal);
             foreach (var m in d.Structure.MissingOnGhost) missing.Add(m.Key);
+            // Only a real renderer that is rendered is looked up below, so a rendered
+            // difference named here is one the ghost switched off.
+            foreach (var r in d.Structure.RenderedDiffers)
+                if (r.NonVisual == PartParityStructure.NonVisualFx) missing.Add(r.Key);
 
             var unpaired = new List<KeyValuePair<string, PartParityRendererRecord>>();
             foreach (var kv in PartParityStructure.Keyed(real))
