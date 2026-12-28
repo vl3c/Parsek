@@ -41,8 +41,8 @@ tier = "operator"
 # SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
 # Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
 # `source=`, and a fourth run step for them. PASS 2026-12-28 (2026-12-28_1529): 121 of 132 cases
-# match. EXPECTED DIFFERENCES once the BNTR-50's flame is right: four fail (the pulse blasts of
-# `usi.medusa` and `usi.orion`, todo USI-PULSE-ENGINES-NO-BLASTS) and the RCS of
+# match, four of the fails being the pulse blasts of `usi.medusa` and `usi.orion`, drawn since (todo
+# USI-PULSE-ENGINES-NO-BLASTS; not yet flown). EXPECTED DIFFERENCE: the RCS of
 # `ftt.engine.375.02`, whose model has no nozzles, cannot be set up.
 description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"

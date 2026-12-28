@@ -81,11 +81,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529), OPEN; mods, ghosts, low]
+## ~~USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay~~ [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529); mods, ghosts, low; FIXED 2026-12-28, NOT YET FLOWN: PP-67 and PP-69 again]
 
 - What should happen: while the engine burns, the replay flashes with every charge and its shock plate moves, as the real one does. Today the ghost shows neither.
 - Why: the mod's `USI_PulseDrive` (read from the USITools source) switches on every `KSPParticleEmitter` of the part's own model for `particleLife` (0.03 s) per charge and plays `shockAnimation` at `animationSpeed`. The time between two charges is `minPulseTime` at full throttle up to `maxPulseTime` at none. The part's EFFECTS hold sound only, so the ghost builder makes no engine info, and the engine's recorded throttle has nothing to drive.
-- Fix, not started: read the module as a pulse engine (`PulseEnginePlan` already plays a clip and a cycle for Far Future's engines) with one new effect kind, the model's own emitters. The Medusa pulses only while its sail is out (`USIAnimation`), and in air it folds by itself.
+- Fix: `USI_PulseDrive` is a second kind of pulse engine (`PulseChargePlan`, `GhostPlaybackLogic.ThrowCharges`). The ghost copies the four emitters of the part's model (`EngineFxBuilder.AddPulsedModelEmitters`), and the recorded throttle runs the module's own clock: emitters on per charge, shock clip when the last run of it is over. The Medusa does so only while its recorded sail is out. No new event and no format change, so flights recorded before show it too.
+- Found on the way: stock never moves the particles of emitters like these when the origin shifts (they are in no EFFECTS node, FXGroup or `FXPrefab`), so the real cloud rides along with the ship that flies. The ghost's emitters work in their own space, which is that same motion.
+- To be seen in the flights: the fifth `UsiParts` cell in PP-67 (both parts throw particles, move and stop), and the four Orion and Medusa cases of PP-69. Limits: compatibility notes, "Known gaps" beside this one.
 
 ---
 

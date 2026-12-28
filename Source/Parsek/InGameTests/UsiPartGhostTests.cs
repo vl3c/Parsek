@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -119,6 +120,107 @@ namespace Parsek.InGameTests
                 });
                 return problem;
             });
+
+        /// <summary>
+        /// The engines that throw charges (todo USI-PULSE-ENGINES-NO-BLASTS): the emitters in the model of
+        /// the Orion and the Medusa throw particles while the engine burns, the shock clip moves the part,
+        /// and nothing new comes after the shutdown. The Medusa is dark until its sail is out.
+        /// </summary>
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "Every USI pulse engine throws the blasts of its own model and shakes while it burns, and stops with it")]
+        public IEnumerator EveryPulseDriveBlasts()
+        {
+            var problems = new List<string>();
+            int parts = 0;
+            foreach (AvailablePart ap in PartLoader.LoadedPartsList)
+            {
+                Part prefab = ap?.partPrefab;
+                if (prefab == null || PulseChargePlan.FindModule(ap.partConfig, PulseChargePlan.ModuleName) == null) continue;
+                parts++;
+                int emitters = prefab.GetComponentsInChildren<KSPParticleEmitter>(true).Length;
+                double t0 = Planetarium.GetUniversalTime();
+                Recording rec = Fixture(prefab, t0, (PulseChargePlan.SailModuleName, "isDeployed", "False"));
+                AddEvent(rec, t0 + 100.0, PartEventType.EngineIgnited, 1f);
+                AddEvent(rec, t0 + 200.0, PartEventType.DeployableExtended);
+                AddEvent(rec, t0 + 300.0, PartEventType.EngineShutdown);
+                GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_PulseDrive");
+                InGameAssert.IsNotNull(build?.root, ap.name + ": no ghost built");
+                try
+                {
+                    var state = new GhostPlaybackState { ghost = build.root, vesselName = rec.VesselName };
+                    GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, build);
+                    build.root.transform.position = FlightGlobals.ActiveVessel.transform.position + 500f * Vector3.up;
+                    build.root.SetActive(true);
+                    GhostPulseEngine pulse = state.waterfallPlumes?.pulses.Find(p => p.plan.charges != null);
+                    if (pulse?.engine == null || pulse.engine.kspEmitters.Count != emitters || pulse.clip == null)
+                    {
+                        problems.Add($"{ap.name}: engine={pulse?.engine != null} emitters=" +
+                            $"{pulse?.engine?.kspEmitters.Count ?? 0} of {emitters} clip={pulse?.clip != null}");
+                        continue;
+                    }
+                    bool folds = pulse.plan.charges.needsSail;
+                    if (folds != (pulse.sail != null)) problems.Add(ap.name + ": sail=" + (pulse.sail != null));
+
+                    Play(rec, state, t0 + 150.0);
+                    var frames = RunFrames(state, 20);
+                    while (frames.MoveNext()) yield return frames.Current;
+                    int folded = Particles(pulse);
+                    if (folds && folded > 0) problems.Add($"{ap.name}: {folded} particles with the sail in");
+
+                    Play(rec, state, t0 + 250.0);
+                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> open = Poses(state);
+                    int moved = 0, most = 0;
+                    var threw = new HashSet<ParticleSystem>();
+                    for (int i = 0; i < 40; i++)
+                    {
+                        GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                        moved = Math.Max(moved, MovedSince(open));
+                        most = Math.Max(most, Particles(pulse));
+                        foreach (ParticleSystem ps in pulse.engine.particleSystems)
+                            if (ps.particleCount > 0) threw.Add(ps);
+                        yield return null;
+                    }
+                    int silent = pulse.engine.particleSystems.Count - threw.Count;
+                    if (most < 10) problems.Add($"{ap.name}: only {most} particles in a burn");
+                    if (silent > 0) problems.Add($"{ap.name}: {silent} emitter(s) threw nothing");
+                    if (moved == 0) problems.Add(ap.name + ": the shock moves nothing");
+
+                    Play(rec, state, t0 + 350.0);
+                    GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                    yield return null;
+                    int left = Particles(pulse);
+                    frames = RunFrames(state, 20);
+                    while (frames.MoveNext()) yield return frames.Current;
+                    int after = Particles(pulse);
+                    if (after > left) problems.Add($"{ap.name}: goes on after the shutdown ({left} to {after} particles)");
+                    ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                        "UsiParts pulse drive '{0}': emitters={1} folded={2} burning={3} silent={4} moved={5} left={6} after={7}",
+                        ap.name, emitters, folded, most, silent, moved, left, after));
+                }
+                finally
+                {
+                    UnityEngine.Object.Destroy(build.root);
+                }
+            }
+            if (parts == 0) InGameAssert.Skip("no loaded part carries " + PulseChargePlan.ModuleName);
+            InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems));
+        }
+
+        private static IEnumerator RunFrames(GhostPlaybackState state, int frames)
+        {
+            for (int i = 0; i < frames; i++)
+            {
+                GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                yield return null;
+            }
+        }
+
+        private static int Particles(GhostPulseEngine pulse)
+        {
+            int count = 0;
+            foreach (ParticleSystem ps in pulse.engine.particleSystems) count += ps.particleCount;
+            return count;
+        }
 
         private const int CostParts = 12;
         private const int CostFrames = 600;

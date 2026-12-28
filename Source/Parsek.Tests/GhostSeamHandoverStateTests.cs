@@ -207,7 +207,7 @@ namespace Parsek.Tests
         // Unity write, pinned by the in-game equality cells, which also compare every Built field.
         private static readonly Dictionary<Type, string> PartInfoFields = new Dictionary<Type, string>
         {
-            { typeof(EngineGhostInfo), "currentPower:Reset thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built usesAirFx:Built fxAir:Written fxAirSerial:Written smokeTrailFades:Built surfaceFx:Built" },
+            { typeof(EngineGhostInfo), "currentPower:Reset pulsed:Built thrustFraction:BehindFlag thrustAirSerial:Written thrustThrottle:BehindFlag partPersistentId:Built moduleIndex:Built partName:Built fxSource:Built effectsNodeSystemCount:Built supplementSystemCount:Built legacySystemCount:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built fxRules:Built engine:Built usesThrustFraction:Built usesAirFx:Built fxAir:Written fxAirSerial:Written smokeTrailFades:Built surfaceFx:Built" },
             { typeof(GhostSmokeTrailFade), "appliedLevel:Reset renderer:Built maxAlpha:Built fadeStartDns:Built fadeEndDns:Built shaderColorName:Built fadedColor:Built fadeToColor:Built material:Written" },
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
@@ -245,7 +245,7 @@ namespace Parsek.Tests
             { typeof(WaterfallPlumeController), "values:Redriven pushed:Redriven eventReady:Redriven eventTime:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
             { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built plain:Built" },
             { typeof(WaterfallPlumeDrive), "last:Redriven written:Redriven drawn:Redriven plan:Built transform:Built renderer:Built material:Built light:Built propertyId:Built initial:Built" },
-            { typeof(GhostPulseEngine), "running:Redriven progress:Redriven sequence:Redriven clipSeconds:Redriven clipRate:Redriven steady:Redriven partPersistentId:Built engineModuleIndex:Built plan:Built effects:Built clip:Built lookAtConstraints:Built others:Built light:Built emissive:Built engine:Built" },
+            { typeof(GhostPulseEngine), "running:Redriven progress:Redriven sequence:Redriven clipSeconds:Redriven clipRate:Redriven steady:Redriven interval:Redriven emitting:Redriven sail:Built partPersistentId:Built engineModuleIndex:Built plan:Built effects:Built clip:Built lookAtConstraints:Built others:Built light:Built emissive:Built engine:Built" },
             { typeof(GhostPulseEffect), "plan:Built controllers:Built colors:Built" },
             { typeof(GhostAnimatedColor), "writtenLevel:Written moduleId:Built colors:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
@@ -274,7 +274,7 @@ namespace Parsek.Tests
             typeof(NozzlePoseTrack), typeof(FairingStructureNodeGhostInfo), typeof(DeploySharedTransform),
             typeof(ModClipTransform), typeof(ModClipColor), typeof(AttachedMeshGhostInfo), typeof(AttachedMeshGroup),
             typeof(WaterfallPlumeModulePlan), typeof(WaterfallPlumeEffectPlan), typeof(WaterfallPlumeDrivePlan),
-            typeof(WaterfallControllerPlan), typeof(KspWheelGearSpec), typeof(PulseEnginePlan), typeof(PulseEffectPlan),
+            typeof(WaterfallControllerPlan), typeof(KspWheelGearSpec), typeof(PulseEnginePlan), typeof(PulseChargePlan), typeof(PulseEffectPlan),
         };
 
         public GhostSeamHandoverStateTests()

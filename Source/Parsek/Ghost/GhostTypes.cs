@@ -275,6 +275,8 @@ namespace Parsek
         Supplement,
         /// <summary>The module's Waterfall plume, with no particle system beside it.</summary>
         Waterfall,
+        /// <summary>The emitters in the part's own model, which its pulse module switches (<see cref="PulseChargePlan"/>).</summary>
+        ModelEmitters,
     }
 
     internal class EngineGhostInfo
@@ -299,6 +301,9 @@ namespace Parsek
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The emitters are the pulse engine's to switch (<see cref="PulseChargePlan"/>): the power
+        /// neither starts nor sizes them, and what they left fades out by itself after a cutoff.</summary>
+        public bool pulsed;
         /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
         public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
         /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>

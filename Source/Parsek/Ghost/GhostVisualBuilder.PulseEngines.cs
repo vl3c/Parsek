@@ -55,7 +55,8 @@ namespace Parsek
                         // The module holds its clip at the start while the engine is out.
                         pulse.clip.kind = ModClipKind.Held;
                         pulse.clip.seconds = samples.seconds > 0f ? samples.seconds : 1.0;
-                        GhostPlaybackLogic.WriteModClip(pulse.clip, 0.0);
+                        // A shock clip starts and ends in the pose of the open part, which a folded sail is not in.
+                        if (plan.charges == null) GhostPlaybackLogic.WriteModClip(pulse.clip, 0.0);
                     }
                 }
                 for (int o = pulseEngines.Count - 1; o >= 0 && pulseEngines[o].partPersistentId == persistentId; o--)

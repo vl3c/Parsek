@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -18,18 +19,102 @@ namespace Parsek
         {
             List<GhostPulseEngine> pulses = state.waterfallPlumes.pulses;
             for (int p = 0; p < pulses.Count; p++)
+            {
                 if (pulses[p].engineModuleIndex >= 0 && state.engineInfos != null)
                     state.engineInfos.TryGetValue(FlightRecorder.EncodeEngineKey(
                         pulses[p].partPersistentId, pulses[p].engineModuleIndex), out pulses[p].engine);
+                if (pulses[p].plan.charges != null && pulses[p].plan.charges.needsSail && state.deployableInfos != null)
+                    state.deployableInfos.TryGetValue(pulses[p].partPersistentId, out pulses[p].sail);
+            }
         }
 
         internal static void UpdatePulseEngine(GhostPulseEngine pulse, float deltaTime)
         {
+            if (pulse.plan.charges != null)
+            {
+                ThrowCharges(pulse, pulse.plan.charges, deltaTime);
+                return;
+            }
             pulse.clipSeconds += pulse.clipRate * deltaTime;
             float throttle = pulse.engine != null ? pulse.engine.currentPower : 0f;
             if (throttle > 0f) BurnPulse(pulse, throttle, deltaTime);
             else if (pulse.running) StopPulse(pulse);
             WritePulseClip(pulse);
+        }
+
+        /// <summary>
+        /// USITools' <c>USI_PulseDrive.OnFixedUpdate</c>: a charge whenever the interval the throttle gave at
+        /// the last one is over, the emitters on for a moment after it, and the shock clip, which a charge
+        /// starts only once the last run of it is over (<c>Animation.Play</c> leaves a running clip alone).
+        /// The interval at full throttle is shorter than the moment, so a full burn is one steady blast at
+        /// any frame rate.
+        /// </summary>
+        private static void ThrowCharges(GhostPulseEngine pulse, PulseChargePlan charges, float deltaTime)
+        {
+            float throttle = pulse.engine != null ? pulse.engine.currentPower : 0f;
+            bool sailOut = pulse.sail == null || pulse.sail.currentDeployed;
+            bool burning = throttle >= PulseChargePlan.MinThrottle && sailOut;
+            RunShockClip(pulse, deltaTime);
+            pulse.progress += deltaTime;
+            if (burning && (!pulse.running || pulse.progress > pulse.interval))
+            {
+                pulse.progress = 0f;
+                pulse.interval = charges.Interval(throttle);
+                // Written with every charge: a shutdown within one frame has switched them off meanwhile.
+                SwitchBlast(pulse, true);
+                if (pulse.clipRate == 0f) SetPulseClip(pulse, charges.clipSpeed);
+            }
+            else if (pulse.emitting && (!burning || pulse.progress > charges.emitSeconds)) SwitchBlast(pulse, false);
+            if (burning != pulse.running)
+                ParsekLog.VerboseRateLimited("GhostVisual", $"pulse-charges-{pulse.partPersistentId}-{burning}",
+                    $"Pulse charges {(burning ? "start" : "stop")}: pid={pulse.partPersistentId} " +
+                    $"throttle={throttle.ToString("F2", CultureInfo.InvariantCulture)} sailOut={sailOut} " +
+                    $"emitters={pulse.engine?.kspEmitters.Count ?? 0}", 15.0);
+            pulse.running = burning;
+        }
+
+        // The clip holds the pose of the open part: a sail that folds or is folded keeps its own.
+        private static void RunShockClip(GhostPulseEngine pulse, float deltaTime)
+        {
+            if (pulse.clip == null || pulse.clipRate <= 0f) return;
+            pulse.clipSeconds += pulse.clipRate * deltaTime;
+            bool over = pulse.clipSeconds >= pulse.clip.seconds;
+            if (pulse.sail == null || (pulse.sail.currentDeployed && !pulse.sail.transitionActive))
+                WriteModClip(pulse.clip, over ? 1.0 : pulse.clipSeconds / pulse.clip.seconds);
+            if (over) SetPulseClip(pulse, 0f);
+        }
+
+        /// <summary>Dark, still and with nothing left in the air: the next frame of a running engine throws a
+        /// charge.</summary>
+        private static void RestartCharges(GhostPulseEngine pulse)
+        {
+            RunShockClip(pulse, float.MaxValue);
+            pulse.running = false;
+            pulse.progress = 0f;
+            SwitchBlast(pulse, false);
+            if (pulse.engine != null)
+                for (int i = 0; i < pulse.engine.particleSystems.Count; i++) ClearBlast(pulse.engine.particleSystems[i]);
+        }
+
+        private static void SwitchBlast(GhostPulseEngine pulse, bool on)
+        {
+            pulse.emitting = on;
+            if (pulse.engine == null) return;
+            for (int i = 0; i < pulse.engine.kspEmitters.Count; i++) SwitchEmitter(pulse.engine.kspEmitters[i], on);
+        }
+
+        // No start phase as SetKspEmittersEnabled draws one: the module's emitters keep their count of
+        // particles from one charge to the next.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void SwitchEmitter(KspEmitterRef emitter, bool on)
+        {
+            if (emitter.emitter is KSPParticleEmitter source && source != null) source.emit = on;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ClearBlast(ParticleSystem ps)
+        {
+            if (ps != null) ps.Clear(true);
         }
 
         private static void BurnPulse(GhostPulseEngine pulse, float throttle, float deltaTime)
@@ -91,6 +176,11 @@ namespace Parsek
         /// <summary>The next frame of a running engine starts a pulse; one that is out stays dark.</summary>
         internal static void RestartPulseEngine(GhostPulseEngine pulse)
         {
+            if (pulse.plan.charges != null)
+            {
+                RestartCharges(pulse);
+                return;
+            }
             if (pulse.running) StopPulse(pulse);
             pulse.sequence = 0;
             SetPulseClip(pulse, 0f);

@@ -960,6 +960,7 @@ Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with
 | Module | Recorded | On the replay |
 |---|---|---|
 | `ModuleAirbag`, `FloaterModule`, `LifeBoat`, `USIAnimation` (USITools) | `isDeployed`, at the press | the clip; an airbag empties four times slower than it fills |
+| `USI_PulseDrive` (the Orion and Medusa engines of USI Nuclear Rockets) | nothing of its own: the engine's throttle, and the Medusa's sail (`USIAnimation`) | a charge every 0.025 s at full throttle, up to 0.5 s apart on the Orion at less: the emitters of the part's own model for 0.03 s, and the shock clip; the Medusa only with its sail out (lanes PP-67 and PP-69, not yet flown) |
 | `KSPWheelBase` of a part with `KSPWheelDeployment` or `KSPWheelAdjustableGear` | `persistentState`: folds and unfolds; BROKEN as a broken wheel | the fold clip, or the landing gear's own pose (doors, strut, wheel, reach) |
 | `KSPWheelRotation`, `KSPWheelSteering`, `KSPWheelTracks` | nothing | wheels roll, steer and belts run by the path over the ground |
 | `KSPWheelSuspension` | nothing | the wheel is pressed in as at rest on the ground, and hangs free above it |
@@ -1004,7 +1005,7 @@ Known gaps:
 
 - A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
 - Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
-- USI's Orion and Medusa pulse engines fly on without their blasts on a replay: `USI_PulseDrive` switches on emitters of the part's own model, for 0.03 s per charge, and plays a shock clip; neither is drawn (todo USI-PULSE-ENGINES-NO-BLASTS).
+- USI's Orion and Medusa pulse engines throw their charges by the recorded throttle, so a replay is not flash for flash the flight, and a pulse drive that ran out of charges with its engine still open goes on flashing (the charges it had left are not recorded). Close to the ground and at walking speed the real cloud stays where it was thrown; the replay's stays with the ship.
 - FTT's 'Honeybadger' engine has thrusters that puff nothing in the game either: its config names a nozzle transform (`RCSThruster`) the model does not have.
 - Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
 - The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
@@ -1029,7 +1030,7 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 |---|---|---|
 | Exploration Pack, Freight Transport Technologies, Karbonite | 0.55M / 0.54M / 0.46M | Supported, section above |
 | USI Core, USI Tools, Community Resource Pack, Community Category Kit | 0.68M / 0.77M / 2.35M / 1.36M | Nothing to build; the test install `modded-usi` carries the first two. The Category Kit only adds editor categories |
-| Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
+| Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are drawn since (USI-PULSE-ENGINES-NO-BLASTS, `USI_PulseDrive` above). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
 | Konstruction | 0.48M, every MKS install included | Weld, arms, shipyard frames and the link of a ship to its shipyard built 2026-12-28 (lanes PP-147 to PP-149) |
 | MKS (Kolonization Systems) | 0.52M | Part motions built 2026-12-28 (lane PP-148). Its career, logistics and WOLF: limits for now |
 | Life Support | 0.58M | Works with the stated limit. A kerbal frozen in its CryoTank stays aboard since 1.0.7 (`design-frozen-kerbals.md`) |

@@ -405,6 +405,7 @@ namespace Parsek
                 case EngineFxSource.EffectsNode: return "effects-node";
                 case EngineFxSource.Supplement: return "supplement";
                 case EngineFxSource.Waterfall: return "waterfall";
+                case EngineFxSource.ModelEmitters: return "model-emitters";
                 default: return "none";
             }
         }

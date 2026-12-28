@@ -22,6 +22,8 @@ Not released yet.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
   (STERLING-AND-SMALL-PACKS)
+- **USI's Orion and Medusa nuclear pulse engines flash and shake on replays,** with every charge
+  they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
