@@ -4309,7 +4309,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
-        "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
+        # 2026-12-28: three more (the volume of a ghost's explosions).
+        "H30-ghost-audio":           ("GhostAudio", 12, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
@@ -5262,6 +5263,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # lane the set was read by nothing, and every branch that added a lane wrote the same
     # line of it: CommittedBatchTallySourceSyncTests gates such a lane's `total=`, and its row
     # in docs/dev/autotest-status/ says that the split is still open.
+    # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
+    # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -8255,6 +8258,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         "CN-2-ghost-commnet-live-probe": ("FLIGHT", {
             "GhostCommNetLive": 3,
             "Watch": 3,
+        }),
+        "PP-123-mod-lights-beside-real": ("FLIGHT", {
+            "LightMods": 4,
+            "LightModsCost": 1,
         }),
         "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
             "InfernalRobotics": 1,
@@ -23072,6 +23079,30 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         self.assertEqual(len(lines), len(required))
         self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
         self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
+
+
+class ModLightsLaneShapeTests(unittest.TestCase):
+    """PP-123 (todo MOD-LIGHTS-ON-REPLAYS): the lane on the one install with the three light mods."""
+
+    LANE = "PP-123-mod-lights-beside-real.toml"
+
+    def test_the_cells_lines_match_their_pins(self):
+        required = load_spec(self.LANE)["expectations"]["logContracts"]["required"]
+        lamp = ("[Parsek][INFO][LightMods] lamp part='%s' flashes=%s frames=610 lit=204 apart=0.3 %% "
+                "realAfter=0 ghostAfter=0")
+        cost = ("[Parsek][INFO][LightMods] Engine light cost: replays=%d engines=%d lights=%d offMs=4.10 "
+                "onMs=5.00 lightMs=0.90 p95=(5.00,6.10) pixelLights=8")
+        good = [lamp % ("lightnav.red", "True"), lamp % ("W485.Surface4WayLight", "False"),
+                "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 "
+                "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00)",
+                cost % (1, 9, 8), cost % (6, 54, 24)]
+        for line in good:
+            with self.subTest(line=line):
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+        # A lamp that never shone, and more lights than the budget allows, match nothing.
+        for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48)):
+            with self.subTest(line=line):
+                self.assertEqual(0, sum(bool(re.search(p, line)) for p in required))
 
 
 class FireflyLanesShapeTests(unittest.TestCase):

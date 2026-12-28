@@ -655,6 +655,27 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), ms.get(key), key)
 
 
+class ModdedLightsProfileTests(unittest.TestCase):
+    """modded-lights (todo MOD-LIGHTS-ON-REPLAYS) is stock-minimal plus EXACTLY three light mods."""
+
+    def test_it_adds_exactly_the_three_light_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-lights.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, ml = loaded
+        self.assertEqual([("AviationLights", "aviationlights"),
+                          ("EngineLightRelit", "enginelightrelit"),
+                          ("SurfaceLights", "surfacelights")],
+                         [(o["name"], o.get("pin")) for o in ml["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ml["optionalMods"]))
+        self.assertEqual("modded-lights", ml["name"])
+        self.assertEqual("automation/modded-lights", ml["instanceDir"])
+        for key in set(sm) | set(ml):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ml.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

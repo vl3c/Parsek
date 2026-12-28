@@ -42,7 +42,8 @@ namespace Parsek
     /// <summary>
     /// How many engine lights all ghosts together may have on: each is a real-time light over everything
     /// near it, and several replays can stand on one pad. The nearest ghosts get theirs. A ghost's wish of
-    /// one frame decides the next, so the order in which ghosts are drawn does not matter.
+    /// one frame decides the next, so the order in which ghosts are drawn does not matter; it does for one
+    /// frame when several ignite together, where the first ones drawn get what fits.
     /// </summary>
     internal static class EngineLightBudget
     {
@@ -51,6 +52,7 @@ namespace Parsek
         private static readonly List<KeyValuePair<double, int>> wishes = new List<KeyValuePair<double, int>>();
         private static int frame = -1;
         private static double reach = double.PositiveInfinity;
+        private static int granted;
 
         /// <summary>Whether a ghost this far from the camera may have its <paramref name="count"/> lights on.</summary>
         internal static bool Allows(double distance, int count, int currentFrame)
@@ -61,9 +63,12 @@ namespace Parsek
                 reach = currentFrame == frame + 1 ? ReachOf(wishes) : double.PositiveInfinity;
                 wishes.Clear();
                 frame = currentFrame;
+                granted = 0;
             }
             wishes.Add(new KeyValuePair<double, int>(distance, count));
-            return distance <= reach;
+            if (distance > reach || granted + count > MaxInScene) return false;
+            granted += count;
+            return true;
         }
 
         /// <summary>The distance of the last ghost, from the nearest out, whose lights still fit.</summary>

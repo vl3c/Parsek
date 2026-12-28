@@ -97,6 +97,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -250,6 +251,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -381,6 +383,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -511,6 +514,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -642,6 +646,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0
@@ -795,6 +800,7 @@
     loggedRobotArmScannerClassificationMisses=count=0
     loggedRoboticModuleKeys=count=0
     modClipLevels=count=0
+    modLamps=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
     parachuteStates=count=0

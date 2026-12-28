@@ -1,0 +1,155 @@
+# =============================================================================
+# EVA-29: V SHOWS THE REPLAY THROUGH THE EYES OF A KERBAL OUTSIDE A SHIP.
+#
+# WHAT IT PROVES (todo KERBAL-EYES-OUTSIDE, design `docs/dev/design-far-watch.md` 7.11). BEFORE: V had a
+# view from a kerbal's seat inside a ship and nothing for one on EVA or in an outside command seat.
+#
+# TWO HALVES. (1) The in-game category KerbalEyes on every loaded suit: the head, helmet and neck ring
+# leave the picture and come back, and a picture of what he sees of himself in five directions
+# (`kerbal-eyes.png`, in the lane's shots dir). It runs first, on the unflown pad. (2) SEAT-1's flight
+# with a walk after it: Jebediah out of the pod, onto its outside seat, off it, a few steps. A Mission
+# Rewatch follows him: ] to the kerbal, V to his eyes, the head turned, the map opened and closed over
+# it; he sits down with the view on, which stays his (the same part on the ship's ghost); he gets up,
+# which gives the normal view back; ] and V once more, and he walks.
+#
+# HOST: SEAT-1's `seat-pad`. The watch starts in Horizon this close to the ground, so one V press goes
+# to his eyes and the next to Free.
+#
+# READING A RED. `rewatch probe check=VKey ... cameraCount=0` while he is watched: his ghost's snapshot
+# has no kerbalEVA part, or its model no eye bones. No `view on` after the board: the ship's ghost gives
+# his part another id than his own ghost did. How the pictures LOOK is judged on them.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) SEAT-1's host and flight; that lane watches nothing;
+# (2) explicit-UT waits only; (3) dwells hold one press or one picture; (4)(5) no burns or coasts; (6)
+# every verb refuses at once; (7) SEAT-1's exact 6; the batch split pinned at 2 / 0;
+# (8) operator until a p50 exists (first flight: 194 s); (9) done. No mouse, no focus.
+#
+# STATUS: LIVE-PROVEN 2026-12-28 on its first flight, `2026-12-28_1716`, flown under the number EVA-28.
+# =============================================================================
+schema = 1
+id = "EVA-29-rewatch-through-his-eyes"
+tier = "operator"
+description = "EVA-29 (todo KERBAL-EYES-OUTSIDE): the in-game KerbalEyes category checks on every suit that the head leaves the picture and comes back; then on seat-pad Jebediah leaves the pod, takes its outside seat, gets up and walks, and in a Mission Rewatch V shows it through his eyes, on foot and seated."
+instanceProfile = "stock-minimal"
+tags = ["EVA-29", "eva", "seat", "external-command-seat", "kerbal-eyes", "ingame-batch", "rewatch", "far-watch",
+        "watch-mode", "watch-camera", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/seat-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "SEAT1 Seat Pod" },      expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "10" },                                       expect = "OK", budget = 120 },
+  { cmd = "RunTests",          args = { category = "KerbalEyes" },                         expect = "OK", budget = 300 },
+  # ---- the flight: out, onto the seat, off it, a few steps ----
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "EvaExit",           args = { kerbal = "Jebediah Kerman", release = "true", settleSeconds = "3" }, label = "ex", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+16}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaSeatBoard",                                                                  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+32}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaSeatLeave",                                                                  expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+40}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "5" }, label = "mv", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.endUT+5}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the rewatch: on foot ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },                   expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" },                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "eva29-on-foot" },                         expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+6}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-on-foot-ahead" },                   expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "down" },   expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+7.5}", maxRate = "1" },              expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-on-foot-down" },                    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "ahead" },  expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "left" },   expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+10}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-on-foot-left" },                    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "ahead" },  expect = "OK", budget = 60 },
+  { cmd = "EnterMapView",                                                                  expect = "OK", budget = 60 },
+  { cmd = "ExitMapView",                                                                   expect = "OK", budget = 60 },
+  # ---- he sits down and gets up with the view on ----
+  { cmd = "MissionMark",       args = { label = "eva29-sits-down" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+22}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-seated-ahead" },                    expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "look", target = "down" },   expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+24}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-seated-down" },                     expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva29-gets-up" },                         expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+36}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-normal-view" },                     expect = "OK" },
+  # ---- he walks ----
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" },                 expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "eva29-walks" },                           expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.startUT+2}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-walking" },                         expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.endUT+1}", maxRate = "1" },             expect = "OK", budget = 60 },
+  # He is whole again from outside.
+  { cmd = "CaptureScreenshot", args = { label = "eva29-from-outside" },                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva29-watched" },                         expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KerbalEyes scene=FLIGHT",
+  "\\[KerbalEyes\\] sheet drawn: suits=[1-9][0-9]* looks=ahead,down,left,right,up",
+  "evaseatboard complete kerbal='Jebediah Kerman' ",
+  "evaseatleave complete kerbal='Jebediah Kerman' ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # On foot: one V press from Horizon to his eyes, his head out of the picture, every camera at them.
+  "(?s)MISSIONMARK label=eva29-on-foot .*?Kerbal head hidden for his own view: part='ghost_part_[0-9]+' meshes=[1-9][0-9]*.*?Watch mounted camera view on: [^\\r\\n]*'EVA, Jebediah Kerman' part=kerbalEVA pid=[0-9]+ module=-2.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch kerbal picture check: [^\\r\\n]*eyes=\\([^)]*\\) headMeshes=[1-9][0-9]* hidden=True.*?MISSIONMARK label=eva29-sits-down ",
+  "(?s)MISSIONMARK label=eva29-on-foot .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=EVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?rewatch probe check=Look look=left pitch=0 yaw=-100.*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Kerbal head shown again: .*?Watch mounted camera view on: .*?MISSIONMARK label=eva29-sits-down ",
+  # Seated: the ship's ghost carries him as the same part, and the view is still his.
+  "(?s)MISSIONMARK label=eva29-sits-down .*?Watch mounted cameras read: [^\\r\\n]*vessel='SEAT1 Seat Pod' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?MISSIONMARK label=eva29-gets-up ",
+  # He gets up: the normal view comes back.
+  "(?s)MISSIONMARK label=eva29-gets-up .*?Watch mounted camera left: 'EVA, Jebediah Kerman' [^\\r\\n]*reason=camera-not-on-ship.*?MISSIONMARK label=eva29-walks ",
+  "(?s)MISSIONMARK label=eva29-walks .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=EVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?Watch mounted camera view on: .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?Kerbal head shown again: [^\\r\\n]*gone=0.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=eva29-watched ",
+  "\\[Rewatch\\] Leave reason=Seam",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Watch mounted camera left: [^\\r\\n]*reason=no-head",
+  "Watch mounted camera picture check: [^\\r\\n]*posErrM=(?:0\\.[1-9]|[1-9])",
+  "Watch mounted camera picture check: [^\\r\\n]*[tT]urnErrDeg=(?:0\\.[1-9]|[1-9]|-)",
+  "Watch kerbal picture check: [^\\r\\n]*(?:head=none|hidden=False)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
