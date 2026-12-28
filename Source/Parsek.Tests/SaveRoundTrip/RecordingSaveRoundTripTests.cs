@@ -200,9 +200,14 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec CrewSeatingSpec() => new FieldSpec(typeof(CrewSeating))
             .Fill("Raw", () => null);
 
+        // Likewise: CrewTakenOutTests pins a held KERBAL node.
+        internal static FieldSpec CrewTakenOutSpec() => new FieldSpec(typeof(CrewTakenOut))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
             Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
+            CrewTakenOutSpec(),
         };
     }
 
@@ -219,6 +224,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
+    [SaveRoundTripCovers(typeof(CrewTakenOutCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable
