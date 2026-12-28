@@ -196,8 +196,23 @@ Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which la
   direction: a name whose site stands on another body is refused, because stock never clears the last one.
 - KerbinSide Remastered is not on the test install: three small test pads (Kerbin, the Mun and Duna) in
   `harness/provision/gamedata/ParsekTestLaunchSites` show the same registration without its models.
-- Opening costs: they are booked, as a Cheat row, because the mod charges them under stock's Cheating
-  reason. An opened site stays open after a rewind and is paid once, at its date (todo
-  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND, closed).
+- Opening costs: they are booked under the site's name since 2026-12-28 (before, as a Cheat row, because
+  the mod charges them under stock's Cheating reason). An opened site stays open after a rewind and is paid
+  once, at its date (todo KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND, closed).
 - The put-away rule now holds on every body (a ship parked on a Mun pad is put away when its replay
   ends), which is this list's "on every body a site sits on".
+
+## 10. KSC Enhanced (2026-12-28)
+
+Owner request 2026-12-28: "i will install KSC Enhanced in my steam game, add support for it". It is a pack for
+rank 1: two launch pads, a runway, a helipad and other buildings beside the stock KSC, all placed by Kerbal
+Konstructs. The pack and the three model packs it needs hold configs, models and textures and no code, so
+there is nothing closed to trust; the zips come from the owner's own CKAN folder, never from SpaceDock.
+What did not work and is fixed (`docs/dev/mod-compatibility-notes.md`, "Kerbal Konstructs"):
+
+- A plane from KSC Runway 2 was recorded as started on the stock Runway.
+- Opening or closing a site was a Cheat row, and the extra money for a recovery near an open site had no row
+  of its own.
+- A destroyed copy of a stock building showed by its raw id, and came down again after it was rebuilt.
+
+Lanes KSCE-1 (sandbox launches) and KSCE-2 (career money), on `modded-sites`.
