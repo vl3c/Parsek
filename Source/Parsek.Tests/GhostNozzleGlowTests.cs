@@ -697,7 +697,7 @@ namespace Parsek.Tests
                 Source("GhostPlaybackLogic.NozzleGlow.cs"));
 
         [Fact]
-        public void Driver_NamesAreSplitAndTrimmed_AndTheFirstOneThatNamesTheModuleWins()
+        public void Driver_NamesAreSplitAndTrimmed_AndTheLastOneThatNamesTheModuleWins()
         {
             Assert.Equal(new[] { "heatColor", "throttleColor" }, GhostVisualBuilder.SplitFxModuleNames("heatColor, throttleColor"));
             Assert.Empty(GhostVisualBuilder.SplitFxModuleNames(""));
@@ -705,7 +705,8 @@ namespace Parsek.Tests
             var first = new ThrottleGlowDriver { moduleIds = new[] { "a", "b" } };
             var second = new ThrottleGlowDriver { moduleIds = new[] { "b", "c" } };
             var drivers = new List<ThrottleGlowDriver> { first, second };
-            Assert.Same(first, GhostVisualBuilder.FindThrottleGlowDriver(drivers, "b"));
+            Assert.Same(first, GhostVisualBuilder.FindThrottleGlowDriver(drivers, "a"));
+            Assert.Same(second, GhostVisualBuilder.FindThrottleGlowDriver(drivers, "b"));
             Assert.Same(second, GhostVisualBuilder.FindThrottleGlowDriver(drivers, "c"));
             Assert.Null(GhostVisualBuilder.FindThrottleGlowDriver(drivers, "colorChanger"));
             Assert.Null(GhostVisualBuilder.FindThrottleGlowDriver(null, "a"));
@@ -873,6 +874,30 @@ namespace Parsek.Tests
             GhostPlaybackLogic.RestartNozzleGlows(state);
             GhostPlaybackLogic.UpdateNozzleGlows(state, 100.0);
             Assert.Equal(0f, g[1].writtenLevel);
+        }
+
+        // Rational Resources' NERVA-R: drivers 5 and 10 both set the changer at 7, so the level of the
+        // second shows over the 40 s ramp (PP-81, run 2026-12-28_2153: the real bell is hot at once).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DoubledDriver_TheSecondOneShowsItsLevelOverTheRamp(bool kspCommunityFixes)
+        {
+            var drivers = new List<ThrottleGlowDriver>();
+            foreach (int at in new[] { 5, 10 })
+                drivers.Add(new ThrottleGlowDriver
+                {
+                    moduleIds = new[] { "heatColor" }, changerIndices = new[] { 7 }, moduleIndices = new[] { 0 },
+                    moduleIndex = at, responseSpeed = 1f, powerScale = 1f,
+                });
+            NozzleGlowInfo glow = GhostVisualBuilder.NewThrottleGlow(Pid,
+                GhostVisualBuilder.FindThrottleGlowDriver(drivers, "heatColor"),
+                new ThrottleGlowCurve { moduleId = "heatColor", useRate = true, animRate = 0.025f }, 0f, kspCommunityFixes);
+            GhostPlaybackState state = StateWith(100.0, glow);
+            Apply(state, Evt(PartEventType.EngineIgnited, 120.0, 1f));
+            GhostPlaybackLogic.UpdateNozzleGlows(state, 122.0);
+            Assert.Equal(1f, glow.writtenLevel);
+            Assert.Equal((double)0.05f, GhostPlaybackLogic.NozzleGlowRampAt(glow, 122.0), 3);
         }
 
         // With the setters in the other order the heat module's setter comes last in the frame.

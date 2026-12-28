@@ -3099,6 +3099,9 @@ the start route is now the part as a load leaves it.
   view's start pair, real and start ghost, is photographed again. The ramp is put back where it would
   stand by then (in a `finally`), and one whole frame runs before the light and FX reads. No ramp to
   move: the case is captured as before.
+- Only a switch the ghost's own snapshot already held is loaded (2026-12-28, PP-81): the snapshot is
+  from the ignition, and Knes' slow setter turns `animState` on 14 s later. A load at the snapshot
+  would have begun cold and run on as the live part did, so such a ramp is left alone.
 - The files: a FIFTH body atlas row `real-start`, the flag `start-route-reloaded:<ramps>`, and the
   views' `start` blocks measured from that row; event route, stowed reference and FX atlas unchanged.
   Flag and row go together or the sweep is INVALID(parity-instrument) (`start_reload_problem`, every
