@@ -8,16 +8,16 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 413 leaks in 5 modules.
+# 414 leaks in 5 modules.
 # Pinned from Parsek.dll 2026-12-28
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 413
-leaking_methods = 199
+leaks = 414
+leaking_methods = 200
 seams = 143
 top_things = [
-    { thing = "game:CelestialBody", count = 85 },
+    { thing = "game:CelestialBody", count = 86 },
     { thing = "game:Orbit", count = 69 },
     { thing = "game:UnityEngine.Object", count = 61 },
     { thing = "game:Vessel", count = 25 },
@@ -33,7 +33,7 @@ modules = [
     { name = "LogIO", headless = false, methods = 338, reachMethods = 24, directMethods = 11, instructions = 12443, reachInstructions = 1493, directInstructions = 846 },
     { name = "Trajectory", headless = true, methods = 441, reachMethods = 65, directMethods = 52, instructions = 29961, reachInstructions = 5383, directInstructions = 2443, leaks = 87 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9747, reachInstructions = 2475, directInstructions = 0, leaks = 5 },
-    { name = "Missions", headless = true, methods = 3811, reachMethods = 471, directMethods = 70, instructions = 302019, reachInstructions = 82741, directInstructions = 5278, leaks = 209 },
+    { name = "Missions", headless = true, methods = 3812, reachMethods = 472, directMethods = 71, instructions = 302070, reachInstructions = 82782, directInstructions = 5301, leaks = 210 },
     { name = "Reaim", headless = true, methods = 1500, reachMethods = 140, directMethods = 46, instructions = 98685, reachInstructions = 28716, directInstructions = 9350, leaks = 98 },
     { name = "GameActions", headless = false, methods = 3091, reachMethods = 634, directMethods = 297, instructions = 214545, reachInstructions = 67053, directInstructions = 34621 },
     { name = "SwitchIntent", headless = false, methods = 100, reachMethods = 24, directMethods = 5, instructions = 9643, reachInstructions = 3035, directInstructions = 115 },
@@ -174,8 +174,9 @@ name = "Missions"
 leaks = [
     "Parsek.FlightGlobalsBodyInfo::BodyRotationOf -> game:CelestialBody",
     "Parsek.FlightGlobalsBodyInfo::Find -> game:CelestialBody",
-    "Parsek.FlightGlobalsBodyInfo::Find -> game:FlightGlobals",
-    "Parsek.FlightGlobalsBodyInfo::Find -> game:UnityEngine.Object",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:CelestialBody",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:FlightGlobals",
+    "Parsek.FlightGlobalsBodyInfo::FindLive -> game:UnityEngine.Object",
     "Parsek.FlightGlobalsBodyInfo::FindStationVessel -> call:Parsek.LiveStationVessels::Find",
     "Parsek.FlightGlobalsBodyInfo::FindStationVessel -> game:Vessel",
     "Parsek.FlightGlobalsBodyInfo::GravParameter -> game:CelestialBody",

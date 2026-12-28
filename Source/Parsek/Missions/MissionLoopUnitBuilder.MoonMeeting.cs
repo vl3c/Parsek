@@ -942,7 +942,7 @@ namespace Parsek
                     nowUT = clock.NowUT;
                     chain = StationLaunchCommitment.LoopChain(
                         request.Extraction.UT0, mission.LoopAnchorUT,
-                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN);
+                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN, ChainOf(request.Settings));
                     pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildOverheadSchedule(
@@ -951,7 +951,8 @@ namespace Parsek
                         nowUT, spanSeconds: request.Span, isLoop: isLoop,
                         meetsLaterToo: next.HaveCandidate, stayCuts: stayCuts, lastTimedEventUT: lastTimedUT))
                 {
-                    if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
+                    // The clock of 1.0.6 is tried beside the loop's own and has a chain of its own: what it says there is nobody else's.
+                    if ((request.Settings.AnnouncesLaunches || (chain != null && request.Settings.FollowsTimingOf106)) && !double.IsNaN(nowUT)
                         && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.LaterDockLock = next;

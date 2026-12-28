@@ -159,6 +159,42 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a loop that meets a station at a moon whose clock of before the update is read off today's launches: the ship
+        // that is up jumps to a launch it never made, and the next one leaves before it has ended.
+        [Theory]
+        [InlineData("2.5x:eve-station-gilly-base")]
+        [InlineData("2.5x:mun-station-base-station-home")]
+        [InlineData("10x:kerbin-tilted-orbit-mun-station")]
+        [InlineData("jnsq:mun-station-kerbin-landing")]
+        public void ALoopWhoseLaunchesTheLimitsMove_FinishesTheRunThatIsUp(string name)
+        {
+            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
+            {
+                LoopFlight l = ForgedFlights.Play(w, RescaledFlights.Make(w, name), false);
+                double lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT, far = l.NowUT + 600.0 * Situations.YearSeconds;
+                l.Mission.LoopRules107FromUT = far;
+                l = l.Reload(l.NowUT);
+                Assert.True(l.Unit.At(l.NowUT).Limits.AreStock);
+                double loadUT = LaunchTable.First(l.Unit.At(l.NowUT), 2)[1].UT + 0.1 * lasts;
+                l = l.Reload(loadUT);
+                GhostPlaybackLogic.LoopUnit due = l.Unit.At(loadUT);
+                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(due, loadUT, out double leftUT, out double overUT));
+
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                for (int build = 0; build < 2; build++) // a rebuild finds the launches the build before it said
+                {
+                    Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(loadUT), loadUT, out double stillLeftUT, out _));
+                    Assert.Equal(leftUT, stillLeftUT, 3);
+                    Assert.True(l.Unit.At(loadUT).Limits.AreStock);
+                    double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT);
+                    Assert.True(nextUT >= overUT - 1.0, "the next one leaves " + (overUT - nextUT) + " s before the ship that is up has ended");
+                    Assert.False(l.Unit.At(nextUT + 1.0).Limits.AreStock);
+                    l.SetUnit(l.Build().Unit);
+                }
+            }
+        }
+
         private static List<double> LaunchesFrom(in GhostPlaybackLogic.LoopUnit unit, double ut, int count)
         {
             var launches = new List<double>();

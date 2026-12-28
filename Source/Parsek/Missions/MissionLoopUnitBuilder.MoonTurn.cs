@@ -359,7 +359,7 @@ namespace Parsek
                     buildUT = clock.NowUT;
                     chain = StationLaunchCommitment.LoopChain(
                         request.Extraction.UT0, mission.LoopAnchorUT,
-                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN);
+                        request.Settings.StartsOver ? mission.LoopTrueWindowsFromUT : double.NaN, ChainOf(request.Settings));
                     pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildMoonSchedule(
@@ -371,7 +371,8 @@ namespace Parsek
                             ? StationRole.Return : StationRole.Next,
                         isLoop: request.Settings.CountsFromItsAnchor))
                 {
-                    if (request.Settings.AnnouncesLaunches && !double.IsNaN(buildUT)
+                    // The clock of 1.0.6 is tried beside the loop's own and has a chain of its own: what it says there is nobody else's.
+                    if ((request.Settings.AnnouncesLaunches || (chain != null && request.Settings.FollowsTimingOf106)) && !double.IsNaN(buildUT)
                         && (!chainGoesOn || double.IsNaN(mission.LoopTrueWindowsFromUT)))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.LaterDockLock = next;
