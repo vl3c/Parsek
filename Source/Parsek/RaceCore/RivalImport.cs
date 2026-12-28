@@ -774,7 +774,7 @@ namespace Parsek
 
         private void Warn(string what, RivalState rival, int seq, string reason)
         {
-            Warn(Line(what, rival, seq, reason));
+            Warn(ImportLine(what, rival, seq, reason));
         }
 
         private void Info(string line)
@@ -785,10 +785,10 @@ namespace Parsek
 
         private void Info(string what, RivalState rival, int seq, string reason)
         {
-            Info(Line(what, rival, seq, reason));
+            Info(ImportLine(what, rival, seq, reason));
         }
 
-        private static string Line(string what, RivalState rival, int seq, string reason)
+        private static string ImportLine(string what, RivalState rival, int seq, string reason)
         {
             return string.Format(CultureInfo.InvariantCulture, "{0}: player={1} seq={2}{3}", what, rival.PlayerId, seq,
                 reason != null ? " reason=" + reason : "");

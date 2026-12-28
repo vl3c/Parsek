@@ -2162,8 +2162,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - With main's work of 2026-12-28 (merged that day) 74 of the 76 loops are told: `refly-autopilot` no longer counts as several ships at once (LOOP-OVERLAP-BY-ROUNDING).
 - What a ship lets go on a coast aimed at a moon it passes (a Duna landing past Ike) was told where it was recorded: 131 to 315 km from its ship. Found 2026-12-28 by a made-up flight, before any player had it. FIXED: such a stage is told to
   move along with its ship until it is on its own orbit (`LaunchStretchReader.LookPastAMoon`; the own game and the reader ask one rule, `GhostPlaybackLogic.LetGoBesideItsShip`). Tests: `WhatIsLetGoOnTheWayPastAMoon_...`, `AFriendSeesWhatIsLetGoPastAMoon_...`.
-- A ship that leaves its station on a coast of its own while it also hurries was up to 11 m off in its burn, in a rival's game (`kerbin-ground-two-stations`): it was moved with the station of the game's clock, not of its own. FIXED 2026-12-28
-  (`RivalFlight.TryOwnPath`), unit tests.
+- A ship that leaves its station on a coast of its own while it also hurries was up to 11 m off in its burn, in a rival's game (`kerbin-ground-two-stations`): the row did not say that the station goes by the ship's clock there (`clock = ship`), and the
+  drawing did not read it on that stretch. FIXED 2026-12-28 (`LaunchStretchReader.LookWhereItLeaves`, `RivalFlight.TryOwnPath`), unit tests.
 - One launch could be told in two ways: a recorded orbit that is turned about the pole comes out with other last digits (1e-11 degrees), which hang on the angle and on the machine, and `LaunchStretchReader.TryRecordedTurned`
   held them to the digit. Then the launch was told on an orbit of its own instead of the recorded one with a turn; both are the same path, but `LoopLaunches.IsSameLaunch` would take the one for another launch than the other. Found 2026-12-28 by
   `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).

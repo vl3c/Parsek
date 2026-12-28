@@ -727,7 +727,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *What changed in the own game:* a ship that leaves its station flies a coast aimed from where the station is now (`StationLeaveCoast`), a way down may begin beside the recorded place (`WayDownCoast`), and a landing
   past a moon meets that moon at every launch (`MoonArrivalAim`), with what the ship lets go on the way.
 - *Told by the words there are:* an orbit of a launch is told as before. A sample that the launch puts on an aimed coast is told to be on it, and one that moves along with something (the station it leaves, the coast it comes
-  down from, the ship that let it go) as beside a station that nobody sees, by its two orbits, then and now (`then` in a `BESIDE`). Nothing new in the file.
+  down from, the ship that let it go) as beside a station that nobody sees, by its two orbits, then and now (`then` in a `BESIDE`), both by the clock of the ship (`clock = ship`), which may hurry. Nothing new in the file.
 - *Not shown for some seconds:* a stage whose ship was recorded on no orbit when it let it go. Its place could not be told, so it appears once it is on its own orbit; the log says `let go past a moon, not shown until on its own orbit`.
 - *Told now:* 74 of the 76 loops. *How exact:* the stages within a metre of where their owner sees them.
 - *Proof:* `LoopRules/LaunchStretchesTests` and `LoopRules/LaunchListTests` over the committed and made-up flights, among them `WhatIsLetGoOnTheWayPastAMoon_...` and `AFriendSeesWhatIsLetGoPastAMoon_...`. No lane shows such a landing yet.
