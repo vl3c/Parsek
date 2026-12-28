@@ -76,6 +76,8 @@ If a kerbal goes EVA while recording a vessel, Parsek automatically:
 3. Once the mission is committed, both ghosts play back - the vessel ghost and the EVA kerbal ghost
 4. When the parent vessel spawns, the EVA'd kerbal is excluded from its crew
 
+In a replay the kerbal moves as he did: he walks, runs, jumps, climbs ladders, swims, floats, plants the flag and does the EVA experiments, tools included. In flights recorded before 1.0.7 his movement is worked out from his path, so a climb may be missed there.
+
 A kerbal leaving an external command seat, or let go by a claw, is an EVA too, recorded the same way. Only a split that leaves two vehicles is an undock.
 
 ### Merge Dialog
