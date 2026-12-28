@@ -770,14 +770,14 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
-## LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS: a loop there and back between planets whose interval nobody set flies one ship and misses windows [FOUND 2026-12-28 in the owner's career, 1 of its 56 missions; mission loops, medium; FIXED 2026-12-28; lane FFL-11 with the new interval not flown yet]
+## ~~LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS: a loop there and back between planets whose interval nobody set flies one ship and misses windows~~ [FOUND 2026-12-28 in the owner's career, 1 of its 56 missions; mission loops, medium; FIXED 2026-12-28; lane FFL-11 with that interval flown green 2026-12-28; the career itself computed, not flown]
 
 - Seen: a flight of 735 days to another planet and back, whose window opens every 527 days, looped with one ship: it stayed home at every second window. `route-and-loop-rules.md` ("Loops too", owner 2026-12-25) sends one ship for each window.
 - Cause: `MissionLoopUnitBuilder.LaunchesOf` gave a tour the mission's interval as the least time between launches. The interval a mission is made with (10 s) counted as asked for, and `TourLaunches` flies one ship wherever one was asked for. Auto was right.
 - Fix: an interval nobody set (`IsUntouchedInterval`, under `LaunchSettings.UntouchedFliesOneShip`) asks for nothing there. An interval set by hand is flown as before, and routes are as before.
 - A loop that ran before the update finishes the run under way as it left (`UnitTiming.FinishingOneShip`, `TourLaunches.HandedOver`, from `Mission.LoopRules107FromUT`); the next ship leaves at the first window after the update, also while that run is under way.
 - Only where 1.0.6 flew the same tour with one ship. Where it refused the tour (the flight's own lander read as a station, while the real one is in orbit there) it aimed the flight at the other planet alone, and `TryFinishTheRun` lands that ship first. A flight that sends one ship either way (past a third planet, or one that ships part from) keeps the 10 s as its least time, so both timings share one search and its ship under way stays.
-- Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut`, `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`. Lane FFL-11 loops with the 10 s and requires two ships.
+- Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut`, `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`. Lane FFL-11 loops with the 10 s and requires two ships (`2026-12-28_2131` PASS).
 
 ## LOOP-TOUR-HAND-OVER-DROPS-COPIES: at the update to 1.0.7 a looped trip to another planet and back can lose a ship it had under way [FOUND 2026-12-28 by the review of PR 4019; mission loops, low; older than that PR]
 
