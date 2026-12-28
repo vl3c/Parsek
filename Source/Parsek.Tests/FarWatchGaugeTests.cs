@@ -104,6 +104,30 @@ namespace Parsek.Tests
             default(LentVesselFields).GiveBack();
         }
 
+        [Theory]
+        [InlineData(true, false, true, "Follow")]
+        [InlineData(true, true, true, "Follow")]      // the first tick after a hold, before its write
+        [InlineData(false, true, true, "LastPlace")]  // past the end on the ground, a crash
+        [InlineData(false, false, true, "Drone")]     // coasting past the end in orbit
+        [InlineData(false, true, false, "Drone")]     // stepped to a ship with no place read yet
+        [InlineData(true, false, false, "Drone")]
+        public void WhoseValuesAreShown(bool sampled, bool held, bool placeKnown, string expected)
+        {
+            Assert.Equal(expected, WatchedShipReadings.ChooseSource(sampled, held, placeKnown).ToString());
+        }
+
+        [Fact]
+        public void ACoastingShip_ReadsAsTheDroneThatCoastsWithIt()
+        {
+            Vessel drone = Drone();
+            var ship = new WatchedShipReadings { ShipName = "Flea" };
+            ship.ReadFrom(drone);
+            LentVesselFields own = LentVesselFields.Lend(drone, ship);
+            drone.vesselName = CameraDroneIdentity.DroneVesselName;
+            AssertDroneItself(drone);
+            own.GiveBack();
+        }
+
         // At Kerbin's equator: up is x, the ground turns along y at 175 m/s.
         private static readonly Vector3d Up = new Vector3d(1.0, 0.0, 0.0);
         private static readonly Vector3d Ground = new Vector3d(0.0, 175.0, 0.0);

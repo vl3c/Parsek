@@ -53,11 +53,11 @@ namespace Parsek.Patches
                 LentVesselFields.TryRead(out WatchedShipReadings ship);
                 SpeedDisplay speed = SpeedDisplay.Instance;
                 return string.Format(CultureInfo.InvariantCulture,
-                    "gauges show the watched ship: altimeter={0:F1} mode={1} shipAlt={2:F1} shipHeight={3:F1} vertical={4:F1} {5} speed='{6}' throttle={7:F2} onSurface={8} cameraAlt={9:F1} cameraVertical={10:F1}",
+                    "gauges show the watched ship: altimeter={0:F1} mode={1} shipAlt={2:F1} shipHeight={3:F1} vertical={4:F1} {5} speed='{6}' throttle={7:F2} onSurface={8} from={9} cameraAlt={10:F1} cameraVertical={11:F1}",
                     altimeter.tumbler != null ? altimeter.tumbler.Value : double.NaN, altimeter.CurrentMode,
                     ship.Altitude, ship.HeightAboveSurface, ship.VerticalSpeed,
                     FlightGlobals.speedDisplayMode, speed != null && speed.textSpeed != null ? speed.textSpeed.text : "",
-                    LentVesselFields.Throttle() ?? double.NaN, ship.OnSurface,
+                    LentVesselFields.Throttle() ?? double.NaN, ship.OnSurface, ship.From,
                     drone.altitude, drone.verticalSpeed);
             }, 5.0);
         }

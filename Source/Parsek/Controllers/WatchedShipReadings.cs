@@ -17,6 +17,22 @@ namespace Parsek
         internal const double AirlessGroundHeightMeters = 5.0;
         internal const double AirlessGroundVerticalSpeed = 1.0;
 
+        /// <summary>Where the readings come from.</summary>
+        internal enum Source
+        {
+            /// <summary>The follow tick just run read the ghost.</summary>
+            Follow,
+            /// <summary>The drone holds its spot: the ship stands still at its own last place.</summary>
+            LastPlace,
+            /// <summary>The drone coasts on the ship's orbit: its own values are the ship's.</summary>
+            Drone,
+        }
+
+        /// <summary>Pure. <paramref name="placeKnown"/>: a place of the ship watched now, not of the one before it.</summary>
+        internal static Source ChooseSource(bool sampled, bool held, bool placeKnown)
+            => !placeKnown ? Source.Drone : sampled ? Source.Follow : held ? Source.LastPlace : Source.Drone;
+
+        internal Source From;
         internal string RecordingId;
         internal string ShipName;
         internal double Altitude;
@@ -79,6 +95,17 @@ namespace Parsek
             SurfaceVelocity = up * VerticalSpeed;
             if (length > 0.0) SurfaceVelocity += sideways * (HorizontalSpeed / length);
             OrbitalVelocity = SurfaceVelocity + groundRotation;
+        }
+
+        /// <summary>The drone's own values, as stock keeps them for a vessel on rails.</summary>
+        internal void ReadFrom(Vessel drone)
+        {
+            Altitude = drone.altitude;
+            HeightAboveSurface = drone.radarAltitude;
+            VerticalSpeed = drone.verticalSpeed;
+            HorizontalSpeed = drone.horizontalSrfSpeed;
+            SurfaceVelocity = drone.srf_velocity;
+            OrbitalVelocity = drone.obt_velocity;
         }
 
         internal static SegmentEnvironment? EnvironmentAt(List<TrackSection> sections, double playbackUT)

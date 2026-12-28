@@ -14,6 +14,7 @@ id = "MRW-32-rewatch-gauges-read-the-ship"
 # in the save), recorded from UT 30 for 40 s with its booster lit, committed by the exit to the
 # Space Center. The rewatch: a picture in the countdown and one 15 s into the climb.
 #
+# Past a recording's end FW-22 (a coast in orbit) and MRW-22 (a part at rest) gate the same line.
 # NOT COVERED: a ship coming down through the last 20 m (a fifth of a second at 1x), and a landed
 # ship under high warp (unit tests, `FarWatchGaugeTests`).
 #
@@ -69,9 +70,9 @@ allowedAnomalies = []
 required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   # On the pad: the ship's own 74.6 m on the altimeter, with the camera about 10 m higher.
-  "(?s)MISSIONMARK label=mrw32-countdown .*?\\[FarWatch\\] gauges show the watched ship: altimeter=74\\.[0-9] mode=ASL shipAlt=74\\.[0-9] shipHeight=[0-9]{1,2}\\.[0-9] vertical=-?0\\.0 (?:Surface speed='0\\.0|Orbit speed='17[0-9]\\.[0-9])m/s' throttle=[0-9.NaN]+ onSurface=True cameraAlt=8[0-9]\\.[0-9] .*?MISSIONMARK label=mrw32-liftoff ",
+  "(?s)MISSIONMARK label=mrw32-countdown .*?\\[FarWatch\\] gauges show the watched ship: altimeter=74\\.[0-9] mode=ASL shipAlt=74\\.[0-9] shipHeight=[0-9]{1,2}\\.[0-9] vertical=-?0\\.0 (?:Surface speed='0\\.0|Orbit speed='17[0-9]\\.[0-9])m/s' throttle=[0-9.NaN]+ onSurface=True from=Follow cameraAlt=8[0-9]\\.[0-9] .*?MISSIONMARK label=mrw32-liftoff ",
   # In the climb: over 100 m up and rising, off the ground.
-  "(?s)MISSIONMARK label=mrw32-liftoff .*?\\[FarWatch\\] gauges show the watched ship: altimeter=[0-9]{3,}\\.[0-9] mode=ASL shipAlt=[0-9]{3,}\\.[0-9] shipHeight=[0-9]{3,}\\.[0-9] vertical=[0-9]{2,}\\.[0-9] (?:Surface|Orbit) speed='[0-9]{2,}\\.[0-9]m/s' throttle=[0-9.NaN]+ onSurface=False .*?MISSIONMARK label=mrw32-done ",
+  "(?s)MISSIONMARK label=mrw32-liftoff .*?\\[FarWatch\\] gauges show the watched ship: altimeter=[0-9]{3,}\\.[0-9] mode=ASL shipAlt=[0-9]{3,}\\.[0-9] shipHeight=[0-9]{3,}\\.[0-9] vertical=[0-9]{2,}\\.[0-9] (?:Surface|Orbit) speed='[0-9]{2,}\\.[0-9]m/s' throttle=[0-9.NaN]+ onSurface=False from=Follow .*?MISSIONMARK label=mrw32-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
