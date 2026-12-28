@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.

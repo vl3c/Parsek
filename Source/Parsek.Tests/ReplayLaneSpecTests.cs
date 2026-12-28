@@ -494,10 +494,10 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>Every LP, FFL and OPM lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// <summary>Every LP, FFL and OPM lane, V8, and every lane in a rescaled system, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8|PP)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-|^PP-.*rescaled") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
