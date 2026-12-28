@@ -387,13 +387,14 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 ---
 
-## FERRAM-CHUTES-AND-FLAPS: with Ferram Aerospace Research, parachutes, flaps and spoilers do not move on a replay, and a dropped stage under its parachutes is taken for a crash [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; OPEN, needs the owner's go]
+## ~~FERRAM-CHUTES-AND-FLAPS: with Ferram Aerospace Research, parachutes, flaps and spoilers do not move on a replay, and a dropped stage under its parachutes is taken for a crash~~ [FOUND 2026-12-28 by reading the mod's source and configs; mod support, owner go 2026-12-28 ("Everything"); DONE 2026-12-28 (PR 3960), four lanes green]
 
-- Ferram Aerospace Research Continued 0.17.0.13. Its configs rename every `ModuleParachute` to `RealChuteFAR` (the EVA kerbal's `ModuleEvaChute` stays) and replace `ModuleControlSurface` with `FARControllableSurface`. Parsek reads `ModuleParachute`, `RealChuteModule`, `ModuleControlSurface` and `ModuleAeroSurface`, so it records none of the two. The stock air brake keeps its module.
-- `ParachuteDescentLiveReader` finds no open chute, so a stage left falling under open parachutes gets the fall without drag, which ends as a crash.
-- `RealChuteFAR` keeps the stock config keys (`canopyName`, `capName`, both animations and speeds, `deployAltitude`) and saves `depState`, whose text is translated: read the state from the live `DeploymentState`, and compare a saved one with the mod's own static names. A flap's angle is `maxdeflectFlap * side * flapDeflectionLevel / 3`, a spoiler's `maxdeflectFlap * side` while the brakes are on, turned by `ctrlSurfFrac` on `transformName`; a flap has three steps, so a step change is an event of its own.
-- Its config also removes `ModuleCargoBay`. The doors then follow the path of any part animation (`TryGetStandaloneAnimateGenericDeployAnimation`); a flight recorded before Ferram was installed has cargo bay events instead, which is to be looked at.
-- Size: two pull requests (parachutes with the descent, then flaps and spoilers) and a test install of its own (Ferram, ModularFlightIntegrator, KSPBurst, TweakScale-Redist, KSPCommunityFixes).
+- Ferram Aerospace Research Continued 0.17.0.13. Its configs rename every `ModuleParachute` to `RealChuteFAR` (the EVA kerbal's `ModuleEvaChute` stays) and replace `ModuleControlSurface` with `FARControllableSurface`. Parsek read `ModuleParachute`, `RealChuteModule`, `ModuleControlSurface` and `ModuleAeroSurface`, so it recorded none of the two. The stock air brake keeps its module.
+- Fix, parachutes (PR 3960): a `RealChuteFAR` is read as a RealChute part with one canopy (`Recording/FerramChuteRead.cs`), so the recorder, the seeds, the ghost builder, the part parity sweep and the descent of a dropped stage take the paths RealChute has. Its saved state is a translated word, read through the mod's own words; its canopy sizes are not saved and come from the part prefab; its canopy opens with the diameter in even steps (`ParachuteOpening.EvenDiameter`). No save format change. Notes: `mod-compatibility-notes.md`, "Ferram Aerospace Research".
+- Fix, flaps and spoilers: a `FARControllableSurface` is a pose row of `ModPartModuleTable`, as Firespitter's flap is: the recorder writes each new target (`AoAdesiredFlap`: a flap's step or a spoiler's brake angle, the side of the ship worked in) as one event, and the ghost turns `transformName` by `ctrlSurfFrac` of it, over Ferram's own 10 s (flap) or 0.75 s (spoiler) for the full angle. The ghost's surfaces also steer, as stock ones do, on top of where the flap stands (`BuildModSteering`). No save format change.
+- Fix, cargo bays: Ferram's config also removes `ModuleCargoBay`, so a bay is recorded as a plain animation. A Mk2 or Mk3 bay is shut at its clip's far end, so a flight from before Ferram played with it (or the other way round) had its doors the wrong way about. The ghost now goes by the bay the recorded part had (`ResolveRecordedCargoBay`); a flight from before Ferram takes it from the part's own config file.
+- Test install `modded-ferram`; lanes FERR-1 (a recorded drop and its rewatch), FERR-2 (a dropped stage ends landed), PP-88 (the ghost canopies beside the real ones) and PP-90 (flaps and spoilers in motion beside the real ones). All four flown green 2026-12-28. FERR-1's first flight (`2026-12-28_1637`, PARSEK-FAIL) was the lane's own fault: its waits were worked out too short and it left the rewatch 100 s before the full opening. With the measured waits it passed (`2026-12-28_1652`).
+- Known limits: a stock surface that stood deployed in a flight from before Ferram stays in on a replay with Ferram; the same flight of a part with an animation beside its surface (SXT's folding wing) can fold it instead; a mod part with two or more bay doors in a flight from before Ferram keeps today's path; after "control from here" Ferram snaps a moving flap to its new side and the replay runs it there. Ferram's smaller steering at high speed is not drawn: a replay makes the steering up from the ship's turning.
 
 ---
 
@@ -850,6 +851,25 @@ the in-game cell `MainWindowBlinkImguiTest` in lane ESC-1. Its first flight (`20
 measured anything: the cell called Unity's `Internal_MoveWindow` from a coroutine, where there is no window list. It calls it
 inside OnGUI now, after a window call of the same pass. Green flight `2026-12-27_1418`: in ten frames set up like the one
 after a wheel turn, the main window kept its height (318) every time and a window drawn the old way lost it every time.
+
+---
+
+## ~~KER-NUMBERS-OF-THE-CAMERA~~: in a far watch and a Mission Rewatch Kerbal Engineer shows the numbers of Parsek's camera, not of the ship on screen [FOUND 2026-12-24 with KER-SWITCH-TO-TARGET-SKIPS-GATES, read from the mod's source; mod support; owner go 2026-12-28 ("has to be well supported and not conflicting"); FIXED 2026-12-28, unit tests, lanes KER-2 `2026-12-28_1705` and KER-3 `2026-12-28_1709` green]
+
+- The mod reads the active vessel, which there is the camera drone. The drone flies the watched ship's path, so the orbit, place, speed, air and attitude numbers were already the ship's. Wrong were the name ("Parsek Camera Drone"), the situation (the drone never lands), height and vertical speed near the ground (the drone keeps 20 m above it) and everything read from parts: delta-v, thrust, mass, charge, heat, G-force. In a career whose access comes from an Engineer or an Engineer part, the panels were gone.
+- Fix (`KerbalEngineerWatchPatches.cs`): the ship's altitude, height, speeds, situation and name are lent to the drone's fields while the mod computes or draws, and given back at once; a number that needs the real ship reads "--", the mod's own text for a number it cannot give; the throttle is the ship's; the career rule is asked of the watched ship. A near watch is unchanged: there the player's own ship is active.
+- Second look for conflicts, same day, by reading: the target list shows replays as the stock map does; picking a real ship as target or in focus is refused in a Rewatch by the rules on stock's own calls; the mod has no keys set by default; in a Re-Fly it reads the real ship. One fault found and fixed: in the Tracking Station the mod kept showing the orbit of a replay that was gone.
+- Tests: `KerbalEngineerWatchTests`; in-game cell `KerbalEngineerWatch` (lane KER-2), pictures and log in a rewatch (lane KER-3).
+- Left as it is: G-force, delta-v and thrust stay "--". The recording has no masses or forces, and a G-force worked out from the path jumps at every sample.
+
+---
+
+## WATCH-ALTIMETER-READS-THE-CAMERA: in a far watch and a Mission Rewatch stock's altimeter reads too high near the ground [FOUND 2026-12-28 in lane KER-3's pad picture, run `2026-12-28_1709`; low; OPEN]
+
+- On the pad in the countdown the altimeter reads about 84 m. The ship stands at 74.6 m there: the same ship on the same pad in the host's save (`b1-pad-craft`) is at 74.58 m, which is what a player flying it sees.
+- Cause: the altimeter reads the active vessel, the camera drone, which is held at least 20 m above the terrain (`FarWatchController.ApplyFloor`, design 6.3): 64.8 m of terrain plus 20. Higher up the drone is at the ship's own place and the altimeter is right. Under time warp the floor grows, up to 1 km, so a landed ship can read up to 1 km too high (by the formula, not seen).
+- The vertical speed gauge should be off in the same places, since the floor takes out the drone's downward speed; not measured. The cabin view's instruments and Kerbal Engineer read the ship and are right.
+- Direction: give the two stock gauges the watched ship's values (`FarWatchController.TryReadWatchedShip`) while they draw, as `KerbalEngineerWatchPatches` does for the mod.
 
 ---
 
