@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling` and `modded-raidernick`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick` and `modded-terrain`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -590,6 +590,15 @@ modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81.
 Soviet Probes 3.5, US Probes 0.88) with BDAnimationModules 0.6.7.1 and Textures Unlimited, which CKAN
 asks for with six of them, and FASA 7.2.7, each pinned. Zips 0.69 GB. `test_provlib.PartPackProfileTests`
 asserts every other key equal to modded-restock's. kRPC port base 50480. Lanes PP-82 to PP-85.
+
+`modded-terrain.toml` (2026-12-28, todo BURSTPQS-SUPPORT) is `stock-minimal` plus BurstPQS 1.0.36 and what
+it needs: KSPBurst 1.7.4.15, the Burst compiler 1.7.4, Kopernicus 257 and KSPTextureLoader 1.0.47, each
+pinned, and the dev install's ModularFlightIntegrator. KSPBurst's plugins and its compiler are two zips
+that write into the one folder `000_KSPBurst`, so their pins own single entries of it, files too
+(`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
+unpacks into the instance's `PluginData` on the first boot after a provision.
+`test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50500. Lanes BPQ-1 and BPQ-2.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
@@ -1025,7 +1034,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

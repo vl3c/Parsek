@@ -1172,6 +1172,54 @@ gamedataRoot = "Minor-Planets-Expansion/Gamedata"
 gamedataFolders = ["MPE"]
 
 # ---------------------------------------------------------------------------
+# Terrain of modded-terrain (2026-12-28, todo BURSTPQS-SUPPORT). Versions are those of the owner's
+# Steam install; every digest is the one CKAN records, and the three small zips were downloaded and
+# hashed to it. ModularFlightIntegrator, which Kopernicus needs, comes from the dev install.
+# ---------------------------------------------------------------------------
+
+[burstpqs]
+# BurstPQS 1.0.36 (Phantomical): builds the terrain in Burst jobs on several cores. MIT, source
+# read at the tag. It needs Kopernicus 252, KSPTextureLoader 1.0.29 and KSPBurst 1.7.4.11 or
+# newer. 751225 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.36"
+downloadUrl = "https://github.com/Phantomical/BurstPQS/releases/download/v1.0.36/BurstPQS.zip"
+sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
+gamedataFolders = ["BurstPQS"]
+
+[kspburst]
+# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite). It shares its folder with the compiler
+# below, so this pin owns the zip's entries one by one. 549580 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.7.4.15"
+downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.15/KSPBurst_1.7.4.15.zip"
+sha256 = "b9c69d8d5161a7856829dd2845a4be2bde9676764caec1da2d4e278db7b47e5d"
+gamedataFolders = ["000_KSPBurst/Plugins", "000_KSPBurst/KSPBurst.cfg", "000_KSPBurst/DependencyCompat.cfg", "000_KSPBurst/KSPBurst.version"]
+
+[kspburstcompiler]
+# Unity's Burst compiler 1.7.4 as KSPBurst packs it (CKAN: KSPBurst-Compiler 1.7.4.11, the newest
+# there). Without it BurstPQS runs its jobs uncompiled and warns in the main menu. A closed Unity
+# program, never committed here. KSPBurst unpacks it into the instance's PluginData on the first
+# boot. 407565874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.7.4.11"
+downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.11/KSPBurst_Compiler_1.7.4.11.zip"
+sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
+gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
+
+[kopernicus]
+# Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.1-257"
+downloadUrl = "https://github.com/Kopernicus/Kopernicus/releases/download/release-257/Kopernicus-1.12.1-257.zip"
+sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
+gamedataFolders = ["Kopernicus"]
+
+# ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
 # the digest CKAN records for it when it was downloaded. Every zip bundles copies of what it needs:
 # each shared folder has one owner here, and SystemHeat 0.9.1 comes from the [systemheat] pin. B9
