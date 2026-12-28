@@ -58,7 +58,7 @@ class PortTests(unittest.TestCase):
                           "modded-stations": 50380, "modded-usi": 50400,
                           "stock-nofixes": 50420,
                           "modded-minor-planets": 50440,
-                          "modded-strategia": 50500})
+                          "modded-strategia": 50520})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))
