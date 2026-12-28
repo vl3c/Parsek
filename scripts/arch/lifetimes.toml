@@ -1650,4 +1650,4 @@ name = "Parsek.BackgroundResourceBridge"
 reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
 [type.fields]
 resolved = "process: whether the mod was looked for"
-members = "process: the reflection handles of the mod's two types, null without the mod"
+members = "process: the reflection handles of the mod's three types, null without the mod"

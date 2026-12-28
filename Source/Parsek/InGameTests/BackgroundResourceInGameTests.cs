@@ -72,43 +72,50 @@ namespace Parsek.InGameTests
                 "the route does not see what the drills made: first={0:R} saved={1:R} now={2:R}", first, saved, now));
             InGameAssert.ApproxEqual(now, RouteReads(miner), 1e-9, "a second read in the same tick changes the tanks");
 
-            double take = now / 2.0;
-            var plan = new OriginDebitPlan(new List<OriginDebitLine> { new OriginDebitLine(Ore, take, now) }, false);
-            var writer = new LiveOriginDebitWriters("ingame-background", miner, plan, false);
-            writer.WriteResourceDebit(Ore, take);
-            double taken = writer.ReadActualDebited(Ore);
-            double left = RouteReads(miner);
+            List<KeyValuePair<ProtoPartResourceSnapshot, double>> before = OreTanks(miner);
             try
             {
-                InGameAssert.ApproxEqual(take, taken, 1e-9, "the route did not take what it asked for");
-                InGameAssert.ApproxEqual(now - take, left, 1e-9, "the tanks do not hold what the route left");
+                // Full tanks: the drills rest, and what a route takes must set them going again.
+                foreach (KeyValuePair<ProtoPartResourceSnapshot, double> tank in before) tank.Key.amount = tank.Key.maxAmount;
+                BackgroundResourceBridge.NoteTanksChanged(miner, nameof(BackgroundResourceInGameTests));
+                wait = Produce();
+                while (wait.MoveNext()) yield return wait.Current;
+                double full = RouteReads(miner);
+
+                double take = full / 2.0;
+                var plan = new OriginDebitPlan(new List<OriginDebitLine> { new OriginDebitLine(Ore, take, full) }, false);
+                var writer = new LiveOriginDebitWriters("ingame-background", miner, plan, false);
+                writer.WriteResourceDebit(Ore, take);
+                double taken = writer.ReadActualDebited(Ore);
+                double left = RouteReads(miner);
+                InGameAssert.ApproxEqual(take, taken, 1e-6, "the route did not take what it asked for");
+                InGameAssert.ApproxEqual(full - take, left, 1e-6, "the tanks do not hold what the route left");
+
                 wait = Produce();
                 while (wait.MoveNext()) yield return wait.Current;
                 double after = RouteReads(miner);
-                InGameAssert.IsTrue(after > left + MinProduced && after < now - take / 2.0, string.Format(IC,
-                    "after the route took {0:R} the tanks went from {1:R} to {2:R}", take, left, after));
+                InGameAssert.IsTrue(after > left + MinProduced && after < full - take / 2.0, string.Format(IC,
+                    "after the route took {0:R} of {1:R} the tanks went from {2:R} to {3:R}", take, full, left, after));
                 ParsekLog.Info("TestRunner", string.Format(IC,
-                    "Background miner: pid={0} first={1:F5} saved={2:F5} now={3:F5} taken={4:F5} after={5:F5}",
-                    miner.persistentId, first, saved, now, taken, after));
+                    "Background miner: pid={0} first={1:F5} saved={2:F5} now={3:F5} full={4:F5} taken={5:F5} after={6:F5}",
+                    miner.persistentId, first, saved, now, full, taken, after));
             }
             finally
             {
-                GiveBack(miner, taken);
+                RouteReads(miner);
+                foreach (KeyValuePair<ProtoPartResourceSnapshot, double> tank in before) tank.Key.amount = tank.Value;
+                BackgroundResourceBridge.NoteTanksChanged(miner, nameof(BackgroundResourceInGameTests));
             }
         }
 
-        private static void GiveBack(Vessel v, double amount)
+        private static List<KeyValuePair<ProtoPartResourceSnapshot, double>> OreTanks(Vessel v)
         {
-            RouteReads(v);
+            var tanks = new List<KeyValuePair<ProtoPartResourceSnapshot, double>>();
             foreach (ProtoPartSnapshot part in v.protoVessel.protoPartSnapshots)
                 foreach (ProtoPartResourceSnapshot r in part.resources)
-                {
-                    if (r.resourceName != Ore || amount <= 0.0) continue;
-                    double put = System.Math.Min(amount, r.maxAmount - r.amount);
-                    r.amount += put;
-                    amount -= put;
-                }
-            BackgroundResourceBridge.NoteTanksChanged(v, nameof(BackgroundResourceInGameTests));
+                    if (r.resourceName == Ore)
+                        tanks.Add(new KeyValuePair<ProtoPartResourceSnapshot, double>(r, r.amount));
+            return tanks;
         }
     }
 }

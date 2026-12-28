@@ -263,7 +263,12 @@ namespace Parsek
                     BackgroundResourceBridge.CompleteWorkMethod, BackgroundResourceBridge.RecordStateMethod),
                 Type(BackgroundResourceBridge.ProcessorTypeName, BackgroundResourceBridge.LastUpdateField + ":Double",
                     BackgroundResourceBridge.NextChangepointField + ":Double",
-                    BackgroundResourceBridge.UpdateStateMethod, BackgroundResourceBridge.LinkSnapshotsMethod)),
+                    BackgroundResourceBridge.UpdateStateMethod, BackgroundResourceBridge.LinkSnapshotsMethod,
+                    BackgroundResourceBridge.InventoriesField, BackgroundResourceBridge.LinkNeededField + ":Boolean"),
+                Type(BackgroundResourceBridge.InventoryTypeName, BackgroundResourceBridge.FlightIdField + ":UInt32",
+                    BackgroundResourceBridge.ModuleIdField, BackgroundResourceBridge.ResourceNameProperty,
+                    BackgroundResourceBridge.AmountField + ":Double", BackgroundResourceBridge.OriginalAmountField + ":Double",
+                    BackgroundResourceBridge.SnapshotProperty)),
             // Only their presence is read.
             Mod("Persistent Rotation", FlightRecorder.PersistentRotationAssemblyNames),
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),
