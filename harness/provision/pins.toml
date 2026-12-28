@@ -820,6 +820,17 @@ downloadUrl = "https://github.com/linuxgurugamer/HullcamVDSContinued/releases/do
 sha256 = "0b2ff0a51113c04db6a97e13581ad270dd4881ed230cc135341340631a3cdfa0"
 gamedataFolders = ["HullCameraVDS"]
 
+[impact]
+# Impact! 1.9.2 (linuxgurugamer, MIT): crash science, a gun that fires small probes and a large
+# spectrometer that unfolds (todo IMPACT-GUN-SHOTS). It needs ModuleManager (dev install). The owner
+# asked for its support on 2026-12-28. 5983999 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.9.2"
+downloadUrl = "https://github.com/linuxgurugamer/kerbal-impact/releases/download/1.9.2/Impact-1.12.5-1.9.2.zip"
+sha256 = "7d0b7eb5766b4621833cea581c38e7361a4e49305cba3e796bb15691af4c065c"
+gamedataFolders = ["Impact"]
+
 [trajectories]
 # Trajectories 2.4.5.6 (linuxgurugamer, GPLv3): the path prediction mod the owner plays with
 # (todo TRAJECTORIES-OFF-IN-WATCH). It needs ToolbarControl, ClickThroughBlocker and ModuleManager
