@@ -10,7 +10,9 @@ loop flown in two runs. The save is only read. Build the test project first (dot
 -p:SkipKspDeploy=true), or pass --build.
 
 Give the save the run left behind, not the one it was staged from: where the load cuts a recording in two, the second half has a
-new id at every load, and only the run's own save has the ids of its samples.
+new id at every load, and only the run's own save has the ids of its samples. A run on a private save keeps only the files it
+changed (slim-save.json beside them): put it together with rebuild_local_save.py first. A run that was stopped before it saved
+left the staged save, which does not have those ids.
 
 Before a flight, --dry 3 --lane scenarios/X.toml shows what that lane would leave unseen: the calculated flight's own samples, cut
 down to the stretches the lane watches.
@@ -90,6 +92,9 @@ def main(argv=None, run=subprocess.run):
         ap.error("--route goes with --dry: the samples of a run say themselves what was flown")
     if a.lane and not a.dry:
         ap.error("--lane goes with --dry")
+    if not a.expect and os.path.exists(os.path.join(a.save, slimrun.MANIFEST_NAME)):
+        # Read as it is, it looks like a save that lost its recordings.
+        ap.error("%s holds only the files the run changed; put it together first: python tools/rebuild_local_save.py %s --out DIR" % (a.save, a.save))
     os.makedirs(a.out, exist_ok=True)
     base = os.path.join(a.out, a.tree)
     try:

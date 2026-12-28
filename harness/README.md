@@ -1427,7 +1427,8 @@ python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-gho
 ```
 
 Give the save the run left behind: a load can cut a recording in two, and the second half then has a new id every time, which
-only that save shares with the samples. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+only that save shares with the samples (a run stopped before it saved left the staged one). A slim save ("Flights on a local
+fixture are kept slim") is refused until `rebuild_local_save.py` has put it together. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is

@@ -423,6 +423,9 @@ class LoopLaneTests(unittest.TestCase):
         self.assertEqual("t2", tool.tree_of(sfs, [SHIP]))
         with self.assertRaises(ValueError):
             tool.tree_of(sfs, [LANDER])
+        # Of a mission that takes in another one's flight, neither tree is the one.
+        with self.assertRaises(ValueError):
+            tool.tree_of(sfs, [SHIP, STAGE])
         # The load cuts a recording of it in two: the second half is in no file.
         self.assertEqual("t2", tool.tree_of(sfs, [SHIP, LANDER]))
 

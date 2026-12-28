@@ -41,11 +41,11 @@ def tree_of(sfs_text, recordings):
     res = _parsed(sfs_text)
     if not res.ok:
         raise ValueError(res.error)
-    for sc in res.root.first("GAME").nodes_named("SCENARIO"):
-        for t in sc.nodes_named("RECORDING_TREE"):
-            if set(recordings) & {r.value("recordingId") for r in t.nodes_named("RECORDING")}:
-                return t.value("id")
-    raise ValueError("no tree of the save holds the recordings of the mission")
+    found = [t.value("id") for sc in res.root.first("GAME").nodes_named("SCENARIO") for t in sc.nodes_named("RECORDING_TREE")
+             if set(recordings) & {r.value("recordingId") for r in t.nodes_named("RECORDING")}]
+    if len(found) != 1:
+        raise ValueError("%s tree of the save holds the recordings of the mission" % ("more than one" if found else "no"))
+    return found[0]
 
 
 def unnamed(sfs_text, spec):
