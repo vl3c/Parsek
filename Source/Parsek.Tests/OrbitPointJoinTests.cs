@@ -378,6 +378,60 @@ namespace Parsek.Tests
             Assert.InRange((Drawn(tail, join, Split + 10.0) - Place(rec.TrackSections[0].frames[10])).magnitude, 0.0, 0.01);
         }
 
+        /// <summary>Todo REPLAY-TAIL-IN-TWO-PIECES-STEPS: the predicted way of a falling stage is stored as two orbits, the
+        /// second from the edge of the air. Both are drawn at the root part, and so is an orbit a loop adds behind them.</summary>
+        [Fact]
+        public void APredictedWayInTwoOrbits_IsMovedAsOne()
+        {
+            OrbitSegment first = LowOrbit(Split, Split + 160.0), second = LowOrbit(Split + 160.0, Split + 400.0);
+            first.isPredicted = second.isPredicted = true;
+            var root = new Vector3d(0.4, 11.2, 0.1);
+            Recording rec = Flight(RootPoints(first, Split - 20.0, Split, root));
+            rec.OrbitSegments = new List<OrbitSegment> { first, second };
+            rec.ExplicitEndUT = second.endUT;
+            foreach (double ut in new[] { second.startUT, second.endUT })
+                Assert.InRange(OffRoot(second, Build(second, rec), ut, root), 0.0, 0.01);
+            Vector3d step = Drawn(second, Build(second, rec), second.startUT) - Drawn(first, Build(first, rec), first.endUT);
+            Assert.InRange(step.magnitude, 0.0, 0.01);
+
+            OrbitSegment tail = LowOrbit(second.endUT, second.endUT + 500.0);
+            tail.isPredicted = true;
+            Assert.InRange(OffRoot(tail, Build(tail, rec, pastEnd: true), tail.startUT, root), 0.0, 0.01);
+            rec.Tail = new DrawnTail(rec, tail.startUT, tail.endUT, new[] { tail });
+            Assert.InRange(OffRoot(tail, Build(tail, rec), tail.startUT, root), 0.0, 0.01);
+        }
+
+        /// <summary>A predicted orbit that does not touch the next one, or goes round another body, is another way.</summary>
+        [Theory]
+        [InlineData(10.0, "Kerbin")]
+        [InlineData(0.0, "Sun")]
+        public void APredictedOrbitThatIsNotOfThisWay_JoinsNothing(double gap, string body)
+        {
+            OrbitSegment first = LowOrbit(Split, Split + 160.0 - gap), second = LowOrbit(Split + 160.0, Split + 400.0);
+            first.isPredicted = second.isPredicted = true;
+            first.bodyName = body;
+            Recording rec = Flight(RootPoints(LowOrbit(Split, Split + 160.0), Split - 20.0, Split, new Vector3d(0.4, 11.2, 0.1)));
+            rec.OrbitSegments = new List<OrbitSegment> { first, second };
+            Assert.False(Build(second, rec).Active);
+        }
+
+        /// <summary>The recording that showed it: 11.75 m on its first predicted orbit, and none on the second.</summary>
+        [Fact]
+        public void TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem()
+        {
+            const string id = "a76c38394cbd4f7b9053d656fc80d134";
+            RecordingTree tree = FixtureCorpus.HarnessScenarioNode("refly-autopilot-recorded").GetNodes("RECORDING_TREE")
+                .Select(RecordingTree.Load).First(t => t.Recordings.ContainsKey(id));
+            Recording rec = tree.Recordings[id];
+            Assert.True(RecordingSidecarStore.LoadTrajectorySidecarForTesting(Path.Combine(FixtureCorpus.HarnessSavesRoot(),
+                "refly-autopilot-recorded", "Parsek", "Recordings", id + ".prec"), rec));
+            List<OrbitSegment> way = rec.OrbitSegments.Where(s => s.isPredicted).ToList();
+            Assert.Equal(2, way.Count);
+            Vector3d before = Build(way[0], rec).OffsetAt(way[0].endUT), after = Build(way[1], rec).OffsetAt(way[1].startUT);
+            Assert.InRange(before.magnitude, 11.0, 12.5);
+            Assert.InRange((after - before).magnitude, 0.0, 0.01);
+        }
+
         /// <summary>Every reader of the place of a ghost on its orbit takes the join, or the camera, the distance and
         /// the late re-place would each show the ship somewhere else.</summary>
         [Fact]

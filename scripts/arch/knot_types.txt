@@ -139,6 +139,7 @@ GhostPlaybackLogic                      cut 1
 GhostRenderDirector                     core
 GhostRenderReconciler                   core
 GhostRenderTrace                        core
+GhostSampler                            cut 2
 GhostTrackingStationSelection           core
 GhostTrajectoryPolylineRenderer         core
 GhostVisualBuilder                      core

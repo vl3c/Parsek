@@ -1013,6 +1013,9 @@ namespace Parsek
         // Camera follow (watch mode) — extracted to WatchModeController
         internal WatchModeController watchMode;
         internal FarWatchController farWatch;
+        // The ghost sampler of an automation run (GhostSampleLog.EnvVarName), null in every other game.
+        private readonly GhostSampler ghostSampler = GhostSampler.Create();
+        internal WatchModeController WatchModeForSampler => watchMode;
         // The watch warp cap (design-far-watch.md 8.6): near and far watch alike.
         private WatchWarpCapController watchWarpCap;
         internal WatchModeController WatchMode => watchMode;
@@ -1647,6 +1650,7 @@ namespace Parsek
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
             watchMode.SampleScreenMarkers();
+            ghostSampler?.Sample(this);
         }
 
         private void OnCameraPreCull(Camera camera)
