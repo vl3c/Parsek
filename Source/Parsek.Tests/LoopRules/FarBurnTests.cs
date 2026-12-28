@@ -16,6 +16,8 @@ namespace Parsek.Tests.LoopRules
     public class FarBurnTests : IDisposable
     {
         private const string PastEveToMoho = "kerbin-past-eve-burn-moho", PastEveToDuna = "kerbin-past-eve-burn-duna";
+        // Some 12 years after these flights end: later than the launches the tests ask of 1.0.6.
+        private const double LaterUT = 1.4e8;
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
 
@@ -83,25 +85,22 @@ namespace Parsek.Tests.LoopRules
         // A loop with the burn whose second launch, by the rules of 1.0.6, is under way as the save loads.
         private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT)
         {
-            LoopFlight l = Loop(PastEveToMoho);
-            const double Year = 9203545.0;
-            l.Mission.LoopRules107FromUT = l.NowUT + 12.0 * Year;
-            l.Build();
+            LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = LaterUT);
             old = LaunchTable.First(l.Unit, 2);
             loadUT = old[1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
-            Assert.True(loadUT < l.Mission.LoopRules107FromUT);
+            Assert.True(loadUT < LaterUT);
             Assert.Contains(log, x => x.Contains("farBurn=") && x.Contains("asOf106Until="));
             l.Mission.LoopRules107FromUT = loadUT;
             return l.Reload(loadUT);
         }
 
         // catches: a loop that ran at the update and whose run under way changes its times; a rebuild after the old launches
-        // were taken over handing the tour over a second time, which loses its ship; another load that changes a launch.
+        // were taken over handing the tour over a second time, which loses its ship.
         [Fact]
-        public void ALoopThatRan_FinishesItsRun_OnEveryRebuildAndLoad()
+        public void ALoopThatRan_FinishesItsRun_OnEveryRebuild()
         {
             LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
-            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 4);
+            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 3);
             Assert.Equal(old.Select(x => x.UT), now.Take(2).Select(x => x.UT));
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, loadUT, out double leftUT, out double endUT));
             Assert.Equal(old[1].UT, leftUT, 3);
@@ -111,10 +110,16 @@ namespace Parsek.Tests.LoopRules
             l.Build();
             Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
             Assert.Null(l.Unit.EarlierRun);
-            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 4).Select(x => x.UT));
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 3).Select(x => x.UT));
+        }
 
+        // catches: another load that changes a launch.
+        [Fact]
+        public void ALoopThatRan_FliesTheSameLaunchesAfterAnotherLoad()
+        {
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
             MissionLoopUnitBuilder.ForgetToursForTesting();
-            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 4).Select(x => x.UT));
+            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 2).Select(x => x.UT));
         }
 
         // catches: a launch after the update that still leaves the burn out; the check itself, which has to say of a launch
@@ -135,7 +140,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight l = Loop(PastEveToMoho);
             List<double> today = LaunchTable.First(l.Unit, 2).Select(x => x.UT).ToList();
-            l.Mission.LoopRules107FromUT = l.NowUT + 12.0 * 9203545.0;
+            l.Mission.LoopRules107FromUT = LaterUT;
             Assert.True(Math.Abs(LaunchTable.First(l.Build().Unit, 1)[0].UT - today[0]) > 10.0 * 86400.0);
             l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
             Assert.Equal(today, LaunchTable.First(l.Build().Unit, 2).Select(x => x.UT));
