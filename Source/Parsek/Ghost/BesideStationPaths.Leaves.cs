@@ -112,6 +112,48 @@ namespace Parsek
             return leave.Coast;
         }
 
+        /// <summary>How a launch leaves its station (<see cref="LeaveOf"/>), said before it does.</summary>
+        internal struct ToldLeave
+        {
+            internal StationLeaveCoast Coast;
+            internal uint StationPid;
+            internal string StationGuid;
+            /// <summary>The station's orbit it was aimed with, and how far ahead on it the launch has the station.</summary>
+            internal OrbitSegment StationOrbit;
+            internal double AheadSeconds;
+        }
+
+        /// <summary>
+        /// What <see cref="LeaveOf"/> will answer for launch <paramref name="cycle"/> with the station where it is at
+        /// <paramref name="nowUT"/>, for a list of launches to come. Nothing the scenes ask for is changed by it. False for none.
+        /// </summary>
+        internal bool TryTellLeave(
+            GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, long cycle, double nowUT, out ToldLeave told)
+        {
+            told = default(ToldLeave);
+            double launchUT = unit.Launches.LaunchUT(cycle);
+            if (aiming || double.IsNaN(launchUT) || !LeavesAStation(index) || unit.DrawsEachLaunch || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                return false;
+            AimedLeave leave;
+            aiming = true;
+            try
+            {
+                leave = Aim(units, index, unit, rows[index], cycle, launchUT, nowUT, isAhead: true);
+            }
+            finally
+            {
+                aiming = false;
+            }
+            if (leave.Coast == null)
+                return false;
+            told = new ToldLeave
+            {
+                Coast = leave.Coast, StationPid = leave.StationPid, StationGuid = leave.StationGuid, StationOrbit = leave.Station.Elements,
+                AheadSeconds = leave.Station.Start.IsSet ? leave.Station.Start.LeadSeconds(leave.Coast.EndUT, leave.LeaveUT) : 0.0,
+            };
+            return true;
+        }
+
         // A loaded station's orbit trembles and a player may move one, so a leave ahead is looked at again now and then, and
         // at the undock. From there on the ship is on its way.
         private static bool IsDue(AimedLeave leave, double liveUT)
@@ -157,7 +199,7 @@ namespace Parsek
 
         private AimedLeave Aim(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle,
-            double launchUT, double liveUT)
+            double launchUT, double liveUT, bool isAhead = false)
         {
             var leave = new AimedLeave { RecordingId = rec.RecordingId, MadeUT = liveUT };
             LeaveStretch stretch = StretchOf(rec);
@@ -169,14 +211,15 @@ namespace Parsek
                 return leave;
             leave.UndockUT = stretch.StartUT + offset;
             leave.LeaveUT = stretch.EndUT + offset;
-            string outcome = Solve(units, index, unit, rec, cycle, stretch, last, offset, leave);
-            Log(leave, launchUT, outcome);
+            string outcome = Solve(units, index, unit, rec, cycle, stretch, last, offset, leave, isAhead);
+            if (!isAhead)
+                Log(leave, launchUT, outcome);
             return leave;
         }
 
         private string Solve(
             GhostPlaybackLogic.LoopUnitSet units, int index, in GhostPlaybackLogic.LoopUnit unit, Recording rec, long cycle,
-            LeaveStretch stretch, Piece last, double offset, AimedLeave leave)
+            LeaveStretch stretch, Piece last, double offset, AimedLeave leave, bool isAhead)
         {
             if (!KeepsTheClock(unit, cycle, stretch.EndUT, offset))
                 return "it waits beside the station";
@@ -188,7 +231,10 @@ namespace Parsek
             // A ship under way keeps the coast it left on, or its own path, also when its loop is built anew.
             bool leftAlready = false;
             if (!(leave.MadeUT > leave.UndockUT))
-                StationsLeft.Drop(leave.RecordingId, leave.UndockUT);
+            {
+                if (!isAhead)
+                    StationsLeft.Drop(leave.RecordingId, leave.UndockUT);
+            }
             else if (StationsLeft.TryGet(leave.RecordingId, leave.UndockUT, out OrbitSegment? known))
             {
                 if (!known.HasValue || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(

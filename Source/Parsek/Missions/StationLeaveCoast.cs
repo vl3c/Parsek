@@ -442,6 +442,32 @@ namespace Parsek
             return Lift(p, ask.Body) + turn.Rotate(Shift(ask, p.ut));
         }
 
+        /// <summary>How a sample of recorded time <paramref name="ut"/> is moved, before the turn of the launch: onto an aimed
+        /// coast, or with the station from where it was recorded (<paramref name="stationThen"/>). False for one that stays. Pure.</summary>
+        internal bool TryTellMove(double ut, out OrbitSegment? coast, out OrbitSegment stationThen)
+        {
+            coast = null;
+            stationThen = BallisticExtrapolator.CreateSegmentStoredFrame(ask.Then, ask.Body.BodyName, ask.StartUT, JoinUT);
+            if (!(ut >= ask.StartUT) || !(ut <= JoinUT + TrajectoryMath.EdgeHoleSeconds))
+                return false;
+            foreach (LeaveLeg leg in legs)
+                if (!coast.HasValue && ut >= leg.StartUT - TrajectoryMath.EdgeHoleSeconds && ut <= leg.EndUT + TrajectoryMath.EdgeHoleSeconds)
+                    coast = BallisticExtrapolator.CreateSegmentStoredFrame(leg.Orbit, ask.Body.BodyName, leg.StartUT, leg.EndUT);
+            return true;
+        }
+
+        /// <summary>The recorded dates at which the way it is moved changes.</summary>
+        internal IEnumerable<double> Changes()
+        {
+            yield return ask.StartUT;
+            yield return ask.EndUT;
+            foreach (LeaveLeg leg in legs)
+            {
+                yield return leg.StartUT;
+                yield return leg.EndUT;
+            }
+        }
+
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;

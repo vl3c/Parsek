@@ -2784,7 +2784,7 @@ namespace Parsek
                 GhostPlaybackLogic.SubstituteAimedLaunch(unit, currentUT, cachedTrajectories);
                 if (!unit.IsReaim || unit.MemberIndices == null)
                 {
-                    GhostPlaybackLogic.SubstituteLeaves(host.cachedLoopUnits, unit, currentUT, cachedTrajectories);
+                    GhostPlaybackLogic.SubstituteLeaves(host.Lane.cachedLoopUnits, unit, currentUT, cachedTrajectories);
                     continue;
                 }
                 long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
@@ -2812,7 +2812,7 @@ namespace Parsek
                     }
                 }
                 substituted += SubstituteLaterPieces(unit, currentUT, cachedTrajectories);
-                GhostPlaybackLogic.SubstituteLeaves(host.cachedLoopUnits, unit, currentUT, cachedTrajectories);
+                GhostPlaybackLogic.SubstituteLeaves(host.Lane.cachedLoopUnits, unit, currentUT, cachedTrajectories);
             }
             if (substituted > 0)
                 ParsekLog.VerboseRateLimited("Reaim", "sub-summary",
@@ -2854,7 +2854,7 @@ namespace Parsek
                 || double.IsNaN(reaimSubstitutionUT)
                 || !host.Lane.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
                 return slotTraj;
-            return GhostPlaybackLogic.LeavingTrajectory(host.cachedLoopUnits, index,
+            return GhostPlaybackLogic.LeavingTrajectory(host.Lane.cachedLoopUnits, index,
                 SelectReaimCopyTrajectory(unit, index, StationLeaveCoast.Without(slotTraj), reaimSubstitutionUT, copyCycle),
                 reaimSubstitutionUT, copyCycle);
         }

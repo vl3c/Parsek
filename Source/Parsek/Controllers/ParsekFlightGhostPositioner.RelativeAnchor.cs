@@ -354,7 +354,7 @@ namespace Parsek
         private bool TryGetStationLeft(string recordingId, Recording station, double targetUT, out Vector3d worldPos)
         {
             worldPos = Vector3d.zero;
-            BesideStationPaths paths = host?.cachedLoopUnits?.BesideStations;
+            BesideStationPaths paths = lane?.cachedLoopUnits?.BesideStations;
             if (paths == null || station == null || !paths.TryGetStationLeft(recordingId, station.VesselPersistentId, targetUT,
                     LiveUTForTesting ?? Planetarium.GetUniversalTime(), out string bodyName, out double lat, out double lon, out double alt))
                 return false;

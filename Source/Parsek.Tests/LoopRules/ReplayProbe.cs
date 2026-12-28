@@ -111,7 +111,7 @@ namespace Parsek.Tests.LoopRules
             this.committed = committed;
             units = GhostPlaybackLogic.LoopUnitSet.Empty;
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
-            positioner = NewPositioner(units, out host);
+            positioner = NewPositioner(units, out lane);
         }
 
         // The rows the scenes draw (PlaybackRows.ShowTails).
