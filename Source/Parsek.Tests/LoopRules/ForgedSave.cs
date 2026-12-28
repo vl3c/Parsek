@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Parsek.Logistics;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.LoopRules
@@ -23,7 +24,10 @@ namespace Parsek.Tests.LoopRules
     internal static class ForgedSave
     {
         internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
-        private const double SecondsAfterTheEnd = 100.0;
+        /// <summary><c>forged-old-route-NAME</c>: the save holds a supply route of that flight as 1.0.6 wrote it, its first ship
+        /// <see cref="UnderWay"/> of the way along.</summary>
+        internal const string OldRoute = "old-route-";
+        private const double SecondsAfterTheEnd = 100.0, UnderWay = 0.6;
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
         private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
         private const uint FlatProbeLanderEnginePid = 101111;
@@ -41,6 +45,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The flights of <see cref="ProbesToJool"/>: several ships, so not made from a list of stops.</summary>
         internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
             && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
+
+        internal static bool IsOldRoute(string preset) => preset.StartsWith(Prefix + OldRoute, StringComparison.Ordinal);
 
         internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
             : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
@@ -86,14 +92,47 @@ namespace Parsek.Tests.LoopRules
                 var mission = new ConfigNode("MISSION");
                 entry.Save(mission);
                 ScenarioWriter writer = new ScenarioWriter().AddTree(tree).AddScenarioNode("MISSION", mission);
+                double clock = ClockUT(f);
+                if (IsOldRoute(preset))
+                {
+                    var routes = new ConfigNode("PARSEK");
+                    clock = SaveARunningRouteOf106(world, f, routes);
+                    foreach (ConfigNode node in routes.GetNodes())
+                        writer.AddScenarioNode(node.name, node);
+                }
                 foreach (string file in files.Select(n => Path.Combine(saveDir, n)).Where(File.Exists))
                 {
                     string host = File.ReadAllText(file);
-                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, ClockUT(f));
+                    string staged = SetStage(preset, writer.InjectIntoSave(host), f, clock);
                     File.WriteAllText(file, host.Contains("\r\n") ? staged.Replace("\n", "\r\n") : staged);
                 }
             }
             LoopFlight.ResetStores();
+        }
+
+        /// <summary>Writes the route the product makes of the flight, running since the flight's end on the timing of 1.0.6 and
+        /// saved by it, and gives the clock: whole seconds.</summary>
+        private static double SaveARunningRouteOf106(LoopWorld world, ForgedFlight f, ConfigNode into)
+        {
+            LoopFlight l = ForgedFlights.Play(world, f, true);
+            if (l.Refusal != null) throw new InvalidOperationException(l.Refusal);
+            Route route = l.Route;
+            route.LoopRules107FromUT = 1e12; // no rule of 1.0.7 for any launch: 1.0.6
+            LoopFlight.ForgetBuilds();
+            l.Mission = RouteBackingMission.BuildMission(route, l.NowUT);
+            GhostPlaybackLogic.LoopUnit unit = l.Build().Unit, old = unit.EarlierRun?.Unit ?? unit;
+            double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
+            if (!GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out double endUT))
+                throw new InvalidOperationException("no run of 1.0.6 under way");
+            double clock = Math.Floor(launchUT + UnderWay * (endUT - launchUT));
+            route.RunsTodaysTiming = true;
+            route.BackingCadenceSeconds = old.CadenceSeconds;
+            route.BackingPhaseAnchorUT = old.PhaseAnchorUT;
+            route.ReaimWindowBasisEngaged = RouteLoopClock.DeriveWindowBasis(old) == RouteWindowBasis.ReaimWindows;
+            route.LastObservedLoopCycleIndex = RouteLoopClock.DockCycleIndexAt(old, route.RecordedDockUT, clock);
+            route.LoopRules107FromUT = double.NaN;
+            RouteStore.SaveRoutesTo(into);
+            return clock;
         }
 
         /// <summary>Injects the flight into a copy of a host save in a new folder outside the repo, and gives the folder.</summary>

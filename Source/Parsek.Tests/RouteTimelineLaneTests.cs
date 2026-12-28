@@ -154,7 +154,19 @@ namespace Parsek.Tests
                 // A lane that lets time pass before its route goes on: its launches count from there.
                 ReplayLaneSpecTests.Step waited = steps.TakeWhile(x => !(x.Cmd == "RouteCommand" && x.Args["action"] == "activate")).LastOrDefault(x => x.Cmd == "WarpToUT");
                 if (waited != null) drawn.NowUT = double.Parse(waited.Args["ut"], IC) + boot;
-                drawn = drawn.AsRoute();
+                ConfigNode savedRoutes = null;
+                if (preset != null && ForgedSave.IsOldRoute(preset))
+                {
+                    savedRoutes = m.Scenario;
+                    drawn.NowUT = m.SwitchOnUT - 5.0;
+                    RouteStore.LoadRoutesFrom(savedRoutes);
+                    RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, drawn.NowUT);
+                    drawn.Route = RouteStore.CommittedRoutes.Single();
+                    drawn.Mission = RouteBackingMission.BuildMission(drawn.Route, drawn.NowUT);
+                    drawn.Build();
+                }
+                else
+                    drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
@@ -165,7 +177,7 @@ namespace Parsek.Tests
                 ParsekLog.ResetRateLimitsForTesting();
                 Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForTesting(); // a window the audit solved says its lines no more
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, Moments = moments, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight(savedRoutes, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, Moments = moments, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 if (drawn.Ships > 1)
                     dry.Drawn = new RouteShipsLaneScene(m, lines);
