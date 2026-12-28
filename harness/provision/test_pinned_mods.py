@@ -397,6 +397,9 @@ class PinnedModArtifactTests(unittest.TestCase):
                         ["ROUtils"]),
             "serializationfix": ("1.0.1", "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445",
                                  ["000_SerializationFix"]),
+            # Downloaded 2026-12-28.
+            "decouplershroud": ("0.9.2", "7208cd744b9f9d38f8685190ebcf839aaa2b6dca67730b010d7c8025b014c699",
+                                ["DecouplerShroud"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]

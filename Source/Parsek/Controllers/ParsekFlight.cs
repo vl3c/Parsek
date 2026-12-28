@@ -585,6 +585,10 @@ namespace Parsek
         internal bool pendingAutoRecord = false;
         internal PostSwitchAutoRecordState postSwitchAutoRecord;
 
+        // The ship the last vessel change (or this scene's flight-ready) named, to tell a change that
+        // names it again from a switch (IsRepeatedVesselChangeOnThePad).
+        internal uint lastVesselChangePid;
+
         // Boarding confirmation via onCrewBoardVessel
         internal uint pendingBoardingTargetPid; // vessel PID from onCrewBoardVessel, 0 = none
         internal int boardingConfirmFrames;     // frames since boarding event (auto-clear after 10)
@@ -819,6 +823,9 @@ namespace Parsek
 
         // Who sits in which seat of the loaded tree vessels, for the cabin view alone.
         internal CrewSeatingTracker crewSeating;
+
+        // Which kerbals a crew mod took out of a loaded tree vessel alive, for the crew end states.
+        internal CrewTakenOutTracker crewTakenOut;
 
         // #267: reentrancy guard for RestoreActiveTreeFromPending / ForVesselSwitch.
         // Set at coroutine entry, cleared in finally. Guards OnVesselSwitchComplete,
@@ -1405,6 +1412,8 @@ namespace Parsek
             scienceHoldings.Subscribe();
             crewSeating = new CrewSeatingTracker();
             crewSeating.Subscribe();
+            crewTakenOut = new CrewTakenOutTracker();
+            crewTakenOut.Subscribe();
 
             CaptureFreshRolloutVesselPidIfApplicable();
 
@@ -1606,6 +1615,7 @@ namespace Parsek
             // a split is being processed, so the vessel -> recording map is settled).
             scienceHoldings?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
             crewSeating?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
+            crewTakenOut?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
 
             HandleInput();
 
@@ -1862,6 +1872,7 @@ namespace Parsek
             GhostRenderTrace.ExpectedAttitudeSource = null;
             scienceHoldings?.Unsubscribe();
             crewSeating?.Unsubscribe();
+            crewTakenOut?.Unsubscribe();
             // First, before anything below can throw: a dead instance left on these static
             // events would run ahead of the next scene's ParsekFlight and abort its reindex.
             RecordingStore.CommittedRecordingRemoving -= OnCommittedRecordingRemoving;
