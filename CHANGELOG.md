@@ -134,6 +134,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
+  long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 
 ## 1.0.6
 
