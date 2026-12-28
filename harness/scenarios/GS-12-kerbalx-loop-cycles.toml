@@ -38,7 +38,7 @@ id = "GS-12-kerbalx-loop-cycles"
 # Stages 2 and 3 run long enough past their arm UT (> the span) for the first copies
 # to finish their flights: ghostlife v2's `MeshDestroyed reason=overlap expired` (stage 3's).
 #
-# STAGE 2 RE-TIMED 2026-12-27, NOT FLOWN: its two tokens ask for one ship at a time. They were
+# STAGE 2 RE-TIMED 2026-12-27, FLOWN GREEN 2026-12-27 (2026-12-27_2308): its two tokens ask for one ship at a time. They were
 # read against the lines a headless build of a flight of this shape writes (109.4 s, two
 # members, a predicted fall).
 #
