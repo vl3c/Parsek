@@ -101,6 +101,16 @@ namespace Parsek
             return CopyWithout(row, l => l.UT < from);
         }
 
+        /// <summary>The row with no more than <paramref name="most"/> launches that are to come.</summary>
+        internal static StandingLoop KeepAhead(StandingLoop row, double nowUT, int most)
+        {
+            int over = Math.Min(Ahead(row, nowUT) - most, row.Launches.Count - 1);
+            if (over <= 0)
+                return row;
+            double from = row.Launches[row.Launches.Count - over].UT;
+            return CopyWithout(row, l => l.UT >= from);
+        }
+
         /// <summary>A copy without some launches, and without the ways no launch is left of.</summary>
         internal static StandingLoop CopyWithout(StandingLoop row, Func<StandingLoopLaunch, bool> leaveOut)
         {

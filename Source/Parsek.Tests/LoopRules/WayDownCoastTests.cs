@@ -243,6 +243,56 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(log, l => l.Contains("way down after the wait: rec=ship") && l.Contains(coasts ? "taken up by the coast" : "spread over the samples"));
         }
 
+        // What aims a launch that waits and then begins its way down 3 km beside the recorded one, after `first`.
+        internal static IAimedLaunch WayDownAfter(IAimedLaunch first)
+            => Build(Ship(coasts: true), out _).ForLaunch(7.0, WaitFor(3000.0), 0.0, first);
+
+        // catches: a friend shown the burn of the way down, or the samples it is spread over, anywhere but where its owner sees
+        // them, and one told to move what stays: the wait, the coast, the air, another vessel.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhatIsTold_IsWhereTheOwnGameDrawsIt(bool coasts)
+        {
+            Recording rec = Ship(coasts);
+            WayDownCoast way = Build(rec, out _);
+            IAimedLaunch launch = way.ForLaunch(100.0, WaitFor(3000.0), 0.0, null);
+            IPlaybackTrajectory shown = launch.AimedTrajectory(rec, 100.0);
+            int told = 0;
+            for (int i = 0; i < rec.Points.Count; i++)
+            {
+                double ut = rec.Points[i].ut;
+                Vector3d place = PlaceOf(rec.Points[i]);
+                if (WayDownCoast.TryTellMove(launch, "ship", ut, out OrbitSegment now, out OrbitSegment then, out bool isSpread))
+                {
+                    Assert.Equal(!coasts, isSpread);
+                    told++;
+                    if (isSpread)
+                        continue;
+                    Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(now, Kerbin.GravParameter, out TwoBodyOrbit nowOrbit));
+                    Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(then, Kerbin.GravParameter, out TwoBodyOrbit thenOrbit));
+                    place += nowOrbit.GetPositionAtUT(ut) - thenOrbit.GetPositionAtUT(ut);
+                }
+                else if (coasts && ut == BurnEnd)
+                {
+                    // The coast begins there, and the orbits of the launch have it.
+                    OrbitSegment coast = shown.OrbitSegments.Single(s => s.startUT == BurnEnd);
+                    Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, Kerbin.GravParameter, out TwoBodyOrbit aimed));
+                    place = aimed.GetPositionAtUT(ut);
+                }
+                Assert.True((place - PlaceOf(shown.Points[i])).magnitude < 0.05, "at " + ut.ToString("F0", CultureInfo.InvariantCulture));
+            }
+            Assert.True(told >= 2, "only " + told + " samples told to move");
+            bool Moves(IAimedLaunch aim, string id, double ut) => WayDownCoast.TryTellMove(aim, id, ut, out _, out _, out _);
+            Assert.True(Moves(launch, "ship", Wait));
+            Assert.False(Moves(launch, "ship", Wait - 1.0));
+            Assert.False(Moves(launch, "ship", AirUT + 1.0));
+            Assert.Equal(!coasts, Moves(launch, "ship", BurnEnd + 1.0));
+            Assert.False(Moves(launch, "stage", Wait));
+            Assert.False(Moves(launch, null, Wait));
+            Assert.False(Moves(null, "ship", Wait));
+        }
+
         // catches: the way down flown another way for a step nobody sees, one hidden that no wait leaves, one that costs more
         // than the limit, and a flight already turned into its station's orbit.
         [Fact]

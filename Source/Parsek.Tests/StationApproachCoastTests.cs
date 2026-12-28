@@ -132,6 +132,20 @@ namespace Parsek.Tests
             Assert.Null(coasts.ForLaunch(0.0, 0.0, leftoverSeconds: 0.0));
         }
 
+        // catches: a friend's ship shown on its recorded way to the station when the launch also begins a way down after a wait.
+        [Fact]
+        public void TheApproachIsFound_BehindAWayDown()
+        {
+            StationApproachCoast.AimedApproach launch = Build(station, out _).ForLaunch(50000.0, 0.0, leftoverSeconds: 6.0);
+            Assert.NotNull(launch);
+            IAimedLaunch down = LoopRules.WayDownCoastTests.WayDownAfter(launch);
+            Assert.NotSame(launch, down);
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(down));
+            Assert.Same(launch, StationApproachCoast.AimedApproach.Of(launch));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(LoopRules.WayDownCoastTests.WayDownAfter(null)));
+            Assert.Null(StationApproachCoast.AimedApproach.Of(null));
+        }
+
         [Theory]
         [InlineData(0.0, 6.0)] // the ship is late: the station has flown on
         [InlineData(0.0, -6.0)]

@@ -16,6 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public partial class LaunchListTests : IDisposable
     {
+        /// <summary>Each launch is worked out alike, so two of a loop show what twelve would.</summary>
+        private const int FewBetweenPlanets = 2;
         private readonly ITestOutputHelper output;
         private readonly LoopWorld world;
         private readonly List<string> log = new List<string>();
@@ -24,7 +26,8 @@ namespace Parsek.Tests.LoopRules
         {
             this.output = output;
             Reset();
-            LaunchList.LongMsForTesting = double.PositiveInfinity;
+            LaunchList.MsForTesting = () => 0.0;
+            LaunchList.BetweenPlanetsForTesting = FewBetweenPlanets;
             world = LoopWorld.Stock();
         }
 
@@ -36,7 +39,8 @@ namespace Parsek.Tests.LoopRules
 
         private static void Reset()
         {
-            LaunchList.LongMsForTesting = null;
+            LaunchList.MsForTesting = null;
+            LaunchList.BetweenPlanetsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
             PlaybackRows.Clear();
@@ -270,7 +274,159 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [MemberData(nameof(EveryLoopBetweenPlanets))]
         public void EveryLaunchBetweenPlanets_IsReadBack_AsTheOwnGameDrawsIt(string fixture)
-            => ReadBack(fixture, LaunchList.MostAheadBetweenPlanets, LaunchList.MostAheadBetweenPlanets);
+            => ReadBack(fixture, FewBetweenPlanets, FewBetweenPlanets);
+
+        // catches: a loop to another planet that is told no further than its next window, and one that is searched for at every look.
+        [Fact]
+        public void ALoopBetweenPlanets_TellsTwelve_AndMoreOnlyWhenFourAreLeft()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
+            Assert.InRange(at.Count(ut => ut > flight.NowUT), 11, 12);
+            int read = Reads();
+            string token = source.LoopsToken(rows);
+            foreach (double ut in at.Take(at.Count - 5))
+            {
+                PlannedLoops.Note(PlannedLoops.Units, world.Bodies, ut + 5);
+                Assert.Equal(token, source.LoopsToken(rows));
+            }
+            Assert.Equal(read, Reads());
+            Share(at[at.Count - 5] + 5);
+            Assert.Equal(12, rows.Single().Launches.Count(l => l.UT > at[at.Count - 5] + 5));
+            Assert.Equal(at, rows[0].Launches.Take(at.Count).Select(l => l.UT));
+            Assert.Equal(read + 1, Reads());
+        }
+
+        // How many launches were read, each of which takes as long as the test says.
+        private int asked;
+
+        private void Take(Func<int, double> ms)
+        {
+            asked = 0;
+            LaunchList.BetweenPlanetsForTesting = null;
+            LaunchList.MsForTesting = () => ms(asked++);
+        }
+
+        private int Ahead(StandingLoop row) => LoopLaunches.Ahead(row, flight.NowUT);
+
+        // catches: a friend on a slow PC who tells two launches where others tell twelve, a stop at every look there, and a loop
+        // that is told late or again and again.
+        [Fact]
+        public void SlowLaunches_AreToldTwoFirst_AndThenAllTwelve_OneInFiveLooks()
+        {
+            Take(n => 200.0);
+            Fly("duna-direct-recorded");
+            // Until it is told nothing more is read.
+            for (int looks = 0; looks < 30; looks++)
+                source.LoopsToken(null);
+            Assert.Equal(2, asked);
+            Share(flight.NowUT);
+            Assert.Equal((2, 2), (rows.Single().Launches.Count, asked));
+            string first = StandingCodec.LoopsText(rows), token = source.LoopsToken(rows);
+            var readAt = new List<int>();
+            for (int look = 0, before = asked; source.Loops().NotRead.Count > 0; look++, before = asked)
+            {
+                Assert.True(look < 100, "it never ends");
+                string now = source.LoopsToken(rows);
+                if (asked > before)
+                    readAt.Add(look);
+                if (source.Loops().NotRead.Count > 0)
+                    Assert.Equal(token, now);
+            }
+            Assert.All(readAt.Zip(readAt.Skip(1), (a, b) => b - a), gap => Assert.Equal(LaunchList.LooksForALongOne, gap));
+            Assert.NotEqual(token, source.LoopsToken(rows));
+            Assert.Equal(first, StandingCodec.LoopsText(rows));
+            List<double> two = rows.Single().Launches.Select(l => l.UT).ToList();
+            int read = asked;
+            Share(flight.NowUT);
+            Assert.InRange(Ahead(rows.Single()), 11, 12);
+            Assert.Equal(two, rows.Single().Launches.Take(2).Select(l => l.UT));
+            token = source.LoopsToken(rows);
+            for (int looks = 0; looks < 30; looks++)
+                Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Equal(read, asked);
+        }
+
+        // catches: a visit to the Space Center that tells nothing because it ends before every ship has its twelve.
+        [Fact]
+        public void SlowShips_GetTheirTwelve_OneAfterTheOther_AlsoInTheNextScene()
+        {
+            Take(n => 200.0);
+            Fly("jool-tour-recorded");
+            Share(flight.NowUT);
+            Assert.Equal(new[] { 2, 2, 2 }, rows.Select(r => r.Launches.Count));
+            Share(flight.NowUT);
+            Assert.Equal(1, rows.Count(r => Ahead(r) >= 11));
+            source = Source();
+            Share(flight.NowUT);
+            Assert.Equal(2, rows.Count(r => Ahead(r) >= 11));
+            Share(flight.NowUT);
+            Assert.Equal(3, rows.Count(r => Ahead(r) >= 11));
+        }
+
+        // catches: a list cut short by the first launch, which takes long once in every run of KSP, or by one slow launch here and there.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void OneSlowLaunch_CutsNoListShort(int kind)
+        {
+            Take(n => kind == 0 ? (n == 0 ? 400.0 : 140.0) : (n % 2 == 0 ? 200.0 : 140.0));
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            Assert.InRange(Ahead(rows.Single()), 11, 12);
+        }
+
+        // catches: a game that stops for half a second again and again.
+        [Fact]
+        public void LaunchesThatAreHardToFind_AreReadTwoAtATime()
+        {
+            Take(n => 600.0);
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            Assert.Equal(2, rows.Single().Launches.Count);
+            double next = rows[0].Launches.First(l => l.UT > flight.NowUT).UT;
+            int read = Reads();
+            Share(next - 5);
+            Assert.Equal((2, read), (rows.Single().Launches.Count, Reads()));
+            Share(next + 5);
+            Assert.Equal((4, read + 1), (rows.Single().Launches.Count, Reads()));
+        }
+
+        // catches: twelve arcs of every ship worked out anew at every visit of the Space Center, a changed loop shared with two
+        // launches ahead only, and a known one that is not filled up.
+        [Fact]
+        public void InTheNextScene_TwoLaunchesTellThatTheLoopIsTheSharedOne()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            string text = StandingCodec.LoopsText(rows), token = source.LoopsToken(rows);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
+            source = Source();
+            Share(flight.NowUT);
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Contains(" ahead=2 ", log.Last(l => l.Contains("loop launches read")));
+            double later = at[at.Count - 5] + 5;
+            Share(later);
+            Assert.Equal(12, rows.Single().Launches.Count(l => l.UT > later));
+
+            source = Source();
+            foreach (StandingLoopLaunch launch in rows[0].Launches)
+                launch.UT += 5000.0;
+            Share(later);
+            Assert.Equal(12, rows.Single(r => !r.UntilUT.HasValue).Launches.Count(l => l.UT > later));
+
+            // The last of the two that are read tells it.
+            source = Source();
+            rows.Single(r => !r.UntilUT.HasValue).Launches.Where(l => l.UT > later).ElementAt(1).UT += 5000.0;
+            Share(later);
+            Assert.Equal(12, rows.Single(r => !r.UntilUT.HasValue).Launches.Count(l => l.UT > later));
+        }
+
+        private int Reads() => log.Count(l => l.Contains("loop launches read"));
 
         [Fact]
         public void TheToken_ChangesWhenLaunchesRunLow_AndWhenTheLoopChanges_AndNotOtherwise()

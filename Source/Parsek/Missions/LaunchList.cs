@@ -18,14 +18,24 @@ namespace Parsek
     {
         /// <summary>So many launches ahead of the clock are read.</summary>
         internal const int MostAhead = 12;
-        /// <summary>The same between planets, where each has an arc of its own to be worked out and the next is years away.</summary>
-        internal const int MostAheadBetweenPlanets = 2;
+        /// <summary>The same between planets, where each has an arc of its own to be worked out.</summary>
+        internal const int MostAheadBetweenPlanets = 12;
+        /// <summary>Of a loop between planets, where these are enough (<see cref="FewAreEnough"/>).</summary>
+        internal const int FewAheadBetweenPlanets = 2;
         /// <summary>So many that have left are kept; behind by more than that it begins anew.</summary>
         internal const int MostPast = 40;
-        /// <summary>A launch that took longer than this was searched for.</summary>
-        internal const double LongMs = 100.0;
-        /// <summary>In place of <see cref="LongMs"/>: how many launches a test finds must not hang on the machine. Null in the game.</summary>
-        internal static double? LongMsForTesting;
+        /// <summary>In place of it: a launch between planets takes a test long. Null in the game.</summary>
+        internal static int? BetweenPlanetsForTesting;
+        /// <summary>Two launches one after the other that took longer than this are slow: the list is cut short, to be told as it is,
+        /// and goes on in no hurry (<see cref="LooksForALongOne"/>). One alone may be the first that this run of KSP works out, or a pause
+        /// of the game.</summary>
+        internal const double LongMs = 150.0;
+        /// <summary>Two such are too much of a stop: no more until the next one has left.</summary>
+        internal const double TooLongMs = 500.0;
+        /// <summary>After a launch that took long the next one is read so many looks later, once the loop is told.</summary>
+        internal const int LooksForALongOne = 5;
+        /// <summary>The time a launch takes: what a test finds must not hang on the machine. Null in the game.</summary>
+        internal static Func<double> MsForTesting;
         private const string Tag = "RaceExport";
 
         private readonly Mission mission;
@@ -41,6 +51,7 @@ namespace Parsek
         private long newest = -1L;
         private double restsUntilUT = double.NegativeInfinity;
         private double totalMs, longestMs;
+        private int longOnes, tooLongOnes;
 
         private LaunchList(Mission mission, RecordingTree tree, int ship, in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.LoopUnitSet units,
             IReadOnlyList<Recording> rows, IBodyInfo bodies)
@@ -65,6 +76,11 @@ namespace Parsek
         internal int Version { get; private set; }
         /// <summary>As many are read as are wanted, or as there are for now.</summary>
         internal bool IsRead { get; private set; }
+        /// <summary>It is read as far as it is told first: its launches are slow, and there are more.</summary>
+        internal bool IsCutShort { get; private set; }
+        /// <summary>Some of its launches ahead are told already, so nobody waits for the others.</summary>
+        internal bool GoesOn { get; private set; }
+        internal bool LastTookLong { get; private set; }
         /// <summary>Why the last launch that is left out cannot be said; null for none.</summary>
         internal string Why { get; private set; }
 
@@ -92,7 +108,11 @@ namespace Parsek
         /// <summary>A supply route flies it, and a launch may stay home.</summary>
         internal bool IsOfARoute => mission.IsRouteOwned;
 
-        private int Wanted => IsBetweenPlanets ? MostAheadBetweenPlanets : MostAhead;
+        /// <summary>The launches ahead are shared already, and those read so far are among them, or no ship is sent now. A list is made anew
+        /// in every scene, and an arc between planets takes long to work out: no more of them are then.</summary>
+        internal bool FewAreEnough { get; set; }
+
+        private int Wanted => !IsBetweenPlanets ? MostAhead : BetweenPlanetsForTesting ?? (FewAreEnough ? FewAheadBetweenPlanets : MostAheadBetweenPlanets);
 
         /// <summary><see cref="PlaybackRows.WithoutTails"/>, with the members of one loop drawn on as its launches draw them.</summary>
         private sealed class DrawnRows : IReadOnlyList<Recording>
@@ -146,12 +166,13 @@ namespace Parsek
 
         /// <summary>Asks for as many launches ahead as there may be. Nothing to do while there are, and until the next one has
         /// left when no more were found.</summary>
-        internal void FillUp(double nowUT)
+        internal void FillUp(double nowUT, bool isTold)
         {
             if (!IsRead || Ahead(nowUT) >= Wanted || nowUT < restsUntilUT)
                 return;
-            IsRead = false;
+            IsRead = IsCutShort = false;
             totalMs = longestMs = 0.0;
+            longOnes = tooLongOnes = 0;
             long active;
             bool flies;
             using (ReaimPlaybackResolver.Ask(beside))
@@ -169,6 +190,7 @@ namespace Parsek
                 looked.RemoveRange(0, over);
                 Launches.RemoveAll(l => l.LaunchUT < from);
             }
+            GoesOn = isTold && Ahead(nowUT) > 0;
         }
 
         /// <summary>Reads one launch more. False when there is nothing to read for now: which launch flies, or leaves next, is still
@@ -216,14 +238,20 @@ namespace Parsek
                 }
             }
             Version++;
-            double ms = watch.Elapsed.TotalMilliseconds;
+            double ms = MsForTesting?.Invoke() ?? watch.Elapsed.TotalMilliseconds;
             totalMs += ms;
             longestMs = Math.Max(longestMs, ms);
+            LastTookLong = ms > LongMs;
+            longOnes = LastTookLong ? longOnes + 1 : 0;
+            tooLongOnes = ms > TooLongMs ? tooLongOnes + 1 : 0;
             int ahead = Ahead(nowUT);
-            if (any && ahead < Wanted && ms <= (LongMsForTesting ?? LongMs))
+            bool goesOn = any && ahead < Wanted && tooLongOnes < 2;
+            // Only with one to tell ahead: with none ahead it would be filled up at once, and those that cannot be said tell nothing.
+            IsCutShort = goesOn && !GoesOn && longOnes >= 2 && Launches.Exists(l => l.LaunchUT > nowUT);
+            if (goesOn && !IsCutShort)
                 return true;
             IsRead = true;
-            restsUntilUT = ahead > 0 && ahead < Wanted ? looked[looked.Count - ahead] : double.NegativeInfinity;
+            restsUntilUT = ahead > 0 && ahead < Wanted && !IsCutShort ? looked[looked.Count - ahead] : double.NegativeInfinity;
             ParsekLog.VerboseOnChange(Tag, "loop-launches." + Key, newest.ToString(CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
                 "loop launches read: tree={0} launches={1} ahead={2} last={3:F0} ms={4:F1} longestMs={5:F1}" + (Ship > 0 ? " ship={6}" : ""),
                 TreeId, Launches.Count, ahead, looked.Count > 0 ? looked[looked.Count - 1] : double.NaN, totalMs, longestMs, Ship));

@@ -19,6 +19,8 @@ namespace Parsek
         private string loopsText;
         private double loopsUT = double.NegativeInfinity;
         private int timesWentBack;
+        // So many looks more before the next launch of a loop whose launches are slow.
+        private int looksToWait;
         // The rows of the loops told launch by launch, by their list.
         private readonly Dictionary<LaunchList, ListedRow> listedRows = new Dictionary<LaunchList, ListedRow>();
 
@@ -43,7 +45,7 @@ namespace Parsek
                 return null;
             Dictionary<string, LoopDepartures> home = AtHome(nowUT);
             Dictionary<LaunchList, StandingLoop> open = OpenRows(shared, home, nowUT);
-            ReadLaunches(nowUT, open);
+            ReadLaunches(nowUT, home, open);
             // With the clock's steps back: they end rows, and the plan can be the same after one.
             var token = new StringBuilder(timesWentBack.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(loopsText);
             foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal).ThenBy(l => l.Ship))
@@ -80,20 +82,65 @@ namespace Parsek
             return open;
         }
 
-        private void ReadLaunches(double nowUT, Dictionary<LaunchList, StandingLoop> open)
+        private void ReadLaunches(double nowUT, Dictionary<string, LoopDepartures> home, Dictionary<LaunchList, StandingLoop> open)
         {
             var watch = Stopwatch.StartNew();
+            looksToWait = Math.Max(0, looksToWait - 1);
             foreach (LaunchList list in loopReader.Lists)
             {
-                StandingLoop row;
                 if (InFlight && list.IsBetweenPlanets)
                     continue;
-                if ((open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT)) <= LoopLaunches.FewAhead)
-                    list.FillUp(nowUT);
-                while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && list.ReadOne(nowUT)) { }
+                AskForMore(list, open, home, nowUT);
+                bool wasRead = list.IsRead;
+                while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && !(list.GoesOn && list.LastTookLong && looksToWait > 0))
+                {
+                    if (!list.ReadOne(nowUT))
+                        break;
+                    if (list.LastTookLong)
+                    {
+                        looksToWait = LaunchList.LooksForALongOne;
+                        break;
+                    }
+                }
+                // The last one read may be the first that is not as it was shared: all of them are read before anything is said.
+                if (list.IsRead && !wasRead)
+                    AskForMore(list, open, home, nowUT);
                 if (list.IsRead)
                     loopReader.SayRead(list);
             }
+        }
+
+        private void AskForMore(LaunchList list, Dictionary<LaunchList, StandingLoop> open, Dictionary<string, LoopDepartures> home, double nowUT)
+        {
+            StandingLoop row;
+            open.TryGetValue(list, out row);
+            int ahead = row != null ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT);
+            LoopDepartures route;
+            bool isTold = row != null && IsSoFar(row, list, home, nowUT);
+            list.FewAreEnough = home.TryGetValue(list.TreeId, out route) && !route.SendsOn || isTold && ahead > LoopLaunches.FewAhead;
+            // Told first, and one ship after the other: nothing is said of a loop while one of its ships is being read. With none
+            // ahead there is nothing to wait for: those of a route may all have stayed home.
+            if (list.IsCutShort && list.Ahead(nowUT) > 0 && (InFlight || !isTold
+                || !loopReader.Lists.Where(l => l.TreeId == list.TreeId).All(l => l.IsRead && IsTold(l, open, home, nowUT))))
+                return;
+            if (ahead <= LoopLaunches.FewAhead || (list.IsBetweenPlanets && !list.FewAreEnough && list.Ahead(nowUT) <= LoopLaunches.FewAhead))
+                list.FillUp(nowUT, isTold);
+        }
+
+        /// <summary>Also when there is nothing to say of it.</summary>
+        private bool IsTold(LaunchList list, Dictionary<LaunchList, StandingLoop> open, Dictionary<string, LoopDepartures> home, double nowUT)
+        {
+            StandingLoop row;
+            return open.TryGetValue(list, out row) ? IsSoFar(row, list, home, nowUT) : Left(home, RowOf(list), nowUT) == null;
+        }
+
+        /// <summary>What is read of the list so far is in the row, so that it stays as it is.</summary>
+        private bool IsSoFar(StandingLoop row, LaunchList list, Dictionary<string, LoopDepartures> home, double nowUT)
+        {
+            if (list.Launches.Count == 0)
+                return !list.IsRead;
+            StandingLoop plan = Left(home, RowOf(list), nowUT);
+            return plan != null && ReferenceEquals(LoopRows.GoOn(row, plan, nowUT), row);
         }
 
         /// <summary>

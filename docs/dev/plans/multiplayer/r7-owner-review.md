@@ -493,8 +493,8 @@ rivals' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15
 a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
 1. *Your rival stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
-   moon or another planet for as many launches as his game listed. Corrected 2026-12-28: up to 12 for a moon (about a month of Mun trips), but as built only 2 of each ship between
-   planets (about 4 years of Duna trips, not the 25 said here first; "How many ahead" below). Not taken: only up to his own date; one year past it.
+   moon or another planet for as many launches as his game listed. Up to 12 for a moon (about a month of Mun trips) and, since 2026-12-28, up to 12 of each ship between planets (about 25 years of Duna
+   trips; until then 2, "How many ahead" below). Not taken: only up to his own date; one year past it.
 2. *A rival's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
    once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
 3. *Ten loops of each rival are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a rival hides his loops too. If it is too much, the lines
@@ -556,7 +556,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   rewinds over less than it holds would leave ever more ahead of the clock, and a reader takes 100.
 - *When they are read:* 12 launches take 9 to 80 ms in all, one at most 7 ms (25 ms for the very first, on mono in the tests). `Missions/LaunchList.cs` reads them one by one, for 5 ms at each
   look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing was searched for: the loops whose launches are (`tour`) were refused then (told since "As built, the last shapes") before one was
-  asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
+  asked for, and two launches in a row that took over 500 ms each are the last until the next one has left. The row then has fewer ahead.
 - *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
 - *An older build* drops the row by its kind and shows the flight once.
 - *For the viewer:* draw a ship from `StandingLoop.Launches` and `LoopWays` between `FromUT` and `UntilUT`; the turn is about the axis of the body the ship is at, in space, not over the
@@ -597,8 +597,10 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Waiting in space:* where a clock waits while the ship hangs at one place, the part says `hangs` and the orbit it hangs on. The viewer writes it as samples that go back over the ground, one
   for each 0.05 degrees, at most 7,200 a launch: 111 m off at most, at the edge of the pull of Duna.
 - *An older build* (pull request 2, parts A and B) reads the first ship's row and passes over the others (`loops-overlap`); a row with `hangs` it passes over and shows the flight once.
-- *How many ahead:* two of each ship (chosen for the time a launch takes to work out, with the next one years away; not weighed against question 1 above, which said 12), one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
-  took over 100 ms is the last until the next has left. 1.2 to 7.2 KB a launch.
+- *How many ahead:* twelve of each ship, as question 1 above said (since 2026-12-28; two before, for the time a launch takes to work out), one read at a look of the exchange, never in a flight; the row fills up when 4 are left. A launch takes 5 to 100 ms once, 130 to 180 ms for one tour of Jool's moons (in the tests, on the PC; in the game about half as long again: 60 to 85 ms for the tour of `RACE-56` in the tests, 91 to 124 on average and 175 at most in the game). How many are told
+  must not hang on how fast a PC is (a list that ended at two launches over 100 ms gave a ship of `RACE-56` two launches by chance, 103 and 101 ms). So two in a row over 150 ms only cut the list short: the loop is told with them, since a visit to the Space Center may be short, and once it is told
+  the list goes on to twelve, one launch in five looks after a long one, one ship after the other (nothing is said of a loop while one of its ships is being read); the next visit goes on with the ship that is short. Two in a row over 500 ms end it until the next has left. One alone may be the first since KSP started, or a pause of the game. All twelve are read when the loop is shared for the first time and when 4 are left. In every other scene two are
+  enough: they are launches of the shared row, so the loop is the shared one; and two of a route that sends no ship now (`LaunchList.FewAreEnough`). 1.2 to 7.2 KB a launch.
 - *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
   (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.
 - *Refused, with the reason:* 16 `station` (pull request 3); 13 `shorter-than-the-flight`: round one planet, launched again before it is over, so one recording is drawn several times in one ship's row; it takes a
