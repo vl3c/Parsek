@@ -81,7 +81,7 @@ namespace Parsek
             int minutes = Math.Max(1, (int)Math.Round((end - now).TotalMinutes));
             return "This game ends in " + (minutes == 60 ? "1 hour" : minutes == 1 ? "1 minute"
                     : minutes.ToString(CultureInfo.InvariantCulture) + " minutes")
-                + ", at " + end.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + ". Only what is shared by then counts";
+                + ", at " + end.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + ". Only what is synced by then counts";
         }
     }
 }

@@ -2896,7 +2896,7 @@ the final board.
   time; the file holds UTC.
 - **One hour before, and when it passes** (owner, 2026-12-28). In every scene, also in a flight, one stock screen
   message comes a real hour before the end, with the time that is left and the hour of day: "This game ends in 1 hour, at 21:00.
-  Only what is shared by then counts". Who opens the game inside that hour reads it then. When the end passes, a player in a
+  Only what is synced by then counts". Who opens the game inside that hour reads it then. When the end passes, a player in a
   flight reads "Time is up: the end date of this game has passed. The next sync names the winner". Elsewhere the look at the
   shared folder names the winner within a minute, so there "The game has ended" is that message, and "Time is up" comes only
   when no result is there after 90 seconds. Who opens the game after its end reads the result alone. The end is a real date: warp, rewind

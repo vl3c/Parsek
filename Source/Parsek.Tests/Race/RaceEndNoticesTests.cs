@@ -17,7 +17,7 @@ namespace Parsek.Tests.Race
 
         private static string Soon(string left, DateTime end)
         {
-            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what is shared by then counts";
+            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what is synced by then counts";
         }
 
         private string At(double secondsToEnd, bool inFlight = true, DateTime? end = null)
