@@ -14,6 +14,10 @@ Not released yet.
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
+  rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **Supply routes accept docks made with its latching arm ends and berthing rings.**
+  (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
@@ -24,12 +28,16 @@ Not released yet.
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
   planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
+- **A supply route waits when you drive its ground base more than 100 m away,** and goes on when it
+  is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
   and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **A looped trip to another planet and back sends a ship at every window** also when you set no
+  interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is

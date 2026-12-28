@@ -436,6 +436,7 @@ namespace Parsek
                 {
                     ParsekLog.Info("Spawner", "SpawnAtPosition: preserving vessel identity (chain-tip spawn)");
                 }
+                ReleaseAbsentPortPartners(spawnNode, "SpawnAtPosition");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "SpawnAtPosition");
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
