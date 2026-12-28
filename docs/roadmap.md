@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -742,10 +742,11 @@ Done:
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
-  chutes counts as landed (both unit tests only so far).
+  or Ferram Aerospace Research chutes counts as landed.
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
   CommNet off, ghost CommNet stands down.
-- **Part packs and part looks** (1.0.6) - TweakScale sizes, RealChute canopies, Station Parts
+- **Part packs and part looks** (1.0.6) - TweakScale sizes, RealChute canopies (and from 1.0.7
+  Ferram Aerospace Research's, with its flaps and spoilers), Station Parts
   Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science, Kerbal Planetary
   Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
   packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
@@ -768,7 +769,8 @@ Done:
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
   TUFX, Deferred, Distant Object Enhancement, PlanetShine, Chatterer and Lonapse. Watch and Mission
   Rewatch got fixes for the ground of Parallax and the skies of Scatterer, EVE and Deferred.
-- **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6).
+- **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6), and in a far watch
+  and a Mission Rewatch it shows the ship on screen (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).

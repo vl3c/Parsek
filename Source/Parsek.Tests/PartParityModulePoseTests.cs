@@ -15,6 +15,7 @@ namespace Parsek.Tests
         private const string Wing = ModPartModuleTable.FirespitterWingModuleName;
         private const string Brake = ModPartModuleTable.FirespitterAirBrakeModuleName;
         private const string Tilt = ModPartModuleTable.FirespitterTiltModuleName;
+        private const string Ferram = ModPartModuleTable.FerramSurfaceModuleName;
 
         private static PartParityStateModule Mod(int index, string name, params string[] kv)
         {
@@ -91,6 +92,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AFerramSurface_IsPressedAsAFlapAndAsASpoiler()
+        {
+            PartParityStateEnumeration r = States(Part("elevon2", Mod(0, Ferram, "transformName", "obj_ctrlSrf", "maxdeflectFlap", "15")));
+            Assert.Equal(new[] { "deployed-m0p0/alone", "deployed-m0p0spoiler/alone" }, Words(r));
+            Assert.Equal(new[] { 15f, -15f }, r.Cases.Select(k => k.StateOption.Pose.Target));
+            Assert.Equal(new[] { "IncreaseDeflect", "ActivateSpoiler" }, r.Cases.Select(k => k.StateOption.Action));
+            Assert.All(r.Cases, k => Assert.True(k.StateOption.Pose.Press.NeedsControl));
+            Assert.Equal("AoAdesiredFlap=0 isFlap=True isSpoiler=False flapDeflectionLevel=0", Authored(r.Cases[0].StateOption));
+            Assert.Equal("AoAdesiredFlap=0 isFlap=False isSpoiler=True flapDeflectionLevel=0", Authored(r.Cases[1].StateOption));
+        }
+
+        private sealed class SpoilerStub
+        {
+            internal double desired;
+            private double AoAdesiredFlap => desired;
+        }
+
+        [Fact]
+        public void AFerramSpoilersPress_IsSeenByTheRefusedPressCheck_ThoughNoKspFieldChanges()
+        {
+            PartParityPoseOption o = States(Part("elevon2", Mod(0, Ferram, "transformName", "obj_ctrlSrf", "maxdeflectFlap", "15")))
+                .Cases[1].StateOption.Pose;
+            var module = new SpoilerStub();
+            string before = PartParityPoseRules.DescribeTarget(module, o);
+            Assert.True(PartParityStateWave.PressRefused(before, PartParityPoseRules.DescribeTarget(module, o), false, false));
+            module.desired = -15.0;
+            Assert.False(PartParityStateWave.PressRefused(before, PartParityPoseRules.DescribeTarget(module, o), false, false));
+        }
+
+        [Fact]
         public void AnOrdinalCountsThePosesOfTheModulesBefore()
         {
             PartParityStateEnumeration r = States(Part("p", F86Wing(),
@@ -125,13 +156,13 @@ namespace Parsek.Tests
         public void EveryPoseTheRecorderKeeps_HasAPress()
         {
             int poses = 0;
-            foreach (string name in new[] { Wing, Brake, Tilt })
+            foreach (string name in new[] { Wing, Brake, Tilt, Ferram })
                 foreach (ModPoseRow pose in ModPartModuleTable.RowsOf(name).Single(r => r.family == ModPartStateFamily.Pose).poses)
                 {
                     poses++;
                     Assert.NotNull(PartParityPoseRules.FindPress(name, pose.targetField));
                 }
-            Assert.Equal(PartParityPoseRules.Presses.Length, poses);
+            Assert.Equal(PartParityPoseRules.Presses.Count(p => p.Word == null), poses);
         }
 
         // ----- the motion sweep -----

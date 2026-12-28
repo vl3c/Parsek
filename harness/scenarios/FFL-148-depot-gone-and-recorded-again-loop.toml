@@ -1,0 +1,97 @@
+schema = 1
+id = "FFL-148-depot-gone-and-recorded-again-loop"
+# =====================================================================================
+# A DEPOT THAT IS GONE FROM THE SAVE IS DRAWN ON BETWEEN THE TWO TIMES THE FLIGHT RECORDED IT.
+# AUTHORED 2026-12-28, FLOWN GREEN the same day (run 2026-12-28_1919). Flown dry by `ReplayLaneSpecTests`.
+#
+# THE FLIGHT IS MADE UP: `kerbin-depot-recorded-again` of `RetouchedFlights`: pad, dock with a station 150 km up, undock, three laps
+# 320 km up. The station is recorded for 10 s after the undock and once more for 20 s, 1,800 s later. The save has no such vessel.
+#
+# WHAT IT PROVES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"): the ghost of the station is there 25 to 45 s after the
+# undock and just before it is recorded again, and goes over into its second recording with no jump. Until PR 3927 it was gone
+# 10 s after the undock and came back 1,800 s later.
+# A RED MEANS: at `FarWatch start` of the station's recording, nothing of it is drawn. Its place is read offline
+# (`tools/compare_ghost_samples.py`): no sample `jump`.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recorded flight has this shape; one boot, one launch.   2 waits: explicit-UT.
+#   3 dwells at 1x: 2 x about 35 s.                                4/5 the rest by TimeJump.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 240 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-depot-recorded-again) that docks with a station which is gone from the save and was recorded twice, looped: the ghost of the station is watched in the half hour between, and into its second recording."
+instanceProfile = "stock-minimal"
+tags = ["FFL-148", "forged-flight", "player-loop", "loop-playback", "station", "far-watch", "ghost-samples", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-depot-recorded-again"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "69800168cc376e9e37fd1e234edcf754", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "69800168cc376e9e37fd1e234edcf754" }, label = "s0", expect = "OK", budget = 300 },
+  # Undock at +2035.0, the station's own recording ends at +2045: it is followed after that.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2060}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "9d4234cc946371d46b07813c7e707612" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2090}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl148-depot-after-its-recording" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl148-in-between" }, expect = "OK" },
+  # Recorded again from +3845 to +3865: followed over the start of it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+3805}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "9d4234cc946371d46b07813c7e707612" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+3858}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl148-depot-recorded-again" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl148-again" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=69800168cc376e9e37fd1e234edcf754 file=parsek-ghost-samples\\.jsonl",
+  "missionconfig applied: mission='[^']*' tree=69800168cc376e9e37fd1e234edcf754 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "farwatch rejected reason=",
+  "\\[GhostSamples\\] stopped: ",
+  "ghost deviation over the watch samples=0 ",
+]
+
+[runtime]
+budgetSeconds = 1200
+ghostSamples = "69800168cc376e9e37fd1e234edcf754"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
