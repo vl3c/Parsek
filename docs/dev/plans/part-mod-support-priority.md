@@ -254,7 +254,8 @@ that reading; its "Switch to Target" button skipped Parsek's switch rules and ta
 
 Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
 Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
-PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, not flown yet.
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, flown once
+2026-12-28, red by the lanes themselves, corrected and to be flown again.
 
 ### Far Future Technologies (Nertea)
 

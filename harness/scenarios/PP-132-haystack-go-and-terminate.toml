@@ -3,7 +3,7 @@ id = "PP-132-haystack-go-and-terminate"
 # =====================================================================================
 # PP-132: HAYSTACK'S LIST, GO AND TERMINATE FOLLOW PARSEK'S RULES.
 # AUTHORED 2026-12-28 (todo HAYSTACK-LIST-SKIPS-THE-RULES; docs/dev/mod-compatibility-notes.md
-# "Haystack Continued"). NOT FLOWN YET.
+# "Haystack Continued"). FLOWN ONCE, NOT GREEN YET (2026-12-28_2233: all cells passed, the tally pattern was wrong).
 #
 # THE HOST. KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, crewed, 93 x 106 km, and `Kerbal X
 # Probe`, pid 2614652043, 16 m beside it), two real ships in physics range. The install is
@@ -28,7 +28,7 @@ id = "PP-132-haystack-go-and-terminate"
 # Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, not flown yet (todo HAYSTACK-LIST-SKIPS-THE-RULES). On eva2-lko-crewed with Haystack Continued: its Go flies a ship from the Space Center and switches in flight by the stock switch rules and is refused in a Re-Fly; its Terminate ends a ship recorded in the background as the Tracking Station does; its list leaves out the replays the Tracking Station leaves out."
+description = "AUTHORED 2026-12-28, flown once, not green yet (todo HAYSTACK-LIST-SKIPS-THE-RULES). On eva2-lko-crewed with Haystack Continued: its Go flies a ship from the Space Center and switches in flight by the stock switch rules and is refused in a Re-Fly; its Terminate ends a ship recorded in the background as the Tracking Station does; its list leaves out the replays the Tracking Station leaves out."
 instanceProfile = "modded-parts"
 tags = ["PP-132", "haystack", "modded-parts", "vessel-switch", "terminate", "ingame-batch", "kerbin", "sandbox"]
 
@@ -68,6 +68,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 batchVacuityOptOut = true
+# The second line counts the first batch's cell too (the runner counts every cell that has run, as OPM-1's).
 batchVacuityOptOutReason = "two categories in one boot, the first at the Space Center, the second in the flight it leaves; one pattern requires both batch lines whole and in order, and each cell's own PASSED line is required"
 required = [
   # Every part of the mod was found in the shape it was read in.
@@ -78,7 +79,7 @@ required = [
   "\\[Haystack\\] Haystack found: version=\\S+ rule=Go at the Space Center",
   "\\[Haystack\\] Haystack found: version=\\S+ rule=Terminate button mark",
   "\\[Haystack\\] Haystack found: version=\\S+ rule=Terminate(?!\\S| button)",
-  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=HaystackSpaceCenter scene=(?:SPACECENTER|FLIGHT)\\b.*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=Haystack scene=FLIGHT",
+  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=HaystackSpaceCenter scene=(?:SPACECENTER|FLIGHT)\\b.*?BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=Haystack scene=FLIGHT",
   "PASSED: HaystackInGameTests\\.GoAtTheSpaceCenter_FliesByTheRules ",
   "PASSED: HaystackInGameTests\\.List_HoldsTheReplaysTheTrackingStationShows ",
   "PASSED: HaystackInGameTests\\.GoInFlight_TakesTheSwitchRules ",

@@ -2,7 +2,7 @@ schema = 1
 id = "PP-133-tracking-station-evolved-list"
 # =====================================================================================
 # PP-133: TRACKING STATION EVOLVED'S LIST SHOWS REPLAYS AND SHIPS AS STOCK'S DOES.
-# AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved"). NOT FLOWN YET.
+# AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved"). FLOWN ONCE, NOT GREEN YET (2026-12-28_2248: the cell clicked while the mod rebuilt its list).
 #
 # WHY. The mod hides stock's list and draws its own from stock's rows. Parsek has no code for it:
 # a replay's row, its absence outside a loop's run, its popup, and the holds on Fly and Terminate
@@ -24,7 +24,7 @@ id = "PP-133-tracking-station-evolved-list"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, not flown yet. On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
+description = "AUTHORED 2026-12-28, flown once, not green yet. On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
 instanceProfile = "modded-parts"
 tags = ["PP-133", "tracking-station-evolved", "modded-parts", "tracking-station", "terminate", "tracking-station-fly", "ingame-batch", "kerbin", "sandbox"]
 
@@ -68,7 +68,7 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=TrackingStationEvolved scene=TRACKSTATION",
-  "TrackingStationEvolved list: replayPid=[1-9][0-9]* rowsReplaying=[1-9][0-9]* rowsPaused=[1-9][0-9]* popupClicks=2 selectedShip=[1-9][0-9]* fly=live",
+  "TrackingStationEvolved list: replayPid=[1-9][0-9]* rowsReplaying=[1-9][0-9]* rowsPaused=[1-9][0-9]* popupClicks=2 selectedShip=[1-9][0-9]* fly=live rebuilds=[0-3] blankFrames=[0-9]+ frames=[1-9][0-9]*",
   "tsterminate complete pid=3620499050 vessel=Kerbal X ut=[0-9.]+ crew=\\[[^\\]\\r\\n]*:Missing@",
   "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 sourceScene=TrackingStation",
   "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",
