@@ -24,6 +24,7 @@ Parsek.Tests.LoopRules.OuterPlanetsMatrixTests	57.885
 Parsek.Tests.ReaimMoonLaunchTests	56.819
 Parsek.Tests.Race.RaceIntegrationLaneLogTests	53.844
 Parsek.Tests.LoopRules.SimulatorTripsTests	53.447
+Parsek.Tests.LoopRules.RescaledMatrixTests	53.351
 Parsek.Tests.LoopRules.SituationMatrixTests	52.428
 Parsek.Tests.RaceSyncWitnessTests	49.361
 Parsek.Tests.Race.Race6LaneLogTests	48.147
@@ -128,6 +129,7 @@ Parsek.Tests.LoopRules.DockedHoldTests	4.715
 Parsek.Tests.UndockStationHalfTests	4.711
 Parsek.Tests.ProfileOrbitShapeTests	4.707
 Parsek.Tests.RouteThreeStationStayLaneTests	4.632
+Parsek.Tests.LoopRules.RescaledTableTests	4.606
 Parsek.Tests.LoopRules.OuterPlanetsFlightsTests	4.596
 Parsek.Tests.RewindFailureExitTests	4.561
 Parsek.Tests.UvLambertTests	4.511
