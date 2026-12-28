@@ -382,7 +382,7 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smalle
 - ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
 - ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
 - ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
-- ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch.
+- ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch. Known limit: a recording cut in two inside the few seconds of such a motion plays it again from where it was first seen at the start of the second piece, until its recorded end.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---
