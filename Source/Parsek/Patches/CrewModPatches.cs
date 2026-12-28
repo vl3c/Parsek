@@ -417,7 +417,8 @@ namespace Parsek.Patches
             Part from = PartOf(own);
             Part to = PartOf(__1);
             if (from == null || to == null) return;
-            if (!ChangesPart(ReferenceEquals(from, to), to.protoModuleCrew.Count, to.CrewCapacity)) return;
+            if (!ChangesPart(ReferenceEquals(from, to), to.protoModuleCrew.Contains(__0),
+                to.protoModuleCrew.Count, to.CrewCapacity)) return;
             if (!StockUiFlightCrewDecoration.ShouldAllowTransfer(__0, from, "FreeIva's seat"))
                 __1 = own;
         }
@@ -428,10 +429,11 @@ namespace Parsek.Patches
         }
 
         /// <summary>Pure: does the mod really hand the kerbal to the other part? In a full one (a
-        /// docking port with a seat) it only shows him there and he stays in his part's crew.</summary>
-        internal static bool ChangesPart(bool samePart, int crewThere, int capacityThere)
+        /// docking port with a seat) it only shows him there and he stays in his part's crew, so on his
+        /// way back from such a seat (<paramref name="alreadyItsCrew"/>) he changes no part either.</summary>
+        internal static bool ChangesPart(bool samePart, bool alreadyItsCrew, int crewThere, int capacityThere)
         {
-            return !samePart && crewThere < capacityThere;
+            return !samePart && !alreadyItsCrew && crewThere < capacityThere;
         }
     }
 }

@@ -8267,6 +8267,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "AutoHireReservation": 1,
             "FreeTechUnlock": 1,
         }),
+        # 2026-12-28: one flight of the modded install for both crew mods; not flown yet.
+        "CRM-1-crew-manifest-kerbal-holds": ("FLIGHT", {
+            "FreeIvaSeat": 1,
+            "CrewManifest": 1,
+        }),
         # 2026-09-25 coverage wave 4: the D15 / D16 storage-and-timeline lane,
         # pinned whole off reading run 2026-09-25_2043.
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.

@@ -264,13 +264,16 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true, 0, 3, false)]
-        [InlineData(false, 0, 3, true)]
-        [InlineData(false, 3, 3, false)]
-        [InlineData(false, 0, 0, false)]
-        public void AFreeIvaSeat_IsAMoveOnlyIntoAnotherPartWithRoom(bool same, int crew, int capacity, bool moves)
+        [InlineData(true, false, 0, 3, false)]
+        [InlineData(false, false, 0, 3, true)]
+        [InlineData(false, false, 3, 3, false)]
+        [InlineData(false, false, 0, 0, false)]
+        // back from a docking port's seat to the pod whose crew he never left
+        [InlineData(false, true, 1, 3, false)]
+        public void AFreeIvaSeat_IsAMoveOnlyIntoAnotherPartWithRoom(
+            bool same, bool alreadyItsCrew, int crew, int capacity, bool moves)
         {
-            Assert.Equal(moves, CrewFreeIvaSeatPatch.ChangesPart(same, crew, capacity));
+            Assert.Equal(moves, CrewFreeIvaSeatPatch.ChangesPart(same, alreadyItsCrew, crew, capacity));
         }
 
         [Fact]

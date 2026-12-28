@@ -1447,6 +1447,7 @@ the lane that drives the behaviour. The per-category rows above say what each co
 | `PRB-1-probes-released-one-by-one` | FLIGHT (`satellite-carrier-lko`, four probes released, the save loaded again) | 3 (`LeafVesselPlacement`, `LadderGhost`, `ForeignAnchor`) | `2026-12-27_0619`, 175 s: each constituent `total=1 passed=1 failed=0 skipped=0`, pinned whole |
 | `ESC-1-esc-closes-windows` | FLIGHT (`gloops-airshow`) | 2 (was 1) | single-category until 2026-12-27 (`EscClose` `total=7 passed=7`, flown 2026-12-22, pinned whole); `MainWindow` added 2026-12-27; `2026-12-27_1418`: `total=1 passed=1` and `total=7 passed=7`, both pinned whole |
 | `AH-1-auto-hire-reserved-applicant` | SPACECENTER (`fresh-career`, nothing injected) | 2 (was 1) | single-category until 2026-11-16 (`AutoHireReservation` `total=1 passed=1`, run `2026-09-27_1341`, 54 s); `FreeTechUnlock` appended 2026-11-16 (test gap audit B11); the 2-constituent aggregate `total=2 passed=2 failed=0 skipped=0 category=multi:2` is pinned whole off reading run `2026-11-16_2038` (PASS attempt 1, 45 s; `GuiMock` was appended and removed the same day) |
+| `CRM-1-crew-manifest-kerbal-holds` | FLIGHT (`lab-pad-career` on `modded-parts`, nothing injected) | 2 | authored 2026-12-28, not flown yet: `total=2 passed=2 failed=0 skipped=0 category=multi:2` predicted (`FreeIvaSeat`, `CrewManifest`, one cell each) |
 
 THE LAST THREE ROWS BECAME A3 MEMBERS ON 2026-09-07, when all three lanes flew and
 passed on attempt 1 (`2026-09-07_2035` / `_2036` / `_2037`, 64 / 56 / 72 s), every
