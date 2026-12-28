@@ -71,14 +71,23 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
-## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
-- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
-- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
-- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
-- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
+- What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
+- What happens: none of the code that gives a ghost its lights covers a kerbal. His lamp is `KerbalEVA.headLamp`, switched with `lampOn` (decompiled `KerbalEVA`, saved as `lightOn`). No recorder reads it.
+- Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
+- Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
 
----
+## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
+
+- `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
+- It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
+
+## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, low; OPEN]
+
+- What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
+- What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
+- Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
 
 ## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
 
@@ -100,6 +109,15 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 - Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
 - The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
 - Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
+
+---
+
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
 
 ---
 
