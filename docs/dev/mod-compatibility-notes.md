@@ -701,6 +701,8 @@ Known gaps:
 
 - A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
 - Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
+- USI's Orion and Medusa pulse engines fly on without their blasts on a replay: `USI_PulseDrive` switches on emitters of the part's own model, for 0.03 s per charge, and plays a shock clip; neither is drawn (todo USI-PULSE-ENGINES-NO-BLASTS).
+- FTT's 'Honeybadger' engine has thrusters that puff nothing in the game either: its config names a nozzle transform (`RCSThruster`) the model does not have.
 - Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
 - The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
 - Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).

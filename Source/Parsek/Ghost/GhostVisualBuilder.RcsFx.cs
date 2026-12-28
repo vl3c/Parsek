@@ -36,14 +36,14 @@ namespace Parsek
                     Quaternion localRotation = Quaternion.identity;
                     Vector3 parsedVector;
                     // Stock ModelMultiParticleFX reads localPosition; it has no localOffset key.
-                    string rawOffset = mmpNodes[mp].GetValue("localPosition");
+                    string rawOffset = GhostFxCurve.LastValue(mmpNodes[mp], "localPosition");
                     if (string.IsNullOrEmpty(rawOffset) && !stockNodes)
                         rawOffset = mmpNodes[mp].GetValue("localOffset");
                     if (TryParseVector3(rawOffset, out parsedVector))
                         localOffset = parsedVector;
-                    if (TryParseVector3(mmpNodes[mp].GetValue("localScale"), out parsedVector))
+                    if (TryParseVector3(GhostFxCurve.LastValue(mmpNodes[mp], "localScale"), out parsedVector))
                         localScale = parsedVector;
-                    TryParseFxLocalRotation(mmpNodes[mp].GetValue("localRotation"), out localRotation);
+                    TryParseFxLocalRotation(GhostFxCurve.LastValue(mmpNodes[mp], "localRotation"), out localRotation);
 
                     fxDefinitions.Add(new FxModelDefinition
                     {
