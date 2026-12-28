@@ -436,7 +436,7 @@ beyond what is said above. The moon then:
   leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. Loops
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
-  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before, and for a supply route still,
+  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before, and for a supply route until new and restarted ones follow,
   such a landing went through the planet).
 - A take-off or a flight out of an orbit past a moon of the planet it leaves is section 12: it never goes through the planet.
 
