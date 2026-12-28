@@ -163,7 +163,7 @@ id = "S1.9-part-showcase-render"
 #         whether the emissive actually toggles on these ghosts is UNOBSERVABLE
 #         today (recorded in SHOWCASE-COLORCHANGER-APPLY-UNOBSERVABLE in the
 #         todo, beside the wider unlogged-applier entry),
-#       * `FX magnitude (engine|rcs) pid=<n> midx=<n> power=...` (engine / RCS plumes),
+#       * `Engine FX power: ...` / `RCS FX power: ...` (engine / RCS plumes),
 #     plus the aggregate `Applied N part events for ghost #N (evtIdx now N)`.
 #     CONSEQUENCE, stated rather than papered over: this lane CANNOT gate D7 `lights` /
 #     `gear` / `bays` / `fairing` / `chute-cut` / `panels-antennas-radiators`, because no
@@ -304,10 +304,12 @@ steps = [
   # MeshSpawned never printed (87 spawned). A 1x WarpToUT to UT 58 holds 3 s past the entry
   # jump; the staircase's first step drops 8.0 -> 5.0 s so it still ends at UT 87.
   # LONGER SINCE 2026-12-28: the entry jump moved from UT 55 to 52.5, so the hold is 5.5 s, not
-  # 3 s. Runs 2026-12-27_0012 (225 of 243) and 2026-12-28_1323 (230 of 243, quiet PC) ran out of
-  # it. Two ghosts are built a frame, and a frame takes longer since every ghost has a map vessel
-  # of its own (PR 3076; cost measured and accepted, todo MAP-ICON-FRAME-COST). It was thin
-  # before: on the green 2026-11-24_0845 the last two ghosts came at UT 63, after the next jump.
+  # 3 s. At most two ghosts are built a frame, so 243 need 122 frames, and the game counts at most
+  # 0.03 s a frame (settings.cfg PHYSICS_FRAME_DT_LIMIT): 3.66 s of clock on any PC, however slow
+  # its frames. 3 s was enough only while frames took under 25 ms; the green 2026-11-24_0845
+  # already got its last two ghosts at UT 63, after the next jump, and 2026-12-27_0012 (225) and
+  # 2026-12-28_1323 (230) ran out. 5.5 s still reds when only one ghost is built a frame (7.3 s).
+  # It does not measure frame time: GUI-9's FrameProbe does.
   { cmd = "WarpToUT",   args = { ut = "58", maxRate = "1" },                      expect = "OK", budget = 120 },
   # STEPS 20-34. THE STAIRCASE. Every one is `deltaSeconds`, so it is forward BY
   #     CONSTRUCTION and `timejump refused reason=backward-jump` cannot happen however
@@ -373,8 +375,8 @@ steps = [
 #   strips LoopPlayback from all 243 at load, so no loop, no overlap, no demotion line,
 #   and nothing to claim.
 D6  = ["basic-playback", "mesh-lifecycle-derender"]
-# `rcs` <- "FX magnitude (rcs) pid=..." - the RCS showcase rows' RCSActivated events
-#   reaching `SetRcsEmission` with a non-zero power and a real emitter to scale.
+# `rcs` <- "RCS FX power: pid=..." - the RCS showcase rows' RCSActivated events reaching
+#   `ApplyRcsFxRules` with a non-zero power and at least one emitter written.
 D7  = ["rcs"]
 # `kerbin` / `sandbox` <- the fixture (Mode = SANDBOX, pad at KSC).
 # `scene-flight` <- every MeshSpawned token: `GhostPlaybackEngine` runs only in the
@@ -477,7 +479,8 @@ count = { min = 243, max = 243 }
 #   - engines: stock's power rules own the engine emitters now (fd0f888d1, `stockRuled`), so the S1
 #     ratio scales nothing and prints no `FX magnitude (engine)` line; `Engine FX power:` prints
 #     what the rules wrote (`models` / `prefabs` / `legacy` counts) and `engine-fx start` the
-#     ignition edge. RCS keeps the ratio and its line. `playing=` is not pinned: a ghost primed
+#     ignition edge. RCS took stock's rules the same evening (da9aff8f14, after this lane's green
+#     flight), so `FX magnitude (rcs)` is gone too; `RCS FX power:` replaces it (2026-12-28). `playing=` is not pinned: a ghost primed
 #     before it activates reads 0 (`liquidEngine`), the RAPIER read 5.
 #   - converter loops: the Orbital Scanner's loop follows its deploy since 6d9bd2732 and drives
 #     first, spending the shared 5 s key before the drills' only driven frame (UT 71.2, 1.5 s
@@ -529,7 +532,7 @@ required = [
   # zero to at least one system, and an ignition edge reached a ghost engine that has systems.
   "Engine FX power: part='[^']+' pid=[0-9]+ midx=[0-9]+ throttle=(?!0\\.000 )[0-9.]+ thrustFraction=[0-9.]+ (?:models=[1-9][0-9]* prefabs=[0-9]+ legacy=[0-9]+|models=0 prefabs=[1-9][0-9]* legacy=[0-9]+|models=0 prefabs=0 legacy=[1-9][0-9]*)",
   "engine-fx start part='[^']+' pid=[0-9]+ midx=[0-9]+ source=(?:legacy|effects-node|supplement) (?:effectsSystems=[1-9][0-9]* supplementSystems=[0-9]+ legacySystems=[0-9]+|effectsSystems=0 supplementSystems=[1-9][0-9]* legacySystems=[0-9]+|effectsSystems=0 supplementSystems=0 legacySystems=[1-9][0-9]*) [^\\r\\n]* power=(?!0\\.000)",
-  "FX magnitude \\(rcs\\) pid=[0-9]+ midx=[0-9]+ power=",
+  "RCS FX power: pid=[0-9]+ midx=[0-9]+ recorded=(?!0\\.000 )[0-9.]+ nozzles=[1-9][0-9]*/[1-9][0-9]* (?:lit=[1-9][0-9]* )?power=(?!0\\.000 )[0-9.]+ emission=(?!0\\.000 )[0-9.]+ models=[1-9][0-9]*",
 
   "ConverterLoop 'MiniDrill': sampled [1-9][0-9]* looping transform\\(s\\) from '[^']+' over [1-9][0-9]* phases [\\s\\S]*?ConverterLoop 'MiniDrill' pid=100000: driver=converter[\\s\\S]*?Synthesized motion for 'MiniDrill' pid=100000: [^\\r\\n]*converterLoops=1",
   "ConverterLoop 'RadialDrill': sampled [1-9][0-9]* looping transform\\(s\\) from '[^']+' over [1-9][0-9]* phases [\\s\\S]*?ConverterLoop 'RadialDrill' pid=100000: driver=converter[\\s\\S]*?Synthesized motion for 'RadialDrill' pid=100000: [^\\r\\n]*converterLoops=1",
