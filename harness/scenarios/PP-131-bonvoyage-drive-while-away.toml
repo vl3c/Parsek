@@ -1,8 +1,8 @@
 schema = 1
 id = "PP-131-bonvoyage-drive-while-away"
 tier = "operator"
-# BonVoyage 1.5.1.4 (todo BONVOYAGE-DRIVES-NOT-RECORDED) on the install modded-background. NEVER
-# FLOWN: its first flight is a READING run.
+# BonVoyage 1.5.1.4 (todo BONVOYAGE-DRIVES-NOT-RECORDED) on the install modded-background. Flown
+# once, red in the replay cell (docs/dev/autotest-status/2026-12-28-bonvoyage.md).
 #
 # HOST: `miner-rover-autopilot`: "Mining Rover RC" (pid 110406740), a crewless rover landed west of
 # the KSC, with the mod's autopilot part, and `Observer Probe` in low Kerbin orbit, which keeps
@@ -108,6 +108,8 @@ required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=AwayDriveOrder scene=FLIGHT",
   "\\[TestRunner\\] Drive ordered: pid=110406740 ",
   "\\[AwayDrive\\] Drive order of pid=110406740 changed at UT [0-9.]+: none -> ",
+  # The order is in the save the lane goes on from.
+  "(?s)\\[TestRunner\\] Drive ordered: .*\\[AwayDrive\\] Drives replaced \\(load Cold\\): before=0 after=0 order changes before=0 after=1",
   "MISSIONMARK label=pp131-committed-1-[0-9a-f]{32} ",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # Put back with its order, and a controller of its own.

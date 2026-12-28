@@ -105,7 +105,13 @@ namespace Parsek.InGameTests
                 body.GetWorldSurfacePosition(end.latitude, end.longitude, rover.altitude));
             double stretch = Stretch(body, drive, out double fromUT, out double toUT);
 
-            var engine = new GhostPlaybackEngine(flight.Positioner);
+            // The flight's own answers: a replay built over several frames has no object to measure to,
+            // and without them its distance is unknown, which hides it and stops the build.
+            var engine = new GhostPlaybackEngine(flight.Positioner)
+            {
+                ResolvePlaybackDistanceOverride = flight.Positioner.ResolvePlaybackDistanceForEngine,
+                ResolvePlaybackActiveVesselDistanceOverride = flight.Positioner.ResolvePlaybackActiveVesselDistanceForEngine
+            };
             var rows = new IPlaybackTrajectory[] { rec };
             Vector3 nose = AwayDriveInsert.NoseAxis(rec.GhostVisualSnapshot, false);
             GameObject ghost = null;
