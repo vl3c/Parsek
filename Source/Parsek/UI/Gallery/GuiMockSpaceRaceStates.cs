@@ -18,7 +18,7 @@ namespace Parsek.UI.Gallery
     /// <c>RaceBoard.Compute</c> and <c>RaceBoardPresentation.Build</c>.
     ///
     /// <para>Only rows in view are drawn, so in the table every date is at Kerbin, the Mun or Minmus: those
-    /// rows are in view at this size.</para>
+    /// rows are in view at this size. The narrowest window is lower and shows little more than Kerbin's.</para>
     /// </summary>
     internal static class GuiMockSpaceRaceStates
     {
@@ -209,7 +209,7 @@ namespace Parsek.UI.Gallery
                 .Launched("p4", "Dart", 5, 100, 5).On("p4", "Kerbin/Orbit", 5, 900)
                 .WithSetting("p1", "ReentryHeatScale").FilesChanged("p3").Differs("p4", RaceDisclosure.DiffersInTree)
                 .Ends().NextShare()
-                .Launched("p1", "Grasshopper", 9, 100, 11).On("p1", "Mun/Flyby", 10, 2000).On("p1", "Mun/Orbit", 10, 4000)
+                .Launched("p1", "Grasshopper", 9, 100, 11).On("p1", "Kerbin/Spacewalk", 9, 2000).On("p1", "Mun/Flyby", 10, 2000).On("p1", "Mun/Orbit", 10, 4000)
                 .Launched(Own, "Magpie", 12, 100, 13).On(Own, "Mun/Flyby", 13, 2000);
         }
 

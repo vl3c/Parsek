@@ -24,6 +24,11 @@ namespace Parsek.TestCommands
         private void CheatTeleportImpl(ParsedCommand cmd)
         {
             string opArg = ArgOrNull(cmd, TestCommandCheatTeleport.OpKey);
+            if (TestCommandCheatTeleportPosition.IsPosition(opArg))
+            {
+                CheatTeleportPositionImpl(cmd);
+                return;
+            }
             string bodyArg = ArgOrNull(cmd, TestCommandCheatTeleport.BodyKey);
             string smaArg = ArgOrNull(cmd, TestCommandCheatTeleport.SmaKey);
             string confirmArg = ArgOrNull(cmd, TestCommandCheatTeleport.ConfirmKey);

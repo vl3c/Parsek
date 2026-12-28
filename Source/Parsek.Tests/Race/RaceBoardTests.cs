@@ -93,7 +93,7 @@ namespace Parsek.Tests.Race
         public void AMilestoneOutsideTheLadder_IsNoRow_AndOneNobodyReachedHasNoHolder()
         {
             RaceBoard board = new BoardFixture().Reached(Ana, "Mun/Rendezvous", 900).Reached(Bogdan, "Jool/Landing", 900).Board();
-            Assert.Equal(93, board.Rows.Length);
+            Assert.Equal(116, board.Rows.Length);
             Assert.Equal("", Held(board));
             Assert.All(board.Rows, r => Assert.All(r.Cells, c => Assert.Empty(c.Entries)));
             Assert.Equal("0.00", board.Rows[0].Share.ToDisplay());

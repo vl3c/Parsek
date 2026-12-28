@@ -51,6 +51,8 @@ namespace Parsek.TestCommands
     /// the frame the step runs in. The optional <c>inc=</c> and <c>lan=</c> (degrees) tilt the orbit; the
     /// angles are then counted from its ascending node, and <c>axisUT=</c> is when the ship is there. With
     /// them a lane flies along with a ship whose orbit it knows.</para>
+    /// <para><b>op=position-direct</b>: a place on the ground instead of an orbit,
+    /// <see cref="TestCommandCheatTeleportPosition"/>.</para>
     /// </summary>
     internal static class TestCommandCheatTeleport
     {
@@ -85,6 +87,9 @@ namespace Parsek.TestCommands
         internal const string NoActiveVesselReason = "cheatteleport-no-active-vessel";
         internal const string BodyNotFoundReason = "cheatteleport-body-not-found";
         internal const string SmaBelowSurfaceReason = "cheatteleport-sma-below-surface";
+        internal const string AtArgMissingReason = "cheatteleport-at-arg-missing";
+        internal const string AltArgInvalidReason = "cheatteleport-alt-arg-invalid";
+        internal const string PlaceNotFoundReason = "cheatteleport-place-not-found";
         internal const string RefusedReason = "cheatteleport-refused";
         internal const string NotInterceptedReason = "cheatteleport-not-intercepted";
 
@@ -96,6 +101,7 @@ namespace Parsek.TestCommands
             "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
             "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
             "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
+            "cheatteleport-at-arg-missing", "cheatteleport-alt-arg-invalid", "cheatteleport-place-not-found",
             "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
             "cheatteleport-sma-below-surface", "cheatteleport-refused",
             "cheatteleport-not-intercepted",

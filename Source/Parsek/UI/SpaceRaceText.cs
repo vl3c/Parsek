@@ -49,7 +49,13 @@ namespace Parsek
                 case "Landing": return "Land or splash down.";
                 case "SurfaceEVA": return "Step out or plant a flag.";
                 case "Docking": return "Dock in orbit.";
-                default: return null;
+                case LadderAchievements.Anomaly: return "Find an anomaly on this world.";
+                case LadderAchievements.AtHome: return "Come back from space and land on the grounds of your own space center, beside the launch pad.";
+                case LadderAchievements.OnRunway: return "Come back from space and land on your own runway.";
+                case LadderAchievements.OnPad: return "Come back from space and land on your own launch pad.";
+                case LadderAchievements.AllMoons: return "Land on every moon of this planet.";
+                default: return MilestoneWords.StepOf(milestoneId).StartsWith(LadderAchievements.Flags, StringComparison.Ordinal)
+                    ? "Kerbin does not count." : null;
             }
         }
 

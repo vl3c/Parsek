@@ -2434,6 +2434,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-50-rivals-long-stay | R7-12 | operator | no (launch) | 501 s, green 2026-12-27 | A rival's route between three tilted stations, my ship flying along: hers leaves the first, docks with the second, stays 34 minutes in one place with it and leaves |
 | RACE-51-rivals-base-route | R7-12 | operator | no (launch) | 351 s, green 2026-12-28 | A rival's route from a station to a base beside my launch pad and back: the ship lands, docks, stays and goes up; the base stays |
 | RACE-53-rivals-tour-route | R7-12 | operator | no (launch) | 236 s, green 2026-12-28_1700 | A rival's route past Eve to a station at Duna: every orbit of the launch by size and node, the dock, and the ship gone when its run is over |
+| RACE-54-extra-entries | R7-15 | operator | no (teleport) | 145 to 175 s expected; green 2026-12-28 | The extra entries: the green monolith in one place in two saves, no anomaly beside a pad, one anomaly and the landings at a moved space center on both boards |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

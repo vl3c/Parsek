@@ -30,6 +30,18 @@ namespace Parsek
             return PlayerPrefix + Guid.NewGuid().ToString("N");
         }
 
+        /// <summary>
+        /// The seed of every player's save of one race. Stock draws the places of the green monoliths from it
+        /// (decompiled <c>PQSCity.GetPQSCitySeed</c>, 1.12.5), so they stand in one place for all of them and a flag beside one leads
+        /// the others to it. Never negative: -1 makes stock draw one.
+        /// </summary>
+        internal static int GameSeed(string raceId)
+        {
+            string hash = RaceHash.Name64(System.Text.Encoding.ASCII.GetBytes(raceId));
+            return int.Parse(hash.Substring(0, 8), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture)
+                & int.MaxValue;
+        }
+
         internal static bool IsRaceId(string id)
         {
             return IsId(id, RacePrefix);

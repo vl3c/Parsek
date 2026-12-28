@@ -14,10 +14,15 @@ EXPECTED never comes from a number that Parsek worked out. It comes from
     ship nobody was flying``): the recorded orbit gives it, and it may be a minute and more
     from the crossing, so two dates near each other are told apart only by the one the board
     has. This one date is Parsek's; who holds the row is still worked out here;
+    Of what stock gives no funds for (a landing back at the space center, a green monolith), the
+    announcing line alone;
   - the same moments of the lanes flown before, which the campaign runner hands on with the
     shared folder (``campaign.race_awards``), because a rival's flights are in another log;
   - ``LADDER``, this file's own copy of the ladder ``standard-1`` (a test holds it to the
     game's table).
+
+A set of the ladder (all moons, flags on 5 worlds) is awarded by nobody: it is worked out here from the
+moments of its parts.
 
 The first of a row is the player with the earliest date, the later places follow by date and
 get 75, 50 and 25 percent of its points, and what the ``ListHandles kind=board`` lines say is
@@ -91,34 +96,89 @@ _BODIES = (("Mun", 26, 25, 31, 12, 25, 31), ("Minmus", 29, 28, 35, 14, 28, 35),
            ("Eeloo", 74, 71, 89, 36, 71, 89))
 
 
+# The extra entries: what counts as an anomaly of a world, and what the first one there is worth.
+_ANOMALIES = {
+    "Kerbin": (5, ("KSC2", "UFO", "Pyramids", "Monolith01", "Monolith02", "Randolith",
+                   "Anniversary1", "Anniversary2")),
+    "Mun": (17, ("ArmstrongMemorial", "UFO", "RockArch00", "RockArch01", "RockArch02", "Monolith00",
+                 "Monolith01", "Monolith02", "Randolith")),
+    "Minmus": (19, ("Monolith00", "Randolith")),
+    "Moho": (36, ("Randolith",)),
+    "Eve": (28, ("Randolith",)),
+    "Gilly": (32, ("Randolith",)),
+    "Duna": (28, ("Pyramid", "MSL", "Face", "Randolith", "Anniversary4")),
+    "Ike": (28, ("Randolith", "Anniversary5")),
+    "Dres": (32, ("Randolith", "Anniversary6")),
+    "Laythe": (40, ("Randolith", "Anniversary7")),
+    "Vall": (40, ("Icehenge", "Randolith")),
+    "Tylo": (40, ("Cave", "Randolith")),
+    "Bop": (40, ("DeadKraken", "Randolith")),
+    "Pol": (40, ("Randolith",)),
+    "Eeloo": (47, ("Randolith", "Anniversary3")),
+}
+_HOME_LANDINGS = ("KSCLanding", "RunwayLanding", "LaunchPadLanding")
+_HOME_LANDING_POINTS = 5
+_MOONS = {"Kerbin": (35, ("Mun", "Minmus")), "Jool": (74, ("Laythe", "Vall", "Tylo", "Bop", "Pol"))}
+_FLAGS = ((5, 21), (10, 30), (14, 36))
+
+
 @dataclass(frozen=True)
 class LadderRow:
-    """``ids[0]`` names the row; any of ``ids`` reaches it."""
+    """``name`` or else ``ids[0]`` names the row; any of ``ids`` reaches it. A set has no ``ids``: ``needed`` of
+    its ``parts`` complete it, each reached by any of the part's ids."""
     ids: Tuple[str, ...]
     points: int
+    name: str = ""
+    parts: Tuple[Tuple[str, ...], ...] = ()
+    needed: int = 0
+
+    @property
+    def row_id(self) -> str:
+        return self.name or self.ids[0]
+
+
+def _extra_entries(world: str) -> List[LadderRow]:
+    rows = []
+    if world in _ANOMALIES:
+        points, names = _ANOMALIES[world]
+        rows.append(LadderRow(tuple("POI%s%s" % (world, n) for n in names), points, world + "/Anomaly"))
+    if world == "Kerbin":
+        rows += [LadderRow((name,), _HOME_LANDING_POINTS, "Kerbin/" + name) for name in _HOME_LANDINGS]
+    if world in _MOONS:
+        points, moons = _MOONS[world]
+        rows.append(LadderRow((), points, world + "/AllMoons",
+                              tuple((m + "/Landing", m + "/Splashdown") for m in moons), len(moons)))
+    if world == "Kerbin":
+        flags = tuple((body + "/FlagPlant",) for body, *points in _BODIES if points[3] is not None)
+        rows += [LadderRow((), points, "Kerbin/Flags%d" % n, flags, n) for n, points in _FLAGS]
+    return rows
 
 
 def _build_ladder() -> Tuple[LadderRow, ...]:
-    rows = [LadderRow((row_id,), points) for row_id, points in _KERBIN]
+    rows = [LadderRow((row_id,), points) for row_id, points in _KERBIN] + _extra_entries("Kerbin")
     for body, *points in _BODIES:
         rows += [LadderRow(tuple("%s/%s" % (body, name) for name in names), worth)
                  for names, worth in zip(_STEPS, points) if worth is not None]
+        rows += _extra_entries(body)
     return tuple(rows)
 
 
 LADDER = _build_ladder()
 _ROW_OF: Dict[str, LadderRow] = {i: row for row in LADDER for i in row.ids}
+_ROW_NAMED: Dict[str, LadderRow] = {row.row_id: row for row in LADDER}
+# Stock completes these without funds, science or reputation, so no award line follows the event.
+_WITHOUT_PAY = frozenset(_HOME_LANDINGS) | {i for i in _ROW_OF if i.endswith("Randolith")}
 
 
 def row_id(milestone: str) -> Optional[str]:
     """The row a stock milestone reaches, None for one that is on no row."""
     row = _ROW_OF.get(milestone)
-    return row.ids[0] if row is not None else None
+    return row.row_id if row is not None else None
 
 
-def row_points(milestone: str, place: int = 1) -> int:
-    """100, 75, 50 or 25 percent of the row's points, a half up."""
-    return (_ROW_OF[milestone].points * (5 - place) + 2) // 4
+def row_points(row: str, place: int = 1) -> int:
+    """100, 75, 50 or 25 percent of the points of the row with this id, a half up."""
+    return (_ROW_NAMED[row].points * (5 - place) + 2) // 4
 
 
 # ---------------------------------------------------------------------------
@@ -199,6 +259,15 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
     crossings: Dict[str, float] = {}
     board: Optional[Reading] = None
     final = ""
+
+    def award_now(milestone: str, ut: Optional[float]) -> None:
+        if ut is None:
+            errors.append("%s of %s has no date in the log" % (milestone, player))
+        if any(a.player == player and a.milestone == milestone for a in awards):
+            errors.append("stock awarded %s to %s twice: the first was taken back"
+                          % (milestone, player))
+        awards.append(Award(player, milestone, ut))
+
     for index, line in enumerate((log_text or "").splitlines()):
         m = _GATE_RE.search(line)
         if m or _NO_RACE_RE.search(line):
@@ -218,6 +287,10 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
             continue
         m = _EVENT_RE.search(line)
         if m:
+            if m.group("id") in _WITHOUT_PAY:
+                if player is not None:
+                    award_now(m.group("id"), float(m.group("ut")))
+                continue
             dates[m.group("id")] = float(m.group("ut"))
             continue
         m = hlib.MILESTONE_AWARD_LINE_RE.search(line)
@@ -226,13 +299,7 @@ def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
             if player is None or milestone not in _ROW_OF:
                 continue
             announced = dates.pop(milestone, None)
-            award = Award(player, milestone, crossings.pop(milestone, announced))
-            if award.ut is None:
-                errors.append("%s of %s has no date in the log" % (milestone, player))
-            if any(a.player == player and a.milestone == milestone for a in awards):
-                errors.append("stock awarded %s to %s twice: the first was taken back"
-                              % (milestone, player))
-            awards.append(award)
+            award_now(milestone, crossings.pop(milestone, announced))
             continue
         if _FINAL_HEAD in line:
             final = line
@@ -294,10 +361,22 @@ def _order(awards: Sequence[Award]) -> Dict[str, List[Tuple[str, float]]]:
     for a in awards:
         if a.ut is None:
             continue
-        row = rows.setdefault(_ROW_OF[a.milestone].ids[0], {})
+        row = rows.setdefault(_ROW_OF[a.milestone].row_id, {})
         row[a.player] = min(a.ut, row.get(a.player, a.ut))
+    for ladder_row in LADDER:
+        for player in sorted({a.player for a in awards}) if ladder_row.parts else ():
+            done = _set_date(ladder_row, [a for a in awards if a.player == player and a.ut is not None])
+            if done is not None:
+                rows.setdefault(ladder_row.row_id, {})[player] = done
     return {row_id: sorted(dates.items(), key=lambda kv: (kv[1], kv[0]))
             for row_id, dates in rows.items()}
+
+
+def _set_date(row: LadderRow, awards: Sequence[Award]) -> Optional[float]:
+    """When one player completed a set: the date of the part that made the number; None before that."""
+    dates = [min(found) for found in ([a.ut for a in awards if a.milestone in part] for part in row.parts)
+             if found]
+    return sorted(dates)[row.needed - 1] if len(dates) >= row.needed else None
 
 
 def expected_holders(awards: Sequence[Award]) -> Dict[str, Tuple[str, ...]]:
@@ -348,7 +427,7 @@ def check_reading(reading: Reading) -> Tuple[List[str], List[str]]:
     places = expected_places(reading.known)
     firsts = dict.fromkeys(reading.players, 0)
     for row_id, able in expected.items():
-        points = _ROW_OF[row_id].points
+        points = _ROW_NAMED[row_id].points
         should = " or ".join(map(named, able))
         if row_id not in reading.rows:
             out.append(where + "%s is not on the board, %s reached it" % (row_id, should))
@@ -400,11 +479,7 @@ def check_final(reading: Reading) -> Tuple[List[str], List[str]]:
     if expected_sums(reading.known) is None:
         return [], [where + "cannot be judged: two players reached one row within %.0f seconds"
                     % TOO_CLOSE_SECONDS]
-    dates: Dict[str, float] = {}
-    for a in reading.known:
-        row_id = _ROW_OF[a.milestone].ids[0]
-        if a.ut is not None:
-            dates[row_id] = min(a.ut, dates.get(row_id, a.ut))
+    dates = {row_id: reached[0][1] for row_id, reached in _order(reading.known).items()}
     out: List[str] = []
     held: Dict[str, str] = {}
     for item in m.group("held").split():

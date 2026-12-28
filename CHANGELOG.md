@@ -26,6 +26,8 @@ Not released yet.
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 - **In a multiplayer game the new Space Race window ranks the players,** and shows every launch and
   milestone by day. 1st place gets all points, 2nd 75%, 3rd 50%, 4th 25%. (MP-SPACE-RACE-WINDOW)
+- **Multiplayer has 23 extra milestones:** anomalies, landings at your own space center, all moons
+  of Kerbin or Jool, and flags on many worlds. (MP-EXTRA-MILESTONES)
 - **In a multiplayer game a first fly-by counts for the ship that made it,** also while you are at
   the Space Center or fly another ship. (MP-FLYBY-OUTSIDE-FLIGHT)
 - **In a multiplayer game, a message says when a rival reaches a milestone for the first time,**
