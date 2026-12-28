@@ -14,7 +14,8 @@ tier = "operator"
 # THE FLIGHT, from the inflate press (T): the balloon fills in 4 s and the probe leaves the pad at
 # about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). The in-game batch runs
 # in the climb, beside the full balloon. T+40 the parachutes, T+48 the balloon is let out at about
-# 150 to 200 m (2 s to empty), then about 40 s down.
+# 150 to 200 m (2 s to empty), then down in 60 to 80 s
+# at the 2.5 m/s two of these parachutes give 0.26 t (scaled from GS-1's 4.3 m/s for six on 2.3 t).
 #
 # WHAT IS GATED. The two recorded states (1, then 2 and the share it was let out from, about 1);
 # the batch, which holds the ghost of the flown ship against the real balloon (shown parts, place,
@@ -66,7 +67,7 @@ steps = [
   # ---- let out, and down ----
   { cmd = "PartAction", args = { button = "retract", part = "universalBalloonHP" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "bln1-let-out" }, label = "out",       expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "${out.ut+75}", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+110}", maxRate = "1" },          expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "bln1-live-landed" },            expect = "OK" },
   { cmd = "StopRecording",                                                       expect = "OK" },
   { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
@@ -110,6 +111,8 @@ required = [
   # The recorded states, and the share it was let out from.
   "(?s)MISSIONMARK label=bln1-start .*?Part event: ModulePoseSet 'universalBalloonHP' pid=[0-9]+ midx=0 value=1[^0-9.].*?KerBalloon let out: 'universalBalloonHP' pid=[0-9]+ share=(?:0\\.9[0-9]|1\\.0[0-9]).*?Part event: ModulePoseSet 'universalBalloonHP' pid=[0-9]+ midx=0 value=2\\.9[0-9]",
   "Part event: ParachuteDeployed 'parachuteRadial' ",
+  # It is down before the recording stops.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Landed terminalOrbitBody=",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=KerBalloonGhost scene=FLIGHT",
   "KerBalloonGhost match: state=1 shownAlike=True ",
   "Mod pose 'universalBalloonHP' pid=[0-9]+: module=ModuleKerBalloon pose=0 Balloon moves 'Balloon'",
@@ -130,9 +133,9 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 300 + editor 180 + launch 180 + recording 180 + warps 840 + batch 180 + commit 120 + exit 120
+# LoadGame 300 + editor 180 + launch 180 + recording 180 + warps 900 + batch 180 + commit 120 + exit 120
 # + rewatch 840 + rewind 300, plus short steps.
-budgetSeconds = 3600
+budgetSeconds = 3660
 
 [retry]
 policy = "none"
