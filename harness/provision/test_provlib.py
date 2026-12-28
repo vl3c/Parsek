@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    SCN-1, TRJ-1, KER-1) is modded-restock
+    SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -308,6 +308,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
              "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
+             "easyvesselswitch",
              "impact"]
 
     def _load(self, name):
@@ -688,6 +689,26 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
         for key in set(sm) | set(ms):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), ms.get(key), key)
+
+
+class ModdedBackgroundProfileTests(unittest.TestCase):
+    """modded-background (todo BACKGROUND-RESOURCE-PROCESSING, lane PP-130) is stock-minimal plus
+    EXACTLY Background Resource Processing and the KSPBurst it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-background.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mb = loaded
+        self.assertEqual(["backgroundresourceprocessing", "kspburst", "kspburstcompiler"],
+                         [o.get("pin") for o in mb["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mb["optionalMods"]))
+        self.assertEqual("modded-background", mb["name"])
+        self.assertEqual("automation/modded-background", mb["instanceDir"])
+        for key in set(sm) | set(mb):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mb.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

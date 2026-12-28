@@ -290,22 +290,28 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual(["systemheat"], [
             o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if o.get("pin") in want])
 
-    def test_the_terrain_pins_carry_ckans_digests_and_ferram_shares_kspburst(self):
+    def test_the_burst_mod_pins_carry_ckans_digests_and_three_installs_hold_them(self):
         want = {
             "burstpqs": ("1.0.36", "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"),
             "kspburst": ("1.7.4.15", "b9c69d8d5161a7856829dd2845a4be2bde9676764caec1da2d4e278db7b47e5d"),
             "kspburstcompiler": ("1.7.4.11",
                                  "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"),
             "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
+            "backgroundresourceprocessing": (
+                "0.3.4", "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]
             self.assertEqual((version, sha), (pin["version"], pin["sha256"]), key)
             self.assertIsNone(provlib.validate_pinned_mod_pin(key, pin))
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        self.assertEqual({("modded-terrain.toml", pin) for pin in want} | {("modded-ferram.toml", "kspburst")}, {
-            (n, o["pin"]) for n in names for o in _load("profiles/" + n).get("optionalMods", [])
-            if o.get("pin") in want})
+        # Terrain and background take KSPBurst and its compiler, Ferram only KSPBurst; each has its own mod.
+        holders = {pin: [n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                         if o.get("pin") == pin] for pin in want}
+        terrain, background, ferram = "modded-terrain.toml", "modded-background.toml", "modded-ferram.toml"
+        self.assertEqual({"burstpqs": [terrain], "kopernicus": [terrain],
+                          "kspburst": [background, ferram, terrain], "kspburstcompiler": [background, terrain],
+                          "backgroundresourceprocessing": [background]}, holders)
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
