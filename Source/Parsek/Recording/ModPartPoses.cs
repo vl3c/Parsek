@@ -19,6 +19,9 @@ namespace Parsek
         /// <summary>A held clip, blended half and half with the clip of another pose of the row
         /// (<see cref="ModPoseRow.partner"/>) over the same transforms.</summary>
         ClipPair,
+        /// <summary>A KerBalloons balloon with its rope and cap. The target is <see cref="KerBalloonModule"/>'s
+        /// state, read from several flags; <see cref="ModPoseRow.targetField"/> names the main one.</summary>
+        Balloon,
     }
 
     /// <summary>
@@ -125,6 +128,9 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
+        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>);
+        /// null for every other pose.</summary>
+        internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
         internal ModPartMember onlyWhile, busy;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
@@ -160,6 +166,7 @@ namespace Parsek
         /// <summary>The recorded value of the pose now; null when it cannot be read.</summary>
         internal static float? Read(ModPartPoseEntry pose, object module)
         {
+            if (pose.readState != null) return pose.readState();
             if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
                 || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
             return ReadTarget(pose.target, module) - pose.row.restValue;
@@ -171,6 +178,7 @@ namespace Parsek
         /// load. Null when it saves none.</summary>
         internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
         {
+            if (pose.kind == ModPoseKind.Balloon) return KerBalloonModule.StateInNode(module);
             float? target = ParseTarget(module.GetValue(pose.targetField));
             if (!target.HasValue) return null;
             if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
@@ -196,10 +204,13 @@ namespace Parsek
                     failure = field;
                     continue;
                 }
+                Func<float?> readState = null;
+                if (pose.kind == ModPoseKind.Balloon
+                    && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
                 if (entries == null) entries = new List<ModPartPoseEntry>();
                 entries.Add(new ModPartPoseEntry
                 {
-                    ordinal = i, row = pose, target = target,
+                    ordinal = i, row = pose, target = target, readState = readState,
                     onlyWhile = ModPartMember.Resolve(module, pose.onlyWhileFlag),
                     busy = ModPartMember.Resolve(module, pose.busyFlag),
                 });
@@ -214,6 +225,15 @@ namespace Parsek
             if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
             return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
                 && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+        }
+
+        /// <summary>One poll of one pose of a live module: the event it writes, if any.</summary>
+        internal static PartEvent? PollTarget(
+            ModPartPoseEntry entry, object module, uint pid, string partName, Dictionary<ulong, float> targets, double ut)
+        {
+            PartEvent? evt = CheckTarget(entry, Read(entry, module), pid, partName, targets, ut);
+            return evt.HasValue && entry.row.kind == ModPoseKind.Balloon
+                ? KerBalloonModule.WithDeflateShare(evt.Value, module, KerBalloonModule.LivePressure) : evt;
         }
 
         /// <summary>The live target; null when unread. A number is taken as it is: a plane has many of these
