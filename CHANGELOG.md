@@ -134,6 +134,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **With Ferram Aerospace Research, parachutes open on replays,** and a dropped stage under open
   parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
+- **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
+  your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 
 ## 1.0.6
 
