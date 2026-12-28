@@ -115,8 +115,13 @@ namespace Parsek
         /// context via <see cref="ConsumePostLoad"/>. Post-load execution does
         /// NOT run here — Unity tears down the coroutine on scene reload.
         /// </para>
+        /// <para>
+        /// The running game is saved first (<see cref="ReFlyReturnSave"/>), so a Re-Fly that fails
+        /// after the load goes back to it. A Restart passes <paramref name="keepReturnSave"/> false:
+        /// its running game is the cancelled attempt's, which is no game to go back to.
+        /// </para>
         /// </summary>
-        internal static void StartInvoke(RewindPoint rp, ChildSlot selected)
+        internal static void StartInvoke(RewindPoint rp, ChildSlot selected, bool keepReturnSave = true)
         {
             if (rp == null)
             {
@@ -166,6 +171,25 @@ namespace Parsek
                 $"Re-Fly (Rewind-to-Separation) StartInvoke: sess={sessionId} rp={rp.RewindPointId} " +
                 $"slot={selected.SlotIndex}. Re-fly from a RewindPoint, NOT a plain Rewind-to-Launch");
 
+            if (keepReturnSave)
+                ReFlyReturnSave.Write(sessionId);
+            else
+                ReFlyReturnSave.Drop("a Restart keeps none");
+            LoadRewindPoint(rp, selected, sessionId);
+            if (!RewindInvokeContext.Pending)
+            {
+                ReFlyReturnSave.Drop("the Re-Fly did not start");
+                TakeAutomationShipMissingFault();
+            }
+        }
+
+        /// <summary>
+        /// <see cref="StartInvoke"/> past its gates: captures the running game's state, stages the
+        /// point's quicksave and loads it. <see cref="RewindInvokeContext.Pending"/> stays set only
+        /// when the load is on its way.
+        /// </summary>
+        private static void LoadRewindPoint(RewindPoint rp, ChildSlot selected, string sessionId)
+        {
             // Before the bundle copies the ledger.
             ModProgressHooks.RaiseLedgerLeaving("re-fly");
 

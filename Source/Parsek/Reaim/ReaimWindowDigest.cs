@@ -65,6 +65,12 @@ namespace Parsek.Reaim
                 h = Mix(h, plan.LandingHold.FirstHoldSeconds);
                 h = Mix(h, plan.LandingHold.CadenceSeconds);
                 h = Mix(h, plan.LandingHold.TargetDaySeconds);
+                if (plan.LandingHold.LandsEverySeconds > 0.0)
+                {
+                    h = Mix(h, plan.LandingHold.LandsEverySeconds);
+                    h = Mix(h, plan.LandingHold.GroundAheadSeconds);
+                    h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                }
                 if (plan.LandingHold.GroundTurnsByItself)
                 {
                     h = Mix(h, plan.LandingHold.GroundDaySeconds);
@@ -93,6 +99,8 @@ namespace Parsek.Reaim
             else if (plan.DepartureTurnInPlace)
                 h = Mix(h, plan.DepartureTurnInPlace);
 
+            for (int m = 0; plan.PassedMoons != null && m < plan.PassedMoons.Length; m++)
+                h = Mix(h, plan.PassedMoons[m]);
             // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);

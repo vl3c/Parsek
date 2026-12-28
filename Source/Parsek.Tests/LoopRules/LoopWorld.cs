@@ -175,10 +175,9 @@ namespace Parsek.Tests.LoopRules
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
-                GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+                LetGhostsSeeIt();
                 LoopTails.BridgeBodiesForTesting = BridgeBodyOf;
                 LoopTails.BodiesForTesting = ExtrapolationBodies;
-                GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
                 // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
                 RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
                 clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
@@ -204,6 +203,23 @@ namespace Parsek.Tests.LoopRules
             b.atmosphereDepth = row.AtmosphereDepth;
             b.orbitingBodies = new List<CelestialBody>();
             return b;
+        }
+
+        // GhostPlaybackLogic.ResetForTesting takes these away.
+        private void LetGhostsSeeIt()
+        {
+            GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+        }
+
+        /// <summary>Takes the stations and the last flight away, for another flight in the same world.</summary>
+        internal void StandEmpty()
+        {
+            RecordingStore.ResetForTesting();
+            foreach (uint pid in new List<uint>(StationPids))
+                RemoveStation(pid);
+            LoopFlight.ResetStores();
+            LetGhostsSeeIt();
         }
 
         private static T Alive<T>(T obj) where T : UnityEngine.Object

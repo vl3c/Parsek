@@ -312,6 +312,7 @@ namespace Parsek.Tests
             Numbers n;
             try { n = Compute(LoadLane); }
             finally { Dump(numbers ?? new Numbers()); }
+            RouteRoundTripStayLaneTests.AssertTheLaneReadsTheLaunchLine("LSD-18-route-three-stations-docked-wait.toml", lines);
 
             // The recording: A at 465.09, B at 646.25 for just under three laps on rails, C at 8806.99.
             Assert.InRange(n.UndockAUT, 471.5, 471.7);

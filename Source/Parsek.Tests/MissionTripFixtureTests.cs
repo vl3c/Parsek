@@ -205,6 +205,20 @@ namespace Parsek.Tests
         }
 
         // The loop unit and the station readings of the route a trim makes, null when it makes none.
+        // Its first ten launches and when each comes to the end of its run.
+        private static List<double> LaunchesOf(GhostPlaybackLogic.LoopUnit unit)
+        {
+            var times = new List<double>();
+            double at = unit.PhaseAnchorUT - 1.0;
+            for (int i = 0; i < 10; i++)
+            {
+                at = unit.Launches.NextLaunchUT(at + 1.0);
+                times.Add(at);
+                times.Add(unit.Launches.TryGetEventUT(i, unit.SpanEndUT, out double endUT) ? endUT : double.NaN);
+            }
+            return times;
+        }
+
         private string TimedBy(
             string fixture, string treePrefix, bool snapshots, RouteTrimChoice trim, bool readable, out string line)
         {
@@ -236,7 +250,11 @@ namespace Parsek.Tests
             StationLoopCancel.TryGetRouteBackingOriginReading(mission.Id, out StationLoopReading origin);
             StationLoopCancel.TryGetRouteBackingReading(mission.Id, out StationLoopReading destination);
             StationLoopCancel.TryGetRouteBackingNextReading(mission.Id, out StationLoopReading next);
-            return MissionTripTestSupport.Describe(new object[] { set.UnitsByOwner.Values.ToList(), origin, destination, next });
+            // A route's own trip does not know when its ship leaves a later stop. So it cannot turn its path there, nor tell
+            // when a ship is on its way; the launches of these flights are the same without a turn.
+            return MissionTripTestSupport.Describe(
+                new object[] { set.UnitsByOwner.Values.ToList(), origin, destination, next, set.UnitsByOwner.Values.Select(u => LaunchesOf(u)).ToList() },
+                nameof(MissionRelaunchSchedule.StopUTs), "AfterDock");
         }
 
         [Theory]

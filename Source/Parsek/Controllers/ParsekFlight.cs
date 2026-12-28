@@ -3552,6 +3552,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Leaves the flight for the Space Center the way a quit without saving does, for a caller
+        /// that has just written the game to load to persistent.sfs
+        /// (<see cref="RewindInvoker.ReturnToGameBeforeReFly"/>): the flight is dropped with its
+        /// world, nothing is committed or saved, and the load is Cold. No merge dialog: this path
+        /// passes the scene-exit interceptor with its own token.
+        /// </summary>
+        internal static void LoadSpaceCenterFollowingTheSave(string cause)
+        {
+            SceneExitInterceptor.ArmFollowTheSave(GameScenes.SPACECENTER, cause);
+            LoadSpaceCenterPastTheSceneExitInterceptor(cause);
+        }
+
+        /// <summary>
         /// Loads <paramref name="destination"/> past the scene-exit interceptor the same way
         /// (Mission Rewatch's return to the main menu after a pause-menu Main Menu, design 6.1).
         /// </summary>

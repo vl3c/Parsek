@@ -14,18 +14,19 @@ namespace Parsek
     internal static class RouteCargoPresentation
     {
         internal const string DeliverTooltip = "Ticked: each run delivers this. Untick to leave it out.";
-        internal const string SpacesLabel = "Spaces:";
-        internal const string SpacesTooltip =
-            "How many inventory spaces this part may fill at the destination. Runs stop adding it at this number.";
-        internal const string FewerSpacesTooltip = "Fill fewer inventory spaces with this part";
-        internal const string MoreSpacesTooltip = "Fill more inventory spaces with this part, if there is room";
-        internal const string AtFewestReason = "Already at one space. Untick the part to leave it out";
-        internal const string AtMostReason = "Already at the most (99)";
-        internal const string LeftOutReason = "This part is left out. Tick it to set its spaces";
+        internal const string SlotsLabel = "Slots:";
+        internal const string SlotsTooltip =
+            "Inventory slots this part may fill at the destination. Runs stop adding it when it fills this many.";
+        internal const string FewerSlotsTooltip = "Let this part fill fewer inventory slots at the destination";
+        internal const string MoreSlotsTooltip = "Let this part fill more inventory slots at the destination, if there is room";
+        internal const string AtFewestReason = "Already at one inventory slot. Untick the part to leave it out";
+        internal const string AtMostReason = "Already at the most inventory slots (99)";
+        internal const string LeftOutReason = "This part is left out. Tick it to set its inventory slots";
 
-        internal const float ItemWidth = 250f;
-        internal const float SpacesLabelWidth = 55f;
-        internal const float SpacesValueWidth = 28f;
+        // Holds "1x Probodobodyne Experiment Control Station", the longest stock name seen in a delivery.
+        internal const float ItemWidth = 330f;
+        internal const float SlotsLabelWidth = 55f;
+        internal const float SlotsValueWidth = 28f;
 
         internal sealed class Row
         {
@@ -40,7 +41,7 @@ namespace Parsek
             internal bool Deliver;
             internal int Spaces;
 
-            /// <summary>Why the "-" (or the "+") of the spaces is greyed; null when it works.</summary>
+            /// <summary>Why the "-" (or the "+") of the slots is greyed; null when it works.</summary>
             internal string StepBlockedReason(int delta)
             {
                 if (!Deliver)

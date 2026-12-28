@@ -16,11 +16,15 @@ namespace Parsek
         /// <summary>Laps against the recording, negative = left out; never 0.</summary>
         public long Steps;
         public double StepSeconds;
+        /// <summary>True for a docked wait of a path that is turned at its station (<see cref="TurnedAfterDock"/>): one step of
+        /// as many seconds as it takes, negative for docked time left out, at an instant inside the stay. A build that does not
+        /// know it finds no place there and flies the stay as recorded.</summary>
+        public bool Turned;
 
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return Kind + "@" + AtUT.ToString("F2", ic) + " " + Steps.ToString("+0;-0;0", ic)
+            return (Turned ? "Turned" : "") + Kind + "@" + AtUT.ToString("F2", ic) + " " + Steps.ToString("+0;-0;0", ic)
                 + "x" + StepSeconds.ToString("F2", ic) + "s";
         }
     }
@@ -80,6 +84,25 @@ namespace Parsek
             return waits?.ToArray();
         }
 
+        /// <summary>The docked waits of a turned path as the launch saves them; null for none, which is a launch that
+        /// stays docked as long as recorded. Pure.</summary>
+        internal static LadderWait[] ToWaits(PathChange[] turned)
+            => turned == null || turned.Length == 0 ? null : Array.ConvertAll(turned, w => new LadderWait
+            {
+                Kind = WaitKind.DockedLaps, AtUT = w.AtUT, Steps = 1, StepSeconds = w.Seconds, Turned = true,
+            });
+
+        /// <summary>The turned docked waits among saved <paramref name="waits"/>, in recorded order; null for none. Pure.</summary>
+        internal static PathChange[] ReadTurned(IReadOnlyList<LadderWait> waits)
+        {
+            List<PathChange> turned = null;
+            for (int w = 0; w < (waits?.Count ?? 0); w++)
+                if (waits[w].Turned && IsFinite(waits[w].AtUT) && IsFinite(waits[w].StepSeconds))
+                    (turned = turned ?? new List<PathChange>()).Add(new PathChange { AtUT = waits[w].AtUT, Seconds = waits[w].Steps * waits[w].StepSeconds });
+            turned?.Sort((a, b) => a.AtUT.CompareTo(b.AtUT));
+            return turned?.ToArray();
+        }
+
         /// <summary>The circling of the leg after the docked wait among saved <paramref name="waits"/>,
         /// null for none; its orbit and fuel are found again from the recording. Pure.</summary>
         internal static LadderCircling ReadCirclingBack(IReadOnlyList<LadderWait> waits)
@@ -96,7 +119,7 @@ namespace Parsek
         /// that cannot be flown (its place is gone, its lap is another one, or it is outside the
         /// place's limits) leaves its place as recorded and is named in <paramref name="problem"/>,
         /// null when every wait was read. A circling is not
-        /// asked here (<see cref="ReadCirclingBack"/>). Pure.
+        /// asked here (<see cref="ReadCirclingBack"/>), nor is a turned one (<see cref="ReadTurned"/>). Pure.
         /// </summary>
         internal static long[] ReadWaits(LadderPlace[] places, IReadOnlyList<LadderWait> waits, out string problem)
         {
@@ -105,7 +128,7 @@ namespace Parsek
             for (int w = 0; w < (waits?.Count ?? 0); w++)
             {
                 LadderWait wait = waits[w];
-                if (wait.Kind == WaitKind.CirclingLaps)
+                if (wait.Kind == WaitKind.CirclingLaps || wait.Turned)
                     continue;
                 string why = WaitPlaceGone;
                 for (int i = 0; i < places.Length; i++)
@@ -233,7 +256,7 @@ namespace Parsek
                 return false;
             for (int i = 0; i < count; i++)
                 if (a[i].Kind != b[i].Kind || a[i].AtUT != b[i].AtUT || a[i].Steps != b[i].Steps
-                    || a[i].StepSeconds != b[i].StepSeconds)
+                    || a[i].StepSeconds != b[i].StepSeconds || a[i].Turned != b[i].Turned)
                     return false;
             return true;
         }

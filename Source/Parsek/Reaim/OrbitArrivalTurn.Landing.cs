@@ -20,7 +20,7 @@ namespace Parsek.Reaim
     /// a direct transfer about the system root; the vessel line ending Landed or Splashed on the
     /// target, or in orbit there after an air pass (<c>OrbitArrivalTurn.AirPass.cs</c>); a
     /// single-period rotation hold at the SOI edge (the only hold the turn moves); no
-    /// descent trigger; room in the cadence for a whole extra target day; no moon pass; later
+    /// descent trigger; room in the cadence for a whole extra target day; later
     /// pieces of the line body-fixed only; no other member at the target after the arrival, and
     /// every dropped stage there either body-fixed or one the planet turn carries
     /// (<see cref="ClassifyLandingRider"/>). Pure.</para>
@@ -115,9 +115,13 @@ namespace Parsek.Reaim
             public bool DescentTriggerEngaged;
             public bool HasStation;
             public int ConstrainedMoonCount;
-            /// <summary>The moons of the target the flight ends at, whose orbits turn with the target's; null
-            /// for a flight to the target itself.</summary>
+            /// <summary>The moons of the target the flight ends at, or passes on its way down
+            /// (<see cref="TurnsPastMoons"/>), whose orbits turn with the target's; null for a flight to the target
+            /// itself.</summary>
             public ICollection<string> ArrivalMoons;
+            /// <summary>A landing that passes a moon of the target on its way in turns too; false keeps it as it is
+            /// recorded (the timing of 1.0.6).</summary>
+            public bool TurnsPastMoons;
             public bool DropMode;
             /// <summary>The unit's final arrival hold: applied, a plain rotation hold (not station,
             /// joint or moon configuration), its align period and where it sits.</summary>
@@ -174,7 +178,8 @@ namespace Parsek.Reaim
         /// line that ends in orbit, a loiter cut that ends after the arrival;
         /// no room for a whole extra target day (<c>compressedSpan + T_rot (+ T_launch) &gt;
         /// cadence</c>); a moon pass (a constrained moon, or line data on a moon of the target after
-        /// the arrival); line data after the arrival off the destination system; a later piece of
+        /// the arrival) on a unit that keeps the timing of 1.0.6
+        /// (<see cref="LandingEligibilityInputs.TurnsPastMoons"/>); line data after the arrival off the destination system; a later piece of
         /// the line holding inertial data (an orbit segment, a section checkpoint, a terminal orbit
         /// in flight, a Relative section: the turn reaches only the transfer member's conics); a
         /// Relative section on the transfer member after the arrival; a predicted segment of the
@@ -209,7 +214,7 @@ namespace Parsek.Reaim
             return reason;
         }
 
-        private static string DecideLandingEligibilityCore(in LandingEligibilityInputs i, LandingRiderOutcome riders)
+        private static string DecideLandingEligibilityCore(LandingEligibilityInputs i, LandingRiderOutcome riders)
         {
             Recording tm = i.TransferMember;
             if (tm == null || string.IsNullOrEmpty(i.TargetBody))
@@ -245,7 +250,9 @@ namespace Parsek.Reaim
             if (!HasRoomForATargetDay(i) && !(i.TargetRotationPeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return ReasonNoRoom;
 
-            if (i.ConstrainedMoonCount > 0
+            if (i.TurnsPastMoons)
+                i.ArrivalMoons = MoonsAfterArrival(i);
+            else if (i.ConstrainedMoonCount > 0
                 || LineHasDataOnMoon(tm, pieces, target, arr, i.ReferenceBodyOf))
                 return ReasonMoonPass;
             if (LineLeavesDestination(tm, pieces, target, arr, i.ReferenceBodyOf))
@@ -287,6 +294,10 @@ namespace Parsek.Reaim
                     if (rider == null || ReferenceEquals(rider, tm))
                         continue;
                     LandingRiderKind kind = ClassifyLandingRider(rider, i, out string riderReason);
+                    // The planet turn reaches no orbit round a moon: such a stage turns like another ship.
+                    if (kind == LandingRiderKind.Declined && riderReason == ReasonDebrisMoon && i.TurnsPastMoons
+                        && TakeCompanion(rider, i, riders, out _))
+                        continue;
                     if (kind == LandingRiderKind.Declined)
                     {
                         if (riders != null)

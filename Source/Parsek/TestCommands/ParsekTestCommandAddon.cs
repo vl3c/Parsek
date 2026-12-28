@@ -3151,6 +3151,15 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (!TestCommandInvokeRewind.TryParseFault(
+                    ArgOrNull(cmd, TestCommandInvokeRewind.FaultKey), out bool shipMissing)
+                || (shipMissing && !RewindInvoker.ArmAutomationShipMissingFault(armed)))
+            {
+                ParsekLog.Warn(Tag, $"invokerewind refused: {TestCommandInvokeRewind.FaultArgInvalidReason}");
+                SetExecResult("REJECTED", null, TestCommandInvokeRewind.FaultArgInvalidReason);
+                return;
+            }
+
             rewindRpArg = rpArg;
             rewindSlotArg = slotArg;
             // StartInvoke runs the synchronous PRE-LOAD phase and triggers the scene reload;

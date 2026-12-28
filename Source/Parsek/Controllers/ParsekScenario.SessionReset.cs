@@ -105,6 +105,7 @@ namespace Parsek
                     + " rp=" + (RewindInvokeContext.RewindPointId ?? "<null>")
                     + " reason=" + (reason ?? "unspecified"));
             RewindInvokeContext.Clear();
+            ReFlyReturnSave.Drop("cold load");
             RouteRunPrompt.ResetForSaveLoad("save-scoped-reset");
             // A claimed-vessel leave's queued message belongs to the scene the leave opened.
             ClaimedPlayerVesselLeave.ResetPendingNotice();
@@ -127,6 +128,10 @@ namespace Parsek
 
             // What the previous save's looped ships were drawn from past the ends of its recordings.
             LoopTails.Forget();
+            storesReset++;
+
+            // The stations its looped ships were on their way from.
+            StationsLeft.Forget();
             storesReset++;
 
             coldLoadsThisProcess++;

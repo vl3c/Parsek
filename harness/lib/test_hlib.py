@@ -15795,6 +15795,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-25-two-rewatches-with-a-flight-between",
         # A visit while a separation slot is open: the save, its rewind point included, comes back.
         "MRW-26-rewatch-with-an-open-slot-then-refly",
+        # A Re-Fly that fails after its load: the game of the click comes back.
+        "RF-31-failed-refly-puts-the-game-back",
         # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
         "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
@@ -19748,6 +19750,35 @@ class LoadGameBackupFaultSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")
         self.assertIn("TestCommandLoadGame.TryParseBackupFault(", text)
         self.assertIn("TestCommandLoadGame.BackupFaultArgInvalidReason", text)
+
+
+class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
+    """`InvokeRewind reflyFault=ship-missing` (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD, lane
+    RF-31). Reads OUTSIDE harness/: TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
+
+    def test_the_key_value_and_reason_mirror_the_c_sharp(self):
+        def source(name):
+            with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name), encoding="utf-8-sig") as fh:
+                return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        text = source("TestCommandInvokeRewind.cs")
+        self.assertIn('internal const string FaultKey = "%s";' % hlib.INVOKEREWIND_FAULT_KEY, text)
+        self.assertIn('internal const string FaultShipMissingValue = "%s";'
+                      % hlib.INVOKEREWIND_FAULT_VALUES[0], text)
+        self.assertIn('internal const string FaultArgInvalidReason = "%s";'
+                      % hlib.INVOKEREWIND_FAULT_INVALID_REASON, text)
+        self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandDispatcher.cs"))
+        self.assertEqual("driver-arg",
+                         hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_FAULT_INVALID_REASON))
+        self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_lane_validates_and_a_bad_value_does_not(self):
+        spec = copy.deepcopy(load_spec("RF-31-failed-refly-puts-the-game-back.toml"))
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        step = next(s for s in spec["driver"]["steps"]
+                    if hlib.INVOKEREWIND_FAULT_KEY in (s.get("args") or {}))
+        step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
+        self.assertTrue(any(hlib.INVOKEREWIND_FAULT_KEY in e
+                            for e in hlib.validate_spec(spec, load_registry()).errors))
 
 
 class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
@@ -29912,6 +29943,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
     # The older siblings: partials of the class that the reader deliberately skips.
     BG_RECORDER_OTHER_PARTIALS = (
         "BackgroundRecorder.MemberDocks.cs",
+        "BackgroundRecorder.MovedOrbit.cs",
         "BackgroundRecorder.PartEventPolling.cs",
         "BackgroundRecorder.PhysicsSoi.cs",
         "BackgroundRecorder.SeparationWindows.cs",

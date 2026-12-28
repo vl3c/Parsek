@@ -330,6 +330,13 @@ namespace Parsek
                 TransferMemberIndex = from.TransferMemberIndex < 0 ? from.TransferMemberIndex : from.TransferMemberIndex + rowsMovedBy;
                 StationApproach = LoopStationApproachPlan.WithRowsMoved(from.StationApproach, rowsMovedBy);
                 EarlierRun = from.EarlierRun?.WithRowsMoved(rowsMovedBy);
+                ShipOnItsWay = from.ShipOnItsWay?.WithRowsMoved(rowsMovedBy);
+            }
+
+            private LoopUnit(in LoopUnit from, EarlierLoopRun shipOnItsWay)
+            {
+                this = from;
+                ShipOnItsWay = shipOnItsWay;
             }
 
             private LoopUnit(in LoopUnit from, double laterSeconds, EarlierLoopRun after)
@@ -480,6 +487,14 @@ namespace Parsek
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun EarlierRun { get; }
 
+            /// <summary>The run in the air of a supply route as it is drawn, where a station was moved since it left: the same
+            /// launches by the same numbers, on the path of that time. The launches, the cargo and the holds are this unit's
+            /// all the same, so only what draws asks for it (<see cref="At"/>). Null on every other unit.
+            /// Runtime-only, never persisted.</summary>
+            internal EarlierLoopRun ShipOnItsWay { get; }
+
+            internal LoopUnit WithShipOnItsWay(EarlierLoopRun run) => new LoopUnit(this, run);
+
             /// <summary>The flight met a vessel standing on the ground, which 1.0.5 refused to time.
             /// Runtime-only, never persisted.</summary>
             internal bool LeavesOutBases { get; }
@@ -489,7 +504,7 @@ namespace Parsek
             internal double LapsLeftOutSeconds { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
-            /// <see cref="EarlierRun"/> until that run ends, else this one. Pure.</summary>
+            /// <see cref="EarlierRun"/> until that run ends, or draws <see cref="ShipOnItsWay"/>, else this one. Pure.</summary>
             internal LoopUnit At(double ut) => EarlierRunAt(ut)?.Unit ?? this;
 
             /// <summary>The run that is still being finished at <paramref name="ut"/>, the first of a chain of them
@@ -499,7 +514,7 @@ namespace Parsek
                 EarlierLoopRun flying = null;
                 for (EarlierLoopRun run = EarlierRun; run != null && ut < run.UntilUT; run = run.Unit.EarlierRun)
                     flying = run;
-                return flying;
+                return flying ?? (ShipOnItsWay != null && ut < ShipOnItsWay.UntilUT ? ShipOnItsWay : null);
             }
 
             private readonly MoonWaitClocks moonWaitClocks;
@@ -1443,8 +1458,7 @@ namespace Parsek
                 return timedView;
             }
 
-            private static bool FinishesEarlierRunAt(in LoopUnit unit, double currentUT)
-                => unit.EarlierRun != null && currentUT < unit.EarlierRun.UntilUT;
+            private static bool FinishesEarlierRunAt(in LoopUnit unit, double currentUT) => unit.EarlierRunAt(currentUT) != null;
 
             /// <summary>How many units are finishing an earlier run at <paramref name="currentUT"/>. Pure.</summary>
             internal int CountFinishingEarlierRun(double currentUT)
@@ -3161,18 +3175,19 @@ namespace Parsek
         /// </summary>
         internal static LoopStationApproachFrame ComputeStationApproachFrame(
             LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
-            in LoopApproachTimeline timeline)
+            in LoopApproachTimeline timeline, bool onTurnedWay = false)
         {
             if (!timeline.Active || plan == null)
-                return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds);
-            double rampStartUT = timeline.ToTimelineUT(plan.RampStartUT);
+                return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds, onTurnedWay);
+            double rampFromUT = onTurnedWay ? LoopStationAnchor.TurnedWayRampStartUT(plan, leftoverSeconds) : plan.RampStartUT;
+            double rampStartUT = timeline.ToTimelineUT(rampFromUT);
             double meetingUT = timeline.ToTimelineUT(plan.MeetingUT);
-            if (timeline.HoldsBetween(plan.RampStartUT, plan.MeetingUT))
-                rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - plan.RampStartUT));
+            if (timeline.HoldsBetween(rampFromUT, plan.MeetingUT))
+                rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - rampFromUT));
             LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrameOnAxis(
                 plan, timeline.NowUT, leftoverSeconds,
                 rampStartUT, meetingUT,
-                timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT));
+                timeline.ToTimelineUT(plan.HandOverEndUT), timeline.ToTimelineUT(plan.DockUT), onTurnedWay);
             if (frame.Stretch == StationApproachStretch.None)
             {
                 frame.PositionUT = loopUT;
@@ -3180,7 +3195,9 @@ namespace Parsek
                 return frame;
             }
             frame.CoastLeadSeconds = timeline.CoastLeadAt(frame.PositionUT);
+            double besideUT = timeline.ToRecordedUT(frame.BesideUT);
             frame.PositionUT = timeline.ToRecordedUT(frame.PositionUT);
+            frame.AheadBesideSeconds = besideUT - frame.PositionUT;
             frame.WrapSeconds = frame.PositionUT - loopUT - frame.SkewSeconds;
             return frame;
         }

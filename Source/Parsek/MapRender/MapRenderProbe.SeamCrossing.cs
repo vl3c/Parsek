@@ -147,6 +147,11 @@ namespace Parsek
             return !placed && !standIn && (!iconSuppressed || lineActive || heldFadedOut);
         }
 
+        private static bool DrawsOwnOrbits(in GhostPlaybackLogic.LoopUnit unit, string recId, double currentUT)
+            => GhostPlaybackLogic.DrawsOwnOrbits(unit)
+                || (GhostMapPresence.TryGetCommittedRecordingById(recId, out int member, out _)
+                    && GhostMapPresence.LeaveOnTheMap(member, currentUT) != null);
+
         private void ObserveSeamCrossing(Vessel v, uint pid, int frame, double currentUT)
         {
             OrbitDriver driver = v.orbitDriver;
@@ -170,6 +175,8 @@ namespace Parsek
             seamCrossingScratch.Clear();
             bool inUnit = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit);
             ILaunchPath path = inUnit ? unit.PathOf(GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT)) : null;
+            List<OrbitSegment> flown = path?.OrbitsOf(member, rec.OrbitSegments)
+                ?? (inUnit ? GhostPlaybackLogic.AimedOrRecordedSegments(unit, rec, currentUT) : rec.OrbitSegments);
             var sample = new SeamCrossingTracker.Sample
             {
                 Pid = pid,
@@ -195,8 +202,7 @@ namespace Parsek
                 OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
                     ReadLineActive(v.orbitRenderer) == "True", fadedOut),
                 Reaimed = inUnit && unit.IsReaim,
-                Segments = path?.OrbitsOf(member, rec.OrbitSegments)
-                    ?? (inUnit ? GhostPlaybackLogic.AimedOrRecordedSegments(unit, rec, currentUT) : rec.OrbitSegments),
+                Segments = GhostMapPresence.LeaveOnTheMap(member, currentUT)?.OrbitsOf(flown) ?? flown,
                 LaunchLegs = path != null,
             };
             SeamCrossings.Observe(inUnit && !GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long _)

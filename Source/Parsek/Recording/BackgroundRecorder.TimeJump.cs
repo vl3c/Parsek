@@ -35,7 +35,7 @@ namespace Parsek
         }
 
         internal BackgroundRecaptureOutcome RecaptureOnRailsOrbit(
-            uint vesselPid, double ut, System.Func<uint, Vessel> vesselFinder)
+            uint vesselPid, double ut, System.Func<uint, Vessel> vesselFinder, string cause = "Time jump")
         {
             BackgroundRecaptureOutcome outcome = RecaptureOnRailsOrbitCore(
                 vesselPid, ut, vesselFinder, out string recordingId);
@@ -44,7 +44,7 @@ namespace Parsek
                 || outcome == BackgroundRecaptureOutcome.ReplacedSameUT)
             {
                 ParsekLog.Info("BgRecorder",
-                    "Time jump: orbit segment re-captured on rails: pid="
+                    cause + ": orbit segment re-captured on rails: pid="
                     + vesselPid.ToString(CultureInfo.InvariantCulture)
                     + " rec=" + (recordingId ?? "(null)") + " UT=" + utText
                     + " outcome=" + outcome);
@@ -52,7 +52,7 @@ namespace Parsek
             else
             {
                 ParsekLog.Verbose("BgRecorder",
-                    "Time jump: no background re-capture: pid="
+                    cause + ": no background re-capture: pid="
                     + vesselPid.ToString(CultureInfo.InvariantCulture)
                     + " rec=" + (recordingId ?? "(none)") + " UT=" + utText
                     + " outcome=" + outcome);

@@ -718,6 +718,13 @@ the updates below record how each verb arrived.
 > `load-fault-arg-invalid` and `load-fault-not-from-main-menu`. Contract below
 > (`#### LoadGame loadFault=<phase>`).
 
+> Update (`InvokeRewind reflyFault=ship-missing`, 2026-12-27): no new verb. `InvokeRewind` gains an
+> OPTIONAL `reflyFault=ship-missing` that makes the Re-Fly wait for a ship no save holds
+> (`RewindInvoker.ArmAutomationShipMissingFault`, armed seam only, taken by that Re-Fly's post-load
+> phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
+> `ERROR rewind-failed`. Absent, nothing changes. Any other value is
+> `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
+
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
 > vessel, and stock's `[` / `]` vessel cycle switched to it with `ForceSetActiveVessel`).
@@ -1740,7 +1747,7 @@ route with two or more stops shows between ticks: a one-stop run is dispatched a
 in one tick.
 
 **`cargo`** (added 2026-12-27) is a cargo row of the route's details: its tick (`deliver=`) and its
-`Spaces: - N +` stepper (`spaces=`), either or both, through the click body the window uses
+`Slots: - N +` stepper (`spaces=`), either or both, through the click body the window uses
 (`RouteCargoConfig`). It works in every route status, a ship under way included, and answers with
 `stop`, `item`, `isPart`, `deliver` and `spaces` as they are afterwards. The settings read back
 through `ListHandles kind=routes` (`route<i>cargo`).

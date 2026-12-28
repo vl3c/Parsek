@@ -559,10 +559,10 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("co-engaged with ARRIVAL HOLD"));
         }
 
-        /// <summary>Review F3: the committed moon-pass landing (duna-one-recorded) keeps today's
+        /// <summary>Review F3: the committed moon-pass landing (duna-one-recorded) keeps its
         /// rotation hold; ReaimLandingCensusTests pins every committed unit's hold.</summary>
         [Fact]
-        public void DunaOne_MoonPassLanding_KeepsTodaysHold()
+        public void DunaOne_MoonPassLanding_KeepsItsRotationHold()
         {
             CaptureLog();
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("duna-one-recorded");
