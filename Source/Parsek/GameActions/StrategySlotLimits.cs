@@ -59,7 +59,7 @@ namespace Parsek
             GameVariables variables = GameVariables.Instance;
             if (ReferenceEquals(variables, null)) return StockLimit(level);
             return variables.GetActiveStrategyLimit(StockFacilityLevels.NormalizedFromLedgerLevel(
-                StrategyReservationPredicates.AdministrationFacilityId, level));
+                KspFacilityIds.ToUpgradeableFacilityId("Administration"), level));
         }
     }
 }

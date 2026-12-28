@@ -44,7 +44,7 @@ class PortTests(unittest.TestCase):
         # modded-bluedog and, after a gap, modded-discovery, modded-procedural and
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
-        # modded-minor-planets above them).
+        # modded-minor-planets above them, modded-strategia after a gap).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -57,7 +57,8 @@ class PortTests(unittest.TestCase):
                           "modded-b9aero": 50360,
                           "modded-stations": 50380, "modded-usi": 50400,
                           "stock-nofixes": 50420,
-                          "modded-minor-planets": 50440})
+                          "modded-minor-planets": 50440,
+                          "modded-strategia": 50500})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))

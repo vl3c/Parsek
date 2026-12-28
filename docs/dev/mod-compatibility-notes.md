@@ -177,7 +177,7 @@ Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namesp
 - Astronaut Training needs nothing: the mod gives its experience from `onKerbalTypeChange`, which stock fires from the `ProtoCrewMember.type` setter (decompiled), so a hire the timeline makes again (`KerbalsModule.PromoteReachedCommittedHires`) gets it while the strategy runs.
 - Limits: after a rewind the Slot Machine draws new numbers for contracts not finished yet. `CustomBarnKit` with more than three Administration levels (Komplexity) reads the slot number of the nearest of the three ledger levels.
 
-**Status:** Support is being built (owner go 2026-12-28). Unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`, `StrategiaStrategiesTests`). Not flown.
+**Status:** Support is being built (owner go 2026-12-28). Unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`, `StrategiaStrategiesTests`). Lanes SGA-1 and SGA-2 on `modded-strategia` are written, not flown.
 
 ## Contract Configurator
 Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.

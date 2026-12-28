@@ -1,0 +1,175 @@
+schema = 1
+id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
+# =====================================================================================
+# SGA-1: A STRATEGIA STRATEGY WITH A MONTHLY PAYMENT, UPGRADED, ACROSS A REWIND
+# (todo STRATEGIA-SUPPORT; design-game-actions 3.15 step 9 and 11.x).
+#
+# THE HOST. `career-pad-craft` on `modded-strategia` (stock-minimal plus ReStrategia,
+# CustomBarnKit and Contract Configurator). The mod asks the open Administration for its
+# strategy limit in `CanBeActivated`, so every activation runs with that screen open.
+#
+# THE MOD (ReStrategia 2.0.0 source): Free Ice Cream I costs 35,000 funds; every 30 days
+# (648,000 s) its ReputationTicker takes 5,000 funds and gives 2.5 reputation while reputation is
+# under 250. Level II needs reputation 250 and the second Administration level, costs 100,000 less
+# the 35,000 of level I, switches level I off and takes over the reputation it gave. Switched
+# off by the player, a level takes that reputation back.
+#
+# PLAN (UTs are the plan):
+#   boot       Space Center, the Flea recovered, the Administration at level 2, +245 reputation
+#              by the cheat menu (244.6 after stock's curve), all BEFORE the launch.
+#   launch     100: the Settings Probe, recorded, committed: the rewind target.
+#   commit     200 level I; ~648,200 the monthly payment; 648,400 +60 reputation; 648,500 level II.
+#   rewind     to the launch: level I and level II both lie in the timeline's future.
+#   refused    both levels, FutureActivation.
+#   crossing 1 to 300: level I on, once, for nothing.
+#   crossing 2 to 648,700: the mod's own ticker pays the month again and Parsek counts it once;
+#              level II replaces level I and takes over the reputation given; pools as before.
+#   proof      level II switched off by the player: the reputation given (about 2.4) is taken back,
+#              so the memory was carried.
+#
+# FIRST THINGS TO READ if the first flight reds:
+#   - `CanBeActivated threw`: the Administration screen was not open.
+#   - `strategy-cannot-activate ... reputation`: the cheat or the ticker moved reputation by
+#     another amount than computed (244.55, 247.00, 306.12).
+#   - `Money scope resolved on` fewer methods than asked: the mod's class names changed.
+#
+# STATUS: AUTHORED 2026-12-28, not flown yet.
+# =====================================================================================
+tier = "operator"
+description = "Strategia across a rewind (todo STRATEGIA-SUPPORT): on career-pad-craft with ReStrategia installed, Free Ice Cream I is activated after a committed launch, pays its first month, and is upgraded to level II; after a Rewind-to-Launch both levels are refused as reserved, the crossing switches level I on without a cost, the month the mod pays again is counted once, level II replaces level I and takes over the reputation it gave, and the pools end where the rewind began."
+instanceProfile = "modded-strategia"
+tags = ["SGA-1", "career", "ledger", "rewind", "rewind-to-launch", "strategies", "mod-compat",
+        "action-blocking", "timeline-ops", "reading-run"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Administration" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "245" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # ---- the committed launch the rewind goes back to ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- level I, one month, level II ----
+  { cmd = "WarpToUT",       args = { ut = "200", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga1-commit" },                              expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "sga1-level-one" },                        expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "648400", maxRate = "10000" },                   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sga1-month-paid" },                          expect = "OK" },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "60" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "648500", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream2" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "sga1-level-two" },                        expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "648600", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",       args = { name = "sga1-01-before-rewind" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga1-before-rewind" },                       expect = "OK" },
+  # ---- back to the launch: both levels are the timeline's ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sga1-rewound" },                             expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sga1-refused" },                             expect = "OK" },
+  # ---- the dates pass again ----
+  { cmd = "WarpToUT",       args = { ut = "300", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga1-level-one-back" },                      expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "sga1-02-level-one-back" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "648700", maxRate = "10000" },                   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sga1-crossed" },                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "sga1-03-crossed" },                          expect = "OK", budget = 120 },
+  # ---- the reputation level I gave is level II's to take back ----
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "sga1-crossed" },                          expect = "OK" },
+  { cmd = "KscAction",      args = { action = "deactivate-strategy", strategy = "FreeIceCream2" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sga1-switched-off" },                        expect = "OK" },
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "648900", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The one pad recording; the check launch is unrecorded.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Strategia\\] Money scope resolved on [1-9][0-9]* of [0-9]+ method\\(s\\)",
+  "MISSIONMARK label=sga1-commit ut=[\\s\\S]*?kscaction action=activate-strategy target=FreeIceCream1 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-35000 ",
+  # The month: what the mod pays is filed under its own name.
+  "MISSIONMARK label=sga1-commit ut=(?:(?!MISSIONMARK label=sga1-month-paid )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only loss filed: type=FundsSpending [^\\r\\n]*reason=Strategia: Free Ice Cream ut=648[2-4][0-9]{2}",
+  "MISSIONMARK label=sga1-commit ut=(?:(?!MISSIONMARK label=sga1-month-paid )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning [^\\r\\n]*reason=Strategia: Free Ice Cream ut=648[2-4][0-9]{2}",
+  # The upgrade costs what is left after the level it replaces.
+  "MISSIONMARK label=sga1-month-paid ut=(?:(?!MISSIONMARK label=sga1-before-rewind )[\\s\\S])*?kscaction action=activate-strategy target=FreeIceCream2 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-65000 ",
+  "MISSIONMARK label=sga1-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=sga1-rewound ut=1[0-9]{2}\\.",
+  "MISSIONMARK label=sga1-rewound ut=(?:(?!MISSIONMARK label=sga1-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Activated on [^\\r\\n]+, blocked by timeline until then\\. target=FreeIceCream1",
+  # Level I comes back at its date.
+  "MISSIONMARK label=sga1-refused ut=(?:(?!MISSIONMARK label=sga1-level-one-back )[\\s\\S])*?PatchStrategies: activated=1 [^\\r\\n]*activatedIds=\\[FreeIceCream1\\]",
+  # The month the mod pays again is the same month.
+  "MISSIONMARK label=sga1-level-one-back ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Strategia: Free Ice Cream currency=funds ",
+  "MISSIONMARK label=sga1-level-one-back ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Strategia: Free Ice Cream currency=reputation ",
+  # Level II replaces level I and knows what it gave.
+  "MISSIONMARK label=sga1-level-one-back ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?PatchStrategies: activated=1 deactivated=1 [^\\r\\n]*activatedIds=\\[FreeIceCream2\\] deactivatedIds=\\[FreeIceCream1\\]",
+  "MISSIONMARK label=sga1-level-one-back ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?Strategy FreeIceCream2 takes over reputation given=2\\.[0-9]+ limit=500 from FreeIceCream1",
+  # The pools end where the rewind began.
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+?)(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga1-crossed ut=",
+  # Switched off by the player, it takes the reputation back.
+  "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-switched-off )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only loss filed: type=ReputationPenalty [^\\r\\n]*reason=Strategia: Free Ice Cream ",
+  "kscaction action=deactivate-strategy target=FreeIceCream2 applied=true",
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "Strategia is loaded but these methods were not found",
+  "this Strategia rule is not applied",
+  "CanBeActivated threw",
+  "PatchStrategies: threw",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "MISSIONMARK label=sga1-rewound ut=[\\s\\S]*kscaction action=activate-strategy target=[A-Za-z0-9]+ applied=true",
+]
+
+[runtime]
+# LoadGame 300 + marker Recover 60 + seven KscAction 420 + warps 120 x 6 + 300 x 2 + two editor
+# launches 600 + StartRecording 180 + CommitTree 120 + exit 120 + rewind 300 + four SaveGame 480 +
+# RunTests 540, plus short steps.
+budgetSeconds = 5200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
