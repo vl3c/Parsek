@@ -131,8 +131,8 @@ namespace Parsek
                 List<TrajectoryPoint> points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs);
                 if (surface.Rider != null)
                 {
-                    points = BesideTheCarrier(points ?? recorded.Points, recorded.TrackSections, surface);
-                    sections = BesideTheCarrier(sections ?? recorded.TrackSections, surface);
+                    points = surface.Rider.BesideTheCarrier(points ?? recorded.Points, recorded.TrackSections, surface.CarrierAim, planetBody);
+                    sections = surface.Rider.BesideTheCarrier(sections ?? recorded.TrackSections, surface.CarrierAim, planetBody);
                 }
                 if (surface.Tilts != null)
                 {
@@ -212,45 +212,6 @@ namespace Parsek
             }
             surfaces[key] = surface;
             return surface;
-        }
-
-        // The samples of a ship from the instant it was let go until it is on an orbit of its own: as far from the other ship as
-        // recorded, wherever that one is on its new coast. Not those that are metres beside a ship, which go where it is.
-        private List<TrajectoryPoint> BesideTheCarrier(List<TrajectoryPoint> samples, List<TrackSection> flatIn, AimedSurface surface, bool besideAShip = false)
-        {
-            List<TrajectoryPoint> result = null;
-            MoonBends.Rider rider = surface.Rider;
-            for (int i = 0; samples != null && i < samples.Count; i++)
-            {
-                TrajectoryPoint p = samples[i];
-                if (!rider.IsBefore(p.ut, besideAShip) || !(p.ut <= rider.On.EndUT)
-                    || (flatIn != null && FlatPointFrameDispatch.Classify(flatIn, p, out _) != FlatPointFrame.BodyFixed)
-                    || !rider.TryCarrierAt(p.ut, planetBody, out Vector3d was) || !rider.On.TryStateOn(surface.CarrierAim, p.ut, out Vector3d now, out _)
-                    || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
-                        MoonBends.StoredFrame(p, planetBody) + (now - was), planetBody, p.ut, out double lat, out double lon, out double alt))
-                    continue;
-                p.latitude = lat;
-                p.longitude = lon;
-                p.altitude = alt;
-                (result = result ?? new List<TrajectoryPoint>(samples))[i] = p;
-            }
-            return result ?? samples;
-        }
-
-        private List<TrackSection> BesideTheCarrier(List<TrackSection> sections, AimedSurface surface)
-        {
-            List<TrackSection> result = null;
-            for (int i = 0; sections != null && i < sections.Count; i++)
-            {
-                TrackSection s = sections[i];
-                if (s.referenceFrame == ReferenceFrame.Relative)
-                    s.bodyFixedFrames = BesideTheCarrier(s.bodyFixedFrames, null, surface, besideAShip: true);
-                else
-                    s.frames = BesideTheCarrier(s.frames, null, surface);
-                if (!ReferenceEquals(s.frames, sections[i].frames) || !ReferenceEquals(s.bodyFixedFrames, sections[i].bodyFixedFrames))
-                    (result = result ?? new List<TrackSection>(sections))[i] = s;
-            }
-            return result ?? sections;
         }
 
         /// <summary>

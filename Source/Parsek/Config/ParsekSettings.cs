@@ -314,7 +314,7 @@ namespace Parsek
 
         [GameParameters.CustomFloatParameterUI("Ghost audio volume", minValue = 0f, maxValue = 1f,
             stepCount = 20, displayFormat = "P0",
-            toolTip = "Volume multiplier for ghost vessel audio (engines, decouplers, explosions). 0 = muted.")]
+            toolTip = "Volume multiplier for ghost vessel audio (engines and explosions). 0 = muted.")]
         public float ghostAudioVolume = 0.7f;
 
         public LoopTimeUnit AutoLoopDisplayUnit
