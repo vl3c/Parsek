@@ -8317,7 +8317,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    INTERIM_CONSTITUENTS: dict = {
+        "PP-136-rescaled-pad-flag-commit": {"TerrainClearance"},
+    }
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
