@@ -733,7 +733,8 @@ namespace Parsek.Tests
                 string body = MethodBody(prepared, method, file);
                 Assert.Equal(1, Regex.Matches(body,
                     @"GUILayout\.Width\(LogisticsRoutePresentation\.StepperLabelWidth\)").Count);
-                Assert.Equal(1, Regex.Matches(body, @"GUILayout\.Width\(stepperValueWidth\)").Count);
+                // The value is centred, and drawn with the style that measured its cell.
+                Assert.Equal(1, Regex.Matches(body, @"stepperValueStyle,\s*GUILayout\.Width\(stepperValueWidth\)").Count);
                 Assert.Equal(2, Regex.Matches(body,
                     @"GUI\.skin\.button,\s*GUILayout\.Width\(LogisticsRoutePresentation\.StepperButtonWidth\)").Count);
                 // A "+" stepper draws through the rewatch edit lock's Button wrapper.
@@ -743,7 +744,7 @@ namespace Parsek.Tests
             }
             Assert.Contains("stepperRowHeight = LogisticsRoutePresentation.StepperRowHeight(", prepared);
             Assert.Contains("stepperValueWidth = LogisticsRoutePresentation.StepperValueCellWidth(", prepared);
-            Assert.Contains("detailStyle.CalcSize(", prepared);
+            Assert.Contains("stepperValueStyle.CalcSize(", prepared);
         }
 
         /// <summary>

@@ -1443,7 +1443,7 @@ authoring summary.
 
 `RouteCommand action=cargo route=<sel> item=<resource or part name> [stop=<n>] [deliver=true|false]
 [spaces=1..99]` (2026-12-27) presses a cargo row of the route's details; RVR-35 is its lane. A route
-stores each part type in one inventory space unless a lane raises it, so a spec whose later runs are to
+stores each part type in one inventory slot unless a lane raises it, so a spec whose later runs are to
 store the same part again sets `spaces=` first (RVR-2, RVR-16).
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
