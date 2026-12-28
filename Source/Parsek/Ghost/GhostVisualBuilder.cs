@@ -1433,6 +1433,14 @@ namespace Parsek
             ApplyFlagDecals(partConfig, partNode, prefab.transform.Find("model"), modelRoot,
                 cloneMap, partName, persistentId);
 
+            if (!meshesAndJettisonOnly)
+                GhostKerbalRig.Attach(prefab, persistentId, partRoot.transform, cloneMap, bone =>
+                {
+                    bool viaPartRoot = false;
+                    return ResolveGhostBone(bone, modelRoot, modelNode.transform, partRoot.transform, prefab,
+                        cloneMap, ref viaPartRoot);
+                });
+
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
             compoundPartInfo = TryFixupCompoundPartVisuals(prefab, partNode, partRoot.transform,

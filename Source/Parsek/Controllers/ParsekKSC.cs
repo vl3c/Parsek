@@ -1191,6 +1191,7 @@ namespace Parsek
                         allowTransientEffects: !justSpawned);
                     GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, state);
                     GhostPlaybackLogic.ApplyFlagEvents(state, rec, targetUT);
+                    GhostKerbalAnimator.Apply(state, rec, targetUT);
                 }
                 if (positioned)
                     ApplyKscFrameFx(state, suppressVisualFx);
@@ -1624,6 +1625,7 @@ namespace Parsek
                 GhostPlaybackLogic.ApplyPartEvents(i, rec, loopUT, state, allowTransientEffects: !justSpawned);
                 GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, i, state);
                 GhostPlaybackLogic.ApplyFlagEvents(state, rec, loopUT);
+                GhostKerbalAnimator.Apply(state, rec, loopUT);
             }
             if (suppressVisualFx)
                 GhostPlaybackLogic.StopAllRcsEmissions(state);
@@ -2170,6 +2172,7 @@ namespace Parsek
                         allowTransientEffects: !primaryCycleChanged);
                     GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, primaryState);
                     GhostPlaybackLogic.ApplyFlagEvents(primaryState, rec, loopUT);
+                    GhostKerbalAnimator.Apply(primaryState, rec, loopUT);
                 }
                 if (primaryPositioned)
                 {
@@ -2317,6 +2320,7 @@ namespace Parsek
                     GhostPlaybackLogic.ApplyPartEvents(recIdx, rec, loopUT, ovState);
                     GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, ovState);
                     GhostPlaybackLogic.ApplyFlagEvents(ovState, rec, loopUT);
+                    GhostKerbalAnimator.Apply(ovState, rec, loopUT);
                 }
                 if (positioned)
                 {
@@ -2375,6 +2379,7 @@ namespace Parsek
                     && overshootSeconds <= GhostPlaybackEngine.EndEventEffectsMaxOvershootSeconds);
             GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, recIdx, state);
             GhostPlaybackLogic.ApplyFlagEvents(state, rec, endUT);
+            GhostKerbalAnimator.Apply(state, rec, endUT);
         }
 
         /// <summary>
