@@ -2,10 +2,10 @@ schema = 1
 id = "FRZ-1-frozen-crew-across-rewind"
 tier = "operator"
 # FROZEN KERBALS ACROSS A REWIND (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD; owner go 2026-12-28).
-# First flight 2026-12-28: the player's rule held, two of the lane's own checks were red. Parsek had started
+# LIVE-PROVEN 2026-12-28 (`2026-12-28_2155`, 175 s). First flight (`2026-12-28_2105`): the player's rule held, two of the lane's own checks were red. Parsek had started
 # recording by itself 2 s after the first freeze button (Glykerol use), and again at the first thaw. So the
 # lane now switches autoRecordOnFirstModificationAfterSwitch off after every load, before it stops and drops
-# what a load re-took. Not flown again yet.
+# what a load re-took.
 #
 # The player's rule (docs/dev/design-frozen-kerbals.md): a frozen kerbal is aboard his ship. He is no
 # lost kerbal when the recording ends, a rewind frees him, and the ship that comes back at the end of
@@ -35,7 +35,7 @@ tier = "operator"
 # nightly one). (9) flight_efficiency.py check owed.
 description = "Three kerbals frozen in orbit with DeepFreeze and with USI Life Support's CryoTank count as aboard when the recording ends, are free after a rewind, are back frozen aboard the ship that comes back, and wake up there."
 instanceProfile = "modded-cryo"
-tags = ["FRZ-1", "deepfreeze", "usi-life-support", "modded-cryo", "crew", "rewind", "real-spawn", "time-jump", "pending-flight"]
+tags = ["FRZ-1", "deepfreeze", "usi-life-support", "modded-cryo", "crew", "rewind", "real-spawn", "time-jump"]
 
 [fixture]
 saveTemplate = "fixtures/saves/frozen-crew-lko"

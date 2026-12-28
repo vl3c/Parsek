@@ -781,7 +781,7 @@ Done:
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
 - **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
-  frozen in his ship when it comes back (1.0.7, not flown yet).
+  frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-background`, `modded-cryo`, and `steam-mirror`, a copy of

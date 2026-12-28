@@ -1073,7 +1073,7 @@ Read from the public repositories of github.com/JadeOfMaar after the owner's que
 ## DeepFreeze - frozen kerbals
 DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
 
-- Supported since 1.0.7: a frozen kerbal counts as aboard his ship, the ship comes back with him still frozen, and a ship Parsek removes harms nobody frozen in it. Rules, code and limits: `design-frozen-kerbals.md`; lane FRZ-1 on `modded-cryo`, not flown yet.
+- Supported since 1.0.7: a frozen kerbal counts as aboard his ship, the ship comes back with him still frozen, and a ship Parsek removes harms nobody frozen in it. Rules, code and limits: `design-frozen-kerbals.md`; lane FRZ-1 on `modded-cryo`, flown green 2026-12-28.
 - A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
 - Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
 - It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
