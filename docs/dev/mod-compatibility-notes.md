@@ -733,6 +733,19 @@ DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-
 
 **Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
 
+## Losket - scorch, soot and dust on parts (read on 2026-12-28)
+Read from its public source (Wylgrif/Losket, MIT, version 1.2.4 of 2026-12-25) after the owner's question. Not every file was read in full: its windows, storms, ground, hull and heat shield tile code were only searched. The GitHub release zip is the file CKAN lists (same sha256) and holds one DLL, one shader bundle, configs and textures. Neither the DLL nor the bundle was compared with the source. Not flown with Parsek, and not supported yet.
+
+- **What it does.** It adds three modules to every part but kerbals, asteroids and comets: reentry scorch, engine soot and dust. Each keeps its totals with the part and draws them with an extra see-through copy of the part's mesh and a shader of its own. It needs only ModuleManager.
+- **No clash found.** No Harmony patches and no network use. It writes no files but its own style presets, and works on the parts of loaded ships only, so it leaves replays alone. Dust lowers what a real solar panel makes, which changes nothing Parsek writes down that was found.
+- **Replays show clean parts.** A ghost is built from the part's prefab and runs no modules. The numbers are not lost: a recording keeps the part's `MODULE` nodes in its start and end snapshots, so a flight recorded with the mod installed could show its marks once support is built.
+- **Career, by reading.** Rewind and Re-Fly load a save, and the marks are in it. A ship Parsek puts back at the end of a recording comes from the end snapshot, with its marks. The mod itself cleans a ship on the pad (except scorch painted in the editor), and says recovery cleans too.
+- **Recordings get bigger with the mod installed, supported or not.** Estimated with made-up values in the snapshots of two test ships: about 40 bytes for a clean part and 300 for a part with all three marks. A snapshot of 68 parts went from 17 KB to 20 KB clean and 38 KB fully marked.
+
+How replays could show the marks, with the sizes and the open points: todo LOSKET-MARKS-ON-REPLAYS.
+
+**Status:** read from the source; nothing built, nothing flown.
+
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
 

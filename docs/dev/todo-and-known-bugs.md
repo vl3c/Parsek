@@ -102,6 +102,22 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, visual; OPEN, needs the owner's go]
+
+What the mod does and what works today is in `mod-compatibility-notes.md`, "Losket". The plan, all from reading:
+
+- **When the marks appear.** Take them from the snapshots a recording has: the start, the end, and the fresh start snapshot of each piece that separated, undocked or docked. Between two of them reentry scorch grows with the heat along the recorded path (the mod counts `1.83e-4 * sqrt(density) * speed^3` above 5000, from 200 m/s up; a ghost's speed and air density are worked out each frame already). The marks then depend on the time alone, so a loop, a jump and a rewatch start clean again by themselves, files do not grow, and old recordings gain them.
+- **Pieces of one flight.** The optimizer copies the start snapshot to the second piece and moves the end snapshot to the last, so the growth has to run over the whole row of pieces.
+- **No end snapshot** (a destroyed ship, a recovered one, a ship kept as a replay only): scorch can come from the path with the mod's formula. Which parts were shielded and how hot they got is then not known, and soot and dust stay as at the start.
+- **Soot and dust** do not follow the path. First step: blend them from start to end. Second step, for new recordings only: a few recorded values for each part when a mark changes visibly. 100 parts with 10 steps each are 1000 part events, 28 KB before compression.
+- **Drawing.** The mod's own overlay code by reflection, as with Firefly's flames. `LosketOverlayRig.CreateForTiles` takes a part and a list of meshes and only uses the part's position, so a stand-in may do; not tried. It clears earlier overlays under the same mesh, so three kinds of marks need care. Else write the shader values ourselves; the license allows it. By its code the shader works out the marks in the part's own space, so a moving ghost needs no new values each frame.
+- **What every overlay must respect.** The hull walkers (`GhostNotHull`), the owner of every material made (`GhostAssetOwner`) and the reduced ghost (`ReduceGhostFidelity`).
+- **Cost.** One more drawn copy of each mesh for each kind of mark, up to three. Not measured. Draw them on near ghosts only and set new values only when a mark changes.
+- **Other visual mods.** The overlay goes on last, over the final material: the mod picks its Deferred shader by that material. Its author lists Deferred, ReStock and Textures Unlimited (1.6.0.26 and later) as tested. Textures Unlimited swaps the material itself, so the two share no code, only the order.
+- Size: scorch with blended soot and dust is one medium pull request and a test install with the mod; the recorded steps are a second one.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
