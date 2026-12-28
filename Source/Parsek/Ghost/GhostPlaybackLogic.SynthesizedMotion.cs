@@ -315,7 +315,7 @@ namespace Parsek
             restored += RestoreModSpins(synth);
             ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
-            restored += RestoreModPoses(synth);
+            restored += RestoreModPoses(state, synth);
 
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
