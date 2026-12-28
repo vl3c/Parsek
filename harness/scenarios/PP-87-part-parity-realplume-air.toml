@@ -1,0 +1,97 @@
+schema = 1
+id = "PP-87-part-parity-realplume-air"
+tier = "operator"
+# PART GHOST PARITY OF REALPLUME'S PLUMES IN AIR (todo REALPLUME-SUPPORT). RealPlume's curves read
+# the density of the air, so a plume at the pad is short and bright and the same one in space is wide
+# and thin. PP-86's engines on the modded-realplume install, each case held over the KSC
+# showcase band from a pad host.
+#
+# TWO LABELS. `pp87`: every rocket engine full and low, taken into the air by `fx=plume-air`.
+# `pp87jet`: the engines that need air, by `fx=plume`.
+#
+# SIZING. PP-86's cases again, and PP-10's 14 jet cases, which took 316 s. A run step stops itself
+# after its `maxSeconds` and the next one resumes; a last step that answers `done=false` reads
+# INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. SmokeScreen
+# thins the live plumes above 1,000 particles over all craft and the ghost does not count toward
+# that, so read a denser ghost plume against the live particle count first.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: rockets and jets share it. (2) No
+# game-time wait. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
+# `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps. (7)
+# Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
+# flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, NEVER FLOWN.
+description = "AUTHORED 2026-12-28, never flown (todo REALPLUME-SUPPORT): part ghost parity of RealPlume in air on modded-realplume: every rocket engine and jet of KSP and Making History burning full and low beside its Parsek ghost over the KSC, over 3 + 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-realplume"
+tags = ["part-parity", "ghost-visual", "modded-realplume", "PP-87"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The rockets.
+  { cmd = "PartParitySweep", args = { label = "pp87", op = "reset", contexts = "air", fx = "plume-air" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp87", op = "run", source = "Squad,SquadExpansion", contexts = "air", fx = "plume-air", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp87", op = "run", source = "Squad,SquadExpansion", contexts = "air", fx = "plume-air", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp87", op = "run", source = "Squad,SquadExpansion", contexts = "air", fx = "plume-air", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The jets.
+  { cmd = "PartParitySweep", args = { label = "pp87jet", op = "reset", contexts = "air", fx = "plume" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp87jet", op = "run", source = "Squad,SquadExpansion", contexts = "air", fx = "plume", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp87jet", op = "run", source = "Squad,SquadExpansion", contexts = "air", fx = "plume", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp87 op=run ok=true label=pp87 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp87 elapsed=[0-9.]+s label=pp87 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp87jet op=run ok=true label=pp87jet done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp87jet elapsed=[0-9.]+s label=pp87jet done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume-air contexts=air install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume contexts=air install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 3240 s; the rest is the boot of the modded install.
+budgetSeconds = 3480
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

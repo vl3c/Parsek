@@ -414,7 +414,27 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-b9aero.toml"}, holders)
+        # RealPlume's plumes are SmokeScreen's too.
+        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml"}, holders)
+
+    def test_the_realplume_pins_carry_their_digests(self):
+        # Downloaded from KSP-RO's own releases 2026-12-28.
+        want = {
+            "realplume": ("13.3.2", "1b30da749575f8d8e010d3aa0d985f32da197e0941f562dad07606c47f679e1a",
+                          ["RealPlume"]),
+            "realplumestockconfigs": (
+                "4.0.8", "e4a6ac1771c9d20efc0a0a8e430d33ea1d2794892f30386946499bae9257b469",
+                ["RealPlume-Stock"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/KSP-RO/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-realplume.toml"}, holders)
 
     def test_the_station_pack_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.

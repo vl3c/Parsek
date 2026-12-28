@@ -396,6 +396,29 @@ class PartPackProfileTests(unittest.TestCase):
             self.assertNotIn("TweakScale", folders)
 
 
+class ModdedRealPlumeProfileTests(unittest.TestCase):
+    """modded-realplume (todo REALPLUME-SUPPORT, lanes PP-86 and PP-87) is stock-minimal plus
+    EXACTLY SmokeScreen, RealPlume and its stock configs."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_stock_minimal_plus_its_three_pins(self):
+        base, prof = self._load("stock-minimal.toml"), self._load("modded-realplume.toml")
+        self.assertEqual("modded-realplume", prof["name"])
+        self.assertEqual("automation/modded-realplume", prof["instanceDir"])
+        n = len(base.get("optionalMods", []))
+        self.assertEqual(base.get("optionalMods", []), prof["optionalMods"][:n])
+        added = prof["optionalMods"][n:]
+        self.assertEqual(["smokescreen", "realplume", "realplumestockconfigs"],
+                         [o["pin"] for o in added])
+        self.assertTrue(all(o["required"] for o in added))
+        for key in set(base) | set(prof):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(base.get(key), prof.get(key), key)
+
+
 class ModdedB9AeroProfileTests(unittest.TestCase):
     """modded-b9aero (todo B9-SXT-VEN-PARTS, lanes PP-58 to PP-61) is modded-restock without
     ReStock and ReStockPlus, which Ven's Stock Revamp conflicts with, plus EXACTLY the three part

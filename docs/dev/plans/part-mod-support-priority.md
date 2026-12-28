@@ -56,7 +56,7 @@ the default. Four kinds of gap:
   sizes are read, rank 1).
 - Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
   Infernal Robotics, RealChute canopies).
-- Effects: engine plumes from SmokeScreen. Waterfall plumes are replayed (rank 8).
+- Effects: nothing left. SmokeScreen (B9 Aerospace, RealPlume) and Waterfall plumes are replayed (section 9, rank 8).
 - Game state: science paid outside KSP's normal path, mod save data that a rewind brings back
   to the rewind point, and links between vessels that are not docking ports.
 
@@ -226,7 +226,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
-| RealPlume | 1.10M | In work, a job of its own (section 9) |
+| RealPlume | 1.10M | BUILT 2026-12-28 (section 9) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
@@ -261,4 +261,4 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flights owed) |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flights owed). HabTech Robotics is the part folder HabTech2 bundles, already covered |
-| RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
+| RealPlume | 1.10M | Its plumes were drawn without their spread, colours and transparency, and read the air wrongly | BUILT 2026-12-28 (todo REALPLUME-SUPPORT, install `modded-realplume`, lanes PP-86 and PP-87, flights owed; gaps: compatibility notes, "RealPlume") |

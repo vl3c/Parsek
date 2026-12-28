@@ -282,6 +282,8 @@ namespace Parsek.Tests
             Assert.Equal(all, words);
             Assert.True(TestCommandPartParitySweep.TryParseFx("plume-main,plume", out words, out isAll));
             Assert.Equal(new[] { "plume", "plume-main" }, words);
+            Assert.True(TestCommandPartParitySweep.TryParseFx("plume-air", out words, out isAll));
+            Assert.Equal(new[] { "plume-air" }, words);
             Assert.False(TestCommandPartParitySweep.TryParseFx("main", out _, out _));
         }
 
