@@ -26,8 +26,8 @@ tier = "operator"
 # the batch, which holds a ghost of the second ship against the real balloon (shown parts, place,
 # tilt, size); in the rewatch and at the Space Center the replay's balloon out, full, aimed up and gone.
 #
-# GUESSES (read a red against these): the landing time above; the recording count, since the split rules may cut at the liftoff
-# and the landing.
+# GUESSES (read a red against these): the landing time above; the recording count,
+# since the split rules may cut at the liftoff and the landing.
 #
 # NOT COVERED: a burst (it takes an hour's climb to 5 kPa; the batch shows one on a built ghost),
 # repacking by a kerbal, and the other planets' colours (B9PartSwitch looks, PP-105).
