@@ -3,7 +3,8 @@
 Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
 started on the owner's word 2026-12-22 ("ok, start work on them"), are built and flew green that day
 (lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
-are not started and wait for the owner's word. Sections 2 to 7 are the analysis as it stood before that work.
+are not started. The owner gave his go for ships built at a base (rank 3, with USI Konstruction of rank 4) on 2026-12-28; the
+rest waits for his word. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
 where it was readable; nothing was flown when this was written. Working copy of the same list:
 https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
@@ -76,7 +77,7 @@ totals (section 6).
 | 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two ships into one through docking ports; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
 | 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
 | 6 | Ground Construction (kits assembled by kerbals at a base) | 0.33M | Never flown; listed as outdated for 1.12.4 and later | Medium; only if it is maintained |
-| 7 | 3D printing: Sandcastle, OSE Workshop | 0.06M / 0.02M + 0.02M | Probably fine: printed parts land in stock inventories, which Parsek records | Small, measure only |
+| 7 | 3D printing: Sandcastle, OSE Workshop | 0.06M / 0.02M + 0.02M | Never flown. Sandcastle also builds whole ships, with the gap of rank 3. OSE Workshop prints into KIS inventories, which Parsek does not support | Small, measure only |
 
 ## 4. What each one needs
 

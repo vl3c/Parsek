@@ -794,15 +794,15 @@ interstellar engines.
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
 Not supported yet: the README's table "Not supported yet" is the player's list, with the reason for each group. The
-owner, 2026-12-28: "we may support them in the future but not yet". Nothing is built or tested for these, and each
-waits for the owner's word:
+owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
+tested for these, and each waits for the owner's word:
 
 - **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
 - **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
 - **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
 - **Building and colonies away from the space center** - except what is picked above.
 - **Moving or spawning ships by hand** - VesselMover, HyperEdit. Also Kerbal Konstructs hangars, unless players ask.
-- **KIS** - Parsek stays close to stock systems.
+- **KIS**, and OSE Workshop, which needs it - Parsek stays close to stock systems.
 - **Weapons** - BDArmory, Kerbal Powers Armory.
 - **Overhauls** - Realism Overhaul with RP-1 and Real Fuels, Kerbalism, Kerbal Construction Time, Principia.
 - **Mods that do a job Parsek does** - other multiplayer mods, other supply mods, FMRS.
