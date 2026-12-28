@@ -330,7 +330,7 @@ Owner: "we need notification messages in the color of the player when they do so
 Owner: "multiplayer saves should only be able to be opened with Parsek".
 
 - **The way (read in stock 1.12.5, not tried):** `Game(ConfigNode)` and `LoadGameDialog` refuse a save whose version is below 0.21.0; Resume Saved then
-  shows it as incompatible and its Load button stays grey. So Parsek writes such a version into a race save's files and keeps the real one in the race mark, and puts it
+  shows it as incompatible and does not open it. So Parsek writes such a version into a race save's files and keeps the real one in the race mark, and puts it
   back in the loaded node before stock reads it. Without Parsek, or with a Parsek before 1.1.0, KSP refuses the save.
 - **Look at first:** every way stock writes a save (persistent, quicksave, named save, autosave copies, the backup folder) and reads one (Resume Saved, F9, the two
   Load windows, the harness's LoadGame); the save's own upgrade steps (`KSPUpgradePipeline`), which must see the real version; the `.loadmeta` beside
@@ -343,13 +343,16 @@ Owner: "multiplayer saves should only be able to be opened with Parsek".
   `docs/dev/research/race-save-lock-2026-12-27.md`. What the look changed in the text above:
   - The version is `0.0.0.Parsek`, not a plain old one. Below 0.21.0 all of stock's upgrade steps refuse, but one passing step of a mod is enough for stock to
     run all of them over the save and write it back.
-  - The Load button of an incompatible save is not grey in 1.12.5: a click asks once more, and then stock says that the load failed.
+  - The Load button of an incompatible save is not grey in 1.12.5: a click asks once more, Ok then does nothing, and the
+    question stays until Cancel.
   - The real version stands beside the locked one and not in the race mark, which is written back as it was read and could be older than the save.
   - A lock Parsek cannot open would lose the save, because the Space Center writes a new `persistent.sfs` when it cannot load one. So nothing is locked
     unless both patches that open a locked save applied.
   - The switch is `RaceSaveLockIo.Writes`. Off, no more locked files are written, and the ones there are still open.
-  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. The lane on a KSP without Parsek is left out: `provision.py` makes no instance without
-    the DLL, and the harness drives KSP through it. A cell turns Parsek's readers off instead. One look by hand on such a copy would still be good.
+  - Lane `RACE-42-saves-need-parsek` (category `RaceSaveLock`), green on its first flight, 2026-12-27. No lane flies a KSP without Parsek, since every lane is
+    driven through it; a cell turns Parsek's readers off instead.
+  - Seen in a KSP without Parsek on 2026-12-28 (the owner's request): refused in the main menu, at the Space Center and in flight, and no save file
+    changed. `python tools/save_without_parsek.py` in a copy provisioned with `--without-parsek`; the table is in the research note.
 
 ### R7-12 Rivals' loops and supply routes are drawn
 

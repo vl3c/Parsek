@@ -31,8 +31,9 @@ Parsek puts the real one back before stock reads it.
 | The list in the Load windows | the `.loadmeta` when its time fits the save, else `LoadGame` and a new `.loadmeta` | Yes, both ways: "incompatible" | `PlayerProfileInfo.Load` |
 | Revert to launch | the kept node in memory | - | It never has the lock |
 
-The Load button of an incompatible save is not grey. A click asks "Confirmation Needed", then the load fails as in the
-table and the player is back at the menu.
+The Load button of an incompatible save is not grey. A click asks "Confirmation Needed: Save is incompatible with this version of
+KSP. Are you sure you want to continue?". Ok throws as in the table, so nothing loads, nothing says why, and the question stays
+until Cancel.
 
 ## Holes, and what closes them
 
@@ -44,5 +45,20 @@ table and the player is back at the menu.
 | A failed write, a crash, Parsek removed | The version is one line; the user guide says what to put there |
 
 Craft files and the flight state have versions of their own, which stay as they are. The harness reads no save's version.
-What a KSP without Parsek does with a race save is not flown: no instance of the harness is without the DLL. RACE-42
-runs stock's code with Parsek's readers off, which is the same code on the same file.
+RACE-42 runs stock's code with Parsek's readers off, which is the same code on the same file.
+
+## In the game, without Parsek
+
+Tried on 2026-12-28 in the `stock-tree` copy with Parsek taken out (KSPCommunityFixes and MechJeb still in), with copies of RACE-49's
+save: `harness/tools/save_without_parsek.py`, result `REFUSED, UNCHANGED`.
+
+| Way in | What the player sees |
+| --- | --- |
+| Main menu, Resume Saved | The row says "Save incompatible" and can be picked. Load asks as above; Ok throws `FormatException` and the question stays |
+| The same, for a save copied over by hand (its `.loadmeta` is older than the file) | The same. KSP reads the save again and writes a new `.loadmeta` |
+| `GamePersistence.LoadGame` on it | Null, and "The persistent SFS file is incompatible with this version of KSP." |
+| Space Center, Load, a locked quicksave | As from the main menu |
+| Flight, quickload of a locked quicksave | `FormatException`, the flight goes on |
+| The same kind of save without the lock | It opens |
+
+Every file of each save was hashed before and after: the same, but for the new `.loadmeta` of the copied one.
