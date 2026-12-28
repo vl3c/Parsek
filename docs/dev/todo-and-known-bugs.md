@@ -1604,7 +1604,8 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 9, 2026-12-27): ships that fly faster or slower to meet their station (`hurry` in a `LAUNCH`, `Core/StationHurry.cs`, `RaceWorld/RivalFlight.Hurry.cs`). 154 of the 167 routes and 56 of the 76 committed loops are told. No lane shows one yet.
 - With main's loop rules of 1.0.7 (merged 2026-12-28) a loop round one planet has one ship under way, so 67 of the 76 committed loops are told. A late ship whose flight ends at the dock is
   wholly beside its station earlier than the plan has it (`LoopStationAnchor.HandOverEndOf`), and it is told so. Open: `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c` (`station-on-the-ground`).
-- Open: loops whose ship is led along the station's orbit (Duna, Ike: 4). RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is written and not flown. RACE-46 (a ship docks
+- Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. No lane shows one yet.
+- RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
 - Open: loops launched again before they are over round one planet, and tours (part 2). Until then each shows its
   flight once, and the owner's log says `loop not shared: tree= reason=` or, for one launch alone, `launch left out: tree= at= reason=`.
@@ -2079,7 +2080,7 @@ Looped ships go on in their own launch. A loop has no place for the recording of
 through the stay, so that recording is looked through (`GoesOnIn`): the ship leaves its station without a gap too. A pause of over half a second in a chain is still blank (the own lane holds the
 ship there), under a fast warp a dock may be, and a piece that the ghost limits refuse in its first frame blinks (the own
 lane has a bridge). Tests: `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks`), `TheShipGoesOn_*` in
-`Race46/49/50/51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame.
+`Race46/49/50/51LaneLogTests`. Lane: RACE-51 watches a landing and a dock frame by frame (green 2026-12-28, no frame without the ship).
 
 ---
 

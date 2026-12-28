@@ -117,7 +117,9 @@ namespace Parsek.Tests.LoopRules
                 Assert.True(drawn.Worst <= Within(name), drawn.Worst + " m: " + drawn.Where);
                 Assert.True(drawn.WorstOnMap <= WithinOnMap(name), drawn.WorstOnMap + " m on the map");
                 Assert.True(drawn.WorstFading < 500.0, drawn.WorstFading + " m while an offset fades out");
-                Assert.True(drawn.WorstHanging < 1000.0, drawn.WorstHanging + " m where it hangs in space");
+                // This one hangs in space for 30 days while Kerbin turns under it: with 7,200 samples the ground turns 6 degrees between two, and the
+                // line between them is 5.5 km off at most (1.4 km with twice as many).
+                Assert.True(drawn.WorstHanging < (name == "duna-two-stations-recorded" ? 6000.0 : 1000.0), drawn.WorstHanging + " m where it hangs in space");
                 // Told once, it is no news: also where only some of the launches can be told.
                 string token = source.LoopsToken(rows);
                 log.Clear();

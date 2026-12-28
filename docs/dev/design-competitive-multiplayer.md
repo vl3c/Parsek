@@ -950,7 +950,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
           { SHIP recordingId startUT endUT drawnUntilUT ... }
           LOOP kind=listed tree fromUT untilUT number
           { WAY { SHIP recordingId part part ...
-                  { BESIDE recordingId orbit clock from comes leaves then at at ... } ... } ...
+                  { BESIDE recordingId orbit clock from comes leaves then at at ...
+                    along along ... } ... } ...
             HIDES recordingId ... parts
             LAUNCH ut turn way orbit orbit ... tilt ... hurry ... } ... }
                             - the missions the player flies again and again (7.7,
@@ -993,6 +994,10 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               (then), for a path that moves with it. "clock = ship"
                               is a station that goes by the clock of the ship, and
                               "from" the number of the BESIDE it comes over from.
+                              "along" is the way in along the station's orbit, up
+                              to the first "at": recorded date, and metres away
+                              from the planet, forward and out of the plane of the
+                              orbit; at least two, or none.
                               "hurry" (the number of a ship in its WAY from 1,
                               seconds, and from when until when after the launch) is a
                               ship that flies faster or slower for a time to meet its
@@ -2425,7 +2430,7 @@ Rival ghosts play at the game dates they were recorded, against the local player
     A ship that starts at a station leaves the rival's station in the same way. At a base on the ground it flies its own path; once
     the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked for more than about a quarter of an hour, it has samples for the
     minutes round the date that is shown only, written again as the clock goes on, and is on the station's own orbit before and after them and with a clock too fast to see the difference (`RivalFlight.Stay.cs`). A launch that flies beside a station,
-    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. Shown once: a loop led along the station's orbit (the stations of Duna and Ike).
+    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. A ship that is led in along the orbit of its station (at Duna and Ike) is told so: how far it is ahead or behind, above and beside, along that orbit.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its

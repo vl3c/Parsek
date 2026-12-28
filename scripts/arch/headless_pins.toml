@@ -29,14 +29,14 @@ top_things = [
     { thing = "game:Planetarium", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 1235, reachMethods = 5, directMethods = 0, instructions = 77234, reachInstructions = 1216, directInstructions = 0, leaks = 0 },
+    { name = "RaceCore", headless = true, methods = 1237, reachMethods = 5, directMethods = 0, instructions = 77490, reachInstructions = 1216, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 332, reachMethods = 16, directMethods = 6, instructions = 16736, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 371, reachMethods = 32, directMethods = 18, instructions = 14818, reachInstructions = 1712, directInstructions = 1059 },
     { name = "Trajectory", headless = true, methods = 446, reachMethods = 63, directMethods = 50, instructions = 30132, reachInstructions = 5214, directInstructions = 2274, leaks = 80 },
-    { name = "RaceExport", headless = false, methods = 188, reachMethods = 20, directMethods = 2, instructions = 13505, reachInstructions = 2832, directInstructions = 29 },
+    { name = "RaceExport", headless = false, methods = 189, reachMethods = 20, directMethods = 2, instructions = 13516, reachInstructions = 2832, directInstructions = 29 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9787, reachInstructions = 2503, directInstructions = 0, leaks = 5 },
-    { name = "RaceWorld", headless = false, methods = 739, reachMethods = 175, directMethods = 120, instructions = 43648, reachInstructions = 11841, directInstructions = 7333 },
-    { name = "Missions", headless = true, methods = 3741, reachMethods = 486, directMethods = 70, instructions = 297064, reachInstructions = 85015, directInstructions = 5290, leaks = 223 },
+    { name = "RaceWorld", headless = false, methods = 742, reachMethods = 175, directMethods = 120, instructions = 43971, reachInstructions = 11841, directInstructions = 7333 },
+    { name = "Missions", headless = true, methods = 3741, reachMethods = 486, directMethods = 70, instructions = 297173, reachInstructions = 85144, directInstructions = 5290, leaks = 223 },
     { name = "Reaim", headless = true, methods = 1411, reachMethods = 134, directMethods = 46, instructions = 92355, reachInstructions = 27530, directInstructions = 9256, leaks = 98 },
     { name = "GameActions", headless = false, methods = 2982, reachMethods = 585, directMethods = 267, instructions = 209258, reachInstructions = 63868, directInstructions = 32717 },
     { name = "SwitchIntent", headless = false, methods = 100, reachMethods = 24, directMethods = 5, instructions = 9644, reachInstructions = 3036, directInstructions = 115 },

@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S SUPPLY ROUTE COMES DOWN FROM A STATION TO A BASE BESIDE THIS PLAYER'S LAUNCH PAD, AND GOES BACK UP
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, bases on the ground, and routes that dock more than
-# once"; design docs/dev/design-competitive-multiplayer.md 7.7). FLOWN ONCE, NOT GREEN YET: 2026-12-27_2302 on
-# 12fa553cb7 showed all of it (both docks blank=0 jump=0.00) and was red on one pattern of the lane's own: see the readings.
+# once"; design docs/dev/design-competitive-multiplayer.md 7.7). LIVE-PROVEN 2026-12-28 (run 2026-12-28_0031 on
+# 2a70121f53, 351 s, both docks blank=0 jump=0.00). The first flight, 2026-12-27_2302, was red on one pattern of the lane's own: see the readings.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-base-route`). Her route goes from a station 150 km over Kerbin to a base
 # and back to the same station. The base stands 314 m north of the launch pad of Dan's own space center, the second of the four, and Dan's
