@@ -31,7 +31,8 @@ id = "KRASH-1-practice-flight-stays-off-the-timeline"
 #   - `equal=false`: compare `Timeline left by the practice flight` with the check line.
 #   - no `KRASH takes its price`: the funds after the return were not those at the start, so KRASH
 #     took nothing.
-#   - boot 2 with `reason=marked save loaded` instead of `game opened in`: Parsek saved in practice 2.
+#   - boot 2 without `reason=marked save loaded`: stock saves `persistent` about 15 frames into every
+#     flight (`FlightDriver.PostInit`), so the killed practice's save must carry Parsek's mark.
 #
 # FAST LANE: no mission, one warp on the pad, one flight for five questions; retry once.
 # STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
@@ -120,7 +121,7 @@ required = [
   # The price and nothing else: the start had 536558.
   "krashpractice complete: op=end scene=EDITOR running=false parsekOff=false ut=4[0-9]{2}\\.[0-9] funds=53[56][0-9]{3}[. ]",
   # ---- practice 2: killed, opened, put back ----
-  "relaunch: boot 2 of this attempt starts here[\\s\\S]*?\\[OffTimeline\\] Off the Parsek timeline: [^\\r\\n]*cause=Practice reason=game opened in a KRASH practice flight(?:(?!MISSIONMARK label=)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=off-timeline-return(?:(?!MISSIONMARK label=)[\\s\\S])*?krashpractice complete: op=over scene=SPACECENTER running=false parsekOff=false ut=4[0-9]{2}\\.",
+  "relaunch: boot 2 of this attempt starts here[\\s\\S]*?\\[OffTimeline\\] Off the Parsek timeline: [^\\r\\n]*cause=Practice reason=marked save loaded(?:(?!MISSIONMARK label=)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=off-timeline-return(?:(?!MISSIONMARK label=)[\\s\\S])*?krashpractice complete: op=over scene=SPACECENTER running=false parsekOff=false ut=4[0-9]{2}\\.",
   # The same timeline and the same funds as when it started.
   "MISSIONMARK label=krash1-ended ut=[\\s\\S]*?Timeline left by the practice flight: committedRecordings=([1-9][0-9]*) committedTrees=([1-9][0-9]*) [\\s\\S]*?relaunch: boot 2 [\\s\\S]*?Off-timeline return timeline check: committedRecordings before=-1 after=\\1 committedTrees before=-1 after=\\2 ",
   "MISSIONMARK label=krash1-ended ut=[\\s\\S]*?krashpractice begin: op=start scene=EDITOR [^\\r\\n]*funds=([0-9]+)[^0-9][\\s\\S]*?krashpractice complete: op=over [^\\r\\n]*funds=\\1[. ]",
