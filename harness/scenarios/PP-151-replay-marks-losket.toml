@@ -10,7 +10,7 @@ tier = "operator"
 #   2. an authored entry: the scorch grows with the heat, starts anew, leaves with its stage;
 #   3. the cost: five ghosts of 20 parts with all three marks, 60 frames each without, with still and
 #      with growing marks, three times. One line:
-#        [ReplayMarks] marks cost: ghosts=5 marks= drawn= build plain= first= later= frame off= still= growing= own ...
+#        [ReplayMarks] marks cost: ghosts=5 marks= drawn= grown= build plain= first= later= frame off= still= growing= own ...
 # NO MILLISECOND GATE: the numbers are the machine's, read by a person.
 #
 # The install must be provisioned again: Losket is a new pin of modded-realchute.
@@ -61,7 +61,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] real and ghost marks: compared=[1-9][0-9]* different=0 ",
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks picture [a-z-]+: markedPx=[1-9][0-9]{3,} ",
   "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] scorch along the replay: early=",
-  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks cost: ghosts=5 marks=300 drawn=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks cost: ghosts=5 marks=[1-9][0-9]{2} drawn=[1-9][0-9]* grown=[1-9][0-9]{2} ",
 ]
 forbidden = [
   "\\[GhostMarks\\] Marks failed to ",

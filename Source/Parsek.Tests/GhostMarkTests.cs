@@ -292,6 +292,25 @@ namespace Parsek.Tests
             Assert.Equal(15.0, plan.path.Soot(3).At(15), 6);
         }
 
+        [Fact]
+        public void LowAndFastWithAnEngineOnAllThreeMarksGrow()
+        {
+            // The flight the in-game cost cell plays.
+            Recording rec = Flight("a", Enumerable.Range(0, 151).Select(i => At(i, 2000.0 * Math.Max(0, i - 50), 40)).ToArray());
+            rec.PartEvents = new List<PartEvent> { Engine(50, 1, 1f) };
+            rec.GhostVisualSnapshot = Ship(PartNode(1), PartNode(2));
+            rec.VesselSnapshot = Ship(PartNode(1, 2e7f, 4f, 150f), PartNode(2, 2e7f, 4f, 150f));
+            GhostMarkPlan plan = GhostMarkSource.Build(rec, null, new FlatWorld());
+            foreach (GhostMarkKind kind in new[] { GhostMarkKind.Scorch, GhostMarkKind.Soot, GhostMarkKind.Dust })
+                foreach (uint pid in new uint[] { 1, 2 })
+                {
+                    float full = DoseAt(plan, pid, kind, 150);
+                    Assert.Equal(0f, DoseAt(plan, pid, kind, 45));
+                    Near(0.1, DoseAt(plan, pid, kind, 60) / full, 2);
+                    Near(0.4, DoseAt(plan, pid, kind, 90) / full, 2);
+                }
+        }
+
         [Theory]
         [InlineData("Prelaunch", false)]
         [InlineData("Landed", true)]

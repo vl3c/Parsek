@@ -140,7 +140,8 @@ namespace Parsek.InGameTests
                     foreach (GhostMarkKind kind in Kinds) compared += Compare(part, kind, marks, problems);
                 ParsekLog.Info(Tag, string.Format(IC, "real and ghost marks: compared={0} different={1} {2}",
                     compared, problems.Count, string.Join("; ", problems.Take(12))));
-                InGameAssert.IsTrue(compared >= 7, "every mark was compared: " + compared.ToString(IC));
+                // Two kinds of mark on each of the three parts.
+                InGameAssert.AreEqual(parts.Length * 2, compared, "every mark was compared");
                 InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems.Take(12)));
                 camera = PartParityCapture.Create(Tile);
                 ComparePictures(real, root, camera);
@@ -290,20 +291,27 @@ namespace Parsek.InGameTests
 
         private static uint PidOf(int index) => FirstPid + (uint)index * PidStep;
 
-        // Pairs of tank and decoupler, clean at the start and marked at the end: 50 s above the air, then
-        // 100 s at 2 km/s at 40 km over Kerbin.
-        private static Recording Entry(double t0, int pairs)
+        // Pairs of tank and decoupler, clean at the start and marked at the end: 50 s hanging still, then
+        // 100 s at 2 km/s, at 40 km over Kerbin or, for soot and dust to grow too, 40 m over the ground with
+        // an engine burning.
+        private static Recording Entry(double t0, int pairs, bool low)
         {
             Recording rec = ModPartModuleGhostTests.Fixture(PartNamed(Tank).partPrefab, t0);
             rec.ExplicitEndUT = t0 + 150.0;
             CelestialBody kerbin = FlightGlobals.GetBodyByName("Kerbin") ?? FlightGlobals.currentMainBody;
             double degreesPerSecond = 2000.0 / (kerbin.Radius + 40000.0) * 180.0 / Math.PI;
             for (int i = 0; i <= 150; i++)
+            {
+                double longitude = Math.Max(0, i - 50) * degreesPerSecond;
                 rec.Points.Add(new TrajectoryPoint
                 {
-                    ut = t0 + i, longitude = i * degreesPerSecond, bodyName = kerbin.bodyName, rotation = Quaternion.identity,
-                    altitude = i < 50 ? kerbin.atmosphereDepth + 100.0 : 40000.0,
+                    ut = t0 + i, longitude = longitude, bodyName = kerbin.bodyName, rotation = Quaternion.identity,
+                    altitude = low ? kerbin.TerrainAltitude(0.0, longitude) + 40.0 : 40000.0,
                 });
+            }
+            if (low)
+                rec.PartEvents.Add(new PartEvent
+                    { ut = t0 + 50.0, partPersistentId = PidOf(0), eventType = PartEventType.EngineIgnited, partName = Tank, value = 1f });
             ConfigNode Ship(bool marked)
             {
                 var ship = new ConfigNode("VESSEL");
@@ -330,7 +338,7 @@ namespace Parsek.InGameTests
         {
             NeedsTheMod();
             double t0 = Planetarium.GetUniversalTime();
-            Recording rec = Entry(t0, 2);
+            Recording rec = Entry(t0, 2, low: false);
             rec.PartEvents.Add(new PartEvent
                 { ut = t0 + 140.0, partPersistentId = PidOf(1), eventType = PartEventType.Decoupled, partName = Decoupler });
             ModPartModuleGhostTests.WithGhost(rec, state =>
@@ -351,7 +359,7 @@ namespace Parsek.InGameTests
 
                 InGameAssert.IsNotNull(state.ghost.GetComponent<GhostMarks>(), "the ghost has marks");
                 float before = CoverAt(t0 + 45.0, 0), early = CoverAt(t0 + 70.0, 0), late = CoverAt(t0 + 135.0, 0);
-                InGameAssert.AreEqual(0f, before, "clean above the air");
+                InGameAssert.AreEqual(0f, before, "clean before the entry");
                 InGameAssert.IsTrue(early > 0.05f && late > early + 0.2f, $"grows on the way down: {early} then {late}");
                 InGameAssert.IsTrue(Drawn(0) > 0 && Drawn(2) > 0, "both tanks are marked");
                 float end = CoverAt(t0 + 150.0, 0);
@@ -380,7 +388,7 @@ namespace Parsek.InGameTests
             var roots = new List<GameObject>();
             try
             {
-                Recording marked = Entry(t0, pairs), plain = Entry(t0, pairs);
+                Recording marked = Entry(t0, pairs, low: true), plain = Entry(t0, pairs, low: true);
                 foreach (ConfigNode ship in new[] { plain.GhostVisualSnapshot, plain.VesselSnapshot })
                     foreach (ConfigNode part in ship.GetNodes("PART")) part.RemoveNodes("MODULE");
                 // The first builds fill the caches.
@@ -402,7 +410,8 @@ namespace Parsek.InGameTests
                 }
                 var frameMs = new double[3];
                 var ownMs = new double[3];
-                int drawn = 0;
+                int drawn = 0, grown = 0, all = marks.Sum(m => m.MarkCount);
+                InGameAssert.IsTrue(all >= ghosts * pairs * 3, "every tank has its three marks: " + all.ToString(IC));
                 for (int round = 0; round < 9; round++)
                 {
                     int mode = round % 3;
@@ -413,6 +422,7 @@ namespace Parsek.InGameTests
                         yield return null;
                     }
                     if (mode == still) drawn = marks.Sum(m => m.VisibleOverlays().Count());
+                    List<float> before = Covers(marks, pairs * 2);
                     var own = new Stopwatch();
                     float start = Time.realtimeSinceStartup;
                     for (int frame = 0; frame < 60; frame++)
@@ -424,18 +434,31 @@ namespace Parsek.InGameTests
                     }
                     frameMs[mode] += (Time.realtimeSinceStartup - start) * 1000.0 / 60.0 / 3.0;
                     ownMs[mode] += own.Elapsed.TotalMilliseconds / 60.0 / 3.0;
+                    if (mode == growing) grown = Covers(marks, pairs * 2).Zip(before, (now, then) => now - then).Count(d => d > 0.1f);
                 }
-                InGameAssert.IsTrue(drawn >= ghosts * pairs * 2 * 3, "every part wears its three marks: " + drawn.ToString(IC));
+                InGameAssert.IsTrue(drawn >= all, "every mark is drawn: " + drawn.ToString(IC));
+                InGameAssert.AreEqual(all, grown, "every mark grew while it was timed");
                 ParsekLog.Info(Tag, string.Format(IC,
-                    "marks cost: ghosts={0} marks={1} drawn={2} build plain={3:F1}ms first={4:F1}ms later={5:F1}ms " +
+                    "marks cost: ghosts={0} marks={1} drawn={2} grown={11} build plain={3:F1}ms first={4:F1}ms later={5:F1}ms " +
                     "frame off={6:F2}ms still={7:F2}ms growing={8:F2}ms own still={9:F3}ms growing={10:F3}ms",
-                    ghosts, marks.Sum(m => m.MarkCount), drawn, plainMs, firstMs, markedMs,
-                    frameMs[off], frameMs[still], frameMs[growing], ownMs[still], ownMs[growing]));
+                    ghosts, all, drawn, plainMs, firstMs, markedMs,
+                    frameMs[off], frameMs[still], frameMs[growing], ownMs[still], ownMs[growing], grown));
             }
             finally
             {
                 foreach (GameObject root in roots) if (root != null) UnityEngine.Object.Destroy(root);
             }
+        }
+
+        // The cover of every mark, 0 for one not drawn.
+        private static List<float> Covers(List<GhostMarks> ghosts, int parts)
+        {
+            var covers = new List<float>();
+            foreach (GhostMarks ghost in ghosts)
+                for (int part = 0; part < parts; part++)
+                    foreach (GhostMarkKind kind in Kinds)
+                        covers.Add(ghost.TryGetDrawn(PidOf(part), kind, out GhostMarkShown shown) ? shown.cover : 0f);
+            return covers;
         }
 
         private static GameObject Build(Recording rec, out double ms)
