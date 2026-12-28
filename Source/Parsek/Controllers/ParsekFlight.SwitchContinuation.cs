@@ -74,6 +74,8 @@ namespace Parsek
             // still goes to the background, but the drone gets no landed seed, no intent
             // consume, no boarding branch and above all no post-switch auto-record arm.
             bool newVesselIsDrone = newVessel != null && CameraDrone.Is(newVessel);
+            uint previousChangePid = lastVesselChangePid;
+            lastVesselChangePid = newVessel != null ? newVessel.persistentId : 0u;
 
             // A switch made in map view: stock's MakeActive can hide the new vessel's map icon
             // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
@@ -318,6 +320,20 @@ namespace Parsek
                     $"pid={newPid} reason=marker-in-place-continuation " +
                     $"sess={ParsekScenario.Instance?.ActiveReFlySessionMarker?.SessionId ?? "<no-id>"}");
                 RecorderStateLog.RecState("OnVesselSwitchComplete:post", CaptureRecorderState());
+                return;
+            }
+
+            if (armDecision != PostSwitchAutoRecordArmDecision.None
+                && ParsekFlightPostSwitchAutoRecord.IsRepeatedVesselChangeOnThePad(previousChangePid, newPid,
+                    onThePad: newVessel.situation == Vessel.Situations.PRELAUNCH, hasActiveTree: activeTree != null))
+            {
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch not armed: vessel='{newVessel.vesselName ?? "<unnamed>"}' pid={newPid} " +
+                    "reason=same-ship-on-the-pad (the vessel change names the ship already flown)");
+                LogOnVesselSwitchCompleteRecState(
+                    "OnVesselSwitchComplete:post",
+                    CaptureRecorderState(),
+                    currentVesselSwitchRecoveryDiagnosticContext);
                 return;
             }
 

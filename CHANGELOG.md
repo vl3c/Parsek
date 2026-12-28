@@ -16,8 +16,14 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
+- **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
+  rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **Supply routes accept docks made with its latching arm ends and berthing rings.**
+  (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
+  gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
@@ -58,6 +64,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
+  with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
   camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
