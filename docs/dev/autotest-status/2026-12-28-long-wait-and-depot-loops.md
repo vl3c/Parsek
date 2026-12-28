@@ -13,5 +13,5 @@ They are not in the tables of `ForgedFlights`, so no matrix has a row for them.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-147-long-wait-round-kerbin-then-jool-loop | operator by the calibration discipline (stock-minimal) | **NOT FLOWN YET.** One launch, followed at 1x over the moment the laps are left out, 230 s after launch; the place is read from the ghost samples | D9 fast-forward |
-| FFL-148-depot-gone-and-recorded-again-loop | operator by the calibration discipline (stock-minimal) | **NOT FLOWN YET.** One launch: a far watch of the station's ghost 25 s after the undock, and over the start of its second recording | D9 fast-forward |
+| FFL-147-long-wait-round-kerbin-then-jool-loop | operator by the calibration discipline (stock-minimal) | **LIVE GREEN** (`2026-12-28_1917`). One launch, followed at 1x over the moment the laps are left out, 230 s after launch. The ghost samples have no jump: 2,237.6, 2,243.5 and 2,246.1 m/s before, over and after it | D9 fast-forward |
+| FFL-148-depot-gone-and-recorded-again-loop | operator by the calibration discipline (stock-minimal) | **LIVE GREEN** (`2026-12-28_1919`). One launch: a far watch of the station's ghost 25 s after the undock, and over the start of its second recording. It is drawn all the time at 2,170 m/s, with no jump into the second recording. After its last recording nothing is drawn of it (the rule); a camera that follows it holds the last place | D9 fast-forward |
