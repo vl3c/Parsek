@@ -69,6 +69,21 @@ namespace Parsek.Tests
             Assert.Equal(MunMaxTerrain, OrbitClearance.ComputePeriapsisFloorAltitude(0.0, MunMaxTerrain));
         }
 
+        // catches: mountains Sigma Dimensions makes higher than PQS.radiusMax says (Kerbin 10 times larger: 5 times higher).
+        // The lambda is that mod's own OnVertexBuildHeight (PQSMod_SigmaDimensions.cs, 0.11.7).
+        [Theory]
+        [InlineData(1.0, 1.0, 1.0)]
+        [InlineData(2.5, 0.76, 1.9)]
+        [InlineData(10.0, 0.5, 5.0)]
+        [InlineData(0.0, 1.0, 1.0)]
+        public void TerrainScale_IsWhatTheScalingModMakesOfTheGround(double resize, double landscape, double expected)
+        {
+            const double radius = 6000000.0;
+            double scale = OrbitClearance.MeasureTerrainScale(radius,
+                data => data.vertHeight = radius + (data.vertHeight - radius) * resize * landscape);
+            Assert.Equal(expected, scale, 6);
+        }
+
         [Fact]
         public void PeriapsisFloor_FallsBackToSeaLevel()
         {

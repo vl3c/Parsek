@@ -109,6 +109,17 @@ reason = "names the list of orbits of such a view"
 ByOrbits = "process: weak keys, an entry lives as long as its list"
 
 [[type]]
+name = "Parsek.EvaMotionPoll"
+default = "process"
+reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
+
+[[type]]
+name = "Parsek.GhostKerbalAnimator"
+reason = "moves the kerbals of a ghost"
+[type.fields]
+samples = "scoped: the clips of one kerbal's pose; KerbalPoseResolver.Resolve empties it before filling it, and nothing reads it after that kerbal"
+
+[[type]]
 name = "Parsek.RecordingStore"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -587,7 +598,7 @@ reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid;
 [[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
-reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
+reason = "per-body deletion altitude bisected once from the body's pressure curve, and the factor a mod scales its ground by; celestial bodies do not change inside a KSP process"
 
 [[type]]
 name = "Parsek.LedgerTimelineSignal"

@@ -210,6 +210,7 @@ namespace Parsek
             var modPoseStates = new Dictionary<ulong, TransientPartState>();
             var evaJetpackStates = new Dictionary<ulong, TransientPartState>();
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
+            var evaMotionStates = new Dictionary<ulong, TransientPartState>();
 
             for (int i = 0; i < indexedEvents.Count; i++)
             {
@@ -347,6 +348,13 @@ namespace Parsek
                     case PartEventType.EvaRagdollEnded:
                         evaRagdollStates[key] = BuildTransientState(
                             evt, active: false, value: 0f, seedEventType: PartEventType.EvaRagdollEnded);
+                        break;
+                    // The tail goes on with the motion where the head left it, not from its start.
+                    case PartEventType.EvaMotionChanged:
+                        TransientPartState motion = BuildTransientState(evt, active: true, value: evt.value);
+                        motion.ModuleIndex = EvaMotionElapsed.Encode(
+                            EvaMotionElapsed.Decode(evt.moduleIndex) + splitUT - evt.ut);
+                        evaMotionStates[key] = motion;
                         break;
                     // The THRUST pair follows the RCS RULE and is absent from this reducer on
                     // purpose: "not thrusting" is the prefab default, so only the ACTIVE direction
@@ -516,6 +524,7 @@ namespace Parsek
                 evaJetpackStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
                 evaRagdollStates, seeds, splitUT, ref visualStateOffSeeds);
+            visualStateSeeds += AppendActiveStateSeeds(evaMotionStates, seeds, splitUT);
             // Heat stays ACTIVE-ONLY on purpose. The inactive direction here is
             // ThermalAnimationCold, and cold is what the spawn pass already lays down
             // unconditionally (PopulateHeatInfos / step 3a of the loop-cycle re-apply) —
@@ -702,6 +711,7 @@ namespace Parsek
                 case PartEventType.EvaJetpackStowed:
                 case PartEventType.EvaRagdollStarted:
                 case PartEventType.EvaRagdollEnded:
+                case PartEventType.EvaMotionChanged:
                     return true;
                 default:
                     return false;
@@ -783,6 +793,8 @@ namespace Parsek
                     return 16;
                 case PartEventType.ModulePoseSet:
                     return 17;
+                case PartEventType.EvaMotionChanged:
+                    return 18;
                 default:
                     return 0;
             }
