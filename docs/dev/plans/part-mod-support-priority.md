@@ -256,7 +256,7 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 
 | Mod | CKAN downloads | What a player sees wrong today | State |
 | --- | --- | --- | --- |
-| Sterling Systems | 0.60M, all its packages counted together | Nearly all parts replay already; its heat resource can count as supply route cargo, and a few glows and dishes stand still | In work |
+| Sterling Systems | 0.60M, all its packages counted together | Nearly all parts replay already; its heat resource can count as supply route cargo, some glows do not change, and four solar dishes turn but do not tilt | In work |
 | ReStock, already supported | 1.96M | Its two ore converters do not open on replays | In work |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs do not move at launch | In work |
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules are not replayed | In work |
