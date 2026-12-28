@@ -703,6 +703,26 @@ Known gaps. A servo in rotor mode is recorded as positions four times a second f
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
 
+## Dock Rotate - docked ships and motors that turn
+Todo DOCK-ROTATE-TURNS, owner go 2026-12-28, version 1.12.1.57 (github.com/peteletroll/DockRotate, MIT). Read 2026-12-28 from its source; the release DLL, decompiled, matches it. The recording and the replay are those of KSP's own port rotation: `docs/dev/dock-undock-recording-structure.md` 2.3.
+
+The mod puts `ModuleDockRotate` on every docking port and has motor parts with `ModuleNodeRotate`, which turn what hangs on one of their attach nodes (or themselves, when they hang by that node). Both turn the real parts against each other, smoothly or in steps, without a limit.
+
+| | |
+|---|---|
+| A turn from either port, smooth, stepped, endless or with counter-rotation | recorded and replayed |
+| Snap and auto-snap | the same turns, so nothing of their own |
+| A motor (`MotorPoint`, or any part with `ModuleNodeRotate`), also one that is turned itself | recorded and replayed |
+| A motor that turns a strut's end or a part on its surface node | recorded and replayed: the node is found by the name or the partner the mod saved |
+| Its struts and autostruts | nothing: it relaxes and restores them itself, and a ghost has none |
+| A weld (an engineer on EVA, "WELD") | no separation and no explosion; the ports are gone on the replay, with a gap where they were |
+| Turning during time warp on rails | the mod stops a turn before the ship goes on rails |
+| KSP's own rotation on the same port | the mod refuses to turn a port whose stock angle is not zero; both are recorded alike |
+
+Safe to install beside Parsek: it changes no save data of ours, and a ghost carries no modules it could turn. Its weld (`JointWelder`) is patched by name (`Patches/DockRotateWeldPatches.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it.
+
+**Status:** xUnit-proven (`JointTurnTests`, `JointWeldTests`). In-game category `DockRotate` (4, FLIGHT, skips without the mod) on `modded-parts`, lane PP-120, not flown yet.
+
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
 

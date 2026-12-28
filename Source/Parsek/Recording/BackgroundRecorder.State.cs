@@ -120,6 +120,7 @@ namespace Parsek
             public Dictionary<ulong, FlightRecorder.RoboticMotionWindow> roboticMotionWindows =
                 new Dictionary<ulong, FlightRecorder.RoboticMotionWindow>();
             public HashSet<ulong> loggedRoboticModuleKeys = new HashSet<ulong>();
+            public readonly JointTurnState jointTurns = new JointTurnState();
             /// <summary>One-shot log guard for the M5 cached-module ownership guard: a cached
             /// engine / RCS / robotic entry whose part has left this BG vessel is reported once
             /// per key, not once per physics frame.</summary>

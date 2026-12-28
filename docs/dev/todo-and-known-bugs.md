@@ -21,6 +21,31 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; BUILT 2026-12-28, lane PP-119 not flown yet]
+
+- KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
+- Built: the active and the background recorder read the angle on the parts themselves while a port says it turns, and write it as servo events under module numbers no servo has; the ghost turns the part and everything beyond it, and the rings of the ports. What counts as a turn, the numbers and the replay: `docs/dev/dock-undock-recording-structure.md` 2.3.
+- A visit that only turned a port is an action, like a servo's motion: the visit is kept. Settling after a dock is not one.
+- Older recordings do not turn: the angle is not in them.
+- Lane PP-119: a turn at either port, an undock in the middle of a turn, a loop's next pass, and both recorders. The unit tests are `JointTurnTests`.
+
+---
+
+## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 not flown yet]
+
+- What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
+- OPEN, small: after a weld the replay shows the two ports gone and a gap where they were, until the next recording of that ship begins. The mod slides the parts together over 4 s; the recorder does not write that slide.
+
+---
+
+## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+
+- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
+- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
+- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.

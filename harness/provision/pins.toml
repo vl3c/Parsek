@@ -837,6 +837,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[dockrotate]
+# Dock Rotate 1.12.1.57 (peteletroll, MIT; file name 1.12.5.57): turns docked ships and motor parts
+# (todo DOCK-ROTATE-TURNS). Its ModuleManager patch adds ModuleDockRotate to every docking port; the
+# ModuleManager 4.2.3 it bundles stays in the zip. Read before it was pinned: the
+# release DLL, decompiled, matches the tag's source. The checksum is also CKAN's. Zip layout
+# confirmed at the download of 2026-12-28: GameData/DockRotate/. 278021 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.1.57"
+downloadUrl = "https://github.com/peteletroll/DockRotate/releases/download/v1.12.1.57/DockRotate-1.12.5.57.zip"
+sha256 = "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff"
+gamedataFolders = ["DockRotate"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

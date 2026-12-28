@@ -1274,6 +1274,16 @@ namespace Parsek
         /// part itself is one of <see cref="followers"/>.
         /// </summary>
         public InfernalJointGhostInfo infernalJoint;
+        /// <summary>Docked parts that turn (JointTurn): the still frame at the node, whose child
+        /// <see cref="servoTransform"/> is; null for every other servo and for a port's ring.</summary>
+        public Transform turnPivot;
+        /// <summary>The part that moves when it is not the one the events name (JointTurn: the events
+        /// name the part with the turning node); 0 = <see cref="partPersistentId"/>.</summary>
+        public uint movingPartPid;
+
+        /// <summary>The still frame of a joint on which the whole part moves, or null.</summary>
+        public Transform JointPivot => infernalJoint != null ? infernalJoint.pivot : turnPivot;
+        public uint MovingPartPid => movingPartPid != 0u ? movingPartPid : partPersistentId;
     }
 
     /// <summary>
@@ -1506,6 +1516,8 @@ namespace Parsek
         public List<RcsGhostInfo> rcsInfos = new List<RcsGhostInfo>();
         public List<RoboticGhostInfo> roboticInfos = new List<RoboticGhostInfo>();
         /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
+        /// <summary>Parts whose docking port can turn (GhostVisualBuilder.NoteTurningPort).</summary>
+        public readonly List<int> turningPortIndices = new List<int>();
         public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
             new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>

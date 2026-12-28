@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>What one recorder knows of the turning docked parts of one vessel.</summary>
+    internal sealed class JointTurnState
+    {
+        internal Vessel vessel;
+        internal int partCount;
+        internal List<JointTurnSource> sources;
+        internal readonly Dictionary<ulong, JointTurnTrack> tracks = new Dictionary<ulong, JointTurnTrack>();
+        /// <summary>The joint now turning a part, so two modules on one joint record it once.</summary>
+        internal readonly Dictionary<uint, ulong> turningChildren = new Dictionary<uint, ulong>();
+    }
+
+    /// <summary>One docking port, or one <c>ModuleNodeRotate</c> of the Dock Rotate mod.</summary>
+    internal sealed class JointTurnSource
+    {
+        internal Part part;
+        /// <summary>The number among its kind on the part, below <see cref="JointTurn.ChannelsPerKind"/>.</summary>
+        internal int ordinal;
+        /// <summary>The node's axis in the part's frame, read from the part's prefab as the ghost builder does.</summary>
+        internal Vector3 axis;
+        internal ModuleDockingNode port;
+        /// <summary>The Dock Rotate module of the part, or null.</summary>
+        internal PartModule dockRotate;
+        internal AttachNode node;
+        internal Transform ring;
+        internal Quaternion ringRest;
+        internal Vector3 ringAxis;
+    }
+
+    /// <summary>
+    /// Reads docked parts that turn against each other (<see cref="JointTurn"/>), for the active and
+    /// the background recorder alike. The angle is measured on the parts themselves; the modules are
+    /// asked only whether they turn.
+    /// </summary>
+    internal static class JointTurnPoll
+    {
+        internal const string DockRotateModuleName = "ModuleDockRotate";
+        internal const string NodeRotateModuleName = "ModuleNodeRotate";
+        internal const string NodeRotateNodeField = "rotatingNodeName";
+        /// <summary>Public, and written by the mod every frame: true from the start of a turn to its end.</summary>
+        internal const string MovingField = "angleIsMoving";
+        internal const string NodeRotatePartnerField = "otherPartFlightID";
+
+        /// <summary>Appends the servo events of this physics frame. Costs one flag read for each
+        /// docking port while nothing turns, and nothing on a vessel without ports.</summary>
+        internal static void Poll(Vessel v, JointTurnState state, HashSet<ulong> activeKeys,
+            Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            if (v == null || v.parts == null) return;
+            if (!ReferenceEquals(state.vessel, v) || state.partCount != v.parts.Count)
+            {
+                EndTurnsOfPartsGone(v, state, activeKeys, lastValues, ut, sink);
+                state.vessel = v;
+                state.partCount = v.parts.Count;
+                state.sources = FindSources(v, sink);
+            }
+            for (int i = 0; state.sources != null && i < state.sources.Count; i++)
+            {
+                JointTurnSource source = state.sources[i];
+                if (source.part == null || !ReferenceEquals(source.part.vessel, v)) continue;
+                PollJoint(state, source, activeKeys, lastValues, ut, sink);
+                if (source.ring != null)
+                    PollRing(state, source, activeKeys, lastValues, ut, sink);
+            }
+        }
+
+        /// <summary>A part that leaves the vessel while it turns takes its source along, so its turn ends here.</summary>
+        private static void EndTurnsOfPartsGone(Vessel v, JointTurnState state,
+            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            if (!ReferenceEquals(state.vessel, v)) return;
+            for (int i = 0; state.sources != null && i < state.sources.Count; i++)
+            {
+                JointTurnSource source = state.sources[i];
+                if (source.part != null && ReferenceEquals(source.part.vessel, v)) continue;
+                EndTurn(state, source, JointKey(source), activeKeys, lastValues, ut, sink);
+                if (source.ring != null)
+                    EndTurn(state, source, RingKey(source), activeKeys, lastValues, ut, sink);
+            }
+        }
+
+        private static void EndTurn(JointTurnState state, JointTurnSource source, ulong key,
+            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            if (activeKeys.Contains(key))
+                Step(state, key, source.part, null, false, false, 0f, activeKeys, lastValues, ut, sink);
+        }
+
+        private static ulong JointKey(JointTurnSource source) => PartModuleKey.Encode(source.part.persistentId,
+            (source.port != null ? JointTurn.PortJointBase : JointTurn.NodeJointBase) + source.ordinal);
+
+        private static ulong RingKey(JointTurnSource source)
+            => PartModuleKey.Encode(source.part.persistentId, JointTurn.PortRingBase + source.ordinal);
+
+        private static void PollJoint(JointTurnState state, JointTurnSource source,
+            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            Part other = source.port != null ? DockedParent(source) : NodePartner(source);
+            bool signal = other != null && (source.port != null
+                // The mod says so on both ports of a pair (they share one JointMotion).
+                ? source.port.IsRotating || source.port.otherNode.IsRotating || IsMoving(source.dockRotate)
+                : IsMoving(source.dockRotate));
+            ulong key = JointKey(source);
+            if (!signal && !activeKeys.Contains(key)) { Forget(state, key); return; }
+
+            uint child = other == null ? 0u
+                : (ReferenceEquals(source.part.parent, other) ? source.part : other).persistentId;
+            if (child != 0u)
+            {
+                if (state.turningChildren.TryGetValue(child, out ulong turning) && turning != key
+                    && activeKeys.Contains(turning)) return;
+                state.turningChildren[child] = key;
+            }
+            float degrees = other == null ? 0f
+                : JointTurn.JointAngleDegrees(RotationOf(source.part), RotationOf(other), source.axis);
+            Step(state, key, source.part, other, signal, other != null, degrees, activeKeys, lastValues, ut, sink);
+        }
+
+        private static void PollRing(JointTurnState state, JointTurnSource source,
+            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            ulong key = RingKey(source);
+            bool signal = source.port.IsRotating;
+            if (!signal && !activeKeys.Contains(key)) { Forget(state, key); return; }
+            float degrees = JointTurn.TwistDegrees(
+                JointTurn.Conjugate(source.ringRest) * source.ring.localRotation, source.ringAxis);
+            Step(state, key, source.part, null, signal, true, degrees, activeKeys, lastValues, ut, sink);
+        }
+
+        /// <summary>A joint at rest keeps no track, so its next turn starts from where it then stands.</summary>
+        private static void Forget(JointTurnState state, ulong key)
+        {
+            if (state.tracks.Count > 0) state.tracks.Remove(key);
+        }
+
+        private static void Step(JointTurnState state, ulong key, Part part, Part other, bool signal, bool readable,
+            float degrees, HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            if (!state.tracks.TryGetValue(key, out JointTurnTrack track))
+                state.tracks[key] = track = new JointTurnTrack();
+            PartEvent? evt = track.Step(key, part.partInfo?.name ?? "unknown", signal, readable, degrees, ut,
+                activeKeys, lastValues);
+            if (!evt.HasValue) return;
+            sink.Events.Add(evt.Value);
+            ParsekLog.Verbose(sink.Tag, string.Format(CultureInfo.InvariantCulture,
+                "Part event: {0} '{1}' pid={2} midx={3} val={4:F3} ({5}{6}){7}",
+                evt.Value.eventType, evt.Value.partName, evt.Value.partPersistentId, evt.Value.moduleIndex,
+                evt.Value.value, JointTurn.IsPortRing(evt.Value.moduleIndex) ? "port ring" : "joint turn",
+                other != null ? " against '" + other.partInfo?.name + "' pid=" + other.persistentId : "",
+                sink.EventSuffix()));
+        }
+
+        /// <summary>The parent part when this port is the child side of a docked pair, else null: the
+        /// pair is recorded once, on the part that hangs on the other.</summary>
+        private static Part DockedParent(JointTurnSource source)
+        {
+            ModuleDockingNode partner = source.port.otherNode;
+            Part parent = source.part.parent;
+            return partner != null && parent != null && ReferenceEquals(partner.part, parent) ? parent : null;
+        }
+
+        private static Part NodePartner(JointTurnSource source)
+        {
+            Part partner = source.node.attachedPart;
+            // The mod finds the partner by its saved flight id where stock lost the node's link.
+            if (partner == null && Field(source.dockRotate, NodeRotatePartnerField) is uint id && id != 0u)
+            {
+                if (source.part.parent != null && source.part.parent.flightID == id) return source.part.parent;
+                for (int i = 0; i < source.part.children.Count; i++)
+                    if (source.part.children[i].flightID == id) return source.part.children[i];
+            }
+            if (partner == null) return null;
+            return ReferenceEquals(source.part.parent, partner) || ReferenceEquals(partner.parent, source.part)
+                ? partner : null;
+        }
+
+        private static bool IsMoving(PartModule module) => Field(module, MovingField) is bool moving && moving;
+
+        private static object Field(PartModule module, string name)
+            => module != null ? module.Fields[name]?.GetValue(module) : null;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Quaternion RotationOf(Part part) => part.transform.rotation;
+
+        // ------------------------------------------------------------------ what a vessel has
+
+        private static List<JointTurnSource> FindSources(Vessel v, PartPollSink sink)
+        {
+            List<JointTurnSource> found = null;
+            int rings = 0;
+            for (int i = 0; i < v.parts.Count; i++)
+            {
+                Part part = v.parts[i];
+                Part prefab = part != null ? part.partInfo?.partPrefab : null;
+                if (prefab == null) continue;
+                PartModule dockRotate = null;
+                int ports = 0, nodes = 0;
+                for (int m = 0; m < part.Modules.Count; m++)
+                    if (part.Modules[m] != null && part.Modules[m].moduleName == DockRotateModuleName)
+                        dockRotate = part.Modules[m];
+                for (int m = 0; m < part.Modules.Count; m++)
+                {
+                    PartModule module = part.Modules[m];
+                    JointTurnSource source = null;
+                    if (module is ModuleDockingNode port)
+                    {
+                        int ordinal = ports++;
+                        // Either port of a pair can turn it, so a port that cannot turn itself is
+                        // kept too; its joint is read only when the other one says that it turns.
+                        if (ordinal < JointTurn.ChannelsPerKind
+                            && TryReadPortNode(prefab, port, out _, out Vector3 axis))
+                        {
+                            source = new JointTurnSource
+                            {
+                                ordinal = ordinal,
+                                axis = axis,
+                                port = port,
+                                // The mod turns a part's first port only (ModuleDockRotate.setupLocalAxis).
+                                dockRotate = ordinal == 0 ? dockRotate : null,
+                            };
+                            if (TryReadPortRing(prefab, port, out Transform rest, out source.ringAxis))
+                            {
+                                source.ring = part.FindModelTransform(port.rotationTransformName);
+                                source.ringRest = rest.localRotation;
+                                if (source.ring != null) rings++;
+                            }
+                        }
+                    }
+                    else if (module != null && module.moduleName == NodeRotateModuleName)
+                    {
+                        int ordinal = nodes++;
+                        AttachNode node = FindNode(part, Field(module, NodeRotateNodeField) as string);
+                        // The mod leaves its node modules off on a part that has the port module.
+                        if (dockRotate == null && ordinal < JointTurn.ChannelsPerKind && node != null
+                            && node.orientation.sqrMagnitude > 0.0001f)
+                            source = new JointTurnSource
+                            {
+                                ordinal = ordinal,
+                                axis = node.orientation.normalized,
+                                node = node,
+                                dockRotate = module,
+                            };
+                    }
+                    if (source == null) continue;
+                    source.part = part;
+                    if (found == null) found = new List<JointTurnSource>();
+                    found.Add(source);
+                }
+            }
+            if (found != null)
+                ParsekLog.VerboseRateLimited(sink.Tag, "joint-turn-sources-" + v.persistentId,
+                    $"Joint turns: watching {found.Count} docking port(s) and turning node(s), " +
+                    $"{rings} with a turning ring, on vessel pid={v.persistentId}{sink.EventSuffix()}", 60.0);
+            return found;
+        }
+
+        /// <summary>Where a docking port's node stands in its part, from the part's prefab.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool TryReadPortNode(Part prefab, ModuleDockingNode port, out Vector3 position, out Vector3 axis)
+        {
+            position = axis = Vector3.zero;
+            Transform node = string.IsNullOrEmpty(port.nodeTransformName)
+                ? null : prefab.FindModelTransform(port.nodeTransformName);
+            if (node == null) return false;
+            position = prefab.transform.InverseTransformPoint(node.position);
+            axis = prefab.transform.InverseTransformDirection(node.forward).normalized;
+            return true;
+        }
+
+        /// <summary>The turning ring of a docking port with stock rotation: its transform on the
+        /// prefab, at rest, and the axis it turns about (<c>ModuleDockingNode.GetRotationAxis</c>).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool TryReadPortRing(Part prefab, ModuleDockingNode port, out Transform rest, out Vector3 axis)
+        {
+            axis = RingAxis(port.rotationAxis);
+            rest = port.canRotate && !string.IsNullOrEmpty(port.rotationTransformName)
+                ? prefab.FindModelTransform(port.rotationTransformName) : null;
+            return rest != null;
+        }
+
+        internal static Vector3 RingAxis(string rotationAxis)
+        {
+            switch (rotationAxis)
+            {
+                case "X": return Vector3.right;
+                case "X-": return Vector3.left;
+                case "Y": return Vector3.up;
+                case "Y-": return Vector3.down;
+                case "Z-": return Vector3.back;
+                default: return Vector3.forward;
+            }
+        }
+
+        /// <summary>The attach node a <c>ModuleNodeRotate</c> turns, found as the mod finds it.</summary>
+        internal static AttachNode FindNode(Part part, string nodeName)
+        {
+            if (string.IsNullOrEmpty(nodeName)) return null;
+            return part.FindAttachNode(nodeName)
+                ?? (nodeName == JointTurn.SurfaceNodeName ? part.srfAttachNode : null);
+        }
+    }
+}
