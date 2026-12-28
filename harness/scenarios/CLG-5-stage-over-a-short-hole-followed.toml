@@ -1,0 +1,68 @@
+schema = 1
+id = "CLG-5-stage-over-a-short-hole-followed"
+# Launch 1 of the loop of a flight to the Mun, followed over the seconds in which the spent transfer stage is let go.
+# The recording of that stage (10da4419) leaves 0.14 s out where its samples end and its orbit begins, 4914.896 to 4915.036
+# (4880.48 s after the start), at 1230 m/s over the ground. Until GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT was fixed the stage
+# stood still for it and then jumped 172 m; now it flies on along the orbit. The hole is 7 to 8 frames long.
+# A RED MEANS, on the pattern `Short hole flown`: the stage was drawn on its samples there. Its place is compared offline
+# (tools/compare_ghost_samples.py): the game writes a sample `jump` for a ghost that steps over 100 m aside, and there must be none.
+tier = "operator"
+description = "Follows a looped flight to the Mun over the moment its spent stage is let go, whose recording leaves 0.14 s out before an orbit. Proves that the stage flies on along that orbit instead of standing still and jumping 172 m."
+instanceProfile = "stock-minimal"
+tags = ["loop-playback", "player-loop", "far-watch", "ghost-samples"]
+
+[fixture]
+saveTemplate = "fixtures/saves/mun-orbit-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+
+  # ---- the loop ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2708531065" }, expect = "OK", budget = 540 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Sun", sma = "25000000000" }, label = "away", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${away.ut+10}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, label = "mc", expect = "OK" },
+
+  # ---- launch 1 ----
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4845}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4850}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "start", tree = "d18969d6121444c1a30e4a55ae87a442", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4874}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "clg5-l0-00-stage-let-go" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4884}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "clg5-loop-0-followed" }, expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = ["\\[GhostSamples\\] sampling follow=d18969d6121444c1a30e4a55ae87a442 file=parsek-ghost-samples\\.jsonl", "missionconfig applied: mission='[^']*' tree=d18969d6121444c1a30e4a55ae87a442 loop=True [^\\r\\n]*unitBuilt=True ", "\\[Engine\\] Short hole flown along the orbit beside it: rec=10da4419[0-9a-f]* hole=4914\\.90\\.\\.4915\\.04 orbit=after body=Kerbin [\\s\\S]*MISSIONMARK label=clg5-loop-0-followed"]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]", "\\[GhostSamples\\] stopped: ", "timejump refused reason=", "farwatch rejected reason=", "Auto-record started", "\\[FarWatch\\] FarWatch transition [^\\n]*reason=GhostNearShip"]
+
+[runtime]
+budgetSeconds = 1500
+ghostSamples = "d18969d6121444c1a30e4a55ae87a442"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

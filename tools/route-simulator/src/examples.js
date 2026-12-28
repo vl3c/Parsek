@@ -3,7 +3,7 @@
 const KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
-const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+const ksc = () => ({ ...KSC, h: O.Kerbin.lo, stay: 10 }),
   KS = (h = 150) => OR("Kerbin", h),
   MS = () => OR("Mun", 20),
   MB = () => GD("Mun", 10, 20),
@@ -123,6 +123,19 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
       undefined,
       "Duna turns once while Ike goes round it once, so Ike and the base are both in place at every launch window. The orbits here are round. The game's Ike has a slightly stretched orbit, and the ship makes up for that with a small burn on the way to Ike and one on the way from it.",
     ],
+    ["Stock planets, 2.5 times larger", null, "x25"],
+    ["KSC to Mun base, 2.5x", () => [ksc(), MB()], "x25"],
+    ["KSC, Minmus station, Minmus base, 2.5x", () => [ksc(), OR("Minmus", 30), NB()], "x25"],
+    ["KSC to Duna base, 2.5x", () => [ksc(), DB()], "x25"],
+    ["Kerbin station to Duna station, 2.5x", () => [KS(200), OR("Duna", 80)], "x25"],
+    ["KSC to Gilly base, 2.5x", () => [ksc(), GD("Gilly", 0, 30)], "x25"],
+    ["JNSQ", null, "jnsq"],
+    ["KSC to Mun base, JNSQ", () => [ksc(), MB()], "jnsq"],
+    ["KSC, Minmus station, Minmus base, JNSQ", () => [ksc(), OR("Minmus", 20), NB()], "jnsq"],
+    ["KSC to Duna base, JNSQ", () => [ksc(), DB()], "jnsq"],
+    ["KSC to Gilly base, JNSQ", () => [ksc(), GD("Gilly", 0, 30)], "jnsq"],
+    ["KSC to Edna station, JNSQ", () => [ksc(), OR("Edna", 20)], "jnsq"],
+    ["KSC to Huygen base, JNSQ", () => [ksc(), GD("Huygen", 5, 40)], "jnsq"],
   ];
 // ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [
