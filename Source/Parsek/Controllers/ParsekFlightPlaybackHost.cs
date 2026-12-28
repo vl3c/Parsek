@@ -20,8 +20,6 @@ namespace Parsek
             this.host = host;
         }
 
-        /// <summary>Above this altitude, skip the per-frame terrain clamp (no terrain risk in flight).</summary>
-        const double TerrainClampAltitudeLimit = 10000;
 
 
         private GhostPlaybackState previewGhostState;
@@ -717,7 +715,9 @@ namespace Parsek
 
                 Vector3d pos = e.ghost.transform.position;
                 double alt = body.GetAltitude(pos);
-                if (alt > TerrainClampAltitudeLimit) continue;
+                if (alt > DistanceThresholds.GhostFlight.TerrainClampLeastCeilingMeters
+                    && alt > DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(
+                        OrbitClearance.ResolveMaxTerrainAltitude(body))) continue;
 
                 double lat = body.GetLatitude(pos);
                 double lon = body.GetLongitude(pos);

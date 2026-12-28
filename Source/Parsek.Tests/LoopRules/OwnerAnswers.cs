@@ -146,7 +146,7 @@ namespace Parsek.Tests.LoopRules
         {
             var today = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (string line in File.ReadAllLines(FilePath).Where(l => l.Length > 0 && l[0] != '#'))
-                today.Add(line.Substring(0, line.IndexOf(':')), line.Substring(line.IndexOf(':') + 2));
+                today.Add(line.Substring(0, line.IndexOf(": ", StringComparison.Ordinal)), line.Substring(line.IndexOf(": ", StringComparison.Ordinal) + 2));
             return today;
         }
 
