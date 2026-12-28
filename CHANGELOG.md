@@ -10,8 +10,8 @@ Not released yet.
 
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
-- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each lamp
-  on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
+  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part

@@ -89,6 +89,7 @@ namespace Parsek
                 Module(ModPartModuleTable.KerbetrotterMultiLight), Module(ModPartModuleTable.KerbetrotterResourceSwitch),
                 Module(ModPartModuleTable.KerbetrotterTextureShift, "transformNames", "textureName", "setupGroup"),
                 Module(ModPartModuleTable.KerbetrotterDockingHeight),
+                Module(ModPartModuleTable.KerbetrotterLight, "lightTransforms"),
                 Module(ModPartModuleTable.KerbetrotterRotor, "transformName", "maxRotationSpeed", "minRotationSpeed",
                     "speedChangeRate"),
                 Module(GhostMeshSwitches.KerbetrotterMeshHide, "transformNames"),
