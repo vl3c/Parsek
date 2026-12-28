@@ -4,10 +4,12 @@ Todo PHYSICS-RANGE-EXTENDER-SUPPORT. New install `modded-range` (stock-minimal p
 1.22.0 with its default 100 km, kRPC port base 50560). The release zip was downloaded on 2026-12-28 and hashes
 to CKAN's digest; its DLL is the one in the mod's repository, byte for byte.
 
-Both lanes were written on 2026-12-28 and are NOT YET FLOWN. After the first flights: pin the batch line of
-PP-98 whole, close the count window of PP-99, and read the frame time with the far ship loaded.
+PP-98 was green on its first flight. It measured 6.34 ms a frame with one ship loaded and 6.36 ms with the far
+booster loaded too (means; the second cell read 6.36 and 6.39 ms). PP-99's first flight (`2026-12-28_1817`) was
+INVALID, a fault of the lane: the looped ship flew 5 km from the player's, and a far watch hands back at once
+within 150 km. It now watches a ship at the Mun.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| PP-98-range-extender-focus-is-no-switch | operator by the calibration discipline (modded-range) | **NOT YET FLOWN.** The mod's focus jump to a landed ship 9 km away: the flown ship's recording runs on as the same recording, the far ship's own recording stays on the ground | D14 kerbin, sandbox, scene-flight |
-| PP-99-range-extender-off-in-far-watch | operator by the calibration discipline (modded-range) | **NOT YET FLOWN.** The mod's long range goes off for a far watch and comes back after it, with the far ship and the focus | D14 kerbin, sandbox, scene-flight |
+| PP-98-range-extender-focus-is-no-switch | operator by the calibration discipline (modded-range) | **GREEN** 2026-12-28 (`2026-12-28_1815`, 134 s). The mod's focus jump to a landed ship 9 km away: the flown ship's recording runs on as the same recording, the far ship's own recording stays on the ground | D14 kerbin, sandbox, scene-flight |
+| PP-99-range-extender-off-in-far-watch | operator by the calibration discipline (modded-range) | **NOT YET FLOWN in its present shape.** The mod's long range goes off for a far watch and comes back after it, with the far ship and the focus | D14 kerbin, mun, sandbox, scene-flight |

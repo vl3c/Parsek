@@ -219,9 +219,9 @@ more than 2.5 km away, makes that ship the active vessel for about two seconds s
 
 Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative place, because they come from the recording and not from the load range; a loaded far ship is sampled as `parsek-flight-recorder-design.md` 7.2 says; dropped stages are still recorded for 60 s and their crash is taken from the live ship; a route writes a loaded depot through its live parts; a time jump carries every loaded ship.
 
-Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. The mod's window sets the range and has an off switch.
+Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. One small far ship costs nothing measurable: 6.34 ms a frame without it, 6.36 ms with it (PP-98, 2026-12-28). The mod's window sets the range and has an off switch.
 
-**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, not flown yet.
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording, green 2026-12-28) and PP-99 (far watch, not green yet) on `modded-range`.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.

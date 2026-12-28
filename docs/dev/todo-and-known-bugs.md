@@ -126,7 +126,7 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
-## PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; BUILT 2026-12-28, lanes PP-98 and PP-99 not flown yet]
+## PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; BUILT 2026-12-28, lane PP-98 green, PP-99 not yet]
 
 Read from the mod's source (1.22.0) and decompiled KSP, not seen in the game. What went wrong and what was built:
 
@@ -135,7 +135,9 @@ Read from the mod's source (1.22.0) and decompiled KSP, not seen in the game. Wh
 3. **A watched ship close to the camera was cut off,** because the mod moves the near clip plane by the player's ship. Fix: the plane is stock's during a watch.
 4. **Ghost map markers asked to be loaded every frame** after the mod wrote their ranges. Fix: the refused load zeroes them again.
 
-Owed: the first flights of PP-98 and PP-99; the frame time with the far ship loaded beside replays.
+Seen in the game: PP-98 (`2026-12-28_1815`) proves 1; one far ship loaded costs no measurable frame time (6.34 against 6.36 ms).
+
+Owed: PP-99, which proves 2 (its first flight watched a ship too close to the player's, so the watch ended at once).
 
 ---
 

@@ -3,7 +3,8 @@ id = "PP-98-range-extender-focus-is-no-switch"
 # =====================================================================================
 # PP-98: PHYSICS RANGE EXTENDER TAKES THE FOCUS FOR A FAR LANDED SHIP WHILE YOU RECORD.
 # AUTHORED 2026-12-28 (todo PHYSICS-RANGE-EXTENDER-SUPPORT, owner go 2026-12-28;
-# docs/dev/mod-compatibility-notes.md "Physics Range Extender"). NOT YET FLOWN.
+# docs/dev/mod-compatibility-notes.md "Physics Range Extender"). GREEN on its first flight,
+# 2026-12-28_1815, 134 s: 2 of 2 cells; the booster's recording stood at 75.82 m while the mod had it at 81.37 m.
 #
 # THE HOST. BOAT-1's `mallard-splashed`: the Mallard (pid 601857151) floats in the sea, the GS1
 # booster (pid 2200110033, a landed ship with one kerbal) stands on the pad 9.2 km away. At the
@@ -28,7 +29,7 @@ id = "PP-98-range-extender-focus-is-no-switch"
 # flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "Physics Range Extender on modded-range, mallard-splashed: the mod takes the focus for the landed booster 9 km away and gives it back; the Mallard's recording runs on as the same recording, and the booster's own recording stays on the ground (todo PHYSICS-RANGE-EXTENDER-SUPPORT). Not flown yet."
+description = "Physics Range Extender on modded-range, mallard-splashed: the mod takes the focus for the landed booster 9 km away and gives it back; the Mallard's recording runs on as the same recording, and the booster's own recording stays on the ground (todo PHYSICS-RANGE-EXTENDER-SUPPORT)."
 instanceProfile = "modded-range"
 tags = ["PP-98", "physics-range-extender", "modded", "recorder", "vessel-switch", "background-recorder",
         "ingame-batch", "kerbin", "sandbox"]
@@ -65,7 +66,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   "\\[RangeExtender\\] Physics Range Extender found: version=",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RangeExtenderFocus scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RangeExtenderFocus scene=FLIGHT",
   "PASSED: PhysicsRangeExtenderInGameTests\\.FarLandedShip_IsNoShipSwitch ",
   "PASSED: PhysicsRangeExtenderInGameTests\\.FarRecordedShip_StaysOnItsGround ",
   "(?s)\\[RangeExtender\\] Focus lent: 'GS1 Auto-Chute Booster' pid=2200110033 is active for the ground under it, still flying 'Mallard' pid=601857151.*?\\[RangeExtender\\] Focus back on 'Mallard' pid=601857151",
