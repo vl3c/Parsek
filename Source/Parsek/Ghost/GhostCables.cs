@@ -101,6 +101,8 @@ namespace Parsek
                     drawn[i].Destroy();
                     drawn.RemoveAt(i);
                 }
+                for (int i = 0; i < drawn.Count; i++)
+                    if (drawn[i].frame == frame) drawn[i].link?.HideParked();
             }
             catch (Exception ex)
             {

@@ -171,7 +171,12 @@ namespace Parsek.InGameTests
                     far = new CableEnd { partPid = FarPart, pos = new Vector3(0f, 0.0362f, 0f), normal = Vector3.up },
                 };
                 near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 10.0, type = SegmentEventType.CableHeld, details = CableTrack.Format(state) });
+                // At 20 s it goes over to another place in the same moment, and ends at 30 s.
+                CableState next = state;
+                next.far.pos.x = 0.05f;
+                near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 20.0, type = SegmentEventType.CableHeld, details = CableTrack.Format(next) });
                 near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 20.0, type = SegmentEventType.CableReleased, details = CableTrack.FormatRelease(CableTrack.KeyOf(state)) });
+                near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 30.0, type = SegmentEventType.CableReleased, details = CableTrack.FormatRelease(CableTrack.KeyOf(next)) });
 
                 GhostBuildResult a = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(near, "ParsekTest_KasNear");
                 GhostBuildResult b = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(far, "ParsekTest_KasFar");
@@ -227,7 +232,9 @@ namespace Parsek.InGameTests
                     InGameAssert.IsTrue(shot.Error == null, shot.Error);
                     tiles[0][side] = shot.Sides[0];
 
-                    InGameAssert.IsTrue(DrawAt(t0 + 21.0).Count == 0 && parked.gameObject.activeSelf, "the parked pipe is not back");
+                    InGameAssert.IsTrue(DrawAt(t0 + 21.0).Count == 1 && !parked.gameObject.activeSelf, "the parked pipe shows beside the next link");
+                    InGameAssert.IsTrue(DrawAt(t0 + 22.0).Count == 1 && !parked.gameObject.activeSelf, "the parked pipe came back beside the next link");
+                    InGameAssert.IsTrue(DrawAt(t0 + 31.0).Count == 0 && parked.gameObject.activeSelf, "the parked pipe is not back");
                 }
                 finally
                 {

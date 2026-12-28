@@ -15,7 +15,7 @@
 #
 # HOST: PP-47's, which links KAS pipes in the same way (category KasLinks), in its sunlit window.
 #
-# READING A RED. `KasLinks <cell>: pieces= off= turned=` and `tube off= size=` give the measured
+# READING A RED. `KasLinks <cell>: pieces= off= turned=` and `tube off= thick=` give the measured
 # differences. No `Cable: CableHeld ... mod=kas`: the link was refused (KAS logs its reason) or not read
 # (`[KasLinks]`). `KAS link not drawn:` names the part or the renderer that is not as expected.
 #

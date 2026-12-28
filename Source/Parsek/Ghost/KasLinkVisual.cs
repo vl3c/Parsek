@@ -162,7 +162,15 @@ namespace Parsek
             ShowParked();
             parkedOn = sourcePart;
             parked = onGhost ? GhostKerbalRig.FindBelow(sourcePart, parkedName) : null;
-            if (parked != null) parked.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// After the links that ended have shown theirs again: a connector handed from a kerbal to a part
+        /// ends one link of a winch and begins the next at the same moment.
+        /// </summary>
+        internal void HideParked()
+        {
+            if (parked != null && parked.gameObject.activeSelf) parked.gameObject.SetActive(false);
         }
 
         private void PosePipe(Transform sourcePart, KasNodePose source, KasNodePose target)

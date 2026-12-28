@@ -74,10 +74,11 @@ namespace Parsek
         private static void FindSources()
         {
             List<Vessel> ships = FlightGlobals.VesselsLoaded;
+            // The root part's object, not its id: after a quickload every id is back and every module is new.
             long seen = 17;
             for (int i = 0; ships != null && i < ships.Count; i++)
                 if (ships[i] != null && ships[i].parts != null)
-                    seen = unchecked(seen * 31 + ships[i].persistentId * 7L + ships[i].parts.Count);
+                    seen = unchecked(seen * 31 + (ships[i].rootPart != null ? ships[i].rootPart.GetInstanceID() : 0) * 7L + ships[i].parts.Count);
             if (seen == shipsSeen) return;
             shipsSeen = seen;
             sources.Clear();

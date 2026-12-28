@@ -62,6 +62,9 @@ namespace Parsek.InGameTests
 
                 int mark = ctx.CapturedCount;
                 PlaceFacing(partner, ourCore);
+                // Aside, so the joints of the pipe have to turn: straight ahead their twist is left to rounding.
+                partner.SetPosition(partner.transform.position + ourCore.transform.right * 0.3f);
+                Physics.SyncTransforms();
                 PartModule link = LinkKasPipe(sources[0], targets, false, sourceModule, linkType);
                 string look = sourcePart + "/" + renderer;
                 step = WaitForLine(ctx, mark, l => l.Contains("Cable: CableHeld") && l.Contains(" mod=kas;")
@@ -148,12 +151,23 @@ namespace Parsek.InGameTests
         {
             GameObject tube = GameObject.Find("Parsek_GhostKasTube");
             InGameAssert.IsNotNull(tube, "no tube drawn");
-            Bounds real = pipe.GetComponent<MeshRenderer>().bounds, ours = tube.GetComponent<MeshRenderer>().bounds;
+            // The ends and the thickness, not the boxes around them: those depend on how each mesh is turned.
+            Bounds real = pipe.GetComponent<MeshFilter>().sharedMesh.bounds;
+            Vector3 realA = pipe.TransformPoint(new Vector3(0f, 0f, -real.extents.z)), realB = pipe.TransformPoint(new Vector3(0f, 0f, real.extents.z));
+            Vector3[] rings = tube.GetComponent<MeshFilter>().sharedMesh.vertices;
+            int sides = rings.Length / 2 - 1;
+            Vector3 a = Vector3.zero, b = Vector3.zero;
+            for (int i = 0; i < sides; i++)
+            {
+                a += tube.transform.TransformPoint(rings[i]) / sides;
+                b += tube.transform.TransformPoint(rings[sides + 1 + i]) / sides;
+            }
+            float off = Math.Min(Math.Max((a - realA).magnitude, (b - realB).magnitude), Math.Max((a - realB).magnitude, (b - realA).magnitude));
+            float thick = 2f * (tube.transform.TransformPoint(rings[0]) - a).magnitude, realThick = 2f * real.extents.x * pipe.lossyScale.x;
             Material was = pipe.GetComponent<MeshRenderer>().sharedMaterial, now = tube.GetComponent<MeshRenderer>().sharedMaterial;
-            float off = (real.center - ours.center).magnitude, size = (real.size - ours.size).magnitude;
-            ParsekLog.Info("TestRunner", string.Format(IC, "KasLinks {0}: tube off={1:F4} size={2:F4} length={3:F3} repeats={4:F2}",
-                name, off, size, ours.size.magnitude, was.mainTextureScale.y));
-            InGameAssert.IsTrue(off < KasPlaceTolerance && size < 2f * KasPlaceTolerance, "the tube is elsewhere");
+            ParsekLog.Info("TestRunner", string.Format(IC, "KasLinks {0}: tube off={1:F4} thick={2:F4}/{3:F4} length={4:F3} repeats={5:F2}",
+                name, off, thick, realThick, (b - a).magnitude, was.mainTextureScale.y));
+            InGameAssert.IsTrue(off < KasPlaceTolerance && Math.Abs(thick - realThick) < 0.002f, "the tube is elsewhere or of another thickness");
             InGameAssert.IsTrue(was.mainTexture != null && now.mainTexture == was.mainTexture && now.shader == was.shader, "the tube looks different");
         }
     }

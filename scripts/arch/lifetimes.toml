@@ -121,7 +121,7 @@ reason = "the members of KSP Tethers, looked up once"
 [[type]]
 name = "Parsek.KasRead"
 default = "process"
-reason = "the members of KAS, looked up once, and its link modules on the loaded ships, found again whenever a ship or a number of parts differs; one that is gone reads as null and is left out"
+reason = "the members of KAS, looked up once, and its link modules on the loaded ships, found again whenever a loaded ship is another object or has another number of parts, so never kept over a load; one that is gone reads as null and is left out"
 
 [[type]]
 name = "Parsek.LiveCables"
