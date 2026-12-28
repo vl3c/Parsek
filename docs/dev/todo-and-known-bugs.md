@@ -92,6 +92,29 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 ---
 
+## ORBIT-DECAY-MODS-MOVE-REPLAYS: mods that lower orbits lower replays on the map too, and remove them [FILED 2026-12-28 by reading, owner go the same day ("yes to all, each one separate"); mod support, small; BUILT 2026-12-28, unit tests, the flight waits]
+
+- Space Weather and Atmospheric Orbital Decay and Orbital Decay - Next take every orbiting vessel for a ship, so a replay's marker sank and the first of them removed it. What each mod does: `mod-compatibility-notes.md`, "Orbit decay and station keeping mods".
+- **Fix:** `OrbitModFence.Gates` answers "not a ship" for markers and the far watch camera in each mod's own check, and `GhostVesselDiePatch` refuses any `Vessel.Die()` on them that is not Parsek's.
+- **Left:** compare the release zips with the sources, pin Space Weather and Atmospheric Orbital Decay, and fly lane PP-134 (in-game category `OrbitMods`, with a control that lowers the same marker once it is not named a replay, then scene changes with no marker left over).
+
+---
+
+## PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN: a ship Parsek put back and that is destroyed at the Space Center or in the Tracking Station is not remembered as lost [FILED 2026-12-28 by reading; career timeline; rare in stock, common with an orbit decay mod]
+
+- The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost. Recovery, Terminate and a crash in flight follow it, and so does this same loss of a ship Parsek did not put back.
+- Today: `ParsekScenario.IsFreshSpawnInThisFlight` answers true when no flight runs, so `NoteRecordedVesselLost` takes the loss for a failed spawn and writes no row. In the next flight `ParsekPlaybackPolicy.RunSpawnDeathChecks` leaves a ship with a recorded end orbit gone and puts any other back. After a rewind either one comes back and outlives its loss (`Recording` clears the spawn state).
+- Stock can do it: `Vessel.CheckKill` runs in both scenes under time warp, for example for a put-back ship whose orbit later meets a moon.
+- Idea: outside flight, a failed spawn only within `VesselSpawner.SpawnDeathWindowSeconds` of the moment it was put back. The last bullet of 12.9.6 ("so is one lost while no flight scene watched it") then changes with it.
+
+---
+
+## FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends [FILED 2026-12-28 by reading; replays with orbit decay mods, low]
+
+- `FlightRecorder` keeps the orbit from the moment the ship went on rails until it comes off them or changes its body. The ship then steps to its real place. The end orbit is right. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~ (`BackgroundRecorder.MovedOrbit.cs`).
+
+---
+
 ## ~~KEI-SCIENCE-RECALC-PER-RESULT~~: a payment of Kerbin Environmental Institute recalculates the whole career once per result [FILED and FIXED 2026-12-28; found by reading; unit tests, not flown]
 
 - The mod pays every unlocked experiment for every KSC area in one frame. Each `OnScienceReceived` books a row and ran `RecalculateAndPatchForLiveTimelineEvent` at once: the fault of ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT~~ (there 64 walks of 116 to 395 ms, about 13 s, on a 1400-row career) at a door no recovery scope covers. The length of KEI's own stop was not measured. It comes when the mod is first switched on in a long career, with each new instrument, and again after a rewind to before a payment.

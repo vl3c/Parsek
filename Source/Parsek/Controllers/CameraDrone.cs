@@ -772,6 +772,7 @@ namespace Parsek
             bool active = drone == FlightGlobals.ActiveVessel;
             ParsekLog.Info(Tag, string.Format(ic, "destroying drone pid={0} active={1} reason={2}",
                 pid, active, reason ?? "(none)"));
+            GhostMapPresence.BeginGhostTeardown(); // GhostVesselDiePatch refuses every other Die()
             try
             {
                 drone.Die();
@@ -779,6 +780,10 @@ namespace Parsek
             catch (Exception ex)
             {
                 ParsekLog.Error(Tag, "drone Die threw " + ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                GhostMapPresence.EndGhostTeardown();
             }
         }
 
