@@ -649,6 +649,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Activating a strategy level now would switch off the level that runs, which timeline
+        /// deactivates on a later date (Strategia: the levels of one strategy replace each other).
+        /// </summary>
+        internal static ReservationText StrategyReplaces(
+            CommittedFutureEntry replacedEnd, string replacedTitle, Func<double, string> formatDate)
+        {
+            string name = !string.IsNullOrEmpty(replacedTitle)
+                ? replacedTitle
+                : (replacedEnd != null ? replacedEnd.Key : "the active level");
+            string head = "Replaces '" + name + "'";
+            return new ReservationText
+            {
+                Title = head,
+                Fact = head + ", active until " + FormatDate(replacedEnd != null ? replacedEnd.UT : 0.0, formatDate)
+                    + BlockedUntilThen
+            };
+        }
+
+        /// <summary>
         /// Deactivating a strategy timeline changes later. <paramref name="entry"/> is the
         /// strategy's earliest row still ahead: a deactivation (it stays active until then) or
         /// a re-activation.
