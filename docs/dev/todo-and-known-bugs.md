@@ -21,6 +21,84 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
+
+- Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
+- Works, read in the code: home world, calendar, body sizes, air, warp limits, launch sites, records and heat effects all come from the running game. 406 made-up flights each as a loop and as a route: JNSQ 366 as in stock, 9 better, 29 worse; stock 2.5 times larger 384, 8, 10; 10 times larger 364, 4, 34 (the rest cannot be made up there). 62 of them are tests now (`RescaledMatrixTests`).
+- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, not flown yet; the scaled side needs the test install of step 4.
+- OPEN, recording cuts: `SplitRuleV4.BodyOf` takes a body by its name alone, though its design (3.1) says a body whose radius or SOI does not match is not known. So in JNSQ or a rescale Kerbin counts as the stock one, a climb reads as an orbit from 670 km on, and rows can be cut in the wrong place when a flight is saved, for good. The replay is right. Needs split rule version 5, with the bodies' own numbers kept beside the recording; version 4 is never edited. `RescaledTableTests.SplitRule4_TakesALargerKerbinForTheStockOne` holds what happens today.
+- OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. A change of rule G5, so the owner decides.
+- OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); two rare launches (Laythe and Tylo at 2.5 times, Moho past Eve at 10 times).
+- Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
+
+---
+
+## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
+
+- Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.
+- Parsek writes `mainBody.name` into recordings and in most places finds bodies by it, but these compare `bodyName`: `Missions/MissionPeriodicity.cs` (the body lookup and its parent), `Missions/FlightGlobalsBodyInfo.TourBodies.cs`, `Reaim/ReaimPlaybackResolver.cs`, `Rendering/SmoothingPipeline.cs`, `Rendering/AnchorPropagator.cs`, `Logistics/RouteEndpointResolver.cs`. There a loop, a route or a smoothed replay from Earth finds no body.
+- Next: check both names in a running game with Real Solar System, then use one lookup everywhere. Belongs to rank 3 of the planet pack plan.
+
+---
+
+## ~~DEEPFREEZE-THAW-READS-AS-A-RESCUE: with the mod DeepFreeze, thawing a kerbal books him as rescued~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test]
+
+- DeepFreeze Updated 1.33.0.3 (github.com/linuxgurugamer/DeepFreezeUpdated) takes a kerbal it freezes out of his seat and makes him `Unowned` and `Dead` in the roster. A thaw (`ThawKerbalStep0`, `ThawFrozenCrew`) and a death in the freezer (`KillFrozenCrew`) first turn him back into `Crew`, while he still reads Dead.
+- `GameStateRecorder.OnKerbalTypeChange` took every `Unowned` to `Crew` change for a rescue pickup: a "rescued" row on the Timeline and in the ledger, and after a rewind the hold of a kerbal waiting to be rescued, with no stand-in.
+- Fix: `GameStateRecorder.IsRescuePickup` wants a living kerbal. Stock makes the change only in `RecoverAsset.OnParameterStateChange` (decompiled), for a kerbal aboard or recovered. Test: `RescuedKerbalRosterTests.IsRescuePickup_IsALivingUnownedKerbalMadeCrew`.
+
+---
+
+## DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; owner go 2026-12-28: build it with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, after the current bug fixes; OPEN]
+
+A frozen kerbal is in no seat and in no crew list. Who is frozen, and in which ship and part, stands only in the mod's own save node (`DFGameSettings`, by kerbal name, with the ship's guid and the part's flight id).
+
+- **He counts as dead.** `KerbalsModule.InferCrewEndState`: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` then holds him for good (until his respawn date with respawn on). Thawing him in a later flight, or recovering the ship later, does not lift the hold: the crew dialog refuses him and he has a stand-in. It is the usual way to use the mod: freeze the crew, leave the ship in orbit, end the recording. A flight that ends recovered, or that thaws him again, is right, as long as the ship does not split (undock, decouple) while he is frozen: then no piece's start crew names him, the split has no hand-over for him, and he is held with no end even when the ship is recovered.
+- **After a rewind he is not aboard.** The recorded ship comes back from an end snapshot without him, and the mod's list is that of the save the rewind went back to. Where that list has him frozen and the recorded flight thawed him, he is seated while the roster still has him `Unowned` and `Dead`.
+- **A Re-Fly can kill him.** `PostLoadStripper` and the other removals call `Vessel.Die()`, which fires `onVesselWillDestroy`; the mod then kills everyone frozen in that ship. Parsek hears nothing of it (crew events are suppressed there).
+- **The freeze itself is not recorded:** nothing on the Timeline. In the cabin view of a watched ship his seat goes empty from then on (`CrewSeatingTracker` reads the seats). The Cryofreezer's outside doors, which move only with JSI Advanced Transparent Pods installed, stay shut on replays.
+
+What works: Parsek's replays have no freezer the mod could find, so it neither freezes, thaws nor kills on them, and Glykerol is an ordinary resource, so supply routes carry it.
+
+Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, found by name). At the end of a recording a kerbal frozen in that ship is aboard, not dead, which needs a mark on the recording, since the end crew alone cannot tell him from one who left. When Parsek puts a recorded ship back, it gives the mod's list its entry back under the new ship's guid and part id; when it removes a ship, it takes the entries out first. The first point overlaps with "a kerbal taken out on the pad while a recording runs counts as dead", filed for the mod Crew Manifest (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, PR 3952): that one left the ship and is free, a frozen one is still aboard, so decide both in one place. Needs the mod and BackgroundResources in a test install, and one lane (freeze, end the recording, rewind, watch the ship come back, thaw).
+
+---
+
+## KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together, after the kerbal animations (PR 3938); OPEN]
+
+The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". Three gaps, worst first:
+
+- **No cable on a replay.** Neither a kerbal's safety line nor a cable between ships.
+- **A kerbal or ship Parsek puts back normally loses its cable,** and in a rare case the mod clips a line or cable to a new launch of the same craft that carries the old part id.
+- **Y does two things on EVA:** the mod's clip and Parsek's windows. FreeIva shares Y with Parsek too; look at both together. Nothing changes for a player who has neither mod.
+
+Direction for the cable (checked against the code, not built):
+
+- **Record** only changes, as segment events like `HeldPartPose`: clipped, length changed by a coarse step, let go. An event names kind, length and both ends (part id and clip point, or the kerbal's backpack), and for the far end the ship's id and launch guid. Every cable that holds is stated again at the start of a recording, at an optimizer cut (`HeldPartTrack.SeedSecondPieceAtSplit`, as for a held part) and when the part at either end changes ship. New `SegmentEventType` members with their data in `details` need no format bump, but `GhostingTriggerClassifier` and `SwitchSegmentNoOpClassifier` read an unknown one as a real change, so both must name them. `TetherRegistry.All` holds every line and cable, also released ones and ones still looking for a part (record only `Attached`); the classes are internal, so it is read by reflection. The recording of the ship or kerbal at end A holds the events, else that of end B.
+- **Find the far end** on the replay by launch guid and part id among the ghosts in play, not by recording id, because a flight is cut into several recordings. In a loop both ends come from the same ship number (`ShipRowId.ShipOf`) and the same pass (`GhostPlaybackState.loopCycleIndex`), because one row can draw several copies. A far ship that is still real is found through `VesselLaunchIdentity`, or `SpawnIdentityMap` when Parsek put it back. With no far end in the scene nothing is drawn.
+- **Draw** one curve once all ghosts are placed: straight when taut, hanging under gravity on the ground, a loose bow in orbit. It is a pure function of the two ends, the length and the time, so a loop or a jump shows the same picture. Texture and thickness are the ones picked in the mod, which keeps no style per cable. The mod's own rope is not used: it depends on every frame before it, so it is never the same twice, and its best trick, lying over a hull, needs colliders, which ghosts do not have. Its own desktop test allows 0.6 ms a frame for one long rope, without collisions, and says the game is slower. Known limit: where the real rope went round a hull, the replay's goes through it.
+- **KAS** (its pipes and cables are not drawn either) can use the same events, search and pass: `KASAPIv2` has `OnLinkCreated` and `OnLinkBroken`. Its links are straight pipes or telescopes instead of a rope, so their drawing is a step of its own, after the ropes (in the owner's go).
+- **On a spawn,** a step of its own. A kerbal's line: keep the ids when the recorded ship is still the real one (launch guid), else take the live ones from `SpawnIdentityMap`, else write `tethered = False`. A cable strung in the editor: set `cableMade` back to false if it still held and both ends are on that ship, since the mod looks for the other end there only. A cable between two ships: made again through `TetherScenario.AddCable` (internal) once both are loaded.
+
+Flights recorded before it stay without cables. Needs the mod in a test install and a lane: a line on a spacewalk, a cable between two ships, a loop.
+
+---
+
+## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
+
+- Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
+- Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
+- The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
+
+---
+
+## ~~KEI-SCIENCE-RECALC-PER-RESULT~~: a payment of Kerbin Environmental Institute recalculates the whole career once per result [FILED and FIXED 2026-12-28; found by reading; unit tests, not flown]
+
+- The mod pays every unlocked experiment for every KSC area in one frame. Each `OnScienceReceived` books a row and ran `RecalculateAndPatchForLiveTimelineEvent` at once: the fault of ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT~~ (there 64 walks of 116 to 395 ms, about 13 s, on a 1400-row career) at a door no recovery scope covers. The length of KEI's own stop was not measured. It comes when the mod is first switched on in a long career, with each new instrument, and again after a rewind to before a payment.
+- **Fix:** `KerbinInstituteScienceBatchPatch` opens a `LiveRecalcBatch` around the mod's two paying methods. `KerbinInstituteTests`: 24 results give 1 walk instead of 24 and the same science; paid again after a rewind they count once.
+
+---
+
 ## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
 
 Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:
@@ -38,6 +116,15 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## ~~BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock~~ [2026-12-28, owner asked whether he can install it and for support if it is useful; DONE 2026-12-28, no change to the mod needed, lanes BPQ-1 and BPQ-2 green]
+
+- BurstPQS (Phantomical, MIT, 1.0.36 read at its tag) computes the terrain in compiled jobs on several cores. It saves nothing in the save, and falls back to stock on a planet whose terrain it cannot handle.
+- What it changes under Parsek: `PQS.LocalSpacePQList` stays empty, because it places and turns every terrain tile itself when the body's frame flips (a postfix on `CelestialBody.CBUpdate`), and ground colliders arrive a tick or more later than stock's. `FarWatchTerrainAlign` finds no tile to turn and passes, and the hand-back waits several ticks for the ground before it releases a landed ship.
+- Flown on the Mun on the install `modded-terrain`: BPQ-1 (`2026-12-28_1434`, the landed ship after a far watch, drift 0.18 m against 0.16 m without the mod) and BPQ-2 (`2026-12-28_1436`, ghosts on the ground, at most 0.001 m off).
+- Not flown: BurstPQS with Parallax Continued, which it has its own part for. The steam-mirror lanes GGH-2, MRW-18 and FW-34 cover the pair at their next run once the owner's Steam install has the mod.
+
+---
+
 ## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
 
 - Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.
@@ -46,7 +133,45 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
-## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+## ~~LOST-LAMP-STAYS-LIT: a lamp that fails with Dang It! stays lit on the replay~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; recorder, visual, low; FIXED 2026-12-28, unit test, in-game cell green (H37, run `2026-12-28_1526`)]
+
+- Dang It! 0.7.21.1 switches a failed lamp off and takes its `ModuleLight` off the part in the same call (`ModuleLightsReliability.DI_Disable`), so that the ship's light switch no longer reaches it. The light poll reads that module, found none, and never wrote the LightOff.
+- Fix: `PartStatePoller.PollRemovedLamp`, called by both recorders' light loops for a part without a `ModuleLight`: a part noted as lit or blinking whose prefab has the module gets LightOff and LightBlinkDisabled, once. The set of lit parts also holds parts lit by a colour changer or a mod's own light module, which the prefab test and `OwnsFamily` leave alone. A repair puts the module back, and the ordinary poll records the lamp from there.
+- Tests: `PartEventTests.RemovedLamp_LitAndBlinking_EndsBothOnce`; in-game cell `LampThatLosesItsModuleIsRecordedAsOff` in `PartEventFidelity`, lane H37.
+
+## FAILED-THRUSTER-KEEPS-ITS-PLUME: a thruster that Dang It! fails while it fires may keep firing on the replay [FOUND 2026-12-28 by reading the mod's source, not seen in the game; recorder, visual, low; OPEN]
+
+- The mod sets `ModuleRCS.enabled = false` and nothing else. The module's update stops, so `rcs_active` and `thrustForces` keep their last values, and both recorders go on reading a thruster that fires (`CheckRcsState`, active = `rcs_active && rcsEnabled`).
+- By the decompiled `ModuleRCSFX` the real plume probably stays on as well, because nothing switches its effects off. Then the replay shows what the player saw. Look in the game first.
+- Fix idea, if the real plume stops: count a thruster as active only while `rcs.enabled`, in `FlightRecorder.CheckRcsState`, `BackgroundRecorder` and `PartStateSeeder`.
+
+## ROUTE-REFUSES-CARGO-STOCK-MOVES: a route lists a resource it then never delivers [FOUND 2026-12-28 by reading the code after the owner's question on Dang It!, not seen in the game; supply routes, mods only, low; OPEN, touches a route rule]
+
+- What should happen: a route delivers what was moved while docked (`docs/parsek-logistics-supply-routes-design.md`, rule 5).
+- What happens: the cargo list takes every resource that really moved (`RouteAnalysisEngine.BuildResourceDeliveryManifest`), but `RouteOrchestrator.ShouldDeliverToResource` refuses every `NO_FLOW` one, in delivery, debit and the room check. A route with only such cargo would read its destination as full and hold.
+- The design doc gives "as the stock transfer does" as the reason. The decompiled stock transfer (`UIPartActionWindow`) asks only that `resourceTransferMode` is not `NONE`. A resource with `NO_FLOW` and `PUMP` does move by hand.
+- Known case: Dang It!'s SpareParts without Community Resource Pack. With that pack the resource has transfer `NONE`, stock refuses to move it, and no other `NO_FLOW` resource of the pack can be pumped.
+- Fix idea: ask for the transfer mode instead of the flow mode, in the code, the design doc and the tests that pin the refusal.
+
+## CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: with the mod Crew Manifest, kerbals can be seated, moved, renamed, revived and made past Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built after the bug fixes now in work (owner, 2026-12-28)]
+
+Crew Manifest 6.5.2 (github.com/linuxgurugamer/CrewManifest) works on the active ship in flight and on the whole crew roster. It calls `Part.AddCrewmember` / `RemoveCrewmember` and `ProtoCrewMember` setters itself, so none of the stock controls Parsek guards is on its path. A held kerbal keeps the roster status Available, so the mod offers him like any other.
+
+- **A held or lost kerbal boards on the pad.** `ManifestController.AddCrew`, behind Fill Vessel, Add a Kerbal and the roster's Add. `CrewReservationManager.SwapReservedCrewInFlight` puts the stand-in in his seat at flight ready, before the player can open the mod. So he flies until the next swap (a flight scene load or a commit in flight, and only if a stand-in is free); until then, his seat in the recorded flight is emptied when that flight's ship comes back (`VesselSpawner.RemoveDuplicateCrewFromSnapshot`).
+- **A held kerbal changes parts.** `MoveKerbal`, never `CrewTransfer.Create`. The same gap as FREEIVA-SEAT-MOVES-A-HELD-KERBAL.
+- **A kerbal of a recorded flight is renamed.** `KerbalModel.SyncKerbal` calls `ProtoCrewMember.ChangeName`. Recordings, holds and stand-ins know a kerbal by name and nothing listens to `onKerbalNameChange`: a held kerbal is free under his new name, and `VesselSpawner.EnsureCrewExistInRoster` makes a random kerbal with the old name for the recorded ship. The same Apply writes the kerbal's type from a toggle it never sets from the kerbal shown, so it can turn him into an applicant, as a dismissal does.
+- **A made kerbal has no row.** Create Kerbal, and Add a Kerbal / Fill Vessel with nobody available (`KerbalRoster.GetNewKerbal`). After a rewind to before he was made, a recorded flight that needs him gets a random kerbal with his name. The debug menu's Create button had this gap and files a free live-only hire now (`CheatKerbalCreation`).
+- **Respawn on a lost kerbal** makes him Available in stock's roster. Parsek still reads him as lost and the crew dialog refuses him, which is right; only the first point lets him fly.
+- **A kerbal taken out on the pad while a recording runs counts as dead**, unless the flight ends with the ship recovered. `InferCrewEndState`: in the start crew, not in the end crew, on an intact ship; or any ship that is destroyed later. A recording that starts before the ship leaves the pad (a first stage that does not lift it) is enough.
+- **The mod starts the first-change watch on the pad.** It fires `onVesselChange` for the ship that is already active, and `OnVesselSwitchComplete` arms the watch, which `FlightReadyWatchSkipReason` keeps off on the pad. The recording can then start on the pad at the next change of the ship, which makes the point above easier to reach.
+
+What works: moving a kerbal between parts is recorded within a second (`CrewSeatingTracker` reads the seats itself), and a transfer during a recording neither ends nor splits it.
+
+Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vessel and Add a Kerbal pick with `KerbalRoster.GetNextOrNewKerbal`, which returns the first Available kerbal, so the pick itself must pass over the held ones, or a held kerbal comes back for every seat. The roster's Add refuses a held kerbal. `MoveKerbal` asks `ShouldAllowTransfer`; it calls the same `AddCrew` after it has emptied the seat, so a check in `AddCrew` must stand down there or the kerbal is lost from the ship. Apply refuses a new name or type for a kerbal `KerbalsModule.ShouldBlockDismissal` protects. It should also cover a kerbal known only by a hire row: renamed, flown and rewound, he would come back twice. A kerbal made by Create Kerbal, Add a Kerbal or Fill Vessel gets a row that keeps him; the debug menu's row would show him as a cheat, which no ruling covers. A removal seen on the pad during a recording is not a death: that needs its own evidence, because a kerbal who left without a split child must still read as dead (`parsek-game-actions-and-resources-recorder-design.md` 9.3). `onVesselChange` for the same ship on the pad arms nothing. Two pull requests: Parsek's own rules (the removal, the watch), then the mod's prefixes with one lane, the mod in `modded-compat`, which already has its three dependencies.
+
+---
+
+## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN, to be built with CREW-MANIFEST-SKIPS-THE-KERBAL-RULES (owner, 2026-12-28)]
 
 - `FreeIva.MoveKerbalToSeat(crewMember, newSeat)` moves the kerbal with `RemoveCrewmember` / `AddCrewmemberAt`; no stock event can refuse it, and `onCrewTransferred` comes after the move. It matters only when that part, or a ship docked to it, later leaves with him: an EVA by the hatch is refused since COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD.
 - Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat. Needs FreeIva in a test install.
@@ -71,6 +196,19 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; on Moderate or Hard they can die before it comes back [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; the Missing half was seen in 2026-04, the death was not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
+
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
+- What the code does: before the load, `RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly` takes every other ship of the separation out of the save, but leaves its kerbals in the roster as Assigned. Nothing frees them on a Re-Fly start: `CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly only.
+- Stock (decompiled 1.12.5): the next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). A scene load after that (`KerbalRoster.Init` -> `CheckRespawnTimer`) kills them when `MissingCrewsRespawn` is off (Moderate and Hard).
+- Then the end spawn takes a Dead kerbal off the ship, and with all of its crew dead gives the ship up for good (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`). A Missing kerbal is rescued there (#608 / #609), so only the death does harm.
+- It needs: crew respawn off, a save in the Re-Fly, and a scene load more than 2000 s after that save but before the other ship's recording ends.
+- Side case: a ship of a DISABLED slot is not in the scrub's map and is removed by `Vessel.Die()` after the load (`RewindInvoker.SlotStrip.cs`), which leaves its crew the same way, and for an unloaded ship kills them at once (`MurderCrew`), as in CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW.
+- Same fault as the suborbital half of RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, fixed for a removed EVA only.
+- To do: confirm it with the conditions above. Then free the kerbals left without a ship after the Re-Fly load, as the plain rewind does (their reservation keeps them out of the crew lists), and remove a disabled slot's ship through `ClaimedVesselRemoval.Remove`.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
@@ -78,16 +216,40 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 - Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
 - Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
 
+## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
+
+- Five seconds after a flight starts, KOE 0.18.5 (`StockDormantPartTextures`) unloads the large textures of Squad and expansion parts that are on no vessel, empties the slot on the prefab's material and brings the texture back only when stock asks for it: `ProtoPartSnapshot.Load`, `GameDatabase.GetTexture` / `GetModel` and their variants, `ModulePartVariants.ApplyVariant`. No option turns it off.
+- A ghost built after that takes the prefab's `sharedMaterials` or a copy of them (`GhostVisualBuilder.AddPartVisuals`, `GhostAssetOwner.Copy`), which asks for nothing. A copied material never gets the texture back. Ghosts already shown at that moment keep theirs. Parts that ReStock redraws are not affected.
+- **Fix, if wanted:** before a ghost part is built, ask the game database for the part's models (`GetModelPrefab`), which restores them, only with KOE loaded. Notes: `mod-compatibility-notes.md` "Kerbal OverEngineering".
+
 ## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
 
 - `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
 - It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
 
-## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, low; OPEN]
+## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; OPEN]
 
 - What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
 - What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
 - Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
+- Station Science needs no other mod for it: in its default Auto mode a lab switches its lights off when its ship loads, on again when it works, and off when it stops. Each switch is an event after the recording's start, so a visit to a station with a working lab is probably kept and claims the station, though the player did nothing. Not with SystemHeat, whose patch leaves the labs dark.
+- Fix idea: treat the clip as a light in both classifiers when the part carries a known light owner (`StationScienceModule`, `SampleAnalyzer`; today listed only in `PartParityStateRules.LightsOwnerModules`), looked up in the recording's snapshot as `CountConvertersOnPart` does. Unit tests, and the visit once in a lane without SystemHeat.
+
+## STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE: after a rewind the 30 times first-time pay of a Station Science contract can be earned twice [FOUND 2026-12-28 by reading Station Science 2.6.2.1, not seen in the game; mod support, contracts, medium; OPEN]
+
+- What should happen: a goal the committed future already accepts is not offered a second time before that date (`docs/parsek-game-actions-and-resources-recorder-design.md` 3.15 step 8).
+- What happens: the first contract per experiment and planet pays 30 times the funds and twice the science and reputation. "First" means that no finished contract of the pair is in the game. The player finishes one, rewinds to before it was offered, and the mod can offer the pair as first again; both pay. With the contract already offered or active at the rewind point the mod itself refuses a second.
+- Cause: the twin rule sees neither identity. Stock's `ContractID` is different every time, because the mod's parameters build it from `GetHashCode()`, and `ContractGoalKey` covers three stock types only.
+- Fix idea: a goal key for `StnSciContract` (experiment and planet, saved as `experimentType` / `targetBody`), only while no contract of the pair is finished. That offer comes once per career, as the owner's rule of 2026-10-27 asks; a later repeat at normal pay keeps no key and is never blocked. Unit tests are enough.
+
+## ~~BARN-KIT-CONTRACT-SLOTS-BY-TIER: with a mod that adds Mission Control levels, a later upgrade is read with the contract limit of another level~~ [FOUND 2026-12-28 by reading CustomBarnKit 1.1.23.1, not seen in the game; mod support, low; FIXED 2026-12-28, unit tests]
+
+- Seen in the code: the contract slot forecast after a rewind asked the limit of a committed Mission Control upgrade by its 1..3 tier. With six levels (1, 2, 4, 7, 12, no limit: Career Reimagined) level 5 read as no limit instead of 12, so an accept could take a later flight's slot, and level 4 read 4 instead of 7, so one was refused for nothing.
+- Fix: the committed-future entry carries the level count, and `LimitAfterLevelChange` asks for the exact level (`GetActiveContractsLimit` at that level's fraction). Stock buildings are read as before.
+- Left: the strategy limit of the Administration building (`StrategyReservationPredicates`) still reads the tier. A committed Rebuild of a building with its own level count is not done again after a rewind (design 10.2).
+- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`.
+
+---
 
 ## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
 
@@ -96,19 +258,30 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## ~~MOD-FREE-TECH-UNLOCK-CHARGED: a tech node a mod opens for free is booked at its full science price~~ [FOUND 2026-12-28 by reading Tree Toppler 1.1.4.4, confirmed by a unit test, not seen in the game; career, medium with such a mod; FIXED 2026-12-28, unit tests; ordinary research and an anomaly gift flown green: RW-13 `2026-12-28_1548`, RW-8 `2026-12-28_1550`]
+
+- Seen in the code: Tree Toppler calls `RDTech.UnlockTech(true)` itself. Stock opens the node and fires `OnTechnologyResearched`, but the science is taken one step earlier, in `RDTech.ResearchTech`, which the mod does not call. `OnTechResearched` booked `scienceCost` for every such event.
+- What it did: a 90 point node opened with 20 science in the pool set the pool to 0 and left a debt of 50, so the next 50 science earned vanished. When the pool covered the price nothing was lost: the difference came back as "kept your earned science".
+- Fix: the recorder remembers stock's own charge (`NoteTechCharge`, reason `RnDTechResearch`, always just before the event) and `CaptureTechResearch` books the price only when there was one; else the node is filed as a free unlock, like an anomaly's gift. A mod that takes the science earlier and opens the node later is not charged twice either: the earlier drop is kept as an adjustment. Rows an older build booked are not changed.
+- Tests: `FreeTechUnlockCaptureTests.Research_*` and `ScienceHandler_NotesTheCharge_BeforeAnyReturn`, `StockPoolReferenceTests.B5_UnlockStockTookNoScienceFor_OnlyAFreeRowLeavesThePoolAlone`.
+
+---
+
 ## GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH: a dropped stage doubles its speed for ten seconds after its last recorded point, then nearly stands still [FOUND 2026-12-28 by the ghost comparison, in the game's samples and computed; replays and loops, visual, low; OPEN]
 
 - Two stages of `mun-landing-recorded` (cee839f7, 940b1f5a; runs `2026-12-27_1712` and `2026-12-27_1855` of CLG-2), 12 km up in Kerbin's air. Their points end at recorded 92.7 and 92.9, and their predicted path is known from 120.8 on. They fly at about 300 m/s before the last point, 550 to 640 m/s for the ten seconds after it, then 20 to 40 m/s.
 - Cause: a predicted path that begins at most 30 s after the last point (`GhostPlaybackEngine.PredictedOrbitTailBridgeMaxGapSeconds`) is run backwards over the gap, as an orbit without air. At the last point it lies 5 km from the stage (log: `Predicted orbit-tail continuity: ... rawMeters=5004.00`), and `TryResolvePredictedOrbitTailContinuityOffset` fades the 5 km out in ten seconds.
+- Not touched by PR 3926: that one moves where the fade past the last point begins by metres; the 5 km and the ten seconds stay as they are.
 - Direction: over a gap in the air use the slide that gaps over 30 s have (`TryFindPredictedOrbitTailSlide`), which keeps the speed at both ends; or use it wherever the two lie further apart than the stage flies in the fade. The stage is over 2 km from the ship then, so few will see it.
 
 ---
 
-## GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays, medium, rare; OPEN]
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
 
-- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
-- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
-- Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
 
 ---
 
@@ -413,7 +586,40 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Past its last recorded point a stage is drawn on its predicted orbit, and what the two lie apart at that point fades over 5 to 10 s (`ParsekFlightGhostPositioner.TryResolvePredictedOrbitTailContinuityOffset`). The point was placed over the ground where the planet stood in the frame that asked first, the orbit where it was at the point's own time. So the offset held the turn of the planet between the two: about 176 m for each second at Kerbin's surface, more further out.
 - Proof: two runs of CLG-1 replay one recording. The log gives `rawMeters=45.04` when the first frame past the point is 0.256 s late and `rawMeters=19.50` when it is 0.111 s late (rec 40f18aac). The value was kept for the whole fade. High warp makes the first frame late, so the step was largest there.
 - Fix: `ContinuityAnchorInSpace` takes the point back to where it was in space at its own time, on top of the turn a loop draws the stretch before it with. The Space Center has the same rule (`ParsekKSC.TryResolveKscTailPose`). In a loop the offset is measured anew each frame, because every launch turns the point by another amount, and a stage recorded beside its parent now takes its parent's turn (it took none). The map icon has no fade and was right. A tail that starts more than 30 s after the last point (the slide) measured both sides alike already.
-- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, an orbit that starts 8 s later, the Space Center).
+- Two follow-ups from the review: a launch turned about an axis that is not the pole (from Minmus, a tour) read that turn with the ground of the drawn moment instead of the point's own (`BodyFixedTurn.SinceTheSample`; no step, but calculated up to 3 m aside at Minmus and 55 m at 700 km from Kerbin's centre during the fade). And over the Space Center a stage recorded beside its parent had no fade at all: its flat point is an offset, so the section's own body-fixed sample is now read there.
+- And from the review of the loops with one ship at a time: a loop turned to its moon draws a ship recorded beside another ship of the flight from its own samples, but asked that at the drawn moment, which past the last section has none. With that other ship unticked in the mission the fade then lost the turn of the launch, a wrong place for 5 to 10 s. Past the last section that section now answers (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), for flight, the map and the Space Center.
+- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, a launch turned about a tilted axis, a fall that ends on the ground, an orbit that starts 8 s later, the Space Center).
+
+---
+
+## ~~GHOST-STOPS-IN-A-SHORT-HOLE-BESIDE-AN-ORBIT: a stage stands still for up to half a second where its recording goes over to an orbit, then jumps~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, low; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47: rec d41239ef stops for 0.04 s over the Mun and jumps 24 m, rec 24216999 for 0.18 s at Kerbin and jumps 307 m. Of the 667 recordings of that career, 19 end their samples this way and 30 more places lie in the middle of a recording (up to 0.4 s); two go from the orbit back to samples.
+- Cause: the recorder closes the samples with the last physics frame and opens the stored orbit a few frames later. No section and no orbit holds the moment between. Such a hole counts as covered (`DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam`), but the flat points drew it, held on the last one. Only a predicted orbit was flown back to the last point.
+- Fix: `OrbitAcrossShortHole` flies the recorded orbit beside the hole on across it, before the first sample after it too. Every draw path of the engine asks it before the flat points (`GhostPlaybackEngine.TryPositionAcrossShortHole`: in range, a loop's ships and its early second one, a model just built, a station approach), and so do the place every distance reads, the map icon and, past the last sample, the Space Center. A launch that is turned or aimed again asks with its own orbits, before the engine swaps it for the recording it borrows its samples from: the recorded orbit was 1000 km from them (`eve3-landing-stock`). With none of its own beside the hole it stays on its samples, the icon too (`GhostMapPresence.NoOrbitOfItsOwn`). A hole over 0.5 s stays a hole, a ship on the ground is left alone, and the icon keeps to the samples beside an orbit of under 2 s, as its line does. The recordings are not changed.
+- A launch that waits where the orbit ends (review, 2026-12-28; calculated on forged flights with 0.2 s left out there). The orbit flown on over the hole was the one from before the wait, so the ghost left its place for the hole, and at a wait that stands on the end of the orbit for the whole wait. Now the moment belongs to what follows the wait: `LoopTurnBack.ConicTurn` turns the orbit by the drawn time from the landing wait on (up to 1400 km aside before), a way down that begins beside its recorded place is flown on from there (`OrbitAcrossShortHole.LeftOnOf`, 431 to 606 m aside before), the map reads the orbit as begun at its end (`OnTheMap`, 56 to 1300 km aside before), and a circling wait knows its ship on that orbit too, which stood still for the wait and then jumped (up to 1392 km).
+- Left, both read in the code and not measured (review, 2026-12-28): a low-orbit wait at the end of the recording's LAST orbit, with only samples after it, has the ghost at its place but turned as on the recorded orbit, by at most the course the wait may differ in; no test has that shape. And another ship of the flight that begins within 1 s before a landing wait and is on rails across it: its map line does not turn with the ground after the wait, its icon and the ship do.
+- The log names every hole that is flown over (`Short hole flown along the orbit beside it: rec= hole= orbit=`, tags `Engine` and `KSCGhost`), at most once in 5 s for one hole.
+- Not covered: the preview of a recording in flight and the ghosts of a chain (`ParsekFlightPlaybackHost`) place their flat points themselves and still stop over such a hole.
+- Tests: `GhostJointStepTests` (the place read, every draw path of the engine against it, a turned launch with and without an orbit of its own there, a row of orbits without points, the icon, the Space Center; `EveryDrawPathAsksForTheOrbitOverAShortHole_BeforeItsFlatPoints` lists the draw paths, so a new one that does not ask fails), `ShortHoleAfterAWaitTests` and `LandingAfterLapsTests.AMomentLeftOutAfterTheWait_IsFlownOverTheGroundOfTheWayDown` (ghost, placed icon and map with the hole against the same flight without it, in the wait, in the hole and after it, and the hole before the next orbit).
+
+---
+
+## GHOST-CHILD-IN-ITS-ANCHORS-SHORT-HOLE: a ship recorded beside another one is not carried on over a moment the other's recording left out [FOUND 2026-12-28 by a review, read in the code, not measured; replays and loops, low]
+
+- `OrbitAcrossShortHole` carries a ship over the up to 0.5 s its own recording leaves out beside an orbit. A ship beside it asks `RelativeAnchorResolver` for its anchor's place, and that has a rule of its own: a hole of a few physics ticks is drawn from the anchor's flat points, a longer one has no place at all. `LoopTurnBackBodies.FindOrbitLeftInSpace` finds no section there either, so in a loop over its ground the child can stand for that moment where the ground is and not where its anchor is.
+- Not a small fix: the resolver also serves the recorders, and the orbit has to be the one the launch is drawn on.
+- A doubt from the same review, not checked: a ship recorded relative to a ghost beside an anchor of guessed attitude, before the fix below, holds offsets from where that ghost was drawn then, up to 3.4 km from where it is drawn now. Its own places over the ground are right.
+
+---
+
+## ~~GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew~~ [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays and loops, medium, rare; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then took an attitude along the path (`ParsekFlight.ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset was turned by the difference to the real one.
+- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre.
+- Fix: an anchor pose now says when its attitude is a guess (`AnchorPose.AttitudeIsGuessed`), and `RelativeAnchorResolver.SettleOnOwnSamples` then takes the anchor pose the section's own samples lead back to. Flight view, map, Space Center and a ship anchored to that lander all ask there. An anchor of known attitude places the ship as before.
+- In a loop that goes with the ground, an orbit without points stays where it was in space. A launch that is not a whole number of days later left what is placed over the ground behind: the lander half a planet from its mothership. `LoopTurnBack.AnchoredShiftFor` now asks whether the anchor rides such an orbit (`LoopTurnBackBodies.RidesAnOrbitLeftInSpace`) and turns the sample back with it. The map icon and line read the same rule. There it also moves a ship beside an anchor of known attitude, which only the flight view had drawn beside it.
+- Tests: `GhostJointStepTests` (replay, loops drawn in space, over the ground, with points beside the orbit and turned whole, a kerbal beside the lander, past the last sample, the map, the Space Center).
 
 ---
 
@@ -515,6 +721,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: the recorder closed a Relative section on the first sample of the next coast, so the section holds one sample and an orbit-only one follows. The lander it is recorded beside had ended 90 s earlier, and one sample draws nothing by itself.
 - Main has it too: the map icon is refused there at the same time (`RelativeNotCovered`, all three launches), and so is a replay without the lander still flying. The loop's ship in flight was drawn on main only because the lander is still a real ship in that career and the loop was put beside it, 159 km off; since LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION it is not, and the gap shows.
 - Fix: such a section goes on along the last stretch of the section before it, for at most 3 s (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, which flight, the map and the Space Center all ask). Test: `ParentAnchoredSectionSeamTests.LoneSampleBeforeACoast_GoesOnAlongTheWayItCame`.
+- From the review: the speed of that stretch can come from two samples 0.1 s apart, one of them a physics tick old (the entry below), so the ghost was up to 18 m off there, calculated for a low orbit round Kerbin some hundred metres and more, and stepped onto the coast. Now the stretch goes the way the recorded orbit goes and ends where the coast starts (`DebrisRelativePlaybackPolicy.OntoTheCoast`); so does a section with more samples. Only a sample within 100 m of that orbit is taken onto it: the samples of a piece turned with its planet are longitudes of their own. Test: `AStretchFlownOnToACoast_EndsWhereTheCoastStarts`.
 
 ---
 
@@ -623,9 +830,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 246 m beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
 
-- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 108 to 133 m (150422130.76; 1,294 to 1,297 m before PR 3926), a little different on each launch.
 - Looked at 2026-12-28, likely but not proven: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
 - The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
 - One more separation there is 1.2 m off (150423689.79), as recorded.
@@ -758,6 +965,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
 - Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
 - Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+
+---
+
+## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+
+- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
+- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
+- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
 
 ---
 
@@ -1606,10 +1822,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; the rest waits for the owner; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; the rest waits for the owner; mods, launch sites, logistics, medium]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
-- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
+- KSC Enhanced (owner request 2026-12-28), on every Kerbal Konstructs site and copied building. Fix: a start names the site the ship was launched to or stands on, before the stock name a copied pad or runway writes; the price and refund of a site are filed under its name instead of as a cheat, and the extra money for a recovery near an open site has its own row; a destroyed copied building is named by its site, and reopening the site or the mod's "repair all" files the repair, so it is not knocked down again. Limits, the mod's own: a ship on a copied pad can count as standing on the stock pad.
+- Not measured: a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
 - Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -1647,7 +1864,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod, calendar mods and Minor Planets Expansion DONE; the rest waits for the owner; mods, medium]
 
-- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
+- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: rescaled systems (owner, 2026-12-28, todo RESCALED-SYSTEMS-SUPPORT), then RSS alone with KSC Switcher (todo PLANET-PACK-LATER-NAME first) and GPP. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.

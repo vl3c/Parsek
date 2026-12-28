@@ -4341,7 +4341,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
         # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
-        "H37-part-event-fidelity":   ("PartEventFidelity", 7, "FLIGHT"),
+        # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), flown green.
+        "H37-part-event-fidelity":   ("PartEventFidelity", 8, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot
         # outside FLIGHT (two TRACKSTATION, two SPACECENTER), four inject the corpus,
@@ -4351,7 +4352,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # REACHABILITY scan of the category's `InGameAssert.Skip` guards at that lane's
         # boot, never a guard count.
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
-        "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
+        # 2026-12-28: a seventh cell (the ghost ground check reaches the highest ground of every body), unflown.
+        "H43-terrain-clearance":     ("TerrainClearance", 7, "FLIGHT"),
         "H44-ghost-map-trackstation": ("GhostMap", 26, "TRACKSTATION"),
         "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
@@ -11559,6 +11561,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0352)",
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
         "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
+        "KSCE-1-ksc-enhanced-pads-and-runway.toml": "tier=operator by PURPOSE, NOT debt: KSC Enhanced launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner request 2026-12-28) on modded-sites: a ship left on Launch Pad 2 and a plane on KSC Runway 2",
+        "KSCE-2-ksc-enhanced-career-money.toml": "tier=operator by PURPOSE, NOT debt: KSC Enhanced in a career (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner request 2026-12-28) on modded-sites: the money of a pad opened, closed, destroyed and recovered beside",
         "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. LIVE-PROVEN 2026-12-22",
         "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
@@ -15809,6 +15813,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
+        "EVA-27-kerbals-move-in-replays",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19355,6 +19361,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string PidKey = "%s";' % hlib.PARTACTION_PID_KEY, text)
         self.assertIn('internal const string ConverterKey = "%s";' % hlib.PARTACTION_CONVERTER_KEY,
                       text)
+        self.assertIn('internal const string ExperimentKey = "%s";' % hlib.PARTACTION_EXPERIMENT_KEY,
+                      text)
+        self.assertIn("if (experimentId != null && kind != PartActionKind.Experiment)", text)
+        self.assertEqual(("experiment",), hlib.PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT)
         # The inspect-only snapshot args: keys, the true/false parse, inspect alone.
         self.assertIn('internal const string ExpectSnapshotKey = "%s";'
                       % hlib.PARTACTION_EXPECT_SNAPSHOT_KEY, text)
@@ -19525,12 +19535,14 @@ class PartActionSourceSyncTests(unittest.TestCase):
         for reason in ("partaction-button-arg-missing", "partaction-button-arg-invalid",
                        "partaction-part-arg-missing", "partaction-pid-arg-invalid",
                        "partaction-converter-arg-unexpected", "partaction-all-arg-invalid",
+                       "partaction-experiment-arg-unexpected",
                        "partaction-all-arg-unexpected", "partaction-expect-snapshot-arg-invalid",
                        "partaction-snapshot-arg-unexpected", "partaction-expect-snapshot-needs-rec",
                        "partaction-rec-arg-invalid", "partaction-tolerance-arg-invalid"):
             self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
         for reason in ("partaction-vessel-not-found", "partaction-event-unavailable",
                        "partaction-no-active-vessel", "partaction-converter-not-found",
+                       "partaction-experiment-not-found",
                        "partaction-experiment-no-data", "partaction-radiator-not-found",
                        "partaction-engine-not-found",
                        "partaction-unknown-recording", "partaction-lab-not-active-vessel",
@@ -19553,6 +19565,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"button": "undock", "pid": "${spawn.pid}"}))
         self.assertEqual([], v(0, {"button": "decouple", "part": "Decoupler.1"}))
         self.assertEqual([], v(0, {"button": "controlfrom", "part": "probeCoreOcto2.v2", "pid": "7"}))
+        self.assertEqual([], v(0, {"button": "experiment", "part": "kerbalEVA",
+                                   "experiment": "evaScience"}))
+        self.assertIn("partaction-experiment-arg-unexpected",
+                      v(0, {"button": "deploy", "part": "x", "experiment": "evaScience"})[0])
         self.assertIn("partaction-button-arg-missing", v(0, {})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "Undock"})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "stage"})[0])

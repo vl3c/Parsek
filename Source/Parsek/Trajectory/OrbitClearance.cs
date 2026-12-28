@@ -41,6 +41,12 @@ namespace Parsek
         private static readonly Dictionary<string, double> deletionAltitudeCache =
             new Dictionary<string, double>(StringComparer.Ordinal);
 
+        internal const string SigmaDimensionsTerrainModName = "PQSMod_SigmaDimensions.PQSMod_SigmaDimensions";
+
+        // Per-body terrain scale (ResolveTerrainScale), read once per process like the one above.
+        private static readonly Dictionary<string, double> terrainScaleCache =
+            new Dictionary<string, double>(StringComparer.Ordinal);
+
         internal static double ComputePeriapsisFloorAltitude(
             double deletionAltitude,
             double maxTerrainAltitude)
@@ -126,7 +132,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Live: the body's maximum terrain height above sea level from its PQS, or 0 when the
+        /// Live: the body's maximum terrain height above sea level from its PQS (scaled as
+        /// <see cref="ResolveTerrainScale"/> says), or 0 when the
         /// body has no PQS or the value is not finite. Kept out of line so callers JIT headless.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -139,13 +146,69 @@ namespace Parsek
                 PQS pqs = body.pqsController;
                 if (pqs == null)
                     return 0.0;
-                double height = pqs.radiusMax - pqs.radius;
+                double height = (pqs.radiusMax - pqs.radius) * ResolveTerrainScale(body, pqs);
                 return IsFinite(height) && height > 0.0 ? height : 0.0;
             }
             catch
             {
                 return 0.0;
             }
+        }
+
+        /// <summary>
+        /// Live: how many times higher Sigma Dimensions makes the body's ground than
+        /// <c>pqs.radiusMax</c> says, 1 without it; read once per body. Stock (decompiled
+        /// <c>PQS.SetupMods</c>) builds <c>radiusMax</c> from every terrain mod's
+        /// <c>GetVertexMaxHeight</c>, and Sigma Dimensions scales the finished height in a last
+        /// terrain mod that does not override it.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ResolveTerrainScale(CelestialBody body, PQS pqs)
+        {
+            string name = body.bodyName ?? string.Empty;
+            if (terrainScaleCache.TryGetValue(name, out double cached))
+                return cached;
+
+            double scale = 1.0;
+            try
+            {
+                foreach (PQSMod mod in pqs.GetComponentsInChildren<PQSMod>(true))
+                {
+                    if (mod != null && mod.modEnabled && mod.sphere == pqs
+                        && mod.GetType().FullName == SigmaDimensionsTerrainModName)
+                    {
+                        scale *= MeasureTerrainScale(pqs.radius, mod.OnVertexBuildHeight);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("OrbitClearance", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Terrain scale unavailable for body={0}: {1}; using {2:F3}",
+                    name, ex.GetType().Name, scale));
+            }
+
+            terrainScaleCache[name] = scale;
+            if (scale != 1.0)
+            {
+                ParsekLog.Info("OrbitClearance", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Terrain scaled by Sigma Dimensions: body={0} scale={1:F3} maxTerrain={2:F0}m",
+                    name, scale, (pqs.radiusMax - pqs.radius) * scale));
+            }
+            return scale;
+        }
+
+        /// <summary>How many times higher a terrain mod makes ground of 1 km; 1 when its answer is
+        /// not a usable factor.</summary>
+        internal static double MeasureTerrainScale(double radius, Action<PQS.VertexBuildData> buildHeight)
+        {
+            const double probeHeight = 1000.0;
+            var data = new PQS.VertexBuildData { vertHeight = radius + probeHeight };
+            buildHeight(data);
+            double scale = (data.vertHeight - radius) / probeHeight;
+            return IsFinite(scale) && scale > 0.0 ? scale : 1.0;
         }
 
         /// <summary>

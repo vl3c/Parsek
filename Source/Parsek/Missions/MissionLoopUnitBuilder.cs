@@ -1742,7 +1742,9 @@ namespace Parsek
         /// Quantizes a cadence to the nearest multiple of <paramref name="p"/> at or ABOVE the
         /// cadence (which is already floored at MinCycleDuration / the overlap cap). Rounds UP so
         /// the quantized cadence never drops below the existing floor, keeping the instance-count
-        /// cap intact. A degenerate P (&lt;= 0 / NaN) leaves the cadence unchanged. Pure.
+        /// cap intact. A multiple that falls short by a rounding error is taken, but the cadence itself is
+        /// returned then: a flight of that length would overlap itself. A degenerate P (&lt;= 0 / NaN) leaves
+        /// the cadence unchanged. Pure.
         /// </summary>
         internal static double QuantizeCadenceToMultipleOfP(double cadence, double p)
         {
@@ -1754,7 +1756,7 @@ namespace Parsek
             double k = Math.Ceiling(cadence / p - 1e-9);
             if (k < 1.0)
                 k = 1.0;
-            return k * p;
+            return Math.Max(k * p, cadence);
         }
 
         /// <summary>

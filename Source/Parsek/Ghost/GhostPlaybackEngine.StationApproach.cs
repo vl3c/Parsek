@@ -93,6 +93,8 @@ namespace Parsek
         // Set only around the carrier's (6) render call: the frame the relative-section dispatch
         // routes to the station approach positioner, and what that positioner measured.
         private bool stationApproachDrawActive;
+        // What the engine was given to draw, before a launch borrows its recording's samples.
+        private IPlaybackTrajectory stationApproachDrawFlown;
         private int stationApproachDrawIndex = -1;
         private LoopStationApproachFrame stationApproachDrawFrame;
         private bool stationApproachDrawMeasured;
@@ -129,6 +131,7 @@ namespace Parsek
         private void ResetStationApproachDrawState()
         {
             stationApproachDrawActive = false;
+            stationApproachDrawFlown = null;
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
             stationApproachDrawStationLost = false;
@@ -489,9 +492,10 @@ namespace Parsek
         }
 
         /// <summary>Arms the relative-section dispatch for the carrier's render call.</summary>
-        private void BeginStationApproachDraw(int i, string runtimeKey, in LoopStationApproachFrame frame)
+        private void BeginStationApproachDraw(int i, IPlaybackTrajectory flown, string runtimeKey, in LoopStationApproachFrame frame)
         {
             stationApproachDrawActive = true;
+            stationApproachDrawFlown = flown;
             stationApproachDrawIndex = i;
             stationApproachDrawFrame = frame;
             stationApproachDrawMeasured = false;
@@ -505,6 +509,7 @@ namespace Parsek
         private void EndStationApproachDraw()
         {
             stationApproachDrawActive = false;
+            stationApproachDrawFlown = null;
             stationApproachDrawIndex = -1;
             stationApproachDrawStationLost = false;
         }
@@ -616,7 +621,8 @@ namespace Parsek
             }
             if (!drawn && stationApproachDrawFrame.IsTurnedRound && traj.Points != null && traj.Points.Count >= 2)
             {
-                positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
+                if (!TryPositionAcrossShortHole(index, stationApproachDrawFlown, state, playbackUT))
+                    positioner.InterpolateAndPosition(index, traj, state, playbackUT, suppressFx);
                 drawn = true;
             }
             var sap = positioner as IStationApproachPositioner;
@@ -873,7 +879,7 @@ namespace Parsek
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;
             bool drawn;
-            BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), frame);
+            BeginStationApproachDraw(i, traj, StationApproachKey(traj, unit.StationApproachOf(i)), frame);
             try
             {
                 drawn = TryPositionRelativeSectionAtPlaybackUT(i, traj, state, frame.PositionUT, true, out _);

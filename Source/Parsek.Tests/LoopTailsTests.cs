@@ -24,7 +24,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             LoopTails.BodiesForTesting = Bodies;
-            LoopTails.BridgeBodiesForTesting = name => name != "Home" ? (UnrecordedCoastBridge.BridgeBody?)null
+            CoastBridgePlayback.BridgeBodiesForTesting = name => name != "Home" ? (UnrecordedCoastBridge.BridgeBody?)null
                 : new UnrecordedCoastBridge.BridgeBody
                 {
                     Rotation = new TrajectoryMath.BoundaryFrame.BodyRotation
@@ -39,7 +39,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             LoopTails.BodiesForTesting = null;
-            LoopTails.BridgeBodiesForTesting = null;
+            CoastBridgePlayback.BridgeBodiesForTesting = null;
             LoopTails.Forget();
             PlaybackRows.Clear();
             ParsekLog.ResetTestOverrides();

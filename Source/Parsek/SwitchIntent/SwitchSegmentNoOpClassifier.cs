@@ -562,6 +562,8 @@ namespace Parsek
         /// (the recorder also writes a synthetic one when it closes a recording).</item>
         /// <item>An EVA ragdoll start / end is a physics outcome; a kerbal that
         /// actually moved is caught by the surface-motion or environment gates.</item>
+        /// <item>An EVA motion change (which animation the kerbal plays) never counts, for the same
+        /// reason.</item>
         /// <item>An EvaJetpackDeployed at the owner's start UT is the promotion seed of a pack
         /// that was already out, so it does not count; a later one is the player's.</item>
         /// <item>A converter (lab, fuel cell, drill, ISRU) that starts or stops after the owner's
@@ -626,6 +628,10 @@ namespace Parsek
                 case PartEventType.EvaRagdollStarted:
                 case PartEventType.EvaRagdollEnded:
                     passive.Ragdoll++;
+                    return false;
+                // What the kerbal's body does. Walking shows as surface motion, a flag and an
+                // experiment as events of their own; standing and fidgeting change nothing.
+                case PartEventType.EvaMotionChanged:
                     return false;
 
                 // The promotion seed (PartStateSeeder.EmitEvaStateSeedEvents) of a pack the

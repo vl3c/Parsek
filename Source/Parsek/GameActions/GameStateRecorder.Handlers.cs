@@ -748,34 +748,76 @@ namespace Parsek
                 return;
             }
 
-            string techId = data.host.techID ?? "";
-            string partList = "";
-            if (data.host.partsAssigned != null && data.host.partsAssigned.Count > 0)
+            var names = new List<string>();
+            if (data.host.partsAssigned != null)
             {
-                var names = new List<string>();
                 foreach (var part in data.host.partsAssigned)
                 {
                     if (part != null)
                         names.Add(part.name ?? "");
                 }
-                partList = string.Join(",", names);
+            }
+            CaptureTechResearch(data.host.techID ?? "", data.host.scienceCost, names,
+                Planetarium.GetUniversalTime(),
+                ResearchAndDevelopment.Instance != null ? ResearchAndDevelopment.Instance.Science : 0.0);
+        }
+
+        /// <summary>
+        /// Remembers a science charge of stock's research path. Stock's <c>RDTech.ResearchTech</c>
+        /// takes the science first (<c>AddScience(-scienceCost, RnDTechResearch)</c>, which fires
+        /// OnScienceChanged) and only then calls <c>UnlockTech</c>, which fires
+        /// OnTechnologyResearched (KSP 1.12.5, decompiled), so the charge is always seen before
+        /// its tech event. An unknown old value (NaN, the recorder's first change) counts as one, and
+        /// so does an unchanged one: a strategy may pay the whole price, and its share is a row of
+        /// its own.
+        /// </summary>
+        internal void NoteTechCharge(string reasonKey, double oldScience, double newScience, double ut)
+        {
+            if (!string.Equals(reasonKey, LedgerOrchestrator.TechResearchScienceReasonKey, StringComparison.Ordinal))
+                return;
+            if (newScience > oldScience)
+                return;
+            untakenTechChargeUt = ut;
+        }
+
+        /// <summary>True once per noted charge, and only at the moment it was made.</summary>
+        private bool TakeTechCharge(double ut)
+        {
+            bool charged = Math.Abs(ut - untakenTechChargeUt) <= LedgerOrchestrator.KscReconcileEpsilonSeconds;
+            untakenTechChargeUt = double.NaN;
+            return charged;
+        }
+
+        /// <summary>
+        /// Headless core of <see cref="OnTechResearched"/>. A mod may call
+        /// <c>RDTech.UnlockTech(true)</c> itself: the node opens and the same event fires, but no
+        /// science is taken. Booking the node's price then empties the pool and leaves a debt
+        /// that swallows later science, so an unlock with no charge is filed as a free one
+        /// (todo MOD-FREE-TECH-UNLOCK-CHARGED).
+        /// </summary>
+        internal void CaptureTechResearch(
+            string techId, float cost, IList<string> partNames, double ut, double science)
+        {
+            if (!TakeTechCharge(ut))
+            {
+                CaptureFreeTechUnlock(techId, cost, partNames, ut, science,
+                    "UnlockTech with no science charge");
+                return;
             }
 
+            string costText = cost.ToString("R", CultureInfo.InvariantCulture);
             var evt = new GameStateEvent
             {
-                ut = Planetarium.GetUniversalTime(),
+                ut = ut,
                 eventType = GameStateEventType.TechResearched,
                 key = techId,
-                detail = $"cost={data.host.scienceCost};parts={partList}",
-                valueBefore = ResearchAndDevelopment.Instance != null
-                    ? ResearchAndDevelopment.Instance.Science + data.host.scienceCost
-                    : 0,
-                valueAfter = ResearchAndDevelopment.Instance != null
-                    ? ResearchAndDevelopment.Instance.Science
-                    : 0
+                detail = "cost=" + costText + ";parts=" +
+                    (partNames != null ? string.Join(",", partNames) : ""),
+                valueBefore = science + cost,
+                valueAfter = science
             };
             Emit(ref evt, "TechResearched");
-            ParsekLog.Info("GameStateRecorder", $"Game state: TechResearched '{techId}' (cost={data.host.scienceCost})");
+            ParsekLog.Info("GameStateRecorder", $"Game state: TechResearched '{techId}' (cost={costText})");
 
             // Write directly to ledger when there is no recording owner.
             // #553 follow-up: gate on the same ShouldForwardDirectLedgerEvent predicate
@@ -827,7 +869,8 @@ namespace Parsek
         /// under the same rule as a paid research.
         /// </summary>
         internal void CaptureFreeTechUnlock(
-            string techId, float nodeCost, IList<string> partNames, double ut, double science)
+            string techId, float nodeCost, IList<string> partNames, double ut, double science,
+            string reason = "stock UnlockProtoTechNode")
         {
             if (IsReplayingActions)
             {
@@ -855,7 +898,7 @@ namespace Parsek
                 $"nodeCost={nodeCost.ToString("R", CultureInfo.InvariantCulture)}, " +
                 $"ut={ut.ToString("R", CultureInfo.InvariantCulture)}, " +
                 $"parts={(partNames != null ? partNames.Count : 0).ToString(CultureInfo.InvariantCulture)}, " +
-                $"tag='{evt.recordingId ?? ""}', reason=stock UnlockProtoTechNode)");
+                $"tag='{evt.recordingId ?? ""}', reason={reason})");
 
             if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
                 LedgerOrchestrator.OnKscSpending(evt);
@@ -1324,14 +1367,37 @@ namespace Parsek
                 return;
             }
 
-            // Only care about Unowned -> Crew transitions (rescue pickup)
-            if (fromType != ProtoCrewMember.KerbalType.Unowned || toType != ProtoCrewMember.KerbalType.Crew)
+            string name = pcm?.name ?? "";
+            if (!IsRescuePickup(name, fromType, toType, pcm.rosterStatus))
                 return;
 
-            string name = pcm?.name ?? "";
             string trait = pcm?.experienceTrait?.TypeName ?? "Pilot";
             RecordKerbalRescued(name, trait, Planetarium.GetUniversalTime(),
                 ResolveRescueCarrierRecordingIdLive(pcm));
+        }
+
+        /// <summary>
+        /// True when a type change is a rescue pickup: Unowned -> Crew of a living kerbal. Stock
+        /// makes that change only in <c>RecoverAsset.OnParameterStateChange</c> (decompiled KSP
+        /// 1.12.5), for a kerbal who is aboard or recovered. The mod DeepFreeze keeps a frozen
+        /// kerbal Unowned and Dead and turns him back into Crew while he still reads Dead, for a
+        /// thaw and for a death in the freezer alike: he was the player's all along.
+        /// <paramref name="status"/> is the roster status at the change, which the
+        /// <c>ProtoCrewMember.type</c> setter announces before it stores the new type.
+        /// </summary>
+        internal static bool IsRescuePickup(string name, ProtoCrewMember.KerbalType fromType,
+            ProtoCrewMember.KerbalType toType, ProtoCrewMember.RosterStatus status)
+        {
+            if (fromType != ProtoCrewMember.KerbalType.Unowned || toType != ProtoCrewMember.KerbalType.Crew)
+                return false;
+            if (status == ProtoCrewMember.RosterStatus.Dead)
+            {
+                ParsekLog.Info("GameStateRecorder",
+                    $"Unowned -> Crew change of '{name}' is no rescue: his roster status is Dead " +
+                    "(a mod thaws or loses a kerbal it had frozen)");
+                return false;
+            }
+            return true;
         }
 
         /// <summary>

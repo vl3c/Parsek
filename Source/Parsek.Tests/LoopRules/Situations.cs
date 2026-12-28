@@ -333,10 +333,18 @@ namespace Parsek.Tests.LoopRules
                         Break(LoopRule.Wait, idle, string.Format(ic, "{0:F0} s from the end of launch {1} to the next one", idle, audit.Launches[n - 1].Cycle));
                 }
             double years = audit.Events.Any(e => e.Body == "Eeloo" && f.World.ParentOf(e.Body) == f.World.Root) ? 30.0 : 20.0;
-            if (audit.LongestSpacing > years * YearSeconds)
-                Break(LoopRule.Rare, audit.LongestSpacing / YearSeconds, string.Format(ic, "{0:F1} years between two launches", audit.LongestSpacing / YearSeconds));
+            double spacing = audit.LongestSpacing / YearSecondsOf(f.World);
+            if (spacing > years)
+                Break(LoopRule.Rare, spacing, string.Format(ic, "{0:F1} years between two launches", spacing));
             return breaks;
         }
+
+        /// <summary>A year is one round of the planet the space center stands on, as the game counts its 20 years
+        /// (<c>TourSearch.WaitSeconds</c>): longer in a rescaled system. <see cref="YearSeconds"/> in the stock one.</summary>
+        internal static double YearSecondsOf(LoopWorld world) => YearSeconds * (world.Bodies.OrbitPeriod("Kerbin") / StockHomeLap);
+
+        private static readonly double StockHomeLap = OuterPlanetsTable.Period(
+            LoopWorld.StockTable().Single(b => b.Name == "Kerbin"), LoopWorld.StockTable().Single(b => b.Name == "Sun"));
 
         private static bool CameFromAPlanet(LoopFlight f, AuditResult audit, AuditWait w)
             => audit.Events.Any(e => e.Kind == LoopEventKind.Edge && e.Entering && e.UT < w.ReplayUT && f.World.ParentOf(e.Body) == f.World.Root);
