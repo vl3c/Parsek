@@ -250,7 +250,7 @@ namespace Parsek.Tests.LoopRules
         private static bool OffsetFades(Recording rec, double ut)
             => rec.OrbitSegments.Any(o => ParsekFlightGhostPositioner.ShouldApplyPredictedOrbitTailContinuity(rec, o, ut));
 
-        /// <summary>The 19 loops that are said: through the standing and the shared files, three launches, at 50 dates of each and
+        /// <summary>The loops round one planet that are said: through the standing and the shared files, three launches, at 50 dates of each and
         /// at five of each ship, a friend sees the ship where its owner does.</summary>
         [Theory]
         [InlineData("cs-career-mun1")]
@@ -272,6 +272,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData("tylo-bop-recorded")]
         [InlineData("vall-transfer-recorded")]
         [InlineData("vall-tylo-recorded")]
+        // One ship at a time since the loop rules of 1.0.7; launched again before they were over until then.
+        [InlineData("air-circuit-recorded")]
+        [InlineData("bop-orbit-recorded")]
+        [InlineData("cs-career-mun4")]
+        [InlineData("cs-career-mun4-vessel-repair")]
+        [InlineData("laythe-orbit-recorded")]
+        [InlineData("miner-launch-recorded")]
+        [InlineData("pol-orbit-recorded")]
+        [InlineData("refly-split-crewed-recorded")]
+        [InlineData("rover-relay-recorded")]
+        [InlineData("rover-route-recorded")]
+        [InlineData("tylo-orbit-recorded")]
         public void AFriendSeesEachShip_WhereItsOwnerDoes(string fixture) => Seen(fixture, DrawnLaunches);
 
         /// <summary>The same between planets, by the launches there are: the first is under way when a third is wanted.</summary>
