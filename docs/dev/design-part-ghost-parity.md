@@ -1799,6 +1799,11 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). The air controls keep the Mk16: on this install
   it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
   and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
+- Ferram Aerospace Research (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS; install `modded-ferram`,
+  lane PP-85). A `RealChuteFAR` part is cased like a RealChute part with one canopy (`-m<module>c0`
+  where a tiebreak is needed). The module is its own canopy: its `deployAltitude`, `PreDeploy()`,
+  `staged` / `armed` (it has no `wait`), `canopyName` and `invertCanopy` stand for RealChute's
+  fields (`PartParityRealChute`).
 
 ### D.5 The ghost side: three ghosts per state case
 

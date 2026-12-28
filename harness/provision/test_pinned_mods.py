@@ -205,6 +205,21 @@ class PinnedModArtifactTests(unittest.TestCase):
                           for o in _load("profiles/" + n).get("optionalMods", []))]
         self.assertEqual(["modded-realchute.toml"], holders)
 
+    def test_the_ferram_pins_leave_the_bundled_copies_out(self):
+        pin = self.pins["ferram"]
+        self.assertEqual("0.17.0.13", pin["version"])
+        self.assertEqual("fc353995f27f745522999349d9f47c17fd864cf2c670d46e749d74bc8220e345",
+                         pin["sha256"])
+        self.assertEqual(["FerramAerospaceResearch"], pin["gamedataFolders"])
+        # The same zip as TweakScale's pin, its loose assembly only.
+        self.assertEqual(self.pins["tweakscale_rescaled"]["sha256"],
+                         self.pins["scaleredist"]["sha256"])
+        self.assertEqual(["999_Scale_Redist.dll"], self.pins["scaleredist"]["gamedataFolders"])
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-ferram.toml"],
+                         [n for n in names if any(o.get("pin") == "ferram"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
     def test_the_outer_planets_pin_carries_the_owners_download(self):
         # Pinned on 2026-12-21 from the download hashed on the owner's PC; one zip, three
         # folders, the texture pack CTTP bundled (so no pin of its own).
@@ -535,7 +550,8 @@ class PinnedModArtifactTests(unittest.TestCase):
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",
                      "profiles/modded-realchute.toml", "profiles/modded-parts.toml",
-                     "profiles/modded-planets.toml", "profiles/modded-nertea.toml"):
+                     "profiles/modded-planets.toml", "profiles/modded-nertea.toml",
+                     "profiles/modded-ferram.toml"):
             opts = {o["name"]: o for o in _load(prof)["optionalMods"]}
             self.assertEqual("utilityweight", opts["UtilityWeight"]["pin"], prof)
             self.assertEqual("picoport", opts["PicoPort"]["pin"], prof)

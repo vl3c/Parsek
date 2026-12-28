@@ -1,5 +1,5 @@
-"""Drift, shape and timeline gates for the `gs1-low-chute-drop` fixture (host of ASR-10 and
-ASR-11).
+"""Drift, shape and timeline gates for the `gs1-low-chute-drop` fixture (host of ASR-10,
+ASR-11 and FERR-2).
 
 It is DERIVED from `gs1-two-stage-pad` by `harness/tools/build_gs1_low_chute_drop.py`: the
 GS1 Auto-Chute Booster at rest 1500 m above the pad, on its side. These cells keep the
@@ -16,6 +16,7 @@ BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_gs1_low_chute_drop.py")
 SOURCE = os.path.join(HARNESS_ROOT, "fixtures", "saves", "gs1-two-stage-pad", "persistent.sfs")
 FIXTURE = os.path.join(HARNESS_ROOT, "fixtures", "saves", "gs1-low-chute-drop", "persistent.sfs")
 REALCHUTE_SPEC = os.path.join(HARNESS_ROOT, "scenarios", "ASR-11-realchute-stage-ends-landed.toml")
+FERRAM_SPEC = os.path.join(HARNESS_ROOT, "scenarios", "FERR-2-ferram-stage-ends-landed.toml")
 SPEC = os.path.join(HARNESS_ROOT, "scenarios", "ASR-10-stock-lands-a-predicted-crash.toml")
 
 
@@ -85,8 +86,11 @@ class Gs1LowChuteDropTests(unittest.TestCase):
     # RealChuteModule.DragCalculation, with the diameters, opening times and 1000 m of
     # RC_ReStockPatches.cfg and Nylon's drag coefficient of 1. No body drag: the fall is the
     # fastest it can be. Returns (half-open UT, full-open UT, height, speed) at `until`.
+    # With `even_seconds` it is Ferram's law instead (RealChuteFAR.DragDeployment, 0.17.0.13): the
+    # diameter grows evenly, and the full opening waits for the half one.
     @staticmethod
-    def _realchute_fall(save_ut, height, mass_t, canopies, half_d, full_d, press_ut, until):
+    def _realchute_fall(save_ut, height, mass_t, canopies, half_d, full_d, press_ut, until,
+                        even_seconds=None):
         def area(d):
             return math.pi * d * d / 4.0
 
@@ -96,7 +100,16 @@ class Gs1LowChuteDropTests(unittest.TestCase):
         t, v, dt, half_ut, full_ut = save_ut, 0.0, 0.02, None, None
         while t < until:
             canopy = 0.0
-            if full_ut is not None:
+            if even_seconds is not None:
+                if full_ut is not None:
+                    canopy = area(half_d + (full_d - half_d) * min(1.0, (t - full_ut) / even_seconds))
+                elif half_ut is not None:
+                    canopy = area(half_d * min(1.0, (t - half_ut) / 2.0))
+                    if height <= 1000.0 and t - half_ut >= 2.0:
+                        full_ut = t
+                elif t >= press_ut + 1.0:
+                    half_ut = t
+            elif full_ut is not None:
                 canopy = area(half_d) + (area(full_d) - area(half_d)) * grown(t - full_ut, 6.0)
             elif half_ut is not None:
                 canopy = area(half_d) * grown(t - half_ut, 2.0)
@@ -131,6 +144,21 @@ class Gs1LowChuteDropTests(unittest.TestCase):
             self.assertGreater(commit_ut - pod_full_ut, 6.0 + 3.0)
             self.assertTrue(1.5 < pod_speed < 12.0, pod_speed)
             self.assertGreater(pod_height, 300.0)
+
+    def test_ferr2_commits_the_booster_hanging_under_full_ferram_chutes(self):
+        save_ut = float(re.search(r"\n\t\tUT = ([^\n]+)\n", self.text).group(1))
+        (commit_ut,) = [float(m) for m in re.findall(
+            r'cmd = "WarpToUT",\s+args = \{ ut = "([0-9.]+)"', _read(FERRAM_SPEC))]
+        # Ferram works the diameters out in the game: a range, read off the first flight.
+        for half_d, full_d in ((1.0, 20.0), (1.6, 41.3), (2.5, 30.0)):
+            for seconds in (6.0, 8.4):
+                for press_ut in (28.0, 34.0):
+                    _, full_ut, height, speed = self._realchute_fall(
+                        save_ut, self.builder.LIFT_METERS, 2.8, 6, half_d, full_d, press_ut,
+                        commit_ut, seconds)
+                    self.assertGreater(commit_ut - full_ut, seconds + 3.0)
+                    self.assertTrue(1.5 < speed < 12.0, speed)
+                    self.assertGreater(height, 300.0)
 
 
 if __name__ == "__main__":

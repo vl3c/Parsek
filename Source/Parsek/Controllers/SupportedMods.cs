@@ -185,6 +185,14 @@ namespace Parsek
                 Type("RealChute.Parachute", RealChuteLiveRead.CanopyStateFieldName,
                     RealChuteLiveRead.CanopyDeployAltFieldName, RealChuteLiveRead.CanopyPreDeployedDiameterFieldName,
                     RealChuteLiveRead.CanopyDeployedDiameterFieldName)),
+            Mod("Ferram Aerospace Research", "FerramAerospaceResearch",
+                Module(FerramChuteRead.ModuleName, FerramChuteRead.StatePropertyName,
+                    FerramChuteRead.DeployAltitudeName, FerramChuteRead.PreDeployedDiameterName,
+                    FerramChuteRead.DeployedDiameterName, FerramChuteRead.SemiDeploymentSpeedName,
+                    FerramChuteRead.DeploymentSpeedName, FerramChuteRead.CurrentAreaName,
+                    FerramChuteRead.InvertCanopyName, FerramChuteRead.CanopyNameName,
+                    FerramChuteRead.CapNameName, FerramChuteRead.SemiDeployedAnimationName,
+                    FerramChuteRead.FullyDeployedAnimationName)),
 
             // Mods Parsek binds to outside the parts.
             Mod("SCANsat", ScanSatProgressAdapter.AssemblyName, Module(ModPartModuleTable.ScanSatModuleName),

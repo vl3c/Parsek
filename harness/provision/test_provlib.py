@@ -263,6 +263,39 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
                              "modded-realchute differs from modded-restock at %r" % key)
 
 
+class ModdedFerramProfileTests(unittest.TestCase):
+    """modded-ferram (todo FERRAM-CHUTES-AND-FLAPS, lanes FERR-1, FERR-2, PP-85) is
+    modded-restock plus EXACTLY Ferram's pin and the two it needs, appended after
+    modded-restock's own optional mods, and never beside RealChute."""
+
+    ADDED = ["kspburst", "scaleredist", "ferram"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_modded_ferram_adds_exactly_ferram_and_its_dependencies(self):
+        mr = self._load("modded-restock.toml")
+        mf = self._load("modded-ferram.toml")
+        n = len(mr["optionalMods"])
+        self.assertEqual(mr["optionalMods"], mf["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [o["pin"] for o in mf["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in mf["optionalMods"][n:]))
+        for name in ("ModularFlightIntegrator", "KSPCommunityFixes", "ModuleManager.4.2.3.dll"):
+            self.assertIn(name, mf["devSourcedMods"])
+
+    def test_modded_ferram_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        mf = self._load("modded-ferram.toml")
+        self.assertEqual("modded-ferram", mf["name"])
+        self.assertEqual("automation/modded-ferram", mf["instanceDir"])
+        for key in set(mr) | set(mf):
+            if key in ("name", "instanceDir", "optionalMods"):
+                continue
+            self.assertEqual(mr.get(key), mf.get(key),
+                             "modded-ferram differs from modded-restock at %r" % key)
+
+
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, SCN-1, TRJ-1, KER-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""

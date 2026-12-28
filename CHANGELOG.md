@@ -132,6 +132,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes open on replays,** and a dropped stage under open
+  parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 
 ## 1.0.6
 

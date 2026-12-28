@@ -23,6 +23,8 @@ namespace Parsek
     /// area (<c>preDeployedDiameter</c> / <c>deployedDiameter</c>,
     /// <see cref="TryReadRealChuteCanopyArea"/>). A LOADED RealChute module is read into the
     /// same node shape by <c>RealChuteLiveRead</c>.</item>
+    /// <item>Ferram's <c>RealChuteFAR</c>: one canopy, its state a translated word, read into
+    /// RealChute's node shape by <see cref="FerramChuteRead"/>.</item>
     /// </list>
     /// The returned state is a stock-style <c>persistentState</c> string, so a caller that
     /// classifies stock chutes classifies all of them the same way. Pure.
@@ -35,6 +37,8 @@ namespace Parsek
         internal const string RealChuteCanopyNodeName = "PARACHUTE";
         // RealChute does not persist it; RealChuteLiveRead adds it to the node of a loaded part.
         internal const string RealChuteCurrentAreaKey = "currentArea";
+        // Written by FerramChuteRead only: the canopy's diameter, not RealChute's share, grows evenly.
+        internal const string EvenDiameterGrowthKey = "evenDiameterGrowth";
 
         private const string Deployed = "DEPLOYED";
         private const string SemiDeployed = "SEMIDEPLOYED";
@@ -71,7 +75,15 @@ namespace Parsek
         {
             return string.Equals(moduleName, StockParachuteModuleName, StringComparison.Ordinal)
                 || string.Equals(moduleName, StockEvaChuteModuleName, StringComparison.Ordinal)
-                || string.Equals(moduleName, RealChuteModuleName, StringComparison.Ordinal);
+                || IsCanopyModuleName(moduleName);
+        }
+
+        /// <summary>Pure: a chute module read canopy by canopy: RealChute's, or Ferram's
+        /// (<see cref="FerramChuteRead"/>), which counts as one with a single canopy.</summary>
+        internal static bool IsCanopyModuleName(string moduleName)
+        {
+            return string.Equals(moduleName, RealChuteModuleName, StringComparison.Ordinal)
+                || FerramChuteRead.IsModuleName(moduleName);
         }
 
         /// <summary>
@@ -90,13 +102,15 @@ namespace Parsek
             if (moduleValues == null || !IsChuteModuleName(moduleName))
                 return false;
 
-            if (!string.Equals(moduleName, RealChuteModuleName, StringComparison.Ordinal))
+            if (!IsCanopyModuleName(moduleName))
             {
                 persistentState = moduleValues.GetValue("persistentState");
                 deployAltitude = ParseFinite(moduleValues.GetValue("deployAltitude"));
                 return true;
             }
 
+            if (FerramChuteRead.IsModuleName(moduleName))
+                moduleValues = FerramChuteRead.BuildSavedNode(moduleValues, null);
             ConfigNode[] canopies = moduleValues.GetNodes(RealChuteCanopyNodeName);
             int bestRank = -1;
             for (int i = 0; i < canopies.Length; i++)
@@ -252,6 +266,7 @@ namespace Parsek
                 FullDrag = full,
                 ElapsedSeconds = elapsed,
                 TotalSeconds = total,
+                EvenDiameter = canopy.HasValue(EvenDiameterGrowthKey),
             };
             return true;
         }

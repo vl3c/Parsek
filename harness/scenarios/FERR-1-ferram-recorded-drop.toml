@@ -1,0 +1,105 @@
+schema = 1
+id = "FERR-1-ferram-recorded-drop"
+# =====================================================================================
+# FERR-1: A REAL FERRAM CHUTE IS RECORDED IN A FLIGHT AND OPENS AGAIN ON THE REPLAY (todo
+# FERRAM-CHUTES-AND-FLAPS).
+#
+# WHAT IT PROVES.
+#   1. The recorder writes the semi and the full event of the Jumping Flea's Mk16, which Ferram
+#      Aerospace Research turned from ModuleParachute into its RealChuteFAR, as canopy 0.
+#   2. After the commit the rewatch ghost opens the same canopy: `RealChute canopy deploy`, logged
+#      after the drone was adopted, so the line is the replay's.
+# PP-85 photographs the opened ghost canopies; FERR-2 reads the chutes of a dropped stage.
+#
+# THE SHAPE is RCH-1's, flown by seam steps as in MRW-25: kRPC 0.5.4 knows ModuleParachute and
+# RealChuteModule only (Parachute.Is), so no mission can see a Ferram chute, and `PartAction
+# button=chute` presses the module's own "Deploy Chute". The press only arms the chute; Ferram opens
+# it once the pressure is over 0.04 atm (under about 19 km) and fully 1000 m above the ground.
+#
+# THE TIMES, after the booster lights. RCH-1 on this craft: the top at 15 km after about 55 s. Under
+# Ferram's own drag the top may be higher. With a half open canopy of 0.8 to 1.5 m (RealChuteFAR.cs,
+# no body drag) the full opening comes 66 to 122 s after the top and the ground 164 to 203 s after
+# it, so: the press at +50, the rewatch to +180 at least past the full opening of a 15 to 22 km hop,
+# and the ground by +290.
+#
+# READ ON THE FIRST FLIGHT: the UT of the full opening and of the touchdown (the two waits).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) waits are
+# explicit UTs. (3) no dwell but the margin above. (4)/(5) no burn to time, no coast. (6) retry
+# `none`. (7) one recording, two when the commit cuts the hop at its landing (MRW-25). (8) tier
+# operator until a p50 exists. (9) flight_efficiency.py check owed.
+#
+# STATUS: AUTHORED 2026-12-28, not flown.
+# =====================================================================================
+tier = "operator"
+description = "A Ferram chute in a recorded flight (todo FERRAM-CHUTES-AND-FLAPS): the Jumping Flea's pad hop on modded-ferram, whose Mk16 is a RealChuteFAR; the recorder writes its semi and full events as canopy 0, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
+instanceProfile = "modded-ferram"
+tags = ["FERR-1", "ferram", "rewatch", "ghost-visual", "parachute", "modded-ferram"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: LoadGame 300 + WarpToUT 240 + 480 + ExitToSpaceCenter 120 + Rewatch start 300 +
+# WarpToUT 540 + Rewatch stop 300 + the inert steps = about 2900.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # The recorder's canopy lines and the ghost's are verbose-tier.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+50}", maxRate = "1" },               expect = "OK", budget = 240 },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },      expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+290}", maxRate = "1" },              expect = "OK", budget = 480 },
+  { cmd = "MissionMark",       args = { label = "ferr1-down" },                            expect = "OK" },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+180}" },                             expect = "OK", budget = 540 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Auto-record started \\(PRELAUNCH ",
+  # The recorder read the chute of the real part, in the order it opened.
+  "(?s)Part event: ParachuteSemiDeployed 'parachuteSingle' pid=[0-9]+ canopy=0 \\(RealChute\\).*?Part event: ParachuteDeployed 'parachuteSingle' pid=[0-9]+ canopy=0 \\(RealChute\\).*?MISSIONMARK label=ferr1-down ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # The same canopy opens on the rewatch ghost.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[GhostVisual\\] RealChute canopy deploy: pid=[0-9]+ canopy=0 plan=[A-Za-z]+ eventUT=[0-9.]+ .*?\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The read must know this Ferram version's module and its states.
+  "RealChute canopies unreadable on",
+  "RealChute canopy state '",
+  "Ferram parachute state '",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The stop leaves the visit, never the hop's own end.
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
