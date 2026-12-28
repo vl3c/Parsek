@@ -48,6 +48,7 @@ namespace Parsek
             (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),
             (new[] { "ScienceSubject", "ScienceLab", "ProgressReward", "RecoveryScope", "DeployedScienceSubmit", "SentinelDetection", "ProgressSoiChange", "ProgressSituationChange", "OrbitalSurveyCredit", "FreeTechUnlock", "MilestoneKindCapture" }, "science and milestone rewards"),
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
+            (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
             (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
