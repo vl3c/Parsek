@@ -3,11 +3,14 @@ id = "KSCE-1-ksc-enhanced-pads-and-runway"
 # =====================================================================================
 # KSCE-1: THE LAUNCH PADS AND THE RUNWAY KSC ENHANCED PUTS BESIDE THE STOCK ONES ARE PLACES OF
 # THEIR OWN. Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner request 2026-12-28).
-# AUTHORED 2026-12-28, NEVER FLOWN.
+# FIRST FLIGHT 2026-12-28 (`2026-12-28_1400`, PASS attempt 1). It proved the put-away, the hidden
+# replays and the four sites, but not the name rule: recording started at the rollout, when
+# `landedAt` still holds the site the launch wrote. The runway recording now starts 8 s later and
+# the line of the rule is required.
 #
 # THE GAP. KSC Enhanced's pads and runway are Kerbal Konstructs copies of the stock buildings, and a
 # copy keeps the stock building's ground name: a plane standing on "KSC Runway 2" reads
-# landedAt = "Runway", so its recording said it started from the stock Runway, half a kilometre away.
+# landedAt = "Runway" once it has stood there, so its recording said it started from the stock Runway, half a kilometre away.
 #
 # THE HOST is `fresh-sandbox` on `modded-sites` (Kerbal Konstructs, KSC Enhanced and its three model
 # packs). In a sandbox every site is open. Stock's Jumping Flea and stock's Mallard.
@@ -15,7 +18,7 @@ id = "KSCE-1-ksc-enhanced-pads-and-runway"
 # THE FLIGHT, KKS-1's act on two copied buildings:
 #   (1) Jumping Flea launched from "Launch Pad 2", recorded; the kerbal climbs out and is set 60 m
 #       off (outside the 50 m circle, so the flight is kept), Space Center.
-#   (2) Mallard rolled out on "KSC Runway 2", the same.
+#   (2) Mallard rolled out on "KSC Runway 2", recorded 8 s later, the rest the same.
 #   (3) At the Space Center: the KscEnhanced cells. The four sites each have their circle and are told
 #       from the stock pad and runway; the three career cells skip here (KSCE-2 runs them).
 #   (4) Rewind to the runway launch and 1x past its end: the plane is put away, not brought back.
@@ -27,7 +30,7 @@ tier = "operator"
 description = "KSC Enhanced (owner request 2026-12-28): a Jumping Flea launched and left on Launch Pad 2 and a Mallard on KSC Runway 2, both Kerbal Konstructs copies of stock buildings. Each recording names the site it started from, neither replay stands on it, and after a rewind the plane is put away instead of coming back. Flies on modded-sites only."
 instanceProfile = "modded-sites"
 tags = ["KSCE-1", "ksc-enhanced", "kerbal-konstructs", "launch-site", "modded-sites", "editor-route", "eva",
-        "rewind-to-launch", "end-of-flight-retirement", "ingame-batch"]
+        "rewind-to-launch", "end-of-flight-retirement", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
@@ -57,6 +60,10 @@ steps = [
   # (2) the second runway.
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Mallard" },          expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", args = { site = "KSC Runway 2" }, label = "plane", expect = "OK", budget = 240 },
+  # As with a player, who starts the engines a while after the rollout: by then the ground has
+  # written its stock name over the one the launch gave the ship.
+  { cmd = "MissionMark", args = { label = "ksce1-runway-rolled-out" }, label = "rl", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${rl.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "ksce1-runway-start" }, label = "rs",  expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${rs.ut+8}", maxRate = "1" },             expect = "OK", budget = 120 },
@@ -93,6 +100,7 @@ required = [
   # The recordings name the building they started from, not the stock one it is a copy of.
   "Start location captured: body=Kerbin, [^\\r\\n]*launchSite=Launch Pad 2",
   "Start location captured: body=Kerbin, [^\\r\\n]*launchSite=KSC Runway 2",
+  "Launch site 'KSC Runway 2' taken over the ground's name 'Runway' \\(launchedFrom=KSC Runway 2 standsOn=KSC Runway 2\\)",
   # A ship that never left its site shows no replay on it.
   "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Jumping Flea' pid=[0-9]+ never left the launch site \\(Launch Pad 2 pad\\) tree='Jumping Flea' recordings=2 ",
   "\\[LaunchSiteGhost\\] Ghost hidden: vessel 'Mallard' pid=[0-9]+ never left the launch site \\(KSC Runway 2 [^)]*\\) tree='Mallard' recordings=2 ",

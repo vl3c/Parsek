@@ -3,7 +3,7 @@ id = "KSCE-2-ksc-enhanced-career-money"
 # =====================================================================================
 # KSCE-2: PAYING FOR A KSC ENHANCED LAUNCH PAD, LOSING IT AND RECOVERING BESIDE IT, IN A CAREER.
 # Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner request 2026-12-28).
-# AUTHORED 2026-12-28, NEVER FLOWN.
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1355` PASS attempt 1, all four cells.
 #
 # WHAT ONLY THE REAL MOD CAN PROVE. The xUnit layer runs the rules on stand-ins; here the hooks bind
 # to Kerbal Konstructs 1.12.3.0 and every cell calls the mod's own methods on "Launch Pad 2":
@@ -23,7 +23,7 @@ id = "KSCE-2-ksc-enhanced-career-money"
 tier = "operator"
 description = "KSC Enhanced (owner request 2026-12-28) in a career at the Space Center: the price and the refund of Launch Pad 2 are on the ledger once under its name, a destroyed building of it stands again and stays up when the pad is reopened, and the extra money for a recovery beside it is filed once. Flies on modded-sites only."
 instanceProfile = "modded-sites"
-tags = ["KSCE-2", "ksc-enhanced", "kerbal-konstructs", "modded-sites", "ingame-batch", "ledger", "career"]
+tags = ["KSCE-2", "ksc-enhanced", "kerbal-konstructs", "modded-sites", "ingame-batch", "ledger", "career", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/fresh-career"
