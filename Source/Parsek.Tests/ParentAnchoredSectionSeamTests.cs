@@ -377,6 +377,55 @@ namespace Parsek.Tests
             Assert.False(EdgeSeam(alone, 0, 100.1));
         }
 
+        // The mother ship of LoneSampleBeforeACoast below, 100 km over Kerbin, its last sample read a physics tick early,
+        // 0.1 s after the one before.
+        // catches: 1.2 km too far or too short after 2.76 s at a speed read from those two, then a step onto the coast.
+        [Theory]
+        [InlineData(false, 0.0)]
+        [InlineData(true, 0.0)]
+        // A piece turned with its planet: its samples are longitudes of their own, so it goes the way the orbit goes and no farther.
+        [InlineData(false, 40.0)]
+        [InlineData(true, 40.0)]
+        public void AStretchFlownOnToACoast_EndsWhereTheCoastStarts(bool twoSamples, double turned)
+        {
+            const double Last = 265.163, CoastAt = 265.563;
+            var kerbin = new TrajectoryMath.BoundaryFrame.BodyRotation
+                { BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12, RotationPeriod = 21549.425, InitialRotationDeg = 90.0, Rotates = true };
+            CoastBridgePlayback.BridgeBodiesForTesting = name => new UnrecordedCoastBridge.BridgeBody { Rotation = kerbin };
+            try
+            {
+                var orbits = new List<OrbitSegment> { new OrbitSegment { startUT = CoastAt, endUT = 24000.0, inclination = 12.0, eccentricity = 0.01, semiMajorAxis = 700000.0, epoch = CoastAt, bodyName = "Kerbin" } };
+                TrajectoryPoint On(double ut, double readAt)
+                {
+                    Assert.True(TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, readAt, n => kerbin, out _, out double lat, out double lon, out double alt));
+                    return Pt(ut, lat, lon + turned, alt);
+                }
+                Vector3d Place(TrajectoryPoint p) => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(p.latitude, p.longitude, p.altitude, kerbin.Radius);
+                TrackSection before = Relative(233.683, Last, Last), own = Relative(Last, CoastAt, CoastAt);
+                TrajectoryPoint early = On(Last - 0.1, Last - 0.1), last = On(Last, Last - 0.02);
+                before.bodyFixedFrames = new List<TrajectoryPoint> { early, last };
+                own.bodyFixedFrames = twoSamples ? new List<TrajectoryPoint> { early, last } : new List<TrajectoryPoint> { last };
+                own.startUT = own.bodyFixedFrames[0].ut;
+                before.endUT = own.startUT;
+                var sections = new List<TrackSection>
+                {
+                    before, own,
+                    new TrackSection { referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = CoastAt, endUT = 24000.0, checkpoints = orbits },
+                };
+                Assert.True(DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    sections, 1, Last + 0.2, out _, out _, out TrajectoryPoint from, out TrajectoryPoint to));
+                Assert.Equal(last.longitude, from.longitude);
+                Assert.Equal(CoastAt, to.ut);
+                // A turned piece keeps the tick it was read early by, 45 m.
+                double off = (Place(to) - Place(On(CoastAt, CoastAt))).magnitude;
+                Assert.InRange(off, turned == 0.0 ? 0.0 : 35.0, turned == 0.0 ? 0.01 : 50.0);
+            }
+            finally
+            {
+                CoastBridgePlayback.BridgeBodiesForTesting = null;
+            }
+        }
+
         // A mother ship of the owner's career, UTs less 28019000: the lander it is recorded beside ended 90 s before, the
         // section has the one sample it began with, and an orbit-only one follows. It goes on along the way it came.
         private static List<TrackSection> LoneSampleBeforeACoast(double endUT, double previousEndUT = 265.163)

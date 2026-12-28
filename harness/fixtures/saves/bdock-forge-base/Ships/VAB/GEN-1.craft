@@ -1,0 +1,1431 @@
+ship = GEN-1
+version = 1.12.5
+description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (3 kerbals). Total delta-v 4440 m/s (vacuum), launch TWR 1.98. Mass 34.7 t, 30 parts.
+type = VAB
+size = 4.096,14.797798,4.096
+steamPublishedFileId = 0
+persistentId = 1197554901
+rot = 0,0,0,1
+missionFlag = Squad/Flags/default
+vesselType = Ship
+OverrideDefault = False,False,False,False
+OverrideActionControl = 0,0,0,0
+OverrideAxisControl = 0,0,0,0
+OverrideGroupNames = ,,,
+PART
+{
+	part = mk1-3pod_4293146761
+	partName = Part
+	persistentId = 810324284
+	pos = 0,11.35952,0
+	attPos = 0,0,0
+	attPos0 = 0,11.35952,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Decoupler.1_4293146762
+	link = parachuteRadial_4293146764
+	link = parachuteRadial_4293146765
+	link = parachuteRadial_4293146766
+	link = Decoupler.2_4293146767
+	attN = top,Decoupler.1_4293146762_0|1.19319|0_0|1|0_0|1.19319|0_0|1|0
+	attN = bottom,Decoupler.2_4293146767_0|-0.47924|0_0|-1|0_0|-0.47924|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = ElectricCharge
+		amount = 500
+		maxAmount = 500
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = MonoPropellant
+		amount = 30
+		maxAmount = 30
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = Decoupler.1_4293146762
+	partName = Part
+	persistentId = 1586585502
+	pos = 0,12.60271,0
+	attPos = 0,0,0
+	attPos0 = 0,1.24319,0
+	rot = 1,0,0,0
+	attRot = 0,0,0,1
+	attRot0 = 1,0,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 1
+	sidx = 0
+	sqor = 2
+	sepI = 2
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = LaunchEscapeSystem_4293146763
+	attN = top,mk1-3pod_4293146761_0|0.05|0_0|1|0_0|0.05|0_0|1|0
+	attN = bottom,LaunchEscapeSystem_4293146763_0|-0.05|0_0|-1|0_0|-0.05|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = LaunchEscapeSystem_4293146763
+	partName = Part
+	persistentId = 627616503
+	pos = 0,14.025254,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.422544,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = -1,0,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 2
+	sidx = 1
+	sqor = 2
+	sepI = 2
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,Decoupler.1_4293146762_0|-1.372544|0_0|-1|0_0|-1.372544|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 30
+		maxAmount = 30
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = parachuteRadial_4293146764
+	partName = Part
+	persistentId = 927190484
+	pos = 0.7469469,11.9171866,0.43125
+	attPos = 0,0,0
+	attPos0 = 0.7469469,0.5576666,0.43125
+	rot = -0.0889336,0.8522162,-0.1540375,-0.4920273
+	attRot = 0,0,0,1
+	attRot0 = -0.0889336,0.8522162,-0.1540375,-0.4920273
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4293146765
+	sym = parachuteRadial_4293146766
+	srfN = srfAttach,mk1-3pod_4293146761
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4293146765
+	partName = Part
+	persistentId = 1353940089
+	pos = 0,11.9171866,-0.8625
+	attPos = 0,0,0
+	attPos0 = 0,0.5576666,-0.8625
+	rot = -0.1778672,0,0,-0.9840545
+	attRot = 0,0,0,1
+	attRot0 = -0.1778672,0,0,-0.9840545
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 1
+	sqor = 0
+	sepI = -1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4293146764
+	sym = parachuteRadial_4293146766
+	srfN = srfAttach,mk1-3pod_4293146761
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4293146766
+	partName = Part
+	persistentId = 2084990465
+	pos = -0.7469469,11.9171866,0.43125
+	attPos = 0,0,0
+	attPos0 = -0.7469469,0.5576666,0.43125
+	rot = 0.0889336,0.8522162,-0.1540375,0.4920273
+	attRot = 0,0,0,1
+	attRot0 = 0.0889336,0.8522162,-0.1540375,0.4920273
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 2
+	sqor = 0
+	sepI = -1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4293146764
+	sym = parachuteRadial_4293146765
+	srfN = srfAttach,mk1-3pod_4293146761
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Decoupler.2_4293146767
+	partName = Part
+	persistentId = 722072278
+	pos = 0,10.78028,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.57924,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = 0
+	sqor = 1
+	sepI = 1
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax8BW_4293146768
+	attN = top,mk1-3pod_4293146761_0|0.1|0_0|1|0_0|0.1|0_0|1|0
+	attN = bottom,Rockomax8BW_4293146768_0|-0.1|0_0|-1|0_0|-0.1|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax8BW_4293146768
+	partName = Part
+	persistentId = 714300650
+	pos = 0,10.22528,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.555,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = LiquidEngineLV-T91_4293146769
+	link = monopropMiniSphere_4293146770
+	link = monopropMiniSphere_4293146771
+	link = RCSBlock.v2_4293146772
+	link = RCSBlock.v2_4293146773
+	link = RCSBlock.v2_4293146774
+	link = RCSBlock.v2_4293146775
+	attN = top,Decoupler.2_4293146767_0|0.455|0_0|1|0_0|0.455|0_0|1|0
+	attN = bottom,LiquidEngineLV-T91_4293146769_0|-0.455|0_0|-1|0_0|-0.455|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 360
+		maxAmount = 360
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 440
+		maxAmount = 440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = LiquidEngineLV-T91_4293146769
+	partName = Part
+	persistentId = 1351080621
+	pos = 0,8.93,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.29528,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 2
+	sidx = 1
+	sqor = 3
+	sepI = 1
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Decoupler.2_4293146776
+	attN = top,Rockomax8BW_4293146768_0|0.84028|0_0|1|0_0|0.84028|0_0|1|0
+	attN = bottom,Decoupler.2_4293146776_0|-1.635|0_0|-1|0_0|-1.635|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Decoupler.2_4293146776
+	partName = Part
+	persistentId = 1979554144
+	pos = 0,7.195,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.735,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = 0
+	sqor = 3
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax32.BW_4293146777
+	attN = top,LiquidEngineLV-T91_4293146769_0|0.1|0_0|1|0_0|0.1|0_0|1|0
+	attN = bottom,Rockomax32.BW_4293146777_0|-0.1|0_0|-1|0_0|-0.1|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax32.BW_4293146777
+	partName = Part
+	persistentId = 1601769880
+	pos = 0,5.235,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.96,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = engineLargeSkipper.v2_4293146778
+	link = radialDecoupler_4293146779
+	link = radialDecoupler_4293146782
+	link = radialDecoupler_4293146785
+	link = radialDecoupler_4293146788
+	attN = top,Decoupler.2_4293146776_0|1.86|0_0|1|0_0|1.86|0_0|1|0
+	attN = bottom,engineLargeSkipper.v2_4293146778_0|-1.86|0_0|-1|0_0|-1.86|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 1440
+		maxAmount = 1440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 1760
+		maxAmount = 1760
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = engineLargeSkipper.v2_4293146778
+	partName = Part
+	persistentId = 263001764
+	pos = 0,2.362,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.873,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 5
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = top,Rockomax32.BW_4293146777_0|1.013|0_0|1|0_0|1.013|0_0|1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+		thrustPercentage = 92.5
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
+}
+PART
+{
+	part = radialDecoupler_4293146779
+	partName = Part
+	persistentId = 1903653613
+	pos = 1.26,3.525,0
+	attPos = 0,0,0
+	attPos0 = 1.26,-1.71,0
+	rot = 0,1,0,0
+	attRot = 0,0,0,1
+	attRot0 = 0,1,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 5
+	sidx = 0
+	sqor = 4
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Shrimp_4293146780
+	sym = radialDecoupler_4293146782
+	sym = radialDecoupler_4293146785
+	sym = radialDecoupler_4293146788
+	srfN = srfAttach,Rockomax32.BW_4293146777
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Shrimp_4293146780
+	partName = Part
+	persistentId = 1912177388
+	pos = 1.7355,3.525,0
+	attPos = 0,0,0
+	attPos0 = -0.4755,0,0
+	rot = 0,0.7071068,0,0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 6
+	sidx = 1
+	sqor = 5
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseconeVS_4293146781
+	sym = Shrimp_4293146783
+	sym = Shrimp_4293146786
+	sym = Shrimp_4293146789
+	attN = top,noseconeVS_4293146781_0|1.98582|0_0|1|0_0|1.98582|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4293146779
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseconeVS_4293146781
+	partName = Part
+	persistentId = 1213013160
+	pos = 1.7355,5.51082,0
+	attPos = 0,0,0
+	attPos0 = 0,1.98582,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,Shrimp_4293146780_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler_4293146782
+	partName = Part
+	persistentId = 1518060738
+	pos = 0,3.525,-1.26
+	attPos = 0,0,0
+	attPos0 = 0,-1.71,-1.26
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 5
+	sidx = 1
+	sqor = 4
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Shrimp_4293146783
+	sym = radialDecoupler_4293146779
+	sym = radialDecoupler_4293146785
+	sym = radialDecoupler_4293146788
+	srfN = srfAttach,Rockomax32.BW_4293146777
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Shrimp_4293146783
+	partName = Part
+	persistentId = 882029533
+	pos = 0,3.525,-1.7355
+	attPos = 0,0,0
+	attPos0 = -0.4755,0,0
+	rot = 0,1,0,0
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 6
+	sidx = 2
+	sqor = 5
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseconeVS_4293146784
+	sym = Shrimp_4293146780
+	sym = Shrimp_4293146786
+	sym = Shrimp_4293146789
+	attN = top,noseconeVS_4293146784_0|1.98582|0_0|1|0_0|1.98582|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4293146782
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseconeVS_4293146784
+	partName = Part
+	persistentId = 251951549
+	pos = 0,5.51082,-1.7355
+	attPos = 0,0,0
+	attPos0 = 0,1.98582,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-1,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,Shrimp_4293146783_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler_4293146785
+	partName = Part
+	persistentId = 1429740357
+	pos = -1.26,3.525,0
+	attPos = 0,0,0
+	attPos0 = -1.26,-1.71,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 5
+	sidx = 2
+	sqor = 4
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Shrimp_4293146786
+	sym = radialDecoupler_4293146779
+	sym = radialDecoupler_4293146782
+	sym = radialDecoupler_4293146788
+	srfN = srfAttach,Rockomax32.BW_4293146777
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Shrimp_4293146786
+	partName = Part
+	persistentId = 1558450195
+	pos = -1.7355,3.525,0
+	attPos = 0,0,0
+	attPos0 = -0.4755,0,0
+	rot = 0,-0.7071068,0,0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 6
+	sidx = 3
+	sqor = 5
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseconeVS_4293146787
+	sym = Shrimp_4293146780
+	sym = Shrimp_4293146783
+	sym = Shrimp_4293146789
+	attN = top,noseconeVS_4293146787_0|1.98582|0_0|1|0_0|1.98582|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4293146785
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseconeVS_4293146787
+	partName = Part
+	persistentId = 1004629906
+	pos = -1.7355,5.51082,0
+	attPos = 0,0,0
+	attPos0 = 0,1.98582,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,Shrimp_4293146786_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler_4293146788
+	partName = Part
+	persistentId = 1545722373
+	pos = 0,3.525,1.26
+	attPos = 0,0,0
+	attPos0 = 0,-1.71,1.26
+	rot = 0,0.7071068,0,0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 5
+	sidx = 3
+	sqor = 4
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Shrimp_4293146789
+	sym = radialDecoupler_4293146779
+	sym = radialDecoupler_4293146782
+	sym = radialDecoupler_4293146785
+	srfN = srfAttach,Rockomax32.BW_4293146777
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Shrimp_4293146789
+	partName = Part
+	persistentId = 1141509197
+	pos = 0,3.525,1.7355
+	attPos = 0,0,0
+	attPos0 = -0.4755,0,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 6
+	sidx = 4
+	sqor = 5
+	sepI = 4
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseconeVS_4293146790
+	sym = Shrimp_4293146780
+	sym = Shrimp_4293146783
+	sym = Shrimp_4293146786
+	attN = top,noseconeVS_4293146790_0|1.98582|0_0|1|0_0|1.98582|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4293146788
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
+	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 90
+		maxAmount = 90
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = noseconeVS_4293146790
+	partName = Part
+	persistentId = 1302491161
+	pos = 0,5.51082,1.7355
+	attPos = 0,0,0
+	attPos0 = 0,1.98582,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,Shrimp_4293146789_0|0|0_0|-1|0_0|0|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = monopropMiniSphere_4293146770
+	partName = Part
+	persistentId = 311256599
+	pos = 1.43,10.08878,0
+	attPos = 0,0,0
+	attPos0 = 1.43,-0.1365,0
+	rot = 0,1,0,0
+	attRot = 0,0,0,1
+	attRot0 = 0,1,0,0
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = monopropMiniSphere_4293146771
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = MonoPropellant
+		amount = 7.5
+		maxAmount = 7.5
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = monopropMiniSphere_4293146771
+	partName = Part
+	persistentId = 362586066
+	pos = -1.43,10.08878,0
+	attPos = 0,0,0
+	attPos0 = -1.43,-0.1365,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = monopropMiniSphere_4293146770
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = MonoPropellant
+		amount = 7.5
+		maxAmount = 7.5
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = RCSBlock.v2_4293146772
+	partName = Part
+	persistentId = 2096415704
+	pos = 0.8776963,10.49828,0.8776963
+	attPos = 0,0,0
+	attPos0 = 0.8776963,0.273,0.8776963
+	rot = 0,0.9238795,0,0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = RCSBlock.v2_4293146773
+	sym = RCSBlock.v2_4293146774
+	sym = RCSBlock.v2_4293146775
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = RCSBlock.v2_4293146773
+	partName = Part
+	persistentId = 2084914287
+	pos = 0.8776963,10.49828,-0.8776963
+	attPos = 0,0,0
+	attPos0 = 0.8776963,0.273,-0.8776963
+	rot = 0,0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = RCSBlock.v2_4293146772
+	sym = RCSBlock.v2_4293146774
+	sym = RCSBlock.v2_4293146775
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = RCSBlock.v2_4293146774
+	partName = Part
+	persistentId = 1309078888
+	pos = -0.8776963,10.49828,-0.8776963
+	attPos = 0,0,0
+	attPos0 = -0.8776963,0.273,-0.8776963
+	rot = 0,-0.3826834,0,0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = RCSBlock.v2_4293146772
+	sym = RCSBlock.v2_4293146773
+	sym = RCSBlock.v2_4293146775
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = RCSBlock.v2_4293146775
+	partName = Part
+	persistentId = 1926610199
+	pos = -0.8776963,10.49828,0.8776963
+	attPos = 0,0,0
+	attPos0 = -0.8776963,0.273,0.8776963
+	rot = 0,0.3826834,0,0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = RCSBlock.v2_4293146772
+	sym = RCSBlock.v2_4293146773
+	sym = RCSBlock.v2_4293146774
+	srfN = srfAttach,Rockomax8BW_4293146768
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}

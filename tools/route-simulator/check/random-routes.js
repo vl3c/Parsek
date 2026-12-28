@@ -1,5 +1,5 @@
 // Random routes: every place is worked out again, by itself, at every launch and dock.
-//   node check/random-routes.js 300 [stock|opm] [seed]
+//   node check/random-routes.js 300 [stock|opm|x25|jnsq] [seed]
 require("./rules.js")();
 useSystem(process.argv[3] || "stock");
 
