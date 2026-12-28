@@ -48,7 +48,7 @@ distance from the body.
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`. A system that replaces the
 stock bodies instead of adding to them is named in `OTHER` too. A block with `grow` is stock made larger by those factors. The speed limits of the rules grow with
-the home planet (`GROW`, rule G9), and long waits are counted in its years (`HY`); all times are written in days and years of stock.
+the home planet (`GROW`, rule G9), and long waits are counted in its years (`HY`); all times are written in days and years of stock (6 hours, 426 days), and the page says so and names Kerbin's own ones under the choice of the planets.
 
 What a ship does at a moment (engine on, coasting, circling whole laps, at a stop, waiting) is decided in one place for the Ideal and for Today's game,
 `src/kinds.js`. The colours of every chart, the numbers under it and the words come from there, so the two rows can be compared. A coast to a station is

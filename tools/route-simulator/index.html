@@ -10488,11 +10488,15 @@ function limits() {
   E("sysn").textContent = "";
   if (!larger()) return;
   const kept = 700 * GROW,
-    clean = 1000 * GROW;
+    clean = 1000 * GROW,
+    // from noon to noon, as a clock on the ground there counts
+    day = 1 / (O.Kerbin.w / TAU - 1 / O.Kerbin.T);
   E("sysn").textContent =
     `A low orbit round Kerbin is ${nf(GROW, 2)} times as fast here as in stock, and the speed limits of the rules grow with it: aiming a path may cost ${nf(AIM())} m/s (stock 100), ` +
     `a burn between planets is kept from ${nf(kept)} m/s on (stock 700), and the speeds of a clean launch may differ by ${nf(clean)} m/s (stock 1,000). ` +
-    "Today's game still has the stock numbers. Days and years are those of stock.";
+    "Today's game still has the stock numbers. " +
+    `All times on this page are in days of 6 hours and years of 426 days, as in stock. Kerbin's own day is ${nf(day / 3600, day % 3600 < 60 ? 0 : 1)} hours here, and its year ${nf(O.Kerbin.T / day)} of those days` +
+    (SYS == "jnsq" ? ": the clock that comes with JNSQ counts in them, so it shows half as many days." : ".");
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
