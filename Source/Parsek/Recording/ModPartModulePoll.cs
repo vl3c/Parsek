@@ -785,14 +785,15 @@ namespace Parsek
         }
 
         private static PartEvent? PollClip(
-            ModPartClipEntry clip, object module, uint pid, string partName, ModPartStateSets sets, double ut)
+            ModPartClipEntry clip, object module, uint pid, string partName, ModPartStateSets sets, double ut,
+            bool seed = false)
         {
             if (clip.row.kind == ModClipKind.PlayOnce)
                 return CheckClipStart(clip, IsClipPlaying(clip), pid, partName, ut);
             float? level = ReadClipLevel(clip, module);
             return level.HasValue
                 ? CheckClipLevel(pid, clip.slot, partName, level.Value, sets.clipLevels, ut,
-                    clip.row.fillLevel ? ModClipEvents.FillStep : ModClipEvents.LevelEpsilon) : null;
+                    clip.row.fillLevel && !seed ? ModClipEvents.FillStep : ModClipEvents.LevelEpsilon) : null;
         }
 
         /// <summary>Pure over the entry: a play-once clip started. One event per run, at its start.</summary>
@@ -931,7 +932,7 @@ namespace Parsek
                 int heldClips = 0;
                 for (int c = 0; e.clips != null && c < e.clips.Count; c++)
                     if (e.clips[c].row.kind == ModClipKind.Held
-                        && PollClip(e.clips[c], e.module, p.persistentId, partName, sets, 0.0).HasValue) heldClips++;
+                        && PollClip(e.clips[c], e.module, p.persistentId, partName, sets, 0.0, seed: true).HasValue) heldClips++;
                 if (e.row.family != ModPartStateFamily.HeatGlow)
                     seeded = CheckState(e.row, e.ReadState(), p.persistentId, e.moduleIndex, partName, sets, 0.0);
                 else if (TryReadGlow(e.module, out float glow))

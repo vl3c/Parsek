@@ -43,6 +43,16 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData("Boom,0.000000,0.000000,-1.234567", -1.234567f)]
+        [InlineData("Leg01,0.000000,-0.810000,0.000000,Leg02,0.000000,-0.810000,0.000000", -0.81f)]
+        [InlineData("MountBase, 179.999999,0,0", 180f)]
+        public void EveryAxisIsRead(string deltas, float way)
+        {
+            Assert.True(KonstructionServo.TryReadDeltas(deltas, out float value));
+            Assert.Equal(way, value, 1e-5f);
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         public void AServoThatNeverMovedStandsAtRest(string deltas)

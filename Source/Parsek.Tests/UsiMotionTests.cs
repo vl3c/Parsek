@@ -83,6 +83,16 @@ namespace Parsek.Tests
             Assert.Empty(levels);
         }
 
+        // catches: a nearly empty tank whose seeded level is dropped, so that running dry writes nothing.
+        [Fact]
+        public void ANearlyEmptyTankStillWritesItsEnd()
+        {
+            var levels = new Dictionary<ulong, float>();
+            Assert.NotNull(ModPartModulePoll.CheckClipLevel(7, 0, "tank", 0.03f, levels, 0.0));
+            Assert.Null(ModPartModulePoll.CheckClipLevel(7, 0, "tank", 0.02f, levels, 1.0, ModClipEvents.FillStep));
+            Assert.Equal(0f, ModPartModulePoll.CheckClipLevel(7, 0, "tank", 0f, levels, 2.0, ModClipEvents.FillStep)?.value);
+        }
+
         [Fact]
         public void TheSnapshotTankStandsAtItsSavedFill()
         {

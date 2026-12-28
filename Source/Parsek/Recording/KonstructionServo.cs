@@ -30,7 +30,6 @@ namespace Parsek
         internal const string ModeField = "mode";
         internal const string RotateMode = "rotate";
         private const int ConfigItems = 10;
-        private const int DeltaItems = 4;
 
         /// <summary>The recorder's source label.</summary>
         internal const string ValueSource = DeltasField;
@@ -59,16 +58,45 @@ namespace Parsek
         internal static bool TryReadDeltas(string deltas, out float value)
         {
             value = 0f;
-            string[] items = deltas?.Split(new[] { ',' }, DeltaItems + 1);
-            if (items == null || items.Length < DeltaItems) return false;
+            int at = deltas?.IndexOf(',') ?? -1;
+            if (at < 0) return false;
             float sum = 0f;
-            for (int i = 1; i < DeltaItems; i++)
+            for (int i = 0; i < 3; i++)
             {
-                if (!TryParse(items[i], out float way)) return false;
+                if (at >= deltas.Length || deltas[at++] != ',' || !TryReadFixed(deltas, ref at, out float way)) return false;
                 sum += way;
             }
             value = sum;
             return true;
+        }
+
+        /// <summary>A number as the mod writes it (<c>ToString("n6")</c> of at most three digits), read in
+        /// place: the recorder reads every servo each physics tick and must leave no garbage.</summary>
+        private static bool TryReadFixed(string text, ref int at, out float value)
+        {
+            while (at < text.Length && text[at] == ' ') at++;
+            bool negative = at < text.Length && text[at] == '-';
+            if (negative) at++;
+            double number = 0.0, unit = 1.0;
+            bool any = false, fraction = false;
+            for (; at < text.Length && text[at] != ','; at++)
+            {
+                char c = text[at];
+                if (c == '.' && !fraction) fraction = true;
+                else if (c >= '0' && c <= '9')
+                {
+                    any = true;
+                    number = number * 10.0 + (c - '0');
+                    if (fraction) unit *= 10.0;
+                }
+                else
+                {
+                    value = 0f;
+                    return false;
+                }
+            }
+            value = (float)(negative ? -number / unit : number / unit);
+            return any;
         }
 
         /// <summary>The transforms of a servo's config, or null when it cannot be read.</summary>
