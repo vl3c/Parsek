@@ -68,7 +68,7 @@ namespace Parsek.Tests.LoopRules
         {
             var offs = new List<CurveOff>();
             LoopFlight.ResetProduct();
-            using (LoopWorld world = e.OuterPlanets ? OuterPlanetsTable.World() : LoopWorld.Stock())
+            using (LoopWorld world = e.World())
             {
                 ForgedFlight f = Forge(world, e);
                 LoopFlight l = ForgedFlights.Play(world, f, route);
