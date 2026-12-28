@@ -710,6 +710,8 @@ make the best of a bad situation".
    The years count for every trip, also between two planets with rare windows. The corner and the speeds decide only for flights
    that pass another planet or moon on the way: a direct landing (Moho) flies every window, whatever its corner. For two planets with a window less often than every 20 years the limit is
    30 years (12-24 11:15; first only for Eeloo, 12-23 23:21): Jool and Eeloo have one window in 34 years.
+   Our reading, not a ruling: the 10 degrees count at the edge of a planet's space. Everything near one planet, its moons too, is one piece
+   (line 1), so at a moon's edge the step in speed decides (at most 0.75 of the speed there, section 16); the worst corner measured there is 11 degrees, at the Mun.
 5. A pass that turned the path by less than 5 degrees is left out (decided 12-24 10:58, the one exception to rule 3 of the design rule), and with
    it a moon of that planet that the flight went past. The launches then do not wait for that planet. With the pass it would be a launch every 10 years
    (past Duna to Jool) or 21 (to Dres). Example 40: past Eve to Jool every 4.5 years on average instead of 7.3, without Duna and Ike.
