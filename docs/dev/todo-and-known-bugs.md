@@ -21,12 +21,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
 
-- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
-- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
-- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
-- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
+Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:
+
+1. **Contract packs across a rewind.** Contract Configurator knows only the contracts of the loaded game, so after a rewind it offered, or accepted on its own (every Strategia program is such a contract), a second copy of a contract the timeline accepts later, and its advance was paid twice. Fix, built 2026-12-28: a contract the timeline accepts later takes its place in the pack's own limits, and the pack's offer list and counts follow the contract patch (design 3.15 step 8, "Contract packs"; `ContractPackRuleTests`). Done: lane CCR-1 is green (2026-12-28_1401).
+2. **Programs and direct payments counted once.** Free Ice Cream, Orbit Weight Bonus, Exploration Funding, Science Booster and Media Circus pay under `TransactionReasons.Strategies`, which becomes a nameless pool adjustment and can count twice after a rewind. `ModMoneyScope` is the model (item 9 of design 3.15); its currency query capture lacks reputation. The setup cost and refund of a level upgrade and the hire price modifier show only as a correction row.
+3. **Levels, exclusions, slots, effect memory.** The levels I / II / III of one strategy are one family for the block and the patcher; `IncompatibleRequirement` and the group limit; `GetStrategySlots` says 1 / 3 / 5, the mod allows 1 / 2 / 3; `StrategyStatePatcher.BuildActivationNode` writes no EFFECT nodes, so an effect's saved values (last check, random values, bonus given) are lost when the timeline switches a strategy on again. Unchecked: Astronaut Training's experience after a rewind. The design's 11.8 ("stock only is sufficient") changes with this part.
+
+---
+
+## CONTRACT-PACK-ACCEPT-EFFECTS: a contract pack's contract the timeline puts back does not do again what it did when accepted [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with contract packs, low; OPEN]
+
+- After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
+- Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 
 ---
 
@@ -60,6 +68,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 - `RealChuteFAR` keeps the stock config keys (`canopyName`, `capName`, both animations and speeds, `deployAltitude`) and saves `depState`, whose text is translated: read the state from the live `DeploymentState`, and compare a saved one with the mod's own static names. A flap's angle is `maxdeflectFlap * side * flapDeflectionLevel / 3`, a spoiler's `maxdeflectFlap * side` while the brakes are on, turned by `ctrlSurfFrac` on `transformName`; a flap has three steps, so a step change is an event of its own.
 - Its config also removes `ModuleCargoBay`. The doors then follow the path of any part animation (`TryGetStandaloneAnimateGenericDeployAnimation`); a flight recorded before Ferram was installed has cargo bay events instead, which is to be looked at.
 - Size: two pull requests (parachutes with the descent, then flaps and spoilers) and a test install of its own (Ferram, ModularFlightIntegrator, KSPBurst, TweakScale-Redist, KSPCommunityFixes).
+
+---
+
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
 
 ---
 
