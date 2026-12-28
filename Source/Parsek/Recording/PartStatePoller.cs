@@ -1140,8 +1140,9 @@ namespace Parsek
                 // Parts with both ModuleLight and ModuleColorChanger toggle together via the
                 // Light action group, so the lightsOn HashSet deduplicates via partPersistentId.
                 // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
-                if (!hasModuleLight && !PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag))
+                if (!hasModuleLight)
                 {
+                    if (PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag)) continue;
                     bool foundToggleableColorChanger = false;
                     var modules = p.Modules;
                     for (int mi = 0; mi < modules.Count; mi++)
