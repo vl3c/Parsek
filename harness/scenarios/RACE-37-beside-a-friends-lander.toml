@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A FRIEND LANDS BESIDE MY SHIP ON THE MUN, PLANTS A FLAG AND STAYS (multiplayer;
 # docs/dev/plans/multiplayer/r7-owner-review.md section 6, gap 2; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-27, green _0210.
 #
 # WHAT IT PROVES. Ana flies the lander she has standing on the Mun (`mun-landing-recorded`), taken over in the
 # Tracking Station as a player does. Bob's shared lander comes down 30 m west of it:

@@ -14,7 +14,7 @@ tier = "operator"
 #   start new   Start New opens Parsek's window; Cancel closes it; Singleplayer reaches stock's
 #               own new game window.
 #   create      Next without a folder stays on the page and says why. The page of the gameplay
-#               mods says that this KSP has none. A switch survives Back and Next, and teleport test mode is allowed unless it is switched off (R7-03, not flown yet). The game that is made is real: it is NOT a test game (R1-23).
+#               mods says that this KSP has none. A switch survives Back and Next, and teleport test mode is allowed unless it is switched off (R7-03, green 2026-12-27_0634). The game that is made is real: it is NOT a test game (R1-23).
 #   join        A second player joins it. The page says the house rule and greys the suit the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the

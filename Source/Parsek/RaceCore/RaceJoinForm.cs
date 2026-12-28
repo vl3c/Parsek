@@ -152,7 +152,7 @@ namespace Parsek
             return "You get a new save with the space center, color and suit of " + name + ".\n\n"
                 + (player.HasShared
                     ? "Everything " + name + " has flown so far leaves the game, for every player. To go on with the old save instead, use Continue a game."
-                    : name + " has not shared a flight yet, so nothing is lost.");
+                    : name + " has not synced a flight yet, so nothing is lost.");
         }
     }
 }
