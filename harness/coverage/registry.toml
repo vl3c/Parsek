@@ -868,7 +868,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39, RACE-46, RACE-47 and RACE-49 to RACE-51): a rival's ship near the player's own, in orbit, on
 # the Mun and on one launch pad. `long-absence` (RACE-38-back-after-weeks): thirty flights of three rivals taken in
 # at one look and played over 45 days. `look-change` (RACE-39-shared-pad-new-suit): a player's new name and suit
-# as the other player has them. `science-game` (RACE-40-science-game): a race in a science game. `end-in-flight`
+# as the other player has them. `science-game` (RACE-40-science-game and RACE-52a1-first-hop, RACE-52a2-engineering,
+# RACE-52b1-same-hop, RACE-52b2-engineering): a race in a science game. `end-in-flight`
 # (RACE-41-game-ends-in-flight): the end date passes while the player flies.
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.

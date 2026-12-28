@@ -342,6 +342,44 @@ Owner: "we need notification messages in the color of the player when they do so
     Third flight (2026-12-28_2138): green. RACE-7, 9, 10 and 26 flew green with it.
   - *Flown by nobody:* the sets, the anomalies of other worlds, a landing here that scores (the lane teleports, so its dates bring 0 points).
 
+### R7-16 The game goes on after a win: stages
+
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After the messages one hour before the end and at the end, and
+  before the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
+- **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19f.
+- **To build,** in this order:
+  1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included, made into one line of ends by the rules of 7.10 ("Two at once"). It answers which ends have passed,
+     which one runs now, which standing of each player counts for each and who has not synced since the last. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
+     `RaceSync.Import`, `RivalImport`, `RaceBoardPresentation`, `SpaceRaceText.TimeLeft`, `RaceJoinForm`, `RaceEndNotices.CurrentEnd`).
+  2. `STAGES`, `COUNTS` and `stopped` in `StandingCodec`: optional keys, the same `raceFormat`. An extension that is heard of is a change that makes a share.
+     The first sync after an end writes a share with a note of its own,
+     and a second one when the first is dated before the end. What renumbers `since` renumbers `COUNTS` too.
+  3. `RaceFinal` for each end: the points at the end, and the points gained since the end before it in the line. The counted standings come from COUNTED once a
+     stage is closed. `RacePlayerRecord.BeforeEnd`, `RivalState.BeforeEnd` and `KeepRule.LastBeforeEnd` hold one standing today and then
+     one for each end. All of them are kept for good, and a newcomer fetches them.
+  4. `RaceMessages.Since` tells only the final result while a final board exists; that becomes "while no stage runs". `RaceTold.End` is kept for each end, by its UTC stamp.
+  5. The dialog (`RaceSetupDialog`'s popup and `Choice` rows), "What next..." in `SpaceRaceWindowUI.DrawEnd`, and the stages in the Ranking tab.
+  6. The exception in `.claude/CLAUDE.md`, `AGENTS.md` and `design-gui-inventory.md` section 8, the user guide and the window pictures.
+- **Proof:** unit tests of the function over the cases of 7.10, each with the files arriving in every order on two PCs, and among them: a counting share that arrives after a
+  newer one, a clock set back between two extensions, a stopped player who comes back offline and extends, an earlier
+  end that is heard of 25 shares later; a lane of two players over two ends.
+- **The points balance** (a model with assumed hours for each mission, not game code). The owner's case: Ana wins the first stage with Duna and back (281
+  points), and Bogdan's fly-by of Jool and its five moons (360) comes in after the end. Stage 2, Ana to Bogdan:
+
+  | In stage 2 | Points gained in it | Points adding up |
+  |---|---|---|
+  | only his arrival | 0 : 360 | 281 : 360 |
+  | both also fly the other's mission, as 2nd | 273 : 572 | 554 : 572 |
+  | she flies to Eeloo and back instead | 430 : 360 | 711 : 360 |
+
+  Over 4,000 games for each number, equal players with mixed plans: the winner of stage 1 also wins stage 2 in 53, 36 and 30% with 2, 3 and 4
+  players when the points gained count, and in 76, 64 and 58% when they add up. Holding ships back over an end (2,000 games) lifts the chance in the next stage from 50 to at most 66% (2 players)
+  with points gained, and does nothing with points that add up. At 20 hours of play in a stage each player still gains about 750 points in the
+  fourth (970 in the first); at 40 hours the table runs dry there.
+- **Not part of it:** a PC clock set back behind an end can still change a result until somebody extends (6.5); whether that is worth a rule of its own is looked at
+  after this.
+- **Size:** L. **Depends on:** the end-date messages. **PC:** a lane.
+
 ### R7-11 A multiplayer save opens only with Parsek
 
 Owner: "multiplayer saves should only be able to be opened with Parsek".
@@ -961,7 +999,7 @@ The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for
 | 5 | A science game, which the design expects rivals to pick: every lane was a career or a sandbox | RACE-40 |
 | 6 | The end date passes while somebody flies | RACE-41 |
 | 7 | Launching from site 2, 3 or 4 beside a rival who launches from the same one | open; a rule, not a gap: no two players share a site. RACE-39 has the desert pad, the only shared one |
-| 8 | Experiments, reports and recoveries in a science game with a rival, over an evening | open: a science campaign of two, by `racecampaign.py` over CS-1 and CS-2; about 15 minutes of flight. The next one to build |
+| 8 | Experiments, reports and recoveries in a science game with a rival, over an evening | `science-two`, RACE-52a1 to b2: Ana and Bob fly CS-1 and then CS-2 in turns, the same experiments, each for their own science. Green 2026-12-28: both are paid 21.5 for the same hop |
 | 9 | A rival's kerbal who walks, plants a flag or flies with the jetpack beside mine | open: RACE-39's stands. Needs a recorded walk in a race folder |
 | 10 | A rival's rover or plane passing close to mine on the ground at speed | open: needs a harvested ground drive; RACE-36's cell would watch it as it is |
 | 11 | A rewind to before a rival's flight while that flight is in the air beside me | open: RACE-3 rewinds with the rival far away. A stage more in RACE-36, once it has flown |

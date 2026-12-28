@@ -254,6 +254,20 @@ class OracleTests(unittest.TestCase):
             res = self.judge(log, (), block(gating, ("synced",)))
             self.assertEqual((rb.STATUS_VACUOUS, gating), (res.status, res.unevaluable))
 
+    def test_a_board_declared_empty_passes_empty_and_reds_with_a_row(self):
+        race = {"board": {"gating": True, "readings": ["synced"], "empty": True}}
+
+        def judged(shown, *lines, handed=()):
+            log = "\n".join([gate(ANA)] + list(lines) + board(shown) + mark("synced", 9000)) + "\n"
+            return self.judge(log, handed, race)
+        self.assertEqual(rb.STATUS_PASS, judged({}).status)
+        for wrong in (judged(held(ANA)),                                         # a row out of nothing
+                      judged(held(ANA), *(reached("ReachedSpace", 500) + reached("Kerbin/Orbit", 700))),
+                      judged(held(BOB), handed=awarded(BOB, 500))):
+            self.assertTrue(wrong.failed, wrong)
+        # Without its mark in the log nothing was read, and that is no pass.
+        self.assertTrue(self.judge(gate(ANA) + "\n", (), race).unevaluable)
+
     def test_an_award_belongs_to_the_save_that_was_loaded(self):
         log = "\n".join(
             ["[Parsek][INFO][Race] Gate: not a race save reason=no-mark scene=FLIGHT mark=False"]
@@ -380,6 +394,8 @@ class SpecBlockTests(unittest.TestCase):
                 ({"readings": ["synced"], "rows": 1}, "unknown key 'rows'"),
                 ({"readings": ["synced"], "gating": "yes"}, "must be true or false"),
                 ({"readings": ["synced"], "final": 1}, "must be true or false"),
+                ({"readings": ["synced"], "empty": 1}, "must be true or false"),
+                ({"readings": ["synced"], "empty": True, "final": True}, "is not empty"),
                 ({}, "names the marks"), ({"readings": []}, "names the marks"),
                 ({"readings": ["synced", "synced"]}, "each once"),
                 ({"readings": ["landed"]}, "no MissionMark step has the label 'landed'"),
