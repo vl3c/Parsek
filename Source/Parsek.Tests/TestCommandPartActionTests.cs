@@ -82,6 +82,7 @@ namespace Parsek.Tests
         [InlineData("chute", "ChuteDeploy")]
         [InlineData("runtest", "RunTest")]
         [InlineData("transfer", "Transfer")]
+        [InlineData("jettison", "Jettison")]
         [InlineData("wildbluetransmit", "WildBlueTransmit")]
         public void ParseButton_AcceptsTheClosedVocabulary(string raw, string expected)
         {
@@ -118,7 +119,7 @@ namespace Parsek.Tests
                 "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
                 "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
                 "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-                "collectall", "takeall", "wildbluetransmit" },
+                "collectall", "takeall", "jettison", "wildbluetransmit" },
                 TestCommandPartAction.ButtonValues);
             foreach (string v in TestCommandPartAction.ButtonValues)
                 Assert.Null(TestCommandPartAction.ParseButton(v, out _));
