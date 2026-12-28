@@ -135,7 +135,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
 # parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
-# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
+# contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT).
