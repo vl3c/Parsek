@@ -3,7 +3,7 @@ id = "PP-120-dock-rotate-turns"
 # =====================================================================================
 # PP-120: DOCK ROTATE'S TURNS AND WELDS IN A RECORDING AND ON ITS REPLAY.
 # AUTHORED 2026-12-28 (todo DOCK-ROTATE-TURNS; docs/dev/mod-compatibility-notes.md "Dock Rotate").
-# NEVER FLOWN.
+# LIVE-PROVEN 2026-12-28 (`2026-12-28_2148`, PASS, 254 s wall).
 #
 # THE HOST. PP-119's, on `modded-parts`, which pins the mod (1.12.1.57). The mod's ModuleManager
 # patch puts its module on every docking port; its own motor parts (NodeRotate) turn a part on a
@@ -25,9 +25,9 @@ id = "PP-120-dock-rotate-turns"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion."
+description = "LIVE-PROVEN 2026-12-28 `2026-12-28_2148` (todo DOCK-ROTATE-TURNS). On eva2-lko-crewed with Dock Rotate, two docked ships turned from either port, a motor that turns the part on it and a motor turned by its own joint each stand on the replay as the real ships do, and two ships the mod welds stay one recording, their ports gone without an explosion."
 instanceProfile = "modded-parts"
-tags = ["PP-120", "dock-rotate", "docking", "modded-parts", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
+tags = ["PP-120", "dock-rotate", "docking", "modded-parts", "ghost-visual", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -63,8 +63,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # Never flown: the total is exact, the split is not pinned until the first green flight.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=DockRotate scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=DockRotate scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: JointTurnGhostTests\\.ShipsTurnedByDockRotateAndTheirGhostMatch ",
   "PASSED: JointTurnGhostTests\\.AMotorAndItsGhostMatch ",

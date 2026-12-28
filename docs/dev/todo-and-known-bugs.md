@@ -21,18 +21,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; BUILT 2026-12-28, lane PP-119 flown once, red, fixed, not flown again yet]
+## ~~DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay~~ [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; DONE 2026-12-28, lanes PP-119 and NCF-4 green]
 
 - KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
 - Built: the active and the background recorder read the angle on the parts themselves while a port says it turns, and write it as servo events under module numbers no servo has; the ghost turns the part and everything beyond it, and the rings of the ports. What counts as a turn, the numbers and the replay: `docs/dev/dock-undock-recording-structure.md` 2.3.
 - A visit that only turned a port is an action, like a servo's motion: the visit is kept. Settling after a dock is not one.
 - Older recordings do not turn: the angle is not in them.
 - Found by the first flight (`2026-12-28_1910`, 1 of 3 cells passed): with KSPCommunityFixes, the bug-fix mod our test installs carry, a turn at the port of the station's side was recorded whole but never ended, because that mod leaves the port's `IsRotating` on. Fixed: the end is read from the port's angle, and a ring's from the ring.
-- Lane PP-119, and NCF-4 without KSPCommunityFixes: a turn at either port, an undock in the middle of a turn, a loop's next pass, and both recorders. The unit tests are `JointTurnTests`.
+- Lane PP-119 (`2026-12-28_2007`, 3 of 3), and NCF-4 without KSPCommunityFixes (`2026-12-28_2143`, 3 of 3): a turn at either port, an undock in the middle of a turn, a loop's next pass, and both recorders. The unit tests are `JointTurnTests`.
 
 ---
 
-## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 not flown yet]
+## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); a small rest OPEN]
 
 - What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
 - OPEN, small: after a weld the replay shows the two ports gone and a gap where they were, until the next recording of that ship begins. The mod slides the parts together over 4 s; the recorder does not write that slide.
