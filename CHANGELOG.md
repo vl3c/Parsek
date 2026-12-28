@@ -30,6 +30,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
+  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
