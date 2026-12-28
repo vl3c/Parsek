@@ -2807,7 +2807,9 @@ change any of them until the release.
   a second anomaly there brings nothing and nothing tells whether two players found the same. The shared file
   holds stock's own id (`POIMunUFO`), as for every milestone, and no screen shows it.
 - **Launch sites are no anomalies.** Seven of stock's points of interest are launch sites (the island and desert airfields,
-  Woomerang and the four of Making History) and count for nothing here.
+  Woomerang and four more to be discovered) and count for nothing here.
+- **An anomaly stands in the same place for everybody,** the green monoliths too, whose places stock draws anew for every save. Create and
+  Join draw them from the game's own id, so the flag beside one leads the others to it.
 - **A set is as good as its parts.** Only landings and flags that score by themselves count toward the moons and the flags, so one made with
   a cheat, or not proved, does not complete a set. A landing here is a landing or a splashdown, as in the table above.
 - **Left out:** buzzing the tower, because stock looks for it at the place of its own space center, where only one of the four

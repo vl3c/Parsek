@@ -26,10 +26,10 @@ plan's `Depends on` lines, not from hand counting.
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| `r7-owner-review.md` | r7 | 14 | 0 | 14 | 12 | 2 | 4 |
-| Total | | 285 | 17 | 268 | 249 | 18 | 19 |
+| `r7-owner-review.md` | r7 | 15 | 0 | 15 | 12 | 3 | 5 |
+| Total | | 286 | 17 | 269 | 249 | 19 | 20 |
 
-The fourteen R7 tasks came with the owner's review of 2026-12-26 (A.12, F.16). The waves, chains and counts below are
+The fifteen R7 tasks came with the owner's review of 2026-12-26, R7-15 with his ruling of 2026-12-28 (A.12, F.16). The waves, chains and counts below are
 older than they are and leave them out: "the 16 tasks left" and "the 15" mean the others.
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull

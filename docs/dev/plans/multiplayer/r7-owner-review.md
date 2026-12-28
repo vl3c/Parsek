@@ -309,15 +309,20 @@ Owner: "we need notification messages in the color of the player when they do so
   3. The sets (moons, flags) are a second kind of row: worked out in `RaceBoard` from the entries that score, with the date and the
      flight of the entry that completes the set. The flags read `FlagPlant` alone, because the row "EVA or flag" also takes a walk.
      Under "no retakes" a set follows the date that completes it.
-  4. The golden table of `LadderStandard1Tests` (116 rows, 5243 points) with `StockPays` for `POINTOFINTEREST` and `STUNT`, the
+  4. One place for the green monoliths in every player's game (read in the decompiled game, not flown). Stock puts each with
+     `PQSCity.Randomize`, which draws from `Game.Seed` and the names of the monolith and its world alone, and takes the first spot on dry land
+     at least 4 km from the space center. The seed is a public number that `Game` draws once for a new save and writes into it.
+     `ParsekRaceSetup`'s `Mark` runs for Create and Join before the first save is written: there the seed is set to a stable hash of the race id
+     (not `GetHashCode`, and never -1, which means "draw one"). It needs no key in any file, and saves that exist keep their monoliths. Stock
+     reads the seed for two more things: which free technology a monolith gives and which anomalies KerbNet shows on a day. Both are then alike
+     for everybody too. Only a spot within 4 km of one player's own space center would send that player's monolith on Kerbin elsewhere.
+  5. The golden table of `LadderStandard1Tests` (116 rows, 5243 points) with `StockPays` for `POINTOFINTEREST` and `STUNT`, the
      window pictures and the user guide.
 - **To settle by a flight before the rows are trusted:**
   1. No fixture holds a row of these nodes. One anomaly and one landing on the runway, read in the shared file.
   2. The three landings at a space center that is not stock's: `landedAt` follows the buildings there, but only a ship
      set down on the pad and the grounds was tried (`RaceSitesInGameTests.Science`).
-  3. The green monoliths stand where `Game.Seed` puts them (`PQSCity.GetPQSCitySeed`), so by reading in another place in each player's
-     game, and a flag beside one would lead a rival to an empty spot. Either every game gets the same seed at Create and Join, if nothing else
-     is hurt by it, or this is written down as a known limit.
+  3. Two saves of one game have their green monoliths at the same latitude and longitude, on Kerbin and on the Mun.
   4. No player may get an anomaly for nothing at their own space center: the distance from the four sites to the nearest one.
 
 ### R7-11 A multiplayer save opens only with Parsek
