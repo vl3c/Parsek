@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using Parsek.Tests.Generators;
 using UnityEngine;
@@ -953,6 +954,31 @@ namespace Parsek.Tests
             evt = FlightRecorder.CheckLightTransition(
                 9999, "mk1pod.v2", isOn: true, lightsOn, 205.0);
             Assert.Null(evt);
+        }
+
+        #endregion
+
+        #region Lamp whose light module was removed in flight
+
+        [Fact]
+        public void RemovedLamp_LitAndBlinking_EndsBothOnce()
+        {
+            var sink = new Parsek.TestCommands.PartParityPollSink();
+            var lightsOn = new HashSet<uint> { 7, 8 };
+            var blinking = new HashSet<uint> { 7 };
+            var rates = new Dictionary<uint, float> { { 7, 1.5f } };
+            var buffer = new List<PartEvent>();
+
+            PartStatePoller.EndLampLight(7, "spotLight1", lightsOn, blinking, rates, buffer, 300.0, sink);
+            PartStatePoller.EndLampLight(7, "spotLight1", lightsOn, blinking, rates, buffer, 301.0, sink);
+
+            Assert.Equal(new[] { PartEventType.LightOff, PartEventType.LightBlinkDisabled },
+                sink.Events.Select(e => e.eventType).ToArray());
+            Assert.All(sink.Events, e => Assert.Equal(300.0, e.ut));
+            Assert.All(sink.Events, e => Assert.Equal(7u, e.partPersistentId));
+            Assert.Equal(new uint[] { 8 }, lightsOn.ToArray());
+            Assert.Empty(blinking);
+            Assert.Empty(rates);
         }
 
         #endregion

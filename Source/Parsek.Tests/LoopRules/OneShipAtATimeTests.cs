@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Xunit;
 
@@ -95,6 +96,20 @@ namespace Parsek.Tests.LoopRules
                 for (double ut = launches[0].UT; ut < launches[3].UT; ut += lasts / 37.0)
                     Assert.InRange(FirstPassLandingTests.ShipsAt(l, ut).Count, 0, 1);
             }
+        }
+
+        // catches: a flight a rounding error longer than whole periods (145.000000000016 s, launched every 145 s) taken for one
+        // that overlaps itself.
+        [Fact]
+        public void AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself()
+        {
+            LoopFlight l = LoopFlight.Fixture(world, "refly-autopilot-recorded").Loop(Untouched);
+            Assert.True(l.Refusal == null, l.Refusal);
+            double lasts = GhostPlaybackLogic.PlayedSpanSeconds(l.Unit), whole = Math.Round(lasts / 5.0) * 5.0;
+            Assert.True(lasts > whole && lasts < whole + 1e-9, "the fixture's flight takes " + lasts.ToString("R", CultureInfo.InvariantCulture));
+            Assert.False(GhostPlaybackLogic.UnitMemberOverlaps(l.Unit));
+            Assert.False(GhostPlaybackLogic.OverlapsItself(l.Unit));
+            Assert.True(l.Unit.CadenceSeconds >= lasts);
         }
 
         // catches: the interval the player set by hand read as if nobody had.
