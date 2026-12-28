@@ -456,7 +456,7 @@ namespace Parsek.InGameTests
             {
                 Material material = r.sharedMaterial;
                 if (material == null) continue;
-                // Two of a ramp's lamps write its walls; the module that comes last is the one seen.
+                // Where two lamps write one surface, the module that comes last is the one seen.
                 int c = filters.FindLastIndex(f => GhostVisualBuilder.ColorChangerKeepsRenderer(f, r.name, new[] { material.name }));
                 string property = c < 0 ? null : configs[c].GetValue("shaderProperty");
                 if (c < 0 || !material.HasProperty(property)) continue;

@@ -21,13 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## FELINE-ROVER-PARTS: Feline Utility Rovers' own switches, rotors and docking port are wrong on replays [owner's go 2026-12-28; ghosts and recorder, medium; BUILT 2026-12-28, unit tests, lanes PP-124 and PP-125 not flown yet]
+## FELINE-ROVER-PARTS: Feline Utility Rovers' own switches, rotors and docking port are wrong on replays [owner's go 2026-12-28; ghosts and recorder, medium; BUILT 2026-12-28, lane PP-124 flown green, PP-125 flies again]
 
 - What a replay showed: covers, tank labels, wheel and lamp mounts always in the part's first choice, both choices of a switch at once, the editor's arrow on the hover engines, rotors and the boat's propeller standing still, the bay docking port at the height it was modelled, one switch for the cabin and the headlights together, and no light cast by any lamp.
 - Fix: the choices are read from the snapshot, and a change an engineer makes in flight is recorded with the existing event `ModulePoseSet`. The rotors turn at the recorded power of their engine. Each lamp is recorded under its own number (the shared code of MOD-LIGHTS-ON-REPLAYS) and casts the light the model has. What each module does and what the ghost does: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
 - An engineer's change counts as something the player did (the existing rule for every change to a part's shape, `SwitchSegmentNoOpClassifier`): a switch to that ship that did only this is kept.
 - Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
-- Left: fly the two lanes, then the README.
+- First flights (`2026-12-28_2258`, `2026-12-28_2301`): both lanes pass and every lamp glows as the real one. Four lit parts with two lamps differ in the picture because the sweep itself darkened the real one's windows: its repair of the stock colour leak took the cabin's own glow for a leak of the headlights. The repair now asks which lamp a surface belongs to (`docs/dev/design-part-ghost-parity.md`).
+- Known picture differences, no fault of the replay: the round housing of `Lynx.HoverengineRear` stands half a turn round (the mod turns it when the part starts, 2750 px on its blade seams), and wheels and the skid hang lower in free fall. Neither goes into `harness/partparity/accepted.toml`, which takes only cases of an install with a baseline.
+- Left: fly PP-125 again, then the README.
 
 ---
 
