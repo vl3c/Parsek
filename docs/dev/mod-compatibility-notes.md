@@ -200,6 +200,9 @@ gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT
 **Only mods with public source** (owner ruling 2026-12-28): a mod that comes only as a closed download is
 not downloaded, tested or supported. The rule and what was checked are in section 1 of the plan above.
 
+The README's table "Not supported yet" is the player's list of every group below and more, with reasons (owner, 2026-12-28:
+"we may support them in the future but not yet"). A mod that gets support leaves it in the same PR.
+
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
@@ -994,7 +997,7 @@ Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBl
 - **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
 - **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
 - **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
-- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship no longer lists that ship's kerbals as missing (REFLY-STRANDED-CREW-CAN-DIE, fixed 2026-12-28).
 - **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
 - **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
 - **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
