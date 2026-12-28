@@ -234,6 +234,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own, so none of them moves on a replay, and a dropped stage under its parachutes is taken for a crash (todo FERRAM-CHUTES-AND-FLAPS) |
 | Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS; owner's go 2026-12-28 for all three marks, after the current bug fixes) |
 | RealPlume | 1.10M | In work, a job of its own (section 9) |
+| Resurfaced with Technicolor (shaders and a paint tool); ReStockPBR (alpha, not on CKAN); MirrorShields (one mirror part) | 0.24M / none / 0.09M | READ 2026-12-28 (compatibility notes, same names). No clash found. MirrorShields needs nothing. Technicolor paint, which ReStockPBR puts on most stock and ReStock parts, is missing on replays: owner's go 2026-12-28, after step 1 of Textures Unlimited (todo TECHNICOLOR-PAINT-ON-REPLAYS) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
