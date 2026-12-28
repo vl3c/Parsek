@@ -117,6 +117,9 @@ class ProvisionContext:
     # provision then takes only that copy's slot lock (never the machine lock),
     # touches only that copy, and re-pins the lease to the DLL it deployed.
     lease: Optional[Dict] = None
+    # --without-parsek: the leased copy as a player's KSP without the mod. Never
+    # admitted for a lane; a plain provision puts Parsek back.
+    without_parsek: bool = False
 
     @property
     def dev_install(self) -> str:
@@ -1440,6 +1443,8 @@ def _resolve_aux_payload(ctx: ProvisionContext) -> "provlib.ParsekAuxPayload":
 
 def phase_deploy(ctx: ProvisionContext) -> Dict[str, object]:
     """Stage-then-install Parsek.dll with hash + UTF-16 grep (design DEPLOY)."""
+    if ctx.without_parsek:
+        return _take_parsek_out(ctx)
     # SF8: no hardcoded sibling-worktree default. The override wins, else this
     # worktree's own bin/Debug build; absent both, DEPLOY aborts demanding
     # --parsek-dll rather than deploying an unrelated worktree's DLL.
@@ -1561,6 +1566,39 @@ def phase_deploy(ctx: ProvisionContext) -> Dict[str, object]:
         log(ctx, "Warn", "Deploy", "optional Parsek aux payload %s absent from all sources; skipped" % dest)
     info["auxFiles"] = aux_hashes
     return info
+
+
+WITHOUT_PARSEK_DIR = ".without-parsek"
+
+
+def _take_parsek_out(ctx: ProvisionContext) -> Dict[str, object]:
+    """--without-parsek: everything a game would load from GameData/Parsek goes to
+    ``<instance>/.without-parsek``, which KSP does not read. The provisioner's own
+    manifest, log and marker stay."""
+    own = ("provision-manifest.json", "provision-log.txt", provlib.PROVISION_INCOMPLETE_MARKER)
+    moved = 0
+    for folder, _dirs, names in os.walk(ctx.parsek_gamedata):
+        for name in names:
+            source = os.path.join(folder, name)
+            rel = os.path.relpath(source, ctx.parsek_gamedata)
+            if rel in own:
+                continue
+            moved += 1
+            if ctx.dry_run:
+                continue
+            target = os.path.join(ctx.instance_dir, WITHOUT_PARSEK_DIR, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            os.replace(source, target)
+    log(ctx, "Info", "Deploy", "WITHOUT PARSEK: %s %d file(s) of GameData/Parsek to %s"
+        % ("would move" if ctx.dry_run else "moved", moved, WITHOUT_PARSEK_DIR))
+    return {"kind": "absent"}
+
+
+def parsek_dlls(instance_dir: str) -> List[str]:
+    """Every Parsek.dll a game started from this copy would load."""
+    return [os.path.join(folder, name)
+            for folder, _dirs, names in os.walk(os.path.join(instance_dir, "GameData"))
+            for name in names if name.lower() == "parsek.dll"]
 
 
 def phase_install(ctx: ProvisionContext) -> None:
@@ -1924,9 +1962,14 @@ def phase_verify(ctx: ProvisionContext, manifest: Dict) -> bool:
     # arm the added-file check).
     _verify_inventories(ctx, manifest, drift)
 
+    if ctx.without_parsek:
+        for path in parsek_dlls(ctx.instance_dir):
+            log(ctx, "Error", "Verify", "WITHOUT PARSEK, but %s is there" % path)
+            _drift("components.parsek.absent", None, path)
+
     ctx.verify_drift = drift  # type: ignore[attr-defined]
     ok = not drift
-    if ok:
+    if ok and not ctx.without_parsek:
         # Marker cleared LAST: a present manifest + no marker == a completed,
         # verified provision the harness may admit (design EC-6).
         _clear_incomplete_marker(ctx)
@@ -3673,7 +3716,7 @@ def _repin_lease(ctx: ProvisionContext) -> None:
 
 
 def _finish(ctx: ProvisionContext, code: int) -> int:
-    if code == 0 and ctx.lease is not None and not ctx.dry_run and not ctx.aborted \
+    if code == 0 and ctx.lease is not None and not ctx.without_parsek and not ctx.dry_run and not ctx.aborted \
             and not getattr(ctx, "remove", False):
         _repin_lease(ctx)
     # Release the instance lock this run acquired (live only). Only remove a lock
@@ -3810,7 +3853,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--remove", action="store_true",
                    help="with --copy K >= 2: delete that copy (refused for copy 1, while its slot "
                    "lock is live, or while a KSP runs from it); junctions are unlinked, never followed")
+    p.add_argument("--without-parsek", action="store_true",
+                   help="with --lease: take Parsek out of the leased copy, for a check of what a KSP "
+                   "without the mod does (tools/save_without_parsek.py). No lane is admitted to it "
+                   "until a plain --lease provision puts Parsek back")
     args = p.parse_args(argv)
+    if args.without_parsek and (not args.lease or args.repair or args.remove or args.parsek_dll):
+        p.error("--without-parsek goes with --lease alone")
 
     if args.seed_cache_from:
         umbrella = args.umbrella_root or os.path.abspath(os.path.join(WORKTREE_ROOT, ".."))
@@ -3863,6 +3912,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         krpc_src_override=args.krpc_src,
         copy=args.copy,
         lease=lease,
+        without_parsek=args.without_parsek,
     )
     if args.remove:
         ctx.remove = True  # type: ignore[attr-defined]
