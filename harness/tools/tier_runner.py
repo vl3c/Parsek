@@ -211,8 +211,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-stations (modded-restock plus the station, shuttle and surface part packs, operator
 # lanes PP-62 to PP-65 only), modded-usi (modded-restock plus the USI packs and Kerbal Foundries,
 # operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
-# NCF-3 only) and modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
-# OPM-10 to OPM-13 only) are last.
+# NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
+# OPM-10 to OPM-13 only) and modded-terrain (stock-minimal plus BurstPQS, operator lanes BPQ-1 and
+# BPQ-2 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -221,7 +222,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-procedural", "modded-nertea",
                                            "modded-b9aero", "modded-stations", "modded-usi",
                                            "stock-nofixes",
-                                           "modded-minor-planets")
+                                           "modded-minor-planets", "modded-terrain")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

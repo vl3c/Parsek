@@ -167,11 +167,23 @@ not downloaded, tested or supported. The rule and what was checked are in sectio
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
+**Kerbal Powers Armory: not supported** (owner, 2026-12-28; weapons, needs BDArmory), and **Kerbal Powers
+Interstellar** not for now. Kerbal Powers Naval is open: section 5 of the plan above.
+
 **Left out** (owner, 2026-12-16; not tested, nothing built): Kerbalism, Realism Overhaul / RP-1, KSP
 Interstellar Extended and BDArmory. **Life support mods** (TAC LS, USI-LS, Snacks) are only noted:
 nothing is built for them, and their supply timers live in the mod's own save data, so a rewind puts
 those timers back to the rewind point (user guide, Other Mods and Rewinds). The reasons are in
 section 5 of the plan above.
+
+## BurstPQS (terrain built in compiled jobs)
+BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building for every planet it can handle and falls back to stock for the others (`[BurstPQS] BatchPQS enabled for surface <body>` / `not supported for surface`). It writes nothing to the save. It needs Kopernicus 252 or newer, KSPTextureLoader and KSPBurst; KSPBurst's compiler package is only recommended, and without it the jobs run uncompiled.
+
+- **`PQS.LocalSpacePQList` is empty.** Stock keeps the ground tiles near a ship in that list and leaves them where they are when the body starts or stops turning. BurstPQS moves and turns all its tiles itself, in a postfix on `CelestialBody.CBUpdate`, once per change of the body's frame. So `FarWatchTerrainAlign` logs `kept ground checked sphere=<body> quads=0: none tilted` and has nothing to do. Code that looks for ground tiles finds them by their `PQ` component, never through that list.
+- **Ground colliders come later.** They are baked on worker threads and assigned at the start of a later physics tick. Code that needs the ground under a ship waits until a ray hits it, as the far watch's hand-back does.
+- **Parallax Continued.** BurstPQS takes over Parallax's patch on `PQ.SetVisible` and calls its scatter code itself. Not flown with Parsek yet.
+
+**Status:** no Parsek code for it. Lanes BPQ-1 (the landed ship after a far watch round the same body) and BPQ-2 (ghosts on the ground) on `modded-terrain`, both on the Mun, live-proven 2026-12-28.
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
@@ -186,10 +198,22 @@ each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Pref
 itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
-## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
+## Magico13's small mods, read on 2026-12-28
+Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
 
-**Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
+- **Tree Toppler 1.1.4.4.** A cheat that opens tech nodes without taking science. They are filed as free unlocks (todo MOD-FREE-TECH-UNLOCK-CHARGED). Its Lock All changes the node states without an event, so Parsek may open again the nodes its timeline holds.
+- **Editor Time 1.0.7.4.** Adds the real time spent in the VAB or SPH to the game's clock (`flightState.universalTime`). Parsek reads that clock, so later flights can start or end while the player builds; what is due happens in the next scene.
+- **Dated QuickSaves 1.2.5.2.** Renames quicksaves and adds its own timed saves. Parsek keeps the recording files every kept save names, and a Mission Rewatch copies the save folder first, so many kept saves cost disk space and time there.
+- **NIMBY 1.1.3.4.** Refuses a recovery far from the space center or a beacon ship, then runs stock's own button action, so Parsek's checks still apply. The Recover button on a space center marker is not covered by the mod.
+- **Ship Save Splicer 1.1.6.2.** An imported ship gets a new launch id and counts as a ship Parsek did not record. Kerbals it brings along appear without a hire; what a rewind does with them was not checked.
+- **Sensible Screenshot 1.2.5.6, Wwwwwwwww 1.1.4.4.** Screenshot file names, and a held walk key on EVA. Nothing to build.
+
+## CustomBarnKit
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control upgrade ahead gives the contract limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`); the Administration strategy limit still reads the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
+
+It changes the number of levels only through a config: its own config keeps stock levels, prices and limits (since 1.1.23; 1.1.22 shipped wrong reputation and hire values). It reads the config once per game start, and a save stores a building's level as a fraction, so adding a config with other level counts to a career moves its buildings to other levels.
+
+**Status:** Source of 1.1.23.1 read in full (2026-12-28). Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`, `ContractSlotReservationTests`); not run in the game.
 
 ## Strategia
 Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namespace `ReStrategia`) replace the stock strategies. Both need Contract Configurator and CustomBarnKit and have the same effect code. Read from their source 2026-12-28 (todo STRATEGIA-SUPPORT, which lists the gaps):
@@ -212,6 +236,17 @@ The mod makes its offers itself, so stock's generation hook never sees them, and
 Known limits: what a contract does when it is accepted beyond stock's own work (kerbals or ships it creates, values its expressions store) is not done again for a contract the timeline puts back (todo CONTRACT-PACK-ACCEPT-EFFECTS). A contract that counts vessels may count a ghost (user guide, Other Mods and Rewinds).
 
 **Status:** Unit tests on stand-in types (`ContractPackRuleTests`); lane CCR-1 on `modded-discovery`, green 2026-12-28.
+
+## Dang It! (read on 2026-12-28)
+Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. It needs ModuleManager, ToolbarController, ClickThroughBlocker and SpaceTuxLibrary.
+
+- **What it does.** Part modules age and roll for a random failure, on the ship being flown only (`FailureModule.FixedUpdate` compares with `FlightGlobals.ActiveVessel`). A kerbal repairs a part on EVA with spare parts. Age and failure are saved with the part.
+- **Nothing fails on a replay, a loop, a supply route or a ship left alone.** A ghost has no part modules, and an unloaded ship never rolls. A loop or a route repeats the flight as it was flown, its failures included.
+- **After a rewind** the replayed flight keeps its failures, and the ship comes back from its snapshot with the age and the failures it had. A new flight or a Re-Fly rolls again from the state in the save it starts from.
+- **On the replay:** a failed engine goes out, a burst tyre and its repair show, a part that explodes is gone. A leak, a drained battery and a dead reaction wheel have nothing to show. The red glow, the alarm and the messages belong to the moment and are not replayed. A failed lamp goes dark (todo LOST-LAMP-STAYS-LIT). Two cosmetic gaps are open: a thruster that fails while firing (todo FAILED-THRUSTER-KEEPS-ITS-PLUME) and a failed antenna, which breaks off on the replay while the real one still stands (`deployState` is set to BROKEN and the model is left alone).
+- **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
+- **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
+- **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
@@ -605,14 +640,42 @@ Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends,
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
 
+## KSP Tethers - EVA lines and cables between ships
+KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
+
+A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by itself when he steps out of a hatch in space (on by default), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| A line or cable holds | a joint between the two bodies (a force with Principia), only when it is taut. No `Part.Couple`, no dock event, still two ships. The pull is in the recorded paths, so both ends move right on a replay |
+| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so the replay shows both ends and nothing between them |
+| Its save data | a kerbal's line in his own part module (`ModuleKerbalTether`: the other part by `persistentId` and `flightID`, the clip point, the length); cables in the mod's scenario module (`TetherScenario`, one `CABLE` node each) |
+| Time warp, a ship on rails | the joint is taken off and put back afterwards, starting at the distance the ends then have |
+
+- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Rewind and Re-Fly.** The cables are those of the save it goes back to. The mod drops a cable between ships within 5 seconds, without a message, once the part at one end exists nowhere (a ship Parsek took out of that save). A kerbal's line lets go after 20 seconds, with a message.
+- **A ship or kerbal Parsek puts back at the end of its recording normally comes without its cable.** The parts get new ids (`VesselSpawner.RegenerateVesselIdentity`; a ship carried over a rewind, or a real ship a recording had taken over (`VesselGhoster`), keeps its ids), so the kerbal's line finds no part and lets go. A cable between ships is in the mod's own save node, not with the ship. A cable strung in the editor is not strung again either (`cableMade` is saved as true).
+- **Rare fault, the wrong ship.** The mod knows a part by its `persistentId`, which a new launch of the same craft can carry again. A line or cable still looking for its old part then takes the new ship's. It comes free by itself when the two are much further apart than its length.
+- **The Y key.** Both mods use Y by default. On EVA one press starts the clip and also opens or closes the Parsek windows. Either key can be changed (stock Input settings, or the mod's Keys tab).
+- **Supplies.** The line tops up the suit's electric charge and life support and takes waste back; a cable between ships shares supplies only when switched on. Money and the timeline are not touched. As with a KAS hose, what flows through a cable is no supply route delivery.
+- **Safety.** The source has no network access, starts no program and writes one file, its own settings in `GameData/KSPTethers/PluginData`. The release zip has the SHA-256 CKAN lists, and its DLL is the one in the repository. That DLL was not compared with a build of the source; its texts and names match the source.
+
+**Status:** read from the source only, nothing built.
+
 ## Station Science - labs and long experiments
-Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
+Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; needs ModuleManager and SpaceTuxLibrary). Parts and results read 2026-12-23; the whole source, the contracts, visits and routes read 2026-12-28. The GitHub download carries the source's files, and its DLL decompiles to the same code as a build of the source. No network access, no file writes, no Harmony patches. SpaceTuxLibrary was not read.
 
+- What it does. The Research Lab makes Eurekas, the Cyclotron Kuarqs and the Zoology Bay Bioproducts (from Kibbal). They fill an experiment pod over hours or days; a full pod gives its result.
 - Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already. With SystemHeat installed the mod's own patch replaces the module that switches them on three labs (Research Lab, Cyclotron, Zoology Bay) and they stay dark in the game too.
-- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`).
-- Rewind. The mod keeps the experience its labs gained in its own save data (`StnSciScenario`), which a rewind takes back to the rewind point like any mod's.
+- Progress. How full a pod is and when it was finished are saved with the ship (resources, `StationExperiment.launched` / `completed`, the converter's `lastUpdateTime`). A rewind takes them back with the ship, a station put back at a recording's end gets them from its snapshot, and stock catches the labs up when the ship loads. A Parsek time jump is no working time for a lab (`ConverterJumpPolicy`). Replays run no part modules, so they make and pay nothing.
+- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`). The mod adds no science behind stock's back.
+- Contracts. "Do this experiment in orbit of X and bring the pod home" (`StnSciContract`) is paid by stock's contract system, so the timeline has it. The first one per experiment and planet pays 30 times the funds. After a rewind that first-time offer can come twice: todo STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE.
+- Experience. The labs' experience (`StnSciScenario.xp`, half of each finished contract's value) decides how hard and well paid the next offers are. A rewind takes it back, and a contract the timeline completes again does not add it (Parsek files it without `OnCompleted`), so offers stay smaller for a while. Accepted limit ("Any mod with its own saved state").
+- Visits. A lab switches its own lights when it starts or stops working and each time its ship loads. Parsek records that as a part unfolding, so a look at a station with a working lab is probably kept as a flight: todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION.
+- Supply routes. Kibbal is ordinary cargo. Eurekas, Kuarqs and Bioproducts cannot be pumped (transfer NONE), and pods cannot be stored as cargo, so a route brings no pods and no results; the player flies those. A run that also takes a pod with Bioproducts or half its Eurekas away from the station makes no route (`FlowDoesNotClose`: the ship leaves with something it neither launched nor loaded). Fly the Kibbal run without a pod.
+- The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
-**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts, visits and routes read, not flown; two gaps open in the todo.
 
 ## Impact! - crash science, a gun and spectrometers
 Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-12-28 from its source. It needs ModuleManager only.
@@ -712,6 +775,21 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
+## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ) - not supported yet
+
+Read and computed on 2026-12-28, never flown (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
+`docs/dev/plans/planet-mod-support-priority.md` section 6).
+
+- Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
+  `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
+  bodies the game shows, so what Parsek reads live is right, except the highest ground: its last terrain part multiplies the finished
+  height by `Resize * landscape`, and the game's `PQS.radiusMax` does not know of it. `OrbitClearance.ResolveMaxTerrainAltitude`
+  asks that part for its factor.
+- Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
+  sliders. Recorded chutes are not touched by it.
+- JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a
+  recording was flown in.
+
 ## Trajectories - off in Watch and Rewatch
 Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
 
@@ -770,6 +848,31 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
+## Kerbal OverEngineering (read on 2026-12-28)
+Read in version 0.18.5 (rockmeowstar/KSP_koe, MIT with a GPL-3.0 part) after the owner's question. A performance mod for KSP 1.12.5: faster loading, less memory, faster flight physics. The source was read, the shipped DLLs were decompiled and compared with it, and nothing of it was run or flown with Parsek. **Not recommended for now, not supported.**
+
+- **Source.** The release zip is the repository's `GameData`, file for file (796 files), but the DLLs in it are the author's own builds and the release script only packs them. Several hold code that is nowhere in the repository, on any branch or in its history: `SOE.FlightPasses.dll` (the replacement of the flight physics: drag, lift, heat, mass), `KOE.ResourceCompatibility.dll`, `SoeFarTextureAdmission.dll`, `KOE.PotatoFxaa.dll` with the native `KoeEpicFxaa.dll`, the native `SoeParticleBatch.dll`, and parts of others. They can only be read by decompiling, the native ones hardly at all.
+- **Safety.** No sign of harm in what could be read: no network use, no registry writes, saves are not rewritten. It hooks Direct3D and the Unity player in memory. It writes to its own folder and to `KOE-cache` in the KSP folder; deleting both undoes it. The separate launcher starts a second, slimmed copy of KSP (`KOE-cache/player`, hard links to the game's files and links to the save folders) and refuses to start with any other mod installed, so it never runs with Parsek.
+- **Everything is on by default.** Most patches check the exact stock method first and stay off when another mod patches it.
+- **The clash: replayed ships lose their paint** (todo KOE-STRIPS-GHOST-PART-TEXTURES). Five seconds into a flight it unloads the textures of stock parts that are on no ship in the game. It puts them back when stock loads a part, but a ghost is built straight from the part's prefab, so nothing puts them back. The option menu has no switch for it.
+- **It turns BurstPQS off** for the session when both are installed.
+- **No clash found by reading** in the rest. The floating origin is the only stock method both patch: Parsek's postfix makes that KOE feature stay off. Its fast save reader takes `.sfs` files only and hands what it does not know to stock; it was not compared with stock's on Parsek saves. Ghosts have no flight physics; a recording holds the flight as KOE's physics flew it. Its Waterfall, Firefly and Parallax parts act on those mods' own objects.
+
+What support would take: put a part's textures back before a ghost is built from it, an install with KOE, and lanes that build ghosts of stock parts after the unload, in flight and at the Space Center, and compare their paint. To look at again if the author publishes the missing source.
+
+## Kerbal Memorial (read on 2026-12-28)
+
+Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBlocker, ToolbarController and SpaceTuxLibrary; CKAN also names ModuleManager). Read from its source, which compiles against KSP 1.12.5; the published download was not compared with it. Not flown with Parsek. No support is built.
+
+- It keeps a list of dead and missing kerbals in the save, from stock's crew events and a look at the roster every second. Its wall, statistics and accident signs read that list.
+- **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
+- **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
+- **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
+- **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
+- **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -778,6 +881,13 @@ Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStag
 Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
+
+## Crew Manifest - moves crew past the kerbal holds
+Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
+
+It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.

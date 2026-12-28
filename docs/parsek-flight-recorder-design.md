@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, and EVA jetpack / ragdoll state.
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
 
 ```
 PartEvent
@@ -1072,6 +1072,58 @@ not affect anything else; should be a small system."
 - **Older flights** have no list: the cabin view seats the crew of the ship snapshot in stock's order.
 - **Log** (tag `CrewSeats`): `Crew seats recorded:` and `Crew seats completed: rec= vessel= ut= layouts= crew=
   [<kerbal> part= seat=; ...]`.
+
+### 4.16 Kerbals Move in a Replay
+
+A replayed kerbal walks, runs, jumps, climbs, swims, floats, plants a flag, falls over, sits, welds, takes a
+rock sample and does the EVA experiments with KSP's own animations and tools.
+
+**Owner ruling, 2026-12-28:** "build all kerbal animations kits and use them as well as you can, so the kerbals
+don't look just like T pose meshes everywhere, but have some animations for experiments, walking, running,
+jumping, ladders, planting flags etc. and also other cases i might have missed".
+
+**For the player.** What the kerbal did is what the replay shows, wherever a replay is drawn in 3D: the flight
+scene, a watch, a Mission Rewatch, a loop and the Space Center. Flights recorded before 1.0.7 are not changed;
+their kerbals move too, by a movement worked out while they play.
+
+- **What is recorded.** One part event at each change, `EvaMotionChanged`, nothing in between: `value` is the
+  `EvaMotion` (`EvaMotion.cs`; the numbers are saved and only ever added to), `moduleIndex` how long he had
+  already been at it, in hundredths of a second (0 at a change the recorder saw; more on the first event of a
+  recording and on the one an optimizer cut repeats, so a flag half planted is not planted twice). The motion
+  is read from the state of stock's `KerbalEVA` state machine and, where the state says too little, from the
+  same readings stock picks its clip by (`EvaMotionRules`). Short stops, turns, hops and leans are kept only
+  once they last 0.15 s. Both recorders share `EvaMotionPoll`; a kerbal on rails records none. Additive, no
+  format bump: a build without a motion's number goes on with the motion before it.
+- **The event is for the eyes only.** It never keeps an idle visit, never moves the tail trim's last activity,
+  does not make a ship a ghost and has no row in the Log. The trim's list of such events carries no version
+  (14.1); adding this one re-organizes no older row, because no older row holds the event.
+- **What the ghost plays.** `KerbalMotionTimeline` turns the events into stretches, `KerbalMotionClips` names
+  stock's clip for each with stock's fades, starts and speeds, and `KerbalPoseResolver` gives the clips, times and
+  weights of one moment: a pure function of the time, so a loop, a jump and a rewound watch show the same pose.
+  Walking blends into the low gravity skip by the body's gravity as stock does it; the arms take the jetpack's
+  controls while it is out.
+- **How.** The kerbal's ghost part carries a Unity `Animation` with his own suit's clips on the copied bones
+  (`GhostKerbalRig`). It never runs by itself: `GhostKerbalAnimator` samples one pose for each drawn frame. Helmet
+  lamp, packs, folded parachute, jetpack flames and flag patch follow their bones as stock's `TrackRigObject` moves them, one that follows
+  another piece after that piece. When other clips come in, every bone first goes back to the model's own pose, because a clip
+  leaves the bones it does not know where they are. Beyond 1000 m, where he is a pixel
+  or two high, he keeps his last pose.
+- **Tools.** `GhostKerbalProps` copies the meshes, never the scripts or colliders, of stock's golf club and
+  ball, frozen banana, wingnut, rock hammer and welding gun, the first time each is needed. What stock hands to the physics
+  (the ball in flight, the banana's pieces) follows a fixed path, the same in every replay.
+- **The flag he plants.** Stock puts the flag there as he begins and asks for its name when it stands; the replay plants
+  the real one at that later moment. From his first move until then `GhostKerbalFlag` draws it, unfolding with stock's
+  clip, on the recorded spot, unless a flag of an earlier pass stands there or the player took it away.
+- **Older flights.** `KerbalMotionInference` works the motions out from speed, height above the ground, flags,
+  experiments, parachute and falls. Such a recording holds no trace of a ladder: holding still or creeping up or
+  down in the air without a jetpack is read as one. Only a kerbal alone in his recording gets this; one who is a
+  part of a ship sits. Nothing is written to the recording.
+- **Not shown.** A falling kerbal goes limp in the floating pose and tumbles with his recorded path (stock leaves
+  his limbs to the physics); faces, sounds, the welding flame and a wingnut that spins on after he let go are not
+  replayed.
+- **Log** (tag `GhostKerbal`): `Kerbal rig built:`, `Kerbal prop built:`, `Kerbal motions: rec= pid= source=recorded|worked-out
+  spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
+  EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
 
 ---
 

@@ -156,6 +156,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
+# modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -163,7 +165,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets")
+                                      "modded-minor-planets", "modded-terrain")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1309,7 +1311,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
-    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests through).
+    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
+    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
@@ -4918,7 +4921,8 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
 # `button=` is REQUIRED and closed (validated here, not as a VERB_SCOPED_CLOSED_ARGS row, so
 # the act-specific `part=` rule sits beside it). `part=` is REQUIRED for every button but
 # undock; `converter=` is OPTIONAL and only for startconverter / stopconverter (an exact
-# BaseConverter.ConverterName); `all=` is OPTIONAL, closed to `true`, and refused on undock /
+# BaseConverter.ConverterName); `experiment=` is OPTIONAL and only for experiment (an exact
+# ModuleScienceExperiment.experimentID); `all=` is OPTIONAL, closed to `true`, and refused on undock /
 # decouple / controlfrom; `pid=` is OPTIONAL with Recover's grammar. `expectSnapshot=` (true |
 # false), `rec=` (a recording id) and `tolerance=` (a decimal >= 0) are for inspect only;
 # expectSnapshot=true needs rec=, and rec= / tolerance= need expectSnapshot=true.
@@ -4929,6 +4933,7 @@ PARTACTION_BUTTON_KEY = "button"
 PARTACTION_PART_KEY = "part"
 PARTACTION_PID_KEY = "pid"
 PARTACTION_CONVERTER_KEY = "converter"
+PARTACTION_EXPERIMENT_KEY = "experiment"
 PARTACTION_EXPECT_SNAPSHOT_KEY = "expectSnapshot"
 PARTACTION_REC_KEY = "rec"
 PARTACTION_TOLERANCE_KEY = "tolerance"
@@ -4948,6 +4953,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
 PARTACTION_BUTTONS_ACCEPTING_CONVERTER: Tuple[str, ...] = ("startconverter", "stopconverter")
+PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT: Tuple[str, ...] = ("experiment",)
 PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
@@ -4978,6 +4984,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-wheel-not-found", "partaction-container-not-found",
     "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
     "partaction-collect-not-active-vessel",
+    "partaction-experiment-arg-unexpected", "partaction-experiment-not-found",
 )
 
 
@@ -5015,6 +5022,15 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
             "seam answers REJECTED partaction-converter-arg-unexpected"
             % (index, PARTACTION_CONVERTER_KEY,
                " / ".join(PARTACTION_BUTTONS_ACCEPTING_CONVERTER), act))
+    raw_experiment = step_args.get(PARTACTION_EXPERIMENT_KEY)
+    if (raw_experiment is not None and str(raw_experiment) != "" and act is not None
+            and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES
+            and str(act) not in PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT):
+        errors.append(
+            "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+            "seam answers REJECTED partaction-experiment-arg-unexpected"
+            % (index, PARTACTION_EXPERIMENT_KEY,
+               " / ".join(PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT), act))
     raw_all = step_args.get(PARTACTION_ALL_KEY)
     if raw_all is not None and str(raw_all) != "" and "${" not in str(raw_all):
         # Step args are wire-encoded with str(value), so a TOML bool `true` is sent as `True`,
@@ -16086,6 +16102,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-button-arg-invalid": "driver-arg",
     "partaction-part-arg-missing": "driver-arg",
     "partaction-converter-arg-unexpected": "driver-arg",
+    "partaction-experiment-arg-unexpected": "driver-arg",
+    "partaction-experiment-not-found": "driver-arg",
     "partaction-all-arg-invalid": "driver-arg",
     "partaction-all-arg-unexpected": "driver-arg",
     "partaction-pid-arg-invalid": "driver-arg",
@@ -17287,6 +17305,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-part-pid-arg-invalid", "partaction-resource-arg-missing",
     "partaction-resource-arg-unexpected",
     "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
+    "partaction-experiment-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

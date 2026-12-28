@@ -62,7 +62,7 @@ tier = "nightly"
 #     renderers outright, so a part whose busted mesh does not clone (a variant filter, a
 #     name that resolves to nothing) has no swap and the cell skips naming the shape.
 #
-# All six build their fixtures from PartLoader prefabs DISCOVERED at run time (first few
+# All but the lamp cell (8) build their fixtures from PartLoader prefabs DISCOVERED at run time (first few
 # parts matching a cheap module predicate, capped at 4 builds so a modded install cannot
 # make the batch walk thousands of prefabs), so the batch does not depend on which craft
 # the save is flying, and a cell that cannot self-set-up Skips naming the context it
@@ -98,7 +98,7 @@ craft = []
 # hlib.validate_spec forbids owning a batch both ways. RunTests produces the identical
 # BATCH_COMPLETE line the logContract pin below needs.
 kind = "seam"
-# NO isolated arg: all 6 declarations are AllowBatchExecution (default) with no restore
+# NO isolated arg: all 8 declarations are AllowBatchExecution (default) with no restore
 # flag, so the ordinary and isolated admission filters are identical here.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
@@ -112,7 +112,8 @@ steps = [
 # coverage token. NOT claimed: D16 (nothing is injected and nothing is loaded through the
 # sidecar / schema gate), and no part-event or playback dimension — the cells drive
 # GhostPlaybackLogic and GhostVisualBuilder directly on locally built ghosts rather than
-# through the engine's per-frame render path or through a real recorder poll.
+# through the engine's per-frame render path. The lamp cell alone drives a real recorder poll,
+# the light poll, over a vessel it spawns and removes.
 D14 = ["sandbox", "scene-flight"]
 
 [expectations]
@@ -217,12 +218,17 @@ count = { min = 0, max = 0 }
 # plume cell resolved on every flight ('kerbalEVA' plus the additive shader), so it is
 # pinned whole too; its first flight is owed. It also logs the stock kerbalEVA prefab's
 # particle systems (`S4 stock kerbal FX`), report-only, for the puff's stock comparison.
-required  = ["BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
+# 2026-12-28: total / passed are now 8 for the lost lamp cell
+# (LampThatLosesItsModuleIsRecordedAsOff, todo LOST-LAMP-STAYS-LIT): a real one-lamp vessel is
+# spawned 150 m above the active one, lit, and its ModuleLight taken off the part; the
+# recorder's own light poll must write LightOff once. Stock always loads a lamp, so it is
+# pinned whole; green on its first flight (`2026-12-28_1526`).
+required  = ["BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=PartEventFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
 # Budget arithmetic (M-A5 S8): 720 >= 300 LoadGame + 540 RunTests ceiling is the family
-# default. The five cells are short — no coroutines, no warp — but each builds up to four
+# default. The cells are short, with no warp (the lamp cell waits for its vessel to load), but most build up to four
 # single-part ghosts while hunting a usable prefab, and two of them additionally sample a
 # whole animation clip at twelve phases off a temp model clone, so the family ceiling
 # rather than a tighter one.
