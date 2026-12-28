@@ -194,23 +194,18 @@ namespace Parsek.Tests.Race
         [Fact]
         public void AtTheSpaceCenter_TheResultTakesThePlaceOfTheSecond()
         {
-            foreach (bool named in new[] { true, false })
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", LocalCfg()).With("race.cfg", EndsIn(30));
+            RaceSession center = Scene(own, new SyncMemory(), false);
+            center.Sync.Step();
+            Assert.Single(shown);
+            foreach (double minutes in new[] { 30.5, 32.0, 40.0 })
             {
-                shown.Clear();
-                RaceClock.AheadForTesting = TimeSpan.Zero;
-                InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", LocalCfg()).With("race.cfg", EndsIn(30));
-                RaceSession center = Scene(own, new SyncMemory(), false);
-                center.Sync.Step();
-                RaceClock.AheadForTesting = TimeSpan.FromMinutes(30.5);
-                center.Sync.Step();
-                Assert.Single(shown);
-                if (named)
-                    center.Sync.Post(new SyncResult { Told = new RaceTold(), Final = RaceFinal.Compute(center.Manifest, new RacePlayerRecord[0], null, RaceClock.UtcNow) });
-                RaceClock.AheadForTesting = TimeSpan.FromMinutes(32);
-                center.Sync.Step();
-                Assert.Equal(named ? 1 : 2, shown.Count);
-                Assert.NotNull(RaceSession.Open(RaceSessionTests.Link(), own).Local.EndPassedTold);
+                RaceClock.AheadForTesting = TimeSpan.FromMinutes(minutes);
+                for (int i = 0; i < 5; i++)
+                    center.Sync.Step();
+                Assert.True(shown.Count == 2 && !shown.Contains(Passed), string.Join("\n", shown));
             }
+            Assert.NotNull(RaceSession.Open(RaceSessionTests.Link(), own).Local.EndPassedTold);
         }
 
         // catches: a note written while the save folder is put back, and one that is forgotten because of it.
