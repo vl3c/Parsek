@@ -288,7 +288,14 @@ mod installed gain them once step 1 is built.
    - `TUPartVariant`: the set comes from the selected stock variant's `EXTRA_INFO`, as the mod does in
      `variantApplied`, not from the saved name alone; the colours count only while the saved
      `variantName` is that variant. Goes after the stock variant rules.
-   - Both before lamps, heat, colour changers and the reentry copies.
+   - Both before the early return for carried shrouds (`meshesAndJettisonOnly`), and so before lamps,
+     heat, colour changers and the reentry copies.
+   - **One store, a reader per mod.** The store of shared materials does not know Textures Unlimited: a
+     reader names the look and makes its material, the store shares it. This mod's reader calls
+     `TextureSet.enable`. Technicolor's (todo TECHNICOLOR-PAINT-ON-REPLAYS, not approved) would read
+     saved part data and config only, and go after the variant rules. A material that the B9PartSwitch
+     or variant rules made for one ghost never enters the store, or looks would mix; those rules copy a
+     shared material before they change it. Losket's marks go on last and share only the order.
    - A missing shader makes `enable` throw for a set that creates its material, and is assigned as null
      for one that updates it: check for both, log it, keep the default look.
    - `GhostAssetOwnershipGateTests` reads Parsek's own code and cannot see materials the mod makes. The

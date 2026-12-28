@@ -1602,7 +1602,9 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 ## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", after the current bug fixes; NOT STARTED; mods, ghosts, recorder, medium]
 
 - Today a replay shows the default look of a part whose texture set or colours the player picked. Only replays: real ships keep their paint. Read from the source, not flown.
-- Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint. The PR that builds step 1 also moves the mod off the "Later, no date" line of `docs/roadmap.md`.
+- Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint.
+- Step 1 keeps its shared materials in one store with a replaceable reader, so that the paint of Technicolor (TECHNICOLOR-PAINT-ON-REPLAYS, needs the owner's go) can use the same store: section 10, "One store, a reader per mod".
+- The PR that builds step 1 also moves the mod off the "Later, no date" line of `docs/roadmap.md`.
 
 ---
 
