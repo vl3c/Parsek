@@ -87,6 +87,13 @@ namespace Parsek
             return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
         }
 
+        /// <summary>The orbits the launch of a copy begins its ways down on beside the recorded ones, for the recording
+        /// <paramref name="rec"/> (<see cref="OrbitAcrossShortHole.LeftOnOf"/>); null for every other launch. Pure.</summary>
+        internal static List<OrbitSegment> OrbitsLeftOnOf(LoopUnitSet units, int memberIndex, Recording rec, double liveUT, long copyCycle)
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && unit.Launches.AimsItsWaysDown
+                && TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
+                ? OrbitAcrossShortHole.LeftOnOf(aim.AimedTrajectory(rec, offsetSeconds)) : null;
+
         /// <summary>The recording behind <paramref name="slotTrajectory"/> where the unit's launches are aimed one
         /// by one: what a reader may keep from launch to launch. Any other trajectory as it is. Pure.</summary>
         internal static IPlaybackTrajectory RecordedOfAimedLaunch(

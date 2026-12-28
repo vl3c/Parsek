@@ -157,5 +157,19 @@ namespace Parsek.Tests
             foreach (string other in new[] { ModPartModuleTable.FirespitterWingModuleName, ModPartModuleTable.FirespitterAirBrakeModuleName })
                 Assert.Null(GhostVisualBuilder.BuildModSteering(ModPartModuleTable.RowsOf(other)[0].poses[0], Make(), null, pose));
         }
+
+        [Fact]
+        public void ASurfaceWithNoDeflection_StandsWhereItsFlapStands_AlsoAfterALoopRestart()
+        {
+            var built = new Quaternion(0.6f, 0f, 0f, 0.8f);
+            var pose = new ModPoseGhostInfo { before = new Quaternion(0f, 0f, 0f, 1f), anglesPerDegree = new Vector3(1f, 0f, 0f) };
+            var c = new ControlSurfaceGhostInfo();
+            c.neutralRotations.Add(built);
+            Assert.Equal(0.6f, GhostPlaybackLogic.ControlSurfaceRest(c, 0).x);
+            c.flap = pose;
+            Assert.Equal(0.6f, GhostPlaybackLogic.ControlSurfaceRest(c, 0).x);
+            pose.writtenValue = 30.0;
+            Assert.Equal(0.258819, (double)GhostPlaybackLogic.ControlSurfaceRest(c, 0).x, 4);
+        }
     }
 }
