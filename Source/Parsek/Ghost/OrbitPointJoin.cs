@@ -138,7 +138,8 @@ namespace Parsek
             {
                 double endUT = request.Rec.Tail != null ? request.Rec.Tail.FromUT : request.Rec.EndUT;
                 // A recording that ends on an orbit of its own goes on as that one was drawn.
-                join.HasStart = TryFindPoint(sections, endUT, segment, before: true, out TrajectoryPoint last,
+                OrbitSegment ended = FirstOfThePredicted(request.Rec.OrbitSegments, segment, endUT, out double endedUT);
+                join.HasStart = TryFindPoint(sections, endedUT, ended, before: true, out TrajectoryPoint last,
                         out OrbitSegment lastOrbit, out join.StartNote)
                     && TryMeasure(last, lastOrbit, body, reach, endUT - last.ut <= MaxSampleGapSeconds,
                         out join.StartOffset, out join.StartNote);
@@ -155,7 +156,8 @@ namespace Parsek
                 return true;
             }
 
-            join.HasStart = TryFindPoint(sections, segment.startUT, segment, before: true, out TrajectoryPoint from,
+            OrbitSegment first = FirstOfThePredicted(request.Rec.OrbitSegments, segment, segment.startUT, out double firstUT);
+            join.HasStart = TryFindPoint(sections, firstUT, first, before: true, out TrajectoryPoint from,
                     out OrbitSegment fromOrbit, out join.StartNote)
                 && TryMeasure(from, fromOrbit, body, reach, false, out join.StartOffset, out join.StartNote);
             join.StartUT = from.ut;
@@ -165,6 +167,29 @@ namespace Parsek
             join.EndUT = to.ut;
             return true;
         }
+
+        /// <summary>
+        /// The orbit a predicted way that reaches <paramref name="edgeUT"/> began on, and when. Its orbits follow each other
+        /// round one body and are in no section, so the last point lies before the first of them.
+        /// <paramref name="segment"/> and <paramref name="edgeUT"/> themselves where no predicted orbit ends there. Pure.
+        /// </summary>
+        internal static OrbitSegment FirstOfThePredicted(List<OrbitSegment> orbits, OrbitSegment segment, double edgeUT, out double startUT)
+        {
+            startUT = edgeUT;
+            for (int i = (orbits?.Count ?? 0) - 1; i >= 0; i--)
+            {
+                OrbitSegment piece = orbits[i];
+                if (!piece.isPredicted || piece.startUT >= startUT || Math.Abs(piece.endUT - startUT) > TouchSeconds
+                    || !string.Equals(piece.bodyName, segment.bodyName, StringComparison.Ordinal))
+                    continue;
+                segment = piece;
+                startUT = piece.startUT;
+            }
+            return segment;
+        }
+
+        // Two predicted orbits of one way share their end: the extrapolation starts each from the state the last one ended in.
+        private const double TouchSeconds = 1e-3;
 
         /// <summary>
         /// The recorded point next to <paramref name="ut"/>, on the side <paramref name="before"/> says, past any

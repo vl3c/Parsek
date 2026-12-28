@@ -155,6 +155,7 @@ recordIntervalsPaidByNode = "process: weak table keyed by live progress nodes; a
 IsReplayingActions = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressCrewEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressResourceEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
+quietClockCause = "scoped: opened around one stock progress handler by ProgressVesselScope, closed by its Finalizer"
 clockCauseDepth = "scoped: opened around one stock call by ContractEarlyFailPatch and ClockCauseScopePatches, closed by their Finalizer"
 GroundStationSubmissionReasonKey = "scoped: set around one stock SubmitScienceData call, cleared by its Finalizer"
 
