@@ -1374,6 +1374,11 @@ default = "scoped"
 reason = "opened around one ResearchBodies or Strategia method that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
+name = "Parsek.StrategyStockCallScope"
+default = "scoped"
+reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
+
+[[type]]
 name = "Parsek.Patches.StrategiaCompat"
 reason = "Strategia's money scopes; ModMoneyScope holds the open one"
 [type.fields]

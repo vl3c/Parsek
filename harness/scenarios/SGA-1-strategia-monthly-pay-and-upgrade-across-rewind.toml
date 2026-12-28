@@ -24,8 +24,10 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 #   crossing 1 to 300: level I on, once, for nothing.
 #   crossing 2 to 648,700: the mod's own ticker pays the month again and Parsek counts it once;
 #              level II replaces level I and takes over the reputation given; pools as before.
-#   proof      level II switched off by the player: the reputation given (about 2.4) is taken back,
-#              so the memory was carried.
+#   proof      back to level I, which the ledger knows from before: Parsek must leave it alone while
+#              stock's Activate() runs (else its effects register twice); then level I switched off
+#              by the player: the reputation given (about 2.4) is taken back, so the memory was
+#              carried through both level changes.
 #
 # FIRST THINGS TO READ if the first flight reds:
 #   - `CanBeActivated threw`: the Administration screen was not open.
@@ -77,6 +79,8 @@ steps = [
   { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "60" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "648500", maxRate = "10" },                      expect = "OK", budget = 120 },
   { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  # The mod sets the discount for the level it replaces when the player selects the new one.
+  { cmd = "StockScreen",    args = { screen = "administration", act = "select", item = "FreeIceCream2" }, expect = "OK" },
   { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream2" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "sga1-level-two" },                        expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
@@ -97,10 +101,13 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "648700", maxRate = "10000" },                   expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "sga1-crossed" },                             expect = "OK" },
   { cmd = "SaveGame",       args = { name = "sga1-03-crossed" },                          expect = "OK", budget = 120 },
-  # ---- the reputation level I gave is level II's to take back ----
+  # ---- back to level I, which the timeline had on before; then off: the reputation goes back ----
   { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "sga1-crossed" },                          expect = "OK" },
-  { cmd = "KscAction",      args = { action = "deactivate-strategy", strategy = "FreeIceCream2" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "select", item = "FreeIceCream1" }, expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "sga1-downgraded" },                          expect = "OK" },
+  { cmd = "KscAction",      args = { action = "deactivate-strategy", strategy = "FreeIceCream1" }, expect = "OK", budget = 60 },
   { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
   { cmd = "MissionMark",    args = { label = "sga1-switched-off" },                        expect = "OK" },
   # ---- the check: an unrecorded launch, the save, the ground truth ----
@@ -146,7 +153,8 @@ required = [
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+?)(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga1-crossed ut=",
   # Switched off by the player, it takes the reputation back.
   "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-switched-off )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only loss filed: type=ReputationPenalty [^\\r\\n]*reason=Strategia: Free Ice Cream ",
-  "kscaction action=deactivate-strategy target=FreeIceCream2 applied=true",
+  "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-downgraded )[\\s\\S])*?PatchStrategies: stock is switching a strategy - left to the recalculation after it(?:(?!MISSIONMARK label=sga1-downgraded )[\\s\\S])*?kscaction action=activate-strategy target=FreeIceCream1 applied=true ",
+  "kscaction action=deactivate-strategy target=FreeIceCream1 applied=true",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
 ]
@@ -159,11 +167,13 @@ forbidden = [
   "PatchStrategies: threw",
   "filed StockPoolAdjustment amount=",
   "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
-  "MISSIONMARK label=sga1-rewound ut=[\\s\\S]*kscaction action=activate-strategy target=[A-Za-z0-9]+ applied=true",
+  "MISSIONMARK label=sga1-rewound ut=(?:(?!MISSIONMARK label=sga1-crossed )[\\s\\S])*?kscaction action=activate-strategy target=[A-Za-z0-9]+ applied=true",
+  # Nothing Parsek switches after the crossing: the level changes there are the player's.
+  "MISSIONMARK label=sga1-crossed ut=(?:(?!MISSIONMARK label=sga1-switched-off )[\\s\\S])*?PatchStrategies: activated=",
 ]
 
 [runtime]
-# LoadGame 300 + marker Recover 60 + seven KscAction 420 + warps 120 x 6 + 300 x 2 + two editor
+# LoadGame 300 + marker Recover 60 + eight KscAction 480 + warps 120 x 6 + 300 x 2 + two editor
 # launches 600 + StartRecording 180 + CommitTree 120 + exit 120 + rewind 300 + four SaveGame 480 +
 # RunTests 540, plus short steps.
 budgetSeconds = 5200

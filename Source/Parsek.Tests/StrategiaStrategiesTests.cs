@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
+using System.Runtime.Serialization;
 using Xunit;
 
 namespace Parsek.Tests
@@ -32,6 +34,8 @@ namespace Parsek.Tests
         {
             StrategiaStrategies.ResetForTesting();
             StrategySlotLimits.LiveLimitProviderForTesting = null;
+            StrategyStockCallScope.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
         }
 
         private static StrategyTagInfo Level(string id, string title)
@@ -194,6 +198,86 @@ namespace Parsek.Tests
             Assert.Equal("True", advance.GetValue("isActive"));
         }
 
+        private static Strategies.Strategy MakeLevel(string id, float lastCheck, float given)
+        {
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var s = (Strategies.Strategy)FormatterServices.GetUninitializedObject(
+                typeof(ReStrategia.StrategiaDoubles.UpgradeableStrategy));
+            var config = (Strategies.StrategyConfig)FormatterServices.GetUninitializedObject(typeof(Strategies.StrategyConfig));
+            typeof(Strategies.StrategyConfig).GetField("name", fields).SetValue(config, id);
+            typeof(Strategies.Strategy).GetProperty("Config").SetValue(s, config);
+            typeof(Strategies.Strategy).GetField("effects", fields).SetValue(s, new List<Strategies.StrategyEffect>
+            {
+                new ReStrategia.StrategiaDoubles.ReputationTicker(s)
+                    { lastCheck = lastCheck, reputationGiven = given, reputationLimit = 250f }
+            });
+            return s;
+        }
+
+        // catches: a level the timeline switches on again that keeps the date of the last time it
+        // was on, and pays every month since at once.
+        [Fact]
+        public void EffectMemory_StartsAtTheActivation_UnlessALevelHandsOver()
+        {
+            var one = MakeLevel(Ice1, 200f, 5f);
+            var two = MakeLevel(Ice2, 300f, 7f);
+            var all = new List<Strategies.Strategy> { one, two };
+
+            var again = new ConfigNode("STRATEGY");
+            StrategiaStrategies.AddEffectMemory(again, one, all, 2000000.0, id => false);
+            ConfigNode ticker = Assert.Single(again.GetNodes("EFFECT"));
+            Assert.Equal("2000000", ticker.GetValue("lastCheck"));
+            Assert.Equal("0", ticker.GetValue("reputationGiven"));
+
+            var upgrade = new ConfigNode("STRATEGY");
+            StrategiaStrategies.AddEffectMemory(upgrade, two, all, 900.0, id => id == Ice1);
+            ticker = Assert.Single(upgrade.GetNodes("EFFECT"));
+            Assert.Equal("900", ticker.GetValue("lastCheck"));
+            Assert.Equal("5", ticker.GetValue("reputationGiven"));
+        }
+
+        // catches: the patch switching off a level whose Activate() is still running, because the
+        // replaced level's row was filed first; stock then registers its effects twice.
+        [Fact]
+        public void ThePatch_WaitsWhileStockSwitchesAStrategy()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            int outer, inner;
+            Parsek.Patches.StrategyStockCallScopePatch.Prefix(out outer);
+            Parsek.Patches.StrategyStockCallScopePatch.Prefix(out inner);
+            Parsek.Patches.StrategyStockCallScopePatch.Postfix(inner);
+            Parsek.Patches.StrategyStockCallScopePatch.Finalizer(null, inner);
+
+            Assert.True(StrategyStockCallScope.IsOpen);
+            StrategyStatePatcher.PatchStrategies(new StrategiesModule());
+            Assert.Contains(lines, l => l.Contains("PatchStrategies: stock is switching a strategy"));
+
+            // The capture postfix of the outer call recalculates with the scope closed.
+            Parsek.Patches.StrategyStockCallScopePatch.Postfix(outer);
+            Assert.False(StrategyStockCallScope.IsOpen);
+
+            // Stock or a mod threw: only the finalizer ran.
+            Parsek.Patches.StrategyStockCallScopePatch.Prefix(out outer);
+            Parsek.Patches.StrategyStockCallScopePatch.Prefix(out inner);
+            var thrown = new InvalidOperationException();
+            Assert.Same(thrown, Parsek.Patches.StrategyStockCallScopePatch.Finalizer(thrown, outer));
+            Assert.False(StrategyStockCallScope.IsOpen);
+        }
+
+        // catches: the scope closing after the capture postfix, whose recalculation would then
+        // patch nothing.
+        [Fact]
+        public void TheScope_ClosesBeforeTheCapturePostfix()
+        {
+            var postfix = typeof(Parsek.Patches.StrategyStockCallScopePatch).GetMethod("Postfix",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            var priority = postfix.GetCustomAttribute<HarmonyLib.HarmonyPriority>();
+            Assert.Equal(HarmonyLib.Priority.First, priority.info.priority);
+            Assert.Equal(2, new List<MethodBase>(Parsek.Patches.StrategyStockCallScopePatch.TargetMethods()).Count);
+        }
+
         [Fact]
         public void HandOver_OnlyFromALevelSwitchedOffAtThatMoment()
         {
@@ -203,6 +287,27 @@ namespace Parsek.Tests
             Assert.False(StrategyStatePatcher.SwitchesOffAt(index.StrategyRows(Ice1), 60.0));
             Assert.False(StrategyStatePatcher.SwitchesOffAt(index.StrategyRows(Ice2), 50.0));
             Assert.False(StrategyStatePatcher.SwitchesOffAt(null, 50.0));
+        }
+    }
+}
+
+namespace ReStrategia
+{
+    /// <summary>Stand-ins with the mod's class and field names. Nested, so a lookup of the mod's
+    /// types by full name does not find them.</summary>
+    internal static class StrategiaDoubles
+    {
+        internal class StrategiaStrategy : Strategies.Strategy { }
+
+        internal class UpgradeableStrategy : StrategiaStrategy { }
+
+        internal class ReputationTicker : Strategies.StrategyEffect
+        {
+            internal double lastCheck;
+            internal float reputationGiven;
+            internal float reputationLimit;
+
+            internal ReputationTicker(Strategies.Strategy parent) : base(parent) { }
         }
     }
 }

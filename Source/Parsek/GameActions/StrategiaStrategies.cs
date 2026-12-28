@@ -132,7 +132,8 @@ namespace Parsek
 
         /// <summary>
         /// Writes into <paramref name="node"/> the effect memory a strategy switched on by the
-        /// timeline would have had: an advance reads as paid (its payment is a ledger row), and a
+        /// timeline would have had: an advance reads as paid (its payment is a ledger row), a
+        /// monthly effect starts at the activation with nothing given, and a
         /// level that replaced another at that moment takes over the reputation the other gave.
         /// The mod does the second itself only while both levels are on, which a level the
         /// timeline switched off first is not. <paramref name="switchedOffAt"/> answers whether
@@ -153,9 +154,12 @@ namespace Parsek
                 {
                     float given;
                     string from;
-                    if (!TryFindHandedOver(strategy, all, switchedOffAt, out given, out from)) continue;
+                    bool handedOver = TryFindHandedOver(strategy, all, switchedOffAt, out given, out from);
                     float limit = Read(effects[i], "reputationLimit") as float? ?? given;
-                    node.AddNode(TickerNode(activateUT, given, limit));
+                    // Without a node the effect keeps the date and the reputation of the last time
+                    // it was on, and pays every month since at once.
+                    node.AddNode(TickerNode(activateUT, handedOver ? given : 0f, limit));
+                    if (!handedOver) continue;
                     ParsekLog.Info(Tag, "Strategy " + strategy.Config.Name + " takes over reputation given="
                         + given.ToString("R", IC) + " limit=" + limit.ToString("R", IC) + " from " + from);
                 }

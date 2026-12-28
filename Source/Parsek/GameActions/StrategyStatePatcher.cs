@@ -539,6 +539,11 @@ namespace Parsek
                     "PatchStrategies: null StrategiesModule - skipping");
                 return;
             }
+            if (StrategyStockCallScope.IsOpen)
+            {
+                ParsekLog.Verbose(Tag, "PatchStrategies: stock is switching a strategy - left to the recalculation after it");
+                return;
+            }
             if (KspStatePatcher.SuppressUnityCallsForTesting)
             {
                 ParsekLog.Verbose(Tag, "PatchStrategies: Unity calls suppressed for testing - skipping");
