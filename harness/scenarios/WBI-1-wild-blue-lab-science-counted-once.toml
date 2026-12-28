@@ -26,9 +26,10 @@ tier = "operator"
 # spawn moves the laboratory's clock over them, so it still holds exactly 12 and its cycle started at
 # 355.8 + 49,090 = about 49,446. Unmoved it would read 355.8, or a new start and random extra science.
 #
-# TIMES. The transmission is 15 Mits, eight packets of 2 in 0.6 s, about 5 s and 96 EC, plus the wait
-# for the antenna's "Done"; stock's antenna asks for no link to the KSC here (KSP 1.12.5 decompiled,
-# `ModuleDataTransmitter.TransmitData`). 15 s of 1x cover it.
+# TIMES. The transmission is 15 Mits, eight packets of 2, by the ship's first antenna of the largest
+# packet (the mod's `TransmitHelper`; the pod's own one is slower than the SurfAntenna), so 5 to 12 s
+# with the wait for "Done"; stock's antenna asks for no link to the KSC here (KSP 1.12.5 decompiled,
+# `ModuleDataTransmitter.TransmitData`). 30 s of 1x cover it.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - LAB-7 flies this route on an install without the
 # mod. (2) every wait is an explicit-UT WarpToUT. (3) 500 s of recording at 50x, so that the ship ends
@@ -67,7 +68,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "wbi1-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
   # ---- the first payment ----
   { cmd = "PartAction",     args = { button = "wildbluetransmit", part = "Large.Crewed.Lab" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "926", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "940", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
   { cmd = "SaveGame",       args = { name = "wbi1-01-before-rewind" },               expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "wbi1-before-rewind" },                 expect = "OK" },
@@ -98,7 +99,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "wbi1-put-back-lab" },               expect = "OK" },
   # ---- the same science once more ----
   { cmd = "PartAction",     args = { button = "wildbluetransmit", pid = "${c1.rec0spawnedPid}", part = "Large.Crewed.Lab" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "50031", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "50045", maxRate = "1" },                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "wbi1-paid-again" },                    expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", pid = "${c1.rec0spawnedPid}", part = "Large.Crewed.Lab" }, expect = "OK" },
   { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
@@ -126,7 +127,7 @@ required = [
   "committree committed=true",
   # The first payment: one row, named by the part, and the pool at 112.
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=wildbluetransmit pid=2200110055 part='Large\\.Crewed\\.Lab' ",
-  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=9[12][0-9]\\.",
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=9[1-4][0-9]\\.",
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Live-only income filed: (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
   "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
   # Rewound: the pool of the launch.
@@ -140,7 +141,7 @@ required = [
   # Flown: still exactly 12, its cycle moved with the jump.
   "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=(?!2200110055 )[0-9]+ part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=12\\.00 cycleStart=494[34][0-9]\\.[0-9]",
   # The second payment carries the first one's name and is counted once.
-  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=500[12][0-9]\\.",
+  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=500[1-4][0-9]\\.",
   "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Wild Blue: laboratory science \\[part 1270217782\\] currency=science [^\\r\\n]*role=new [^\\r\\n]*credited=0 absorbed=12 takeBack=12 ",
   "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Counted once: reason=Wild Blue: laboratory science (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
   "MISSIONMARK label=wbi1-paid-again ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=(?!2200110055 )[0-9]+ part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
@@ -166,7 +167,7 @@ forbidden = [
 ]
 
 [runtime]
-# Two loads and a rewind (300 s each), an editor launch, about 90 s at 1x, 530 s of game time at 50x,
+# Two loads and a rewind (300 s each), an editor launch, about 120 s at 1x, 530 s of game time at 50x,
 # five saves, a jump.
 budgetSeconds = 1800
 

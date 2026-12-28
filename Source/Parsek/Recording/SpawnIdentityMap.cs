@@ -138,7 +138,8 @@ namespace Parsek
 
         /// <summary>The flightID the part was launched with: <paramref name="uid"/> followed back
         /// through every spawn that replaced it, itself when none did. Two spawns of one recording
-        /// answer the same id.</summary>
+        /// answer the same id. Past <see cref="MaxRows"/> spawns the oldest are forgotten, and the id
+        /// then stops at the oldest one still known.</summary>
         internal static uint OriginalPartUid(uint uid)
         {
             if (uidOrigins == null)
