@@ -41,7 +41,8 @@ tier = "operator"
 # photograph: a decal alone in space explodes. The closing PartOverlays batch puts them on a tank in
 # this lane's orbit, compares the real ones with their ghost (a sheet in Screenshots/), drops a
 # stage with decals on it, and measures the frame with 200 of them. This is the shortest parity
-# lane of the install with no batch of its own.
+# lane of the install with no batch of its own. Flown green 2026-12-28 (`2026-12-28_1934`,
+# PASS attempt 1, 170 s): every decal in place, 200 of them cost 0.6 ms a frame.
 #
 # FLOWN GREEN 2026-12-24 (`2026-12-24_1303`, PASS attempt 1, 146 s wall): 23 cases, 23 pass.
 description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH): part ghost parity of HullcamVDS Continued 0.2.2.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
