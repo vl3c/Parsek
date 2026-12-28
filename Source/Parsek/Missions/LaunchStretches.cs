@@ -192,6 +192,7 @@ namespace Parsek
             if (why != null)
                 return false;
             var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, path = unit.PathOf(launch)?.Beside() };
+            reader.ReadTheWayItLeftOn();
             drawn = reader.Read(from);
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
             if (why != null)
@@ -229,11 +230,14 @@ namespace Parsek
             if (!double.IsNaN(next) && !double.IsInfinity(next))
                 end = Math.Max(end, next);
             List<ClockPart> clock = ReadClock(launchUT, end);
+            PartWhereItDocks(clock);
             foreach (int index in ShownRows())
             {
                 // A further ship of the flight has rows of its own for the same recordings.
                 var ship = new LaunchShip { RecordingId = ShipRowId.Recorded(rows[index].RecordingId) };
                 hurries = ship.Hurries;
+                if (left != null)
+                    left.hurries = hurries;
                 List<ShownPart> parts = ReadParts(index, clock);
                 PutOnItsClock(parts);
                 if (refusal != null)
@@ -242,6 +246,8 @@ namespace Parsek
                 foreach (ShownPart part in parts)
                     AddTo(ship.Stretches, part);
                 ReadPlaces(index, ship.Stretches);
+                left?.ReadPlaces(index, ship.Stretches);
+                refusal = refusal ?? left?.refusal;
                 if (refusal != null)
                     return drawn;
                 if (ship.Stretches.Count > MostStretches)
@@ -298,7 +304,7 @@ namespace Parsek
         }
 
         private bool TryHead(double ut, out double head)
-            => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out head, out long cycle, out bool waits) && cycle == launch && !waits;
+            => GhostPlaybackLogic.TryComputeUnitLoopUT(At(ut).unit, ut, out head, out long cycle, out bool waits) && cycle == launch && !waits;
 
         private List<ClockPart> ReadClock(double fromUT, double untilUT)
         {
@@ -376,9 +382,7 @@ namespace Parsek
         private List<ShownPart> ReadParts(int index, List<ClockPart> clock)
         {
             var parts = new List<ShownPart>();
-            List<double> changes = RecordedChanges(rows[index]);
-            AddApproach(index, changes);
-            AddLeave(index, changes);
+            List<double> changes = Changes(index);
             for (int c = 0; c < clock.Count && refusal == null; c++)
             {
                 ClockPart now = clock[c];
@@ -496,6 +500,12 @@ namespace Parsek
 
         private ShownAt LookAt(int index, double ut)
         {
+            if (ut < leftUntilUT)
+            {
+                ShownAt onItsWay = left.LookAt(index, ut);
+                refusal = refusal ?? left.refusal;
+                return onItsWay;
+            }
             var look = new ShownAt { UT = ut };
             Recording rec = rows[index];
             double at;

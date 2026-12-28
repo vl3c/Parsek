@@ -278,7 +278,7 @@ namespace Parsek.Tests
             RaceContentTable table = Synthetic();
             Assert.Equal(SyntheticRaceContent.TableId, table.Id);
             Assert.Equal(new[] { "general", "start" }, table.Nodes["heavy"].Parents);
-            Assert.Equal("heavy|90|True|True|general,start", table.Nodes["heavy"].Line);
+            Assert.Equal("heavy|90|True|True|general,start", table.Nodes["heavy"].AsLine);
             Assert.Equal("20", table.Nodes["general"].Cost);
             Assert.Equal("heavy|500", table.Upgrades["moreThrust"]);
             Assert.Equal("3|6|1", table.Experiments["look"]);

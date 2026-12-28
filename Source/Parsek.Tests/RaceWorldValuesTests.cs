@@ -56,7 +56,7 @@ namespace Parsek.Tests
             try
             {
                 double[] values = { 0.045f, 13599840256, 0, 1.5e-7 };
-                string line = RaceWorldValues.Line(values);
+                string line = RaceWorldValues.LineOf(values);
                 Assert.Equal("0.045|1.359984E+10|0|1.5E-07", line);
                 double[] read;
                 Assert.True(RaceWorldValues.TryReadLine(line.Split('|'), 4, out read));

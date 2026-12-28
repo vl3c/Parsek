@@ -158,8 +158,14 @@ namespace Parsek.Tests
             string body = text.Substring(from, text.IndexOf("private void OnCameraPreCull", from, StringComparison.Ordinal) - from);
             int at = body.IndexOf("ghostSampler?.Sample(this);", StringComparison.Ordinal);
             Assert.True(at > 0);
-            foreach (string writer in new[] { "ApplyGhostPosEntries(", "ClampGhostsToTerrain(", "UpdateWatchCamera()", "SampleScreenMarkers()" })
+            foreach (string writer in new[] { "PlaybackHost.ReapplyGhostsAtLateUpdate(", "rivalLane?.ReapplyAtLateUpdate()", "UpdateWatchCamera()", "SampleScreenMarkers()" })
                 Assert.InRange(body.IndexOf(writer, StringComparison.Ordinal), 1, at);
+
+            string host = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs"));
+            int reapply = host.IndexOf("void ReapplyGhostsAtLateUpdate(", StringComparison.Ordinal);
+            Assert.True(reapply > 0);
+            string reapplied = host.Substring(reapply, host.IndexOf("ghostLateUpdateReapplyFrame = ", reapply, StringComparison.Ordinal) - reapply);
+            Assert.InRange(reapplied.IndexOf("ApplyGhostPosEntries(", StringComparison.Ordinal), 1, reapplied.IndexOf("ClampGhostsToTerrain(", StringComparison.Ordinal));
         }
     }
 }

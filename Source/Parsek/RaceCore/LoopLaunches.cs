@@ -46,7 +46,7 @@ namespace Parsek
         /// <param name="plan">The launches that are known now, one after the other with none left out between them.</param>
         internal static StandingLoop GoOn(StandingLoop row, StandingLoop plan, double nowUT)
         {
-            if (!row.IsListed || !plan.IsListed || !HidesTheSame(row, plan) || !IsSameLoop(row, plan))
+            if (!row.IsListed || !plan.IsListed || !HidesTheSame(row, plan) || !IsSameLoop(row, plan, nowUT))
                 return null;
             double first = row.Launches[0].UT, last = row.Launches[row.Launches.Count - 1].UT;
             bool runsLow = Ahead(row, nowUT) <= FewAhead;
@@ -161,15 +161,16 @@ namespace Parsek
 
         /// <summary>
         /// Every launch in the time that both tell of is in both. Where the plan begins after the row's last launch there is no
-        /// such time, and the row takes the new launches: its old ones were told as the loop was then.
+        /// such time, and the row takes the new launches: its old ones were told as the loop was then. With one of those still
+        /// ahead it is another loop, since that one is in the plan no more.
         /// </summary>
-        private static bool IsSameLoop(StandingLoop row, StandingLoop plan)
+        private static bool IsSameLoop(StandingLoop row, StandingLoop plan, double nowUT)
         {
             double from = Math.Max(row.Launches[0].UT, plan.Launches[0].UT) - NoiseSeconds;
             double until = Math.Min(row.Launches[row.Launches.Count - 1].UT, plan.Launches[plan.Launches.Count - 1].UT) + NoiseSeconds;
             List<StandingLoopLaunch> a = row.Launches.FindAll(l => l.UT >= from && l.UT <= until), b = plan.Launches.FindAll(l => l.UT >= from && l.UT <= until);
             if (a.Count == 0 && b.Count == 0)
-                return plan.Launches[0].UT > row.Launches[0].UT;
+                return plan.Launches[0].UT > row.Launches[0].UT && Ahead(row, nowUT) == 0;
             if (a.Count != b.Count)
                 return false;
             for (int i = 0; i < a.Count; i++)

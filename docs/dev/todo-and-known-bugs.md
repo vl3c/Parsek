@@ -2169,6 +2169,13 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).
 - RACE-53, first flight: `PARSEK-FAIL`, run 2026-12-28_1443, two patterns: the station was looked for among the listed ghosts. Not a fault of Parsek: what a flight left that the player is not near is on the map only
   (`RivalLaneVerdict.Far`). Every orbit of the tour came as told and the ship ended at the station's height. Fix: the lane reads the station by its map vessel; green on its second flight (run 2026-12-28_1700).
+- A ship of a route that was on its way when a station was moved jumped onto its new path in a rival's game, while its owner saw it fly on along the path it left on (main's `LoopUnit.ShipOnItsWay`; review of the merge of 2026-12-28).
+  FIXED 2026-12-28 (`LaunchStretches.OnItsWay.cs`), tests `WhenAStationMoves_AFriendSeesTheShipOnItsWayFlyOn_AsItsOwnerDoes`.
+- A route whose station was pushed so far that its next launch left after the last one told before went on showing the old launches to the others. Found and FIXED 2026-12-28 (`LoopLaunches.IsSameLoop`: a told launch still ahead that
+  is planned no more is another loop), test `APlanThatBeginsAfterTheLastLaunch_EndsARowWithLaunchesAhead`.
+- OPEN (low): on a route of three or more stations, a ship that is late at a station it does not end at makes its time up beside it (`LoopStationAnchor.CatchesUpBeside`, main 1.0.7). That happens when a station was pushed by 200 m or more
+  while the ship was on its way, and that one run is not told (`launch left out:` `too-many-parts`): it is gone in the others' games until the next ship leaves. The runs after it are right (made-up tour of 150, 400 and 900 km and back: under 1 m).
+  Telling it needs the date the ship is at beside its station in the file, beside the one on its own path.
 - A loop at Duna whose station is gone was not told (`beside-another-ship`), though its owner's game flies it on without the station. Found and FIXED 2026-12-28 (`IsBesideAKnownShip`), unit tests.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).
