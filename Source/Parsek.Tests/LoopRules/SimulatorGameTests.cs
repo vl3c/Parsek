@@ -18,7 +18,7 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class SimulatorGameTests : IDisposable
     {
-        private const int Parts = 140;
+        private const int Parts = 162;
         private static string GameFile => Path.Combine(Path.GetDirectoryName(SimulatorExamplesTests.SourceFile), "game.json");
         private static bool Writes => Environment.GetEnvironmentVariable("PARSEK_SIMULATOR_GAME_WRITE") == "1";
 
