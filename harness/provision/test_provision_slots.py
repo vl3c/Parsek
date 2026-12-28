@@ -201,6 +201,10 @@ class CopyRemovalDecisionTests(unittest.TestCase):
         self.assertEqual(d(2, True, True, True, True).reason, "instance-is-a-link")
         self.assertEqual(d(2, True, False, True, True).reason, "slot-locked")
         self.assertEqual(d(2, True, False, False, True).reason, "ksp-running")
+        self.assertTrue(d(1, True, False, False, False, "modded-ferram").ok)
+        self.assertEqual(d(1, True, False, False, True, "modded-ferram").reason, "ksp-running")
+        for kept in provlib.ALWAYS_KEPT_PROFILES:
+            self.assertEqual(d(1, True, False, False, False, kept).reason, "profile-always-kept")
         ok = d(3, True, False, False, False)
         self.assertTrue(ok.ok)
         self.assertEqual(ok.reason, "ok")
@@ -418,9 +422,11 @@ class RemoveCopyTests(unittest.TestCase):
             self.skipTest("cannot create symlinks: %s" % exc)
         return inst
 
-    def _remove(self, um, copy=2, dry_run=False, lister=lambda: [], alive=True):
-        ctx = _ctx(um, "stock-minimal", copy=copy, dry_run=dry_run)
+    def _remove(self, um, copy=2, dry_run=False, lister=lambda: [], alive=True,
+                profile="stock-minimal", finished=False):
+        ctx = _ctx(um, profile, copy=copy, dry_run=dry_run)
         ctx.remove = True
+        ctx.remove_finished = finished
         with mock.patch("builtins.print"), \
                 mock.patch.object(provision, "_pid_alive", lambda pid: alive):
             code = provision.remove_copy(ctx, lister=lister)
@@ -465,6 +471,37 @@ class RemoveCopyTests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("copy-1-never-removed", ctx.abort_reason)
             self.assertTrue(os.path.isdir(inst))
+
+    def test_finished_profile_goes_only_with_its_own_option(self):
+        with tempfile.TemporaryDirectory() as um:
+            dev = _umbrella_with_dev(um)
+            inst = self._copy_dir(um, dev, slot="modded-ferram")
+            for kw in ({}, {"dry_run": True, "finished": True}):
+                self._remove(um, copy=1, profile="modded-ferram", **kw)
+                self.assertTrue(os.path.isfile(os.path.join(inst, "KSP_x64.exe")), kw)
+            _write_slot_lock(um, "modded-ferram", os.getpid() + 1)
+            ctx, code = self._remove(um, copy=1, profile="modded-ferram", finished=True)
+            self.assertEqual(code, 2)
+            self.assertIn("EC-10", ctx.abort_reason)
+            self.assertTrue(os.path.isdir(inst))
+            ctx, code = self._remove(um, copy=1, profile="modded-ferram", finished=True, alive=False)
+            self.assertEqual(code, 0, ctx.abort_reason)
+            self.assertFalse(os.path.lexists(inst))
+            self.assertTrue(self._dev_intact(dev))
+
+    def test_always_kept_profile_is_refused_even_with_the_option(self):
+        with tempfile.TemporaryDirectory() as um:
+            dev = _umbrella_with_dev(um)
+            inst = self._copy_dir(um, dev, slot="stock-minimal")
+            ctx, code = self._remove(um, copy=1, finished=True)
+            self.assertEqual(code, 2)
+            self.assertIn("profile-always-kept", ctx.abort_reason)
+            self.assertTrue(os.path.isdir(inst))
+
+    def test_the_option_stands_alone(self):
+        for extra in (["--copy", "2"], ["--copy", "1"], ["--remove"], ["--repair"], ["--lease"]):
+            with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+                provision.main(["--profile", "modded-ferram", "--remove-finished-profile"] + extra)
 
     def test_live_slot_lock_refuses(self):
         with tempfile.TemporaryDirectory() as um:

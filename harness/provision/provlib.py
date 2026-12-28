@@ -1123,21 +1123,31 @@ def free_space_margin_bytes(copy: int) -> int:
 @dataclass(frozen=True)
 class CopyRemovalDecision:
     ok: bool
-    reason: str  # "ok" | "copy-1-never-removed" | "instance-aliases-dev-install"
+    reason: str  # "ok" | "copy-1-never-removed" | "profile-always-kept" | "instance-aliases-dev-install"
                  # | "instance-is-a-link" | "slot-locked" | "ksp-running"
 
 
+# Profiles whose own instance no option removes: every tier flies the first, the second
+# is kept for good (owner, 2026-12-03), and the third hosts the part mod lanes.
+ALWAYS_KEPT_PROFILES = frozenset({"stock-minimal", "steam-mirror", "modded-parts"})
+
+
 def decide_copy_removal(copy: int, alias_ok: bool, instance_is_link: bool,
-                        slot_lock_live: bool, ksp_running: bool) -> CopyRemovalDecision:
+                        slot_lock_live: bool, ksp_running: bool,
+                        finished_profile: Optional[str] = None) -> CopyRemovalDecision:
     """May ``provision.py --copy <k> --remove`` delete the copy's directory?
 
     Copy 1 is the profile's own instance (every serial run and tier flies it)
-    and is never removed this way. The remaining guards, in order: the dir must
+    and is never removed this way. ``finished_profile`` is the profile name of a
+    ``--remove-finished-profile`` run, the one that may remove copy 1, except
+    for ``ALWAYS_KEPT_PROFILES``. The remaining guards, in order: the dir must
     not alias the dev install (EC-16), must not itself be a link (deleting
     through it would reach the target), its slot lock must not be live, and no
     KSP may run from it (an unreadable process path counts as running)."""
-    if copy <= 1:
+    if copy <= 1 and finished_profile is None:
         return CopyRemovalDecision(False, "copy-1-never-removed")
+    if finished_profile in ALWAYS_KEPT_PROFILES:
+        return CopyRemovalDecision(False, "profile-always-kept")
     if not alias_ok:
         return CopyRemovalDecision(False, "instance-aliases-dev-install")
     if instance_is_link:
