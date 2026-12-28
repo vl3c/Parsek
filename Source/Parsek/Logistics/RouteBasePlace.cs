@@ -116,8 +116,6 @@ namespace Parsek.Logistics
                 return;
             if (rec.TerminalPosition.HasValue && rec.EndUT <= until)
                 Take(rec.TerminalPosition.Value, rec.EndUT, ref place);
-            if (rec.SurfacePos.HasValue)
-                Take(rec.SurfacePos.Value, Math.Min(rec.EndUT, until), ref place);
             for (int i = (rec.Points?.Count ?? 0) - 1; i >= 0 && rec.Points[i].ut > place.UT && rec.Points[i].ut >= from; i--)
             {
                 if (rec.Points[i].ut > until || FlatPointFrameDispatch.Classify(rec.TrackSections, rec.Points[i],
@@ -126,6 +124,9 @@ namespace Parsek.Logistics
                 place = new Place { BodyName = p.bodyName, Latitude = p.latitude, Longitude = p.longitude, UT = p.ut };
                 return;
             }
+            // SurfacePos has no time of its own and follows the vessel as long as it is recorded.
+            if (rec.SurfacePos.HasValue && rec.EndUT <= until && place.UT < rec.StartUT)
+                Take(rec.SurfacePos.Value, rec.EndUT, ref place);
         }
 
         // The base at the undock: where it stood at the dock, moved as far as the ship it was docked to moved

@@ -22,6 +22,9 @@ tier = "operator"
 #   P + 355        run 3 left at P + 232.04, docked at B at P + 276.42 and delivered at P + 348.06
 #                  (A 200 -> 400, B 245.6 -> 91.2).
 #
+# A'S BRAKES. The save holds A with its brakes group off and its four wheels braked (`brakeInput = 1`);
+# DriveVessel lets such wheels go too and puts the brakes back on after the drive.
+#
 # FIRST-FLIGHT RISKS: which way A faces, how far 20 s carry it, and how near the way back ends. All
 # three are read from `Route base left its place` / `is back in its place` and `drivevessel` lines.
 # =====================================================================================

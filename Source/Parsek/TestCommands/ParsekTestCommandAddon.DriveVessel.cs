@@ -158,7 +158,14 @@ namespace Parsek.TestCommands
 
             // The parking brake would hold the wheels against the motors, so the verb owns
             // releasing it for the drive (restored in RemoveDriveVesselCallback).
+            // A save can hold wheels that brake (ModuleWheelBrakes.brakeInput is persistent) under a group
+            // that reads off, which SetGroup would leave as it is: the group goes on first.
             driveBrakesWereOn = v.ActionGroups[KSPActionGroup.Brakes];
+            if (!driveBrakesWereOn && v.FindPartModulesImplementing<ModuleWheels.ModuleWheelBrakes>().Exists(b => b.brakeInput > 0f))
+            {
+                v.ActionGroups.SetGroup(KSPActionGroup.Brakes, true);
+                driveBrakesWereOn = true;
+            }
             if (driveBrakesWereOn)
                 v.ActionGroups.SetGroup(KSPActionGroup.Brakes, false);
 

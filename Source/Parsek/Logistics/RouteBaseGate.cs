@@ -82,12 +82,13 @@ namespace Parsek.Logistics
             return false;
         }
 
-        /// <summary>True when the route has a base of this kind that was found now, in its place or not.</summary>
-        internal static bool HasReading(Route route, bool origin)
+        /// <summary>True when a base of the route, its start or one of its stops, was found now, in its place
+        /// or not; the one <paramref name="pid"/> names when given.</summary>
+        internal static bool HasReading(Route route, bool origin, uint? pid = null)
         {
             RouteBaseReadings.End[] ends = Refresh(route);
             for (int i = origin ? 0 : 1; ends != null && i < (origin ? 1 : ends.Length); i++)
-                if (ends[i].Read)
+                if (ends[i].Read && (pid == null || ends[i].Endpoint.VesselPersistentId == pid))
                     return true;
             return false;
         }

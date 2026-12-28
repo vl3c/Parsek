@@ -146,6 +146,14 @@ namespace Parsek.Tests
             RecordingTree tree = Tree(0.0, Flown("base", Base, (Undock, 0.0), (1540.0, 20.0), (End, 900.0)),
                 Flown("later", Base, (5000.0, 900.0), (6000.0, 7000.0)));
             Assert.Equal(20.0, PlaceOf(tree), 3);
+
+            // The recording's own surface position is where the base stood last, after that drive.
+            SurfacePosition last = new SurfacePosition { body = "Mun", longitude = Deg(900.0) };
+            tree.Recordings["base"].SurfacePos = last;
+            Assert.Equal(20.0, PlaceOf(tree), 3);
+            tree.Recordings["base"].Points.Clear();
+            Assert.Equal(0.0, PlaceOf(tree), 3);
+            Assert.Equal(900.0, PlaceOf(tree, End), 3);
         }
 
         [Fact]
@@ -314,6 +322,24 @@ namespace Parsek.Tests
             Assert.Contains(log, l => l.Contains("Route base is back in its place"));
         }
 
+        [Fact]
+        public void AHeldBaseThatIsGone_IsNotSaidToBeBack()
+        {
+            Route route = RouteTo(Tree(0.0));
+            route.Stops.Add(new RouteStop { Endpoint = End7(Depot, DepotRoot), RecordedDockUT = 2000.0 });
+            Stands(Base, 0.0);
+            Stands(Depot, 0.0, "Mun Depot");
+            RouteStationOrbitGate.ObserveHold(route, "r-backing");
+            Stands(Base, 700.0);
+            RouteStationOrbitGate.ObserveHold(route, "r-backing");
+            Assert.Single(messages);
+            clock += StationLoopCancel.MinMessageSpacingSeconds;
+            world.Remove(Base);
+            RouteStationOrbitGate.ObserveHold(route, "r-backing");
+            Assert.Single(messages);
+            Assert.False(StationLoopCancel.TryGetRouteHoldKind(route.Id, out _, out _, out _));
+        }
+
         [Theory]
         [InlineData("stop-0-endpoint-station-off-orbit:LeftItsPlace", "destination base was moved", "base moved from its place")]
         [InlineData("origin-endpoint-station-off-orbit:LeftItsPlace", "origin base was moved", "origin moved from its place")]
@@ -337,8 +363,15 @@ namespace Parsek.Tests
                 foreach (ConfigNode node in FixtureCorpus.ScenarioNode(saveDir)?.GetNodes("RECORDING_TREE") ?? new ConfigNode[0])
                     if (node.GetValue("isActive") != "True" && node.ToString().Contains("ROUTE_CONNECTION_WINDOW"))
                         ReadDocks(saveDir, node.GetValue("id"), rows, bad);
-            Assert.True(rows.Count >= 1, "docks read: " + rows.Count);
+            Assert.True(rows.Count >= 2, "docks read: " + rows.Count);
             Assert.True(bad.Count == 0, string.Join("\n", bad) + "\nof\n" + string.Join("\n", rows));
+        }
+
+        private static string RootPartUId(ConfigNode vessel)
+        {
+            ConfigNode[] parts = vessel.GetNodes("PART");
+            int root = int.Parse(vessel.GetValue("root") ?? "0", CultureInfo.InvariantCulture);
+            return root < parts.Length ? parts[root].GetValue("uid") : null;
         }
 
         private static void ReadDocks(string saveDir, string treeId, List<string> rows, List<string> bad)
@@ -355,7 +388,9 @@ namespace Parsek.Tests
                         continue; // known by its craft's number alone, RouteBaseGate
                     vessels = vessels ?? FixtureCorpus.LoadTextNode(Path.Combine(saveDir, "persistent.sfs"))
                         .GetNode("GAME").GetNode("FLIGHTSTATE").GetNodes("VESSEL");
-                    ConfigNode live = vessels.FirstOrDefault(v => v.GetValue("persistentId") == end.VesselPersistentId.ToString(CultureInfo.InvariantCulture));
+                    string root = (end.RootPartUId != 0u ? end.RootPartUId : w.EndpointRootPartUId).ToString(CultureInfo.InvariantCulture);
+                    ConfigNode live = vessels.FirstOrDefault(v => RootPartUId(v) == root)
+                        ?? vessels.FirstOrDefault(v => v.GetValue("persistentId") == end.VesselPersistentId.ToString(CultureInfo.InvariantCulture));
                     if (live == null)
                         continue;
                     RouteBasePlace.Place place = RouteBasePlace.Read(

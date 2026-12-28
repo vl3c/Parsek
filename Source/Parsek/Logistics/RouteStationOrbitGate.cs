@@ -337,21 +337,25 @@ namespace Parsek.Logistics
         /// (<see cref="RouteBackingMission.HasOrbitalOriginStation"/>; a route re-trimmed to
         /// another start keeps no origin); a route held for a stop checks the stop reading (its
         /// backing flight no longer meets a station). A route not held either way forgets when
-        /// neither reading exists. A route whose reading of the held kind is still there and now
+        /// neither reading exists. A route held for a base on the ground
+        /// (<see cref="RouteBaseGate"/>) checks that base alone. A route whose reading of the held kind is still there and now
         /// matches is released with the resumed message.
         /// </summary>
         internal static bool ShouldForgetHoldSilently(Route route, string backingMissionId)
         {
+            bool heldNow = StationLoopCancel.TryGetRouteHoldKind(
+                route.Id, out bool heldForOrigin, out StationOrbitClass heldFor, out uint heldPid);
+            if (heldNow && heldFor == StationOrbitClass.LeftItsPlace)
+                return !RouteBaseGate.HasReading(route, heldForOrigin, heldPid);
             bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
-                && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _)
-                || RouteBaseGate.HasReading(route, origin: true);
+                && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
             bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _)
                 || StationLoopCancel.TryGetRouteBackingFirstReading(backingMissionId, out _)
-                || StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out _)
-                || RouteBaseGate.HasReading(route, origin: false);
-            if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
+                || StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out _);
+            if (heldNow)
                 return heldForOrigin ? !haveOrigin : !haveStop;
-            return !haveOrigin && !haveStop;
+            return !haveOrigin && !haveStop
+                && !RouteBaseGate.HasReading(route, true) && !RouteBaseGate.HasReading(route, false);
         }
 
         /// <summary>True when an EndpointLost detail carries <see cref="HoldReason"/>. Pure.</summary>
