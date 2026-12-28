@@ -757,6 +757,18 @@ namespace Parsek
                 : GhostPartScalePlume.SmokeScreen;
 
         /// <summary>
+        /// Leaves the mounts stock nests an effect under: a MODEL_PARTICLE and a PREFAB_PARTICLE have one,
+        /// the first of its name (<c>OnInitialize</c> of <c>ModelParticleFX</c> and <c>PrefabParticleFX</c>,
+        /// FindModelTransform, KSP 1.12.5), also when a variant switched that one off; every other kind has
+        /// all of them.
+        /// </summary>
+        internal static void KeepStockMounts<T>(string nodeType, List<T> mounts)
+        {
+            bool single = nodeType == "MODEL_PARTICLE" || nodeType == "PREFAB_PARTICLE";
+            if (single && mounts.Count > 1) mounts.RemoveRange(1, mounts.Count - 1);
+        }
+
+        /// <summary>
         /// Instantiates model FX entries (MODEL_MULTI_PARTICLE/MODEL_PARTICLE) from EFFECTS config
         /// and parents them to the ghost's mirrored transform hierarchy.
         /// </summary>
@@ -785,6 +797,7 @@ namespace Parsek
                 var (nodeType, transformName, modelName, mmpLocalPos, mmpLocalRot, groupName, fxCurves) = modelFxEntries[f];
 
                 var fxTransforms = GhostVisualBuilder.FindTransformsRecursive(prefab.transform, transformName);
+                KeepStockMounts(nodeType, fxTransforms);
                 // Stock nests an instance under every mount, the other variants' included.
                 Transform firstMount = fxTransforms.Count > 0 ? fxTransforms[0] : null;
                 // #242c: exclude transforms under disabled variant GameObjects
@@ -1157,6 +1170,14 @@ namespace Parsek
                 }
 
                 var fxTransforms = GhostVisualBuilder.FindTransformsRecursive(prefab.transform, transformName);
+                // An entry Parsek adds itself (no curves) is no EFFECTS node and keeps every mount.
+                if (fxCurves != null && fxTransforms.Count > 1)
+                {
+                    LogHotPathVerbose($"prefab-first-mount-{partName}-{moduleIndex}-{transformName}",
+                        $"(prefab): '{partName}' midx={moduleIndex} '{prefabName}' goes on the first of " +
+                        $"{fxTransforms.Count} '{transformName}', as stock does");
+                    KeepStockMounts("PREFAB_PARTICLE", fxTransforms);
+                }
                 // #242c: exclude transforms under disabled variant GameObjects
                 if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
                 {

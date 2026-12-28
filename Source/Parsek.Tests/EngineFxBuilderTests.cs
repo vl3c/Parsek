@@ -644,6 +644,40 @@ namespace Parsek.Tests
             Assert.Equal(expected, EngineFxBuilder.IsRapierOwnTrail(partName, prefabName));
         }
 
+        [Theory]
+        [InlineData("MODEL_PARTICLE", 1)]
+        [InlineData("PREFAB_PARTICLE", 1)]
+        [InlineData("MODEL_MULTI_PARTICLE", 3)]
+        [InlineData("MODEL_MULTI_PARTICLE_PERSIST", 3)]
+        [InlineData("MODEL_MULTI_SHURIKEN_PERSIST", 3)]
+        public void OnlyASingleModelOrPrefabParticleHasOneMount(string type, int expected)
+        {
+            var mounts = new List<string> { "a", "b", "c" };
+            EngineFxBuilder.KeepStockMounts(type, mounts);
+            Assert.Equal(expected, mounts.Count);
+            Assert.Equal("a", mounts[0]);
+            var none = new List<string>();
+            EngineFxBuilder.KeepStockMounts(type, none);
+            Assert.Empty(none);
+        }
+
+        // Only an entry read off an EFFECTS node carries curves; ProcessEnginePrefabFxEntries keeps one
+        // mount by that. A flame Parsek adds keeps every nozzle.
+        [Fact]
+        public void OnlyAnEffectsNodeEntryCarriesCurves()
+        {
+            var node = new ConfigNode("PREFAB_PARTICLE");
+            node.AddValue("prefabName", "fx_smokeTrail_light");
+            node.AddValue("transformName", "fxTransform");
+            var idle = new ConfigNode("idle");
+            idle.AddNode(node);
+            var entries = new List<(string prefabName, string transformName, Vector3 localOffset, Quaternion localRotation, bool hasLocalRotation, string groupName, GhostEngineFxCurves fxCurves)>();
+            EngineFxBuilder.ScanEffectsPrefabParticleEntries(new[] { idle }, new[] { "idle" }, entries);
+            Assert.NotNull(Assert.Single(entries).fxCurves);
+            Assert.True(EngineFxBuilder.TryAddRapierWhiteFlame(entries, 0, _ => true, null, out _));
+            Assert.Null(entries[1].fxCurves);
+        }
+
         [Fact]
         public void RapierWithModelFlame_KeepsOnlyItsOwnTrail()
         {

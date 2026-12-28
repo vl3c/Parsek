@@ -21,11 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays [owner go 2026-12-28, "one test flight"; ghosts, low; read, needs no change to the mod; OPEN: lane PP-127 not flown yet]
+## KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays [owner go 2026-12-28, "one test flight"; ghosts, low; first flight read and its findings fixed; OPEN: PP-127 flies again]
 
 - Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.
 - Built: the pin, the mod on the `modded-planes` install, lane PP-127 (every engine in the air, every part stowed, the electric propeller and the jump jet's glow in orbit, and the `PartPacks` cells for its propellers and paints).
-- Owed: PP-127's first flight and a look at its pictures.
+- First flight, `2026-12-28_1857`, PASS (verdicts report-only), pictures read: the 16 stowed parts are alike. 20 of the 42 cases failed the comparison and 2 did not run.
+  - 14 of them, and the colour patches on two vintage propellers: the blades stood at another angle, nothing else (every difference in the lists is a turn of a blade, hub or disc; blades and discs are drawn alike). The mod's eleven propellers and rotors are in `partparity.SPIN_TRANSFORMS` now, which excuses the angle alone.
+  - 6, the vintage propellers Extra, S and SS: FIXED, a real fault of the replay. A `PREFAB_PARTICLE` goes on the first transform of its name in stock and went on every one in ours; these models have two. Any engine with such an effect and two mounts of one name had it. Here neither side gives a particle, so nobody saw it.
+  - 2, the jump jet: stock cannot start it (`mod-compatibility-notes.md`). The sweep leaves such an engine out as `fx-engine-cannot-start`.
+  - The batch: 4 of 8, the 4 skipped are for modules of Bluedog, Tantares and Tundra, as in PP-31.
+- Owed: PP-127 again, with PP-7 and PP-60 beside it for the smoke rule on stock and on B9 and Ven's engines.
 
 ---
 
