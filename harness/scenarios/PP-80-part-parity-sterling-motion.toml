@@ -31,8 +31,12 @@ tier = "operator"
 # at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every transforming part of the packs and 25 of the launch pad parts pressed and photographed through its motion beside its Parsek ghost in LKO, over 7 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FIRST FLIGHT 2026-12-28_2034: PASS in 22 min, 178 of 209 cases match. The two fails are the
+# umbilical plug of one swing arm (a known gap); ten clips only glow and three last 50 s, so
+# 13 cases have no motion to time (all match in PP-79).
+#
+# AUTHORED 2026-12-28.
+description = "PASS 2026-12-28 (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every transforming part of the packs and 25 of the launch pad parts pressed and photographed through its motion beside its Parsek ghost in LKO, over 7 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-80"]
 
