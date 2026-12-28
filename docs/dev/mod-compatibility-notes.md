@@ -157,6 +157,42 @@ icons. No GameEvent announces a change.
 - **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
   check starts again at each load.
 
+## Mk-33, MOLE, Pathfinder and the Wild Blue plugins (read on 2026-12-28)
+
+Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their public source after the owner's question, with the plugins they use. Psi Wedge 0.9.6 (JadeOfMaar) is sized here too, because it uses the same plugin code. None of them was flown with Parsek. No support is built.
+
+**Mk-33** (configs GPL-3, art all rights reserved)
+- Safe: parts and configs only, no code of its own. The release holds the same files as the repository. It needs only ModuleManager.
+- No clash found. Doors, ramps, elevators, cranes, control surfaces, thrusters, the engine in both modes, robotic arms and wheels are stock modules that replays already show.
+- Dark on replays: the landing light on the nose and main gear, and the brake light (todo GEAR-LANDING-LIGHT-DARK-ON-REPLAYS).
+- Optional extras add plugins. With Angel-125's Decals, a replay shows every decal and tile set at once, in the default picture. With DockRotate (state not recorded; not read beyond its saved fields), the strongback's turn does not replay.
+
+**MOLE** (needs ModuleManager, WBIResources, WBIScience, WBIProps, WBIWidgets, KerbalActuators)
+- Safe by source: no network, no other programs, no Harmony; pictures for its screens are read from disk. Its plugin and the Wild Blue DLLs in the GitHub zip match builds of the source (one iterator in WBIResources is printed differently by the decompiler), and so does KerbalActuators (the copy in Pathfinder's zip). The ModuleManager in the zip was not compared. Install by CKAN: the zip brings its own, older ModuleManager.
+- WBIResources changes stock parts: the Hitchhiker can also work as a laboratory, the RTG and the large fuel cell move to another tech node, fuel cells also make water, and both drills use the mod's own drill module.
+- Experiments give stock science with stock subjects, so the timeline counts them once. The laboratories pay beside that, see the next two points. A rare result unlocks a tech node; Parsek files that as a free unlock (`FreeTechUnlockCapturePatch`).
+- Laboratory science can be earned twice after a rewind (todo WILD-BLUE-LAB-SCIENCE-TWICE): the "Science!" work (Hitchhiker and the station modules, 0.5 science every 6 hours) and the bonus science of the experiment laboratory, which WBIScience also adds to the stock Mobile Processing Lab (about 1 every 6 hours with an average result).
+- Both are paid for the time a Parsek time jump skips (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP).
+- A miner that Parsek puts back at the end of its recording can stop mining (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+- Replays draw the tank and the workshop of a wet workshop part at once, leave the station and drydock lights dark, and draw both sides of the Skylab solar panel (todo WILD-BLUE-LOOKS-ON-REPLAYS).
+- When a gold strike is found the mod writes the save named `quicksave`, so the player's own F9 save is replaced. That is the mod's doing.
+
+**Pathfinder** (code GPL-3, art all rights reserved; the same five plugins as MOLE plus its own; Classic Stock Resources, KAS, KIS and Buffalo 2 only recommended)
+- Safe by source: no network, no other programs, no Harmony. It reads and renames only its own play mode files. Its DLL matches a build of the source, and the four Wild Blue DLLs in its zip are the same files as in MOLE's. Install by CKAN, for the same reason as MOLE.
+- **Bases on replays.** Unfolding is stock's own animation module, extended (`WBIManagedAnimation`, with WildBlueCore `WBIModuleAnimateGenericExtended`), so a base that is set up or packed during a recording should do so on the replay. The same holds for its solar panels and for window lights made with `ModuleColorChanger`.
+- **Switching a module's role** changes tanks, converters and the cabin inside, not the outside. The ship's snapshot holds the choice.
+- **Wrong on replays** (todo WILD-BLUE-LOOKS-ON-REPLAYS): logo panels that are off by default are drawn, lamps (`WBILight`: Gaslight, Conestoga, the Rangeland launch pad) stay dark, the smoke pipe does not rise, and tracking dishes do not turn.
+- **Science:** the shared faults above, plus two payments of the same kind: the geology lab's bonus for analysing a biome, and the survey satellite T.E.R.R.A.I.N. No funds or reputation are paid by any part.
+- **Mass drivers** send cargo to another ship without docking, and the shipment waits in the mod's own save data. A supply route needs a dock, so it cannot be made from one. After a rewind to before the shot, the cargo is back in the save and the replay does not send it again.
+- **Airpark** (KerbalActuators) holds a ship still in the air and calls it landed. What Parsek makes of a recording that ends that way was not traced.
+- It also gives three stock wings switchable tanks and adds Pathfinder parts to stock's outpost contracts.
+
+**Psi Wedge** (CC BY-NC-ND, configs only): its lights and part switches are handled already. It shares the laboratory science and time jump faults through the older copy of the same code in WildBlueTools. Its `ModuleTimedScienceExperiment` was not read.
+
+**Optional WildBlueCore:** its DLL was not compared with the source. Its fuel pump can fill landed ships nearby without docking; supply routes need a dock, so such a transfer makes no route.
+
+**What support would take:** one medium PR for all four mods: mesh rules in `GhostMeshSwitches`, light rows and the smoke pipe in `ModPartModuleTable`, an event for the workshop conversion, a `ModMoneyScope` around the three payments, both cycle clocks in `ConverterJumpPolicy`, drills found by type, and one test install with a parity lane. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -753,6 +789,38 @@ The KSPWheel rules serve every part that carries a `KSPWheelBase`, of any mod. T
 Known gaps. Bumps are not seen (no spring motion between resting and hanging), nor dust, the repulsors' effects, the auxiliary power unit's smoke, Textures Unlimited recolours, or a KSPWheel slider moved in flight. A float only partly pumped up is drawn full, at full speed. Replays at the Space Center drive no wheels, as with stock wheels. The turning head of Karbonite's detection array is the model's own animation, which no module drives; it stands still.
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
+
+## Umbra Space Industries - the whole family, read on 2026-12-28
+Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mods of the author's page were read from their public GitHub source and part configs; nothing below was flown for this, and no plugin was compared with its source. All are version 112.0.1 of May 2022, for KSP 1.8 to 1.12, with no change since. Code and configs are GPLv3 (Community Resource Pack and Community Category Kit CC-BY-NC-SA). Todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS.
+
+| Mod | CKAN downloads | Verdict |
+|---|---|---|
+| Exploration Pack, Freight Transport Technologies, Karbonite | 0.55M / 0.54M / 0.46M | Supported, section above |
+| USI Core, USI Tools, Community Resource Pack, Community Category Kit | 0.68M / 0.77M / 2.35M / 1.36M | Nothing to build; the test install `modded-usi` carries the first two. The Category Kit only adds editor categories |
+| Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
+| Konstruction | 0.48M, every MKS install included | Worth it, medium; owner go 2026-12-28 |
+| MKS (Kolonization Systems) | 0.52M | The missing part motions: small, owner go 2026-12-28. Its career, logistics and WOLF: limits for now |
+| Life Support | 0.58M | Works with the stated limit, except its CryoTank: a kerbal left frozen counts as dead |
+| Alcubierre warp drive | 0.34M | Advised against |
+
+**Konstruction.**
+- Welding (`ModuleWeldablePort`). Two docked ships become one: the two ports explode and the parts behind them are joined. `NodeUtilities.SwapLinks` gives the far part its new parent first and then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` at once (decompiled, 1.12.5). `FlightRecorder.OnPartJointBreak` therefore sees a structural break and writes a Decoupled event, and the replay hides that part with everything behind it, though nothing separated. Every weld also moves that half closer by the ports' thickness, which no event records.
+- `ModuleServo` (cranes, claw, gripper, forklift, stabilizer, two wheels) turns or slides named transforms inside one part and saves them in `transformDeltas`. The replay keeps them as they were at the start.
+- The orbital shipyards (`USI_DeployableMeshModule`, `USI_BasicDeployableModule`) show their frame by the saved `PartialDeployPercentage`. Not read, so a frame built up in flight is not drawn.
+- A ship built at an orbital shipyard (`OrbitalKonstructorModule`) appears 100 m away as a new vessel and takes the focus through `FlightGlobals.SetActiveVessel`. Its link to the yard is the gap of Extraplanetary Launchpads (`plans/launch-site-mod-support-priority.md`, rank 3, with the owner's ruling). The yard refuses to build with any vessel within 200 m and counts `FlightGlobals.Vessels`, so the map vessel of a replay close by could block it.
+- The magnets pull and never join: two ships stay two ships.
+
+**MKS.**
+- Parts. 26 configs fold out through `USIAnimation`, drills through stock animation groups, looks through Firespitter: all replayed today. Not drawn: the spin of the Tundra habitation ring (`secondaryAnimationName`) and the one tank that inflates with its fill (`USIAnimatedFuelTank`).
+- Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
+- It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
+- Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
+- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the family of DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+- Colony figures are kept by vessel guid, so a ship Parsek puts back under a new guid starts without them.
+
+**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing, so a recording that ends with him frozen counts him as dead (`KerbalsModule.InferCrewEndState`), as with DeepFreeze (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+
+**Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.

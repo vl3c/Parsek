@@ -320,7 +320,7 @@ namespace Parsek
                 Segments = orbits, Sections = sections, Points = points, TerminalTurn = NoTurn,
             }, 0.0, Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(flown))
             {
-                CoastBridges = CoastBridgePlayback.Bridges(flown), WithoutLeave = flown,
+                CoastBridges = CoastBridgePlayback.Bridges(flown), WithoutLeave = flown, LeftOn = OrbitAcrossShortHole.LeftOnOf(flown),
             };
         }
 
@@ -347,7 +347,7 @@ namespace Parsek
                 viewPointsOf = flown.Points;
             }
             return recorded.CreateReadViewWithPath(viewPoints ?? flown.Points, orbits, viewSections ?? flown.TrackSections, bridges,
-                unchecked(flown.ViewPathKey * 1000003L ^ pathKey) | 1L);
+                unchecked(flown.ViewPathKey * 1000003L ^ pathKey) | 1L, flown.ViewLeftOn);
         }
 
         // ------------------------------------------------------------------ the samples

@@ -757,6 +757,7 @@ function newBodies() {
       ).join("")),
   );
   matrix();
+  for (const e of [$("ex"), $("ex").previousElementSibling]) e.hidden = larger(); // their heights are for stock
   if (![A, Z].every((s) => O[s.b])) return use(EX[0]());
   for (const s of [A, Z]) for (const k of ["h", "hi"]) s[k] = Math.min(hmax(s.b), Math.max(hmin(s.b), s[k]));
   apart();
@@ -874,7 +875,7 @@ function sync(skip) {
   );
   $("ex")
     .querySelectorAll("button")
-    .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
+    .forEach((b, i) => b.setAttribute("aria-pressed", !larger() && ttl(EX[i]()) == ttl(cur)));
 }
 const now2 = () =>
     A.g
@@ -883,7 +884,7 @@ const now2 = () =>
         ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn)
         : make(A.b, A.h, Z.b, Z.h),
   EX = [
-    () => make("Kerbin", 100, "Mun", 20),
+    () => make("Kerbin", O.Kerbin.lo, "Mun", O.Mun.lo),
     () => pad("Kerbin", [150, 150]),
     () => pad("Kerbin", [203, 215], 0.1, 90),
     () => pad("Kerbin", [150, 150], 5),
