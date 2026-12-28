@@ -177,6 +177,25 @@ namespace Parsek.Tests
             Assert.Equal(new[] { 1, 0 }, order);
         }
 
+        // Rational Resources' NERVA-R carries its heat glow twice; the setter drives the first copy.
+        [Theory]
+        [InlineData(false, 1)]
+        [InlineData(true, 0)]
+        public void ColorChanger_FrameOrder_ARestCopyWritesUnderTheGlowOnlyWhenItWritesOnce(
+            bool restWritesOnce, int shownPlan)
+        {
+            var patterns = new List<ColorChangerPattern>
+            {
+                ColorChangerPattern.ThrottleGlow, ColorChangerPattern.RestState, ColorChangerPattern.AblationChar,
+            };
+            int[] order = GhostVisualBuilder.ResolveColorChangerFrameOrder(patterns, restWritesOnce);
+            Assert.Equal(2, order[2]);
+            var sources = GhostVisualBuilder.ResolveColorChangerRendererSources(
+                new List<string> { "_EmissiveColor", "_EmissiveColor" },
+                new List<bool[]> { new[] { true }, new[] { true } }, 1);
+            Assert.Equal(shownPlan, order[sources[0]["_EmissiveColor"]]);
+        }
+
         [Fact]
         public void ColorChanger_Sources_KvPodWindowShowsTheCharNotTheLight()
         {

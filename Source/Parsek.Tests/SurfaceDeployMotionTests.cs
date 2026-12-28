@@ -96,9 +96,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Blade_ClipIsTheShortestClip_AndZeroAngleFallsBackToDefault()
+        public void Blade_StatesAShortClip_AndZeroAngleFallsBackToDefault()
         {
-            Near(GhostPlaybackLogic.MinDeployableClipSeconds, GhostPlaybackLogic.SurfaceDeployClipSeconds(60f, snaps: true));
+            Near(GhostPlaybackLogic.SnappedSurfaceClipSeconds, GhostPlaybackLogic.SurfaceDeployClipSeconds(60f, snaps: true));
             Near(GhostPlaybackLogic.DefaultDeployableClipSeconds, GhostPlaybackLogic.SurfaceDeployClipSeconds(0f, snaps: false));
             Near(0.0, GhostPlaybackLogic.SurfaceDeployMotionSeconds(float.NaN));
         }
@@ -250,7 +250,7 @@ namespace Parsek.Tests
         {
             var info = SurfaceInfo(snaps: true, angle: 60f, neutral: Quaternion.identity);
             Assert.True(GhostPlaybackLogic.ApplyRecordedSurfaceDeflection(info, true, -30f));
-            Near(GhostPlaybackLogic.MinDeployableClipSeconds, info.clipLengthSeconds);
+            Near(GhostPlaybackLogic.SnappedSurfaceClipSeconds, info.clipLengthSeconds);
             SameRotation(TrajectoryMath.PureAngleAxis(30f, Vector3.right), info.transforms[0].deployedRot);
         }
 
