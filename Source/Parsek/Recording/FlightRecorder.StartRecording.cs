@@ -438,7 +438,14 @@ namespace Parsek
             bool isFreshRollout, string launchedFrom, string landedAtSite, string addedSite)
         {
             if (isFreshRollout && launchedFrom != null)
-                return launchedFrom;
+            {
+                // A second start in the scene of the launch may stand on another site by then.
+                if (addedSite != null && addedSite != launchedFrom)
+                    return addedSite;
+                return addedSite == null && LaunchSiteRegistry.IsStockName(launchedFrom)
+                    ? landedAtSite ?? launchedFrom
+                    : launchedFrom;
+            }
             if (landedAtSite != null && !LaunchSiteRegistry.IsStockName(landedAtSite))
                 return landedAtSite;
             return addedSite ?? landedAtSite ?? launchedFrom;

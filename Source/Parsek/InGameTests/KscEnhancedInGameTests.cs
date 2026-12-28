@@ -105,7 +105,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "A building of Launch Pad 2 that is destroyed has a readable row and stays down over a recalculation; paying for the pad again stands it up, files the repair, and it stays up")]
+            Description = "A building of Launch Pad 2 that is destroyed has a readable row and stays down over a recalculation; paying for the pad again stands it up, files the repair, and it stays up; two rebuilt at once by the mod's repair-all stay up too")]
         public IEnumerator ADestroyedPad_StandsAgainWhenItIsReopened()
         {
             object site = RequireCareerSite(PadSite);
@@ -120,6 +120,11 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(AddedBuildings.ObjectIdOf(building.id) != null, "an added building's id: " + building.id);
             InGameAssert.AreEqual(PadSite, FacilityDisplayNames.ResolveBuildingDisplayName(building.id),
                 "the name the Timeline shows");
+            // The pad's own building and one more of the same copy.
+            var placed = (GameObject)Read(Read(site, "staticInstance"), "gameObject");
+            List<DestructibleBuilding> two = placed.GetComponentsInChildren<DestructibleBuilding>(true)
+                .OrderBy(b => b == building ? 0 : 1).Take(2).ToList();
+            InGameAssert.AreEqual(2, two.Count, "buildings of " + PadSite);
             using (var undo = new Undo(site))
             {
                 try
@@ -147,10 +152,28 @@ namespace Parsek.InGameTests
                         yield return null;
                     InGameAssert.IsTrue(building.IsIntact, "it stays up over a recalculation");
                     ParsekLog.Info(Tag, "building check passed: id=" + building.id + " collapseRows=1 repairRows=1 standsAfterRecalculation=1");
+
+                    // Two at once, rebuilt by the mod's "repair all".
+                    foreach (DestructibleBuilding one in two)
+                        one.Demolish();
+                    for (float end = Time.realtimeSinceStartup + 40f;
+                         !two.All(b => b.IsDestroyed) && Time.realtimeSinceStartup < end;)
+                        yield return null;
+                    InGameAssert.IsTrue(two.All(b => b.IsDestroyed), "both buildings came down");
+                    AccessTools.Method(AccessTools.TypeByName(KerbalKonstructsCompat.KscWindowTypeName),
+                        KerbalKonstructsCompat.RepairAllMethod).Invoke(null, null);
+                    for (int i = 0; i < 30; i++)
+                        yield return null;
+                    InGameAssert.IsTrue(two.All(b => b.IsIntact), "both stay up after the mod repairs all");
+                    foreach (DestructibleBuilding one in two)
+                        InGameAssert.IsTrue(RowsOf(undo, GameActionType.FacilityRepair, one).Count >= 1,
+                            "a repair row for " + one.id);
+                    ParsekLog.Info(Tag, "repair all check passed: buildings=2 stand=2");
                 }
                 finally
                 {
-                    building.Reset();
+                    foreach (DestructibleBuilding one in two)
+                        one.Reset();
                 }
             }
         }

@@ -10,7 +10,8 @@ id = "KSCE-2-ksc-enhanced-career-money"
 #   * opening it (282,000 funds) and closing it again (141,000 back) file one row each under the pad's
 #     name, and a recalculation has nothing to adjust (before: a Cheat row);
 #   * a building of it that is destroyed shows on the Timeline by the pad's name and stays down; the
-#     pad opened again stands it up and it stays up (before: the next recalculation knocked it down);
+#     pad opened again stands it up and it stays up (before: the next recalculation knocked it down),
+#     and so do two buildings the mod's "repair all" rebuilds at once;
 #   * the extra money the mod pays for a ship recovered near an open pad, on top of stock's, is one row
 #     under the ship's name (before: no row of its own, so a rewind lost it or paid it twice).
 # The first cell (each site is its own place) runs here too.
@@ -62,6 +63,7 @@ required = [
   "\\[KerbalKonstructs\\] Launch site 'Launch Pad 2' opened by the player - its money is filed as 'Kerbal Konstructs: Launch Pad 2'",
   "\\[KscEnhancedTest\\] opening check passed: site='Launch Pad 2' price=282000 refund=141000 adjustments=0",
   "\\[KscEnhancedTest\\] building check passed: id=[0-9a-f-]{36}_[0-9]+ collapseRows=1 repairRows=1 standsAfterRecalculation=1",
+  "\\[KscEnhancedTest\\] repair all check passed: buildings=2 stand=2",
   "\\[KscEnhancedTest\\] recovery check passed: extra=20 rows=1 adjustments=0",
 ]
 forbidden = [

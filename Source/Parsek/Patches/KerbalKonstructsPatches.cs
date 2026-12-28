@@ -181,7 +181,7 @@ namespace Parsek.Patches
             if (ids.Count == 0)
                 return;
             ParsekLog.Info(Tag, "Stood up again by the mod: " + string.Join(", ", ids.ToArray()));
-            FacilityRepairCapture.ReportStructuresReset(ids);
+            FacilityRepairCapture.ReportStructuresResetTogether(ModName, ids);
         }
 
         /// <summary>

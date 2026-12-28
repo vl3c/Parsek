@@ -61,13 +61,16 @@ namespace Parsek.Tests
         // KSC Enhanced: "KSC Runway 2" is a copy of the stock runway, so its ground says "Runway".
         [Theory]
         [InlineData(true, "KSC Runway 2", "Runway", null, "KSC Runway 2")]        // rolled out there
-        [InlineData(true, "Runway", "Runway", "KSC Runway 2", "Runway")]           // rolled out on the stock one
+        [InlineData(true, "Runway", "Runway", null, "Runway")]                   // rolled out on the stock one
         [InlineData(false, "Launch Pad", "Runway", "KSC Runway 2", "KSC Runway 2")] // came back to a parked plane
         [InlineData(false, "KSC Runway 2", "Runway", null, "Runway")]              // the last launch is not this ship's
         [InlineData(false, "Launch Pad", "Mun Pad", "Other Pad", "Mun Pad")]       // the ground names a mod site itself
         [InlineData(false, "Launch Pad", null, "Launch Pad 2", "Launch Pad 2")]
         [InlineData(false, "Launch Pad", null, null, "Launch Pad")]
         [InlineData(true, null, "Runway", null, "Runway")]
+        // Recorded again in the launch's own scene, after landing somewhere else.
+        [InlineData(true, "Runway", "Island_Airfield", null, "Island_Airfield")]
+        [InlineData(true, "Runway", "Runway", "KSC Runway 2", "KSC Runway 2")]
         [InlineData(false, null, null, null, null)]
         public void ChooseStartSite_NamesTheSiteTheShipStandsOn(
             bool fresh, string launchedFrom, string landedAt, string addedSite, string expected)
