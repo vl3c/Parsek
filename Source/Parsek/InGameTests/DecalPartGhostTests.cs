@@ -101,12 +101,13 @@ namespace Parsek.InGameTests
                 0, parts.ToArray());
         }
 
+        // Through the stock method, not the databaseTexture field: the tests that walk the compiled
+        // code cannot resolve a field of GameDatabase against the reference DLLs of CI.
         private static string OtherFlag()
         {
             string ships = HighLogic.CurrentGame?.flagURL;
-            GameDatabase.TextureInfo other = GameDatabase.Instance.databaseTexture
-                .Find(t => t.name.StartsWith("Squad/Flags/", StringComparison.Ordinal) && t.name != ships
-                    && t.name != "Squad/Flags/default");
+            GameDatabase.TextureInfo other = GameDatabase.Instance.GetAllTexturesInFolder("Squad/Flags/")
+                .Find(t => t.name != ships && t.name != "Squad/Flags/default");
             InGameAssert.IsNotNull(other, "a second stock flag");
             return other.name;
         }
