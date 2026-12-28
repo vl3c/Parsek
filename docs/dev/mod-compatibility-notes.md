@@ -176,6 +176,15 @@ nothing is built for them, and their supply timers live in the mod's own save da
 those timers back to the rewind point (user guide, Other Mods and Rewinds). The reasons are in
 section 5 of the plan above.
 
+## BurstPQS (terrain built in compiled jobs)
+BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building for every planet it can handle and falls back to stock for the others (`[BurstPQS] BatchPQS enabled for surface <body>` / `not supported for surface`). It writes nothing to the save. It needs Kopernicus 252 or newer, KSPTextureLoader and KSPBurst; KSPBurst's compiler package is only recommended, and without it the jobs run uncompiled.
+
+- **`PQS.LocalSpacePQList` is empty.** Stock keeps the ground tiles near a ship in that list and leaves them where they are when the body starts or stops turning. BurstPQS moves and turns all its tiles itself, in a postfix on `CelestialBody.CBUpdate`, once per change of the body's frame. So `FarWatchTerrainAlign` logs `kept ground checked sphere=<body> quads=0: none tilted` and has nothing to do. Code that looks for ground tiles finds them by their `PQ` component, never through that list.
+- **Ground colliders come later.** They are baked on worker threads and assigned at the start of a later physics tick. Code that needs the ground under a ship waits until a ray hits it, as the far watch's hand-back does.
+- **Parallax Continued.** BurstPQS takes over Parallax's patch on `PQ.SetVisible` and calls its scatter code itself. Not flown with Parsek yet.
+
+**Status:** no Parsek code for it. Lanes BPQ-1 (the landed ship after a far watch round the same body) and BPQ-2 (ghosts on the ground) on `modded-terrain`, both on the Mun, live-proven 2026-12-28.
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
