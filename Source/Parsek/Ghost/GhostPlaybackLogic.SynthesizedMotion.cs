@@ -1227,7 +1227,8 @@ namespace Parsek
                 {
                     Transform tr = c.surfaceTransforms[t];
                     if (tr == null) continue;
-                    tr.localRotation = c.neutralRotations[t] * offset;
+                    tr.localRotation = (c.flap == null || double.IsNaN(c.flap.writtenValue)
+                        ? c.neutralRotations[t] : ModPoseRotation(c.flap, c.flap.writtenValue)) * offset;
                 }
             }
         }

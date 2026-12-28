@@ -578,8 +578,8 @@ Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jo
 `999_Scale_Redist.dll` off the TweakScale Rescaled zip, all pinned; ModularFlightIntegrator and
 KSPCommunityFixes are the dev install's. Ferram changes the flight model of every ship, so no other install
 carries it, and RealChute stays off this one. `test_provlib.ModdedFerramProfileTests` asserts every other key
-equal to modded-restock's. kRPC port base 50520; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2
-and PP-88.
+equal to modded-restock's. kRPC port base 50520; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
+PP-88 and PP-90.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
