@@ -303,9 +303,9 @@ namespace Parsek
             return null;
         }
 
-        private static object Get(object target, string field) => FieldOf(target.GetType(), field)?.GetValue(target);
+        internal static object Get(object target, string field) => FieldOf(target.GetType(), field)?.GetValue(target);
 
-        private static void Set(object target, string field, object value)
+        internal static void Set(object target, string field, object value)
             => FieldOf(target.GetType(), field)?.SetValue(target, value);
 
         /// <summary>The most derived method of a name whose parameters take <paramref name="args"/>, public
@@ -324,7 +324,7 @@ namespace Parsek
             return null;
         }
 
-        private static void Call(object target, string method, params object[] args)
+        internal static void Call(object target, string method, params object[] args)
         {
             MethodInfo m = MethodOf(target.GetType(), method, args);
             if (m == null) throw new MissingMethodException(target.GetType().Name, method);

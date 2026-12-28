@@ -51,14 +51,6 @@ namespace Parsek
             => GhostNotHull.IsWaterfallFxObjectName(name);
 
         /// <summary>
-        /// Whether a transform sits under a Waterfall effect instance (below <paramref name="stopAt"/>).
-        /// The reentry glow, sheath and ghost length leave those meshes out: a lamp's beam is light,
-        /// not hull.
-        /// </summary>
-        internal static bool IsUnderWaterfallFx(Transform t, Transform stopAt)
-            => GhostNotHull.IsUnderWaterfallFx(t, stopAt);
-
-        /// <summary>
         /// Pure: the scale an effect object Waterfall parents with <c>SetParent(parent, true)</c>
         /// keeps (the inverse of its parent's scale, so it is world-unit), or one with
         /// <c>useRelativeScaling</c>. A zero parent axis keeps one.
