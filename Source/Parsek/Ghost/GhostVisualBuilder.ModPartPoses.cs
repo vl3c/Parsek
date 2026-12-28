@@ -21,6 +21,12 @@ namespace Parsek
                 if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Pose, out ModPartModuleRow row)) continue;
                 PartModule module = prefab.Modules[m];
                 int first = ModPartPoses.FirstOrdinal(names, m);
+                if (Array.Exists(row.poses, p => p.kind == ModPoseKind.ClipPair))
+                {
+                    AddClipPairs(row, first, modelRoot, modelNode, cloneMap, persistentId, partName,
+                        ProceduralPartCopy.CacheName(prefab), ref poses);
+                    continue;
+                }
                 ConfigNode saved = FindModuleNode(partNode, names[m], CountNamed(names, names[m], m));
                 for (int i = 0; i < row.poses.Length; i++)
                 {
@@ -57,6 +63,78 @@ namespace Parsek
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modPoses = poses;
         }
+
+        /// <summary>The poses of a module that holds its clips in pairs. A pair the model lacks a clip of is left
+        /// out whole, with one line.</summary>
+        private static void AddClipPairs(
+            ModPartModuleRow row, int first, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName, string partKey,
+            ref List<ModPoseGhostInfo> poses)
+        {
+            var infos = new ModPoseGhostInfo[row.poses.Length];
+            for (int i = 0; i < infos.Length; i++)
+            {
+                ModPoseRow pose = row.poses[i];
+                ModClipSamples samples = GetModClipSamples(modelRoot, partKey, pose.clipName);
+                ModClipGhostInfo clip = samples == null ? null
+                    : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+                if (clip == null)
+                {
+                    LogModPartMiss(partName, persistentId, row.moduleName, $"clip '{pose.clipName}' moves nothing");
+                    continue;
+                }
+                infos[i] = new ModPoseGhostInfo
+                {
+                    partPersistentId = persistentId, ordinal = first + i, clip = clip.transforms, writtenValue = 0.0,
+                    unitsPerSecond = pose.rate, backUnitsPerSecond = pose.backRate > 0f ? pose.backRate : double.NaN,
+                    clipRest = pose.restValue / pose.clipFrames, clipPerUnit = 1.0 / pose.clipFrames,
+                };
+            }
+            for (int i = 0; i < infos.Length; i++)
+            {
+                ModPoseGhostInfo info = infos[i], partner = infos[row.poses[i].partner];
+                if (info == null || partner == null) continue;
+                info.partner = partner;
+                if (i < row.poses[i].partner) JoinClipPair(info, partner);
+                if (poses == null) poses = new List<ModPoseGhostInfo>();
+                poses.Add(info);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"mod-pose-{partName}-{info.ordinal}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Mod pose '{0}' pid={1}: module={2} pose={3} {4} clip='{5}' moves {6} transform(s) at {7:F0}/s",
+                        partName, persistentId, row.moduleName, info.ordinal, row.poses[i].kind, row.poses[i].clipName,
+                        info.clip.Count, info.unitsPerSecond), 60.0);
+            }
+        }
+
+        /// <summary>
+        /// Pure: gives the two clips of a pair the same transforms in the same order. One that only one of them
+        /// moves stands, in the other, where the first has it at the rest of both.
+        /// </summary>
+        internal static void JoinClipPair(ModPoseGhostInfo a, ModPoseGhostInfo b)
+        {
+            var from = new List<ModClipTransform>(b.clip);
+            var joined = new List<ModClipTransform>();
+            foreach (ModClipTransform m in a.clip)
+            {
+                int at = from.FindIndex(x => ReferenceEquals(x.t, m.t));
+                joined.Add(at >= 0 ? from[at] : Standing(m, a));
+                if (at >= 0) from.RemoveAt(at);
+            }
+            foreach (ModClipTransform m in from)
+            {
+                a.clip.Add(Standing(m, b));
+                joined.Add(m);
+            }
+            b.clip = joined;
+        }
+
+        private static ModClipTransform Standing(ModClipTransform m, ModPoseGhostInfo mover) => new ModClipTransform
+        {
+            t = m.t, rest = m.rest, samples = new[]
+            {
+                GhostPlaybackLogic.ModClipPoseAt(m.samples, GhostPlaybackLogic.ModPoseClipPosition(mover, 0.0)),
+            },
+        };
 
         private static int CountNamed(List<string> names, string name, int before)
         {

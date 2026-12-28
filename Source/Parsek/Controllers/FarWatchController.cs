@@ -234,7 +234,7 @@ namespace Parsek
             if (useCache && hasCachedVerdict && real - cachedVerdictRealTime < 1f)
                 return cachedVerdict;
             double now = Planetarium.GetUniversalTime();
-            Vessel s = IsRunning ? ship : FlightGlobals.ActiveVessel;
+            Vessel s = IsRunning ? ship : BorrowedFocus.FlownVessel();
             ClearToSaveStatus cts = ClearToSaveStatus.CLEAR;
             string pending = null;
             if (!IsRunning)
@@ -276,7 +276,8 @@ namespace Parsek
         /// <summary>
         /// Every other loaded vessel within its own pack range of the ship (the vessels stock keeps
         /// alive only because the ship is near; 8.2 rules 4, 6, 7). Map ghosts and the drone are
-        /// never exposed.
+        /// never exposed. A range mod's longer pack range counts here, so a ship that only the mod
+        /// keeps in physics is judged as one stock lets go of: the mod's range is off in the watch.
         /// </summary>
         private static List<Vessel> CollectExposed(Vessel ship)
         {
@@ -298,7 +299,7 @@ namespace Parsek
                 float pack;
                 try { pack = v.vesselRanges.GetSituationRanges(v.situation).pack; }
                 catch (Exception) { skipped++; continue; }
-                if ((v.GetWorldPos3D() - shipPos).magnitude > pack)
+                if (!FarWatchShipSafety.IsExposed((v.GetWorldPos3D() - shipPos).magnitude, pack))
                 {
                     skipped++;
                     continue;

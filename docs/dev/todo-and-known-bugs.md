@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FLEXIBLE-DOCKING-TUBE: the tubes of the mod Flexible Docking stay in on replays~~ [FILED 2026-12-28 from the owner's go ("yes to all, separate PRs", item 6 of the mod list); mods, ghosts, small to medium; DONE 2026-12-28, flown in PP-126]
+
+- The module `FlexoTube` is a subclass of stock's `ModuleDockingNode` that plays a clip and holds four more by code. Parsek knew neither, so a replayed tube stood in and a ship docked through one floated beside it.
+- Fix: the clip is a Deploy row and the head's shift and tilt a Pose row of the new kind `ClipPair` in `ModPartModuleTable`; no new event and no format change. What is recorded and drawn: `docs/dev/mod-compatibility-notes.md`, "Flexible Docking".
+- A saved dock was read by the module name `ModuleDockingNode` alone, so a route stop through a tube lost the docked ship's own parts; `DockingPortModules` lists `FlexoTube` too.
+- The release zip was compared with the source on 2026-12-28 (the DLL by reading its decompiled code, not by a rebuild): no difference in behaviour. Lane PP-126 passed on its first flight (run `2026-12-28_2123`, both in-game tests).
+- Left as it is: in the report-only pictures the replayed `dmFlexoTube` (and by less `dmFlexoTubeSr`) has a slightly different shade, with the same shape and folds. The cause was not traced.
+
+---
+
 ## ~~PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN: a ship Parsek put back and that is destroyed at the Space Center or in the Tracking Station is not remembered as lost~~ [FOUND 2026-12-28 by reading; career timeline; rare in stock, common with an orbit decay mod; FIXED 2026-12-28, lane SOI-4]
 
 - The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost.
@@ -296,6 +306,19 @@ Known gaps: that section.
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 - The same for Orbital Material Science's Kemini contract, which on accept makes an experiment part that is not bought yet experimental (`KeminiExperimentContract.OnAccepted`). Parsek does that again for stock's `PartTest` only, so the part is missing until it is bought.
+
+---
+
+## ~~PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender~~ [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; DONE 2026-12-28, lanes PP-98 and PP-99 green]
+
+Read from the mod's source (1.22.0) and decompiled KSP. What went wrong and what was built:
+
+1. **The recording ended for a far landed ship.** The mod makes such a ship active for about two seconds; Parsek read that as two ship switches. Fix: `BorrowedFocus` tells the mod's own focus change from the player's, the recorder stays on the flown ship, and a lifted background ship is not sampled.
+2. **A far watch with the long range on.** Ships would load around the camera drone and the mod could take the focus from it. Fix: the mod's range steps are skipped while the camera is away, its settings untouched; a far watch waits while the mod holds the focus.
+3. **A watched ship close to the camera was cut off,** because the mod moves the near clip plane by the player's ship. Fix: the plane is stock's during a watch.
+4. **Ghost map markers asked to be loaded every frame** after the mod wrote their ranges. Fix: the refused load zeroes them again.
+
+Seen in the game: PP-98 (`2026-12-28_1815`) proves 1; one far ship loaded costs no measurable frame time (6.34 against 6.36 ms). PP-99 (`2026-12-28_2101`) proves 2 with a ship at the Mun. 4 has a unit test. 3 is by reading only: neither a lane nor a test looks at the near clip plane.
 
 ---
 

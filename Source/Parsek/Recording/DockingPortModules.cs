@@ -6,14 +6,15 @@ using System.Reflection;
 namespace Parsek
 {
     // ==========================================================================================
-    // THE ONE PLACE that knows which part modules are docking ports: stock's ModuleDockingNode and
-    // the three of IR ConnectionSystem (1.0.13, with DockingFunctions 1.0.11; read from source,
+    // THE ONE PLACE that knows which part modules are docking ports: stock's ModuleDockingNode,
+    // Flexible Docking's tube FlexoTube (a subclass of it with the same save keys, so only its saved
+    // name needs a line here) and the three of IR ConnectionSystem (1.0.13, with DockingFunctions 1.0.11; read from source,
     // docs/dev/mod-compatibility-notes.md, "Infernal Robotics"):
     //   ModuleIRLEE  the latching end of an arm (docks with a ModuleIRGF),
     //   ModuleIRGF   the grapple fixture it takes hold of,
     //   ModuleIRBM   the berthing ring (docks with another ModuleIRBM).
     //
-    // None derives from the stock module, but a dock of theirs is an ordinary one: stock
+    // None of the three derives from the stock module, but a dock of theirs is an ordinary one: stock
     // Part.Couple, a DockedVesselInfo per side in the public field `vesselInfo`, the partner's
     // flightID in `dockedPartUId`, and the same save keys (dockUId, DOCKEDVESSEL). Only "Docked"
     // makes one vessel; "Captured" and "Latched" hold two vessels together with a physics joint.
@@ -57,6 +58,7 @@ namespace Parsek
         internal static bool IsDockingPortName(string moduleName)
         {
             return string.Equals(moduleName, StockModuleName, StringComparison.Ordinal)
+                || string.Equals(moduleName, ModPartModuleTable.FlexoTubeModuleName, StringComparison.Ordinal)
                 || IsConnectionSystemPortName(moduleName);
         }
 
