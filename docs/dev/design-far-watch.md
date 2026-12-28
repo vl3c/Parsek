@@ -469,7 +469,7 @@ Owner request 2026-12-28: "it would be nice to be able to view the Rewatched mis
 - **Controls** as in the cabin (`WatchHeadLook`, one body for both): right mouse button or camera arrow keys turn the head, 60 degrees up, 70 down, 100 to each side; the camera reset key looks ahead; wheel and zoom keys change the lens.
 - **HullcamVDS Continued** puts a camera of its own on every kerbal. His eyes take its place on V, so he has one stop with and without the mod.
 - **Log:** `Kerbal head hidden for his own view: part= meshes=` and `Kerbal head shown again: ... gone=` (tag `GhostKerbal`); `outside=` on 7.8's `Watch mounted cameras read:` and, beside its picture check, `Watch kerbal picture check: ... eyes=(x,y,z) headMeshes= hidden=` with his eyes in his body's own axes (tag `CameraFollow`).
-- **Proof:** `WatchMountedCameraTests`, the in-game category `KerbalEyes` on every suit, lane EVA-28.
+- **Proof:** `WatchMountedCameraTests`, the in-game category `KerbalEyes` on every suit, lane EVA-29.
 
 ## 8. The Ship-Safety Check
 
