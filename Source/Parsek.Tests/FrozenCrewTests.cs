@@ -291,6 +291,30 @@ namespace Parsek.Tests
             Assert.Equal(new[] { Val }, DeepFreezeBooks.OpenSaved(game).Names());
         }
 
+        /// <summary>A save made while the mod works on a kerbal. It freezes him in one step at the
+        /// end, so until then he is ordinary crew in his seat. A thaw makes him Assigned at its start
+        /// and takes him off the list, into his seat, at its end.</summary>
+        [Theory]
+        [InlineData(true, false, "Available")]
+        [InlineData(true, true, "Assigned")]
+        [InlineData(false, false, "Assigned")]
+        public void ASaveMadeDuringAFreezeOrAThaw_LosesNobody(bool listed, bool seated, string expected)
+        {
+            var game = new ConfigNode("GAME");
+            ConfigNode jeb = Kerbal(game.AddNode("ROSTER"), Jeb, "Crew", "Assigned");
+            if (listed)
+                Freeze(Jeb, FreezerUid, ShipId, awake: seated);
+            ConfigNode scenario = game.AddNode("SCENARIO");
+            scenario.AddValue("name", "DeepFreeze");
+            Mod.Save(scenario);
+
+            var freed = FrozenCrewReader.ReleaseInSave(game, new[] { Ship() }, new ConfigNode[0], "test");
+
+            Assert.Equal(listed ? new[] { Jeb } : new string[0], freed);
+            Assert.Equal("Crew " + expected, jeb.GetValue("type") + " " + jeb.GetValue("state"));
+            Assert.Empty(DeepFreezeBooks.OpenSaved(game).Names());
+        }
+
         [Theory]
         [InlineData("Rewind/PostLoadStripper.cs", "v.Die();")]
         [InlineData("Rewind/RewindInvoker.InPlaceDebris.cs", "v.Die();")]

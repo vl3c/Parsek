@@ -144,18 +144,32 @@ namespace Parsek
         }
 
         /// <summary>Takes everybody listed under one vessel off DeepFreeze's list, also one thawed in
-        /// an emergency (the mod would kill him with the vessel all the same). Returns the names.</summary>
-        internal static List<string> TakeOffList(DeepFreezeBook book, Guid vesselId)
+        /// an emergency (the mod would kill him with the vessel all the same). Returns the names;
+        /// <paramref name="unseated"/> gets those who sat in no seat.</summary>
+        internal static List<string> TakeOffList(
+            DeepFreezeBook book, Guid vesselId, ICollection<string> unseated = null)
         {
             var taken = new List<string>();
             foreach (string name in book?.Names() ?? new List<string>())
             {
                 ConfigNode entry = book.Kerbal(name);
-                if (DeepFreezeBook.IsOnVessel(entry, vesselId) && book.Remove(name))
-                    taken.Add(name);
+                if (!DeepFreezeBook.IsOnVessel(entry, vesselId) || !book.Remove(name))
+                    continue;
+                taken.Add(name);
+                if (!DeepFreezeBook.IsAwake(entry))
+                    unseated?.Add(name);
             }
             return taken;
         }
+
+        /// <summary>Whether a kerbal just taken off a removed ship has to be made Available.
+        /// DeepFreeze makes a kerbal Assigned when his thaw starts and seats him only when it ends, a
+        /// few seconds later; until then he is Assigned to no ship, which stock takes for lost at the
+        /// next load. One who sits in a seat is freed with the seated crew.</summary>
+        internal static bool MustBeFreed(ProtoCrewMember.RosterStatus status, bool unseated)
+            => status == ProtoCrewMember.RosterStatus.Dead
+                || status == ProtoCrewMember.RosterStatus.Missing
+                || (unseated && status == ProtoCrewMember.RosterStatus.Assigned);
 
         internal static ProtoCrewMember.KerbalType TypeOf(string trait)
             => trait == KerbalRoster.touristTrait ? ProtoCrewMember.KerbalType.Tourist : ProtoCrewMember.KerbalType.Crew;
@@ -174,10 +188,11 @@ namespace Parsek
             for (int i = 0; kept != null && i < kept.Count; i++)
                 stays.UnionWith(CryoTankCrewOf(kept[i]));
             var crew = new HashSet<string>(StringComparer.Ordinal);
+            var unseated = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < removed.Count; i++)
             {
                 Guid.TryParse(removed[i].GetValue("pid") ?? "", out Guid id);
-                crew.UnionWith(TakeOffList(book, id));
+                crew.UnionWith(TakeOffList(book, id, unseated));
                 foreach (string name in CryoTankCrewOf(removed[i]))
                     if (!stays.Contains(name))
                         crew.Add(name);
@@ -188,9 +203,8 @@ namespace Parsek
                 if (name == null || !crew.Contains(name))
                     continue;
                 kerbal.SetValue("type", TypeOf(kerbal.GetValue("trait")).ToString(), true);
-                string state = kerbal.GetValue("state");
-                if (state == ProtoCrewMember.RosterStatus.Dead.ToString()
-                    || state == ProtoCrewMember.RosterStatus.Missing.ToString())
+                if (Enum.TryParse(kerbal.GetValue("state"), out ProtoCrewMember.RosterStatus state)
+                    && MustBeFreed(state, unseated.Contains(name)))
                     kerbal.SetValue("state", ProtoCrewMember.RosterStatus.Available.ToString());
                 freed.Add(name);
             }

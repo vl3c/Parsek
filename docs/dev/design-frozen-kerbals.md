@@ -3,7 +3,7 @@
 Owner's go 2026-12-28 (card "Should Parsek support DeepFreeze, so frozen kerbals no longer count as
 dead?": yes). Two mods can put a kerbal to sleep aboard his ship: DeepFreeze with its freezers, and USI
 Life Support with its CryoTank. Both take him out of his seat, so to stock KSP he is aboard no ship.
-Built from the public source of both mods; nothing of their code is copied. First flight: lane FRZ-1.
+Built from the public source of both mods; nothing of their code is copied. Flown by lane FRZ-1.
 
 ## 1. Rules
 
@@ -25,6 +25,13 @@ Built from the public source of both mods; nothing of their code is copied. Firs
    ship by then, as it does not seat him.
 8. **Old recordings stay as they are.** A flight saved before 1.0.7 with a DeepFreeze kerbal frozen at its
    end does not name him, so he still counts as lost there. A CryoTank keeps the names in the part.
+
+**A rewind to a moment in the middle of a freeze or a thaw** follows from these rules. Both take DeepFreeze a
+few seconds, and the game often starts recording inside them, because a freeze uses Glykerol. He is not lost
+and never there twice: the rewind takes the ship out and frees him, awake, and he comes back with it once, as
+he was at the end of the recording. A freeze under way is ordinary crew in his seat until its last step. A
+thaw under way has him on DeepFreeze's list, already `Assigned` but in no seat, so a release makes him
+`Available` too (`FrozenCrewReader.MustBeFreed`).
 
 A freeze or a thaw writes nothing on the Timeline, and Parsek does not press either button: on a replay
 nobody is frozen or thawed.
@@ -69,6 +76,7 @@ nobody is frozen or thawed.
 
 ## 5. Tests
 
-`FrozenCrewTests` (capture, names, list, release in a save, spawn copy, stand-ins). Lane
+`FrozenCrewTests` (capture, names, list, release in a save, also one made during a freeze or a thaw,
+spawn copy, stand-ins). Lane
 `FRZ-1-frozen-crew-across-rewind` on `modded-cryo`: status in `autotest-status/2026-12-28-frozen-crew.md`.
 Not flown: a Re-Fly and a ship held back for a later flight, a failed thaw, an emergency thaw.

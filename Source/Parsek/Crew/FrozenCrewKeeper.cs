@@ -45,12 +45,13 @@ namespace Parsek
                 var freed = new List<string>();
                 using (SuppressionGuard.Crew())
                 {
-                    foreach (string name in FrozenCrewReader.TakeOffList(DeepFreezeBooks.Current(), vesselId))
-                        if (FreeKerbal(name))
+                    var unseated = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (string name in FrozenCrewReader.TakeOffList(DeepFreezeBooks.Current(), vesselId, unseated))
+                        if (FreeKerbal(name, unseated.Contains(name)))
                             freed.Add(name);
                     if (LoadedMods.IsLoaded(FrozenCrewReader.CryoTankDll))
                         foreach (string name in readTanks())
-                            if (FreeKerbal(name))
+                            if (FreeKerbal(name, unseated: true))
                                 freed.Add(name);
                 }
                 if (freed.Count > 0)
@@ -64,7 +65,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool FreeKerbal(string name)
+        private static bool FreeKerbal(string name, bool unseated)
         {
             ProtoCrewMember pcm = HighLogic.CurrentGame?.CrewRoster?[name];
             if (pcm == null)
@@ -73,8 +74,7 @@ namespace Parsek
             ProtoCrewMember.KerbalType type = FrozenCrewReader.TypeOf(pcm.trait);
             if (pcm.type != type)
                 pcm.type = type;
-            if (pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
-                || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing)
+            if (FrozenCrewReader.MustBeFreed(pcm.rosterStatus, unseated))
                 pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
             return true;
         }

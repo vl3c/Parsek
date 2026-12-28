@@ -2,7 +2,10 @@ schema = 1
 id = "FRZ-1-frozen-crew-across-rewind"
 tier = "operator"
 # FROZEN KERBALS ACROSS A REWIND (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD; owner go 2026-12-28).
-# Never flown.
+# First flight 2026-12-28: the player's rule held, two of the lane's own checks were red. Parsek had started
+# recording by itself 2 s after the first freeze button (Glykerol use), and again at the first thaw. So the
+# lane now switches autoRecordOnFirstModificationAfterSwitch off after every load, before it stops and drops
+# what a load re-took. Not flown again yet.
 #
 # The player's rule (docs/dev/design-frozen-kerbals.md): a frozen kerbal is aboard his ship. He is no
 # lost kerbal when the recording ends, a rewind frees him, and the ship that comes back at the end of
@@ -13,15 +16,14 @@ tier = "operator"
 # UT 421.19. Every freeze and thaw is the mod's own part menu button.
 #
 #   UT 436   Jebediah is frozen BEFORE the recording, so he is frozen in the rewind save too.
-#   UT 490   recording starts; Valentina is frozen (DeepFreeze), then Bill (the CryoTank).
-#   UT 560   the recording ends with three kerbals frozen. The end crew must read Aboard, not Dead.
+#   UT 452   recording starts; Valentina is frozen (DeepFreeze), then Bill (the CryoTank).
+#   UT 475   the recording ends with three kerbals frozen. The end crew must read Aboard, not Dead.
 #   rewind   the ship is taken out of the save: Jebediah is freed (Release).
 #   jump     from a probe on the pad to UT 700: the ship is back with all three frozen (Restore).
 #   thaw     on that ship: Jebediah, Valentina, Bill. The FrozenCrewThawed cell reads their seats.
 #
-# DeepFreeze freezes one kerbal at a time: 100 physics frames of charging, then two animations of the
-# cryopod. The 60 s of each wait are a margin, their real length is not measured yet; the first flight's
-# log shows it, and the waits can then be cut.
+# DeepFreeze works on one kerbal at a time. Measured on the first flight at 1x: a freeze takes 6.2 s, a
+# thaw 4.0 s; the waits are at least twice that. The CryoTank does both at once.
 #
 # The two parts' buttons are pressed by name (`button=menu`): DeepFreeze adds one per kerbal to the
 # part's own list, named `Freeze <kerbal>` / `Thaw <kerbal>`; the CryoTank has one, `CryoFreeze`, for
@@ -46,6 +48,7 @@ steps = [
   # Through the Space Center first: that load adds the mods' scenario modules to a save made without them.
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "DiscardTree",                                                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -53,14 +56,14 @@ steps = [
   # 1. One kerbal frozen before the recording.
   { cmd = "WarpToUT",       args = { ut = "436", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Freeze Jebediah Kerman" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "490", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "452", maxRate = "1" },                    expect = "OK", budget = 120 },
   # 2. Two more frozen in it.
   { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
   { cmd = "MissionMark",    args = { label = "frz1-recording" },                     expect = "OK" },
   { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Freeze Valentina Kerman" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "550", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "468", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "menu", part = "USILS.CryoTank250", event = "CryoFreeze" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "560", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "475", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "frz1-commit" },                        expect = "OK" },
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
@@ -71,6 +74,7 @@ steps = [
   # 3. The rewind; a probe on the pad holds the flight scene.
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "frz1-rewound" },                       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },   expect = "OK", budget = 120 },
@@ -84,17 +88,18 @@ steps = [
   # 5. Fly it, drop the re-taken recording, thaw everybody.
   { cmd = "SaveGame",       args = { name = "frz1-jumped" },                         expect = "OK", budget = 120 },
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "frz1-jumped", focusPid = "${c1.rec0spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "DiscardTree",                                                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "720", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "712", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "frz1-thaw" },                          expect = "OK" },
   { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Thaw Jebediah Kerman" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "780", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "726", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "menu", part = "CRY-1300Freezer", event = "Thaw Valentina Kerman" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "840", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "740", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "menu", part = "USILS.CryoTank250", event = "CryoFreeze" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "845", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "745", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "RunTests",       args = { category = "FrozenCrewThawed" },                expect = "OK", budget = 240 },
   { cmd = "FlushAndQuit",                                                            expect = "OK" },
 ]
@@ -147,7 +152,7 @@ forbidden = [
 ]
 
 [runtime]
-# About 280 s of game time at 1x, five loads and a launch.
+# About 100 s of game time at 1x, five loads and a launch.
 budgetSeconds = 1900
 
 [retry]
