@@ -153,7 +153,7 @@ class StockTreeProfileTests(unittest.TestCase):
 
 
 class StockNoFixesProfileTests(unittest.TestCase):
-    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-3) carries only
+    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-4) carries only
     what Parsek needs and the test stack, so a build that works only beside KSPCommunityFixes
     reds on it. Every other key is stock-minimal's."""
 

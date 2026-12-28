@@ -298,6 +298,49 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ the numbers
 
         [Fact]
+        public void APortThatReachedItsAngleNoLongerTurnsWhateverItSays()
+        {
+            Assert.True(JointTurnPoll.TurnsItsJoint(true, 14.95f, 15f));
+            Assert.False(JointTurnPoll.TurnsItsJoint(true, 15f, 15f));
+            Assert.False(JointTurnPoll.TurnsItsJoint(false, 14.95f, 15f));
+        }
+
+        [Fact]
+        public void ATurnEndsAtThePortThatGoesOnSayingItTurns()
+        {
+            // KSPCommunityFixes: the parent's port keeps IsRotating on after its last step.
+            const double begin = 10.0, end = 16.0;
+            float Driven(double ut) => (float)Math.Min(15.0, Math.Max(0.0, (ut - begin) * 2.5));
+            var joint = new Recorded();
+            joint.Run(9.0, 40.0, ut => JointTurnPoll.TurnsItsJoint(ut >= begin, Driven(ut), 15f), Driven);
+            var source = new JointTurnSource();
+            var ring = new Recorded();
+            ring.Run(9.0, 40.0, ut => source.RingTurns(ut >= begin, Turn(Driven(ut), Vector3.forward), ut), Driven);
+            foreach (Recorded turn in new[] { joint, ring })
+            {
+                PartEvent last = turn.events[turn.events.Count - 1];
+                Assert.Equal(PartEventType.RoboticMotionStopped, last.eventType);
+                Assert.Equal(15f, last.value, 0.01f);
+                Assert.InRange(last.ut, end, end + 1.0);
+                Assert.Single(turn.events, e => e.eventType == PartEventType.RoboticMotionStarted);
+            }
+        }
+
+        [Fact]
+        public void ARingPolledBetweenTwoPhysicsStepsStillTurns()
+        {
+            var source = new JointTurnSource();
+            for (int poll = 0; poll < 60; poll++)
+            {
+                float degrees = poll / 3 * 0.05f;
+                Assert.True(source.RingTurns(true, Turn(degrees, Vector3.forward), poll * 0.0067));
+            }
+            Assert.False(source.RingTurns(true, Turn(0.95f, Vector3.forward), 2.0));
+            Assert.True(source.RingTurns(true, Turn(1f, Vector3.forward), 2.02));
+            Assert.False(source.RingTurns(false, Turn(1.05f, Vector3.forward), 2.04));
+        }
+
+        [Fact]
         public void TheReservedNumbersFitTheKeyAndNeverMeet()
         {
             var seen = new HashSet<int>();

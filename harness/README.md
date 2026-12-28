@@ -2240,7 +2240,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
-  KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
+  KSPCommunityFixes, operator lanes NCF-1 to NCF-4 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
   plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus ReStrategia,
   operator lanes SGA-1 / SGA-2 only); inside that, spec file order. A test pins that every

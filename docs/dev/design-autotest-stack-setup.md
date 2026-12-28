@@ -423,7 +423,7 @@ worktree before a campaign flight, since two worktrees' builds never hash the sa
 four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
 ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
 Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
-`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (green
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-4 (the first three green
 2026-12-25). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
 `stock-minimal`, as `stock-tree` above.
 

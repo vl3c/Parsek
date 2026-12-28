@@ -78,12 +78,12 @@ namespace Parsek.InGameTests
                 string flown = ctx.Tree.ActiveRecordingId;
 
                 float start = JointTurnGhostTests.JointDegrees(parts[2], parts[1]);
-                Func<bool> turning = JointTurnGhostTests.TurnStockPort(parts[2], 60f);
+                Func<bool> turning = JointTurnGhostTests.TurnStockPort(parts[2], 15f);
                 Func<float> turned = () => Mathf.Abs(JointTurn.WrapDegrees(
                     JointTurnGhostTests.JointDegrees(parts[2], parts[1]) - start));
-                IEnumerator part = WaitUntil(() => turned() > 12f, JointTurnWaitSeconds, "the middle of the turn");
+                IEnumerator part = WaitUntil(() => turned() > 8f, JointTurnWaitSeconds, "the middle of the turn");
                 while (part.MoveNext()) yield return part.Current;
-                InGameAssert.IsTrue(turning() && turned() > 12f, "the ships were turning, by "
+                InGameAssert.IsTrue(turning() && turned() > 8f, "the ships were turning, by "
                     + turned().ToString("F1", IC) + " degrees");
                 float before = JointTurnGhostTests.JointDegrees(parts[2], parts[1]);
                 parts[2].FindModuleImplementing<ModuleDockingNode>().Undock();

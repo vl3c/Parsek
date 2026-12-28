@@ -70,7 +70,7 @@ namespace Parsek.InGameTests
             Description = "Two docked ships are turned at the docking port of the one and, loaded again, at the port of the other; the ghost of each recording stands as the ships do at the start, half way, at the end and at a loop's next pass")]
         public IEnumerator ShipsTurnedAtEitherPortAndTheirGhostMatch()
             => TurnLoadAndTurn(DockedShips, "stock-ports",
-                ship => TurnStockPort(ship.parts[2], 24f), ship => TurnStockPort(ship.parts[1], -18f));
+                ship => TurnStockPort(ship.parts[2], 15f), ship => TurnStockPort(ship.parts[1], -14f));
 
         [InGameTest(Category = DockRotateCategory, Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
@@ -227,9 +227,14 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(port != null && port.canRotate, part.partInfo.name
                 + " is a docking port with stock rotation");
             InGameAssert.IsTrue(port.otherNode != null, "the port is docked, its state is " + port.state);
+            float target = port.targetAngle + degrees;
+            InGameAssert.IsTrue(target >= port.hardMinMaxLimits.x && target <= port.hardMinMaxLimits.y,
+                "the port can turn to " + target.ToString("F0", IC) + " degrees, it goes from "
+                + port.hardMinMaxLimits.x.ToString("F0", IC) + " to " + port.hardMinMaxLimits.y.ToString("F0", IC));
             port.nodeIsLocked = false;
-            port.targetAngle += degrees;
-            return () => port != null && port.IsRotating;
+            port.targetAngle = target;
+            // Not IsRotating alone: KSPCommunityFixes leaves it on at the parent's port.
+            return () => JointTurnPoll.PortTurnsItsJoint(port);
         }
 
         /// <summary>Turns a joint as the "Rotate Clockwise" buttons of Dock Rotate do.</summary>

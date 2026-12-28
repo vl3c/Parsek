@@ -32,6 +32,25 @@ namespace Parsek
         internal Transform ring;
         internal Quaternion ringRest;
         internal Vector3 ringAxis;
+
+        /// <summary>How long after its last movement a ring still counts as turning: a poll between two
+        /// physics steps sees no movement in the middle of a turn.</summary>
+        internal const double RingPauseSeconds = 0.25;
+        private Quaternion ringSeen;
+        private double ringMovedUT = double.NaN;
+
+        /// <summary>
+        /// The ring turns: its port says so and the ring moves. The port's word alone can stay on for
+        /// good (<see cref="JointTurnPoll.PortTurnsItsJoint"/>), and stock also leaves it on after an
+        /// undock in the middle of a turn. Nothing but the port moves a ring, so it never flexes.
+        /// </summary>
+        internal bool RingTurns(bool portSaysSo, Quaternion now, double ut)
+        {
+            if (!portSaysSo) { ringMovedUT = double.NaN; return false; }
+            if (double.IsNaN(ringMovedUT) || !now.Equals(ringSeen)) ringMovedUT = ut;
+            ringSeen = now;
+            return ut - ringMovedUT < RingPauseSeconds;
+        }
     }
 
     /// <summary>
@@ -109,7 +128,8 @@ namespace Parsek
             Part other = source.port != null ? DockedParent(source) : NodePartner(source);
             bool signal = other != null && (source.port != null
                 // The mod says so on both ports of a pair (they share one JointMotion).
-                ? source.port.IsRotating || source.port.otherNode.IsRotating || IsMoving(source.dockRotate)
+                ? PortTurnsItsJoint(source.port) || PortTurnsItsJoint(source.port.otherNode)
+                    || IsMoving(source.dockRotate)
                 : IsMoving(source.dockRotate));
             ulong key = JointKey(source);
             if (!signal && !activeKeys.Contains(key)) { Forget(state, key); return; }
@@ -131,12 +151,24 @@ namespace Parsek
             HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
         {
             ulong key = RingKey(source);
-            bool signal = source.port.IsRotating;
+            bool signal = source.RingTurns(source.port.IsRotating, source.ring.localRotation, ut);
             if (!signal && !activeKeys.Contains(key)) { Forget(state, key); return; }
             float degrees = JointTurn.TwistDegrees(
                 JointTurn.Conjugate(source.ringRest) * source.ring.localRotation, source.ringAxis);
             Step(state, key, source.part, null, signal, true, degrees, activeKeys, lastValues, ut, sink);
         }
+
+        /// <summary>
+        /// A docked port turns the joint: it says so and has not reached its angle yet. Stock clears
+        /// <c>IsRotating</c> once it has (<c>UpdateAlignmentRotation</c>), but KSPCommunityFixes
+        /// (<c>DockingPortRotationDriftAndFixes</c>) drives both ports from the child's side and leaves
+        /// it on at the parent's port for good. Both keep <c>driveTargetAngle</c> right on both ports.
+        /// </summary>
+        internal static bool PortTurnsItsJoint(ModuleDockingNode port)
+            => port != null && TurnsItsJoint(port.IsRotating, port.driveTargetAngle, port.JointTargetAngle);
+
+        internal static bool TurnsItsJoint(bool portSaysSo, float driven, float target)
+            => portSaysSo && !driven.Equals(target);
 
         /// <summary>A joint at rest keeps no track, so its next turn starts from where it then stands.</summary>
         private static void Forget(JointTurnState state, ulong key)
