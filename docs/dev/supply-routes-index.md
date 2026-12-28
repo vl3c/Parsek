@@ -263,6 +263,8 @@ decisions behind it.
 - 12-24 11:11 "placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route": the recorded parts keep
   their shape, the coasting paths between them are made anew. So a big burn round the Sun stays, at a new place and size.
 - 12-24 11:13 a flight past the Mun leaves up to 3.3 days earlier or later, without a wait and a jump.
+- 12-28 14:30 (card) the limits that are speeds, 100, 700 and 1,000 m/s, grow with the home planet's orbit speed: "Yes, one rule for all three". Stock
+  stays the same, and he sees it on the simulator before the game has it (rules file, G9).
 - 12-20 14:43 A to B to C waits docked at B until C is in place, without a limit.
 - 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
 - 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 21:52
