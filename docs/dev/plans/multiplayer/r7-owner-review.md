@@ -649,7 +649,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Proof:* `StationHurryTests`, `StandingLoopLaunchesTests` (`AShipThatHurries_...`, `AWrongHurry_...`), `LoopLaunchesTests` (`ALaunchThatHurriesOtherwise_...`), `RivalListedLaunchTests` (`AShipThatHurries_...`),
   `LoopRules/LaunchListTests`, `LoopRules/LaunchStretchesTests`. No lane shows such a launch yet.
 
-**As built, ships led in along their station's orbit** (2026-12-28; pull request 10; design 6.1, 7.7)
+**As built, ships led in along their station's orbit** (2026-12-28; pull request 10, #3934; design 6.1, 7.7)
 
 - *What was missing:* where a launch comes to a station of another planet or its moon, the own game leads the ship in along the station's own orbit (`FramesAlongOrbit`, `StationApproachGuide`): it keeps how far it was
   ahead or behind along the orbit, so that it does not cut through the planet. Such a loop or route was left out (`led-along-the-station's-orbit`): four loops and six routes.
