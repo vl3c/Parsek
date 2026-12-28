@@ -487,6 +487,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-usi.toml"}, holders)
 
+    def test_the_starship_tower_pin_is_the_archive_of_one_commit(self):
+        # Downloaded 2026-12-28; GitHub has no release zip of it.
+        pin = self.pins["starshiplaunchexpansion"]
+        commit = "2ae58f0f9133c7ec56ee39ad0c074b859d44388c"
+        self.assertTrue(pin["downloadUrl"].endswith("/SAMCG14/StarshipLaunchExpansion/zip/" + commit))
+        self.assertEqual("StarshipLaunchExpansion-%s/GameData" % commit, pin["gamedataRoot"])
+        self.assertEqual(["StarshipLaunchExpansion"], pin["gamedataFolders"])
+        self.assertEqual("150de5147babb341d88b3397639362ff8219e61b2d5059ed2943bfced8a670ae", pin["sha256"])
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {

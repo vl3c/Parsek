@@ -8,7 +8,8 @@ using static Parsek.InGameTests.ModPartModuleGhostTests;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// The parts a mod module moves by code (<see cref="ModPoseRow"/>, todo FIRESPITTER-WINGS), over EVERY
+    /// The parts a mod module moves by code (<see cref="ModPoseRow"/>, todos FIRESPITTER-WINGS and
+    /// STARSHIP-EXPANSION-REPLAY), over EVERY
     /// loaded part that carries one: the ghost stands where the module's own formula puts the real part.
     /// The formulas here are written out per module, not read from the table.
     /// </summary>
@@ -57,6 +58,9 @@ namespace Parsek.InGameTests
             return cases;
         }
 
+        /// <summary>The cases that stand somewhere: a recorded speed is no place.</summary>
+        private static bool Stands(PoseCase c) => c.Row.poses[c.Slot].kind != ModPoseKind.ClipSpeed;
+
         private static Recording FixtureOf(PoseCase c, double t0)
         {
             ModPoseRow pose = c.Row.poses[c.Slot];
@@ -103,14 +107,62 @@ namespace Parsek.InGameTests
                 }
                 case "FSVTOLrotator.targetAngle":
                     return (Named(c, "targetPartObject").localPosition, Quaternion.Euler(-target, 0f, 0f));
+                case "ModuleSEPControlSurface.deployAngle":
+                {
+                    Transform flap = Named(c, "transformName");
+                    ModPartMember.TryReadRange(c.Module, "ctrlSurfaceRange", out Vector2 range);
+                    return (flap.localPosition, Quaternion.AngleAxis(
+                        Mathf.Clamp(target, range.x, range.y), Vector3.right) * flap.localRotation);
+                }
                 default:
                     InGameAssert.Fail(c.What + ": no formula in this test for " + c.Row.moduleName);
                     return default((Vector3, Quaternion));
             }
         }
 
+        /// <summary>How far a transform stands from a pose: centimetres plus degrees.</summary>
         private static float Distance(Transform at, (Vector3 pos, Quaternion rot) pose)
             => (at.localPosition - pose.pos).magnitude * 100f + Quaternion.Angle(at.localRotation, pose.rot);
+
+        /// <summary>The target that means a tower clip's end (Starship Launch Expansion 0.5, its source).</summary>
+        private static float ClipEnd(PoseCase c)
+            => ModPartPoses.ReadFlag(c.Module, "ConvertUnits")
+                && ModPartMember.TryReadFloat(c.Module, "MaxExtension", out float end) ? end : 100f;
+
+        /// <summary>How far the ghost stands from where the real part does. A clip: the piece that is furthest
+        /// off, against the game's own animation on a copy of the model.</summary>
+        private static float Off(PoseCase c, ModPoseGhostInfo p, float target)
+        {
+            if (p.clip == null) return Distance(p.transform, Expected(c, target));
+            GameObject copy = UnityEngine.Object.Instantiate(c.Prefab.FindModelTransform("model").gameObject);
+            try
+            {
+                copy.SetActive(true);
+                string clip = ModPartMember.ReadText(c.Module, "AnimationName");
+                foreach (Animation animation in copy.GetComponentsInChildren<Animation>(true))
+                {
+                    AnimationState state = animation[clip];
+                    if (state == null) continue;
+                    animation.Stop();
+                    state.wrapMode = WrapMode.ClampForever;
+                    state.enabled = true;
+                    state.weight = 1f;
+                    state.normalizedTime = target / ClipEnd(c);
+                    animation.Sample();
+                }
+                var real = new Dictionary<string, Transform>();
+                foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) real[t.name] = t;
+                float worst = 0f;
+                foreach (ModClipTransform piece in p.clip.transforms)
+                    if (real.TryGetValue(piece.t.name, out Transform there))
+                        worst = Math.Max(worst, Distance(piece.t, (there.localPosition, there.localRotation)));
+                return worst;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(copy);
+            }
+        }
 
         private static void RunAll(string what, Func<PoseCase, string> check)
         {
@@ -141,13 +193,23 @@ namespace Parsek.InGameTests
             });
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Every flap, slat, air brake and tilting engine runs to each recorded target and back, on both sides of the ship, where the module's own formula puts it")]
+            Description = "Every flap, slat, air brake, tilting engine and tower arm runs to each recorded target and back, on both sides of the ship, where the module's own formula puts it")]
         public void EveryPoseFollowsItsEvents()
             => RunAll("motion", c =>
             {
                 double t0 = Planetarium.GetUniversalTime();
+                if (!Stands(c)) return null;
                 bool slides = c.Row.poses[c.Slot].kind == ModPoseKind.Slide;
+                bool clip = c.Row.poses[c.Slot].kind == ModPoseKind.Clip;
                 float first = slides ? 1f : 30f, second = slides ? 0f : -20f, third = slides ? 1f : 40f;
+                if (clip)
+                {
+                    first = ClipEnd(c) * 0.4f;
+                    second = ClipEnd(c) * 0.1f;
+                    third = ClipEnd(c);
+                }
+                // A ghost's clip goes straight between ten samples a second.
+                float allowed = clip ? 2f : 0.1f;
                 Recording rec = FixtureOf(c, t0);
                 AddEvent(rec, t0 + 100.0, PartEventType.ModulePoseSet, first, c.Ordinal);
                 AddEvent(rec, t0 + 200.0, PartEventType.ModulePoseSet, second, c.Ordinal);
@@ -165,15 +227,14 @@ namespace Parsek.InGameTests
                     void At(double after, float target)
                     {
                         Play(rec, state, t0 + after);
-                        float off = Distance(p.transform, Expected(c, target));
-                        if (problem == null && off > 0.1f)
+                        float off = Off(c, p, target);
+                        if (problem == null && off > allowed)
                             problem = string.Format(Ic, "off by {0:F3} at +{1:F1}s for target {2:F0}", off, after, target);
                     }
                     At(99.0, 0f);
                     Play(rec, state, t0 + 100.0);
-                    Play(rec, state, t0 + 100.2);
-                    if (problem == null && (Distance(p.transform, Expected(c, 0f)) < 0.5f
-                        || Distance(p.transform, Expected(c, first)) < 0.5f)) problem = "it does not run there, it jumps or waits";
+                    Play(rec, state, t0 + 100.0 + (clip ? 0.5 * first / p.unitsPerSecond : 0.2));
+                    if (problem == null && (Off(c, p, 0f) < 0.5f || Off(c, p, first) < 0.5f)) problem = "it does not run there, it jumps or waits";
                     At(199.0, first);
                     At(299.0, second);
                     At(399.0, third);

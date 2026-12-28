@@ -310,8 +310,9 @@ class ModdedPartsProfileTests(unittest.TestCase):
 class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
     PP-35), modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50),
-    modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) are each modded-restock plus EXACTLY
+    modded-stations (todo STATION-PACKS, PP-62 to PP-65), modded-usi
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-starship
+    (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -330,6 +331,7 @@ class PartPackProfileTests(unittest.TestCase):
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
+        "modded-starship": ["starshiplaunchexpansion"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -346,6 +348,7 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
                        "000_TexturesUnlimited"},
+        "modded-starship": {"StarshipLaunchExpansion"},
     }
 
     def _load(self, name):

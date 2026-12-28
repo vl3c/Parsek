@@ -27,7 +27,7 @@ What was wrong, by reading both mods' source: the ship's flaps and the tower's a
 
 Fix. Two rows in `ModPartModuleTable` for `ModuleSEPControlSurface` and `ModuleSLEAnimate` (`ModulePoseSet` events, no new event type); `WaterfallCustomInputs` for the plume controllers the mod's own modules set; a mesh rule in `GhostMeshSwitches` for `ModuleSEPProceduralEngineGUI`. Rules and gaps: `mod-compatibility-notes.md`, "Starship Expansion Project and Starship Launch Expansion".
 
-Left: the ship mod's plugin comes only in its release zip, so it is compared with its source and pinned on the PC before the lanes fly. A caught ship standing on the arms after a rewind is the next entry.
+Left: lane PP-122 (the tower) is written, on the new install `modded-starship`, and not flown. The ship mod's plugin comes only in its release zip, so it is compared with its source and pinned on the PC first; PP-121 (the ship) joins then. A caught ship standing on the arms after a rewind is the next entry.
 
 ## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; rule given 2026-12-28; OPEN, own PR]
 
