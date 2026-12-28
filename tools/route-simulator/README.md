@@ -20,7 +20,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Today's game, any other setup | An estimate by `src/today.js`, for supply routes only, checked against flight logs by `check/flown-lanes.js`. It can be far off for moons and bases, so the page links the nearest example beside it |
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, `&x25` for stock 2.5 times larger, `&jnsq` for JNSQ, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
-("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. `#examples` and `#trips` open those
+("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today`, `&two=...` or the planets behind it (an example of one planet system keeps its own). `#examples` and `#trips` open those
 tabs; `#trips&from=Mun%20base&to=Duna&by=off` narrows the trips to a start and an end (a body, or one place) and sorts them (`off`: largest difference first, `rare`: rarest today first, `wrong`: faults first). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it

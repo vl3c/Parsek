@@ -66,7 +66,7 @@ const LOOP = {
 };
 // the same for a way straight down to the ground, for routes and loops
 const PASS_DOWN =
-  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, and the ship does not circle before it lands.";
+  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, turned as a whole, and the ship does not circle before it lands.";
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };

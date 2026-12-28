@@ -535,8 +535,9 @@ function bySling(l, due) {
       vi = Math.abs(Math.sqrt(c.mu * (2 / c.r2 - 1 / at)) - Math.sqrt(c.mu / c.r2)),
       e = 1 + (m.a * vi * vi) / p.mu,
       nu = Math.acos(-1 / e);
-    // the planet catches up with the ship, so the ship comes in from the planet's front: this fixes where the moon has to be
-    outer(c.C2).p = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
+    // outwards the planet catches up with the ship, so the ship comes in from the planet's front, inwards from behind it: this fixes
+    // where the moon has to be
+    outer(c.C2).p = mod(((c.r1 < c.r2 ? 1 : -1) * Math.PI) / 2 + nu - m.l0 + p.l0, TAU) / (TAU / m.T - TAU / p.T);
     // the way in from four times the moon's distance
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
@@ -554,6 +555,10 @@ function bySling(l, due) {
     // else a way straight down gets no lap the flight did not have: the ship comes when the moon and the ground are in place together
     if ((loops() || Y.g) && !l.still) {
       c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau + Y.dn) - Y.sd - m.l0 - Math.PI, d), m: m.n, s: Y });
+      // The two are in place together only now and then, and then the whole way in is turned to them. How far (degrees), from the side the
+      // ship comes from: the corner that this leaves at the edge of the planet's space, 90 at most where a path within G7 has it
+      l.corner = (g, e) => 360 * near((m.l0 + (TAU * e) / m.T - nu - arcOf(c, g, e).in[1]) / TAU - 0.5, 1);
+      c.side = ([, e, g]) => Math.abs(l.corner(g, e)) <= 90;
     }
   }
   const [u, v] = l.v,
@@ -565,7 +570,7 @@ function bySling(l, due) {
     w = ((m.l0 + (TAU * G) / m.T + Math.PI + v.Y.sd - l.ang(v.Y.o, E + v.Y.dn)) / TAU) * T,
     b = fit(T, v.c.lb[0], v.c.lb[1], l.still && Math.abs(near(w, T)) < 1e-3 * T ? 0 : w);
   return [
-    { ...r, l: u, due },
+    { ...r, ...(l.corner ? { turned: l.corner(r.G, r.E) } : {}), l: u, due },
     { ...flown(G, G, E, NO, b, v.Y.dn, 0), l: v, due: G },
   ];
 }

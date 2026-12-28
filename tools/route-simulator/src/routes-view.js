@@ -63,7 +63,7 @@ function why2(p) {
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
   if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
-  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
+  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place${Math.abs(r.turned) >= 1 ? `, and turned with it: a corner of ${turnedBy(r.turned)} at the edge of ${the(O[l.Y.b].par)}'s space${Math.abs(r.turned) > 90 ? ", where the icon jumps" : ""}` : ""}. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
     return r.bend != null && Math.abs(r.bend) >= 1
       ? `${p.way && p.way.M ? `aimed so that ${the(p.way.M)} is in place. The way down is the recorded one, turned to the landing place, so the ship comes from another side` : "the recorded way in, turned to the landing place. The ship comes from another side"}: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
@@ -1078,7 +1078,7 @@ function orbits() {
     need = new Set(trips.map((q) => q.need).filter(Boolean)),
     // the trip with the largest corner of a turned way in, or out
     most = (k) => trips.reduce((a, q) => (Math.abs(q[k] || 0) > Math.abs(a[k] || 0) ? q : a), {}),
-    [bend, out] = [most("bend"), most("out")];
+    [bend, out, past] = [most("bend"), most("out"), most("turned")];
   E("rst")
     .querySelectorAll("[data-sw]")
     .forEach((q) => {
@@ -1126,6 +1126,14 @@ function orbits() {
       say.push(
         `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from ${the(bend.l.c.m2 ? bend.l.c.k2 : "Sun")} to ${pl} at that moment.` +
           (Math.abs(bend.bend) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
+      );
+    }
+    if (Math.abs(past.turned) >= 1) {
+      const m = past.l.Y.b,
+        pl = the(O[m].par);
+      say.push(
+        `The ship comes when ${the(m)} and ${z.Y.g ? "the landing place" : "the station"} are in place together, so the recorded way in is turned to them. The path then has a corner of up to ${turnedBy(past.turned)} at the edge of ${pl}'s space.` +
+          (Math.abs(past.turned) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
     }
     if (Math.abs(out.out) >= 1) {
@@ -1612,7 +1620,7 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #59&x25; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
   if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);

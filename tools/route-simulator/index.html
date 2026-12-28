@@ -2082,7 +2082,8 @@ function nearFlown(c, all) {
   all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (!all.length || !c.tof) return all[0];
   const ok = all.filter((q) => q[0] <= mayCost(c, all[0][0]));
-  return ok.find((q) => offTime(c, q) <= NEAR) || ok.reduce((a, b) => (offTime(c, b) < offTime(c, a) - 1e-9 ? b : a));
+  // where the side the ship comes from counts (c.side, bySling): the cheapest of these that comes in on the right one
+  return (c.side && ok.find((q) => offTime(c, q) <= NEAR && c.side(q))) || ok.find((q) => offTime(c, q) <= NEAR) || ok.reduce((a, b) => (offTime(c, b) < offTime(c, a) - 1e-9 ? b : a));
 }
 // no laps
 const NO = { w: 0, n: 0, Tp: 0 };
@@ -3905,8 +3906,9 @@ function bySling(l, due) {
       vi = Math.abs(Math.sqrt(c.mu * (2 / c.r2 - 1 / at)) - Math.sqrt(c.mu / c.r2)),
       e = 1 + (m.a * vi * vi) / p.mu,
       nu = Math.acos(-1 / e);
-    // the planet catches up with the ship, so the ship comes in from the planet's front: this fixes where the moon has to be
-    outer(c.C2).p = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
+    // outwards the planet catches up with the ship, so the ship comes in from the planet's front, inwards from behind it: this fixes
+    // where the moon has to be
+    outer(c.C2).p = mod(((c.r1 < c.r2 ? 1 : -1) * Math.PI) / 2 + nu - m.l0 + p.l0, TAU) / (TAU / m.T - TAU / p.T);
     // the way in from four times the moon's distance
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
@@ -3924,6 +3926,10 @@ function bySling(l, due) {
     // else a way straight down gets no lap the flight did not have: the ship comes when the moon and the ground are in place together
     if ((loops() || Y.g) && !l.still) {
       c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau + Y.dn) - Y.sd - m.l0 - Math.PI, d), m: m.n, s: Y });
+      // The two are in place together only now and then, and then the whole way in is turned to them. How far (degrees), from the side the
+      // ship comes from: the corner that this leaves at the edge of the planet's space, 90 at most where a path within G7 has it
+      l.corner = (g, e) => 360 * near((m.l0 + (TAU * e) / m.T - nu - arcOf(c, g, e).in[1]) / TAU - 0.5, 1);
+      c.side = ([, e, g]) => Math.abs(l.corner(g, e)) <= 90;
     }
   }
   const [u, v] = l.v,
@@ -3935,7 +3941,7 @@ function bySling(l, due) {
     w = ((m.l0 + (TAU * G) / m.T + Math.PI + v.Y.sd - l.ang(v.Y.o, E + v.Y.dn)) / TAU) * T,
     b = fit(T, v.c.lb[0], v.c.lb[1], l.still && Math.abs(near(w, T)) < 1e-3 * T ? 0 : w);
   return [
-    { ...r, l: u, due },
+    { ...r, ...(l.corner ? { turned: l.corner(r.G, r.E) } : {}), l: u, due },
     { ...flown(G, G, E, NO, b, v.Y.dn, 0), l: v, due: G },
   ];
 }
@@ -5455,7 +5461,7 @@ const LOOP = {
 };
 // the same for a way straight down to the ground, for routes and loops
 const PASS_DOWN =
-  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, and the ship does not circle before it lands.";
+  "Launches when the planet and the moon it passes are both in place, at the moment from which the way down ends on the landing place. The path near the moon keeps its shape, turned as a whole, and the ship does not circle before it lands.";
 const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };
@@ -8746,7 +8752,7 @@ function why2(p) {
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
   if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
-  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
+  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place${Math.abs(r.turned) >= 1 ? `, and turned with it: a corner of ${turnedBy(r.turned)} at the edge of ${the(O[l.Y.b].par)}'s space${Math.abs(r.turned) > 90 ? ", where the icon jumps" : ""}` : ""}. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
     return r.bend != null && Math.abs(r.bend) >= 1
       ? `${p.way && p.way.M ? `aimed so that ${the(p.way.M)} is in place. The way down is the recorded one, turned to the landing place, so the ship comes from another side` : "the recorded way in, turned to the landing place. The ship comes from another side"}: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
@@ -9761,7 +9767,7 @@ function orbits() {
     need = new Set(trips.map((q) => q.need).filter(Boolean)),
     // the trip with the largest corner of a turned way in, or out
     most = (k) => trips.reduce((a, q) => (Math.abs(q[k] || 0) > Math.abs(a[k] || 0) ? q : a), {}),
-    [bend, out] = [most("bend"), most("out")];
+    [bend, out, past] = [most("bend"), most("out"), most("turned")];
   E("rst")
     .querySelectorAll("[data-sw]")
     .forEach((q) => {
@@ -9809,6 +9815,14 @@ function orbits() {
       say.push(
         `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from ${the(bend.l.c.m2 ? bend.l.c.k2 : "Sun")} to ${pl} at that moment.` +
           (Math.abs(bend.bend) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
+      );
+    }
+    if (Math.abs(past.turned) >= 1) {
+      const m = past.l.Y.b,
+        pl = the(O[m].par);
+      say.push(
+        `The ship comes when ${the(m)} and ${z.Y.g ? "the landing place" : "the station"} are in place together, so the recorded way in is turned to them. The path then has a corner of up to ${turnedBy(past.turned)} at the edge of ${pl}'s space.` +
+          (Math.abs(past.turned) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
     }
     if (Math.abs(out.out) >= 1) {
@@ -10295,7 +10309,7 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #59&x25; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
   if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
