@@ -63,7 +63,10 @@ steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },  expect = "OK" },
-  { cmd = "Recover",        args = { pid = "2905720181" },                       expect = "OK", budget = 120 },
+  # Not the in-flight Recover: its summary dialog refuses the warp (`warp-locked
+  # holders=MissionSummaryDialog`, first flight 2026-12-28).
+  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                     expect = "OK", budget = 60 },
   # The pack's first offers.
   { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },               expect = "OK", budget = 120 },
   # The committed launch the rewind goes back to.
@@ -145,7 +148,7 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 300 + Recover 120 + five warps 600 + editor 120 + launch 180 + StartRecording 180 +
+# LoadGame 300 + exit 120 + KscMarkerRecover 60 + five warps 600 + editor 120 + launch 180 + StartRecording 180 +
 # commit 120 + exit 120 + six KscAction 360 + rewind 300 + RunTests 300 + SaveGame 120, plus
 # short steps.
 budgetSeconds = 3000
