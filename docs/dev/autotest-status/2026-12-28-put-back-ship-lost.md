@@ -8,4 +8,5 @@ rails warp at the Space Center remove it:
 - `failed spawn`: 20 km under the Mun's ground, in 1000x warp, removed at stock's first check. No row, so the
   spawn is tried again.
 
-Flight owed. No new lane, so no row here; SOI-4's row is in `../autotest-status.md`.
+FLOWN GREEN `2026-12-28_1905` PASS on the first try (build 5fc787140f, 260 s): `ClockJumpOtherShips` 8 of 8,
+`ClockJumpCrewLoss` 1 of 1, every orbit gap 0.0 m. No new lane, so no row here; SOI-4's row is in `../autotest-status.md`.
