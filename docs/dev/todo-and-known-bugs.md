@@ -70,7 +70,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
 - Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
 - Fix: looking back from an orbit, the join first goes back through the predicted orbits of `OrbitSegments` that touch it round the same body (`OrbitPointJoin.FirstOfThePredicted`), so the whole way is moved by one offset. The same for the orbit a ship is drawn on past its end, which stepped where the predicted way ends.
-- Tests: `OrbitPointJoinTests.APredictedWayInTwoOrbits_IsMovedAsOne`, `APredictedOrbitThatIsNotOfThisWay_JoinsNothing`, `TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem`. Flown green 2026-12-28 on the merged code: `2026-12-28_1138` FW-23-far-watch-predicted-tail-rendered (follows a fall stored as two predicted orbits) and `2026-12-28_1142` SGH-4-stage-beside-its-probe.
+- Tests: `OrbitPointJoinTests.APredictedWayInTwoOrbits_IsMovedAsOne`, `APredictedOrbitThatIsNotOfThisWay_JoinsNothing`, `TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem`. Flown green 2026-12-28 on the build of PR 3935: `2026-12-28_1138` FW-23-far-watch-predicted-tail-rendered (follows a fall stored as two predicted orbits) and `2026-12-28_1142` SGH-4-stage-beside-its-probe.
 
 ---
 
@@ -469,7 +469,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
 - Looked at 2026-12-28, likely but not proven: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
 - The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
-- A third separation there is 1.2 m off (150423689.79), as recorded.
+- One more separation there is 1.2 m off (150423689.79), as recorded.
 
 ---
 
