@@ -248,8 +248,33 @@ vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpac
 each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
 `Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
 `Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
-itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
-the part, turns off its colliders and renderers. Not checked on a modded install yet.
+itself is refused the same way. The refusal also zeroes the ranges again, so stock asks once per
+range change and not every frame. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers.
+
+## Physics Range Extender
+Supported since 1.0.7 (jrodrigv, Unlicense; read at 1.22.0, source commit 7abbcd4; the released DLL is the one in the
+repository byte for byte, which decompiles to the same code as a build of the source). Todo
+PHYSICS-RANGE-EXTENDER-SUPPORT. With the mod absent none of the patches is applied and nothing below runs.
+
+What the mod does, at its default of 100 km: it writes new `vesselRanges` on every vessel whenever one is created, loaded, unpacked or switched to; raises the
+`FloatingOrigin` threshold to 1.2 times the range; moves the flight camera's near clip plane out by the distance to the active ship; and, for a landed ship that loads
+more than 2.5 km away, makes that ship the active vessel for about two seconds so that KSP builds the ground under it, lifts it, lets it down and gives the focus back.
+
+- **The focus jump is no ship switch.** Read as one, it ended the recording of the ship the player flies, voided a supply run being proven and could start a recording on the
+  far ship. `Patches/PhysicsRangeExtenderPatches.cs` brackets the mod's one method that moves the focus (`TerrainExtender.FixedUpdate`), and `BorrowedFocus` says what a focus change
+  means: borrowed, returned, or taken by the player (a switch he makes meanwhile is an ordinary switch, and so is a focus the mod does not give back). Every recorder and flight site that means "the ship he flies" reads `BorrowedFocus.FlownVessel()`; raw `ActiveVessel` stays where stock itself computes for the active vessel.
+- **A lifted ship's recording stands still.** While the mod holds a ship for its ground, the background recorder takes no sample of it and no rails change, and catches up when the mod lets go (`BackgroundRecorder.ModHold.cs`). A supply route finds its depot by its id, not by its landed state, so a lifted depot is still the depot.
+- **The long range is off while the camera is away** from the player's ship: in a far watch from its start to its return, and in a Mission Rewatch. The camera drone is far from everything, so ships would load around it and the mod would take the focus from it. The mod's own steps are skipped; its settings and its file are never written, and a mod the player switched off stays off. After a far watch the range comes back only when the hand-back is finished (ground under the ship, settle check, warp rate; `FarWatchController.HandbackIsUnfinished`), so that the mod's focus jump cannot interrupt it.
+  This cannot lose a ship: the ship check counts every ship by the range in force at the start (`FarWatchShipSafety.IsExposed`), so a ship flying in air that only the long range keeps alive refuses the watch, as one near the player's ship always did. A spent stage with no crew and no control is let go, by the same rule as without the mod. Landed ships past stock's range unload and come back after the watch.
+- **A far watch waits for the jump.** It is refused with `pending-borrowed-focus` while the mod has the focus (about 2 s) or still holds a ship: it lets a ship down at 0.4 m/s from one ship's size up, so a tall ship takes up to about a minute. A Warp to that moves the player's orbiting group beside a replay is refused while the focus is lent.
+- **The near clip plane is Parsek's while a replay is watched.** The mod measures it from the player's ship, which cut off a watched ship close to the camera.
+
+Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative place, because they come from the recording and not from the load range; a loaded far ship is sampled as `parsek-flight-recorder-design.md` 7.2 says; dropped stages are still recorded for 60 s and their crash is taken from the live ship; a route writes a loaded depot through its live parts; a time jump carries every loaded ship.
+
+Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. One small far ship costs nothing measurable: 6.34 ms a frame without it, 6.36 ms with it (PP-98, 2026-12-28). The mod's window sets the range and has an off switch.
+
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, both green 2026-12-28.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
@@ -755,6 +780,26 @@ Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends,
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
 
+## Flexible Docking - docking tubes that bend to the other port
+Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, needs ModuleManager), read in full 2026-12-28 from its source. Three parts (0.625, 1.25 and 2.5 m) with one module, `FlexoTube`, a subclass of stock's `ModuleDockingNode`. Stock's docking events and Parsek's dock recording see it as a docking port.
+
+| What the tube does | What the module does | Recorded as |
+| --- | --- | --- |
+| Goes out and in | plays the clip `Extend`; `IsDeployed` flips at the press on the way out, and on the way in when the clip starts | the deploy events, at the start of the clip |
+| Turns its head to a port in reach | every drawn frame moves four clips (`TranslateXAxis` / `YAxis`, `RotateXAxis` / `YAxis`) at most 2 frames of 401 towards the port, both of a pair at equal weight | `ModulePoseSet` per clip, in frames from the middle: one each 10 frames, and where it comes to stand |
+| Holds the port while docked | keeps the four frames | nothing new |
+| Undocked, goes back to the middle | 1 frame per drawn frame | the same events |
+| Told to go in while it reaches for a port | 2 frames per drawn frame to the middle, then the clip backwards | the same events, then the deploy event |
+
+- **Where a ship starts or ends docked.** The module saves the four targets and goes back to them only when its saved docking state begins with `Docked`; else it starts in the middle. The start snapshot is read the same way. A ship put back at the end of its recording keeps its docking state, targets and partner (`VesselNameSpawn.RemapDockRecordUids`), so its tube stands bent as it was.
+- **Two clips on the same bones.** The deploy clip moves what the four clips move, so the ghost writes them only while the tube stands fully out, half of each clip of a pair (`ModPoseKind.ClipPair`). The bones of the hose are in the four clips alone, so the ghost puts those back once when the tube stops standing out, on Retract and at the start of a loop's next cycle.
+- **Not a player's action.** The head moves by itself, so a flight continued only to look at a docked ship is still dropped as unchanged.
+- **Supply routes.** A stop through a tube is a dock at a docking port, and the docked ship's own parts are found behind it.
+- **Stock's port rotation** is off on these parts.
+- **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
+
+**Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
+
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
 
@@ -925,7 +970,7 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 | Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
 | Konstruction | 0.48M, every MKS install included | Worth it, medium; owner go 2026-12-28 |
 | MKS (Kolonization Systems) | 0.52M | The missing part motions: small, owner go 2026-12-28. Its career, logistics and WOLF: limits for now |
-| Life Support | 0.58M | Works with the stated limit, except its CryoTank: a kerbal left frozen counts as dead |
+| Life Support | 0.58M | Works with the stated limit. A kerbal frozen in its CryoTank stays aboard since 1.0.7 (`design-frozen-kerbals.md`) |
 | Alcubierre warp drive | 0.34M | Advised against |
 
 **Konstruction.**
@@ -940,10 +985,10 @@ Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mod
 - Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
 - It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
 - Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
-- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the family of DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the support for frozen kerbals does not cover them: they are aboard no ship).
 - Colony figures are kept by vessel guid, so a ship Parsek puts back under a new guid starts without them.
 
-**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing, so a recording that ends with him frozen counts him as dead (`KerbalsModule.InferCrewEndState`), as with DeepFreeze (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing; Parsek counts him as aboard, as with DeepFreeze (`design-frozen-kerbals.md`).
 
 **Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
@@ -1028,7 +1073,7 @@ Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Eng
 - A Vessel readout of a later version that is not on the list of path readouts shows "--".
 - While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
 - A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
-- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there, while stock's altimeter reads the camera's (84.8 m): todo WATCH-ALTIMETER-READS-THE-CAMERA.
+- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there. Stock's own gauges read the same values (`FarWatchGaugePatch`, design-far-watch.md 12.1).
 - Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
 - In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
 - In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
@@ -1108,7 +1153,7 @@ Read from the public repositories of github.com/JadeOfMaar after the owner's que
 ## DeepFreeze - frozen kerbals
 DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
 
-- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right, unless the ship undocked or dropped something while a kerbal was frozen.
+- Supported since 1.0.7: a frozen kerbal counts as aboard his ship, the ship comes back with him still frozen, and a ship Parsek removes harms nobody frozen in it. Rules, code and limits: `design-frozen-kerbals.md`; lane FRZ-1 on `modded-cryo`, flown green 2026-12-28.
 - A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
 - Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
 - It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.

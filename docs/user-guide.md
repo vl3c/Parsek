@@ -313,6 +313,8 @@ The **Trajectories** mod is off while you watch: its line, window, keys and tool
 
 **Kerbal Engineer Redux** shows the ship you watch in a Mission Rewatch and while you watch a ship far from your own: its name, situation, altitude, speeds, orbit, attitude and throttle. Numbers a replay does not have, such as delta-v, thrust, mass and G-force, read "--". While the ship you watch is near your own, the mod shows your own ship as always.
 
+With **Physics Range Extender**, its long range is off while you watch a ship far from your own and in a Mission Rewatch, and back when you return to your ship. Landed ships far away unload meanwhile. If another ship is flying in air within the mod's range, you cannot start such a watch: without the long range the game would lose it. When a far landed ship loads, the mod shows it for about two seconds; your recording stays on your own ship.
+
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.
 
 While watching, the **Watching:** box at the top of the screen shows the ghost's name, its distance from your ship and the camera mode. Drag it with the left mouse button to move it out of the way; it always stays fully on screen, clicks on it do not reach the game, and it keeps its spot across game restarts (stored in `GameData/Parsek/PluginData/settings.cfg`, not in your save). Double-click it to put it back in its default spot, just right of the time warp dial.
@@ -594,5 +596,6 @@ Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, 
 - **Contract packs that count vessels can count ghosts.** A replaying ghost looks like the vessel it replays, so a contract from a contract pack (Contract Configurator) that asks for a number of vessels somewhere, such as stations in orbit, may count a ghost as one of them. A ghost is only a replay: its flight's real vessel appears when that flight ends.
 - **Do not add or remove a planet pack, or change the size of the planets with a rescale mod, in a game you are playing.** Saved flights keep the names and orbits of the planets they flew to. Stock KSP has the same limit.
 - **Life support mods** keep each kerbal's supplies in their own data, so a rewind puts those timers back to the rewind point.
+- **Frozen kerbals stay with their ship.** A kerbal frozen with DeepFreeze, or in the CryoTank of USI Life Support, counts as aboard. After a rewind the ship comes back with them still frozen. In a flight you saved with an older Parsek, a kerbal left frozen with DeepFreeze still counts as lost.
 
 None of this happens with stock KSP alone. If a mod's state matters to your game, a regular save before a rewind lets you go back with F9.
