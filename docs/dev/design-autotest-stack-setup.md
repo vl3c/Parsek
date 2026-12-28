@@ -608,7 +608,7 @@ BurstPQS stays out. It is a profile of its own because every save flown on it ha
 flights of the `forged-x25-` presets are computed with the same numbers (`RescaledTable.TwoAndAHalf`,
 compared by `test_provlib.ModdedRescaleProfileTests`, which also asserts every other key equal to
 stock-minimal's). The first boot after a provision is slower: Kopernicus works out the far-away look of each
-resized body and keeps it in GameData. Zips 2 MB. kRPC port base 50680. Lanes PP-135 and PP-136.
+resized body and keeps it in GameData. Zips 2 MB. kRPC port base 50680. Lanes PP-135 to PP-138.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder

@@ -153,6 +153,7 @@ namespace Parsek.Tests
                 log.RemoveRange(said, log.Count - said);
                 log.AddRange(coasts);
                 ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
+                ParsekLog.ResetRateLimitsForTesting(); // and what it said of a launch is said again as the lane flies it
                 Assert.True(seen.Launches.All(l => l.WorstJumpMeters < 5.0), seen.Table());
                 foreach (AuditRow d in seen.Of(LoopEventKind.Dock).Where(d => m.Unit.StationApproachOf(d.Event.Member)?.StationPid == d.Event.StationPid))
                     (d.Event.StationPid == station ? docks : docksElsewhere).Add(d);
