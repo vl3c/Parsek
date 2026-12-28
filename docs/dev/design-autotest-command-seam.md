@@ -6584,7 +6584,11 @@ where the consume runs). Default 60 s budget, `load-in-flight` / `merge-journal-
 `SimulateStockSwitchClick`, world-mutating tail role, `recording` post-mission role. OK payload in
 this order: `targetPid targetIsGhost targetLoaded alarmId stockWouldShowJump jumpShown decision
 jump pressed before after switched sceneLoadRequested alarmRemoved`. Line `alarmjump result` plus
-the payload as `key=value`. Pure half `TestCommandAlarmJump`, applier
+the payload as `key=value`. `clock=kac` (2026-12-28; absent or `stock` is the above, anything else
+`-clock-arg-invalid`) presses the Jump to Ship of the mod Kerbal Alarm Clock instead, through
+`JumpToVessel(target)`, the call its alarm window makes: no alarm, no dialog, `alarmId=0
+jumpShown=true`, `alarmjump-no-kac` (gate-class) when the mod is not running; in FLIGHT the mod
+switches a moment after the press (lane KAC-1). Pure half `TestCommandAlarmJump`, applier
 `ParsekTestCommandAddon.AlarmJump.cs`, mirrored by `AlarmJumpSourceSyncTests`.
 
 #### LaunchSiteProbe (additive; stock's launch-site-clear dialog, read and pressed)

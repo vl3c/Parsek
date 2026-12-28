@@ -36,11 +36,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## KAC-JUMP-TO-SHIP-SKIPS-GATES: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+## ~~KAC-JUMP-TO-SHIP-SKIPS-GATES~~: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane KAC-1 not flown yet; mod support, low]
 
 - Kerbal Alarm Clock 3.14.2.7, `KerbalAlarmClock_WindowAlarm.JumpToVessel`. In flight it stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` calls `FlightGlobals.SetActiveVessel`: no Re-Fly check, no merge / discard step, no switch intent. A far watch and a Mission Rewatch are covered (`CameraDroneSwitchTokenPatch`).
 - Outside flight it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`. The save has no ghosts (`GhostMapPresence.StripFromSave`), the live list has them, so each ghost before the ship in the list opens the ship one place further on. A ship held for a later flight can be flown, too.
-- Direction: the rules stock's alarm dialog has (`AlarmJumpSwitchPatch`): a prefix on the mod's own method, found by name as `KerbalEngineerSwitchPatch` is; in flight `PrepareOwnedVesselSwitch`, elsewhere `DecideLive` and `PrepareNonFlightSwitch`. One pull request, one lane after KER-1, the mod in `modded-parts`.
+- Fix: the rules of the stock alarm dialog's Jump. In flight `KerbalAlarmClockSwitchPatch` reads the stored ship at the start of the worker and decides as `KerbalEngineerSwitchPatch` does; elsewhere `KerbalAlarmClockJumpPatch` refuses or strips the ghosts and arms the Fly intent before the mod saves (`AlarmJumpSwitchPatch.DecideLive`, `PrepareNonFlightSwitch`). An intent is cleared again when the mod could not save. Another shape of the mod: one warning, no patch.
+- Compatibility notes: "Kerbal Alarm Clock".
 
 ---
 

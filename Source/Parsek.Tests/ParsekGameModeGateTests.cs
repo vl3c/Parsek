@@ -299,6 +299,8 @@ namespace Parsek.Tests
             "Parsek.Patches.HackGravitySliderPatch.Prefix",
             "Parsek.Patches.HackGravityTogglePatch.Prefix",
             "Parsek.Patches.GhostTrackingStationInitPatch.Prefix",
+            "Parsek.Patches.KerbalAlarmClockJumpPatch.Prefix",
+            "Parsek.Patches.KerbalAlarmClockSwitchPatch.Prefix",
             "Parsek.Patches.KerbalAutoHireApplicantPatch.Prefix",
             "Parsek.Patches.KerbalCreateCapturePatch.Postfix",
             "Parsek.Patches.KerbalCreateCapturePatch.Prefix",

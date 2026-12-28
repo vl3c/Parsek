@@ -1,0 +1,111 @@
+schema = 1
+id = "KAC-1-kerbal-alarm-clock-jump-to-ship"
+# =====================================================================================
+# KAC-1: KERBAL ALARM CLOCK'S "JUMP TO SHIP" BUTTON TAKES PARSEK'S SWITCH RULES.
+# AUTHORED 2026-12-28 (branch `claude/project-thread-l6dh7y`, todo KAC-JUMP-TO-SHIP-SKIPS-GATES;
+# docs/dev/mod-compatibility-notes.md "Kerbal Alarm Clock"). NEVER FLOWN.
+#
+# THE HOST. KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X Probe`
+# pid 2614652043 16 m beside it) on `modded-parts`, which pins the mod.
+#
+# THE ACT. Every press is the mod's own `JumpToVessel(ship)`, the one call its alarm window makes.
+#   IN FLIGHT, one in-game cell (KerbalAlarmClockSwitch): 1. in a Re-Fly that owns neither ship
+#   (the live session is faked) nothing switches, then or later; 2. while recording, the mod
+#   switches to the probe and the segment starts on it; 3. back: the probe's segment is decided
+#   first (autoMerge on, so no dialog) and that step makes the switch. It discards what it recorded.
+#   FROM THE TRACKING STATION, FLY-4's shape (`AlarmJump clock=kac`): the mod saves
+#   `KACJumpToShip`, loads it and starts the flight by the ship's index; the ghost strip runs and
+#   the TrackingStationFly intent is armed first, so the flight opens a standalone segment on the
+#   probe. `ListHandles kind=chains` waits for that flight's OnFlightReady.
+#
+# NOT HERE. A ghost before the ship in the live list (the strip is the one of every Fly, its
+# reach pinned by TrackingStationGhostRowAndAlarmTests), a ship held for a later flight (the Fly
+# gate's own predicate), a Mission Rewatch and a mouse click on the mod's window.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: KER-1 has the host, but
+# its cell names another mod; both halves of this mod share one flight here. 2 one explicit-UT
+# WarpToUT, to settle. 3 dwells: 2 s twice and 1 s twice, inside the cell. 4/5 no burns, no coasts.
+# 6 retry "none". 7 exact count 1, FLY-4's. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (authored 2026-12-28, todo KAC-JUMP-TO-SHIP-SKIPS-GATES). On eva2-lko-crewed with Kerbal Alarm Clock, the mod's Jump to Ship between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; from the Tracking Station it opens the probe's flight with a standalone segment."
+instanceProfile = "modded-parts"
+tags = ["KAC-1", "kerbal-alarm-clock", "modded-parts", "vessel-switch", "alarm-jump", "scene-trackstation", "ingame-batch", "D1", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "KerbalAlarmClockSwitch" }, expect = "OK", budget = 240 },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "AlarmJump",   args = { vessel = "Kerbal X Probe", clock = "kac" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "chains" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "StopRecording",  expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[KerbalAlarmClock\\] Kerbal Alarm Clock found: version=",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalAlarmClockSwitch scene=FLIGHT",
+  "PASSED: KerbalAlarmClockInGameTests\\.JumpToShip_TakesTheSwitchRules ",
+  # 1. The press in a Re-Fly: refused, dropped, and Kerbal X still flown two seconds later.
+  "(?s)Switch refused sess=kac-ingame-test path=kerbalAlarmClock target=2614652043 .*?\\[KerbalAlarmClock\\] Kerbal Alarm Clock Jump to Ship targetPid=2614652043 route=RefuseReFly modSwitches=False intentArmed=False.*?Kerbal Alarm Clock refused in a Re-Fly: active=3620499050 ",
+  # 2. Recording: the mod's own switch with the intent armed, a segment on the probe.
+  "(?s)Kerbal Alarm Clock Jump to Ship targetPid=2614652043 route=FlightGates modSwitches=True intentArmed=True.*?Kerbal Alarm Clock switch while recording: active=2614652043 target=[0-9]+ recording=True session=2614652043 intent=False",
+  # 3. Back: the probe's segment is decided first and that step switches, not the mod.
+  "(?s)pre-switch auto-resolve: resolution=(?:Merge|Discard) case=A-session .*?targetPid=3620499050.*?Kerbal Alarm Clock Jump to Ship targetPid=3620499050 route=FlightGates modSwitches=False intentArmed=False.*?Kerbal Alarm Clock switch back: active=3620499050 ",
+  # 4. From the Tracking Station: allowed, the strip run and the Fly intent armed before the mod's load.
+  "(?s)alarmjump start targetPid=2614652043 vessel='Kerbal X Probe' targetIsGhost=false .*?decision=leave-to-stock jump=shown clock=kac.*?Kerbal Alarm Clock Jump to Ship targetPid=2614652043 scene=TRACKSTATION decision=LeaveToStock.*?TS Fly pre-stock ghost strip: .*?targetPid=2614652043.*?Kerbal Alarm Clock Jump to Ship intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 sourceScene=TrackingStation",
+  "alarmjump press Kerbal Alarm Clock Jump to Ship targetPid=2614652043 answered=True",
+  "alarmjump result targetPid=2614652043 targetIsGhost=false .*decision=leave-to-stock jump=shown pressed=true .*sceneLoadRequested=true",
+  "\\[SwitchSegment\\] created intentId=\\S+ .*focusedPid=2614652043 focusedName='Kerbal X Probe' reason=TrackingStationFly",
+  "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",
+  "\\[SwitchIntent\\] cleared: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 reason=consumed-into-segment",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal Alarm Clock has another shape than the version read",
+  "pre-switch-dialog opening",
+  "alarmjump rejected",
+  "alarmjump failed",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
