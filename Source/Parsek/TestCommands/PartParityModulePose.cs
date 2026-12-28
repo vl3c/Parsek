@@ -145,7 +145,7 @@ namespace Parsek.TestCommands
                 for (int s = 0; s < row.poses.Length; s++)
                 {
                     ModPoseRow pose = row.poses[s];
-                    if (string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
+                    if (pose.transformField != null && string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
                     if (!Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoPose));

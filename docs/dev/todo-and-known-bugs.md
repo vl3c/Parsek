@@ -178,15 +178,16 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source, not flown; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"), after the current bug fixes; OPEN]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions BUILT 2026-12-28, lane PP-148 not flown yet; the shipyard link OPEN]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
-- Konstruction: the arms of `ModuleServo` (seven parts; saved in `transformDeltas`) stand still, and the orbital shipyards' frames (`PartialDeployPercentage`) are not drawn as built. Medium.
-- MKS: the Tundra habitation ring does not spin (`secondaryAnimationName` of `USIAnimation`) and `USIAnimatedFuelTank` does not inflate. Small.
+- ~~Konstruction: the arms of `ModuleServo` (seven parts; saved in `transformDeltas`) stand still, and the orbital shipyards' frames (`PartialDeployPercentage`) are not drawn as built.~~ Built.
+- ~~MKS: the Tundra habitation ring does not spin (`secondaryAnimationName` of `USIAnimation`) and `USIAnimatedFuelTank` does not inflate.~~ Built.
+- Flights recorded before show an arm, a frame and the tank as they were when the recording began; the ring turns on them too.
 - Not in the go: MKS colony and WOLF payments can be earned again after a rewind (small to medium, on the model of `ModMoneyScope`). Left as limits, large: its hire panel skips `KerbalRoster.HireApplicant`, its logistics follow the mod's own save, WOLF takes ships and crews out of the game.
 - Shipyard builds: a ship built at a base is linked to it, once for Konstruction, Extraplanetary Launchpads and Simple Construction, by the owner's ruling of 2026-12-16 (its own new flight, the base joins as a claimed member; `plans/launch-site-mod-support-priority.md`, rank 3). Medium. Without it a rewind can let the same parts be spent twice.
-- Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames, then the shipyard link as its own PR.
+- Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR.
 
 ---
 

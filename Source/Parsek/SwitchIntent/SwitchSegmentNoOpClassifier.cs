@@ -679,9 +679,10 @@ namespace Parsek
                     }
                     return true;
 
-                // Wing slats that come out and go in by the speed: nobody touched them. The state
-                // at the segment's start is the promotion's, as below.
+                // Wing slats that come out and go in by the speed, a tank that shrinks as it empties:
+                // nobody touched them. The state at the segment's start is the promotion's, as below.
                 case PartEventType.ModulePoseSet when ModPartPoses.IsAutomaticEvent(evt):
+                case PartEventType.ModuleClipPlayed when ModPartPoses.IsAutomaticEvent(evt):
                     passive.AutomaticPoses++;
                     return false;
 

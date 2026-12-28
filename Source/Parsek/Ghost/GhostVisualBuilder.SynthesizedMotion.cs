@@ -936,6 +936,7 @@ namespace Parsek
                 return null;
 
             var infos = new List<RoboticGhostInfo>();
+            Dictionary<Transform, KonstructionServoTransform> konstructionTransforms = null;
             int roboticModuleIndex = 0;
             for (int i = 0; i < prefab.Modules.Count; i++)
             {
@@ -955,6 +956,16 @@ namespace Parsek
                     RoboticGhostInfo joint = TryBuildInfernalJointInfo(prefab, partNode, module, moduleIndex,
                         persistentId, partName, modelRoot, modelNode, cloneMap);
                     if (joint != null) infos.Add(joint);
+                    continue;
+                }
+
+                if (KonstructionServo.IsServoModuleName(moduleName))
+                {
+                    if (konstructionTransforms == null)
+                        konstructionTransforms = new Dictionary<Transform, KonstructionServoTransform>();
+                    RoboticGhostInfo arm = TryBuildKonstructionServoInfo(prefab, module, moduleIndex,
+                        persistentId, partName, modelRoot, modelNode, cloneMap, konstructionTransforms);
+                    if (arm != null) infos.Add(arm);
                     continue;
                 }
 

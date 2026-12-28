@@ -1,0 +1,84 @@
+schema = 1
+id = "PP-148-usi-motion"
+# =====================================================================================
+# PP-148: THE MOVING PARTS OF KONSTRUCTION AND MKS MOVE ON REPLAYS.
+# AUTHORED 2026-12-28 (todo USI-KONSTRUCTION-AND-MKS; docs/dev/mod-compatibility-notes.md
+# "Umbra Space Industries"). NEVER FLOWN.
+#
+# THE HOST. PP-147's: the same save and install (`modded-usi`, both mods 112.0.1).
+#
+# THE ACT is the in-game category UsiMotion, four cells:
+#   1. every part with an arm (crane, claw, gripper, forklift, stabilizer, two wheels): its ghost
+#      against a copy of the model turned and slid by the calls the mod makes;
+#   2. every orbital shipyard shows the frames its material pays for;
+#   3. the MKS habitat ring turns while it is out;
+#   4. a real ship: the crane swings on a shipyard that is paid for while the inflatable tank fills,
+#      read by the recorder's own polls, beside the ghost at the start, on the way and at the end.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: PP-147 has this host, but
+# a red cell here should not cost the weld's lane. 2 one explicit-UT WarpToUT. 3 no dwells outside
+# cell 4 (about 15 s). 4/5 no burns, no coasts. 6 retry "none". 7 exact total. 8 tier operator (modded
+# install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-28, NEVER FLOWN (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction and MKS, the ghosts of every arm, shipyard and the habitat ring move as the mods move the parts, and a real ship with a crane, a shipyard being paid for and an inflating tank stands like its recorded ghost at the start, on the way and at the end."
+instanceProfile = "modded-usi"
+tags = ["PP-148", "konstruction", "mks", "modded-usi", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned ship may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # PP-47's warp: rails, explicit UT, into the sunlit half of the orbit.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "UsiMotion" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the cells build their recordings in memory and commit none.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # Never flown: the total is exact, the split is not pinned until the first green flight.
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=UsiMotion scene=FLIGHT",
+  # Each cell must pass, so a skip is red.
+  "PASSED: UsiMotionGhostTests\\.EveryArmStandsWhereTheModPutsIt ",
+  "PASSED: UsiMotionGhostTests\\.EveryShipyardShowsWhatIsPaidFor ",
+  "PASSED: UsiMotionGhostTests\\.TheHabitatRingTurnsWhileItIsOut ",
+  "PASSED: UsiMotionGhostTests\\.AWorkingShipyardAndItsGhostMatch ",
+  "UsiMotion arms: parts=[1-9][0-9]* wrong=0",
+  "UsiMotion on the way: transforms=[1-9][0-9]* worst [0-9.]+ m [0-9.]+ deg scale [0-9.]+ misses=0 ",
+  "UsiMotion end: transforms=[1-9][0-9]* worst [0-9.]+ m [0-9.]+ deg scale [0-9.]+ misses=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

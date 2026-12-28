@@ -1389,6 +1389,14 @@ namespace Parsek
                 return read;
             }
 
+            if (KonstructionServo.IsServoModuleName(moduleName))
+            {
+                bool read = KonstructionServo.TryReadLive(fields, out positionValue, out bool turns);
+                deadband = turns ? roboticAngularDeadbandDegrees : roboticLinearDeadbandMeters;
+                sourceField = read ? KonstructionServo.ValueSource : null;
+                return read;
+            }
+
             ResolveRoboticFieldPlan(moduleName, out deadband, out string[] scalarFieldNames);
 
             if (TryClassifyLiveServoAngleFromFieldValues(

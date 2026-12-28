@@ -1274,6 +1274,9 @@ namespace Parsek
         /// part itself is one of <see cref="followers"/>.
         /// </summary>
         public InfernalJointGhostInfo infernalJoint;
+        /// <summary>Konstruction servos only (null for every other): the transforms the servo moves,
+        /// of which <see cref="servoTransform"/> is the first.</summary>
+        public KonstructionServoGhostInfo konstructionServo;
         /// <summary>Docked parts that turn (JointTurn): the still frame at the node, whose child
         /// <see cref="servoTransform"/> is; null for every other servo and for a port's ring.</summary>
         public Transform turnPivot;

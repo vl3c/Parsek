@@ -23,6 +23,9 @@ namespace Parsek
         /// <summary>Transforms the module moves by code to a target it keeps, no clip
         /// (<see cref="ModPartModuleRow.poses"/>): ModulePoseSet.</summary>
         Pose,
+        /// <summary>No state of its own, only a held clip that follows a level
+        /// (<see cref="ModPartModuleRow.clips"/>): ModuleClipPlayed.</summary>
+        Level,
     }
 
     /// <summary>One reading of a row's state.</summary>
@@ -322,6 +325,9 @@ namespace Parsek
         internal string limitField;
         /// <summary>Held: the level the clip starts at: the second sample's clip runs from 1 to 2.</summary>
         internal float levelStart;
+        /// <summary>Held: the level is how full the part's own tanks are, all resources together. It
+        /// drains without anyone's doing, so a new level counts from <see cref="ModClipEvents.FillStep"/> on.</summary>
+        internal bool fillLevel;
         /// <summary>Held: a bool instead of a level (0 or 1); not read from a snapshot.</summary>
         internal string flagField;
         /// <summary>Held, with a flag: the saved percent of the clip the placed part opens to. Null for
@@ -588,6 +594,27 @@ namespace Parsek
                 moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
                 clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
                 startMarked = true, ownClip = true, pressEvent = "DeployModule",
+                // The MKS habitat ring turns once it is out, and stands where it is from the retract on.
+                clips = new[] { new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "secondaryAnimationName" } },
+            },
+            // MKS's inflatable tank: the clip stands at the share the tank is filled to.
+            new ModPartModuleRow
+            {
+                moduleName = "USIAnimatedFuelTank", family = ModPartStateFamily.Level,
+                clips = new[] { new ModClipRow { kind = ModClipKind.Held, clipField = "inflateAnimationName", fillLevel = true } },
+            },
+            // Konstruction's orbital shipyards: each frame comes into sight at its share of the material paid.
+            new ModPartModuleRow
+            {
+                moduleName = "USI_BasicDeployableModule", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Show, targetField = "PartialDeployPercentage",
+                        showModule = "USI_DeployableMeshModule", showObject = "MeshName",
+                        showFrom = "ShowAtPercentage", rate = 1000f,
+                    },
+                },
             },
             // KSPWheel (Kerbal Foundries and other wheel packs). A leg's state is its base module's; the
             // clip, its speed and the sliders are other modules' (KspWheelSpec), so the row names no clip.

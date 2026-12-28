@@ -20,6 +20,8 @@ namespace Parsek
         public Transform transform;
         /// <summary>Slide: the two ends are used and the angles are not.</summary>
         public bool slides;
+        /// <summary>Show: each object with the value from which on it is in sight; null for the others.</summary>
+        public List<KeyValuePair<GameObject, float>> shown;
         /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
         public Quaternion before = Quaternion.identity;
         public Vector3 baseAngles;
@@ -151,10 +153,19 @@ namespace Parsek
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
             => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
 
+        /// <summary>Pure: whether an object that comes into sight at one value is in sight at another.</summary>
+        internal static bool ModPoseShows(float from, double value) => value >= from - 1e-4;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void WriteModPose(ModPoseGhostInfo p, double value)
         {
             p.writtenValue = value;
+            if (p.shown != null)
+            {
+                foreach (KeyValuePair<GameObject, float> o in p.shown)
+                    if (o.Key != null) o.Key.SetActive(ModPoseShows(o.Value, value));
+                return;
+            }
             if (p.transform == null) return;
             if (!p.slides)
             {

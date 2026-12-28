@@ -57,7 +57,8 @@ namespace Parsek
             DeployableGhostInfo deployable, HeatGhostInfo heatInfo, LightGhostInfo lightInfo,
             List<ColorChangerGhostInfo> colorChangerInfos, ref SynthesizedMotionGhostInfos synth)
         {
-            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row)
+                && !TryFindModPartModule(prefab, ModPartStateFamily.Level, out module, out row))
                 return;
             BindModPartStowedObjects(partNode, modelRoot, modelNode, cloneMap, persistentId, partName, deployable, row);
             int holder = ModPartModulePoll.ClipHolder(
@@ -65,7 +66,8 @@ namespace Parsek
             if (holder >= 0 && row.clips == null)
             {
                 module = prefab.Modules[holder];
-                ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row);
+                if (!ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out row))
+                    ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Level, out row);
             }
             if (!row.startMarked && row.clips == null) return;
 

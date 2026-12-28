@@ -28,7 +28,7 @@ namespace Parsek
                     if (!ModPartPoses.HasPose(pose, module)) continue;
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
                     ModPoseGhostInfo info = BindModPose(
-                        pose, module, left, modelRoot, modelNode, cloneMap, out string missing);
+                        pose, module, left, prefab, modelRoot, modelNode, cloneMap, out string missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName, $"no transform '{missing}'");
@@ -73,9 +73,11 @@ namespace Parsek
         }
 
         private static ModPoseGhostInfo BindModPose(
-            ModPoseRow pose, object module, bool left, Transform modelRoot, Transform modelNode,
+            ModPoseRow pose, object module, bool left, Part prefab, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, out string missing)
         {
+            if (pose.kind == ModPoseKind.Show)
+                return BindShownObjects(pose, prefab, modelRoot, modelNode, cloneMap, out missing);
             string name = ModPartMember.ReadText(module, pose.transformField);
             missing = name;
             Transform ghost = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out Transform source);
@@ -117,6 +119,30 @@ namespace Parsek
             info.toRotation = to.localRotation;
             info.slideTurns = ModPartPoses.ReadFlag(module, pose.turnsFlag);
             return info;
+        }
+
+        /// <summary>The objects a Show brings into sight, those the ghost has; null when it has none.</summary>
+        private static ModPoseGhostInfo BindShownObjects(
+            ModPoseRow pose, Part prefab, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            missing = null;
+            var info = new ModPoseGhostInfo { unitsPerSecond = pose.rate, shown = new List<KeyValuePair<GameObject, float>>() };
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || module.moduleName != pose.showModule) continue;
+                string name = ModPartMember.ReadText(module, pose.showObject);
+                Transform t = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out _);
+                if (t == null || !ModPartMember.TryReadFloat(module, pose.showFrom, out float from))
+                {
+                    missing = (missing == null ? "" : missing + ",") + name;
+                    continue;
+                }
+                if (info.transform == null) info.transform = t;
+                info.shown.Add(new KeyValuePair<GameObject, float>(t.gameObject, from));
+            }
+            return info.shown.Count > 0 ? info : null;
         }
 
         private static Transform FindNamedModelTransform(Transform modelRoot, string name)

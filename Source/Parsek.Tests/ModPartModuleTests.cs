@@ -92,11 +92,15 @@ namespace Parsek.Tests
             {
                 Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
                 bool poses = row.family == ModPartStateFamily.Pose;
-                if (row.family != ModPartStateFamily.HeatGlow && !poses)
+                bool level = row.family == ModPartStateFamily.Level;
+                if (level) Assert.All(row.clips, c => Assert.True(c.fillLevel && c.clipField != null, row.moduleName));
+                if (row.family != ModPartStateFamily.HeatGlow && !poses && !level)
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
                 Assert.Equal(poses, row.poses != null && row.poses.Length > 0);
                 Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
-                    p.targetField != null && p.transformField != null && p.rate > 0f, row.moduleName));
+                    p.targetField != null && p.rate > 0f && (p.kind == ModPoseKind.Show
+                        ? p.showModule != null && p.showObject != null && p.showFrom != null
+                        : p.transformField != null), row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
                 {
                     // A KSPWheel leg's clip is another module's: KspWheelSpec reads it.

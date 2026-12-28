@@ -12,6 +12,8 @@ Not released yet.
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
+  inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in

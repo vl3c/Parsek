@@ -16,6 +16,8 @@ namespace Parsek
         Turn,
         /// <summary>From one named transform's place to another's.</summary>
         Slide,
+        /// <summary>Objects in sight from a level of their own on (<see cref="ModPoseRow.showModule"/>).</summary>
+        Show,
     }
 
     /// <summary>
@@ -28,7 +30,8 @@ namespace Parsek
         internal ModPoseKind kind;
         /// <summary>The target: the same name live and saved. Signed degrees, or for a Slide a bool.</summary>
         internal string targetField;
-        /// <summary>The config field naming the moved transform. A module that leaves it empty has no such pose.</summary>
+        /// <summary>The config field naming the moved transform. A module that leaves it empty has no such
+        /// pose. Null for a Show.</summary>
         internal string transformField;
 
         /// <summary>Euler: the config field naming the transform whose rest angles the angle is added to.</summary>
@@ -42,6 +45,10 @@ namespace Parsek
         internal string fromField, toField;
         /// <summary>Slide: the config bool with which the rotation goes along.</summary>
         internal string turnsFlag;
+
+        /// <summary>Show: the part's other module, one for each object, and two of ITS config fields: the
+        /// object's name and the level from which on it is in sight.</summary>
+        internal string showModule, showObject, showFrom;
 
         /// <summary>The saved bool of a part standing on the left: the angle turns round, and a Slide
         /// moves the other three transforms when the model has the first of them. Null for none.</summary>
@@ -95,7 +102,7 @@ namespace Parsek
 
         /// <summary>Whether the module has the row's pose at all: its config names the transform.</summary>
         internal static bool HasPose(ModPoseRow pose, object module)
-            => !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
+            => pose.transformField == null || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
 
         internal static bool ReadFlag(object module, string field)
             => field != null && string.Equals(
@@ -205,16 +212,17 @@ namespace Parsek
         internal static Func<string, int, bool> AutomaticPoseForTesting;
 
         /// <summary>
-        /// Whether the event is a pose its module moves by itself from the ship's speed and attitude, so it
-        /// says nothing of the player. Read from the part prefab; a part that is not installed answers false.
+        /// Whether the event is a pose its module moves by itself from the ship's speed and attitude, or a clip
+        /// that follows how full the tank is, so it says nothing of the player. Read from the part prefab; a part that is not installed answers false.
         /// </summary>
         internal static bool IsAutomaticEvent(PartEvent evt)
         {
-            if (evt.eventType != PartEventType.ModulePoseSet || string.IsNullOrEmpty(evt.partName)) return false;
+            bool clip = evt.eventType == PartEventType.ModuleClipPlayed;
+            if ((!clip && evt.eventType != PartEventType.ModulePoseSet) || string.IsNullOrEmpty(evt.partName)) return false;
             if (AutomaticPoseForTesting != null) return AutomaticPoseForTesting(evt.partName, evt.moduleIndex);
             try
             {
-                return ReadPrefabAutomatic(evt.partName, evt.moduleIndex);
+                return ReadPrefabAutomatic(evt.partName, evt.moduleIndex, clip);
             }
             catch (Exception ex)
             {
@@ -225,11 +233,13 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ReadPrefabAutomatic(string partName, int ordinal)
+        private static bool ReadPrefabAutomatic(string partName, int ordinal, bool clip)
         {
             Part prefab = PartLoader.getPartInfoByName(partName)?.partPrefab;
-            return prefab != null && prefab.Modules != null
-                && IsAutomatic(ModPartModulePoll.ModuleNames(prefab), m => prefab.Modules[m], ordinal);
+            if (prefab == null || prefab.Modules == null) return false;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            return clip ? ModPartModulePoll.IsFillClip(names, FlightRecorder.StockPosesDeploy(prefab), ordinal)
+                : IsAutomatic(names, m => prefab.Modules[m], ordinal);
         }
 
         /// <summary>Pure over the modules: whether the pose of that ordinal is one its module moves by itself.</summary>
