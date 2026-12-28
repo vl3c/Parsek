@@ -764,7 +764,7 @@ Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC B
 - A booster dropped and left behind is never caught, because it is not loaded; Parsek judges its fall as any stage's. Re-Fly of the booster is how a player flies both, and the Re-Fly design lets a re-flown ship dock with a real one. The save it goes back to must already have the recovery ship in place.
 - A likely fault: `receiverId`, `hookRopePairs` and `animatedExtraHookIds` name parts by `persistentId`. When Parsek puts a ship with a caught booster into the world at the end of its recording, the parts get new ids (`VesselSnapshotOps.RegeneratePartIdentities`) and these keep the old ones. The mod then does not know its booster: Release does nothing and the joint is not locked. `sourceRootFlightId` goes stale the same way, so the released booster would lose its old name.
 
-**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. Todo KIU-PACK-SUPPORT.
+**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. All of it has the owner's go (2026-12-28), after the current bug fixes. Todo KIU-PACK-SUPPORT.
 
 **Status:** read from the source and configs; nothing flown. Not read: the release zips on GitHub and SpaceDock.
 
