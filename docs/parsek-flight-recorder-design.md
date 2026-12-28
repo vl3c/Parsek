@@ -379,6 +379,8 @@ When a vessel physically separates into independent assemblies (staging, undocki
 
 An EVA is a split in the recording DAG like the others, but it is NOT a rewind split: Re-Fly is for vessel separations only (staging, decoupling, undocking; owner ruling 2026-09-27), so an EVA BranchPoint never carries a Rewind Point and an EVA kerbal is never an Unfinished Flight. See `parsek-rewind-to-separation-design.md` section 1.5.
 
+**Each shot of a gun is a piece of the flight** (Impact!, 2026-12-28, todo IMPACT-GUN-SHOTS). A mod's gun that shoots off a small probe raises no separation event in KSP. The shot is recorded all the same as a separated piece with its own Recording, from the shot until it hits or is left behind, whether the player is flying the gun ship or the shot before. It makes no Rewind Point (`parsek-rewind-to-separation-design.md` section 1.5).
+
 ### 4.7 Breakup Events (Crash Coalescing)
 
 Crashes, overheating, and structural failures can produce many fragments across multiple physics frames. Rather than recording 20 individual SPLIT events in rapid succession, Parsek coalesces all separation events within a short time window (default 0.5 seconds) into a single BREAKUP tree event.
