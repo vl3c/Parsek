@@ -36,9 +36,13 @@ namespace Parsek
         internal static int StockModLamp(Part p)
         {
             int index = StockLampIndex(p);
-            return index >= 0 && ModPartModuleTable.TryGetRow(
-                p.Modules[index].moduleName, ModPartStateFamily.Lamp, out _) ? Number(index) : 0;
+            return index >= 0 && IsLampModule(p.Modules[index].moduleName, p.partInfo?.name) ? Number(index) : 0;
         }
+
+        /// <summary>Pure: whether a module of this name has a Lamp row on this part.</summary>
+        internal static bool IsLampModule(string moduleName, string partName)
+            => ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Lamp, out ModPartModuleRow row)
+                && row.IsLampOf(partName);
 
         /// <summary>Pure: what a lit lamp's LightOn carries: the state itself where that is a number (the
         /// flash pattern of an Aviation Lights lamp), else 0.</summary>

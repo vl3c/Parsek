@@ -105,7 +105,7 @@ namespace Parsek.Tests
             side.Poll(1040.0);
             Assert.Equal(new[]
             {
-                (1020.0, 0, 0f), (1030.0, 2, 2f), (1030.0, 3, ModPartPoses.TextCode("XEN")),
+                (1020.0, 0, 0f), (1030.0, 2, 2f), (1030.0, 3, ModPoseRow.TextCode("XEN")),
             }, side.Events().Skip(before).Select(e => (e.ut, e.moduleIndex, e.value)));
             Assert.All(side.Events(), e => Assert.Equal(PartEventType.ModulePoseSet, e.eventType));
         }
@@ -127,7 +127,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 new KeyValuePair<int, float>(0, 0f), new KeyValuePair<int, float>(1, 1f),
-                new KeyValuePair<int, float>(2, ModPartPoses.TextCode("LFO")), new KeyValuePair<int, float>(3, 0.7f),
+                new KeyValuePair<int, float>(2, ModPoseRow.TextCode("LFO")), new KeyValuePair<int, float>(3, 0.7f),
             }, b.modPoseTargets);
         }
 
@@ -139,10 +139,106 @@ namespace Parsek.Tests
                 "LFO", "LQT", "EC", "MON", "XEN", "ARG", "LIH", "NFL", "ORE", "CSP", "COM", "CNT", "DRT", "EQT", "EMS",
                 "FRT", "FPS", "SKS", "SOL", "SAS", "SPT", "FOD", "OXY", "WAT", "LSU", "SPU", "MLC",
             };
-            float[] codes = ids.Select(ModPartPoses.TextCode).ToArray();
+            float[] codes = ids.Select(ModPoseRow.TextCode).ToArray();
             Assert.Equal(ids.Length, codes.Distinct().Count());
             Assert.All(codes, c => Assert.True(c >= 1f && c < 16777216f && c == (float)Math.Floor(c)));
             Assert.All(codes, c => Assert.Equal(c, (float)(double)c));
+        }
+
+        // ------------------------------------------------------------- lamps
+
+        private const string Lamp = ModPartModuleTable.KerbetrotterLight, Look = ModPartModuleTable.KerbetrotterMultiLight;
+        private const string Changer = ModPartModuleTable.ColorChangerModuleName, Airlock = "Lynx.RearAirlock";
+
+        private static ModuleColorChanger LampModule(string name)
+        {
+            var lamp = Module<ModuleColorChanger>(name);
+            lamp.toggleInFlight = true;
+            return lamp;
+        }
+
+        // catches: a lamp counted twice, the lamp 0 of older recordings moving, a pod's second colour
+        // changer recorded for the airlock's sake.
+        [Theory]
+        [InlineData("Lynx.Cockpit", new[] { Changer, Lamp }, new[] { 2 }, 0)]
+        [InlineData("Lynx.CargoBay.Ramp", new[] { Lamp, Lamp }, new[] { 2 }, 1)]
+        [InlineData("Lynx.CargoBay.Big", new[] { Lamp }, null, 1)]
+        [InlineData("Lynx.Bumper", new[] { Look, Changer }, null, 0)]
+        [InlineData(Airlock, new[] { Changer, Look, Changer }, new[] { 3 }, 1)]
+        [InlineData("Another.Airlock", new[] { Changer, Look, Changer }, null, 0)]
+        [InlineData("mk1pod", new[] { Changer, Changer }, null, 0)]
+        public void EachLamp_HasItsNumber(string part, string[] modules, int[] numbered, int savedStockLamp)
+        {
+            Part p = MakeVessel(part, modules.Select(m => m == Look
+                ? Module<SwitchStub>(m) : (PartModule)LampModule(m)).ToArray()).parts[0];
+            Assert.Equal(numbered, ModPartModulePoll.LampNumbers(p)?.ToArray());
+            Assert.Equal(savedStockLamp, ModPartLamps.StockModLamp(p));
+            Assert.Equal(modules[0] == Look ? 1 : 0, ModPartLamps.StockLampIndex(p));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheHeadlight_IsRecordedBesideTheCabin(bool background)
+        {
+            ModuleColorChanger cabin = LampModule(Changer), headlight = LampModule(Lamp);
+            Vessel v = MakeVessel("Lynx.Cockpit", cabin, headlight);
+            Side side = background ? BackgroundSide(v) : ActiveSide(v);
+            side.Poll(1010.0);
+            headlight.animState = true;
+            side.Poll(1020.0);
+            side.Poll(1025.0);
+            cabin.animState = true;
+            side.Poll(1030.0);
+            headlight.animState = false;
+            side.Poll(1040.0);
+            Assert.Equal(new[] { (1020.0, PartEventType.LightOn, 2), (1040.0, PartEventType.LightOff, 2) },
+                side.Events().Select(e => (e.ut, e.eventType, e.moduleIndex)));
+        }
+
+        // A pod with two lit colour changers lists no lamp: only the airlock has a row for them.
+        [Theory]
+        [InlineData(Airlock, true)]
+        [InlineData("mk1pod", false)]
+        public void TheSnapshot_ListsTheAirlocksTailLamps_AndNoPods(string part, bool listed)
+        {
+            var node = new ConfigNode("PART");
+            node.AddValue("name", part);
+            foreach (var (name, key, value) in new[]
+                { (Changer, "animState", "False"), (Look, "numModel", "1"), (Changer, "animState", "True") })
+            {
+                ConfigNode module = node.AddNode("MODULE");
+                module.AddValue("name", name);
+                module.AddValue(key, value);
+            }
+            SnapshotPartBaseline b = GhostVisualBuilder.TryParseSnapshotPartBaseline(node);
+            Assert.False(b.colorChangerOn);
+            Assert.Equal(listed ? new[] { 3 } : null, b.modLamps?.Select(l => l.Key).ToArray());
+        }
+
+        // The bumper's lamp is saved as a stock colour changer, and its lights are driven as a mod lamp's.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ALampSavedAsTheStockOne_StandsAsSaved(bool lit)
+        {
+            var lamp = new ModLampGhostInfo { partPersistentId = Pid, lamp = 0, savedLamp = 0, glow = new ModLampGlow() };
+            var state = new GhostPlaybackState
+            {
+                synthesizedMotionInfos = new SynthesizedMotionGhostInfos { modLamps = new List<ModLampGhostInfo> { lamp } },
+            };
+            GhostPlaybackLogic.ApplyModLampBaseline(state, Pid, new SnapshotPartBaseline { colorChangerOn = lit });
+            GhostPlaybackLogic.UpdateModLamps(state, 60.0, 1f);
+            Assert.Equal((lit, lit ? 1f : 0f), (lamp.writtenEnabled, lamp.glow.writtenLevel));
+        }
+
+        [Fact]
+        public void TheColourChangers_AreCountedWithTheModsOwn()
+        {
+            var node = new ConfigNode("PART");
+            foreach (string name in new[] { Look, Changer, "ModuleLight", Lamp }) node.AddNode("MODULE").AddValue("name", name);
+            Assert.Equal(new[] { Changer, Lamp },
+                GhostVisualBuilder.CollectColorChangerModuleNodes(node).Select(n => n.GetValue("name")));
         }
 
         // ------------------------------------------------------------- what the ghost is sent to
@@ -195,10 +291,10 @@ MODULE { name = ModuleKerbetrotterTextureShift
             ModPoseLabelRule rule = Assert.Single(ModPartPoses.LabelRules(config, "Resources"));
             Assert.Equal(new[] { "Plaque", "Plaque2" }, rule.names);
             var label = new ModPoseLabel { property = rule.property, offsets = rule.offsets };
-            Assert.Equal(new Vector2(0.421f, -0.215f), label.OffsetOf(ModPartPoses.TextCode("XEN")));
-            Assert.Equal(new Vector2(0.0713f, 0f), label.OffsetOf(ModPartPoses.TextCode("LFO")));
+            Assert.Equal(new Vector2(0.421f, -0.215f), label.OffsetOf(ModPoseRow.TextCode("XEN")));
+            Assert.Equal(new Vector2(0.0713f, 0f), label.OffsetOf(ModPoseRow.TextCode("LFO")));
             // Contents the module does not list: the texture as it is.
-            Assert.Equal(new Vector2(0f, 0f), label.OffsetOf(ModPartPoses.TextCode("ORE")));
+            Assert.Equal(new Vector2(0f, 0f), label.OffsetOf(ModPoseRow.TextCode("ORE")));
             Assert.Empty(ModPartPoses.LabelRules(null, "Resources"));
         }
 

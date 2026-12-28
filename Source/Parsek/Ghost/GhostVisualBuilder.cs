@@ -1690,7 +1690,7 @@ namespace Parsek
                     heatInfo, lightInfo, colorChangerInfos);
             if (hasModPartModules)
                 BuildModLamps(prefab, partNode, partRoot.transform, modelRoot, modelNode.transform, cloneMap,
-                    persistentId, partName, ref synthesizedMotionInfos);
+                    persistentId, partName, colorChangerInfos, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);
@@ -1856,7 +1856,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The ModuleColorChanger MODULE nodes of one PART node, in declaration order.
+        /// The colour changer MODULE nodes of one PART node, in declaration order.
         /// Pure over ConfigNode: never null, possibly empty.
         /// </summary>
         internal static List<ConfigNode> CollectColorChangerModuleNodes(ConfigNode partNode)
@@ -1870,7 +1870,7 @@ namespace Parsek
             for (int m = 0; m < moduleNodes.Length; m++)
             {
                 if (moduleNodes[m] == null) continue;
-                if (moduleNodes[m].GetValue("name") == "ModuleColorChanger")
+                if (IsColorChangerName(moduleNodes[m].GetValue("name")))
                     found.Add(moduleNodes[m]);
             }
             return found;

@@ -1017,6 +1017,8 @@ namespace Parsek
     internal class ColorChangerGhostInfo
     {
         public uint partPersistentId;
+        // Its module's place among the part's colour changers, from 1; 0 when no such module made it.
+        public int changerNumber;
         public string shaderProperty;      // "_EmissiveColor" or "_BurnColor"
         public bool isCabinLight;          // true = Pattern A (toggle), false = Pattern B (reentry)
         // True only for a colour changer a ModuleAblator drives (the reentry char); a

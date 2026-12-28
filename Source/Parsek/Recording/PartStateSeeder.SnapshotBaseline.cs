@@ -446,7 +446,8 @@ namespace Parsek
                 baseline.cargoBayOpen = null;
             }
             ReadSnapshotModPartModules(
-                modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler, baseline);
+                modules, partNode.GetValue("name"), hasDedicatedAnimateHandler && !modPosesInStockPlace,
+                !hasDedicatedAnimateHandler, baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
@@ -504,7 +505,7 @@ namespace Parsek
         /// before a standalone ModuleAnimateGeneric, a light module stands where the colour changer does.
         /// </summary>
         private static void ReadSnapshotModPartModules(
-            ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
+            ConfigNode[] modules, string partName, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
         {
             if (!HasTableModule(modules)) return;
             List<string> names = SnapshotModuleNames(modules);
@@ -518,7 +519,8 @@ namespace Parsek
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
                         ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
-                        if (row.family == ModPartStateFamily.Lamp && row.ReadSaved(modules[i]) == ModPartStateRead.On)
+                        if (row.family == ModPartStateFamily.Lamp && row.IsLampOf(partName)
+                            && row.ReadSaved(modules[i]) == ModPartStateRead.On)
                         {
                             if (baseline.modLamps == null) baseline.modLamps = new List<KeyValuePair<int, float>>();
                             baseline.modLamps.Add(new KeyValuePair<int, float>(ModPartLamps.Number(i),

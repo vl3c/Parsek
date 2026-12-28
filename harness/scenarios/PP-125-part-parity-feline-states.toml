@@ -18,7 +18,7 @@ tier = "operator"
 # subclasses and poses with a button. The closing FelineRoverParts batch checks those: every part with
 # a cover, mount, lamp look or tank label beside a REAL spawned one, before and after a change; the bay
 # docking port's height, folded, out and moved; the rotors and the boat's propeller at their engine's
-# power. Each cell needs the mod, spawns its own parts and takes them away.
+# power; each lamp on its own switch, with the light it casts beside the real part's. Each cell needs the mod, spawns its own parts and takes them away.
 #
 # `states=all` with no `contexts=` plans every orbit state case and no stowed one, so
 # nothing of PP-124 is repeated. Each case photographs the part beside three ghosts: the one
@@ -105,13 +105,14 @@ required = [
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # The number of cells is pinned; the split is pinned whole on the first green flight.
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FelineRoverParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FelineRoverParts scene=FLIGHT",
   # A cell skips when no part carries its module; this install carries the mod, so each must pass.
   "PASSED: FelineRoverGhostTests\\.EverySwitchedPartLooksLikeTheRealOne ",
   "PASSED: FelineRoverGhostTests\\.EveryFieldOfARowIsOnItsModule ",
   "PASSED: FelineRoverGhostTests\\.TheDockingPortStandsAtItsHeight ",
   "PASSED: FelineRoverGhostTests\\.ARealRotorHasNoSpeedCurve ",
   "PASSED: FelineRoverGhostTests\\.EveryRotorTurnsWithItsEngine ",
+  "PASSED: FelineRoverGhostTests\\.EveryLampHasItsOwnSwitch ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

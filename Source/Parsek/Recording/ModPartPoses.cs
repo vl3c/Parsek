@@ -84,8 +84,33 @@ namespace Parsek
 
         /// <summary>Pure: this pose's target from its live or saved text; null when it says none.</summary>
         internal float? ReadTarget(string raw)
-            => kind != ModPoseKind.Label ? ModPartPoses.ParseTarget(raw)
-                : string.IsNullOrEmpty(raw) ? (float?)null : ModPartPoses.TextCode(raw.Trim());
+            => kind != ModPoseKind.Label ? ParseTarget(raw)
+                : string.IsNullOrEmpty(raw) ? (float?)null : TextCode(raw.Trim());
+
+        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
+        internal static float? ParseTarget(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return null;
+            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
+            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
+        }
+
+        /// <summary>
+        /// Pure: a text as a number an event can carry: its 24-bit FNV-1a hash, which a float holds exactly,
+        /// never 0. The ghost compares it with the codes of the texts it knows, so no list has to be found
+        /// again by its order.
+        /// </summary>
+        internal static float TextCode(string text)
+        {
+            uint hash = 2166136261u;
+            unchecked
+            {
+                foreach (char c in text) hash = (hash ^ c) * 16777619u;
+            }
+            uint code = (hash >> 24) ^ (hash & 0xFFFFFFu);
+            return code == 0u ? 1f : code;
+        }
     }
 
     /// <summary>What one label module moves: the objects, the texture and its offset by the code of the choice.</summary>
@@ -154,15 +179,6 @@ namespace Parsek
             return entries;
         }
 
-        /// <summary>Pure: a target from its live or saved text; null when it is neither a number nor a bool.</summary>
-        internal static float? ParseTarget(string raw)
-        {
-            if (string.IsNullOrEmpty(raw)) return null;
-            if (bool.TryParse(raw.Trim(), out bool on)) return on ? 1f : 0f;
-            return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
-                && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
-        }
-
         /// <summary>Pure: a Show's groups by the target that shows them.</summary>
         internal static List<List<string>> GroupNames(ModPoseRow pose, string list)
         {
@@ -192,8 +208,8 @@ namespace Parsek
                     string id = setup.GetValue("ID");
                     string[] offset = (setup.GetValue("Offset") ?? string.Empty).Split(',');
                     if (string.IsNullOrEmpty(id)) continue;
-                    float? x = ParseTarget(offset[0]), y = offset.Length > 1 ? ParseTarget(offset[1]) : null;
-                    rule.offsets[TextCode(id.Trim())] = new Vector2(x ?? 0f, y ?? 0f);
+                    float? x = ModPoseRow.ParseTarget(offset[0]), y = offset.Length > 1 ? ModPoseRow.ParseTarget(offset[1]) : null;
+                    rule.offsets[ModPoseRow.TextCode(id.Trim())] = new Vector2(x ?? 0f, y ?? 0f);
                 }
                 if (!string.IsNullOrEmpty(rule.property)) rules.Add(rule);
             }
@@ -205,23 +221,7 @@ namespace Parsek
         {
             ConfigNode deploy = partNode == null ? null
                 : Array.Find(partNode.GetNodes("MODULE"), m => m.GetValue("name") == "ModuleAnimateGeneric");
-            return deploy != null && !(ParseTarget(deploy.GetValue("animTime")) >= 0.999f);
-        }
-
-        /// <summary>
-        /// Pure: a text as a number an event can carry: its 24-bit FNV-1a hash, which a float holds exactly,
-        /// never 0. The ghost compares it with the codes of the texts it knows, so no list has to be found
-        /// again by its order.
-        /// </summary>
-        internal static float TextCode(string text)
-        {
-            uint hash = 2166136261u;
-            unchecked
-            {
-                foreach (char c in text) hash = (hash ^ c) * 16777619u;
-            }
-            uint code = (hash >> 24) ^ (hash & 0xFFFFFFu);
-            return code == 0u ? 1f : code;
+            return deploy != null && !(ModPoseRow.ParseTarget(deploy.GetValue("animTime")) >= 0.999f);
         }
 
         /// <summary>Stores a target; the rest is the absence of one.</summary>

@@ -12,7 +12,7 @@ namespace Parsek.InGameTests
 {
     /// <summary>
     /// Feline Utility Rovers' own modules on ghosts (todo FELINE-ROVER-PARTS), each compared with the real
-    /// part: covers, mounts, lamp looks and tank labels, the docking port's height and the rotors. Every
+    /// part: covers, mounts, lamp looks and tank labels, the lamps, the docking port's height and the rotors. Every
     /// cell skips when the mod is not installed.
     /// </summary>
     public class FelineRoverGhostTests
@@ -338,6 +338,126 @@ namespace Parsek.InGameTests
                 ParsekLog.Info("TestRunner", string.Format(IC, "{0} height: {1} transforms={2} worst={3:F4} m",
                     Category, what, port.clip.transforms.Count, worst));
             });
+
+        // ------------------------------------------------------------- lamps
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "Every lamp of a rover part is lit by its own switch alone: the ghost casts the light the real part casts, from its start and from the recorded switch, and only the lamp's own surfaces glow")]
+        public IEnumerator EveryLampHasItsOwnSwitch()
+        {
+            var wrong = new List<string>();
+            int lamps = 0, lights = 0;
+            IEnumerator run = OnEveryRealPart(
+                PartsWith(ModPartModuleTable.KerbetrotterLight, ModPartModuleTable.KerbetrotterMultiLight),
+                (prefab, real) => CompareLamps(prefab, real, wrong, lit =>
+                {
+                    lamps++;
+                    lights += lit;
+                }));
+            while (run.MoveNext()) yield return run.Current;
+            ParsekLog.Info("TestRunner", $"{Category} lamps: lamps={lamps} lights={lights} wrong={wrong.Count}");
+            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{Category} lamps wrong: {line}");
+            InGameAssert.IsTrue(lights > 0, "no real lamp cast a light");
+            InGameAssert.IsTrue(wrong.Count == 0, $"{wrong.Count} differ, first {(wrong.Count > 0 ? wrong[0] : "")}");
+        }
+
+        private static IEnumerator CompareLamps(Part prefab, Part real, List<string> wrong, Action<int> done)
+        {
+            string what = prefab.partInfo.name;
+            List<int> changers = Enumerable.Range(0, real.Modules.Count).Where(m => real.Modules[m] is ModuleColorChanger).ToList();
+            List<ConfigNode> configs = GhostVisualBuilder.CollectColorChangerModuleNodes(prefab.partInfo.partConfig);
+            InGameAssert.AreEqual(configs.Count, changers.Count, what + ": the colour changers of the config and the part");
+            List<int> numbered = ModPartModulePoll.LampNumbers(real) ?? new List<int>();
+            int stock = ModPartLamps.StockLampIndex(real);
+            IEnumerator wait = Seconds(0.5f);
+            while (wait.MoveNext()) yield return wait.Current;
+            double t0 = Planetarium.GetUniversalTime();
+            Recording dark = RecordingOf(prefab, real, t0);
+            for (int c = 0; c < changers.Count; c++)
+            {
+                int number = changers[c] == stock ? 0 : ModPartLamps.Number(changers[c]);
+                if (number > 0 && !numbered.Contains(number))
+                {
+                    wrong.Add($"{what} lamp {number}: not recorded");
+                    continue;
+                }
+                var changer = (ModuleColorChanger)real.Modules[changers[c]];
+                changer.ToggleEvent();
+                // The real lamp takes 1.25 s to its full light.
+                wait = Seconds(2f);
+                while (wait.MoveNext()) yield return wait.Current;
+                List<string> lit = LitLights(real.transform);
+                ParsekLog.Info("TestRunner", $"{Category} lamp {what} {number}: lights [{string.Join("; ", lit.ToArray())}] " +
+                    $"real glow [{RealGlows(real)}]");
+                int index = c;
+                void Check(string when, Recording rec, double ut) => WithGhost(rec, state =>
+                {
+                    Play(rec, state, ut);
+                    string problem = LampDifference(lit, configs, index, state, real.persistentId);
+                    if (problem != null) wrong.Add($"{what} lamp {number} {when}: {problem}");
+                });
+                Check("lit at the start", RecordingOf(prefab, real, t0), t0 + 1.0);
+                dark.PartEvents.Clear();
+                dark.PartEvents.Add(new PartEvent
+                {
+                    ut = t0 + 100.0, partPersistentId = real.persistentId, partName = what,
+                    eventType = PartEventType.LightOn, moduleIndex = number,
+                });
+                Check("lit in flight", dark, t0 + 110.0);
+                done(lit.Count);
+                changer.ToggleEvent();
+                wait = Seconds(2f);
+                while (wait.MoveNext()) yield return wait.Current;
+            }
+        }
+
+        /// <summary>The Unity lights that shine under a part, by name and strength.</summary>
+        private static List<string> LitLights(Transform root)
+            => root.GetComponentsInChildren<Light>(false).Where(l => l.enabled && l.intensity > 0.001f)
+                .Select(l => string.Format(IC, "{0} {1} {2:F2} {3:F1}", l.name, l.type, l.intensity, l.range))
+                .OrderBy(l => l, StringComparer.Ordinal).ToList();
+
+        /// <summary>The surfaces of the real part that glow now. Logged, not judged: stock's part highlight
+        /// writes a lamp's colour onto the part's other surfaces too.</summary>
+        private static string RealGlows(Part real)
+        {
+            var block = new MaterialPropertyBlock();
+            return string.Join("; ", real.GetComponentsInChildren<MeshRenderer>(false).Where(r =>
+            {
+                r.GetPropertyBlock(block);
+                return r.sharedMaterial != null && r.sharedMaterial.HasProperty("_EmissiveColor")
+                    && block.GetColor("_EmissiveColor").maxColorComponent > 0.01f;
+            }).Select(r => r.name).Distinct().ToArray());
+        }
+
+        private static string LampDifference(
+            List<string> lit, List<ConfigNode> configs, int lamp, GhostPlaybackState state, uint pid)
+        {
+            Transform ghost = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
+            if (ghost == null) return "no part on the ghost";
+            List<string> shown = LitLights(ghost);
+            if (!shown.SequenceEqual(lit))
+                return $"lights [{string.Join("; ", shown.ToArray())}], the real part [{string.Join("; ", lit.ToArray())}]";
+            List<ColorChangerRendererFilter> filters = configs.ConvertAll(GhostVisualBuilder.ParseColorChangerRendererFilter);
+            var surfaces = new int[configs.Count];
+            foreach (MeshRenderer r in ghost.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material material = r.sharedMaterial;
+                if (material == null) continue;
+                // Two of a ramp's lamps write its walls; the module that comes last is the one seen.
+                int c = filters.FindLastIndex(f => GhostVisualBuilder.ColorChangerKeepsRenderer(f, r.name, new[] { material.name }));
+                string property = c < 0 ? null : configs[c].GetValue("shaderProperty");
+                if (c < 0 || !material.HasProperty(property)) continue;
+                surfaces[c]++;
+                Color wanted = GhostVisualBuilder.EvaluateColorChangerColor(configs[c], c == lamp ? 1f : 0f);
+                Color glow = material.GetColor(property);
+                if (Mathf.Abs(glow.r - wanted.r) + Mathf.Abs(glow.g - wanted.g) + Mathf.Abs(glow.b - wanted.b) > 0.01f)
+                    return $"'{r.name}' of colour changer {c} glows {glow}, not {wanted}";
+            }
+            if (surfaces.Contains(0)) return $"colour changer {Array.IndexOf(surfaces, 0)} has no surface on the ghost";
+            return null;
+        }
 
         // ------------------------------------------------------------- rotors
 

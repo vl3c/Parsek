@@ -181,7 +181,7 @@ namespace Parsek.TestCommands
 
         /// <summary>The target a press ends at; 0 when its config cannot be read.</summary>
         internal static float EndTarget(PartParityPosePress press, Func<string, string> readText)
-            => press.EndField == null ? 1f : ModPartPoses.ParseTarget(readText(press.EndField)) ?? 0f;
+            => press.EndField == null ? 1f : ModPoseRow.ParseTarget(readText(press.EndField)) ?? 0f;
 
         private static PartParityStateOption Option(PartParityStateModule m, ModPoseRow row, PartParityPosePress press,
             int ordinal, float target, bool left)
@@ -431,7 +431,7 @@ namespace Parsek.TestCommands
             => string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
 
         private static float? ReadTarget(PartModule module, PartParityPoseOption o)
-            => ModPartPoses.ParseTarget(ModPartMember.ReadText(module, o.Row.targetField));
+            => ModPoseRow.ParseTarget(ModPartMember.ReadText(module, o.Row.targetField));
 
         /// <summary>The module's KSPAction; refused when the pose is not at its rest or did not leave it.</summary>
         internal static string Press(PartParityStateRun run, out string detail)

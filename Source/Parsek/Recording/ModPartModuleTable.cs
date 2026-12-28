@@ -743,6 +743,17 @@ namespace Parsek
             {
                 moduleName = MultiPointLightModuleName, family = ModPartStateFamily.Lamp, stateField = "isOn",
             },
+            // Kerbetrotter's headlights and bay lamps, a ModuleColorChanger that lights Unity lights too.
+            new ModPartModuleRow
+            {
+                moduleName = KerbetrotterLight, family = ModPartStateFamily.Lamp, stateField = "animState",
+            },
+            // The rover's airlock switches its windows and its tail lamps with one stock module each.
+            new ModPartModuleRow
+            {
+                moduleName = ColorChangerModuleName, family = ModPartStateFamily.Lamp, stateField = "animState",
+                lampPartName = "Lynx.RearAirlock",
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -775,6 +786,8 @@ namespace Parsek
         internal const string KerbetrotterMeshToggle = "ModuleKerbetrotterMeshToggle";
         internal const string KerbetrotterMeshSwitch = "ModuleKerbetrotterMeshSwitch";
         internal const string KerbetrotterMultiLight = "ModuleKerbetrotterMultiLight";
+        internal const string KerbetrotterLight = "ModuleKerbetrotterLight";
+        internal const string ColorChangerModuleName = "ModuleColorChanger";
         internal const string KerbetrotterResourceSwitch = "ModuleKerbetrotterResourceSwitch";
         internal const string KerbetrotterDockingHeight = "ModuleKerbetrotterDockingAdjustment";
         /// <summary>Moves a label's texture to the place of the chosen contents (<see cref="ModPoseKind.Label"/>).</summary>
@@ -1014,11 +1027,13 @@ namespace Parsek
             return index;
         }
 
-        /// <summary>Whether the table covers the module; false for every stock module.</summary>
+        /// <summary>Whether the table covers the module; false for every stock module. A row for one part
+        /// alone (<see cref="ModPartModuleRow.lampPartName"/>) does not count, so no pod is looked at for
+        /// it: that part carries another covered module.</summary>
         internal static bool Covers(string moduleName)
-            => !string.IsNullOrEmpty(moduleName) && ByName.ContainsKey(moduleName);
+            => Array.Exists(RowsOf(moduleName), r => r.lampPartName == null);
 
-        /// <summary>The rows of a module name, one per family; empty for every stock module.</summary>
+        /// <summary>The rows of a module name, one per family.</summary>
         internal static ModPartModuleRow[] RowsOf(string moduleName)
             => !string.IsNullOrEmpty(moduleName) && ByName.TryGetValue(moduleName, out ModPartModuleRow[] rows)
                 ? rows : NoRows;

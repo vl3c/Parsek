@@ -3,7 +3,7 @@
 Todo FELINE-ROVER-PARTS. The mod (1.3.6, pinned) joins the `modded-parts` install. PP-124 is PP-28's
 shape: every part as new. PP-125 is PP-29's: every deployed state, then the in-game category
 `FelineRoverParts`, whose cells spawn each part with a switch of the mod's own and compare a ghost of it
-with the real one, before and after a change. Authored on 2026-12-28, never flown; the split of the
+with the real one, before and after a change; one switches every lamp by itself. Authored on 2026-12-28, never flown; the split of the
 in-game batch is open until its first green flight. A hitch that bends on a trailer is not covered (todo
 FELINE-ROVER-HITCH).
 
