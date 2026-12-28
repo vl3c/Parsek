@@ -1,0 +1,178 @@
+schema = 1
+id = "RACE-54-extra-entries"
+tier = "operator"
+# =====================================================================================
+# THE SCORING TABLE'S EXTRA ENTRIES, FLOWN (multiplayer R7-15; design docs/dev/design-competitive-multiplayer.md 7.9
+# "Extra entries"; docs/dev/plans/multiplayer/r7-owner-review.md). AUTHORED 2026-12-28, never flown.
+#
+# WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
+#   one place  In Ana's save and in Bob's stock draws Kerbin's green monolith at the same spot, and it stands there: the save
+#              has the seed that the race id gives. The save the game loaded first has another seed, so a spot left over from
+#              it would show (`RaceAnomalies`, two cells).
+#   no gift    No anomaly of Kerbin's row stands within 10 km of any of the four space centers.
+#   flown      Bob's ship goes from space to an anomaly, then comes down on the runway and on the pad of HIS space center, at
+#              slot 1: stock completes the anomaly and the three landings there, not only at the stock space center.
+#   received   Ana, back in her save, has the four rows on her board with Bob's dates.
+#   no name    No message names the anomaly (owner, 2026-12-28).
+#
+# HOW HE GETS THERE, and what that leaves unproved. `CheatTeleport op=position-direct`, stock's own Set Position call. The
+# flight carries the teleport's mark, so the dates are on every board and score nothing (design 7.12): no holder, 0 points.
+# The points of a row are the unit tests' (LadderStandard1Tests, LadderAchievementsTests).
+#
+# WHAT STOCK ASKS FOR (decompiled `TargetedLanding`, `ModuleTripLogger`, `PointOfInterest`, 1.12.5):
+#   landing    The ship's log has Kerbin's sub-orbit, orbit or fly-by, and the ship goes from flight to landed on something
+#              tagged `Runway`, `LaunchPad` or `KSC`. The log takes the situation 0.2 s after a change, so 5 s at 75 km give the
+#              sub-orbit. A pad's tag may hold both words, `KSC_LaunchPad_Platform`: one landing, two entries.
+#   anomaly    The active ship can be controlled and comes within the object's range, which may be as little as 100 m: the lane
+#              hangs it 60 m over `Monolith01`, where stock's ease-in lets it down a few metres in 3 s.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race54LaneLogTests (xUnit) plays these steps with two saves and a shared
+# folder on the disk through the game's own setup, exchange, import and seam formatters, and matches every pattern below.
+#
+# PRE-REGISTERED READINGS:
+#   - `GreenMonolithWhereTheRaceDrawsIt` failed: the seed is right and the monolith stands elsewhere, so stock placed it before
+#     the save's seed was there and never again. The entry then needs another way to one place. A product defect.
+#   - `NoAnomalyBesideASpaceCenter` failed on a distance: that object leaves the row, in the design first. On `is not on the
+#     planet`: the row has a name stock does not use.
+#   - no `MilestoneAchieved 'POIKerbinMonolith01'`: read `cheatteleport position:` for the place. The object is made when the
+#     ground under it is; if the ship was already within range by then, the wait is too short.
+#   - no `RunwayLanding`: read where the ship stands and its situation. LANDED with no tag: it stands beside the paving.
+#   - `KSCLanding` alone missing: the paving's tags do not hold `KSC`; the entry then needs the grass around them. The lane's.
+#   - no `(p_...@...)` marks on Ana's board: the export left the rows out (`milestones=`), or the import.
+#   - the ship fell over or broke on the pad: the lane's own way (LowestPart, the ease-in), no defect of the entries.
+#
+# WHAT OTHER LANES HOLD: an exchanged flight in full is RACE-6's, an entry that changes hands RACE-7's, points of flown
+# firsts RCB-1's. The sets (all moons, flags on worlds) and the other worlds' anomalies are flown by nobody.
+#
+# TIME. One boot, two new games, one load, one editor and one launch: 120 to 150 s expected, by RACE-6 without its rewatch.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-6 has no landing, and a moved space center needs the second player
+# to fly; (2) five explicit-UT waits, 3 to 15 s, each keyed on a mark; (3)-(5) no burns or coasts; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was; (8) operator, as every
+# race lane; (9) flight_efficiency.py after a flight.
+# =====================================================================================
+description = "The scoring table's extra entries, flown (multiplayer R7-15): Kerbin's green monolith stands in one place in both players' saves and no anomaly is beside a space center; Bob's ship goes to space, finds an anomaly and comes down on the runway and the pad of his own space center, and Ana's board has the four entries with his dates, without a word on which anomaly it was."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-54", "career", "new-game", "save-switch", "editor", "teleport", "milestone", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: 2 LoadGame and 2 RaceSetup 300 each, 2 RunTests 120, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# 5 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 3000; runtime 3300 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- both players' saves, each with the same planet ----
+  { cmd = "RaceSetup",        args = { action = "create", race = "Finding Things", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RunTests",         args = { category = "RaceAnomalies" },                         expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race54-a-created" },                         expect = "OK" },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RunTests",         args = { category = "RaceAnomalies" },                         expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race54-b-joined" },                          expect = "OK" },
+
+  # ---- Bob's flight: the pad, space, an anomaly, his runway, his pad ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race54-b-on-pad" },   label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "pad", alt = "75000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-in-space" }, label = "space",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${space.ut+5}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "Monolith01", alt = "60" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-at-anomaly" }, label = "anomaly",   expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${anomaly.ut+3}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "runway" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-on-runway" }, label = "runway",     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${runway.ut+15}", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "pad" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-back-on-pad" }, label = "back",     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${back.ut+15}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-flew" },                            expect = "OK" },
+
+  # ---- Ana's save has them ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-a", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "spacerace" },                  expect = "OK" },
+  { cmd = "UiAction",         args = { op = "tab", window = "spacerace", tab = "milestones" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race54-a-milestones" },                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-a-has-them" },                        expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "join", "two-saves"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, once in each player's save; one pattern each pins its tally whole between the marks of that save, and the lines both cells write are required too"
+required = [
+  # ---- one race; both saves' checks of the planet are green ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceAnomalies scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=race54-a-created ut=[\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 [\\s\\S]*?MISSIONMARK label=race54-b-joined ut=",
+  "MISSIONMARK label=race54-a-created ut=[\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceAnomalies scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=race54-b-joined ut=",
+
+  # ---- the green monolith: the same seed and the same spot in both, and it stands there ----
+  "GreenMonolith: world=Kerbin seed=(\\d+) drawn=(\\S+) stands=\\S+ off=\\d{1,2}\\s[\\s\\S]*?MISSIONMARK label=race54-a-created ut=[\\s\\S]*?GreenMonolith: world=Kerbin seed=\\1 drawn=\\2 stands=\\S+ off=\\d{1,2}\\s[\\s\\S]*?MISSIONMARK label=race54-b-joined ut=",
+  "NearestAnomaly: slot=0 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=1 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=2 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=3 name=\\S+ meters=\\d{5,7}\\s",
+
+  # ---- stock completes each of them, where it was flown ----
+  "MISSIONMARK label=race54-b-in-space ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=Monolith01 alt=60 [\\s\\S]*?Game state: MilestoneAchieved 'POIKerbinMonolith01' [\\s\\S]*?MISSIONMARK label=race54-b-on-runway ut=",
+  "MISSIONMARK label=race54-b-at-anomaly ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=runway alt=0 [\\s\\S]*?Game state: MilestoneAchieved 'RunwayLanding' [\\s\\S]*?MISSIONMARK label=race54-b-back-on-pad ut=",
+  "MISSIONMARK label=race54-b-on-runway ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=pad alt=0 [\\s\\S]*?Game state: MilestoneAchieved 'LaunchPadLanding' [\\s\\S]*?MISSIONMARK label=race54-b-flew ut=",
+  "MISSIONMARK label=race54-b-at-anomaly ut=[\\s\\S]*?Game state: MilestoneAchieved 'KSCLanding' [\\s\\S]*?MISSIONMARK label=race54-b-flew ut=",
+
+  # ---- the four rows, with the same dates on Bob's board and on Ana's ----
+  "MISSIONMARK label=race54-b-back-on-pad ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Anomaly holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-b-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Anomaly holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-a-has-them ut=",
+  "MISSIONMARK label=race54-b-back-on-pad ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/RunwayLanding holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-b-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/RunwayLanding holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-a-has-them ut=",
+  "MISSIONMARK label=race54-b-back-on-pad ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/LaunchPadLanding holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-b-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/LaunchPadLanding holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-a-has-them ut=",
+  "MISSIONMARK label=race54-b-back-on-pad ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/KSCLanding holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-b-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/KSCLanding holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race54-a-has-them ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Which anomaly it was is for the others to find out.
+  "Message posted: [^\\n]*(?:POI|[Mm]onolith)",
+  # The pad gives nobody an anomaly before the flight has left it.
+  "MISSIONMARK label=race54-b-joined ut=(?:(?!MISSIONMARK label=race54-b-in-space ut=)[\\s\\S])*?MilestoneAchieved 'POI",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

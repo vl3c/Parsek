@@ -2784,12 +2784,12 @@ for almost every one.
 Kerbin: reaching space 16, orbit 24, and four rows that are new on the ladder: return from orbit 24, rendezvous 24, spacewalk 12,
 docking 5. A docking counts in orbit only; stock's own node also takes one on the ground.
 
-The table is written in `LadderStandard1` (93 rows, 4560 points), so a mod that changes what stock pays changes no board.
+The table is written in `LadderStandard1` (93 rows, 4560 points; the extra entries below in `LadderAchievements`), so a mod that changes what stock pays changes no board.
 It keeps the id `standard-1`: no player has a game with the points of before. From the release on, a change of points is a
 new id beside the old table.
 
 **Extra entries: achievements** (owner, 2026-12-28: "with points, but there are extra entries in the scoring table, don't
-change the scoring system we already have"; R7-15, not built). The 93 rows above keep their points, and the places, the proof
+change the scoring system we already have"; R7-15, built 2026-12-28; its lane RACE-54 has not flown). The 93 rows above keep their points, and the places, the proof
 and the marks of 7.8 hold for the new rows as for every other. 23 rows, 683 points, so a full table is 116 rows and 5243 points.
 The owner chose the kinds; the exact rows and points below were filled in from his rule that points follow stock, and he can
 change any of them until the release.
@@ -2797,7 +2797,7 @@ change any of them until the release.
 | Row | Points | Reached when |
 |---|---|---|
 | An anomaly on a world: Kerbin 5, Mun 17, Minmus 19, Eve, Duna and Ike 28, Gilly and Dres 32, Moho 36, Laythe, Vall, Tylo, Bop and Pol 40, Eeloo 47 | 472 | the player finds the first anomaly there, whichever it is |
-| Landing back at the own space center, on the own runway, on the own launch pad | 5 each | stock counts it: a landing there from flight, by a ship that has been in space |
+| "Space center landing", "Runway landing", "Launch pad landing", at the own space center | 5 each | stock counts it: a landing there from flight, by a ship that has been in space |
 | Landed on both moons of Kerbin | 35 | the later of the two landings |
 | Landed on all five moons of Jool | 74 | the last of the five |
 | Flags on 5, 10 and all 14 worlds | 21, 30, 36 | the flag that makes the number; Kerbin does not count |
@@ -2812,6 +2812,9 @@ change any of them until the release.
   holds stock's own id (`POIMunUFO`), as for every milestone, and no screen shows it.
 - **Launch sites are no anomalies.** Seven of stock's points of interest are launch sites (the island and desert airfields,
   Woomerang and four more to be discovered) and count for nothing here.
+- **No anomaly at the door.** Of the monoliths on Kerbin that are always in one place, the one two kilometres north of stock's launch pad does not count: only the
+  player who has stock's own space center would have it there. No other stands within 10 km of any of the four.
+- **One landing can bring two of the three.** Stock looks for the word `KSC`, `Runway` or `LaunchPad` in the name of what the ship stands on, and the pad's name holds two of them.
 - **An anomaly stands in the same place for everybody,** the green monoliths too, whose places stock draws anew for every save. Create and
   Join draw them from the game's own id, so the flag beside one leads the others to it.
 - **A set is as good as its parts.** Only landings and flags that score by themselves count toward the moons and the flags, so one made with

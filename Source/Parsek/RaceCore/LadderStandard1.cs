@@ -3,7 +3,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// The ladder <c>standard-1</c> (design 7.9): 93 rows, 4560 points. In the order the board lists them:
+    /// The ladder <c>standard-1</c> (design 7.9): 93 rows, 4560 points, and behind each world's steps its extra
+    /// entries (<see cref="LadderAchievements"/>), 116 rows and 5243 points in all. In the order the board lists them:
     /// Kerbin and its moons, then the planets outward from the Sun, each before its moons.
     /// <para>
     /// A row is worth one point for each 1,000 funds stock pays for it in a Career game on Normal
@@ -40,6 +41,7 @@ namespace Parsek
                 LadderMilestone.InOrbitOnly(5, "Kerbin/Docking"),
                 new LadderMilestone(24, "Kerbin/ReturnFromOrbit"),
             };
+            rows.AddRange(LadderAchievements.Of("Kerbin"));
             AddBody(rows, "Mun", 26, 25, 31, 12, 25, 31);
             AddBody(rows, "Minmus", 29, 28, 35, 14, 28, 35);
             AddBody(rows, "Moho", 56, 54, 67, 27, 54, 67);
@@ -72,6 +74,7 @@ namespace Parsek
             rows.Add(new LadderMilestone(orbitReturn, body + "/ReturnFromOrbit"));
             if (surfaceReturn > 0)
                 rows.Add(new LadderMilestone(surfaceReturn, body + "/ReturnFromSurface"));
+            rows.AddRange(LadderAchievements.Of(body));
         }
     }
 }

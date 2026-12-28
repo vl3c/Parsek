@@ -53,11 +53,11 @@ namespace Parsek.InGameTests
             {
                 foreach (string id in row.StockIds)
                 {
-                    int slash = id.IndexOf('/');
+                    string world = RaceLadder.BodyOf(row.Id);
                     if (stock.Contains(id))
                         found++;
-                    else if (slash > 0 && !bodies.Contains(id.Substring(0, slash)))
-                        absent.Add(id.Substring(0, slash));
+                    else if (world != null && !bodies.Contains(world))
+                        absent.Add(world);
                     else
                         wrong.Add(id);
                 }
@@ -68,8 +68,9 @@ namespace Parsek.InGameTests
             {
                 foreach (string id in row.StockIds)
                 {
-                    CelestialBody body = BodyOf(id);
-                    if (!stock.Contains(id) || (id.IndexOf('/') > 0 && body == null))
+                    // Of the row: a point of interest's own id has no body in front.
+                    CelestialBody body = BodyOf(row.Id);
+                    if (!stock.Contains(id) || (row.Id.IndexOf('/') > 0 && body == null))
                         continue;
                     paid++;
                     int points = PointsStockPays(id, body);
@@ -116,8 +117,12 @@ namespace Parsek.InGameTests
         /// <summary>The type each stock node awards itself under (decompiled <c>KSPAchievements</c>).</summary>
         private static ProgressType TypeOf(string id)
         {
-            switch (id.Substring(id.IndexOf('/') + 1))
+            switch (id.StartsWith("POI", System.StringComparison.Ordinal) ? "POI" : id.Substring(id.IndexOf('/') + 1))
             {
+                case "POI": return ProgressType.POINTOFINTEREST;
+                case "KSCLanding":
+                case "RunwayLanding":
+                case "LaunchPadLanding": return ProgressType.STUNT;
                 case "ReachedSpace": return ProgressType.REACHSPACE;
                 case "Flyby": return ProgressType.FLYBY;
                 case "Orbit": return ProgressType.ORBIT;
