@@ -67,6 +67,9 @@ namespace Parsek.Tests
             "Instantly once Parsek.ParsekToolbarRegistration",
             "SpaceCentre Parsek.StockUiOverlayController",
             "Instantly once Parsek.TestCommands.ParsekTestCommandAddon",
+            // The cockpit hatch guard subscribes in Start to onAttemptEva, which no other Parsek
+            // code listens to, so its place cannot matter.
+            "Flight Parsek.Patches.AttemptedEvaGuard",
             // The clock jump's held-ship rule and lost-ship note: two static assignments in
             // Awake, read only by a jump, so its place cannot matter.
             "Instantly once Parsek.Patches.ClaimedVesselJumpHoldInstaller",

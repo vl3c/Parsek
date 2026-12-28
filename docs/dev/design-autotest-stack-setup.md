@@ -240,12 +240,12 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Seventeen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  One of these profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes` and
-  `modded-minor-planets`.
+  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
+  `modded-minor-planets`, `modded-terrain` and `modded-strategia`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -490,7 +490,10 @@ pinned optional mods, Kerbal Konstructs 1.12.3.0, the CustomPreLaunchChecks libr
 Switcher 2.2.0.0, and one folder of this repository, `ParsekTestLaunchSites`: three Kerbal Konstructs
 pads (near the KSC, on the Mun and on Duna) and a second space center site for KSC Switcher, all small
 configs with no models of their own. KSC Switcher moves nothing until a save names another site, so
-one install serves both lanes. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
+one install serves both lanes. Since 2026-12-28 it also carries KSC Enhanced 2.0.0 and the three model packs
+it needs (lanes KSCE-1 and KSCE-2). Their pins are `seedOnly = true`: DOWNLOAD takes the zip from the shared
+cache and aborts EC-6 on a miss instead of fetching the URL, because the owner wants no session to download
+from that site; seed the cache once per machine from his CKAN folder with `--seed-cache-from`. `test_provlib.ModdedSitesProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50180.
 
 `modded-planes.toml`, `modded-rockets.toml` and `modded-bluedog.toml` (2026-12-22, todo
@@ -570,6 +573,15 @@ older copies its zip bundles, so any other profile whose mods run on KSPWheel ca
 pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
 key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
 
+`modded-terrain.toml` (2026-12-28, todo BURSTPQS-SUPPORT) is `stock-minimal` plus BurstPQS 1.0.36 and what
+it needs: KSPBurst 1.7.4.15, the Burst compiler 1.7.4, Kopernicus 257 and KSPTextureLoader 1.0.47, each
+pinned, and the dev install's ModularFlightIntegrator. KSPBurst's plugins and its compiler are two zips
+that write into the one folder `000_KSPBurst`, so their pins own single entries of it, files too
+(`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
+unpacks into the instance's `PluginData` on the first boot after a provision.
+`test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50500. Lanes BPQ-1 and BPQ-2.
+
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
 0.33 GB; configs and textures, no plugin), and its own `instanceDir`
@@ -580,6 +592,12 @@ is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 t
 repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
 right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
 pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
+
+`modded-strategia.toml` (2026-12-28, todo STRATEGIA-SUPPORT) is `stock-minimal` plus three pinned mods:
+ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.0.0 it needs. It is a
+profile of its own because the mod removes stock's strategies, which the strategy lanes on
+`stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
+stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1004,7 +1022,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

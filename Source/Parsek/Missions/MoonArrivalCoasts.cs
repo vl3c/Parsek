@@ -44,6 +44,9 @@ namespace Parsek
         {
             internal List<OrbitSegment> Coasts;
             internal IPlaybackTrajectory Recorded, Aimed;
+            // Of a ship let go on another one's coast: that coast.
+            internal MoonBends.Rider Rider;
+            internal MoonBend.Aim CarrierAim;
         }
 
         protected MoonArrivalCoasts(in BodyRotation planet, MoonBends bends)
@@ -96,6 +99,11 @@ namespace Parsek
         /// <see cref="Bends"/>; null when one leads nowhere.</summary>
         protected abstract MoonBend.Aim[] AimsAt(double pathDeg);
 
+        /// <summary>The coast of the ship that the one on coast <paramref name="bend"/> was let go by, out of those already aimed;
+        /// null for every other one.</summary>
+        protected MoonBend.Aim? CarrierOf(int bend, MoonBend.Aim[] aimed)
+            => Bends.All[bend].Carrier == null ? (MoonBend.Aim?)null : aimed[Bends.IndexOf(Bends.All[bend].Carrier)];
+
         /// <summary>
         /// The orbits <paramref name="turned"/> of recording <paramref name="recordingId"/>, already turned by
         /// <paramref name="pathDeg"/>, with its coasts to and from the moon aimed again; or the list itself.
@@ -108,6 +116,14 @@ namespace Parsek
                     double.NegativeInfinity, double.PositiveInfinity);
         }
 
+        // The map does not read its samples beside the ship that let it go: there it is on its own coast from the parting on, metres off.
+        private static OrbitSegment FromTheParting(OrbitSegment coast, MoonBends.Rider rider)
+        {
+            if (rider?.Coast != null && Math.Abs(coast.startUT - rider.FromUT) <= TrajectoryMath.EdgeHoleSeconds)
+                coast.startUT = rider.PartsUT;
+            return coast;
+        }
+
         /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or
         /// itself.</summary>
         public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
@@ -118,15 +134,53 @@ namespace Parsek
             if (!ReferenceEquals(surface.Recorded, recorded))
             {
                 surface.Recorded = recorded;
+                List<TrackSection> sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, Planet);
+                List<TrajectoryPoint> points = AimedCoast.Replace(recorded.Points, surface.Coasts, Planet);
+                if (surface.Rider != null)
+                {
+                    points = surface.Rider.BesideTheCarrier(points ?? recorded.Points, recorded.TrackSections, surface.CarrierAim, Planet);
+                    sections = surface.Rider.BesideTheCarrier(sections ?? recorded.TrackSections, surface.CarrierAim, Planet);
+                }
                 surface.Aimed = new ReaimedPieceTrajectory(recorded, new OrbitArrivalTurn.TurnedPieceSurface
                 {
-                    Segments = AimedCoast.Replace(
-                        recorded.OrbitSegments, surface.Coasts, double.NegativeInfinity, double.PositiveInfinity),
-                    Sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, Planet),
-                    Points = AimedCoast.Replace(recorded.Points, surface.Coasts, Planet),
+                    Segments = AimedCoast.Replace(recorded.OrbitSegments, surface.Coasts.ConvertAll(c => FromTheParting(c, surface.Rider)),
+                        double.NegativeInfinity, double.PositiveInfinity),
+                    Sections = sections,
+                    Points = points,
                 }, 0.0, default(TurnedBodies));
             }
             return surface.Aimed;
+        }
+
+        /// <summary>
+        /// How a sample <see cref="TrajectoryOf"/> hands out for recorded time <paramref name="ut"/> got to its place, before the
+        /// turn. On a coast: <paramref name="coast"/>. Beside the ship that let it go: moved as that ship is, from the orbit it was
+        /// recorded on (<paramref name="then"/>) to the one it is on now (<paramref name="now"/>), up to
+        /// <paramref name="untilUT"/>; neither where that ship was on no orbit then. False for one that stays where it was recorded.
+        /// </summary>
+        /// <param name="besideAShip">The sample is of a section recorded beside another ship.</param>
+        internal bool TryTellMove(string recordingId, double pathDeg, double ut, bool besideAShip,
+            out OrbitSegment? coast, out OrbitSegment? now, out OrbitSegment? then, out double untilUT)
+        {
+            coast = now = then = null;
+            untilUT = double.NaN;
+            Surface surface = CoastsOf(recordingId, pathDeg);
+            if (surface?.Coasts == null)
+                return false;
+            if (surface.Rider != null && surface.Rider.IsBefore(ut, besideAShip) && ut <= surface.Rider.On.EndUT)
+            {
+                untilUT = surface.Rider.FromUT;
+                if (surface.Rider.TryTellCarrier(surface.CarrierAim, ut, Planet, out OrbitSegment flies, out OrbitSegment was))
+                {
+                    now = flies;
+                    then = was;
+                }
+                return true;
+            }
+            foreach (OrbitSegment c in surface.Coasts)
+                if (!besideAShip && ut >= c.startUT - TrajectoryMath.EdgeHoleSeconds && ut <= c.endUT + TrajectoryMath.EdgeHoleSeconds)
+                    coast = c;
+            return coast.HasValue;
         }
 
         // Null for a recording that draws none of them; no coasts when this window flies the recorded ones.
@@ -153,6 +207,11 @@ namespace Parsek
                     }
                 if (coasts.Count == drawn.Bends.Count)
                     surface.Coasts = coasts;
+                if (drawn.Rider != null)
+                {
+                    surface.Rider = drawn.Rider;
+                    surface.CarrierAim = aimed[Bends.IndexOf(drawn.Rider.On)];
+                }
             }
             return surfaces[key] = surface;
         }

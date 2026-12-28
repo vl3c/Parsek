@@ -110,8 +110,8 @@ point turned with the arrival, fold policy `WhereSmaller`.
 **Waits.** No new wait. The only one is at the launch sphere's edge (`SoiHold` in the wait schedule of PR
 3526). Whole turns round the Sun that are left out (step 5) are a parking-orbit cut, not a wait.
 
-**An arrival that may not turn.** A landing the arrival turn refuses (`duna3` passes Ike; `moho2` drops a stage
-that leaves Moho) still gets the aimed trip, with the jump at the target's edge an aimed flight has today
+**An arrival that may not turn.** A landing the arrival turn refuses (`moho2` drops a stage that leaves Moho; `duna3`, which
+passes Ike, until 2026-12-27) still gets the aimed trip, with the jump at the target's edge an aimed flight has today
 when its arrival is refused. That is at most the size of the sphere, not millions of kilometres.
 
 **When a launch is refused.** Keep today's look and log one line per launch when: the solver has no answer;
@@ -301,7 +301,7 @@ a re-aimed window never draws samples round the Sun.
 **Built 2026-12-23 (step 4, landings).** `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
 
 - A landing no longer refuses the loop. `KeptFirstLeg.ArrivalRefusal` answers what may still refuse it, and the build
-  line of an aimed loop says `arrival=turned`, or why the arrival keeps its place (`arrival=moon-pass` for `duna3`).
+  line of an aimed loop says `arrival=turned`, or why the arrival keeps its place (`arrival=moon-pass` for `duna3` until 2026-12-27, `turned` since).
 - An arrival that may turn meets the solved arc at the sphere's edge, with the landing turn's own wait: `duna3` without
   its pass of Ike and the stage it left there reads 0 m at the edge in launches 0 to 10.
 - An arrival that may not is aimed at the target's centre (`ShellInputs.ToCentre`, the fold included), as every aimed

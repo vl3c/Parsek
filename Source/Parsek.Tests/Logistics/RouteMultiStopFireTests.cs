@@ -44,6 +44,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.DeliveryRowEmitterForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
+            RouteOrchestrator.PickupDebitApplierForTesting = null;
             logLines.Clear();
         }
 
@@ -53,6 +54,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.DeliveryRowEmitterForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
+            RouteOrchestrator.PickupDebitApplierForTesting = null;
             RouteStore.ResetForTesting();
             Ledger.ResetForTesting();
             ParsekLog.ResetTestOverrides();

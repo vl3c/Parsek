@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// A looped or route ship that undocks from a station on a slightly stretched or tilted orbit flies away from the real
+    /// station on a coast aimed from it, and is back on its own path at the end of that coast
+    /// (<see cref="StationLeaveCoast"/>; todo LOOP-LEAVES-A-STRETCHED-STATION-ACROSS).
+    /// </summary>
+    [Collection("Sequential")]
+    public class LeaveAStretchedStationTests : IDisposable
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+        private readonly List<string> log = new List<string>();
+
+        public LeaveAStretchedStationTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+            ParsekLog.SuppressLogging = false;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
+
+        private static Stop[] Flight(string name)
+        {
+            switch (name)
+            {
+                case "stretched to Duna": return new[] { Stop.Station("K", "Kerbin", 200e3, 0.0, 0.02), Stop.Station("D", "Duna", 100e3, 0.0, 0.0) };
+                case "up to a stretched one, to Duna": return new[] { Pad(), Stop.Station("K", "Kerbin", 200e3, 0.0, 0.01), Stop.Station("D", "Duna", 100e3, 0.0, 0.0) };
+                case "up to a tilted one, to Duna": return new[] { Pad(), Stop.Station("K", "Kerbin", 200e3, 1.0, 0.0), Stop.Station("D", "Duna", 100e3, 0.0, 0.0) };
+                case "ends at a stretched one at Duna": return new[] { Stop.Station("K", "Kerbin", 200e3, 0.0, 0.0), Stop.Station("D", "Duna", 100e3, 0.0, 0.02) };
+                case "stretched at Duna, to Ike": return new[] { Pad(), Stop.Station("D", "Duna", 60e3, 0.0, 0.01), Stop.Ground("Ike") };
+                case "tilted, to a second one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 1.0, 0.0), Stop.Station("B", "Kerbin", 400e3, 0.0, 0.0) };
+                case "ends at a stretched one": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.02) };
+                case "stretched, to the Mun": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Mun") };
+                case "stretched, down to the ground": return new[] { Pad(), Stop.Station("A", "Kerbin", 150e3, 0.0, 0.01), Stop.Ground("Kerbin", 0.0, 30.0) };
+            }
+            throw new ArgumentException(name);
+        }
+
+        private LoopFlight Fly(string name, bool route)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Flight(name));
+            made.Name = "leaves a station";
+            LoopFlight f = ForgedFlights.Play(world, made, route);
+            Assert.True(f.Refusal == null, f.Refusal);
+            return f;
+        }
+
+        // catches: a ship that slides 1 to 39 km over to its own path in the ten seconds after the undock, or steps over to it
+        // later (53 to 60 km); a dock or a landing given up for the coast; and a jump where the coast joins the path, also
+        // where the ship waits on it.
+        [Theory]
+        [InlineData("stretched to Duna", false)]
+        [InlineData("stretched to Duna", true)]
+        [InlineData("up to a stretched one, to Duna", false)]
+        [InlineData("up to a tilted one, to Duna", false)]
+        [InlineData("ends at a stretched one at Duna", false)]
+        [InlineData("stretched at Duna, to Ike", false)]
+        [InlineData("tilted, to a second one", false)]
+        [InlineData("ends at a stretched one", false)]
+        [InlineData("stretched, to the Mun", false)]
+        [InlineData("stretched, down to the ground", false)]
+        public void AfterTheUndock_TheShipIsStillAtTheStation_AndArrivesAsBefore(string name, bool route)
+        {
+            LoopFlight f = Fly(name, route);
+            RuleAudit.Film film = RuleAudit.Play(f, 4);
+            AuditResult audit = film.Result;
+            output.WriteLine(audit.Table());
+            foreach (LoopEventKind met in new[] { LoopEventKind.Dock, LoopEventKind.Undock, LoopEventKind.Landing })
+                Assert.InRange(audit.Of(met).Select(r => r.MissMeters).DefaultIfEmpty(0.0).Max(), 0.0, 5.0);
+            Assert.True(audit.WorstJump < 5.0, "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
+            int looked = 0;
+            foreach (AuditRow undock in audit.Of(LoopEventKind.Undock))
+                if (f.World.TryFindStation(undock.Event.StationPid, undock.Event.StationGuid, out uint pid)
+                    && film.Where(undock.Launch, undock.LiveUT + 12.0, out ProbeGhost ship))
+                {
+                    looked++;
+                    double away = (ship.Pos - f.World.StationPos(pid, undock.LiveUT + 12.0)).magnitude;
+                    Assert.True(away < 100.0, string.Format(IC, "launch {0} is {1:F0} m from {2} 12 s after the undock", undock.Launch, away, undock.Event.Name));
+                }
+            Assert.True(looked >= 4, "no undock looked at");
+            Assert.All(Costs(), c => Assert.InRange(c, 0.0, StationApproachCoast.MaxCostMetersPerSecond));
+        }
+
+        // What the log says each coast cost.
+        private List<double> Costs()
+        {
+            List<string> said = log.Where(l => l.Contains("[" + LoopStationAnchor.Tag + "]") && l.Contains("coast from the station: rec=") && l.Contains(" coast(s), ")).ToList();
+            Assert.NotEmpty(said);
+            return said.Select(l => double.Parse(System.Text.RegularExpressions.Regex.Match(l, @" coast\(s\), ([0-9.]+)m/s").Groups[1].Value, IC)).ToList();
+        }
+
+        // catches: an icon, a marker or a line of the map left on the ship's own path while the ship of the flight scene is on
+        // the coast from the station, or the other way round.
+        [Theory]
+        [InlineData("stretched to Duna", false)]
+        [InlineData("stretched to Duna", true)]
+        [InlineData("up to a stretched one, to Duna", false)]
+        [InlineData("tilted, to a second one", false)]
+        [InlineData("ends at a stretched one", false)]
+        [InlineData("stretched, to the Mun", false)]
+        public void OnTheMap_TheShipIsWhereTheFlightSceneHasIt(string name, bool route)
+        {
+            LoopFlight f = Fly(name, route);
+            MarkerMatrixTests.TheMarkerStandsWithTheShip(world, f);
+            MarkerMatrixTests.NoOrbitTheShipHasLeft(world, f);
+        }
+
+        // catches: a line of the map that starts on the recorded coast, or a list the readers of one frame cannot compare.
+        [Fact]
+        public void TheOrbitsOnTheMap_StartAtTheStation_AndAreTheOwnOnesFromTheJoinOn()
+        {
+            LoopFlight f = Fly("stretched to Duna", false);
+            AuditResult audit = RuleAudit.Run(f, 1);
+            AuditRow undock = audit.Of(LoopEventKind.Undock).First();
+            double live = undock.LiveUT + 1.0;
+            int member = f.Unit.MemberIndices.First(i => GhostPlaybackLogic.LeaveOf(f.Units, i, live) != null);
+            Recording rec = f.Committed[member];
+            StationLeaveCoast leave = GhostPlaybackLogic.LeaveOf(f.Units, member, live);
+            Assert.Same(leave, GhostPlaybackLogic.LeaveOf(f.Units, member, live + 200.0));
+
+            List<OrbitSegment> drawn = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                member, rec.RecordingId, rec.OrbitSegments, live, f.Units, out long window);
+            Assert.NotSame(rec.OrbitSegments, drawn);
+            Assert.True(window >= 0);
+            Assert.Same(drawn, GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                member, rec.RecordingId, rec.OrbitSegments, live + 200.0, f.Units, out _));
+            Assert.NotEqual(
+                GhostMapPresence.ResolveReaimWindowDigest(member, rec.RecordingId, rec.OrbitSegments, f.Units, window),
+                GhostMapPresence.ResolveReaimWindowDigest(member, rec.RecordingId, rec.OrbitSegments, f.Units, window, live));
+
+            OrbitSegment first = drawn.First(s => s.endUT > leave.EndUT);
+            Assert.True(f.World.TryFindStation(undock.Event.StationPid, undock.Event.StationGuid, out uint pid));
+            double at = first.startUT, then = at + leave.OffsetSeconds;
+            double off = (world.BodyPos("Kerbin", then) + world.OrbitPos(first, at) - f.World.StationPos(pid, then)).magnitude;
+            Assert.True(off < 100.0, string.Format(IC, "the line starts {0:F0} m from the station", off));
+        }
+
+        // catches: a ship on its way that steps over when its station is flown away and the loop is built anew.
+        [Fact]
+        public void AShipOnTheCoast_StaysOnIt_WhenItsStationIsPushed()
+        {
+            LoopFlight f = Fly("stretched to Duna", false);
+            LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2)[1];
+            double now = launch.UT + 400.0;
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == "Kerbin");
+            Vector3d was = Place(f, now);
+            Assert.True((was - world.StationPos(pid, now)).magnitude < 5000.0, "it is not on its way from the station");
+            world.PushStationsAlong(30.0, pid);
+            world.ClockUT = now;
+            f.BuildAgain(now);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.InRange((Place(f, now) - was).magnitude, 0.0, 5.0);
+        }
+
+        private static Vector3d Place(LoopFlight f, double ut)
+        {
+            GhostPlaybackLogic.LoopUnit built = f.Unit;
+            f.SetUnit(built.At(ut));
+            Vector3d at = new ReplayProbe(f).Flight(ut).Single(g => g.Placed).Pos;
+            f.SetUnit(built);
+            return at;
+        }
+
+        // ------------------------------------------------------------------ the solver alone
+
+        private const double Mu = 3.5316e12;
+        private const double Radius = 600e3;
+
+        private static StationLeaveCoast Solve(double stretch, double coastSeconds, bool endsThere, out string reason)
+        {
+            const double undock = 1000.0, away = 1010.0;
+            double speed = Math.Sqrt(Mu / 800e3);
+            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3, 0, 0), new Vector3d(0, speed, 0), Mu, undock, out TwoBodyOrbit then));
+            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3 * (1.0 - stretch), 0, 0),
+                new Vector3d(0, speed * (1.0 + stretch), 0), Mu, undock, out TwoBodyOrbit now));
+            Assert.True(TwoBodyOrbit.TryCreate(new Vector3d(800e3, 30, 0), new Vector3d(1, speed, 0), Mu, undock, out TwoBodyOrbit ship));
+            var rec = new Recording { RecordingId = "leaver", VesselName = "Leaver" };
+            rec.OrbitSegments.Add(BallisticExtrapolator.CreateSegmentStoredFrame(ship, "Kerbin", away, away + coastSeconds));
+            rec.ExplicitStartUT = undock;
+            rec.ExplicitEndUT = away + coastSeconds;
+            return StationLeaveCoast.TrySolve(new StationLeaveCoast.LeaveAsk
+            {
+                Ship = rec, Orbits = rec.OrbitSegments,
+                Body = new BodyRotation { BodyName = "Kerbin", Radius = Radius, GravParameter = Mu, Rotates = true, RotationPeriod = 21549.425 },
+                LowestRadius = Radius + 70e3, StartUT = undock, EndUT = away, UntilUT = away + coastSeconds, EndsThere = endsThere,
+                Now = now, Then = then,
+            }, out reason);
+        }
+
+        [Fact]
+        public void AStationWhereItWasRecorded_ChangesNothing()
+        {
+            Assert.Null(Solve(0.0, 1500.0, false, out string reason));
+            Assert.Equal("the station stands where it was recorded", reason);
+        }
+
+        // catches: a coast of a minute aimed over 8 km, which no small burn does.
+        [Fact]
+        public void ACoastThatWouldCostMoreThanTheRuleAllows_IsNotAimed()
+        {
+            Assert.Null(Solve(0.01, 60.0, false, out string reason));
+            Assert.Equal("no coast joins the ship's own path", reason);
+        }
+
+        [Fact]
+        public void ACoastLongEnough_StartsAtTheStation_AndEndsOnTheOwnPath()
+        {
+            StationLeaveCoast leave = Solve(0.005, 1500.0, false, out string reason);
+            Assert.True(leave != null, reason);
+            Assert.False(leave.FliesFree);
+            Assert.InRange(leave.CostMetersPerSecond, 0.1, StationApproachCoast.MaxCostMetersPerSecond);
+            Assert.InRange(leave.GapMeters, 3900.0, 4500.0);
+            Assert.InRange(leave.JoinUT, 1010.0 + StationApproachCoast.ShortestCoastSeconds, 2510.0);
+        }
+
+        // catches: a ship pulled back onto a path that nothing follows.
+        [Fact]
+        public void AFlightThatEndsOnThatCoast_FliesOnFromTheStation()
+        {
+            StationLeaveCoast leave = Solve(0.01, 60.0, true, out string reason);
+            Assert.True(leave != null, reason);
+            Assert.True(leave.FliesFree);
+            Assert.Equal(0.0, leave.CostMetersPerSecond);
+        }
+    }
+}

@@ -41,6 +41,7 @@ namespace Parsek.Tests.LoopRules
         // stretched and tilted, which no turn makes up for: Ike goes 32 km in and out within a tenth of its lap.
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-past-eve-burn-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
         [InlineData("kerbin-sun-orbit")]
@@ -72,6 +73,7 @@ namespace Parsek.Tests.LoopRules
         // it is not measured.
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-past-eve-burn-moho")]
         [InlineData("kerbin-duna-and-back")]
         public void TheCrossingCensus_ReadsAnArcFromBothItsHalves(string name)
         {
@@ -162,6 +164,7 @@ namespace Parsek.Tests.LoopRules
 
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-past-eve-burn-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
         [InlineData("kerbin-duna-and-back")]
         [InlineData("kerbin-duna-orbit-and-back")]

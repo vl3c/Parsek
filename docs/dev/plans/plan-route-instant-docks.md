@@ -5,7 +5,8 @@ for loops and routes; this page keeps the detail.
 
 Status 2026-12-27: a looped mission from station to station round one body leaves out all but about one
 lap of a docked stay in orbit (`TurnedStationsLaunch`, todo LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT). Routes
-leave whole laps out, as before.
+that go on to another station turn their path at the dock too, where that is sooner (section 9.6; the owner,
+2026-12-27 11:39: "Turn the path at each dock"); the others leave whole laps out, as before.
 Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
 9.5): a looped mission that is not a route waits 10 s per ground stop too. Its stays in orbit
 are replayed as recorded. Lane LSD-16 is green (2026-12-23).
@@ -283,6 +284,9 @@ steps 1 to 3 have flown.
 
 ### Step 3: orbit docks skip whole orbits
 
+- Decided 2026-12-27 11:39 (card "Shorten how long supply ships stay docked at stations in orbit?", answer "Turn the path at each
+  dock"): between stations round one body the rest under one lap goes too, with a path turned with the station the
+  ship leaves. BUILT 2026-12-27, section 9.6.
 - Whole-station-orbit cuts for stays at a station (the ghost waits for the station's lap, O6); whole-body-day cuts for landed stays before a
   flight to orbit; on a scheduled route the schedule counts the cut as a shift of every later leg.
 - A stay the rules cannot handle is kept as recorded, reason logged and shown.
@@ -746,6 +750,25 @@ again when what the loop draws changes.
 Stays in orbit: built 2026-12-27 for loops whose path is turned with the station they leave. Open: loops that
 wait for their stations at their recorded places, stays beside a leg to a moon or planet, and docked time
 left out of copies that overlap.
+
+### 9.6 Step 3, the path turned at each dock (2026-12-27)
+
+The owner, 2026-12-27 11:39: "Turn the path at each dock". Loops did so since the same day (`TurnedStationsLaunch`);
+a route does it from its first dock on (`Missions/TurnedAfterDock.cs`, `MissionRelaunchSchedule.LadderAfterDock.cs`).
+
+- The ladder finds the launch, the way to the first station and the waits after it as before. Then, for that launch, the
+  turned path is worked out: at each station the ship leaves with the first pass of the next one from 10 s after
+  the dock on. It is flown when it ends the run at least 1 s sooner and the ship is docked no longer, else the launch
+  stays as it was and is drawn where it was recorded (`LoopTurnBackBodies.AsRecorded`).
+- Of the first eight launches of each forged route, seven turn round Zore, three round Slate and one or two round Kerbin
+  and Havous. Where circling is short the ship keeps circling.
+- Saved with the launch: `LADDER_WAIT` of kind `DockedLaps`, one step of the seconds the stay is longer or shorter,
+  with the new optional key `turned`. A run launched before the update has none, so it ends on its old times; an older
+  build that reads one finds no place for it and flies the stay as recorded.
+- Left out, with the reason in the log: a ship of the flight that flies on beside the docked one (its replay would differ
+  from launch to launch), a stop on the ground, another body on the way, a next station the turned path does not meet.
+- xUnit `LoopRules/RouteTurnedAfterDockTests`: no run and no stop longer, unturned launches drawn as before, a route that ran
+  before the update paid stop by stop over eight runs, a turned run over a load, a station away, the player's interval.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 

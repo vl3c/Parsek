@@ -1430,6 +1430,95 @@ map lanes stay at 1280x720 because their readings may depend on pixel sizes.
   `tools/gui_mirror.py` / `tools/gui_mirror_fidelity.py` size each capture from its own
   dump, so a mirror built over 1280x720 and 1920x1080 corpora renders each at its frame.
 
+### Ghost samples of any lane (`[runtime] ghostSamples`)
+
+`ghostSamples = "all"` (or recording tree ids separated by commas) under `[runtime]` makes the game write what
+it did with each ghost of those missions, twice a second and at every change: recorded time, place on its body,
+launch number, mesh and visible parts, camera and watch, map icon and line. It works on any existing lane, on
+every install, changes nothing the lane judges, and keeps the lane out of a shared boot. The file is
+`results/<runId>_shots/parsek-ghost-samples.jsonl` (at most 64 MB); its format is in
+`docs/dev/design-autotest-autorun-hooks.md` -> "Ghost samples".
+
+**Comparing them** (`tools/compare_ghost_samples.py`, pure half `lib/ghostcompare.py`):
+
+```bash
+dotnet build ../Source/Parsek.Tests -m:2 -p:SkipKspDeploy=true
+python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-ghost-samples.jsonl \
+    --log results/<runId>_shots/KSP.log --save <the save folder the run was staged from> --tree <start of the tree id> \
+    --out ../../logs/investigations/<topic>
+```
+
+It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
+(`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
+route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
+of a kind the rules know (turned with its body, an aimed arc, a burn carried
+on that arc, an aimed arc in place of a burn, circling, beside the live station) and the calculated check
+of that launch passed; else it is a fault. What became of a burn elsewhere than recorded is
+told by its change of speed, with gravity and the turning of the body taken out: the recorded change (within a tenth and 8 m/s) is a carried burn, none
+(under 1.5 m/s) an aimed arc in its place, as round the Sun, and anything else is another shape, a fault, also where a single sample leaves the way by more than that; one too short for two ways
+of 0.4 s is held to the length of its way only, and one that keeps its height is called turned before this is asked. Each ship of each launch gets `ok`, `planned`, `not measured` or `fault`; a
+`note` changes no verdict. `--log` takes the path of the run's `KSP.log` also where a slim run left it compressed (`KSP.log.gz`) or only a
+pointer to it (`KSP.log.where.txt`), and reads it line by line, however long it is; a log with a part left out, or one that did not begin to
+sample this flight as often as the samples say (`[GhostSamples] sampling follow=`), keeps the run from being called ok. The log of another run of
+the same mission is not noticed. **Limits:** a ghost may stand 5 m from its place, plus the float step of the scene. A replay is held to the
+recorded points and orbits themselves. Where the game's rule (`CoastArc`) bends the way between two points of a burn or a coast, that is the bent
+place alone, not the straight line too, if it is no further from the line than the recorded speeds allow; a ghost beside it is a fault. The bend is
+held to the speeds recorded at its two points (`ArcSpeeds` in the C# test project; in the row `bendoff` of `bendtol` m/s, and `bendopen`, the metres
+that leaves open in the middle). One that leaves and arrives at those speeds counts at any width. One that does not, or has no recorded speed at an
+end, counts up to 40 m, and a wider one is `not measured`. **What the game and the expectation still share:** the recording as it was loaded, its points, speeds
+and orbits, and the choice of the piece that holds a moment; which stretches bend at all, and a bend of up to 40 m the speeds do not bear out; in a
+burn the size of the bend, which the game takes from the same two speeds (how it turns them is checked, from the stretches beside); and for a loop or a
+route the plan and the path of the calculated flight, which is the game's own code and has its own check (`LoopCheck`). A place on a point or an orbit is worked out
+without the game's path code. Added is only what is left of the way the game leads a
+ship from its last point onto the orbit predicted from there. An expectation file without the bent places (`bend`, written since
+2026-12-27) allows what the recording does not say between two points, up to 40 m; past that a
+sample beside their straight line is `not measured`, with how many and how far, and never ok; one on the line is good. Nothing is a share of the distance to a body. A sample within a tick of a
+joint between two pieces of a recording may stand on either piece, up to a tick of its way further. The body is the one the
+calculated flight has. Beside the live station of a dock the place is `not measured` unless the sample says how far that station
+was. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
+what its events drop or destroy; a recording without that count in the expectation file is `not measured`), and a loop draws as many as the rewatch did when both are in the samples; samples without
+the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
+a mesh (120 km) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
+next one. A replay whose expected place the test project could only take from the product's own positioner (beside a real
+station) says so in a note. A note is also the end of a flight when it was watched to 16 s before it or nearer: a watch counts
+down to the end, so a lane leaves some seconds before, and the report says how many seconds nobody saw. Each launch needs good
+samples on both sides of its own liftoffs, landings, docks, undocks and edges of space; a burn, or a whole recording, that
+only another launch of the same samples was watched for is a note (`seen in another pass only`). The rewatch speaks for no
+launch. The runs of a route are counted from where it was switched on; a launch the route kept at home is not expected, and a
+route that is switched off is no flight. `--dry N` compares the samples the calculated flight itself would give
+for N launches: it checks the tool and a mission before a flight; with `--route` that flight is a supply route. With `--lane
+scenarios/X.toml` too, only what that lane would watch of it is compared: what comes out as not measured is what the lane misses. `--samples` can be given twice, for a replay and a loop
+flown in two runs. Exit code: 0 ok or planned, 1 fault, 2 not measured, 3 could not compare.
+
+**Writing such a lane** (`tools/make_loop_lane.py`, pure half `lib/looplanes.py`): from the rows of the calculated check it
+writes the lane of a mission, its rewatch and then two or three launches of its loop, with 10 s at 1x around an event at the
+time that launch has it. `--plan` says what each pass stops for:
+
+| Plan | Rewatch | Launch 1 | Later launches |
+|---|---|---|---|
+| `short` (default, 2 launches) | every event but the burns; warped | every event; a coast that would fly above 50x is jumped, with one look at its middle when it is over 3000 s | liftoff, landing, dock, undock, edges of space and the end; every coast over 25 s is jumped |
+| `pilot` (3) | every event; warped | every event; warped | as `short`'s launch 1 |
+| `warp` (3) | every event; warped | the same | the same |
+
+A jump loses nothing the comparison could read, because ghosts are hidden above 50x. It is not possible in a rewatch, and
+not while a watch runs, so the lane leaves the watch, jumps to 6 s before the stop, waits 5 s at 1x until the ship in focus stands still on its legs (a watch
+is refused while it moves over the ground) and watches again (about 6 s, 8 s more for
+a mission that docks: a real station that is still loaded would stay where it stands). A watch names the recording its ship
+has at that moment; the dry check finds one that is asked for before it begins. Several `--mission` numbers make one lane
+that flies them in one boot, each from the save as it was; `--boot-minutes 45` shares all missions out that way.
+A pass is left 0.5 s before its end (a rewatch 1.5 s, because it leaves by itself), so a dock or a landing
+that is the end is seen too.
+`--estimate` prints the time of every mission in the rows. The tool checks a lane before it writes it (every event a pass is
+flown for in a 1x stretch, a watch on before and after every landing, dock, undock and edge of space, waits in order, a valid spec, the save of the launch there for a rewatch). A committed fixture cut
+from a flight has no such save: `--no-rewatch`. A flight a supply route was made from cannot be looped by hand, so stage a career with
+`stage_local_fixture.py --drop-routes` and give that staged copy as `--save-dir`. `--resumes` is for a ship in focus whose recording goes on after a load. Lanes go to
+`scenarios/local/`, which git ignores: a lane of a private save is not committed. `--focus-pid` names the ship the loop is
+seen from: far from the path (a watch ends by itself within 150 km of it, `GhostNearShip`, which the lane forbids), not on the ground (it is
+put down anew after every watch; the tool refuses such a ship), and with no docking port beside another one's, or the watch is refused
+(`unsafe:DockingCapture`). Where the save has no such ship, `--focus-away` puts the one in focus on an orbit round the Sun first
+(`CheatTeleport op=orbit-direct`), with `--resumes` when its recording goes on after the load.
+
 ### The census op vocabulary (what a coverage lane reaches for)
 
 The lanes above photograph WINDOWS, with the wave-3 one photographing MODALS. A
@@ -1465,7 +1554,7 @@ authoring summary.
 
 `RouteCommand action=cargo route=<sel> item=<resource or part name> [stop=<n>] [deliver=true|false]
 [spaces=1..99]` (2026-12-27) presses a cargo row of the route's details; RVR-35 is its lane. A route
-stores each part type in one inventory space unless a lane raises it, so a spec whose later runs are to
+stores each part type in one inventory slot unless a lane raises it, so a spec whose later runs are to
 store the same part again sets `spaces=` first (RVR-2, RVR-16).
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
@@ -2102,7 +2191,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2439,8 +2528,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
   operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
   mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
-  Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs and
-  KSC Switcher, operator lanes KKS-1 / KSW-1 only), then `modded-planes`, `modded-rockets` and
+  Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs,
+  KSC Enhanced and KSC Switcher, operator lanes KKS-1 / KSW-1 / KSCE-1 / KSCE-2 only), then `modded-planes`, `modded-rockets` and
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
@@ -2450,7 +2539,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
-  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only); inside that, spec file order. A test pins that every
+  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
+  plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus ReStrategia,
+  operator lanes SGA-1 / SGA-2 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3171,7 +3262,9 @@ Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
 Missing scenario on both sides skips the facet; on one side it is a mismatch.
 A facet listed in `known` is reported and never gates (an entry with a
 `key = "<prefix>"` covers only the lines whose key starts with it, e.g. one
-milestone path, and the rest of that facet still gates); one that showed no
+milestone path, and the rest of that facet still gates; one with `added = <n>`
+covers only up to n items per pair that the candidate has and the reference
+lacks, e.g. a stand-in kerbal, whose name differs in every run); one that showed no
 mismatch on any pair is reported as `knownButClean` (the bug may be fixed).
 `minCompared` gates when a facet compared fewer items than declared on any
 pair (the comparer looked at nothing). A missing pair file or a parse error
@@ -4910,6 +5003,8 @@ added here in the same commit.
 `test_shared_boot.SeamLiteralTests` reads four files under `Source/Parsek/TestCommands/` for the `FlushAndQuit stay=` argument and the three log lines the shared boot cuts KSP.log at (`recv id=`, `flushandquit: saved=`, `flushandquit stay=menu: main menu settled`).
 
 `test_flightcensus.ProducerPinTests` reads `Source/Parsek/Ghost/FlightGhostCensus.cs` for the `[GhostCensus]` tag, the field names and order of its two lines, the state words and the hide reasons.
+
+`test_ghost_samples_file_and_variable_are_the_sampler_s_own` reads `Source/Parsek/Controllers/GhostSampleLog.cs` for the environment variable and the file name of the ghost samples.
 
 `test_doc_spec_sync.py` reads `docs/dev`.
 

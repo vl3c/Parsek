@@ -120,7 +120,7 @@ namespace Parsek
             double at = ut;
             for (int k = 0; k < 60; k++)
             {
-                if (!TryHead(at, out double head) || !TryGetHurried(index, at, head, out LoopStationApproachFrame frame) || Math.Abs(ut - frame.SkewSeconds - at) < SameSeconds)
+                if (!TryHead(at, out double head) || !At(at).TryGetHurried(index, at, head, out LoopStationApproachFrame frame) || Math.Abs(ut - frame.SkewSeconds - at) < SameSeconds)
                     break;
                 at = ut - frame.SkewSeconds;
             }

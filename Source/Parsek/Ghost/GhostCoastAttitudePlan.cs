@@ -369,8 +369,7 @@ namespace Parsek
                 : OffPathLeadSeconds;
             if (ut < s.FirstUT - lead || !TryFrameRotationAt(s.Frames, ut, out Quaternion held))
                 return false;
-            if (window.TryGetAimedBurn(out double burnUT, out Quaternion burnTurn)
-                && burnUT > s.FirstUT && burnUT <= s.LastUT + MaxNextSectionDirectionSeconds)
+            if (window.TryGetAimedBurn(s.FirstUT, s.LastUT + MaxNextSectionDirectionSeconds, out Quaternion burnTurn))
                 held = TrajectoryMath.PureMultiply(burnTurn, held);
             TryFrameRotationAt(s.Frames, s.LastUT, out Quaternion last);
             run = new GhostCoastRun

@@ -38,6 +38,9 @@ namespace Parsek
             internal List<double> JointUTs;
             // What it draws over the unrecorded holes; null for none.
             internal List<OrbitSegment> Bridges;
+            // Set for a ship let go on another one's new coast: how that one flies it.
+            internal MoonBends.Rider Rider;
+            internal MoonBend.Aim CarrierAim;
             internal IPlaybackTrajectory Inner;
             internal IPlaybackTrajectory Trajectory;
             // What turns its part at a moon into the orbit of a station there; null for nothing.
@@ -75,6 +78,8 @@ namespace Parsek
             }
 
             private readonly UnrecordedCoastBridgeCache bridges = new UnrecordedCoastBridgeCache();
+
+            public OrbitSegment? OrbitLeftOn(string recordingId, double waitUT) => null;
 
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName)
                 => bodyName != null && moon.TiltsOf(launch) is IReadOnlyDictionary<string, ITiltedTurn> tilts
@@ -124,6 +129,11 @@ namespace Parsek
                 surface.Inner = recorded;
                 List<TrackSection> sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planetBody, surface.JointUTs);
                 List<TrajectoryPoint> points = AimedCoast.Replace(recorded.Points, surface.Coasts, planetBody, surface.JointUTs);
+                if (surface.Rider != null)
+                {
+                    points = surface.Rider.BesideTheCarrier(points ?? recorded.Points, recorded.TrackSections, surface.CarrierAim, planetBody);
+                    sections = surface.Rider.BesideTheCarrier(sections ?? recorded.TrackSections, surface.CarrierAim, planetBody);
+                }
                 if (surface.Tilts != null)
                 {
                     points = Tilted(points ?? recorded.Points, recorded.TrackSections, surface.Tilts);
@@ -135,7 +145,8 @@ namespace Parsek
                 {
                     Segments = surface.Segments, Sections = sections, Points = points,
                 }, 0.0, new TurnedBodies { Tilts = surface.Tilts }) { CoastBridges = surface.Bridges
-                    ?? (surface.JointUTs.Count == 0 ? Tilted(CoastBridgePlayback.Bridges(recorded), surface.Tilts) : null) };
+                    ?? (surface.JointUTs.Count != 0 ? null : surface.Tilts == null ? CoastBridgePlayback.Bridges(recorded)
+                        : Tilted(CoastBridgePlayback.Bridges(recorded), surface.Tilts)) };
             }
             return surface.Trajectory;
         }
@@ -173,11 +184,18 @@ namespace Parsek
                     surface.Coasts = coasts;
                     surface.DrawnCoasts = tilt == null ? coasts : Tilted(coasts, tilt);
                     // Nothing is flown where a ship that goes free ends: its last sample is on the coast too.
-                    surface.JointUTs = drawn.Bends.FindAll(b => !bends.All[b].GoesFree).ConvertAll(b => bends.All[b].JointUT);
+                    surface.JointUTs = drawn.Bends.FindAll(b => bends.All[b].MeetsTheRecordedPath).ConvertAll(b => bends.All[b].JointUT);
                     // A hole is drawn on its conic, which is in the list too, for the map.
-                    surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
+                    surface.Segments = coasts.Count == 0 ? recorded : TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
                         UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));
                     surface.Tilts = tilt;
+                    if (drawn.Rider != null)
+                    {
+                        surface.Rider = drawn.Rider;
+                        for (int b = 0; b < aimed.Length; b++)
+                            if (ReferenceEquals(bends.All[b], drawn.Rider.On))
+                                surface.CarrierAim = aimed[b];
+                    }
                     for (int i = 0; drawn.Bridges != null && i < drawn.Bridges.Count; i++)
                     {
                         OrbitSegment hole = drawn.Bridges[i];

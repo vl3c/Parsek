@@ -729,6 +729,11 @@ namespace Parsek
             mapLoopUnits = loopUnits;
         }
 
+        /// <summary>How the launch in the air of member <paramref name="index"/> leaves a real station, read from the units
+        /// the scene seeds its conics with; null for none.</summary>
+        internal static StationLeaveCoast LeaveOnTheMap(int index, double liveUT)
+            => GhostPlaybackLogic.LeaveOf(mapLoopUnits, index, liveUT);
+
         /// <summary>
         /// True where the map draws member <paramref name="index"/> on orbits made for its launch and not on the recorded
         /// ones (a window of a re-aimed loop turns its launch orbits), read from the units the scene seeds its conics
@@ -1469,8 +1474,9 @@ namespace Parsek
         {
             if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
                 return default(LoopTurnBack);
+            double liveUT = CurrentUTNow();
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
-                index, PlaybackRows.All, mapLoopUnits);
+                index, PlaybackRows.All, mapLoopUnits, liveUT);
             double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
                 index, PlaybackRows.All, mapLoopUnits);
             if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
@@ -1478,7 +1484,6 @@ namespace Parsek
                 return default(LoopTurnBack);
             if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, PlaybackRows.All, mapLoopUnits))
                 return new LoopTurnBack { ConicsTurned = true };
-            double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
                 ReplayOffsetSeconds = loopEpochShiftSeconds,

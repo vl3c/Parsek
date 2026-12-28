@@ -104,7 +104,7 @@ namespace Parsek
         }
 
         /// <summary>A line of the dump and the table, behind its name: seven digits, as KSP's own file has them.</summary>
-        internal static string Line(double[] values)
+        internal static string LineOf(double[] values)
         {
             return string.Join("|", values.Select(v => v == 0 ? "0" : v.ToString("G7", CultureInfo.InvariantCulture)));
         }

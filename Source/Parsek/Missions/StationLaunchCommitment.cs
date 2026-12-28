@@ -75,7 +75,8 @@ namespace Parsek
             };
         }
 
-        /// <summary>What a loop flew at its last build (<c>MissionLoopUnitBuilder.FinishesItsRun</c>).</summary>
+        /// <summary>What a loop flew at its last build (<c>MissionLoopUnitBuilder.FinishesItsRun</c>), or a supply route whose path
+        /// goes with its stations (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>).</summary>
         internal sealed class LoopRun
         {
             /// <summary>The settings and drawn recordings it was built from.</summary>
@@ -94,6 +95,11 @@ namespace Parsek
             /// <summary>The orbits of the stations it docks at as they were read for it, by pid, and those the run it
             /// finishes was timed by: one that has left its place since is no place for that run to dock at.</summary>
             public Dictionary<uint, StationLiveOrbit> Stations, FinishingStations;
+
+            /// <summary>Of a supply route: the build by which its ship under way left its last stop
+            /// (<c>MissionLoopUnitBuilder.KeepsShipOnItsWay</c>), and when it did. Null on a loop and while the ship is docked.</summary>
+            public LoopRun LeftBy;
+            public double WayFromUT;
 
             /// <summary>This run with its loop's first member in row <paramref name="ownerIndex"/>, where a further
             /// ship of a flight stands once the committed list has grown.</summary>

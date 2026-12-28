@@ -317,7 +317,8 @@ namespace Parsek
             if (station.Then.HasValue)
             {
                 Vector3d then = station.Then.Value.GetPositionAtUT(recordedUT) + station.ThenOffset;
-                place += station.Turned(station.Told.GetPositionAtUT(ut), 0.0, ut) - station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut);
+                // Its own game moves it with the station of the ship's clock, which runs ahead or behind where the ship hurries.
+                place += station.Turned(station.Told.GetPositionAtUT(station.ByShipsClock ? part.ClockUT(ut) : ut), 0.0, ut) - station.Turned(station.Tilt?.Rotate(then) ?? then, part.Turn, ut);
             }
             return true;
         }

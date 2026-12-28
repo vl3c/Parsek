@@ -196,6 +196,7 @@ namespace Parsek
         internal static void Emit(ref GameStateEvent evt, string source, out RecoveryEventOwner recoveryOwner)
         {
             recoveryOwner = RecoveryEventOwner.NoOwner("not-consulted");
+            NoteFiledInClockCauseScope();
             // Inside a stock transition the clock causes (a contract's deadline or offer
             // running out), every event is that transition's: filed under no flight.
             string tag = InClockCauseScope ? "" : ResolveCurrentRecordingTag();
@@ -279,8 +280,7 @@ namespace Parsek
         internal static void EnterClockCauseScope(string what)
         {
             clockCauseDepth++;
-            ParsekLog.Verbose("GameStateRecorder",
-                $"Clock-caused transition begins: {what ?? "(unnamed)"} (depth={clockCauseDepth}); its events are filed untagged");
+            LogClockCauseScopeBegins(what);
         }
 
         internal static void ExitClockCauseScope(string what)
@@ -288,6 +288,52 @@ namespace Parsek
             if (clockCauseDepth > 0) clockCauseDepth--;
             ParsekLog.Verbose("GameStateRecorder",
                 $"Clock-caused transition ends: {what ?? "(unnamed)"} (depth={clockCauseDepth})");
+        }
+
+        /// <summary>A clock-cause scope opened around a stock handler that mostly finds it has nothing to do: its
+        /// lines are written only once something is filed inside it (<see cref="NoteFiledInClockCauseScope"/>).</summary>
+        private sealed class QuietScope
+        {
+            internal string What;
+            internal bool Written;
+            internal QuietScope Outer;
+        }
+
+        private static QuietScope quietClockCause;
+
+        /// <summary>Opens the scope without a line: stock asks 8 progress nodes of every body whether one ship's change is
+        /// theirs, some 135 scopes in one frame (todo PROGRESS-SCOPE-LOG-BURST).</summary>
+        internal static void EnterQuietClockCauseScope(string what)
+        {
+            clockCauseDepth++;
+            quietClockCause = new QuietScope { What = what, Outer = quietClockCause };
+        }
+
+        internal static void ExitQuietClockCauseScope(string what)
+        {
+            QuietScope left = quietClockCause;
+            quietClockCause = left?.Outer;
+            if (left != null && left.Written)
+            {
+                ExitClockCauseScope(what);
+                return;
+            }
+            if (clockCauseDepth > 0) clockCauseDepth--;
+        }
+
+        // Every event and every strategy conversion filed goes by here, so a quiet scope that filed something is in the log.
+        private static void NoteFiledInClockCauseScope()
+        {
+            if (quietClockCause == null || quietClockCause.Written)
+                return;
+            quietClockCause.Written = true;
+            LogClockCauseScopeBegins(quietClockCause.What);
+        }
+
+        private static void LogClockCauseScopeBegins(string what)
+        {
+            ParsekLog.Verbose("GameStateRecorder",
+                $"Clock-caused transition begins: {what ?? "(unnamed)"} (depth={clockCauseDepth}); its events are filed untagged");
         }
 
         internal static void EmitUntagged(ref GameStateEvent evt, string source)
@@ -327,7 +373,11 @@ namespace Parsek
         {
             // A conversion inside a clock-caused transition diverts that transition's
             // currency change (a deadline penalty), which is filed under no flight.
-            if (InClockCauseScope) return null;
+            if (InClockCauseScope)
+            {
+                NoteFiledInClockCauseScope();
+                return null;
+            }
             string tag = ResolveCurrentRecordingTag();
             // Same cause tag as Emit, so the conversion follows its award inside a recovery
             // during a Re-Fly session.
@@ -540,6 +590,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             clockCauseDepth = 0;
+            quietClockCause = null;
             GroundStationSubmissionReasonKey = null;
             TagResolverForTesting = null;
             HasLiveRecorderProviderForTesting = null;
@@ -712,6 +763,9 @@ namespace Parsek
         // Resource tracking for threshold checks
         private double lastFunds = double.NaN;
         private double lastScience = double.NaN;
+        /// <summary>UT of the last science charge stock's research path made and no tech event
+        /// has taken yet (<see cref="NoteTechCharge"/>); NaN for none.</summary>
+        private double untakenTechChargeUt = double.NaN;
         private float lastReputation = float.NaN;
 
         internal const double FundsThreshold = 100.0;
@@ -1158,6 +1212,7 @@ namespace Parsek
         {
             double oldScience = lastScience;
             lastScience = newScience;
+            NoteTechCharge(reason.ToString(), oldScience, newScience, Planetarium.GetUniversalTime());
 
             if (SuppressResourceEvents)
             {
@@ -1278,6 +1333,7 @@ namespace Parsek
             }
             if (float.IsNaN(oldReputation)) return;
             float delta = newReputation - oldReputation;
+            if (FileModReputationChange(reason, delta)) return;
             if (IsReputationDeltaBelowThreshold(delta, reason))
             {
                 ParsekLog.VerboseRateLimited("GameStateRecorder", "reputation-threshold",
@@ -1399,12 +1455,30 @@ namespace Parsek
         /// </summary>
         private static bool IsModMoneyChange(TransactionReasons reason, StockPool pool, double delta)
         {
-            string modReason = ModMoneyScope.CurrentReason;
-            if (modReason == null || IsReplayingActions || IsCheatCurrencyReason(reason))
+            string modReason = ModMoneyScope.ReasonFor(reason);
+            if (modReason == null || IsReplayingActions)
                 return false;
             ParsekLog.Verbose("GameStateRecorder",
                 $"{pool} change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} ({reason}) is " +
                 $"'{modReason}' money, filed from its currency query - no changed event");
+            return true;
+        }
+
+        /// <summary>
+        /// Files a reputation change that belongs to a supported mod's open
+        /// <see cref="ModMoneyScope"/>, at the amount stock applied
+        /// (<see cref="LiveOnlyIncome.CaptureModReputation"/>). True when the change is the mod's,
+        /// also when it is too small to file: the handler then emits no event for it.
+        /// </summary>
+        private static bool FileModReputationChange(TransactionReasons reason, float delta)
+        {
+            string modReason = ModMoneyScope.ReasonFor(reason);
+            if (modReason == null || IsReplayingActions)
+                return false;
+            bool filed = LiveOnlyIncome.CaptureModReputation(delta, Planetarium.GetUniversalTime(), modReason);
+            ParsekLog.Verbose("GameStateRecorder",
+                $"Reputation change {delta.ToString("+0.###;-0.###;0", CultureInfo.InvariantCulture)} ({reason}) is " +
+                $"'{modReason}' reputation, filed={filed} - no changed event");
             return true;
         }
 
@@ -1493,8 +1567,9 @@ namespace Parsek
             // Income no ledger channel converts (design 3.15 step 9): filed at its own UT,
             // live-only. Independent of the strategy legs below, which carry any diversion.
             double ut = Planetarium.GetUniversalTime();
-            if (ModMoneyScope.CurrentReason != null && !LiveOnlyIncome.IsCheatReason(qry.reason))
-                LiveOnlyIncome.CaptureModQuery(snapshot, ut, ModMoneyScope.CurrentReason);
+            string modReason = ModMoneyScope.ReasonFor(qry.reason);
+            if (modReason != null)
+                LiveOnlyIncome.CaptureModQuery(snapshot, ut, modReason);
             else
                 LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 
@@ -1509,6 +1584,10 @@ namespace Parsek
         internal static void CaptureConversionLegs(StrategyConversionQuery snapshot, double ut)
         {
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
+            // Inside a mod's money scope the reputation row holds everything stock applied, a
+            // strategy's share too (FileModReputationChange).
+            if (ModMoneyScope.CurrentReason != null)
+                legs = StrategyConversionCapture.WithoutReputation(legs);
             bool correction = ConversionCauseScope.IsCorrection(snapshot.Reason);
             if (correction)
                 legs = StrategyConversionCapture.WithAwardCorrection(legs, snapshot);

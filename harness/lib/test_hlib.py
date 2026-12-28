@@ -4319,7 +4319,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
         "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
-        "H31-crew-reservation":      ("CrewReservation", 15, "FLIGHT"),
+        "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
         # The first member whose category is only PARTLY reachable at its boot
@@ -4350,7 +4350,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
         # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
-        "H37-part-event-fidelity":   ("PartEventFidelity", 7, "FLIGHT"),
+        # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), flown green.
+        "H37-part-event-fidelity":   ("PartEventFidelity", 8, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot
         # outside FLIGHT (two TRACKSTATION, two SPACECENTER), four inject the corpus,
@@ -4360,7 +4361,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # REACHABILITY scan of the category's `InGameAssert.Skip` guards at that lane's
         # boot, never a guard count.
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
-        "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
+        # 2026-12-28: a seventh cell (the ghost ground check reaches the highest ground of every body), unflown.
+        "H43-terrain-clearance":     ("TerrainClearance", 7, "FLIGHT"),
         # H44 25 -> 30: P3-01's two GhostMapPrimitiveRuntimeTest cells (2026-11-16), the
         # probe-lens cell (2026-12-04), R3W-33's ForeignPoseIsDrawn (2026-12-22) and R3W-18's
         # StyledGhostMapVesselKeepsColor (2026-12-23).
@@ -11686,6 +11688,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0352)",
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
         "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
+        "KSCE-1-ksc-enhanced-pads-and-runway.toml": "tier=operator by PURPOSE, NOT debt: KSC Enhanced launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner request 2026-12-28) on modded-sites: a ship left on Launch Pad 2 and a plane on KSC Runway 2",
+        "KSCE-2-ksc-enhanced-career-money.toml": "tier=operator by PURPOSE, NOT debt: KSC Enhanced in a career (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner request 2026-12-28) on modded-sites: the money of a pad opened, closed, destroyed and recovered beside",
         "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. LIVE-PROVEN 2026-12-22",
         "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
@@ -15928,6 +15932,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-25-two-rewatches-with-a-flight-between",
         # A visit while a separation slot is open: the save, its rewind point included, comes back.
         "MRW-26-rewatch-with-an-open-slot-then-refly",
+        # A Re-Fly that fails after its load: the game of the click comes back.
+        "RF-31-failed-refly-puts-the-game-back",
         # A visit after Rewind to Launch, with a ship held for its recovery: the save comes back.
         "MRW-27-rewatch-after-rewind-to-launch",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
@@ -15940,6 +15946,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
+        "EVA-27-kerbals-move-in-replays",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19486,6 +19494,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string PidKey = "%s";' % hlib.PARTACTION_PID_KEY, text)
         self.assertIn('internal const string ConverterKey = "%s";' % hlib.PARTACTION_CONVERTER_KEY,
                       text)
+        self.assertIn('internal const string ExperimentKey = "%s";' % hlib.PARTACTION_EXPERIMENT_KEY,
+                      text)
+        self.assertIn("if (experimentId != null && kind != PartActionKind.Experiment)", text)
+        self.assertEqual(("experiment",), hlib.PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT)
         # The inspect-only snapshot args: keys, the true/false parse, inspect alone.
         self.assertIn('internal const string ExpectSnapshotKey = "%s";'
                       % hlib.PARTACTION_EXPECT_SNAPSHOT_KEY, text)
@@ -19656,12 +19668,14 @@ class PartActionSourceSyncTests(unittest.TestCase):
         for reason in ("partaction-button-arg-missing", "partaction-button-arg-invalid",
                        "partaction-part-arg-missing", "partaction-pid-arg-invalid",
                        "partaction-converter-arg-unexpected", "partaction-all-arg-invalid",
+                       "partaction-experiment-arg-unexpected",
                        "partaction-all-arg-unexpected", "partaction-expect-snapshot-arg-invalid",
                        "partaction-snapshot-arg-unexpected", "partaction-expect-snapshot-needs-rec",
                        "partaction-rec-arg-invalid", "partaction-tolerance-arg-invalid"):
             self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
         for reason in ("partaction-vessel-not-found", "partaction-event-unavailable",
                        "partaction-no-active-vessel", "partaction-converter-not-found",
+                       "partaction-experiment-not-found",
                        "partaction-experiment-no-data", "partaction-radiator-not-found",
                        "partaction-engine-not-found",
                        "partaction-unknown-recording", "partaction-lab-not-active-vessel",
@@ -19684,6 +19698,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"button": "undock", "pid": "${spawn.pid}"}))
         self.assertEqual([], v(0, {"button": "decouple", "part": "Decoupler.1"}))
         self.assertEqual([], v(0, {"button": "controlfrom", "part": "probeCoreOcto2.v2", "pid": "7"}))
+        self.assertEqual([], v(0, {"button": "experiment", "part": "kerbalEVA",
+                                   "experiment": "evaScience"}))
+        self.assertIn("partaction-experiment-arg-unexpected",
+                      v(0, {"button": "deploy", "part": "x", "experiment": "evaScience"})[0])
         self.assertIn("partaction-button-arg-missing", v(0, {})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "Undock"})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "stage"})[0])
@@ -19881,6 +19899,35 @@ class LoadGameBackupFaultSourceSyncTests(unittest.TestCase):
         text = self._source("TestCommands", "TestCommandDispatcher.cs")
         self.assertIn("TestCommandLoadGame.TryParseBackupFault(", text)
         self.assertIn("TestCommandLoadGame.BackupFaultArgInvalidReason", text)
+
+
+class InvokeRewindFaultSourceSyncTests(unittest.TestCase):
+    """`InvokeRewind reflyFault=ship-missing` (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD, lane
+    RF-31). Reads OUTSIDE harness/: TestCommands/TestCommandInvokeRewind.cs and the dispatcher."""
+
+    def test_the_key_value_and_reason_mirror_the_c_sharp(self):
+        def source(name):
+            with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", name), encoding="utf-8-sig") as fh:
+                return chr(10).join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        text = source("TestCommandInvokeRewind.cs")
+        self.assertIn('internal const string FaultKey = "%s";' % hlib.INVOKEREWIND_FAULT_KEY, text)
+        self.assertIn('internal const string FaultShipMissingValue = "%s";'
+                      % hlib.INVOKEREWIND_FAULT_VALUES[0], text)
+        self.assertIn('internal const string FaultArgInvalidReason = "%s";'
+                      % hlib.INVOKEREWIND_FAULT_INVALID_REASON, text)
+        self.assertIn("TestCommandInvokeRewind.TryParseFault(", source("TestCommandDispatcher.cs"))
+        self.assertEqual("driver-arg",
+                         hlib._SEAM_REFUSAL_SUBKINDS.get(hlib.INVOKEREWIND_FAULT_INVALID_REASON))
+        self.assertIn(hlib.INVOKEREWIND_FAULT_INVALID_REASON, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_lane_validates_and_a_bad_value_does_not(self):
+        spec = copy.deepcopy(load_spec("RF-31-failed-refly-puts-the-game-back.toml"))
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        step = next(s for s in spec["driver"]["steps"]
+                    if hlib.INVOKEREWIND_FAULT_KEY in (s.get("args") or {}))
+        step["args"][hlib.INVOKEREWIND_FAULT_KEY] = "ship-gone"
+        self.assertTrue(any(hlib.INVOKEREWIND_FAULT_KEY in e
+                            for e in hlib.validate_spec(spec, load_registry()).errors))
 
 
 class LoadGameLoadFaultSourceSyncTests(unittest.TestCase):
@@ -27437,6 +27484,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
         # piece change, compared in game with a fresh build.
         "SGH-2-seam-ghost-handover-career.toml",
+        # CLG-1, 2026-12-27. The host is the owner's whole career (`career-loops`); its subject is
+        # the ghosts of a loop and a rewatch, and it adds no recording.
+        "CLG-1-career-mun-landing-loop-and-rewatch.toml",
         # CQI-1, 2026-12-20. Host-driven like the census: the operator-local `steam-c1` (V's
         # Steam career, months of recordings); its subject is the playback flags pass's chain
         # index and pass time, which no recording-invariant finding of that career speaks to.
@@ -30576,6 +30626,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
     # The older siblings: partials of the class that the reader deliberately skips.
     BG_RECORDER_OTHER_PARTIALS = (
         "BackgroundRecorder.MemberDocks.cs",
+        "BackgroundRecorder.MovedOrbit.cs",
         "BackgroundRecorder.PartEventPolling.cs",
         "BackgroundRecorder.PhysicsSoi.cs",
         "BackgroundRecorder.SeparationWindows.cs",
@@ -34191,6 +34242,24 @@ class ScreenResolutionSpecTests(unittest.TestCase):
                                                 "screenResolutoin": "1920x1080"})
         self.assertEqual(1, len(errs))
         self.assertIn("runtime.screenResolutoin: unknown key", errs[0])
+
+    def test_ghost_samples_key(self):
+        for good in ("all", "f03dbc4a7d8c40398dacc4bf079a8d64", "a-1,b_2"):
+            self.assertEqual([], hlib.validate_screen_resolution({"ghostSamples": good}), good)
+            self.assertEqual(good, hlib.spec_ghost_samples({"runtime": {"ghostSamples": good}}))
+        for bad in ("", "a, b", "a,", 1, True, ["all"], "${s0.tree}"):
+            errs = hlib.validate_screen_resolution({"ghostSamples": bad})
+            self.assertEqual(1, len(errs), bad)
+            self.assertIn("runtime.ghostSamples", errs[0])
+            self.assertIsNone(hlib.spec_ghost_samples({"runtime": {"ghostSamples": bad}}))
+        self.assertIsNone(hlib.spec_ghost_samples({}))
+
+    def test_ghost_samples_file_and_variable_are_the_sampler_s_own(self):
+        path = os.path.join(HARNESS_ROOT, "..", "Source", "Parsek", "Controllers", "GhostSampleLog.cs")
+        with open(path, encoding="utf-8") as fh:
+            source = fh.read()
+        self.assertIn('EnvVarName = "%s"' % hlib.GHOST_SAMPLES_ENV, source)
+        self.assertIn('FileName = "%s"' % hlib.GHOST_SAMPLES_FILENAME, source)
 
     def test_validate_spec_carries_the_runtime_errors(self):
         spec = load_spec("GUI-14-census-settings-and-facility.toml")

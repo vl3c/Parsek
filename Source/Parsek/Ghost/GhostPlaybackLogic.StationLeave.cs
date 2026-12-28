@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    // The launches whose first coast after an undock starts at the real station (StationLeaveCoast). It is put on whatever
+    // path a launch has without it (as recorded, aimed at a moon or a station, a re-aimed window), last of all, by the
+    // flight scene and by every surface of the map alike.
+    internal static partial class GhostPlaybackLogic
+    {
+        /// <summary>How the launch in the air at <paramref name="liveUT"/>, or the copy <paramref name="copyCycle"/>, of row
+        /// <paramref name="index"/> leaves its station (<see cref="BesideStationPaths.LeaveOf"/>); null for none.</summary>
+        internal static StationLeaveCoast LeaveOf(
+            LoopUnitSet units, int index, double liveUT, long copyCycle = PrimaryCopyCycle)
+            => units?.BesideStations != null && units.TryGetUnitForMember(index, out LoopUnit unit)
+                ? units.BesideStations.LeaveOf(units, index, unit, liveUT, copyCycle) : null;
+
+        /// <summary>The launch <paramref name="copyCycle"/> names, or the primary's at <paramref name="liveUT"/>. Pure.</summary>
+        internal static bool TryResolveCycle(in LoopUnit unit, double liveUT, long copyCycle, out long cycle)
+        {
+            cycle = copyCycle;
+            return copyCycle != PrimaryCopyCycle || TryComputeUnitLoopUT(unit, liveUT, out _, out cycle);
+        }
+
+        /// <summary>Puts the coasts from a real station into <paramref name="trajectories"/>, for the members of
+        /// <paramref name="unit"/>. Returns how many changed.</summary>
+        internal static int SubstituteLeaves(
+            LoopUnitSet units, in LoopUnit unit, double liveUT, IList<IPlaybackTrajectory> trajectories)
+        {
+            int substituted = 0;
+            for (int m = 0; units.BesideStations != null && trajectories != null && m < unit.MemberIndices.Length; m++)
+            {
+                int i = unit.MemberIndices[m];
+                if (i < 0 || i >= trajectories.Count || trajectories[i] == null)
+                    continue;
+                IPlaybackTrajectory leaving = LeavingTrajectory(units, i, trajectories[i], liveUT, PrimaryCopyCycle);
+                if (ReferenceEquals(leaving, trajectories[i]))
+                    continue;
+                trajectories[i] = leaving;
+                substituted++;
+            }
+            return substituted;
+        }
+
+        /// <summary><paramref name="flown"/>, what a copy of row <paramref name="index"/> plays, with its launch's coast from
+        /// a real station, or itself.</summary>
+        internal static IPlaybackTrajectory LeavingTrajectory(
+            LoopUnitSet units, int index, IPlaybackTrajectory flown, double liveUT, long copyCycle)
+            => LeaveOf(units, index, liveUT, copyCycle)?.TrajectoryOf(flown) ?? flown;
+    }
+}

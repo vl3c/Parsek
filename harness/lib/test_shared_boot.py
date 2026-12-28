@@ -55,6 +55,7 @@ class EligibilityTests(unittest.TestCase):
             "two-boot-lane": lambda s: steps(s)[1].update(relaunchAfter="kill"),
             "verb:RunTests": lambda s: steps(s).insert(1, {"cmd": "RunTests"}),
             "verb-undecided:Brandnew": lambda s: steps(s).insert(1, {"cmd": "Brandnew"}),
+            "ghost-samples": lambda s: s["runtime"].update(ghostSamples="all"),
             "cursor-or-focus": lambda s: s["runtime"].update(exclusive=True),
             "injected-recordings":
                 lambda s: s["fixture"].update(injectedRecordings="all-synthetic"),

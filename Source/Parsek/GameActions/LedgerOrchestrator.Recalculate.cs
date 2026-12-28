@@ -869,6 +869,10 @@ namespace Parsek
             timing?.Mark(RecalculationPhase.Crew);
         }
 
+        /// <summary>True while the game does not show the ledger's walk: a patch was put off, or
+        /// would be now.</summary>
+        internal static bool IsKspPatchWaiting => lastPatchDeferred || GetKspPatchDeferralReason() != null;
+
         /// <summary>
         /// Why <see cref="RecalculateAndPatchCore"/> must not patch KSP state from this walk,
         /// or null when it may: a held unreadable ledger (logged, rate limited),

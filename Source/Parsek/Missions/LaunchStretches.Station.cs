@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Parsek.Reaim;
 using UnityEngine;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
@@ -109,6 +111,82 @@ namespace Parsek
             look.On = coast;
         }
 
+        /// <summary>After a wait in a tilted or stretched orbit the ship begins its way down beside the recorded one. What is flown
+        /// before the coast that takes that up moves along with it: as beside a station that nobody sees, on the orbit it waited in.</summary>
+        private void LookOnItsWayDown(int index, double ut, double at, ref ShownAt look)
+        {
+            Recording rec = rows[index];
+            if (refusal != null || look.On.HasValue || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
+                || !WayDownCoast.TryTellMove(aim, ShipRowId.Recorded(rec.RecordingId), at, out OrbitSegment now, out OrbitSegment then, out bool isSpread))
+                return;
+            if (isSpread || look.AtStation != null || look.Tilt.HasValue)
+            {
+                look = Refuse(look, isSpread ? SpreadsTheStep : look.AtStation != null ? BesideAnother : Tilted, rec, at);
+                return;
+            }
+            (int, string) key = (index, "down");
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                now.epoch += ClockUT(ut) - at;
+                now.longitudeOfAscendingNode += look.TurnDegrees;
+                LaunchSide side = MakeSide(0u, null, rec, at, now);
+                side.ByShipsClock = true;
+                side.StationThen = then;
+                side.ComesFromUT = then.endUT + 1.0;
+                side.ComesUntilUT = then.endUT + 2.0;
+                sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            look.AtStation = read.AtStation;
+        }
+
+        /// <summary>On a coast aimed at a moon that is passed a sample is told to be on it, and one of what the ship lets go there to
+        /// move along with the ship, as beside a station that nobody sees, until it is on an orbit of its own. Where the ship itself
+        /// was recorded on no orbit it is not shown until then: the recorded place is far from the ship.</summary>
+        private void LookPastAMoon(int index, double ut, double at, ref ShownAt look)
+        {
+            Recording rec = rows[index];
+            if (refusal != null || look.On.HasValue || unit.DrawsEachLaunch || !GhostPlaybackLogic.TryGetPassedMoonAim(unit, launch, out IMoonWindowAim aim, out double turnDeg))
+                return;
+            int s = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, at);
+            bool besideAShip = s >= 0 && rec.TrackSections[s].referenceFrame == ReferenceFrame.Relative;
+            if (!(aim is MoonArrivalCoasts coasts) || !coasts.TryTellMove(ShipRowId.Recorded(rec.RecordingId), turnDeg, at, besideAShip,
+                    out OrbitSegment? coast, out OrbitSegment? now, out OrbitSegment? then, out double untilUT) || (coast.HasValue && look.AtStation != null))
+                return;
+            if (look.AtStation != null || (look.Tilt.HasValue && !coast.HasValue))
+            {
+                look = Refuse(look, look.AtStation != null ? BesideAnother : Tilted, rec, at);
+                return;
+            }
+            if (coast.HasValue)
+            {
+                look.On = look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
+                look.Tilt = null;
+                return;
+            }
+            if (!now.HasValue)
+            {
+                look = new ShownAt { UT = ut };
+                ParsekLog.VerboseRateLimited("RaceExport", "let-go-unknown-" + rec.RecordingId, string.Format(CultureInfo.InvariantCulture,
+                    "let go past a moon, not shown until on its own orbit: rec={0} launch={1} untilUT={2:F1} reason=ship-on-no-orbit", rec.RecordingId, launch, untilUT));
+                return;
+            }
+            (int, string) key = (index, "let-go-" + then.Value.startUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                OrbitSegment flies = now.Value;
+                flies.epoch += ClockUT(ut) - at;
+                flies.longitudeOfAscendingNode += look.TurnDegrees;
+                LaunchSide side = MakeSide(0u, null, rec, at, flies);
+                side.ByShipsClock = true;
+                side.StationThen = then;
+                // It never comes over to that ship.
+                side.ComesFromUT = untilUT + 1.0;
+                side.ComesUntilUT = untilUT + 2.0;
+                sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            look.AtStation = read.AtStation;
+        }
+
         private LaunchSide SideOf(int index, LoopStationApproachPlan plan, double at)
         {
             (int, string) key = (index, "dock");
@@ -155,9 +233,10 @@ namespace Parsek
         private static PlaceBeside? PlaceAt(bool known, double date, Vector3d offset, Quaternion rotation)
             => known ? new PlaceBeside { RecordedUT = date, Offset = offset, Rotation = rotation } : (PlaceBeside?)null;
 
-        private LaunchSide MakeSide(uint pid, string guid, Recording rec, double at)
+        // known: the orbit of a station that is not to be looked at again.
+        private LaunchSide MakeSide(uint pid, string guid, Recording rec, double at, OrbitSegment? known = null)
         {
-            StationLiveOrbit live = Stations.ReadStationOrbit(pid, guid);
+            StationLiveOrbit live = known.HasValue ? new StationLiveOrbit { VesselPid = pid, LaunchGuid = guid, Elements = known.Value } : Stations.ReadStationOrbit(pid, guid);
             if (live.OnSurface)
             {
                 Refuse(default(ShownAt), Base, rec, at);
@@ -172,6 +251,55 @@ namespace Parsek
         }
 
         // ------------------------------------------------------------------ on the way out
+
+        private readonly Dictionary<int, BesideStationPaths.ToldLeave> leaves = new Dictionary<int, BesideStationPaths.ToldLeave>();
+
+        /// <summary>How this launch of the row leaves the station it was recorded beside; no coast for one that goes over to its own
+        /// path there.</summary>
+        private BesideStationPaths.ToldLeave LeaveOf(int index)
+        {
+            if (leaves.TryGetValue(index, out BesideStationPaths.ToldLeave known))
+                return known;
+            BesideStationPaths.ToldLeave leave = default(BesideStationPaths.ToldLeave);
+            if (Stations != null && units.IsMember(index))
+                units.BesideStations?.TryTellLeave(units, index, unit, launch, nowUT, out leave);
+            return leaves[index] = leave;
+        }
+
+        private void AddLeave(int index, List<double> changes)
+        {
+            StationLeaveCoast coast = LeaveOf(index).Coast;
+            if (coast == null)
+                return;
+            changes.AddRange(coast.Changes());
+            changes.Sort();
+        }
+
+        /// <summary>What is flown from the station to the end of the coast that starts at it moves along with the station, or is on
+        /// that coast. An orbit is told as the launch's own; a sample is told to be on it, or to be moved.</summary>
+        private void LookWhereItLeaves(int index, double ut, double at, ref ShownAt look)
+        {
+            BesideStationPaths.ToldLeave leave = LeaveOf(index);
+            if (leave.Coast == null || refusal != null || look.AtStation != null || look.On.HasValue || !leave.Coast.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then))
+                return;
+            (int, string) key = (index, "left");
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                LaunchSide side = MakeSide(leave.StationPid, leave.StationGuid, rows[index], at, leave.StationOrbit);
+                // The game moves each sample with the station at that sample's own date, also where the ship hurries.
+                side.ByShipsClock = true;
+                double ahead = leave.AheadSeconds + leave.Coast.OffsetSeconds - (ClockUT(ut) - at);
+                if (Math.Abs(ahead) > SameSeconds)
+                    SetAhead(side, ahead);
+                side.StationThen = then;
+                // It never comes over to the station again.
+                side.ComesFromUT = leave.Coast.JoinUT + 1.0;
+                side.ComesUntilUT = leave.Coast.JoinUT + 2.0;
+                sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            look.AtStation = read.AtStation;
+            look.On = coast.HasValue && look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
+        }
 
         // The flight's own ships are told by their recordings. Beside a vessel that a section names by its number alone a ship is
         // drawn on its own samples (ForeignAnchorSection), and beside the real one only where a plan leads it there, which is told
@@ -250,6 +378,9 @@ namespace Parsek
                     side.LeavesFromUT = startUT;
                     side.LeavesUntilUT = endUT;
                 }
+                // Its own path there moves along with the station.
+                if (LeaveOf(index).Coast?.TryTellMove(at, out _, out OrbitSegment then) == true)
+                    side.StationThen = then;
                 List<TrackSection> of = sections;
                 read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
                 for (int k = 0; k < of.Count; k++)
@@ -265,7 +396,7 @@ namespace Parsek
             }
             side = read.AtStation;
             // A station that is elsewhere takes no part, unless the launch brings its ship there.
-            PlaceBeside? place = read.At(at);
+            PlaceBeside? place = side.StationThen.HasValue ? null : read.At(at);
             if (place.HasValue && TryPlacesOverGround(sections, s, at, ut, look, new StationLiveOrbit { Elements = side.StationOrbit }, out Vector3d own, out Vector3d there, side.ByShipsClock ? ClockUT(ut) - ut : 0.0)
                 && StationLeaveBlend.IsOutOfDockingRange((own - there).magnitude - place.Value.Offset.magnitude)
                 && units.VisitsLiveStation(rec.RecordingId, station.VesselPersistentId, station.RecordedVesselGuid, since, ut, rows) != true)

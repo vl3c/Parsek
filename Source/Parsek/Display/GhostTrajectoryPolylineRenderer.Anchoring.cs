@@ -185,6 +185,19 @@ namespace Parsek.Display
             GhostPlaybackLogic.LoopUnitSet loopUnits, out ReaimedLegFilter filter,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
+            bool any = TryResolveFlownLegFilter(recordingIndex, rec, currentUT, loopUnits, out filter, copyCycle);
+            StationLeaveCoast leave = rec == null ? null : GhostPlaybackLogic.LeaveOf(loopUnits, recordingIndex, currentUT, copyCycle);
+            if (leave == null)
+                return any;
+            filter.Coasts = leave.CoastsWith(filter.Coasts, rec.OrbitSegments);
+            return true;
+        }
+
+        // The same without the coast from a real station.
+        private static bool TryResolveFlownLegFilter(
+            int recordingIndex, Recording rec, double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, out ReaimedLegFilter filter, long copyCycle)
+        {
             filter = default(ReaimedLegFilter);
             if (rec == null || loopUnits == null)
                 return false;
@@ -594,11 +607,13 @@ namespace Parsek.Display
                 return false;
             }
 
+            // After a wait the orbit before the leg does not say where it begins (LoopTurnBack.LeavesTheOrbitBefore).
+            bool afterAlone = turnBack.LeavesTheOrbitBefore(leg.startUT, segs[beforeIdx].startUT);
             turnBack = turnBack.ForSeamsOf(leg.startUT, segs[beforeIdx].startUT);
             OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam");
+            OrbitSegment drawnAfter = AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam");
             if (!TryConicWorldAtUT(drawnBefore, body, leg.startUT, out Vector3d cBeforeWorld)
-                || !TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam"),
-                    body, leg.endUT, out Vector3d cAfterWorld))
+                || !TryConicWorldAtUT(drawnAfter, body, leg.endUT, out Vector3d cAfterWorld))
                 return false;
 
             Vector3 center = scaledXform != null
@@ -669,7 +684,9 @@ namespace Parsek.Display
             double rotationPeriod = body.rotationPeriod;
             Vector3d bodyPos = body.position;
             double invScale = ScaledSpace.InverseScaleFactor;
-            double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);
+            double poleTurn = afterAlone
+                ? LegPoleTurnDegrees(rec, anchorSegments, segA, drawnAfter)
+                : LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);
             for (int i = 0; i < m; i++)
             {
                 double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
@@ -681,8 +698,8 @@ namespace Parsek.Display
             Vector3 relStartInertial = leg.scratchScaledSpace[0] - center;
             Vector3 relEndInertial = leg.scratchScaledSpace[m - 1] - center;
 
-            Quaternion rotStart = Quaternion.FromToRotation(relStartInertial, cRelStart);
             Quaternion rotEnd = Quaternion.FromToRotation(relEndInertial, cRelEnd);
+            Quaternion rotStart = afterAlone ? rotEnd : Quaternion.FromToRotation(relStartInertial, cRelStart);
 
             for (int i = 0; i < m; i++)
             {
@@ -702,7 +719,7 @@ namespace Parsek.Display
                 $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=inertial " +
                 $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) " +
                 $"after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0}) residualStart={residStart:F0}km residualEnd={residEnd:F0}km " +
-                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1} windowTurn={poleTurn:F1}",
+                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1} windowTurn={poleTurn:F1} afterAlone={afterAlone}",
                 2.0);
             return true;
         }

@@ -16,7 +16,7 @@ namespace Parsek
     /// dock), less the turn its reader adds.
     /// One instance per built <see cref="GhostPlaybackLogic.LoopUnitSet"/>.
     /// </summary>
-    internal sealed class BesideStationPaths
+    internal sealed partial class BesideStationPaths
     {
         /// <summary>A path is kept while the station stays this close to where the path has it: the line is
         /// made anew with every path, and a loaded station's orbit changes a little on every frame.</summary>
@@ -207,6 +207,11 @@ namespace Parsek
                 LogKey = ParsekLog.ComposeKey(LoopStationAnchor.Tag, "map-beside|" + rec.RecordingId),
             };
             piecesById[rec.RecordingId ?? ""] = found;
+            return Find(found, rec, approach);
+        }
+
+        private Pieces Find(Pieces found, Recording rec, LoopStationApproachPlan approach)
+        {
             // The rows of a further ship share the recording's samples; its tree knows the recording alone.
             rec = rec.ShipRowOf ?? rec;
             RecordingTree tree = TreeOf(rec.RecordingId);
@@ -547,7 +552,7 @@ namespace Parsek
         {
             double liveUT = p.ut + s.OffsetSeconds;
             // On an approach the flight scene draws the ship at the frame's own time, not at the map's.
-            double drawnUT = p.ut, onStation = 0.0;
+            double drawnUT = p.ut, besideUT = p.ut, onStation = 0.0;
             LoopStationApproachFrame frame = default(LoopStationApproachFrame);
             if (s.Met.Found && GhostPlaybackLogic.TryComputeUnitLoopUT(unit, liveUT, out double loopUT, out _))
             {
@@ -555,6 +560,7 @@ namespace Parsek
                 if (frame.IsLiveStretch || frame.Stretch == StationApproachStretch.Docked)
                 {
                     drawnUT = frame.PositionUT;
+                    besideUT = frame.BesideUT;
                     onStation = frame.IsLiveStretch ? frame.Weight : 1.0;
                 }
             }
@@ -576,8 +582,8 @@ namespace Parsek
             {
                 Vector3d offset;
                 bool have = frame.IsReanchored
-                    ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, drawnUT, out offset, out _)
-                    : LoopStationAnchor.TryInterpolateRunOffset(piece.Sections, frame.SectionIndex, frame.RunLastSectionIndex, drawnUT, out offset, out _);
+                    ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, besideUT, out offset, out _)
+                    : LoopStationAnchor.TryInterpolateRunOffset(piece.Sections, frame.SectionIndex, frame.RunLastSectionIndex, besideUT, out offset, out _);
                 if (!have || !IsRotation(s.Met.Attitude) || !PlaceAt(s, s.Met, drawnUT, liveUT, out Vector3d station))
                     return false;
                 ship = LoopStationAnchor.BlendPosition(ship,
@@ -607,9 +613,10 @@ namespace Parsek
         {
             carry = default(LoopCirclingCarry);
             double at = s.Circling.HoldUT;
-            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.Orbit, s.Rotation.GravParameter, out TwoBodyOrbit orbit))
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.Orbit, s.Rotation.GravParameter, out TwoBodyOrbit orbit)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Circling.DrawnFrom, s.Rotation.GravParameter, out TwoBodyOrbit drawn))
                 return false;
-            orbit.GetStateAtUT(at, out Vector3d from, out Vector3d along);
+            drawn.GetStateAtUT(at, out Vector3d from, out Vector3d along);
             orbit.GetStateAtUT(orbitUT, out Vector3d to, out Vector3d velocity);
             BodyFixedTurn turn = s.OwnTurn.At(at);
             return TryLower(from, at, s, turn, out from) && TryLower(along, at, s, turn, out along)
@@ -644,9 +651,7 @@ namespace Parsek
             if (!LoopStationAnchor.TryInterpolateRelativeOffset(piece.Sections[piece.Index].frames, ut, out Vector3d offset, out Quaternion relative)
                 || !PlaceAt(s, s.Beside, ut, liveUT, out Vector3d place))
                 return false;
-            Quaternion ownAttitude = TrajectoryMath.PureMultiply(
-                ownShipAttitude, TrajectoryMath.PureInverse(TrajectoryMath.PureNormalize(relative)));
-            Vector3d ownPlace = TrajectoryMath.ResolveRelativePlaybackPosition(ownShip, ownAttitude, -offset.x, -offset.y, -offset.z);
+            Vector3d ownPlace = AnchorOf(ownShip, ownShipAttitude, offset, relative, out Quaternion ownAttitude);
             Quaternion attitude = IsRotation(s.Beside.Attitude) ? AttitudeAt(s, s.Beside, liveUT) : ownAttitude;
             double weight = StationLeaveBlend.LiveWeight(ut, piece.HandOverStartUT, piece.HandOverEndUT);
             if (StationLeaveBlend.Settle(weight, s.Visits, ownPlace, ownAttitude, ref place, ref attitude, out _) == StationLeaveBlend.Side.OwnPath
@@ -654,6 +659,13 @@ namespace Parsek
                 return false;
             ship = TrajectoryMath.ResolveRelativePlaybackPosition(place, attitude, offset.x, offset.y, offset.z);
             return true;
+        }
+
+        // Where the ship's own path has the station it was recorded beside.
+        private static Vector3d AnchorOf(Vector3d ship, Quaternion shipAttitude, Vector3d offset, Quaternion relative, out Quaternion attitude)
+        {
+            attitude = TrajectoryMath.PureMultiply(shipAttitude, TrajectoryMath.PureInverse(TrajectoryMath.PureNormalize(relative)));
+            return TrajectoryMath.ResolveRelativePlaybackPosition(ship, attitude, -offset.x, -offset.y, -offset.z);
         }
 
         // The ship on its own body-fixed samples at recorded time ut, turned as the flight scene turns them.

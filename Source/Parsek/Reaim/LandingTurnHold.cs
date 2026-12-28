@@ -45,6 +45,12 @@ namespace Parsek.Reaim
             /// turned so far, which no one day gives (the same arguments). Null on any other.</summary>
             public Func<double, double, double> WaitSecondsOf;
 
+            /// <summary>On a landing past a moon that goes round on a clock of its own (<c>PassedMoonClock</c>): the
+            /// target's day, where <see cref="TargetDaySeconds"/> is how long a window may take to meet that moon and
+            /// <see cref="WaitSecondsOf"/> knows both; <see cref="GroundAheadSeconds"/> is how much further round than its
+            /// recorded place the target is when no time has gone by. 0 on any other.</summary>
+            public double LandsEverySeconds;
+
             /// <summary>How much later than recorded the first window reaches the target's edge.</summary>
             public double FirstArrivalShiftSeconds;
 
@@ -58,7 +64,8 @@ namespace Parsek.Reaim
                     && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
 
             /// <summary>Every window turns its way in (<see cref="SlowTargetDaySeconds"/>).</summary>
-            internal bool EveryWindowTurns => Usable && !IsMoonOrbit && TargetDaySeconds > SlowTargetDaySeconds;
+            internal bool EveryWindowTurns => Usable && !IsMoonOrbit
+                && (LandsEverySeconds > 0.0 ? LandsEverySeconds : TargetDaySeconds) > SlowTargetDaySeconds;
 
             /// <summary>The unturned arrival's wait at the edge in window <paramref name="window"/>, by the
             /// clock's own formula.</summary>
@@ -82,6 +89,9 @@ namespace Parsek.Reaim
             /// no wait.</summary>
             internal double GroundTurn(long window)
             {
+                if (LandsEverySeconds > 0.0)
+                    return GroundTurnDegrees(
+                        WaitUntilAsRecorded(ArrivalShiftSeconds(window) + GroundAheadSeconds, LandsEverySeconds), LandsEverySeconds);
                 double clockDeg = GroundTurnDegrees(HoldSeconds(window), TargetDaySeconds);
                 return PathDegreesOf == null ? clockDeg : PathDegreesOf(clockDeg);
             }
@@ -110,6 +120,11 @@ namespace Parsek.Reaim
             double inner = (w0 - window * (cadence % targetDaySeconds)) % targetDaySeconds;
             return (inner + targetDaySeconds) % targetDaySeconds;
         }
+
+        /// <summary>How long after an arrival <paramref name="arrivalShiftSeconds"/> later than recorded something that
+        /// comes round once in <paramref name="periodSeconds"/> is where it was recorded, in [0, period). Pure.</summary>
+        internal static double WaitUntilAsRecorded(double arrivalShiftSeconds, double periodSeconds)
+            => PerLoopHoldSeconds(periodSeconds, 1L, arrivalShiftSeconds, periodSeconds);
 
         /// <summary>A unit's first hold <paramref name="w0"/> for an arrival <paramref name="laterSeconds"/>
         /// later: what is lined up at the target has moved on by that much, so the wait is that much shorter,

@@ -20,6 +20,8 @@ namespace Parsek.Logistics
                 child.AddValue("at", waits[i].AtUT.ToString("R", ic));
                 child.AddValue("steps", waits[i].Steps.ToString(ic));
                 child.AddValue("step", waits[i].StepSeconds.ToString("R", ic));
+                if (waits[i].Turned)
+                    child.AddValue("turned", bool.TrueString);
             }
         }
 
@@ -44,7 +46,7 @@ namespace Parsek.Logistics
                     continue;
                 }
                 waits = waits ?? new List<LadderWait>();
-                waits.Add(new LadderWait { Kind = parsed, AtUT = at, Steps = steps, StepSeconds = step });
+                waits.Add(new LadderWait { Kind = parsed, AtUT = at, Steps = steps, StepSeconds = step, Turned = bool.TryParse(child.GetValue("turned"), out bool turned) && turned });
             }
             return waits?.ToArray();
         }

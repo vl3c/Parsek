@@ -102,6 +102,18 @@ namespace Parsek.Tests.LoopRules
             GhostMapPresence.NoteMapLoopUnits(units);
         }
 
+        /// <summary>A probe that knows no loop: only <see cref="Recorded"/> answers.</summary>
+        internal static ReplayProbe OfRecordings(LoopWorld world, List<Recording> committed) => new ReplayProbe(world, committed);
+
+        private ReplayProbe(LoopWorld world, List<Recording> committed)
+        {
+            this.world = world;
+            this.committed = committed;
+            units = GhostPlaybackLogic.LoopUnitSet.Empty;
+            recorded = committed.Cast<IPlaybackTrajectory>().ToList();
+            positioner = NewPositioner(units, out lane);
+        }
+
         // The rows the scenes draw (PlaybackRows.ShowTails).
         private static List<Recording> DrawnRows(GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
         {
@@ -327,8 +339,7 @@ namespace Parsek.Tests.LoopRules
             double at = loopUT;
             if (approach.IsActive)
             {
-                approach.KnobShiftSeconds = shift;
-                shift = approach.BodyFixedShiftSeconds;
+                shift = GhostPlaybackEngine.ResolveApproachShiftSeconds(unit, i, live, shift, ref approach);
                 cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }
@@ -366,7 +377,7 @@ namespace Parsek.Tests.LoopRules
             world.StandAt(live, g.Body);
             var state = new GhostPlaybackState { loopCycleIndex = cycle };
             GhostPlaybackLogic.StampLoopTurnBack(state,
-                GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units), live,
+                GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units, live), live,
                 ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             state.bodyFixedShiftSeconds = shift;
             state.launchCut = cut;
@@ -415,7 +426,7 @@ namespace Parsek.Tests.LoopRules
             world.StandAt(live, world.Root);
             var state = new GhostPlaybackState();
             IPlaybackTrajectory drawn = Trajectory(i, live);
-            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
+            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units, live),
                 live, ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             if (!Placed(i, drawn, state, ut, out Vector3d at))
                 return false;
@@ -464,6 +475,7 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
             Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
+            positioner.LiveUTForTesting = live;
             positioner.VisitsLiveStationForTesting = (r, from) =>
                 units.VisitsLiveStation(rec.RecordingId, r.VesselPersistentId, r.RecordedVesselGuid, from, live, committed);
             if (!positioner.SettleBesideLiveStation(committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
@@ -504,6 +516,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,
         /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+            => GhostPlaybackLogic.LeavingTrajectory(units, i, WithoutLeave(i, live, copyCycle), live, copyCycle);
+
+        // SubstituteLeaves and ResolveCopyTrajectory put the coast from a real station on last of all.
+        private IPlaybackTrajectory WithoutLeave(int i, double live, long copyCycle)
         {
             Turn(i);
             if (unit.DrawsEachLaunch)
@@ -524,7 +540,7 @@ namespace Parsek.Tests.LoopRules
                 drawn = list[i];
             }
             else if (ReferenceEquals(drawn, recorded[i]))
-                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, Trajectory(i, live), live, copyCycle);
+                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, WithoutLeave(i, live, GhostPlaybackLogic.PrimaryCopyCycle), live, copyCycle);
             return windowTrajectories[key] = drawn;
         }
 
@@ -545,9 +561,9 @@ namespace Parsek.Tests.LoopRules
             Vector3d offset;
             Quaternion rot;
             bool have = frame.IsReanchored
-                ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, frame.PositionUT, out offset, out rot)
+                ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, frame.BesideUT, out offset, out rot)
                 : LoopStationAnchor.TryInterpolateRunOffset(sections, frame.SectionIndex, frame.RunLastSectionIndex,
-                    frame.PositionUT, out offset, out rot);
+                    frame.BesideUT, out offset, out rot);
             if (!have)
             {
                 g.Reason = "the approach has no recorded offset";
@@ -586,7 +602,13 @@ namespace Parsek.Tests.LoopRules
             }
             world.StandAt(live, g.Body);
             List<OrbitSegment> segments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(i, rec.RecordingId, rec.OrbitSegments, live, units);
+            // Where nobody recorded, the map takes the coast that bridges the hole (GhostMapPresence.FlightMapLifecycle): of a flight
+            // that is not aimed again from the list, else from the launch that is drawn.
+            if (ReferenceEquals(segments, rec.OrbitSegments))
+                segments = CoastBridgePlayback.PlaybackOrbitSegments(rec, world.BridgeBodyOf);
             OrbitSegment? on = OnRecordedSamples(rec, ut) && !GhostPlaybackLogic.FliesAnArcAt(unit, live, rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
+            if (!on.HasValue && CoastBridgePlayback.TryGetBridgeAtUT(GhostPlaybackLogic.DrawnRecording(units, i, rec, live), ut, world.BridgeBodyOf, out OrbitSegment bridge, out _))
+                on = bridge;
             if (on.HasValue)
             {
                 OrbitSegment seg = GhostPlaybackLogic.TurnMapTailSegment(rec, on.Value, live - ut, world[on.Value.bodyName], "replay-probe",

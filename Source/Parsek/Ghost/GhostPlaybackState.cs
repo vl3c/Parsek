@@ -367,6 +367,11 @@ namespace Parsek
         // The last build of this part and variant drew nothing: not retried until the part changes.
         public bool heldPartBuildFailed;
         public double heldPartShownSampleUT = double.NaN;
+        // The ghost's kerbals (GhostKerbalAnimator, design section 4.16), found on its first visible
+        // frame; the rigs are components of the ghost and die with it.
+        internal GhostKerbal[] ghostKerbals;
+        /// <summary>The ghost is one kerbal on EVA, not a vessel with one aboard.</summary>
+        internal bool kerbalAlone;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
@@ -456,6 +461,8 @@ namespace Parsek
             evaJetpackDeployed = false;
             evaJetpackThrusting = false;
             evaRagdoll = false;
+            ghostKerbals = null;
+            kerbalAlone = false;
             heatInfos = null;
             nozzleGlows = null;
             nozzlePoses = null;

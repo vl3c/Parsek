@@ -214,7 +214,7 @@ namespace Parsek
             foreach (RaceTechNode known in table.Nodes.Values)
             {
                 List<RaceTechNode> here = seen.Nodes.FindAll(n => n.Id == known.Id);
-                RaceTechNode other = here.Find(n => n.Line != known.Line);
+                RaceTechNode other = here.Find(n => n.AsLine != known.AsLine);
                 if (here.Count > 0 && other == null)
                     continue;
                 diff.Differences.Add(new RaceContentDifference(

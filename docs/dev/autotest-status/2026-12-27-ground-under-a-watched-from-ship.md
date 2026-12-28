@@ -23,7 +23,8 @@ two local lanes on a private save, on a copy of the owner's install; no committe
 - `2026-12-27_2212`, a probe on the Mun whose root rests at 0.100 m, PASS: the watch is accepted beside a rover with
   a built-on port; three hand-backs, 0.18 m too high, put down with 0.00 m of drift.
 
-Both flew before the last change to how the wait counts; that change is flown separately.
+Both flew before the last change to how the wait counts. The Kerbin lane flew again with it (`2026-12-27_2226`, PASS):
+six hand-backs, each put down at `stillTicks=75 thereTicks=76` and Settled with at most 0.06 m of drift.
 
 Not covered: a ship on the runway, on a building or beside a base, the same watch on Duna, and the wait at its limit
 (no flight makes the ground stay wrong; unit tests only).

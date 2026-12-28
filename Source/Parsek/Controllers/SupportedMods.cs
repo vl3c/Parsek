@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Parsek.Patches;
 
 namespace Parsek
@@ -198,10 +200,33 @@ namespace Parsek
                 Type(ResearchBodiesCompat.ControllerTypeName, "instance", "SetIndividualBodyDiscoveryLevel",
                     "setCBContractWeight", "onMapEntered", ResearchBodiesCompat.ProcessVesselMethod,
                     ResearchBodiesCompat.StopPlanMethod, "Research", "LaunchResearchPlan", "FoundBody")),
+            Mod(KerbinInstituteCompat.ModName, KerbinInstituteCompat.AssemblyName,
+                Type(KerbinInstituteCompat.TypeName, KerbinInstituteCompat.GainMethod,
+                    KerbinInstituteCompat.GainCompletedMethod)),
+            Mod(KerbalKonstructsCompat.ModName, KerbalKonstructsCompat.AssemblyName,
+                Type(KerbalKonstructsCompat.MainTypeName, KerbalKonstructsCompat.RecoveryMethod),
+                Type(KerbalKonstructsCompat.SiteManagerTypeName, KerbalKonstructsCompat.OpenSiteMethod,
+                    KerbalKonstructsCompat.CloseSiteMethod),
+                Type(KerbalKonstructsCompat.SiteTypeName, KerbalKonstructsCompat.SiteNameField),
+                Type(KerbalKonstructsCompat.BaseWindowTypeName, KerbalKonstructsCompat.BaseWindowMethod),
+                Type(KerbalKonstructsCompat.FlightWindowTypeName, KerbalKonstructsCompat.FlightWindowMethod),
+                Type(KerbalKonstructsCompat.KscWindowTypeName, KerbalKonstructsCompat.RepairAllMethod),
+                Type(KerbalKonstructsCompat.DatabaseTypeName, "instancedByUUID"),
+                Type(KerbalKonstructsCompat.InstanceTypeName, "launchSite", "model"),
+                Type(KerbalKonstructsCompat.ModelTypeName, "title")),
             Mod("Contract Configurator", ContractConfiguratorCompat.AssemblyName,
                 Type(ContractConfiguratorCompat.ContractConfiguratorTypeName, "CanAccept"),
                 Type(ContractConfiguratorCompat.MissionControlUiTypeName, "SetContractTitle", "OnClickAvailable",
-                    "OnClickAll", "displayModeAll:Boolean")),
+                    "OnClickAll", "displayModeAll:Boolean"),
+                Type(ContractPackLive.ContractTypeTypeName, "name", "group", "maxSimultaneous:Int32", "maxCompletions:Int32",
+                    "uniquenessChecks", "deadline:Single", "GetContractType", ContractPackOfferPatch.LimitsMethod,
+                    ContractPackOfferPatch.UniqueValuesMethod),
+                Type(ContractPackLive.ConfiguredContractTypeName, "contractType", "subType", "uniqueData"),
+                Type(ContractPackLive.PreLoaderTypeName, "Instance", "contracts"),
+                Type(ContractPackLive.GroupTypeName, "name", "parent", "maxSimultaneous:Int32", "maxCompletions:Int32"),
+                Type(ContractPackLive.DataStoreTypeName, "StoreToConfigNode")),
+            Mod("ReStrategia", "ReStrategia", StrategiaEffects("ReStrategia")),
+            Mod("Strategia", "Strategia", StrategiaEffects("Strategia")),
             Mod("HullcamVDS", new[] { HullcamBridge.AssemblyName, "HullcamVDS" },
                 Type(HullcamBridge.CameraTypeName, "sCurrentCamera", "RestoreMainCamera", "CycleCamera", "Activate",
                     "UpdateCamera", "cameraName", "cameraTransformName", "cameraPosition", "cameraForward", "cameraUp",
@@ -237,6 +262,17 @@ namespace Parsek
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),
             Mod("StageRecovery", StageRecoveryCompat.AssemblyName),
         };
+
+        /// <summary>The Strategia effects that pay directly, in the original's or the fork's
+        /// namespace (<see cref="StrategiaCompat"/>).</summary>
+        private static SupportedModType[] StrategiaEffects(string space)
+        {
+            return StrategiaCompat.SubjectMethods.Concat(StrategiaCompat.ScienceMethods).Concat(StrategiaCompat.PlainMethods)
+                .GroupBy(m => m.Key, m => m.Value)
+                .Select(g => Type(space + "." + g.Key,
+                    (g.Key == StrategiaCompat.ExplorationType ? g.Concat(new[] { "explorationType" }) : g).ToArray()))
+                .ToArray();
+        }
 
         private static SupportedMod Mod(string name, string assembly, params SupportedModType[] types)
             => Mod(name, new[] { assembly }, types);

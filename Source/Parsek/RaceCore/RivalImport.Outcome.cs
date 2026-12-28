@@ -143,7 +143,7 @@ namespace Parsek
                 if (!rival.IsNew || unseated.Contains(rival.PlayerId))
                     continue;
                 rival.IsNew = false;
-                // After the end only the final results are announced (design 7.10); the board shows the player.
+                // After the end only the final results are announced (design 7.2, Q-16); the board shows the player.
                 if (KeepRule.IsAfterEnd(ports.Clock.UtcNow, self.EndRealTime))
                     Info("joined after the end, not announced: player=" + rival.PlayerId);
                 else

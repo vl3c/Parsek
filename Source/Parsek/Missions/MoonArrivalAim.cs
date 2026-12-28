@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
@@ -68,10 +69,29 @@ namespace Parsek
         /// (<see cref="MoonOfAMoonArrivalAim"/>). Null: when the moon stands over the path.</summary>
         internal Func<double, double, double> MetLaterBy { private get; set; }
 
+        /// <summary>On a landing that passes a moon with a lap of its own: the turns of a window (by the shift of its arrival)
+        /// that have the moon on the path as well as the landing place under it (<see cref="PassedMoonClock.Turns"/>). With
+        /// any other turn the path is flown as it is, past where the moon was. Null for every other flight.</summary>
+        internal Func<double, IReadOnlyList<double>> PassedWithTurns { private get; set; }
+
+        /// <summary>How a landing passes the moon on its way in.</summary>
+        internal struct Passing
+        {
+            /// <summary><see cref="MoonBend.ClearRadius"/>: the path comes down there anyway.</summary>
+            public double ClearRadius;
+            /// <summary>The path is turned by as much as the planet, which goes round once with the moon: the moon then
+            /// stands off by its uneven way round alone.</summary>
+            public bool TurnsWithThePlanet;
+            /// <summary>What a ship lets go on its way from the moon goes along on the new coast (<see cref="MoonBends.Rider"/>).</summary>
+            public bool TakesRiders;
+            /// <summary>The ship of a recording, by its id; the one a rider parted from may be recorded from before the arrival on.</summary>
+            public Func<string, uint> ShipOf;
+        }
+
         private MoonArrivalAim(
             string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, MoonPart part,
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
-            double? groundRadius, bool goesOn, Vector3d? stationAxis, out string reason)
+            double? groundRadius, bool goesOn, Vector3d? stationAxis, Passing? passing, out string reason)
         {
             MoonName = moonName;
             this.planet = planet;
@@ -90,7 +110,9 @@ namespace Parsek
                 new MoonBend.Limits(
                     MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period),
                     part == MoonPart.StaysWithStation ? StationEdgeStep : MoonBend.MaxEdgeStep),
-                PlaceOnLap, out reason, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation, GroundRadius = groundRadius, GoesOn = goesOn },
+                passing?.TurnsWithThePlanet == true ? PlaceInTheDay : (MoonBends.PlaceOnLap)PlaceOnLap, out reason,
+                passing?.ClearRadius ?? double.PositiveInfinity, ways: new MoonBends.Ways { MoonPartStays = part == MoonPart.StaysWithStation, GroundRadius = groundRadius, GoesOn = goesOn,
+                    TakesRiders = passing?.TakesRiders == true, RidersComeDown = passing?.TakesRiders == true, ShipOf = passing?.ShipOf, Planet = planet },
                 tilt: stationAxis.HasValue ? (later, turn) => TiltAt(turn / Degree) : (Func<double, double, TrajectoryMath.AxisTurn?>)null, lapSeconds: moon.Period);
         }
 
@@ -99,11 +121,11 @@ namespace Parsek
         /// <paramref name="trip"/> says, or null with <paramref name="reason"/>. <paramref name="pieces"/> is
         /// every recording drawn after the arrival, <paramref name="groundRadius"/> the planet's <see cref="MoonBend.GroundRadius"/>,
         /// <paramref name="goesOn"/> as <see cref="MoonBends.Ways.GoesOn"/>; with <paramref name="stationAxis"/> the part at the
-        /// moon turns by as much as the path, but about that. Pure.
+        /// moon turns by as much as the path, but about that, <paramref name="passing"/> for a landing that only passes it. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
-            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason, double? groundRadius = null, bool goesOn = false, Vector3d? stationAxis = null)
+            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason, double? groundRadius = null, bool goesOn = false, Vector3d? stationAxis = null, Passing? passing = null)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
             {
@@ -124,17 +146,20 @@ namespace Parsek
                 return null;
             }
             var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, part, trip, pieces,
-                moonGravParameter, moonReachMeters, groundRadius, goesOn, stationAxis, out reason);
+                moonGravParameter, moonReachMeters, groundRadius, goesOn, stationAxis, passing, out reason);
             return aim.bends == null ? null : aim;
         }
 
         /// <summary>The aim at <paramref name="moon"/> read from everything the unit draws from the arrival on, for its ships' ways to and
-        /// from it; <paramref name="goesOn"/> when the flight goes on past what is drawn.</summary>
+        /// from it; <paramref name="goesOn"/> when the flight goes on past what is drawn. <paramref name="passesWithThePlanet"/> is for a landing that
+        /// passes the moon (<see cref="Passing.TurnsWithThePlanet"/>), null for every other flight, <paramref name="takesRiders"/> is
+        /// <see cref="Passing.TakesRiders"/>.</summary>
         internal static MoonArrivalAim AimAtTheMoon(
             string planet, string moon, double arrivalUT, MoonPart part,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
-            IBodyInfo bodies, out string reason, string moonOfTheMoon = null, bool goesOn = false, Vector3d? stationAxis = null)
+            IBodyInfo bodies, out string reason, string moonOfTheMoon = null, bool goesOn = false, Vector3d? stationAxis = null, bool? passesWithThePlanet = null,
+            bool takesRiders = false)
         {
             TrajectoryMath.BoundaryFrame.BodyRotation? planetBody = (bodies as IStationGeometrySource)?.BodyRotationOf(planet);
             if (!(bodies is IMoonOrbitSource orbits) || !planetBody.HasValue)
@@ -143,9 +168,13 @@ namespace Parsek
                 return null;
             }
             List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnFrom(arrivalUT, memberWindows, committed, riders, memberIndices);
+            double? clearRadius = (bodies as ITourBodies)?.Find(planet)?.ClearRadius;
             return TryRead(
                 MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
-                bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason, (bodies as ITourBodies)?.Find(planet)?.ClearRadius, goesOn, stationAxis);
+                bodies.GravParameter(moon), bodies.SoiRadius(moon), part, out reason, clearRadius, goesOn, stationAxis,
+                passesWithThePlanet.HasValue && clearRadius.HasValue
+                    ? new Passing { ClearRadius = clearRadius.Value, TurnsWithThePlanet = passesWithThePlanet.Value, TakesRiders = takesRiders,
+                        ShipOf = id => committed.FirstOrDefault(r => r?.RecordingId == id)?.VesselPersistentId ?? 0 } : (Passing?)null);
         }
 
         // One moon stands over a turned path at the same place of its lap in every window.
@@ -246,6 +275,13 @@ namespace Parsek
             turnRadians = PathDegrees(shareOfLap * 360.0) * Degree;
         }
 
+        private void PlaceInTheDay(
+            double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians)
+        {
+            PlaceOnLap(crossingUT, shareOfLap, out position, out velocity, out _);
+            turnRadians = TwoPi * shareOfLap;
+        }
+
         // ------------------------------------------------------------------ the aimed coasts
 
         public override string ToString() => MoonName + " aimed=[" + bends + "]";
@@ -265,7 +301,7 @@ namespace Parsek
                 this.arrivalShiftSeconds = arrivalShiftSeconds;
             }
 
-            public override IReadOnlyList<double> OnlyTurns => null;
+            public override IReadOnlyList<double> OnlyTurns => owner.PassedWithTurns?.Invoke(arrivalShiftSeconds);
 
             public override TurnedBodies BodiesAt(string planet, double pathDeg)
                 => new TurnedBodies(planet, owner.MoonName, owner.MoonExtraDegrees(pathDeg));
@@ -295,6 +331,8 @@ namespace Parsek
                     return known;
                 if (aims.Count >= AnswersKept)
                     aims.Clear();
+                if (OnlyTurns != null && !Holds(OnlyTurns, pathDeg))
+                    return aims[pathDeg] = null;
                 var found = new MoonBend.Aim[Bends.All.Count];
                 for (int i = 0; found != null && i < Bends.All.Count; i++)
                 {
@@ -303,10 +341,18 @@ namespace Parsek
                         return null;
                     owner.moon.GetStateAtUT(Bends.All[i].CrossingUT + later, out Vector3d position, out Vector3d velocity);
                     if (!Bends.All[i].TryAim(pathDeg * Degree, (pathDeg + owner.MoonExtraDegrees(pathDeg)) * Degree,
-                            position, velocity, out found[i], tilt: owner.TiltAt(pathDeg)))
+                            position, velocity, out found[i], tilt: owner.TiltAt(pathDeg), carrier: CarrierOf(i, found)))
                         found = null;
                 }
                 return aims[pathDeg] = found;
+            }
+
+            private static bool Holds(IReadOnlyList<double> turns, double pathDeg)
+            {
+                foreach (double turn in turns)
+                    if (Math.Abs(turn - pathDeg) <= PassedMoonClock.SameTurnDeg)
+                        return true;
+                return false;
             }
 
             /// <summary>The words that say what a window turned by <paramref name="pathDeg"/> asks of its ships.</summary>
@@ -316,7 +362,7 @@ namespace Parsek
                 MoonBend.Aim[] aimed = AimsAt(pathDeg);
                 var parts = new List<string>();
                 for (int i = 0; aimed != null && i < aimed.Length; i++)
-                    parts.Add((Bends.All[i].Arrives ? "to" : "from") + " burn=" + aimed[i].BurnMetersPerSecond.ToString("F1", ic)
+                    parts.Add((Bends.All[i].Arrives ? "to" : Bends.All[i].Carrier != null ? "letGo" : "from") + " burn=" + aimed[i].BurnMetersPerSecond.ToString("F1", ic)
                         + "m/s edgeStep=" + aimed[i].EdgeStep.ToString("F2", ic));
                 return "moon=" + owner.MoonName + " psi=" + pathDeg.ToString("F3", ic) + " clock="
                     + (LaterSeconds(pathDeg) / owner.moon.Period * 360.0).ToString("F3", ic) + " partThere=" + owner.part

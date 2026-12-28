@@ -556,16 +556,17 @@ namespace Parsek.Tests
             Assert.Equal("", MarksIn(older));
         }
 
-        /// <summary>After the check for a success, in the one handler of a node bought with science.</summary>
+        /// <summary>After the check for a success, in the one handler of a node opened in the game, and before it is told whether science was paid.</summary>
         [Fact]
         public void ANodeBoughtUnderAnotherTree_MarksTheSave()
         {
             string handler = Collapse(Body(Prepared("GameActions/GameStateRecorder.Handlers.cs"),
                 "private void OnTechResearched(GameEvents.HostTargetAction<RDTech, RDTech.OperationResult> data)"));
             int mark = handler.IndexOf("if (FactCapture.ContentTreeDiffers) FactCapture.NoteSaveMark("
-                + "FactCapture.ResearchUnderOtherTree, techId, evt.ut);", StringComparison.Ordinal);
+                + "FactCapture.ResearchUnderOtherTree, techId, ut);", StringComparison.Ordinal);
             Assert.True(mark > handler.IndexOf("if (IsReplayingActions)", StringComparison.Ordinal));
             Assert.True(mark > handler.IndexOf("data.target != RDTech.OperationResult.Successful", StringComparison.Ordinal));
+            Assert.True(mark < handler.IndexOf("CaptureTechResearch(techId", StringComparison.Ordinal));
         }
 
         // ------------------------------------------------------------------ the order in the source

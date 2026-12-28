@@ -105,6 +105,7 @@ deny type FactCapture save lifetime (lifetimes.toml)
 deny type LiveBookedRows save lifetime (lifetimes.toml)
 deny type SpawnIdentityMap save lifetime (lifetimes.toml)
 deny type LoopTails save lifetime (lifetimes.toml)
+deny type StationsLeft save lifetime (lifetimes.toml)
 deny type SnapshotHeadMemo save lifetime (lifetimes.toml)
 deny type TrajectoryPointTextCache save lifetime (lifetimes.toml)
 

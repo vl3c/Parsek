@@ -220,7 +220,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static int CountVisibleGhostParts(GameObject ghost)
+        internal static int CountVisibleGhostParts(GameObject ghost)
         {
             Transform container = GhostVisualBuilder.GetGhostPartContainer(ghost.transform);
             int visible = 0;
