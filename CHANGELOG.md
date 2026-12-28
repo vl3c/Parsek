@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
+  a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
@@ -138,8 +140,12 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
+  your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
+  long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 
 ## 1.0.6
 
