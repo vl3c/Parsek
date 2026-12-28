@@ -143,7 +143,7 @@ namespace Parsek.InGameTests
             PartModule module = null;
             foreach (PartModule m in part.Modules)
                 if (m.moduleName == KerBalloonModule.ModuleName) module = m;
-            float? state = KerBalloonModule.SavedState(SavedModule(module));
+            float? state = KerBalloonModule.StateInNode(SavedModule(module));
             InGameAssert.IsTrue(state.HasValue, "the balloon's state is read");
 
             // The mod poses its balloon in the physics step, so the comparison waits for one.

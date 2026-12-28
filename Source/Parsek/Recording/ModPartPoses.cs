@@ -144,7 +144,7 @@ namespace Parsek
         /// <summary>The pose's target in a saved MODULE node.</summary>
         internal static float? ReadSavedTarget(ModPoseRow pose, ConfigNode module)
             => pose.kind == ModPoseKind.Balloon
-                ? KerBalloonModule.SavedState(module) : ParseTarget(module.GetValue(pose.targetField));
+                ? KerBalloonModule.StateInNode(module) : ParseTarget(module.GetValue(pose.targetField));
 
         private static float? ReadTarget(ModPartPoseEntry entry, object module)
             => entry.readState != null ? entry.readState() : ParseTarget(entry.target.ReadText(module));

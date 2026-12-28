@@ -68,7 +68,7 @@ namespace Parsek
         }
 
         /// <summary>The state of a saved MODULE node.</summary>
-        internal static float? SavedState(ConfigNode module) => State(i => module.GetValue(StateFields[i]));
+        internal static float? StateInNode(ConfigNode module) => State(i => module.GetValue(StateFields[i]));
 
         /// <summary>Resolves the flags on a live module once, for a read every physics frame; null with the
         /// missing one's name.</summary>
