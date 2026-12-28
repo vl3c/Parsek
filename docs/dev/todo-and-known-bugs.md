@@ -527,7 +527,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, not flown yet: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, RF-31 not green yet: the game came back in `2026-12-28_0011`, one number of the lane was wrong [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
 - What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
 - Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
@@ -546,7 +546,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, not flown yet: PRB-1]
+## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, flown green: PRB-1, `2026-12-27_2319`]
 
 - Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
 - Cause: `BackgroundRecorder` read an on-rails ship's orbit when it opened a segment and again only at a warp change, a switch, an SOI change or a time jump, and the commit healed the right end orbit back to the last segment's.
@@ -790,7 +790,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27, not flown yet: lane FFL-44 leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
+## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27; lane FFL-44, flown green in the night of 2026-12-27, leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
 
 - The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
 - On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spread it over the recorded stretch beside the station, which is about ten seconds long.
@@ -1068,7 +1068,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, not flown yet: FFL-67 and FFL-40 fly it; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
+## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, flown green in the night of 2026-12-27: FFL-67 and FFL-40; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
 
 - Cause, confirmed: `LandingWait` lets the wait end when the place where the way down began is within 2% of the orbit's radius, and the way down is then turned about the planet's axis alone. That does not turn the tilt or the stretch of the last orbit, so the ship stood beside its way down. The same step was at the end of a wait in a stretched or tilted low orbit round a moon (`LowOrbitWait`), before a way down and before a way up to a station.
 - Fix (`WayDownCoast`): each launch flies the way down from where the ship is. The braking burn right after the wait keeps its shape and moves along with the ship; the first coast after it (30 s or more, above the air) is made anew, from there to its recorded end, or to where the station is now when it leads to one. From there on, the air, the last burns and the landing are the recorded ones. It costs at most 100 m/s (5 to 24 m/s measured), else the recorded path is flown. A coast recorded as samples and not as an orbit takes the step a bit at each sample, up to the air or the last approach to the ground. Launches, waits and times are not changed. Recordings are not changed.
@@ -1344,7 +1344,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station and FIXED for routes 2026-12-27, not flown yet: FFL-141; OPEN for the ground stops listed below; logistics and missions, low]
+## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station and FIXED for routes 2026-12-27, flown green: FFL-141, `2026-12-27_2308`; OPEN for the ground stops listed below; logistics and missions, low]
 
 - Stops in orbit, routes (owner, 2026-12-27 11:39: "Turn the path at each dock"; step 3 of `docs/dev/plans/plan-route-instant-docks.md`, section 9.6): a route left whole laps out, so it stayed docked, or circled after the undock, until both stations were back at their recorded places. From its first dock on it now flies the path turned with the station it leaves (`TurnedAfterDock`), on each launch where that ends the run sooner and keeps the ship docked no longer. The launch and the first leg are found as before.
 - Before and after, 40 launches each, docked on the average / between launches: `zore-three-stations` 21,335 -> 4,857 s / 72,523 -> 39,534 s; `slate-station-long-stay` 4,177 -> 2,254 / 20,279 -> 16,081; `havous-station-long-stay` 5,376 -> 3,683 / 30,393 -> 27,523; `kerbin-station-long-stay` 5,029 -> 3,875 / 21,065 -> 18,133; `kerbin-three-stations` 2,355 -> 1,431 / 18,405 -> 15,636; `kerbin-station-and-back` 600 -> 521 / 18,242 -> 17,482; `thatmo-three-stations` 2,080 -> 2,226 / 26,308 -> 25,567 (other launches, none of them docked longer).
