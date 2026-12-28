@@ -25,11 +25,35 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Seen: each run added its stored parts in empty slots until the inventory was full, then went on with the fuel alone. The game has no way to throw stored parts out of a station without an EVA, and slots the player clears are filled with the same parts by the next runs.
 - Cause: the planner asked only whether a slot was empty (`RouteDeliveryPlanner` with `ProbeFirstEmptyInventorySlot`). It neither counted what the station already had nor looked for a stack with room.
-- Fix (owner rulings 2026-12-27, `supply-routes-index.md` 5.4): per delivering stop the player ticks what the route delivers, and per part type sets how many inventory spaces it may fill, 1 unless he changes it, for routes that exist already too. Units go on a stack of the same part first, then into a new slot while the type is under its number. The ship stays home when nothing would land, and the hold says which setting is the reason. Design 6.5, "the cargo settings".
+- Fix (owner rulings 2026-12-27, `supply-routes-index.md` 5.4): per delivering stop the player ticks what the route delivers, and per part type sets how many inventory slots it may fill, 1 unless he changes it, for routes that exist already too. Units go on a stack of the same part first, then into a new slot while the type is under its number. The ship stays home when nothing would land, and the hold says which setting is the reason. Design 6.5, "the cargo settings".
 - In code: `RouteCargoSettings` (the values and their save node), `RouteCargoConfig` (the one edit, shared by the window and the seam), `InventorySlotBook` (slots per part type and stacks with room), `UI/RouteCargoPresentation` (the rows). `RouteDeliveryPlanner` alone applies them; the launch check, the claims of ships under way and the dock all go through it.
 - Tests: `RouteCargoSettingsTests`, `RouteCargoPresentationTests`, `RouteCargoLaneFixtureTests` (the planner over the lanes' own saves), the loaded stack write in `LogisticsDeliveryRuntimeTests`.
 - Every lane whose numbers the new default moved flew green on 2026-12-27 (`autotest-status/2026-12-27-route-cargo-settings.md`). They flew before the route changes of ROUTE-NOT-OFFERED-OPEN-REFLY's follow-up (PR 3918) were merged in.
 - The rows look right in the pictures of GUI-20 to GUI-22, but `1x Probodobodyne Experiment Control Station` was cut off: the name column is wider since. Not in a picture yet: the wider column, an item left out, a number above 1, a route with several stations.
+
+---
+
+## ~~ROUTE-OFFERED-TWICE-WHILE-IT-SLEEPS: after a Re-Fly to before a route was made, its flight is offered as a route again~~ [FOUND 2026-12-27 by a review of the merged code, not seen in the game; supply routes, medium; FIXED 2026-12-27, unit tests only]
+
+- A Re-Fly of the part after the last undock goes back to before the route was made, so the route sleeps (Dormant Routes) and comes back by itself (ROUTE-PAUSED-AFTER-A-REFLY). Meanwhile its flight stood in the Candidates list again, with the "This flight qualifies" message if it had never been announced. A route made of it was a second one, paused and with the default cargo, and at the first route's date `RouteStore.MaterializeDueDormantRoutes` dropped the first, with its name and cargo list.
+- Cause: `RouteRunPrompt.NotifyTreeCommittedCore` and the window's `RouteCandidateFinder.DeriveCandidatesAndNearMisses` asked the committed routes alone which flights have a route.
+- Fix: both ask `RouteStore.CommittedAndDormantRoutes`. Who wants another route of that flight at once deletes the sleeping one in the Dormant Routes section, and the flight is offered again. A sleeping route is still dropped for a route made of its flight before this fix. The same holds after a plain rewind, where a sleeping route comes back paused.
+- Tests: `RouteRunPromptTests.ASleepingRoute_*`.
+
+---
+
+## REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; OPEN]
+
+- A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
+- Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
+- Fix idea: looking back from a predicted orbit, also walk back through touching predicted orbits of the same body in `OrbitSegments`.
+
+---
+
+## PROGRESS-SCOPE-LOG-BURST: about 270 log lines in one frame when another, unloaded ship changes its situation [FILED 2026-12-27 by the same review; log only, low; OPEN]
+
+- `ProgressVesselScope.TryEnter` (`Patches/ClockCauseScopePatches.cs`, from OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT) logs its opening and closing around each progress handler, before stock asks whether the body is its own: 8 handlers on every body but the home one. Only while a flight records and the other ship is not part of it. Nothing is booked wrongly; some 6 ms by the 22 us a line of LEDGER-WALK-LINES-STALL-THE-MERGE, not measured.
+- Fix idea: open the scope quietly and write a line only when an event is filed inside it.
 
 ---
 
@@ -162,7 +186,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
 - Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.
 - Cause: the interval a mission is made with (10 s) and Auto were read as if the player had asked for that many copies (`MissionLoopUnitBuilder`, the overlap cadence from `ComputeEffectiveLaunchCadence`), and `LaunchPlan.AsRecorded` and `TimeByWholePeriods` kept it. Only the methods that aim a flight launched one ship at a time.
@@ -175,7 +199,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LOOP-OWN-SHIPS-READ-AS-STATIONS: a loop misses its moon because it takes its own lander or kerbal for a station~~ [FOUND 2026-12-27 in the owner's career; mission loops, high; FIXED 2026-12-27, computed on that career, not flown]
+## ~~LOOP-OWN-SHIPS-READ-AS-STATIONS: a loop misses its moon because it takes its own lander or kerbal for a station~~ [FOUND 2026-12-27 in the owner's career; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
 - Seen: a Mun and a Minmus landing with crew missed their moon by 2 to 10 times the radius of its space, another Minmus landing by up to 39, and a second Mun landing waited for its own lander.
 - Cause: `MissionPeriodicity.ResolveAnchorCandidate` counted as the mission's own only the vessel the mission starts with. A part of the recording flown beside the flight's own lander or a kerbal on EVA named a station; two of them were a "multi-rendezvous" (`UnsupportedRendezvous`), and then no launch rule applied.
@@ -206,7 +230,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - What stock does about it when the ship comes off rails: `GoOffRails` runs its own ground check only for a ship of one part, and moves it down itself (that first load: `ground contact! - error. Moving Vessel  down -0.778m`). For a landed ship of several parts on unchanged terrain levels it skips the check, so a raised probe or rover drops. The hand-back puts every such ship on the ground before that.
 - Fix: how far the ship is from the ground says nothing about the ground. Once every kept tile was checked and the ground stands still for 1.5 s, the ship is put at its rest height, up or down, and released (`FarWatchGroundSettle`). A ship that stood on a building or a runway that is not there yet waits 5 s for it; ground that keeps moving, or a height that keeps crossing the 0.5 m, 10 s at the most, and 20 s while a tile may still be tilted. Only missing ground has no limit and starts that count over. Stock's full rebuild runs once per watch and only when the tiles could not be checked. `design-far-watch.md` 7.2 step 6.
 - The placement line now has `calculatedGroundAltM` (a raised ship has the same `altBeforeM`) and `sideM` (how far from its place along the ground).
-- Flown: six hand-backs of the ship on Kerbin (`2026-12-27_2201`), each 0.70 to 0.79 m over its rest height, put down 1.5 s after the ground was there and Settled with at most 0.08 m of drift; three of a probe on the Mun (`2026-12-27_2212`), 0.18 m up, put down with no drift. All nine came back at exactly `calculatedGroundAltM`. The way the wait counts was changed after those two flights (one bound that only missing ground starts over); that is flown separately.
+- Flown: six hand-backs of the ship on Kerbin (`2026-12-27_2201`), each 0.70 to 0.79 m over its rest height, put down 1.5 s after the ground was there and Settled with at most 0.08 m of drift; three of a probe on the Mun (`2026-12-27_2212`), 0.18 m up, put down with no drift. All nine came back at exactly `calculatedGroundAltM`. The way the wait counts was changed after those two flights (one bound that only missing ground starts over) and flown again with that: `2026-12-27_2226`, PASS, six hand-backs on Kerbin put down at `stillTicks=75 thereTicks=76`, each Settled with at most 0.06 m of drift.
 - Tests: `FarWatchGroundMismatchTests`. No committed fixture has such a ship, so the lanes are local ones on a private save.
 
 ---
@@ -351,15 +375,17 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 34, two kerbals beside their ship: 1.37 m off for about 0.04 s at two section starts (recorded 28019233.68, 28019163.64). The sweep's limits there are 1.255 m and 0.553 m.
 - Cause, read from the samples: a new section begins with two samples of one time whose places over the ground differ by one physics tick of ground motion (0.02 s at 137 m/s, 2.74 m). The first one's place is a tick old (`FlightRecorder.SeedBoundaryPoint`, `SeedRelativeBoundaryPoint`). The short gap to the section before is drawn towards that one, so the ship is half a tick behind; a kerbal drawn from its own samples is right.
 - Main has it too: the first of the two is there with the same 1.36987 m, also at today's launch dates. At the second one main draws the kerbal from its ship, so both are behind together.
+- Mission 51 has it at a separation round the Sun (recorded 150135113.87, sweep 233 to 246 m off, limit 5 m): the probe's first sample, 0.54 s later, stands 237 m behind and 17 m under its place beside the ship, one tick of the ship's way round the Sun. The next sample, 0.16 s later, is within 2 m. That one is the background recorder's.
 - Direction: the recorder takes the place and the time of a section's first sample from one tick. Flights recorded already stay as they are.
 
 ---
 
 ## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
 
-- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground and a rover show the same for 16 to 270 s.
+- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
-- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14). Main's own sweep has it where a mission flies one ship: mission 40, a lander on the ground, 273.8 s.
+- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14).
+- Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
 - Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
 
 ---
@@ -390,6 +416,40 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
 - Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
 - It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
+
+---
+
+## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 20, a flight past Eve that waited 75 days round Kerbin: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
+- Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
+- Direction: count the laps with the orbit the ship was on for most of the wait. With it the jump is 3 cm. It moves the times of such a loop by a fraction of a second, so it needs the rule for loops that run already.
+
+---
+
+## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
+- The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
+- Cause: `MissionLoopUnitBuilder.WithDrawnTails` gives no tail to any recording of a station of another mission (`IsOneOf(realStations, ...)`), also when the flight records it again later.
+- Direction: such a recording gets its tail up to the station's next recording in the flight, and is left out for as long as the real one is there, as the rule has it.
+- Not a fault: two vehicles of missions 38 and 40, not drawn for the last 46.0 s and 509.9 s. Each is another mission's, with nothing recorded after the undock, and nothing is drawn after those seconds, as ruled. The undock gave them a new id; the save's links say they are the same vehicle, and it stands there. The sweep (`LoopCheck.StandsThereItself`) does not know that line of the rules and should accept them.
+
+---
+
+## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 51, two separations far out round the Sun: 101 to 129 m (recorded 150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
+- A third separation there is 1.2 m off (150423689.79), as recorded.
+
+---
+
+## LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list [FOUND 2026-12-27 by the career loop sweep; test tooling, low; OPEN]
+
+- Mission 32, a ship round the Mun, 161 moments between recorded 3399384.7 and 3402683.6. For those 55 minutes, 1.2 laps, nothing was recorded, and the flight view draws the ship on the coast that bridges the hole (`CoastBridgePlayback`).
+- The sweep's map (`ReplayProbe.Map`) asks only for the recorded orbits (`rec.OrbitSegments`), finds none and goes the short way between the two samples, which in the middle is the other side of the Mun: twice the orbit's radius, 464 km. The game's map takes the bridge (`GhostMapPresence.FlightMapLifecycle`, `CoastBridgePlayback.TryGetBridgeAtUT`).
+- Read from the code and the samples, not run. Direction: the probe asks for the bridge as the game does; if the fault stays then, it is the game's.
 
 ---
 
@@ -555,7 +615,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, not flown yet: PRB-1]
+## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, flown green: PRB-1, `2026-12-27_2319`]
 
 - Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
 - Cause: `BackgroundRecorder` read an on-rails ship's orbit when it opened a segment and again only at a warp change, a switch, an SOI change or a time jump, and the commit healed the right end orbit back to the last segment's.
@@ -799,7 +859,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27, not flown yet: lane FFL-44 leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
+## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27; lane FFL-44, flown green in the night of 2026-12-27, leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
 
 - The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
 - On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spread it over the recorded stretch beside the station, which is about ten seconds long.
@@ -1077,7 +1137,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, not flown yet: FFL-67 and FFL-40 fly it; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
+## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, flown green in the night of 2026-12-27: FFL-67 and FFL-40; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
 
 - Cause, confirmed: `LandingWait` lets the wait end when the place where the way down began is within 2% of the orbit's radius, and the way down is then turned about the planet's axis alone. That does not turn the tilt or the stretch of the last orbit, so the ship stood beside its way down. The same step was at the end of a wait in a stretched or tilted low orbit round a moon (`LowOrbitWait`), before a way down and before a way up to a station.
 - Fix (`WayDownCoast`): each launch flies the way down from where the ship is. The braking burn right after the wait keeps its shape and moves along with the ship; the first coast after it (30 s or more, above the air) is made anew, from there to its recorded end, or to where the station is now when it leads to one. From there on, the air, the last burns and the landing are the recorded ones. It costs at most 100 m/s (5 to 24 m/s measured), else the recorded path is flown. A coast recorded as samples and not as an orbit takes the step a bit at each sample, up to the air or the last approach to the ground. Launches, waits and times are not changed. Recordings are not changed.
@@ -1353,7 +1413,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station and FIXED for routes 2026-12-27, not flown yet: FFL-141; OPEN for the ground stops listed below; logistics and missions, low]
+## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station and FIXED for routes 2026-12-27, flown green: FFL-141, `2026-12-27_2308`; OPEN for the ground stops listed below; logistics and missions, low]
 
 - Stops in orbit, routes (owner, 2026-12-27 11:39: "Turn the path at each dock"; step 3 of `docs/dev/plans/plan-route-instant-docks.md`, section 9.6): a route left whole laps out, so it stayed docked, or circled after the undock, until both stations were back at their recorded places. From its first dock on it now flies the path turned with the station it leaves (`TurnedAfterDock`), on each launch where that ends the run sooner and keeps the ship docked no longer. The launch and the first leg are found as before.
 - Before and after, 40 launches each, docked on the average / between launches: `zore-three-stations` 21,335 -> 4,857 s / 72,523 -> 39,534 s; `slate-station-long-stay` 4,177 -> 2,254 / 20,279 -> 16,081; `havous-station-long-stay` 5,376 -> 3,683 / 30,393 -> 27,523; `kerbin-station-long-stay` 5,029 -> 3,875 / 21,065 -> 18,133; `kerbin-three-stations` 2,355 -> 1,431 / 18,405 -> 15,636; `kerbin-station-and-back` 600 -> 521 / 18,242 -> 17,482; `thatmo-three-stations` 2,080 -> 2,226 / 26,308 -> 25,567 (other launches, none of them docked longer).
