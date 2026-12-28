@@ -4309,7 +4309,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
-        "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
+        # 2026-12-28: three more (the volume of a ghost's explosions).
+        "H30-ghost-audio":           ("GhostAudio", 12, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
@@ -5262,6 +5263,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # lane the set was read by nothing, and every branch that added a lane wrote the same
     # line of it: CommittedBatchTallySourceSyncTests gates such a lane's `total=`, and its row
     # in docs/dev/autotest-status/ says that the split is still open.
+    # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
+    # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -15815,6 +15818,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-31-rewatch-a-mission-that-docks",
         # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
         "EVA-27-kerbals-move-in-replays",
+        # A visit that watches a kerbal walk with his helmet lamp on: the save comes back as it was.
+        "EVA-28-helmet-lamp-lights-on-replay",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -21075,6 +21080,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
         v = hlib.validate_eva_move_step
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "up", "seconds": 1.5, "stow": True}))
         self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3"}))
+        self.assertEqual([], v(0, {"mode": "walk", "dir": "left", "seconds": "3", "lamp": "off"}))
         self.assertEqual([], v(0, {"mode": "jetpack", "dir": "down", "seconds": "${hop.seconds}"}))
         bad = [
             ({"mode": "fly", "dir": "up", "seconds": 1}, "evamove-mode-invalid"),
@@ -21086,6 +21092,7 @@ class EvaMoveSourceSyncTests(unittest.TestCase):
             ({"mode": "jetpack", "dir": "up", "seconds": True}, "evamove-seconds-invalid"),
             ({"mode": "jetpack", "dir": "up", "seconds": 1, "stow": "yes"}, "evamove-stow-invalid"),
             ({"mode": "walk", "dir": "left", "seconds": 1, "stow": True}, "evamove-stow-invalid"),
+            ({"mode": "walk", "dir": "left", "seconds": 1, "lamp": "true"}, "evamove-lamp-invalid"),
         ]
         for args, reason in bad:
             errs = v(3, args)
@@ -22765,7 +22772,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52 (todo PART-MOD-SUPPORT-PRIORITY): eight groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92 (todo PART-MOD-SUPPORT-PRIORITY): nine groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22779,11 +22786,12 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
         "hullcam": "HullCameraVDS",
+        "impact": "Impact",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
-               "hullcam": (51, 52)}
+               "hullcam": (51, 52), "impact": (91, 92)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 

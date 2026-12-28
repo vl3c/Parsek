@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-148-depot-gone-and-recorded-again-loop"
 # =====================================================================================
 # A DEPOT THAT IS GONE FROM THE SAVE IS DRAWN ON BETWEEN THE TWO TIMES THE FLIGHT RECORDED IT.
-# AUTHORED 2026-12-28, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-28, FLOWN GREEN the same day (run 2026-12-28_1919). Flown dry by `ReplayLaneSpecTests`.
 #
 # THE FLIGHT IS MADE UP: `kerbin-depot-recorded-again` of `RetouchedFlights`: pad, dock with a station 150 km up, undock, three laps
 # 320 km up. The station is recorded for 10 s after the undock and once more for 20 s, 1,800 s later. The save has no such vessel.

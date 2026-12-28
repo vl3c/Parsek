@@ -339,7 +339,16 @@ namespace Parsek.Tests.LoopRules
         // to the row apart.
         private const string ManyShips = "planet-to-planet loop moho-eeloo-landing";
 
-        private static bool LeavesOut(MatrixRow row, RowCheck check) => check == RowCheck.Rules && (LongToSearch.ContainsKey(row.Key) || row.Key == ManyShips);
+        // Five launches of these take 8 to 10 s and up to 23 s on a slow machine: the first three and the last three are held to the
+        // row apart. Both hold the middle one, so the time between two launches is looked at for every pair.
+        private static readonly string[] ThreeAtATime =
+        {
+            "fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back", "fits-no-rule loop kerbin-past-eve-burn-duna",
+            "fits-no-rule loop kerbin-past-eve-burn-moho", "moon-to-planet loop minmus-station-bop-station",
+        };
+
+        private static bool LeavesOut(MatrixRow row, RowCheck check)
+            => check == RowCheck.Rules && (LongToSearch.ContainsKey(row.Key) || row.Key == ManyShips || ThreeAtATime.Contains(row.Key));
 
         private static readonly RowChecks Held = new RowChecks(() => AllRows, () => LoopWorld.Stock(), LeavesOut,
             RowCheck.Rules, RowCheck.Drawn, RowCheck.Marker, RowCheck.NoOrbitLeft);
@@ -348,6 +357,8 @@ namespace Parsek.Tests.LoopRules
         public static IEnumerable<object[]> DrawnKeys => Held.Keys(RowCheck.Drawn);
         public static IEnumerable<object[]> MarkerKeys => Held.Keys(RowCheck.Marker);
         public static IEnumerable<object[]> Parts => LongToSearch.SelectMany(l => l.Value.Select(years => new object[] { l.Key, years }));
+
+        public static IEnumerable<object[]> Threes => ThreeAtATime.SelectMany(key => new[] { 0, Launches - 3 }.Select(from => new object[] { key, from }));
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
@@ -382,6 +393,14 @@ namespace Parsek.Tests.LoopRules
         {
             MatrixRow row = AllRows.Single(r => r.Key == ManyShips);
             Check(row, row.Load, Launches, recordedShip, !recordedShip);
+        }
+
+        [Theory]
+        [MemberData(nameof(Threes))]
+        public void AFlightOfLongLaunches_BreaksOnlyTheRulesItsRowNames(string key, int from)
+        {
+            MatrixRow row = AllRows.Single(r => r.Key == key);
+            Check(row, row.Load, 3, from: from, rowGoesOn: from == 0);
         }
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the

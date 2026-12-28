@@ -47,7 +47,8 @@ works out of the box when it uses KSP's own modules. `PartStatePoller` records e
 `ModuleAnimateGeneric` deploys, `ModuleDeployablePart` (solar panels, radiators, antennas),
 wheels, cargo bays, chutes, stock robotics, and the ghost applies B9PartSwitch `TRANSFORM`
 subtypes; the polls cast to the stock type, so a mod's subclass counts too. Supply routes move
-any resource by name, so Community Resource Pack resources need nothing.
+any resource by name, so Community Resource Pack resources need nothing (but for its intake
+gases, todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO).
 
 What a mod's own code changes after the part loads is not in the loaded model, so it replays as
 the default. Four kinds of gap:
@@ -180,14 +181,21 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 | Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Left out (owner, 2026-12-16): whole-game overhauls with their own career. |
 | KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16): its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
 | BDArmory | 0.99M | Left out (owner, 2026-12-16): combat, outside what Parsek is for. |
+| FMRS (Flight Manager for Reusable Stages) | 0.35M | Not supported: the same job as Re-Fly, done by saving and loading its own copies of the game (`FMRS_Core.save_game_pre_flight`), underneath Parsek's timeline. |
+| Other multiplayer mods: Luna Multiplayer, DarkMultiPlayer | 0.22M / 0.18M | Not supported: ships and time live on a server, which a rewind cannot take back. Parsek's own mode is roadmap Phase 15. |
+| Other supply mods: Routine Mission Manager, Kerbal Space Transport System, Davon Supply Mod, Auto Resupply, Resupply Network | under 0.05M each | Not supported: the same job as supply routes; the ships and cargo they bring do not follow the timeline. |
+| Warp drives and burns in time warp: Alcubierre Warp Drive, Blueshift, FTL Drive, KSP WarpDrive, IXS Warpship, Background Thrust | 0.34M / 0.07M / 0.09M / 0.03M / 0.07M / 0.03M | Not supported: they move the ship or set a new orbit in ways the recorder does not follow (planet plan, rank 9). |
 | Kerbal Powers Armory | 0.02M | Not supported (owner, 2026-12-28): weapons, and it needs BDArmory. |
 | Kerbal Powers Interstellar | 0.02M | Not supported for now (owner, 2026-12-28): one engine, ball tanks and radiators for travel between stars. |
 | Kerbal Powers Naval | 0.01M | Open: not analyzed, no go yet. Boat propellers, ballast tanks and generators, no weapons, so the owner's rule of 2026-12-28 ("if Naval is about guns, not supported") does not leave it out. |
 | Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
-| Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
+| Community Resource Pack | 2.34M | Supply routes already move its resources; its intake gases are still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
 
-The README names KIS, VesselMover, Kerbal Powers Armory and Kerbal Powers Interstellar as not supported.
-The four groups left out on 2026-12-16 are only noted, here and in `docs/dev/mod-compatibility-notes.md`.
+Since 2026-12-28 the README has a table "Not supported yet" with the reason for each group, on the owner's word: "make sure we
+mention somewhere in the readme in a table why we don't support these and also the interstellar package, other star
+systems, the building spawning / construction mods - we may support them in the future but not yet". So "not supported"
+and "left out" above mean not now, not never; each still waits for his word. A mod that gets support leaves that
+table in the same PR. The rows added with it were read in the mods' source, not flown.
 Kerbal Powers Core, which the other Kerbal Powers mods need, holds only agencies and logos.
 
 ## 6. How a part mod is measured
@@ -227,9 +235,11 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
 | Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button skips the switch rules (todo KAC-JUMP-TO-SHIP-SKIPS-GATES); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
-| Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. One medium PR would cover all four; no go yet |
+| Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. Owner's go of 2026-12-28: everything, the career part first, after the current bug fixes |
 | Dang It! | not looked up | READ 2026-12-28 (compatibility notes, "Dang It!"). Parts fail on the flown ship only; a failed lamp goes dark on replays since (todo LOST-LAMP-STAYS-LIT); two cosmetic gaps open; not flown with Parsek |
+| Oh Scrap! (with ScrapYard) | not looked up | READ 2026-12-28 (compatibility notes, "Oh Scrap! and ScrapYard"). Failures replay like any other change of the ship; ScrapYard's part inventory does not follow a rewind (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND); nothing built for it |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
+| KIU Pack | not added up (seven packages, 29k to 40k each) | READ 2026-12-28 (compatibility notes, "KIU Pack"). No clash found; longer tanks, one engine cluster, a launch tower and the booster net need work (todo KIU-PACK-SUPPORT; owner's go 2026-12-28 for all of it, after the current bug fixes) |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own, so none of them moves on a replay, and a dropped stage under its parachutes is taken for a crash (todo FERRAM-CHUTES-AND-FLAPS) |
@@ -259,6 +269,27 @@ downloads (its companion SpaceDust 0.38M).
 Not approved by the owner: one whole recorded and replayed mission with a Near Future ship, which no lane
 has flown.
 
+### Picked on 2026-12-28 from the whole CKAN list, not built yet
+
+All 2,422 CKAN entries for KSP 1.12 were sorted that day, by an automatic scan of their public source and a short read of the
+likely ones; nothing was flown. The owner picked these ("yes to all, separate PRs", "yes to all, each one separate"), one PR
+per row:
+
+| Mods | What to look into |
+| --- | --- |
+| Dock Rotate | Turning docking ports on replays, and whether a stock port's own rotation is recorded correctly |
+| Starship Expansion Project, Starship Launch Expansion | Flaps and tower arms |
+| Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
+| Feline Utility Rovers | Its own part motions |
+| Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
+| Flexible Docking | The tube that extends |
+| Kerbal Aircraft Expansion | Only Firespitter modules: one test flight |
+| State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
+| Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
+| Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
+| Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded |
+
 ## 9. In work since 2026-12-28
 
 Owner's go of 2026-12-28 ("The small ones plus RealPlume"). Apart from ReStock itself none of these is supported yet. The gaps are read from
@@ -272,6 +303,7 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules are not replayed | In work |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Probably nothing: pictures to compare | To check |
 | RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
+| Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 
@@ -317,3 +349,18 @@ mod installed gain them once step 1 is built.
    recorder stores one event per finished repaint of a part, never a sample per frame, and the
    replay swaps to that look at that time, forwards and backwards. New recordings only. Read Lazy
    Painter's source again, and settle the event's shape, before building.
+
+## 11. JadeOfMaar's other packs, read 2026-12-28
+
+Asked by the owner with Mk2 Lobes ("check what other parts JadeOfMaar has that we should support") and
+Moldavite Machines. His answer the same day, on a card: the first row, "All four, plus the rim
+colours". Nothing else here has a go. Verdict per pack: compatibility notes, "JadeOfMaar's
+part packs". In order of use:
+
+| Mods | CKAN downloads | Work |
+| --- | --- | --- |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
+| Rational Resources | 0.10M | Its parts: section 9. Small: the intake air fault (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO), which supported mods meet too |
+| Psi Wedge | 0.02M | With the Wild Blue packs (row "Pathfinder, Mk-33, MOLE, Psi Wedge" above); no go yet |
+| Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |
+| Impulse Party with Blueshift | not looked up | Advised against: a warp drive |

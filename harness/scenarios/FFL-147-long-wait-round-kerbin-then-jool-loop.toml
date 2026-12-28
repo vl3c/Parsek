@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-147-long-wait-round-kerbin-then-jool-loop"
 # =====================================================================================
 # A LOOPED FLIGHT THAT WAITED 400 LAPS ROUND KERBIN BEFORE JOOL FLIES ON EVENLY WHERE THE LAPS ARE LEFT OUT.
-# AUTHORED 2026-12-28, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-28, FLOWN GREEN the same day (run 2026-12-28_1917). Flown dry by `ReplayLaneSpecTests`.
 #
 # THE FLIGHT IS MADE UP: `kerbin-long-wait-jool` of `RetouchedFlights`: pad, 400 laps 100 km up, Jool. The wait begins with 0.76 s on
 # an orbit 20 cm higher, which the ship left again at once, as mission 20 of a career had it.

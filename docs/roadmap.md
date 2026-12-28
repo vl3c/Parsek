@@ -711,7 +711,7 @@ Phase 15: Multiplayer - the Space Race (in development on its own branch; versio
    ···
 Phase 16: Mod Compatibility (ongoing alongside every phase, not a step of the chain)
        Visual, parts, planet and launch-site mods, StageRecovery, Better Time Warp done;
-       off-world construction and career mods not tried yet
+       off-world construction, other star systems and overhauls not supported yet
    ···
 Standalone Gloops Mod (if demand exists)
        Separate repo, content packs, standalone UI, custom meshes
@@ -739,7 +739,7 @@ Done:
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing.
+  nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   chutes counts as landed (both unit tests only so far).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
@@ -784,17 +784,30 @@ In work (owner's go 2026-12-28), not supported yet:
 - **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
   check of the part packs that probably work already, and RealPlume as a job of its own.
 
-Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
-Textures Unlimited, interstellar engines.
+Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
+(section 8 of the part list below), and ships built away from the space center with
+Extraplanetary Launchpads, Simple Construction or USI Konstruction.
+
+Later, no date: the other building and colony mods, other planet packs and star systems, Textures Unlimited,
+interstellar engines.
 
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
-Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars (unless
-players ask), Kerbal Powers Armory (weapons) and, for now, Kerbal Powers Interstellar (owner, 2026-12-28).
+Not supported yet: the README's table "Not supported yet" is the player's list, with the reason for each group. The
+owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
+tested for these, and each waits for the owner's word:
 
-Left out, nothing built and not tested (owner, 2026-12-16): Kerbalism, Realism Overhaul with RP-1 and
-Real Fuels, KSP Interstellar Extended, BDArmory. Principia is recommended as unsupported. Life support
-mods work, but a rewind puts their timers back.
+- **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
+- **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
+- **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
+- **Building and colonies away from the space center** - except what is picked above.
+- **Moving or spawning ships by hand** - VesselMover, HyperEdit. Also Kerbal Konstructs hangars, unless players ask.
+- **KIS**, and OSE Workshop, which needs it - Parsek stays close to stock systems.
+- **Weapons** - BDArmory, Kerbal Powers Armory.
+- **Overhauls** - Realism Overhaul with RP-1 and Real Fuels, Kerbalism, Kerbal Construction Time, Principia.
+- **Mods that do a job Parsek does** - other multiplayer mods, other supply mods, FMRS.
+
+Life support mods work, but a rewind puts their timers back.
 
 The ranked lists with the reasons:
 [parts](dev/plans/part-mod-support-priority.md),
