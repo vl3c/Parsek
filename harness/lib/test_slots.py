@@ -60,7 +60,7 @@ class PortTests(unittest.TestCase):
                           "stock-nofixes": 50420,
                           "modded-minor-planets": 50440,
                           "modded-sterling": 50460, "modded-raidernick": 50480,
-                          "modded-realplume": 50540})
+                          "modded-realplume": 50640})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))
@@ -81,7 +81,7 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-sterling-2"), ("modded-sterling", 2))
         self.assertEqual(slots.krpc_ports("modded-raidernick", 1), (50480, 50481))
         self.assertEqual(slots.parse_slot_name("modded-raidernick-2"), ("modded-raidernick", 2))
-        self.assertEqual(slots.krpc_ports("modded-realplume", 1), (50540, 50541))
+        self.assertEqual(slots.krpc_ports("modded-realplume", 1), (50640, 50641))
         self.assertEqual(slots.parse_slot_name("modded-realplume-2"), ("modded-realplume", 2))
         self.assertEqual(slots.krpc_ports("stock-nofixes", 1), (50420, 50421))
         self.assertEqual(slots.parse_slot_name("stock-nofixes-2"), ("stock-nofixes", 2))

@@ -596,7 +596,7 @@ RealPlume 13.3.2 and RealPlume Stock Configs 4.0.8, each pinned. The Stock Confi
 copies of the other two and of ModuleManager; its pin takes only its own folder. No Waterfall and no
 ReStock: RealPlume's configs for the stock engines stand down beside StockWaterfallEffects and give
 ReStock engines other settings. Zips 40 MB. `test_provlib.ModdedRealPlumeProfileTests` asserts every
-other key equal to stock-minimal's. kRPC port base 50540. Lanes PP-86 and PP-87.
+other key equal to stock-minimal's. kRPC port base 50640. Lanes PP-86 and PP-87.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
@@ -1032,7 +1032,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-realplume 50540) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-realplume 50640) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
