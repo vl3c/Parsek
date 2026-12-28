@@ -986,6 +986,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
 - Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
 - Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- In a multiplayer game the rivals are told of it since then too (it was left out as `shorter-than-the-flight`); held by `LaunchStretchesTests`.
 - Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
 
 ---
@@ -2158,6 +2159,11 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. No lane shows one yet.
 - Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
   routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). `RACE-53` flies a tour (a route past Eve to Duna).
+- With main's work of 2026-12-28 (merged that day) 74 of the 76 loops are told: `refly-autopilot` no longer counts as several ships at once (LOOP-OVERLAP-BY-ROUNDING).
+- What a ship lets go on a coast aimed at a moon it passes (a Duna landing past Ike) was told where it was recorded: 131 to 315 km from its ship. Found 2026-12-28 by a made-up flight, before any player had it. FIXED: such a stage is told to
+  move along with its ship until it is on its own orbit (`LaunchStretchReader.LookPastAMoon`; the own game and the reader ask one rule, `GhostPlaybackLogic.LetGoBesideItsShip`). Tests: `WhatIsLetGoOnTheWayPastAMoon_...`, `AFriendSeesWhatIsLetGoPastAMoon_...`.
+- A ship that leaves its station on a coast of its own while it also hurries was up to 11 m off in its burn, in a rival's game (`kerbin-ground-two-stations`): it was moved with the station of the game's clock, not of its own. FIXED 2026-12-28
+  (`RivalFlight.TryOwnPath`), unit tests.
 - One launch could be told in two ways: a recorded orbit that is turned about the pole comes out with other last digits (1e-11 degrees), which hang on the angle and on the machine, and `LaunchStretchReader.TryRecordedTurned`
   held them to the digit. Then the launch was told on an orbit of its own instead of the recorded one with a turn; both are the same path, but `LoopLaunches.IsSameLaunch` would take the one for another launch than the other. Found 2026-12-28 by
   `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).
@@ -3391,22 +3397,6 @@ The player's rules it builds:
 The milestones completed from the debug menu came with MP-DEBUG-TOOLS.
 
 Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
-
----
-
-## LOOP-OVERLAP-BY-ROUNDING: a loop whose period is its flight's length can count as one with overlapping ships [OPEN, small, 2026-12-28; shared loop code, on main too]
-
-The flight of `refly-autopilot` lasts 145.000000000016 s and its loop repeats every 145 s. `QuantizeCadenceToMultipleOfP`
-(`MissionLoopUnitBuilder.cs`) forgives a shortfall of 1e-9 of a period when it rounds to whole periods, so
-`OverlapCadenceSeconds` (`MissionLoopUnitBuilder.WholePeriods.cs`) comes out 1.6e-11 s under the flight, and
-`GhostPlaybackLogic.UnitMemberOverlaps` takes the loop for one whose ships overlap. The engine then plays it on the path for
-overlapping ships (`UpdateUnitMemberSelfOverlap`), and in a multiplayer game its launches are not told to the others
-(`shorter-than-the-flight`, held by `LaunchListTests.ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor`): they see that flight once. By the numbers the ships overlap for far less than a frame; not
-looked at in the game.
-
-Likely fix, not tried: never let the rounded period be under the flight, as `MissionLoopUnitBuilder.StaticCuts.cs` does
-(`Math.Max(..., played)`). For the thread that owns loops, on main; then take `refly-autopilot` out of the loops left out
-in `LaunchStretchesTests`.
 
 ---
 

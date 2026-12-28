@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using Parsek.Reaim;
 using UnityEngine;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
@@ -125,12 +127,61 @@ namespace Parsek
             (int, string) key = (index, "down");
             if (!sides.TryGetValue(key, out ReadSide read))
             {
-                now.epoch += ut - at;
+                now.epoch += ClockUT(ut) - at;
                 now.longitudeOfAscendingNode += look.TurnDegrees;
                 LaunchSide side = MakeSide(0u, null, rec, at, now);
+                side.ByShipsClock = true;
                 side.StationThen = then;
                 side.ComesFromUT = then.endUT + 1.0;
                 side.ComesUntilUT = then.endUT + 2.0;
+                sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            look.AtStation = read.AtStation;
+        }
+
+        /// <summary>On a coast aimed at a moon that is passed a sample is told to be on it, and one of what the ship lets go there to
+        /// move along with the ship, as beside a station that nobody sees, until it is on an orbit of its own. Where the ship itself
+        /// was recorded on no orbit it is not shown until then: the recorded place is far from the ship.</summary>
+        private void LookPastAMoon(int index, double ut, double at, ref ShownAt look)
+        {
+            Recording rec = rows[index];
+            if (refusal != null || look.On.HasValue || unit.DrawsEachLaunch || !GhostPlaybackLogic.TryGetPassedMoonAim(unit, launch, out IMoonWindowAim aim, out double turnDeg))
+                return;
+            int s = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, at);
+            bool besideAShip = s >= 0 && rec.TrackSections[s].referenceFrame == ReferenceFrame.Relative;
+            if (!(aim is MoonArrivalCoasts coasts) || !coasts.TryTellMove(ShipRowId.Recorded(rec.RecordingId), turnDeg, at, besideAShip,
+                    out OrbitSegment? coast, out OrbitSegment? now, out OrbitSegment? then, out double untilUT) || (coast.HasValue && look.AtStation != null))
+                return;
+            if (look.AtStation != null || (look.Tilt.HasValue && !coast.HasValue))
+            {
+                look = Refuse(look, look.AtStation != null ? BesideAnother : Tilted, rec, at);
+                return;
+            }
+            if (coast.HasValue)
+            {
+                look.On = look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
+                look.Tilt = null;
+                return;
+            }
+            if (!now.HasValue)
+            {
+                look = new ShownAt { UT = ut };
+                ParsekLog.VerboseRateLimited("RaceExport", "let-go-unknown-" + rec.RecordingId, string.Format(CultureInfo.InvariantCulture,
+                    "let go past a moon, not shown until on its own orbit: rec={0} launch={1} untilUT={2:F1} reason=ship-on-no-orbit", rec.RecordingId, launch, untilUT));
+                return;
+            }
+            (int, string) key = (index, "let-go-" + then.Value.startUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                OrbitSegment flies = now.Value;
+                flies.epoch += ClockUT(ut) - at;
+                flies.longitudeOfAscendingNode += look.TurnDegrees;
+                LaunchSide side = MakeSide(0u, null, rec, at, flies);
+                side.ByShipsClock = true;
+                side.StationThen = then;
+                // It never comes over to that ship.
+                side.ComesFromUT = untilUT + 1.0;
+                side.ComesUntilUT = untilUT + 2.0;
                 sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
             }
             look.AtStation = read.AtStation;
@@ -235,10 +286,11 @@ namespace Parsek
             if (!sides.TryGetValue(key, out ReadSide read))
             {
                 LaunchSide side = MakeSide(leave.StationPid, leave.StationGuid, rows[index], at, leave.StationOrbit);
-                StartStationPhase phase = GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, index, ut);
-                side.ByShipsClock = phase.IsSet && phase.Pid == leave.StationPid;
-                if (side.ByShipsClock)
-                    SetAhead(side, leave.AheadSeconds - (ClockUT(ut) - ut));
+                // The game moves each sample with the station at that sample's own date, also where the ship hurries.
+                side.ByShipsClock = true;
+                double ahead = leave.AheadSeconds + leave.Coast.OffsetSeconds - (ClockUT(ut) - at);
+                if (Math.Abs(ahead) > SameSeconds)
+                    SetAhead(side, ahead);
                 side.StationThen = then;
                 // It never comes over to the station again.
                 side.ComesFromUT = leave.Coast.JoinUT + 1.0;

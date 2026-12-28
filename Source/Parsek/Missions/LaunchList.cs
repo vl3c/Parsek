@@ -24,6 +24,8 @@ namespace Parsek
         internal const int MostPast = 40;
         /// <summary>A launch that took longer than this was searched for.</summary>
         internal const double LongMs = 100.0;
+        /// <summary>In place of <see cref="LongMs"/>: how many launches a test finds must not hang on the machine. Null in the game.</summary>
+        internal static double? LongMsForTesting;
         private const string Tag = "RaceExport";
 
         private readonly Mission mission;
@@ -218,7 +220,7 @@ namespace Parsek
             totalMs += ms;
             longestMs = Math.Max(longestMs, ms);
             int ahead = Ahead(nowUT);
-            if (any && ahead < Wanted && ms <= LongMs)
+            if (any && ahead < Wanted && ms <= (LongMsForTesting ?? LongMs))
                 return true;
             IsRead = true;
             restsUntilUT = ahead > 0 && ahead < Wanted ? looked[looked.Count - ahead] : double.NegativeInfinity;

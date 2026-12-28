@@ -2901,17 +2901,13 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, IPlaybackTrajectory piece, long window, out long windowIndex)
         {
             windowIndex = -1;
-            if (!TurnsPieces(unit))
+            if (!GhostPlaybackLogic.TurnsPieces(unit))
                 return piece;
             return Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                 unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                 unit.LaterPieceTransferSegments, piece, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                 window, out windowIndex);
         }
-
-        private static bool TurnsPieces(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.SubstitutesPieces && unit.ReaimSchedule.HasValue
-                && unit.LaterPieceTransferSegments != null && !string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId);
 
         // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN) and
         // the launch pieces of a turned departure, dropped stages included (they are not unit members, but
@@ -2922,7 +2918,7 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
             int besideTheShip = SubstituteLetGo(unit, currentUT, trajectories);
-            if (!TurnsPieces(unit))
+            if (!GhostPlaybackLogic.TurnsPieces(unit))
                 return besideTheShip;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
@@ -2932,25 +2928,18 @@ namespace Parsek
                 + SubstitutePieces(unit, unit.ReaimPlan.Value.ClimbPieces, transferKey, window, trajectories);
         }
 
-        // The stages and debris of a landing past a moon that rode with the ship when it let them go on its aimed coast. They are no
-        // unit members, so only this puts them beside it, unless they are turned as pieces: that does it too, and twice is a step too far.
+        // The stages and debris a ship let go on a coast aimed at a moon it passes (GhostPlaybackLogic.LetGoBesideItsShip).
         private static int SubstituteLetGo(
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
-            if (unit.ReaimPlan?.PassedMoons == null || unit.ReaimPlan.Value.MoonAim == null || unit.ArrivalTurnSource == null)
-                return 0;
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
-            double turnDeg = unit.ArrivalTurnSource.TurnDegrees(window);
+            if (!GhostPlaybackLogic.TryGetPassedMoonAim(unit, window, out Parsek.Reaim.IMoonWindowAim aim, out double turnDeg))
+                return 0;
             int put = 0;
-            bool turnsPieces = TurnsPieces(unit);
-            for (int i = 0; turnDeg != 0.0 && i < trajectories.Count; i++)
+            for (int i = 0; i < trajectories.Count; i++)
             {
                 IPlaybackTrajectory recorded = trajectories[i];
-                if (recorded == null || recorded.LoopSyncParentIdx < 0 || Array.IndexOf(unit.MemberIndices, i) >= 0
-                    || Array.IndexOf(unit.MemberIndices, recorded.LoopSyncParentIdx) < 0
-                    || (turnsPieces && unit.ReaimPlan.Value.TryGetSubstitutedPiece(recorded.RecordingId, out _, out _, out _)))
-                    continue;
-                IPlaybackTrajectory beside = unit.ReaimPlan.Value.MoonAimIn(window)?.TrajectoryOf(recorded, turnDeg) ?? recorded;
+                IPlaybackTrajectory beside = GhostPlaybackLogic.LetGoBesideItsShip(unit, i, recorded, aim, turnDeg);
                 if (ReferenceEquals(beside, recorded))
                     continue;
                 trajectories[i] = beside;

@@ -560,6 +560,7 @@ namespace Parsek
                 LookWhereItLeaves(index, ut, at, ref look);
                 LookWhereItIsAimed(index, ut, at, ref look);
                 LookOnItsWayDown(index, ut, at, ref look);
+                LookPastAMoon(index, ut, at, ref look);
             }
             // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
@@ -605,6 +606,8 @@ namespace Parsek
                 drawn = ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                     unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                     unit.LaterPieceTransferSegments, rec, plan, unit.ReaimSchedule.Value, launch, out _);
+            if (ReferenceEquals(drawn, rec) && GhostPlaybackLogic.TryGetPassedMoonAim(unit, launch, out IMoonWindowAim aim, out double turnDeg))
+                drawn = GhostPlaybackLogic.LetGoBesideItsShip(unit, index, rec, aim, turnDeg);
             return ofTheWindow[index] = drawn;
         }
 

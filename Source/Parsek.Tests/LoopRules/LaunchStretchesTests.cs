@@ -38,14 +38,14 @@ namespace Parsek.Tests.LoopRules
 
         private sealed class Told
         {
-            internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced, Beside;
+            internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced, Beside, LeftOut;
             internal int Hurries;
             internal double LongestMs, WorstMetres, WorstFadingMetres, MostSeconds;
             internal string Worst, WorstFading;
             internal readonly List<string> Refused = new List<string>();
         }
 
-        private Told Compare(LoopFlight f)
+        private Told Compare(LoopFlight f, string leftOut = null, double around = double.NaN)
         {
             var told = new Told();
             var probe = new ReplayProbe(f);
@@ -75,6 +75,9 @@ namespace Parsek.Tests.LoopRules
                     Math.Abs(x.RecordedUT - s.Stretches[k].RecordedAt(x.GameUT)) > 1.0).Count());
                 // Dates spread over the launch, and over each recording: a climb is a thousandth of a trip to a moon.
                 var dates = Enumerable.Range(0, Dates).Select(k => drawn.LaunchUT + (k + 0.5) * (drawn.EndUT - drawn.LaunchUT) / Dates).ToList();
+                // The second it is seen beside its ship before it is on an orbit.
+                if (!double.IsNaN(around))
+                    dates.AddRange(DatesOf(f, launch.Cycle, around));
                 foreach (LaunchShip ship in drawn.Ships)
                 {
                     dates.AddRange(Enumerable.Range(0, 5).Select(k => ship.Stretches[0].GameUT
@@ -98,6 +101,11 @@ namespace Parsek.Tests.LoopRules
                         string what = f.Name + " launch " + launch.Cycle + " " + f.Committed[i].RecordingId + " at " + ut.ToString("R");
                         if (said != ghosts.Count > 0)
                         {
+                            if (!said && f.Committed[i].RecordingId == leftOut)
+                            {
+                                told.LeftOut++;
+                                continue;
+                            }
                             // The very date a stretch begins or ends at.
                             if (ship != null && ship.Stretches.Exists(x => Math.Abs(x.GameUT - clock) < 1e-3 || Math.Abs(x.UntilUT - clock) < 1e-3))
                                 continue;
@@ -149,6 +157,13 @@ namespace Parsek.Tests.LoopRules
             return told;
         }
 
+        // The dates a launch shows the first two seconds after a recorded instant at.
+        private static IEnumerable<double> DatesOf(LoopFlight f, long launch, double recordedUT)
+        {
+            double live = LandingCompanionTests.LiveAt(f, launch, recordedUT);
+            return Enumerable.Range(0, 8).Select(k => live + 0.13 + 0.25 * k);
+        }
+
         // Up to 10 s past its last sample a ghost is drawn beside its predicted fall by an offset that fades out. The offset is
         // read over the ground as it stands at the date asked, not at the sample's, and a plain replay keeps the one it asked
         // for first: two replays of one date differ there, a loop or not.
@@ -195,7 +210,6 @@ namespace Parsek.Tests.LoopRules
         private static readonly Dictionary<string, string> Refused = new[]
         {
             (LaunchStretchReader.BetweenBodies, "interbody-route"),
-            (LaunchStretchReader.Overlaps, "refly-autopilot"),
             ("station-on-the-ground", "rover-relay-c"),
         }.SelectMany(r => r.Item2.Split(' ').Select(n => (Name: n.StartsWith("cs-") ? n : n + "-recorded", Why: r.Item1))).ToDictionary(r => r.Name, r => r.Why);
 
@@ -212,7 +226,7 @@ namespace Parsek.Tests.LoopRules
         {
             var names = Every().Select(n => (string)n[0]).ToList();
             Assert.Empty(Refused.Keys.Except(names));
-            Assert.Equal("76 loops, 73 said; shorter-than-the-flight 1, station-on-the-ground 1, waits-between-two-bodies 1",
+            Assert.Equal("76 loops, 74 said; station-on-the-ground 1, waits-between-two-bodies 1",
                 names.Count + " loops, " + names.Count(n => !Refused.ContainsKey(n)) + " said; "
                 + string.Join(", ", Refused.Values.GroupBy(w => w).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + " " + g.Count())));
         }
@@ -240,6 +254,34 @@ namespace Parsek.Tests.LoopRules
             // The depot of the other one is told beside the ship that flies to it, whose samples are seconds apart: the own game draws it up to 5 m off.
             Assert.True(told.WorstMetres < (fixture == "minmus-station-recorded" ? 8.0 : fixture == "depot-route-recorded" ? 5.0 : 1.0), told.WorstMetres + " m: " + told.Worst);
             Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out: " + told.WorstFading);
+        }
+
+        // catches: what a ship lets go on a coast aimed at a moon told on its recorded path, thousands of kilometres from the ship; the
+        // whole flight no longer said because of it.
+        [Theory]
+        [InlineData("after-the-moon", false)]
+        [InlineData("after-the-moon", true)]
+        [InlineData("before-the-moon", false)]
+        [InlineData("before-the-moon", true)]
+        [InlineData("from-a-ship-on-no-orbit", false)]
+        public void WhatIsLetGoOnTheWayPastAMoon_IsToldBesideItsShip_OrNotUntilItIsOnItsOwnOrbit(string where, bool route)
+        {
+            ForgedFlight forged = PastAMoonLandingTests.LettingGo(world, where, out double parts);
+            forged.PutInStore();
+            LoopFlight f = LoopFlight.FromStore(world, forged.Name).Loop();
+            f.Mission.LoopRules107FromUT = f.Mission.LoopAnchorUT;
+            f.Mission.IsRouteOwned = route;
+            f.Build();
+            Assert.Null(f.Refusal);
+            Assert.NotNull(f.Unit.ReaimPlan.Value.MoonAim);
+
+            Told told = Compare(f, leftOut: "bit", around: parts);
+            Assert.Empty(told.Refused);
+            Assert.Equal(Launches, told.Launches);
+            Assert.True(told.WorstMetres < 1.0, told.WorstMetres + " m: " + told.Worst);
+            Assert.Equal(where == "from-a-ship-on-no-orbit", told.LeftOut > 0);
+            // The ship of a route burns for the moon only once they have parted, so nothing it lets go is on an aimed coast yet.
+            Assert.Equal(!route && where != "from-a-ship-on-no-orbit", told.Beside > 0);
         }
 
         // No committed loop that is said changes a wait today, so the waits are changed here by hand: the first launch flies two

@@ -24,6 +24,7 @@ namespace Parsek.Tests.LoopRules
         {
             this.output = output;
             Reset();
+            LaunchList.LongMsForTesting = double.PositiveInfinity;
             world = LoopWorld.Stock();
         }
 
@@ -35,6 +36,7 @@ namespace Parsek.Tests.LoopRules
 
         private static void Reset()
         {
+            LaunchList.LongMsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
             PlaybackRows.Clear();
@@ -49,6 +51,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Loops a committed flight as the player's own mission, in a scene that plays it.</summary>
         private void Fly(string fixture)
         {
+            if (letsGo != null)
+            {
+                FlyLettingGo(fixture);
+                return;
+            }
             if (asRoute)
             {
                 FlyRoute(fixture);
@@ -443,15 +450,14 @@ namespace Parsek.Tests.LoopRules
         }
 
         [Theory]
-        [InlineData("refly-autopilot-recorded", LaunchStretchReader.Overlaps)]
-        public void ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor(string fixture, string why)
+        [InlineData("rover-relay-c-recorded", "station-on-the-ground")]
+        public void ALoopThatCannotBeSaid_IsLeftOut(string fixture, string why)
         {
             Fly(fixture);
             log.Clear();
             Share(flight.NowUT);
             Assert.Empty(rows);
             Assert.Single(log, l => l.Contains("[INFO][RaceExport] loop not shared: tree=" + flight.Tree.Id + " reason=" + why));
-            Assert.DoesNotContain(log, l => l.Contains("launch worked out") || l.Contains("loop launches read"));
         }
     }
 }

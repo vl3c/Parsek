@@ -74,6 +74,26 @@ namespace Parsek
                 return true;
             }
 
+            // How far the orbit told for the other ship may be from where that ship is.
+            private const double SamePlaceMeters = 0.1;
+
+            /// <summary>The orbit the other ship is on now at <paramref name="ut"/>, on its new coast <paramref name="carrier"/>, and
+            /// the one it was on as it was recorded, both read at the recorded dates. False where no orbit of it was recorded. Pure.</summary>
+            internal bool TryTellCarrier(in MoonBend.Aim carrier, double ut, in BodyRotation planet, out OrbitSegment now, out OrbitSegment then)
+            {
+                now = then = default;
+                int at = CarrierOrbitSpans.FindIndex(s => ut >= s.Key && ut <= s.Value);
+                // The same orbit at every date of the span, so that they are one stretch.
+                double from = at < 0 ? ut : Math.Max(PartsUT, CarrierOrbitSpans[at].Key);
+                if (at < 0 || !On.TryStateOn(carrier, from, out Vector3d position, out Vector3d velocity)
+                    || !TwoBodyOrbit.TryCreate(position, velocity, planet.GravParameter, from, out TwoBodyOrbit orbit)
+                    || !On.TryStateOn(carrier, ut, out Vector3d there, out _) || !((orbit.GetPositionAtUT(ut) - there).magnitude <= SamePlaceMeters))
+                    return false;
+                now = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planet.BodyName, from, FromUT);
+                then = BallisticExtrapolator.CreateSegmentStoredFrame(CarrierOrbits[at], planet.BodyName, from, FromUT);
+                return true;
+            }
+
             /// <summary>Its samples from the instant it was let go until it is on an orbit of its own: as far from the other ship as
             /// recorded, wherever that one is on its new coast <paramref name="carrier"/>. Not those that are metres beside a ship,
             /// which go where it is. The list itself when none is moved. Pure.</summary>

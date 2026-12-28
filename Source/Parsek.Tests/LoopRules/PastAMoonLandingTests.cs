@@ -79,18 +79,18 @@ namespace Parsek.Tests.LoopRules
             => f.Pieces.Last(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna");
 
         // A piece of the ship that lasts a second, on the ship's own path: it is no member of the loop.
-        private void Drop(ForgedFlight f, Recording from, double ut)
+        private static void Drop(LoopWorld world, ForgedFlight f, Recording from, double ut)
         {
             OrbitSegment way = from.OrbitSegments.Last(s => s.bodyName == "Duna" && s.startUT <= ut && s.endUT > ut + 1.0);
-            Add(f, Debris(f, from, "bit", way, ut), ut + 1.0, TerminalState.Destroyed, "Duna");
+            Add(f, Debris(world, f, from, "bit", way, ut), ut + 1.0, TerminalState.Destroyed, "Duna");
         }
 
         // A stage that leaves the ship on its way to Ike and goes on into Ike's space as the ship does. No member of the loop either.
-        private void DropBeforeIke(ForgedFlight f, double ut)
+        internal static void DropBeforeIke(LoopWorld world, ForgedFlight f, double ut)
         {
             List<OrbitSegment> flown = ShipRows(f).SelectMany(r => r.OrbitSegments).OrderBy(s => s.startUT).ToList();
             OrbitSegment way = flown.Single(s => s.bodyName == "Duna" && s.startUT <= ut && s.endUT > ut + 1.0), ike = flown.First(s => s.bodyName == "Ike");
-            Recording stage = Debris(f, ShipRows(f)[0], "stage", way, ut);
+            Recording stage = Debris(world, f, ShipRows(f)[0], "stage", way, ut);
             way.startUT = ut + 1.0;
             ike.endUT -= 100.0;
             stage.OrbitSegments = new List<OrbitSegment> { way, ike };
@@ -107,17 +107,9 @@ namespace Parsek.Tests.LoopRules
         }
 
         // Its samples of the first second, on the orbit the ship is on.
-        private Recording Debris(ForgedFlight f, Recording from, string id, in OrbitSegment way, double ut)
+        private static Recording Debris(LoopWorld world, ForgedFlight f, Recording from, string id, in OrbitSegment way, double ut)
         {
-            TrajectoryMath.BoundaryFrame.BodyRotation duna = ((IStationGeometrySource)world.Bodies).BodyRotationOf("Duna").Value;
-            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, duna.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
-            var samples = new List<TrajectoryPoint>();
-            for (int i = 0; i <= 4; i++)
-            {
-                double at = ut + 0.25 * i;
-                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(orbit.GetPositionAtUT(at), duna, at, out double lat, out double lon, out double alt));
-                samples.Add(new TrajectoryPoint { ut = at, bodyName = "Duna", latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity });
-            }
+            List<TrajectoryPoint> samples = OnOrbit(world, way, ut, ut + 1.0, 0.25);
             var debris = new Recording
             {
                 RecordingId = id, TreeId = from.TreeId, VesselName = id, VesselPersistentId = id == "bit" ? 992u : 993u, RecordedVesselGuid = id + "-launch", IsDebris = true,
@@ -132,15 +124,81 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The probe names the first recording of the ship, which ended long before the moon.
-        private ForgedFlight WithAProbeLetGoAfterIke(out double parts)
+        internal static ForgedFlight WithAProbeLetGoAfterIke(LoopWorld world, out double parts)
         {
             ForgedFlight f = ForgedFlights.Make(world, PastIke);
             FlightForge.Piece way = FromIkeDown(f);
             double at = parts = way.StartUT + 0.1 * (way.EndUT - way.StartUT);
             Recording ship = ShipRows(f).Last(r => r.StartUT <= at);
             LetGo(f, at)[0].ParentAnchorRecordingId = ShipRows(f)[0].RecordingId;
-            Drop(f, ship, at);
+            Drop(world, f, ship, at);
             return f;
+        }
+
+        /// <summary>The flight past Ike with a stage let go on the way there ("before-the-moon") or on the way from it, and in the last
+        /// case by a ship that was flown there: it has samples for some seconds and no orbit ("from-a-ship-on-no-orbit").</summary>
+        internal static ForgedFlight LettingGo(LoopWorld world, string where, out double parts)
+        {
+            if (where == "before-the-moon")
+            {
+                ForgedFlight before = ForgedFlights.Make(world, PastIke);
+                FlightForge.Piece toIke = before.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna");
+                parts = 0.5 * (toIke.StartUT + toIke.EndUT);
+                DropBeforeIke(world, before, parts);
+                return before;
+            }
+            ForgedFlight f = WithAProbeLetGoAfterIke(world, out parts);
+            if (where == "from-a-ship-on-no-orbit")
+                HasSamplesAlone(world, f, parts - 4.0, parts + 4.0);
+            return f;
+        }
+
+        private static void HasSamplesAlone(LoopWorld world, ForgedFlight f, double fromUT, double untilUT)
+        {
+            Recording ship = ShipRows(f).Last(r => r.StartUT <= fromUT && r.OrbitSegments.Exists(s => s.startUT < fromUT && s.endUT > untilUT));
+            OrbitSegment way = ship.OrbitSegments.Last(s => s.startUT < fromUT && s.endUT > untilUT);
+            List<TrajectoryPoint> samples = OnOrbit(world, way, fromUT, untilUT, 0.5);
+            ship.OrbitSegments = Without(ship.OrbitSegments);
+            ship.TrackSections = ship.TrackSections.SelectMany(s =>
+            {
+                if (!(s.startUT < fromUT && s.endUT > untilUT))
+                    return new[] { s };
+                TrackSection before = s, after = s;
+                before.endUT = fromUT;
+                after.startUT = untilUT;
+                before.checkpoints = Without(s.checkpoints).FindAll(o => o.endUT <= fromUT);
+                after.checkpoints = Without(s.checkpoints).FindAll(o => o.startUT >= untilUT);
+                return new[] { before, new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, startUT = fromUT, endUT = untilUT,
+                    frames = samples, checkpoints = new List<OrbitSegment>(),
+                }, after };
+            }).ToList();
+            ship.Points = ship.Points.Concat(samples).OrderBy(p => p.ut).ToList();
+
+            List<OrbitSegment> Without(List<OrbitSegment> orbits) => (orbits ?? new List<OrbitSegment>()).SelectMany(s =>
+            {
+                if (!(s.startUT < fromUT && s.endUT > untilUT))
+                    return new[] { s };
+                OrbitSegment before = s, after = s;
+                before.endUT = fromUT;
+                after.startUT = untilUT;
+                return new[] { before, after };
+            }).ToList();
+        }
+
+        private static List<TrajectoryPoint> OnOrbit(LoopWorld world, in OrbitSegment way, double fromUT, double untilUT, double step)
+        {
+            TrajectoryMath.BoundaryFrame.BodyRotation body = ((IStationGeometrySource)world.Bodies).BodyRotationOf(way.bodyName).Value;
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(way, body.GravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            var samples = new List<TrajectoryPoint>();
+            for (int i = 0; fromUT + step * i <= untilUT + 1e-6; i++)
+            {
+                double at = fromUT + step * i;
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(orbit.GetPositionAtUT(at), body, at, out double lat, out double lon, out double alt));
+                samples.Add(new TrajectoryPoint { ut = at, bodyName = way.bodyName, latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity });
+            }
+            return samples;
         }
 
         // catches: a moon missed because a probe let go on the way from it holds the ship to its recorded path; a probe, or a piece that is no
@@ -149,7 +207,7 @@ namespace Parsek.Tests.LoopRules
         public void WhatIsLetGoAfterTheMoon_GoesAlong_AndEachLandsAsRecorded()
         {
             Listen();
-            ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
+            ForgedFlight f = WithAProbeLetGoAfterIke(world, out double parts);
             FlightForge.Piece way = FromIkeDown(f);
             f.PutInStore();
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
@@ -189,7 +247,7 @@ namespace Parsek.Tests.LoopRules
             ForgedFlight f = ForgedFlights.Make(world, PastIke);
             FlightForge.Piece toIke = f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Duna");
             double parts = 0.5 * (toIke.StartUT + toIke.EndUT);
-            DropBeforeIke(f, parts);
+            DropBeforeIke(world, f, parts);
             f.PutInStore();
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
             l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
@@ -227,7 +285,7 @@ namespace Parsek.Tests.LoopRules
         public void ARoute_IsBackOnItsRecordedPathBeforeItLetsAnythingGo()
         {
             Listen();
-            ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
+            ForgedFlight f = WithAProbeLetGoAfterIke(world, out double parts);
             f.PutInStore();
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
             l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;

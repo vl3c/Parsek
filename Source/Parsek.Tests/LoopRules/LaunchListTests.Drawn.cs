@@ -134,6 +134,12 @@ namespace Parsek.Tests.LoopRules
                 }
                 if (loop.IsListed)
                     dates.AddRange(loop.Launches[n].Hurries.Values.SelectMany(h => h).SelectMany(h => Enumerable.Range(0, 10).Select(k => h.FromUT + (k + 0.37) * (h.UntilUT - h.FromUT) / 10)));
+                // The second a stage is beside the ship that let it go, before it is on an orbit.
+                if (letsGo != null)
+                {
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, from + 1.0, letsGoUT, out double lets));
+                    dates.AddRange(Enumerable.Range(0, 8).Select(k => lets + 0.13 + 0.25 * k));
+                }
                 if (stationSeen.Count > 0)
                     dates.AddRange(DockedDates(loop, n));
                 foreach (double ut in dates.OrderBy(d => d))
@@ -292,6 +298,40 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [MemberData(nameof(EveryLoopBetweenPlanets))]
         public void AFriendSeesEachShipBetweenPlanets_WhereItsOwnerDoes(string fixture) => Seen(fixture, DrawnLaunches);
+
+        // Where the flight past Ike lets a stage go (PastAMoonLandingTests.LettingGo), and when it was recorded to.
+        private string letsGo;
+        private double letsGoUT;
+
+        private void FlyLettingGo(string name)
+        {
+            ForgedFlight forged = PastAMoonLandingTests.LettingGo(world, letsGo, out letsGoUT);
+            forged.PutInStore();
+            ForgedSave.WriteSidecars(ForgedSave.Prefix + name, forged, Path.Combine(forgedSave, "Parsek", "Recordings"));
+            flight = LoopFlight.FromStore(world, name);
+            Loop(new string[0]);
+            flight.Mission.LoopRules107FromUT = flight.Mission.LoopAnchorUT;
+            Plan();
+            source = Source();
+        }
+
+        /// <summary>What a ship lets go on its way past a moon is no ship of the loop, and beside its ship only by the coast that ship is
+        /// aimed on.</summary>
+        // catches: such a stage drawn in the friend's game on the path it was recorded on, thousands of kilometres from its ship.
+        [Theory]
+        [InlineData("after-the-moon", "bit")]
+        [InlineData("before-the-moon", "stage")]
+        public void AFriendSeesWhatIsLetGoPastAMoon_WhereItsOwnerDoes(string where, string stage)
+            => InASave("kerbin-past-ike-duna-landing", () =>
+            {
+                asRoute = false;
+                letsGo = where;
+                Drawn drawn = FlyBeside("kerbin-past-ike-duna-landing");
+                Assert.NotNull(flight.Unit.ReaimPlan.Value.MoonAim);
+                Assert.Contains(stage, rows.SelectMany(r => r.RecordingIds()));
+                Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
+                Assert.True(drawn.Worst < 1.0, drawn.Worst + " m: " + drawn.Where);
+            });
 
         private void Seen(string fixture, int launches)
         {

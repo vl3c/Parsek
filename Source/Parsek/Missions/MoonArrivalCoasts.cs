@@ -152,6 +152,37 @@ namespace Parsek
             return surface.Aimed;
         }
 
+        /// <summary>
+        /// How a sample <see cref="TrajectoryOf"/> hands out for recorded time <paramref name="ut"/> got to its place, before the
+        /// turn. On a coast: <paramref name="coast"/>. Beside the ship that let it go: moved as that ship is, from the orbit it was
+        /// recorded on (<paramref name="then"/>) to the one it is on now (<paramref name="now"/>), up to
+        /// <paramref name="untilUT"/>; neither where that ship was on no orbit then. False for one that stays where it was recorded.
+        /// </summary>
+        /// <param name="besideAShip">The sample is of a section recorded beside another ship.</param>
+        internal bool TryTellMove(string recordingId, double pathDeg, double ut, bool besideAShip,
+            out OrbitSegment? coast, out OrbitSegment? now, out OrbitSegment? then, out double untilUT)
+        {
+            coast = now = then = null;
+            untilUT = double.NaN;
+            Surface surface = CoastsOf(recordingId, pathDeg);
+            if (surface?.Coasts == null)
+                return false;
+            if (surface.Rider != null && surface.Rider.IsBefore(ut, besideAShip) && ut <= surface.Rider.On.EndUT)
+            {
+                untilUT = surface.Rider.FromUT;
+                if (surface.Rider.TryTellCarrier(surface.CarrierAim, ut, Planet, out OrbitSegment flies, out OrbitSegment was))
+                {
+                    now = flies;
+                    then = was;
+                }
+                return true;
+            }
+            foreach (OrbitSegment c in surface.Coasts)
+                if (!besideAShip && ut >= c.startUT - TrajectoryMath.EdgeHoleSeconds && ut <= c.endUT + TrajectoryMath.EdgeHoleSeconds)
+                    coast = c;
+            return coast.HasValue;
+        }
+
         // Null for a recording that draws none of them; no coasts when this window flies the recorded ones.
         private Surface CoastsOf(string recordingId, double pathDeg)
         {

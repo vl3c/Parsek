@@ -51,6 +51,7 @@ namespace Parsek.Tests.Race
         {
             string root = Path.Combine(Path.GetTempPath(), "parsek-flown-loop-" + Guid.NewGuid().ToString("N"));
             Reset();
+            LaunchList.LongMsForTesting = double.PositiveInfinity;
             using (LoopWorld world = LoopWorld.Stock())
             {
                 try
@@ -146,6 +147,7 @@ namespace Parsek.Tests.Race
 
         private static void Reset()
         {
+            LaunchList.LongMsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
             PlaybackRows.Clear();
