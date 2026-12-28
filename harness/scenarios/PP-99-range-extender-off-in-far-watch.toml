@@ -1,0 +1,114 @@
+schema = 1
+id = "PP-99-range-extender-off-in-far-watch"
+# =====================================================================================
+# PP-99: PHYSICS RANGE EXTENDER'S LONG RANGE IS OFF WHILE THE CAMERA IS AWAY, AND BACK AFTER.
+# AUTHORED 2026-12-28 (todo PHYSICS-RANGE-EXTENDER-SUPPORT, owner go 2026-12-28;
+# docs/dev/design-far-watch.md). FIRST FLIGHT 2026-12-28_1817 INVALID (driver): it watched a loop 5 km from the
+# Mallard, and a far watch hands back at once when its ship is within 150 km of the player's. Rewritten
+# for a ship at the Mun: GREEN on its first flight in this shape, 2026-12-28_2101 (PASS, 211 s, maxGhostDevM=0.2).
+#
+# THE HOST: `mallard-splashed`, the Mallard afloat (pid 601857151) and the GS1 booster (pid 2200110033) landed
+# on the pad, about 9 km away, so the mod keeps it loaded. The made-up flight `forged-mun-orbit-landing`
+# (FFL-110 is the authority on it) is written into the save, and its clock is set past that flight's end,
+# to 106992. The looped ship appears in a 30 km orbit round the Mun and lands 1,338 s later, so it
+# is at the Mun for the whole watch.
+#
+# WHAT IT SHOWS, in this order in the log:
+#   1. after the load the mod borrows the focus for the booster and gives it back;
+#   2. at the start of the far watch the long range goes off with the mod still switched on;
+#   3. no focus jump happens while the camera is away;
+#   4. after the watch the long range is back, the booster loads again (it had unloaded) and the
+#      mod's focus jump runs once more and ends on the Mallard;
+#   5. the watch went to the Mun and ended as asked.
+#
+# NOT COVERED: the settle check of a landed ship after the watch (the Mallard floats; unit tests cover that
+# the range stays off until it is done), a Mission Rewatch (the same predicate, CameraIsAway) and a ship flying in air
+# when the watch starts (unit tests: refused, because stock would lose it).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no other host has the mod
+# and a landed ship past stock's range. 2 explicit-UT WarpToUT only. 3 dwells at 1x: 30 s after the load and
+# 30 s after the jump to the launch (the mod lets the booster down at 0.4 m/s, and a far watch waits for
+# it), 30 s of watch, 30 s after it for the focus jump. 4/5 no burns, no coasts. 6 retry "none".
+# 7 the recordings count is exact. 8 tier operator (modded install). 9 flight_efficiency.py owed.
+# Takes no mouse, no focus.
+# =====================================================================================
+tier = "operator"
+description = "Physics Range Extender on modded-range, mallard-splashed with a looped ship at the Mun (preset forged-mun-orbit-landing): a far watch of that ship switches the mod's long range off, the landed booster 9 km from the Mallard unloads, and after the watch the range, the booster and the Mallard's focus are back (todo PHYSICS-RANGE-EXTENDER-SUPPORT)."
+instanceProfile = "modded-range"
+tags = ["PP-99", "physics-range-extender", "modded", "far-watch", "loop-playback", "watch-mode",
+        "forged-flight", "kerbin", "mun", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mallard-splashed"
+injectedRecordings = "forged-mun-orbit-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "601857151" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The mod's focus jump after the load ends in here, and the booster is let down.
+  { cmd = "WarpToUT",      args = { ut = "107022", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "d82f7091fb1a9ba561a340255081c7fe", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "d82f7091fb1a9ba561a340255081c7fe" }, label = "s0", expect = "OK", budget = 300 },
+  # Both ships go on rails for that jump: the mod may take the focus once more, and has to be done before the watch.
+  { cmd = "WarpToUT",      args = { ut = "${s0.relaunchUt+30}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "pp99-watch" }, expect = "OK" },
+  { cmd = "FarWatch",      args = { op = "start", tree = "d82f7091fb1a9ba561a340255081c7fe", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",      args = { ut = "${s0.relaunchUt+60}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",      args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",   args = { label = "pp99-back" }, expect = "OK" },
+  { cmd = "WarpToUT",      args = { ut = "${s0.relaunchUt+90}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch",      args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit",  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[RangeExtender\\] Physics Range Extender found: version=",
+  "(?s)\\[RangeExtender\\] Focus lent: 'GS1 Auto-Chute Booster' pid=2200110033 .*?\\[RangeExtender\\] Focus back on 'Mallard' pid=601857151.*?MISSIONMARK label=pp99-watch ",
+  "(?s)MISSIONMARK label=pp99-watch .*?\\[RangeExtender\\] Long range off: the camera leaves the player's ship, the mod is on.*?farwatch start complete .*?\\[RangeExtender\\] Long range back: the camera is on the player's ship, the mod is on",
+  # Lent again: the booster had unloaded in the watch and loads once more.
+  "(?s)\\[RangeExtender\\] Long range back: .*?\\[RangeExtender\\] Focus lent: 'GS1 Auto-Chute Booster' pid=2200110033 .*?\\[RangeExtender\\] Focus back on 'Mallard' pid=601857151",
+  "(?s)MISSIONMARK label=pp99-watch .*?\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True .*?MISSIONMARK label=pp99-back ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Physics Range Extender has another shape than the version read",
+  "Physics Range Extender is loaded but ",
+  "Physics Range Extender call failed",
+  "\\[RangeExtender\\] Focus not given back",
+  "(?s)\\[RangeExtender\\] Long range off: (?:(?!\\[RangeExtender\\] Long range back: ).)*?\\[RangeExtender\\] Focus lent: ",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "farwatch rejected reason=",
+  "reason=GhostNearShip",
+  "Auto-record started",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

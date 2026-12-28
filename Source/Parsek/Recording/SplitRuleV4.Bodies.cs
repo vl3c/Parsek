@@ -98,9 +98,10 @@ namespace Parsek
         /// </summary>
         internal static int VersionForNewRows()
         {
-            if (CurrentVersionForTesting > 0) return CurrentVersionForTesting;
+            int stock = RecordingOptimizer.SplitRuleVersionCurrent;
+            if (CurrentVersionForTesting > 0) return stock;
             BodySystem running = RunningSystem();
-            return running == null || running.Matches(StockSystem) ? Version : VersionOwnBodies;
+            return running == null || running.Matches(StockSystem) ? stock : VersionOwnBodies;
         }
 
         /// <summary>The bodies of the running game; null when there are none to read.</summary>

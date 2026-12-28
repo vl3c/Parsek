@@ -128,6 +128,17 @@ namespace Parsek
             if (!ran)
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
+            // The windows that open while that one ship is under way have their ships too, so the launches themselves finish it.
+            // A loop that was no tour then has ships of another kind in the air, which are finished below.
+            if (unit.RelaunchSchedule?.FlightOfSeveralShips != null && before.RelaunchSchedule?.IsATourOfOneShip == true)
+            {
+                bool BuildFinishing(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                    => Build(timing.FinishingOneShip(), out built, out members);
+                if (!SuppressLogging)
+                    ParsekLog.Info("Mission",
+                        $"MissionLoopUnit: mission='{mission.Name}' a ship in every window hand-over from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} finishes=run-under-way");
+                return TryBuildOnItsClock(mission, BuildFinishing, out unit, out memberArray);
+            }
             // Other limits may move the launches of a loop its stations time too.
             bool sameLaunches = (byStations && unit.Limits.AreStock) || SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT);
             if (sameLaunches && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))

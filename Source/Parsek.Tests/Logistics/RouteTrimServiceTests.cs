@@ -1107,6 +1107,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LoopUnitTopologySignature):
                 case nameof(Route.LoopUnitStationReadingsEpoch):
                 case nameof(Route.LoopUnitInputsInPlace):
+                case nameof(Route.BaseReadings):
                 case nameof(Route.PendingCirclingFuel):
                 case nameof(Route.PendingRoomClaims):
                 case nameof(Route.JudgesLaunch):
@@ -1187,6 +1188,7 @@ namespace Parsek.Tests.Logistics
             route.StayCutPlanMissingBody = "Kerbin";
             route.StayLoopCuts = new List<GhostPlaybackLogic.LoopCut>();
             route.StaySwitch = new RouteStaySwitchState();
+            route.BaseReadings = new RouteBaseReadings();
             route.Name = "Kept";
             route.DispatchPriority = 7;
             route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.OriginLacksCargo, "Ore", 12.5, 4000.0);

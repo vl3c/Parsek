@@ -101,6 +101,47 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a loop there and back that sent one ship at a time before the update, whose ship under way is aimed by the
+        // grown limits, and one that goes on with a single ship after it.
+        [Fact]
+        public void ALoopThereAndBackThatRan_FinishesItsRunByTheStockLimits_AndThenSendsAShipInEveryWindow()
+        {
+            using (LoopWorld w = WorldOf("2.5x"))
+            {
+                const string name = "2.5x:kerbin-duna-base-and-back";
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name).Loop();
+                l.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                l.Mission.LoopIntervalSeconds = LoopTiming.UntouchedLoopIntervalSentinel;
+                l.Mission.LoopRules107FromUT = l.NowUT + 60.0 * Situations.YearSeconds;
+                l.Build();
+                // The launches before the update are taken in turn by the two ships that fly after it.
+                List<double> Launches(LoopFlight f) => new[] { f, f.FurtherShip(1) }
+                    .SelectMany(ship => LaunchTable.First(ship.Unit, 3).Select(x => x.UT)).OrderBy(ut => ut).ToList();
+                Assert.Equal(2, l.Ships);
+                List<double> old = Launches(l);
+                double lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT, loadUT = old[1] + 0.3 * lasts;
+                Assert.True(old[2] - old[1] > lasts, "several ships are under way at once");
+                List<double> uts = Enumerable.Range(0, 60).Select(i => loadUT + 5.0 + i * 0.69 * lasts / 60.0).ToList();
+                LoopFlight flying = l.FurtherShip(1);
+                flying.SetUnit(flying.Unit.At(loadUT));
+                var probe = new ReplayProbe(flying);
+                List<Dictionary<int, Vector3d>> was = uts.Select(ut => GhostsAt(probe, ut)).ToList();
+                Assert.True(was.Count(x => x.Count > 0) > 50, "the ship is not under way");
+
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Assert.False(l.Unit.Limits.AreStock);
+                List<double> now = Launches(l);
+                string what = "old: " + string.Join(" ", old) + "\nnow: " + string.Join(" ", now) + "\nload: " + loadUT;
+                Assert.True(now.Take(2).Zip(old, (a, b) => Math.Abs(a - b)).Max() < 1.0, what);
+                double window = 0.5 * (old[2] - old[1]);
+                Assert.True(now[2] > loadUT && now[2] - now[1] < 1.2 * window && now[3] - now[2] < 1.2 * window, what);
+                Assert.InRange(MostMoved(l.FurtherShip(1), uts, was), 0.0, 5.0);
+            }
+        }
+
         internal static Dictionary<int, Vector3d> GhostsAt(ReplayProbe probe, double ut)
             => probe.Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
 
