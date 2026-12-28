@@ -143,7 +143,7 @@ namespace Parsek
             Vector3d bodyPos = body.position;
             double radius = body.Radius;
             double ghostAltitude = ((Vector3d)state.ghost.transform.position - bodyPos).magnitude - radius;
-            if (!GhostPlaybackLogic.ShouldProbeLaunchDust(ghostAltitude, maxReach)) return LaunchDustSkipHigh;
+            if (!GhostPlaybackLogic.ShouldProbeLaunchDust(ghostAltitude, maxReach, OrbitClearance.ResolveMaxTerrainAltitude(body))) return LaunchDustSkipHigh;
             bool ocean = body.ocean;
 
             foreach (var kvp in state.engineInfos)

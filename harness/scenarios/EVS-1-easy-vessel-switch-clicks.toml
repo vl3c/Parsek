@@ -4,7 +4,8 @@ id = "EVS-1-easy-vessel-switch-clicks"
 # EVS-1: EASY VESSEL SWITCH'S CLICK TAKES PARSEK'S SWITCH RULES, AND ITS CAMERA CLICK LEAVES A
 # WATCH ALONE. AUTHORED 2026-12-28 (branch `claude/project-thread-qcf2ws`, todo
 # EASY-VESSEL-SWITCH-SKIPS-GATES; docs/dev/mod-compatibility-notes.md "Easy Vessel Switch").
-# NEVER FLOWN.
+# FLOWN ONCE, RED: 2026-12-28_1607, a fault of the test (it took the part off a probe still on rails, which
+# leaves the part frozen and the game not clear to save). Fixed, not flown again yet.
 #
 # THE HOST. TRJ-1's and KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
 # `Kerbal X Probe` pid 2614652043 16 m beside it) on `modded-parts`, which pins the mod.
@@ -33,7 +34,7 @@ id = "EVS-1-easy-vessel-switch-clicks"
 # 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES). On eva2-lko-crewed with Easy Vessel Switch, the mod's click between the probe and a part taken off it is refused in a Re-Fly, switches by itself with nothing to decide, and from a switch segment after that segment is decided; in a near watch of Kerbal X its camera click leaves the camera on the ghost and its switch click ends the watch first."
+description = "FLOWN ONCE, RED on a fault of the test (authored 2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES). On eva2-lko-crewed with Easy Vessel Switch, the mod's click between the probe and a part taken off it is refused in a Re-Fly, switches by itself with nothing to decide, and from a switch segment after that segment is decided; in a near watch of Kerbal X its camera click leaves the camera on the ghost and its switch click ends the watch first."
 instanceProfile = "modded-parts"
 tags = ["EVS-1", "easy-vessel-switch", "modded-parts", "vessel-switch", "watch-mode", "rewind-to-launch",
         "ingame-batch", "kerbin", "sandbox"]
