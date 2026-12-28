@@ -1027,6 +1027,11 @@ reason = "flight render tracing"
 ExpectedAttitudeSource = "scene: ParsekFlight.Start sets it and ParsekFlight.OnDestroy clears it"
 
 [[type]]
+name = "Parsek.EngineLightBudget"
+default = "process"
+reason = "the engine lights the ghosts of one frame wish for and the distance worked out from the frame before; keyed on Time.frameCount, and a frame that does not follow the last one starts over, so no load or scene change needs to clear it"
+
+[[type]]
 name = "Parsek.GhostTransientFxRecord"
 reason = "the record of the explosions and part puffs Parsek starts (part parity P9 X2)"
 [type.fields]

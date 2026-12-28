@@ -327,7 +327,7 @@ PartEvent
   moduleIndex:      int — which module on the part (for multi-module parts)
 ```
 
-LightOn / LightOff: a part can carry several lamps that are switched one by one (todo MOD-LIGHTS-ON-REPLAYS). `moduleIndex` 0 is the part's stock lamp, whose value means nothing. A higher number is a lamp of a supported mod, by its module's place on the part plus 1, and its LightOn value is the mod's own setting: the flash pattern of an Aviation Lights lamp. Flashes are never recorded; the replay works them out from its own time, and above 4x warp it draws a flashing lamp steadily lit.
+LightOn / LightOff: a part can carry several lamps that are switched one by one (todo MOD-LIGHTS-ON-REPLAYS). `moduleIndex` 0 is the part's stock lamp, whose value means nothing. A higher number is a lamp of a supported mod, by its module's place on the part plus 1, and its LightOn value is the mod's own setting: the flash pattern of an Aviation Lights lamp. Flashes are never recorded; the replay works them out from its own time, and above 4x warp it draws a flashing lamp steadily lit. The light Engine Lighting Relit gives an engine is not an event at all: the replay works it out from the recorded engine power, for the 8 strongest engines of a ship and 24 over all replays, nearest first, within 1 km.
 
 **SegmentEvent** — see Section 4.8.
 

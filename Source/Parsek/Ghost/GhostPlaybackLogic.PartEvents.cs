@@ -1655,13 +1655,15 @@ namespace Parsek
             }
             GameObject fx = GhostVisualBuilder.SpawnDecoupleBurstFx(
                 t, choice.DecouplerPartName, choice.Module.FxGroupName, out string failure);
+            bool flash = !(state.lastRenderDistance > ModLampLightMaxDistance)
+                && GhostVisualBuilder.SpawnDecouplerFlash(t, choice.DecouplerPartName);
             ParsekLog.Verbose("DecoupleFx",
                 $"Decoupler fired: '{state.vesselName}' decoupler pid={choice.DecouplerPid} " +
                 $"part='{choice.DecouplerPartName}' module={choice.Module.ModuleName} " +
                 $"node={choice.Module.ExplosiveNodeId} omni={(choice.Module.IsOmni ? "T" : "F")} " +
                 $"child pid={childPid} parent pid={choice.ParentPid} " +
                 $"reason={GhostDecoupleBurst.ReasonWord(choice.Reason)}{fire} ut={ut} " +
-                (fx != null ? "burst=played" : $"burst=none ({failure})"));
+                (fx != null ? "burst=played" : $"burst=none ({failure})") + (flash ? " flash=lit" : ""));
         }
 
         // Unity's frame clock, kept out of the method a headless test enters.
