@@ -22356,7 +22356,9 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
             ({"label": "pp1", "op": "Run"}, "op-arg-invalid"),
             ({"label": "pp1", "filter": ""}, "filter-arg-invalid"),
             ({"label": "pp1", "filter": "a/b"}, "filter-arg-invalid"),
-            ({"label": "pp1", "filter": "x" * 129}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "x" * 2049}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "a,,b"}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "a,"}, "filter-arg-invalid"),
             ({"label": "pp1", "source": "Squad,,ReStock"}, "source-arg-invalid"),
             ({"label": "pp1", "source": "Sq uad"}, "source-arg-invalid"),
             ({"label": "pp1", "skins": "base"}, "skins-arg-invalid"),
@@ -23040,19 +23042,22 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
                   "RN_US_Probes,FASA")
     KINDS = (("stowed", "skins", None), ("states", "states", "state"),
              ("motion", "motion", "motion"), ("fx", "fx", "fx"))
+    # The effect lanes fly one part per kind of effect, picked by name.
+    FX_PARTS = {"sterling": 58, "raidernick": 62}
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 2), (3, 4), (4, 5), (4, 3)), ("SterlingParts", 7)),
-        "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (5,)), ("RaidernickParts", 4)),
+                     ((3, 2), (3, 4), (4, 5), (4,)), ("SterlingParts", 7)),
+        "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
     }
 
     def test_each_lane_sweeps_its_packs_in_resumable_steps(self):
         for install, (first, groups, runs, (category, cells)) in self.INSTALLS.items():
             for i, (kind, argument, counts) in enumerate(self.KINDS):
                 name = "PP-%d-part-parity-%s-%s.toml" % (first + i, install, kind)
+                picked = (("", None),) if kind == "fx" else groups
                 with self.subTest(lane=name):
-                    self._check(name, install, "pp%d" % (first + i), groups, runs[i], argument,
+                    self._check(name, install, "pp%d" % (first + i), picked, runs[i], argument,
                                 counts, category if kind == "states" else None, cells)
 
     def _check(self, name, install, base, groups, runs, argument, counts, category, cells):
@@ -23075,8 +23080,15 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
             value = "default" if suffix and argument == "skins" else "all"
             for step in sweeps[1:]:
                 self.assertEqual(540, step["budget"])
-                self.assertEqual({"label": label, "op": "run", "source": source, argument: value,
-                                  "controls": "true", "maxSeconds": "480"}, step["args"])
+                args = dict(step["args"])
+                if source is None:
+                    parts = args.pop("filter").split(",")
+                    self.assertEqual(self.FX_PARTS[install], len(set(parts)))
+                    self.assertEqual(sweeps[1]["args"], step["args"])
+                else:
+                    self.assertEqual(source, args.pop("source"))
+                self.assertEqual({"label": label, "op": "run", argument: value,
+                                  "controls": "true", "maxSeconds": "480"}, args)
             lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
                          "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
                          "setupFaults=0 controls=ok wall=301.4" % (label, label))

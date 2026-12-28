@@ -704,7 +704,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 

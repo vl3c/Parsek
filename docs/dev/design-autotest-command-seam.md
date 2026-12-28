@@ -6826,7 +6826,7 @@ parity tool spawns every part as a real one-part vessel beside its Parsek ghost,
 pair and measures the difference. Full contract (cases, capture, files, measures, lanes):
 `docs/dev/design-part-ghost-parity.md`, section 7 for the verb.
 
-**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
+**Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>]
 [skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]
 [settleProbe=true|false]`. `label`

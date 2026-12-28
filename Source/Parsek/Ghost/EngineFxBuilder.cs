@@ -203,7 +203,8 @@ namespace Parsek
         /// <summary>
         /// Reads effect group names referenced by a single engine module.
         /// Returns the set of EFFECTS group names this module uses (for per-module filtering).
-        /// Empty set means no filtering (base ModuleEngines without named effects).
+        /// Empty set means the module names none (see <see cref="PlaysNoEffectsGroup"/> for the
+        /// plain stock module, which plays none).
         /// </summary>
         internal static HashSet<string> GetModuleEffectGroupNames(ModuleEngines engine)
         {
@@ -218,6 +219,17 @@ namespace Parsek
             if (!string.IsNullOrEmpty(engineFX.directThrottleEffectName)) result.Add(engineFX.directThrottleEffectName);
             return result;
         }
+
+        /// <summary>
+        /// Whether an engine module of this type plays no EFFECTS group at all. Stock's plain
+        /// <c>ModuleEngines</c> drives only the part's legacy <c>fx_*</c> groups
+        /// (<c>SetupFXGroups</c>); <c>Part.Effect</c> is called by <c>ModuleEnginesFX</c> alone. An
+        /// EFFECTS node on such a part belongs to another module (its thrusters, a vernier), so the
+        /// ghost must not draw it as this engine's flame. A subclass of its own may play whatever it
+        /// likes, so only the exact stock type counts.
+        /// </summary>
+        internal static bool PlaysNoEffectsGroup(System.Type engineType)
+            => engineType == typeof(ModuleEngines);
 
         /// <summary>
         /// Logs the FX emission direction relative to ground for a placed FX instance.
@@ -1438,7 +1450,13 @@ namespace Parsek
                 FloatCurve emissionCurve = null;
                 FloatCurve speedCurve = null;
 
-                if (effectsNode != null)
+                if (effectsNode != null && engine != null && PlaysNoEffectsGroup(engine.GetType()))
+                {
+                    LogHotPathVerbose($"effects-foreign-{partName}-{moduleIndex}",
+                        $"'{partName}' midx={moduleIndex}: plain ModuleEngines, " +
+                        $"{effectsNode.CountNodes} EFFECTS groups left to the part's other modules");
+                }
+                else if (effectsNode != null)
                 {
                     ConfigNode[] allGroups = effectsNode.GetNodes();
                     string[] allGroupNames = BuildGroupNames(allGroups);
