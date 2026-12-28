@@ -823,15 +823,14 @@ gamedataFolders = ["HullCameraVDS"]
 [flexibledocking]
 # Flexible Docking 8.0.1.1 (DMagic, now linuxgurugamer, MIT): docking tubes that bend to the other
 # port (todo FLEXIBLE-DOCKING-TUBE). It needs ModuleManager (dev install).
-# The tag 8.0.1.1 is the commit whose source was read (dd35ec4). 1544347 bytes.
-# OWED before the first provision: the checksum is a stand-in that no file matches. Fill it from the
-# download (GitHub lists e49e1240f06f9a8dd117c19d016ce9cc5918fa49d5ad396365f8d7bbfc1a51f6), after
-# its DLL is compared with the source.
+# The tag 8.0.1.1 is the commit whose source was read (dd35ec4). 1544347 bytes, checksum as GitHub
+# lists it. Its one DLL was decompiled and read against that source on 2026-12-28: the same code, no
+# network, file or process call; parts, models and textures are byte-identical to the repository.
 mode = "release"
 kind = "gamedata-mod"
 version = "8.0.1.1"
 downloadUrl = "https://github.com/linuxgurugamer/KSP_Flexible_Docking/releases/download/8.0.1.1/FlexoDocking-1.12.0-8.0.1.1.zip"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+sha256 = "e49e1240f06f9a8dd117c19d016ce9cc5918fa49d5ad396365f8d7bbfc1a51f6"
 gamedataFolders = ["FlexoDocking"]
 
 [trajectories]
