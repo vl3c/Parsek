@@ -104,9 +104,11 @@ count = { min = 274, max = 274 }
 #  - scene=FLIGHT is the gloops-airshow Focusable route, MEASURED by H13 / H5 /
 #    S1.4 on this exact fixture.
 #  - 2026-12-28: three more cells (GhostExplosionVolumeInGameTests, the volume of a
-#    ghost's explosions): total=12. passed= is open until the first flight; it can be
-#    10 where the machine has no audio output to measure.
-required  = ["BATCH_COMPLETE v1 total=12 passed=[1-9][0-9]* failed=0 skipped=[12] category=GhostAudio scene=FLIGHT"]
+#    ghost's explosions): total=12, MEASURED passed=11 skipped=1 (run
+#    `2026-12-28_1650`). Where the machine gives no audio output to measure,
+#    OneShotUnderWay_FollowsTheVolumeSetAfterIt skips and the lane reds: its skip
+#    line in the log says what it read.
+required  = ["BATCH_COMPLETE v1 total=12 passed=11 failed=0 skipped=1 category=GhostAudio scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
