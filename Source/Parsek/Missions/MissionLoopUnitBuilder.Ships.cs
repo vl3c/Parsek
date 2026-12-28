@@ -294,7 +294,7 @@ namespace Parsek
             // Each run goes to the ship whose own window comes soonest after it: given out in any other order, a ship still
             // finishes a run at its window, and nothing leaves at that one.
             underWay.Sort((a, b) => a.UntilUT.CompareTo(b.UntilUT));
-            int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, (plan.LeaveFromUT - plan.Clock.PhaseAnchorUT) / window);
+            int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, (plan.LeaveFromUT - plan.Clock.PhaseAnchorUT) / window - Reaim.WindowPaths.MaxShiftWindows);
             int dropped = Math.Max(0, underWay.Count - ships.Length), finishing = 0;
             var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
             for (int i = dropped; i < underWay.Count; i++)
@@ -359,7 +359,9 @@ namespace Parsek
             double leaveFromUT = double.IsNaN(plan.LeaveFromUT) ? ShipsLeaveFrom(plan.Mission, recorded, window) : plan.LeaveFromUT;
             if (finishes != null)
                 leaveFromUT = Math.Max(leaveFromUT, finishes.UntilUT);
-            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
+            // A window's own path may leave after its even step. One that has left by then is gone past below.
+            double mayLeaveLater = plan.IsOf106 || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst ? 0.0 : Reaim.WindowPaths.MaxShiftWindows * window;
+            double late = (leaveFromUT - mayLeaveLater - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
             if (turns < 0

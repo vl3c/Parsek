@@ -53,10 +53,8 @@ namespace Parsek
             {
                 if (!BuildOnce(timing, out built, out members))
                     return false;
-                // After a run it finishes, the window before its own next one is another ship's of the same flight, which is
-                // free for it in time. A loop read as 1.0.6 had it keeps the launches it had.
-                if (timing.EarlierRun != null && !timing.IsOf106 && WindowsPerLaunch(built) > 1
-                    && !LaunchSettings.For(mission).ShipsFollowTheFirst)
+                // A loop read as 1.0.6 had it keeps the launches it had.
+                if (!timing.IsOf106 && !LaunchSettings.For(mission).ShipsFollowTheFirst && WindowBeforeIsAnotherShips(built, timing.EarlierRun))
                     return true;
                 WindowPaths paths = built.PathClock != null ? built.ReaimSchedule?.Paths : null;
                 if (paths == null || !paths.WindowBeforeIsOpen())
@@ -493,6 +491,21 @@ namespace Parsek
             bool turned = left.Launches.TurnsItsPathAt(nowUT);
             return turned == unit.Launches.TurnsItsPathAt(nowUT)
                 && (!turned || TurnedAfterDock.LeavesAlike(was, now, way.LeftUT, way.FromUT, SameWayRadians));
+        }
+
+        // Whether the window before the first one of `unit` comes before the own next one of a ship whose last launch was on the
+        // clock of `earlier`: another ship of the same flight, free for it in time, flies that one. With no launch before it there
+        // is no other ship yet.
+        private static bool WindowBeforeIsAnotherShips(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.EarlierLoopRun earlier)
+        {
+            int windows = WindowsPerLaunch(unit);
+            if (windows <= 1 || earlier == null)
+                return false;
+            GhostPlaybackLogic.LoopUnit was = earlier.Unit;
+            TryGetRunUnderWay(was, earlier.UntilUT - SameLaunchSeconds, out double launchUT, out _);
+            double window = unit.CadenceSeconds / windows;
+            double lastUT = WindowStartUT(was) + Math.Round((launchUT - was.PhaseAnchorUT) / was.CadenceSeconds) * was.CadenceSeconds;
+            return WindowStartUT(unit) - window < lastUT + (windows - 0.5) * window;
         }
 
         // One of several ships of a flight leaves again at its own next window, the one its launch at launchUT is
