@@ -191,6 +191,8 @@ namespace Parsek.Tests.LoopRules
                 var preset = (string)lane[0];
                 string id = ForgedSave.TreeId(preset);
                 Assert.Matches("^[0-9a-f]{32}$", id);
+                // A save that holds its route already: the lane creates nothing, so it names no tree.
+                if (ForgedSave.IsOldRoute(preset)) continue;
                 foreach (string spec in specs[preset])
                 {
                     Assert.Contains("tree = \"" + id + "\"", spec);

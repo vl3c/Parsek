@@ -227,6 +227,28 @@ downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10
 sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
 gamedataFolders = ["RealChute"]
 
+[ferram]
+# Ferram Aerospace Research Continued 0.17.0.13 (KSPModStewards; ferram4, dkavolis and others),
+# GPL-3.0, source read at the tag (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS). URL and digest are
+# CKAN's; the download of 2026-12-28 hashed to it. The zip also bundles KSPBurst,
+# ModularFlightIntegrator and ModuleManager, all left out. 2871592 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.17.0.13"
+downloadUrl = "https://github.com/KSPModStewards/Ferram-Aerospace-Research/releases/download/v0.17.0.13_testing/FAR_0.17.0.13_testing.zip"
+sha256 = "fc353995f27f745522999349d9f47c17fd864cf2c670d46e749d74bc8220e345"
+gamedataFolders = ["FerramAerospaceResearch"]
+
+[scaleredist]
+# 999_Scale_Redist.dll alone, off the zip of the tweakscale_rescaled pin: the assembly Ferram's
+# plugin references, without TweakScale itself.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.3.2.1"
+downloadUrl = "https://github.com/JonnyOThan/TweakScale/releases/download/3.3.2.1/TweakScale-3.3.2.1.zip"
+sha256 = "669199d6ec88eab5335ee96fc0066c6ac035edc332e079c627c636078847d38d"
+gamedataFolders = ["999_Scale_Redist.dll"]
+
 [outerplanetsmod]
 # Outer Planets Mod 2.2.12 (Poodmund), the planet pack the owner asked Parsek to support
 # first (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with
@@ -869,6 +891,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[easyvesselswitch]
+# Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
+# the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;
+# it does nothing until a key is held, except ease the camera over after a switch (0.3 s). The
+# checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/EasyVesselSwitch/ only. 161675 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.3"
+downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/EasyVesselSwitch_v2.3.zip"
+sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
+gamedataFolders = ["EasyVesselSwitch"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
@@ -1221,7 +1256,7 @@ sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
 [kspburst]
-# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite). It shares its folder with the compiler
+# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite), for BurstPQS and Ferram. It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.
 mode = "release"
 kind = "gamedata-mod"
@@ -1241,6 +1276,19 @@ version = "1.7.4.11"
 downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.11/KSPBurst_Compiler_1.7.4.11.zip"
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
+
+[backgroundresourceprocessing]
+# Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while
+# the player is away; the added mod of modded-background (2026-12-28, todo
+# BACKGROUND-RESOURCE-PROCESSING). MIT, source read at the tag and the release's DLLs compared with
+# it; the digest is also CKAN's. It needs ModuleManager 4.2.3, Harmony 2 and KSPBurst 1.7.4.11 or
+# newer. 660660 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.3.4"
+downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/releases/download/v0.3.4/BackgroundResourceProcessing.zip"
+sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
+gamedataFolders = ["BackgroundResourceProcessing"]
 
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.

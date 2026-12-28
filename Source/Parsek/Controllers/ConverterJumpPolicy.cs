@@ -28,6 +28,9 @@ namespace Parsek
     /// clock the part of those spans that lies after the clock, so stock catches up only time that
     /// really passed.</para>
     ///
+    /// <para>The same two rules hold for the clock Background Resource Processing keeps per ship
+    /// (<see cref="BackgroundResourceBridge"/>).</para>
+    ///
     /// <para>A mod whose labs or converters keep a clock of their own beside or instead of stock's
     /// has a row in <see cref="ModClockKey"/>, and that clock moves the same way.</para>
     /// </summary>
@@ -213,6 +216,9 @@ namespace Parsek
                     ApplyUnloaded(v, preJumpUT, postJumpUT, ref tally);
             }
 
+            BackgroundResourceBridge.SkipJumpedSpan(
+                vessels, GhostMapPresence.IsGhostMapVessel, preJumpUT, postJumpUT, jumpKind);
+
             ParsekLog.Info(Tag,
                 string.Format(ic,
                     "Converter jump policy ({0}): pre={1:F1} post={2:F1} loadedShifted={3} " +
@@ -357,6 +363,13 @@ namespace Parsek
                         "Converter jump policy (spawn): {0} vessel={1} modules={2} removed={3:F1} spans={4} ut={5:F1}",
                         context ?? "?", spawnNode.GetValue("name") ?? "?", shifted, maxRemoved,
                         jumpedSpans.Count, now));
+            double background = BackgroundResourceBridge.ShiftSpawnState(spawnNode,
+                clock => ComputeSpawnSnapshotTimestamp(clock, jumpedSpans, now, out double shiftedClock)
+                    == ShiftOutcome.Shifted ? shiftedClock - clock : 0.0);
+            if (background > 0.0)
+                ParsekLog.Info(Tag,
+                    string.Format(ic, "Background production clock shifted (spawn): {0} vessel={1} removed={2:F1} ut={3:F1}",
+                        context ?? "?", spawnNode.GetValue("name") ?? "?", background, now));
         }
 
         /// <summary>True when the stock converter clock field resolved by reflection.</summary>
