@@ -164,6 +164,8 @@ namespace Parsek.Tests
             Assert.Equal(GhostPlaybackLogic.MaxDeployableClipSeconds,
                 GhostPlaybackLogic.ClampDeployableClipSeconds(600f));
             AssertClose(1.4f, GhostPlaybackLogic.ClampDeployableClipSeconds(1.4f), 4);
+            // The lifts of Modular Launch Pads run 33 to 100 s, so the ghost's does too.
+            AssertClose(100f, GhostPlaybackLogic.ClampDeployableClipSeconds(100f), 4);
         }
 
         [Fact]

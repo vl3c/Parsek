@@ -144,7 +144,8 @@ namespace Parsek
         /// <summary>Fallback clip length when the prefab animation's own length is unreadable.</summary>
         internal const float DefaultDeployableClipSeconds = 3f;
         internal const float MinDeployableClipSeconds = 0.25f;
-        internal const float MaxDeployableClipSeconds = 30f;
+        /// <summary>Room for the slowest clip read, a launch tower lift of Modular Launch Pads (100 s).</summary>
+        internal const float MaxDeployableClipSeconds = 120f;
 
         /// <summary>
         /// Clamps a prefab <c>AnimationState.length</c> into a plausible deployable-clip duration.
