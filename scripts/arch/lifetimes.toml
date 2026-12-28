@@ -1694,6 +1694,7 @@ reason = "the types and members of the mod Background Resource Processing; the l
 resolved = "process: whether the mod was looked for"
 members = "process: the reflection handles of the mod's three types, null without the mod"
 
+[[type]]
 name = "Parsek.Patches.HaystackGo"
 default = "process"
 reason = "the answer for the ship Haystack's Go button shows, keyed on the ship and RecordingStore.StateVersion and asked again after a second"
