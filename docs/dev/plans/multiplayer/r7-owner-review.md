@@ -292,6 +292,34 @@ Owner: "we need notification messages in the color of the player when they do so
   - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
   - *The index* names the pull requests of R7-06 to R7-13.
 
+### R7-15 Achievements as extra entries of the scoring table
+
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After R7-12 and before the first release with multiplayer:
+  until then `standard-1` can take rows, afterwards a new table needs a new id beside it.
+- **What the player gets:** the 23 rows of design 7.9 "Extra entries", in all three tabs and in the messages, like every other row.
+- **What is there already** (read in the code, not flown): stock's progress nodes `POI<world><name>`, `KSCLanding`,
+  `RunwayLanding` and `LaunchPadLanding` are once-ever nodes, the recorder takes every one of them (`GameStateRecorder`), and
+  the exporter writes every once-ever row, on the ladder or not (`RaceExportSource.Milestones`). A row takes several stock ids, whichever
+  came first (`LadderMilestone.StockIds`). So the anomalies and the three landings need no new key in the shared files.
+- **To build:**
+  1. The rows in `LadderStandard1`: one for the anomalies of each world with all of its ids except the seven launch sites, and the three
+     landings. `RaceLadder.BodyOf` finds no world in `POIMunUFO`, so the row has to say it, for the grouping of the tabs.
+  2. `MilestoneWords`: "Mun anomaly", "Back at the space center", "Back on the runway", "Back on the launch pad". A test that no id of an
+     anomaly and no name of one comes out of the words, the hovers or the messages.
+  3. The sets (moons, flags) are a second kind of row: worked out in `RaceBoard` from the entries that score, with the date and the
+     flight of the entry that completes the set. The flags read `FlagPlant` alone, because the row "EVA or flag" also takes a walk.
+     Under "no retakes" a set follows the date that completes it.
+  4. The golden table of `LadderStandard1Tests` (116 rows, 5243 points) with `StockPays` for `POINTOFINTEREST` and `STUNT`, the
+     window pictures and the user guide.
+- **To settle by a flight before the rows are trusted:**
+  1. No fixture holds a row of these nodes. One anomaly and one landing on the runway, read in the shared file.
+  2. The three landings at a space center that is not stock's: `landedAt` follows the buildings there, but only a ship
+     set down on the pad and the grounds was tried (`RaceSitesInGameTests.Science`).
+  3. The green monoliths stand where `Game.Seed` puts them (`PQSCity.GetPQSCitySeed`), so by reading in another place in each player's
+     game, and a flag beside one would lead a rival to an empty spot. Either every game gets the same seed at Create and Join, if nothing else
+     is hurt by it, or this is written down as a known limit.
+  4. No player may get an anomaly for nothing at their own space center: the distance from the four sites to the nearest one.
+
 ### R7-11 A multiplayer save opens only with Parsek
 
 Owner: "multiplayer saves should only be able to be opened with Parsek".
