@@ -63,6 +63,8 @@ one and a wrong cut is possible (section 6, step 3).
 CORRECTED 2026-12-21 by running the judge on made-up flights: a body missing from the table is not
 reached by its SOI change either and no burn around it is cut, and a body the pack moves (Eeloo) can
 give a wrong cut. Cuts only decide how a flight is divided into rows.
+CLOSED for new flights 2026-12-28 by split rule version 5, which reads the running game's bodies in any system that is not
+stock's (`docs/dev/design-split-rule-v4.md` 13). Flights saved before keep their rows.
 Version 3 reads the live body table and falls back to stock values only when the live read fails
 (`Recording/RecordingOptimizer.BurnCuts.cs`).
 
@@ -220,7 +222,7 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
 | 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | waits for the owner's answer |
-| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | waits for the owner's go |
+| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which reads the bodies of the running game when a flight is saved | the owner's go 2026-12-28 ("Yes, both parts"); built the same day, to be seen on the install of step 4 |
 | 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | waits for the owner's go |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
 | 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |

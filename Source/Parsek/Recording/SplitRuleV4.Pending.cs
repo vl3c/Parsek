@@ -30,7 +30,7 @@ namespace Parsek
         /// rules on those once. Nothing else is flagged.
         /// </summary>
         internal static bool PendingAtFirstStamp(Recording rec, int stampedVersion)
-            => rec != null && stampedVersion == Version;
+            => rec != null && IsCausalVersion(stampedVersion);
 
         /// <summary>
         /// The end of the pass (1.6, 3.9, revision 6): the flag is cleared on a pending row the
@@ -85,7 +85,7 @@ namespace Parsek
             foreach (Recording rec in tree.Recordings.Values)
             {
                 if (rec?.RecordingId == null || next.ContainsKey(rec.RecordingId) || oldToNew.ContainsKey(rec.RecordingId)) continue;
-                if (!rec.SplitPending || rec.SplitRuleVersion != Version || rec.SplitCommitEnd) continue;
+                if (!rec.SplitPending || !IsCausalVersion(rec.SplitRuleVersion) || rec.SplitCommitEnd) continue;
                 rec.SplitCommitEnd = true;
                 marked++;
             }
@@ -112,7 +112,7 @@ namespace Parsek
             {
                 Recording rec = line.Pieces[i].Rec;
                 if (rec == null) continue;
-                bool pending = rec.SplitPending && rec.SplitRuleVersion == Version;
+                bool pending = rec.SplitPending && IsCausalVersion(rec.SplitRuleVersion);
                 if (!pending)
                 {
                     lastSettledEnd = rec.EndUT;
@@ -128,7 +128,7 @@ namespace Parsek
         /// committed tree, ends its own path. Returns 1 when it marked it.</summary>
         internal static int MarkCommitEndAlone(Recording rec)
         {
-            if (rec == null || !rec.SplitPending || rec.SplitRuleVersion != Version || rec.SplitCommitEnd) return 0;
+            if (rec == null || !rec.SplitPending || !IsCausalVersion(rec.SplitRuleVersion) || rec.SplitCommitEnd) return 0;
             rec.SplitCommitEnd = true;
             return 1;
         }
@@ -152,7 +152,7 @@ namespace Parsek
         internal static string MergeRefusal(Recording first, Recording second, ICollection<double> cutSet)
         {
             if (first == null || second == null) return null;
-            bool v4First = first.SplitRuleVersion == Version, v4Second = second.SplitRuleVersion == Version;
+            bool v4First = IsCausalVersion(first.SplitRuleVersion), v4Second = IsCausalVersion(second.SplitRuleVersion);
             if (!v4First && !v4Second) return null;
             // A line never holds a pending row before an organized one, so the second row's
             // half is unreachable today; it is kept because it errs toward refusing.
@@ -177,7 +177,7 @@ namespace Parsek
         internal static void StartAppendedPiece(Recording rec)
         {
             if (rec == null) return;
-            rec.SplitRuleVersion = Version;
+            rec.SplitRuleVersion = VersionForNewRows();
             rec.SplitPending = true;
             rec.SplitCommitEnd = false;
         }

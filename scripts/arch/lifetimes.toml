@@ -1363,8 +1363,9 @@ refFieldsByType = "process: reflection cache per stock node type"
 
 [[type]]
 name = "Parsek.SplitRuleV4"
-reason = "the version-4 split rules; only the static below is tagged"
+reason = "the version-4 and version-5 split rules; only the statics below are tagged"
 [type.fields]
+judgedBy = "scoped: per thread; set by JudgeBy around the judgment of one line and cleared when that scope is disposed"
 activePass = "scoped: set by BeginPass at the start of one RunOptimizationPass and cleared by EndPass and the pass's finally (ForgetPass)"
 
 [[type]]
