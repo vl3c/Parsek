@@ -704,7 +704,9 @@ paid already. A route's delivery in between is taken off its end form, as for an
 
 Limits: a built ship with no recording at all has no link. Then neither ship nor payment is on the
 timeline, and a rewind to before the build undoes both. A ship built before this version, or while
-Parsek was off, has no note.
+Parsek was off, has no note. Two rare ways on record do not ask for the base, both only for a ship
+whose own recording was thrown away: another ship of a flight, not the flown one, docks with it by
+itself, and a kerbal pockets it whole after the player retyped it as debris.
 
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),

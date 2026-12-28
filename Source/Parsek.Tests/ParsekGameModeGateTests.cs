@@ -312,7 +312,7 @@ namespace Parsek.Tests
             "Parsek.Patches.KerbalEngineerSwitchPatch.Prefix",
             "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
-            "Parsek.Patches.KonstructionShipyardPatch.Postfix",
+            "Parsek.Patches.KonstructionShipyardPatch.NoteBuild",
             "Parsek.Patches.KonstructionWeldPatch.Prefix",
             "Parsek.Patches.KscVesselMarkerFlyPatch.Prefix",
             "Parsek.Patches.LaunchpadsBuildPatch.Postfix",
