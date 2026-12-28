@@ -3331,7 +3331,9 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
 
   Air FX run: `ctl-empty`, `ctl-ghost-absent`, `ctl-fx-real-vs-real-air` and
   `ctl-fx-plume-off-air`, subject `solidBooster.sm.v2` held in the air (every jet carries
-  Waterfall on modded-compat, and the air controls only need to prove the instrument there).
+  Waterfall on modded-compat, and the air controls only need to prove the instrument there), then
+  `liquidEngine2.v2` and `liquidEngine` where the booster carries Waterfall itself (modded-avalanche).
+  An orbit FX run has no smoke control there: `ctl-fx-smoke-dropped` finds no booster and reads bad.
 - Sidecar (`parsek-part-parity-case/1`, additive, every key always written, null when not
   measured, key tables in `PartParityJson`, mirrored): an `fx` block with `family`, `module`,
   `moduleIndex`, `engineMode`, `throttle`, `drive` (`ignited`, `finalThrust`, `currentThrottle`,

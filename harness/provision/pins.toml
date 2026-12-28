@@ -1555,3 +1555,33 @@ version = "4.0.8"
 downloadUrl = "https://github.com/KSP-RO/RealPlume-StockConfigs/releases/download/v4.0.8/RealPlume-Stock_v4.0.8.zip"
 sha256 = "e4a6ac1771c9d20efc0a0a8e430d33ea1d2794892f30386946499bae9257b469"
 gamedataFolders = ["RealPlume-Stock"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs), the shader loader Avalanche needs. GPL-3.0. The hash is CKAN's.
+# 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[avalanche]
+# Avalanche 1.0.7 (Adiri), flames and smoke for the solid boosters of KSP and many part packs: configs,
+# a smoke model, sounds and a shader bundle, no plugin. CC-BY-NC-SA. The hash is CKAN's. 1377620 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.7"
+downloadUrl = "https://github.com/Adiri-KSP/Avalanche-Plumes/releases/download/v1.0.7/Avalanche_1.0.7.zip"
+sha256 = "8c339110f32d255f21c21f886efcf724b1900f2e05edd0216e81e051362de8fb"
+gamedataFolders = ["Avalanche"]
+
+[pasiphae]
+# Pasiphae Launch Systems 0.6.1 (Adiri), Ariane 6 style parts, no plugin. CC-BY-NC-SA. The hash is
+# CKAN's. 48278451 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.1"
+downloadUrl = "https://github.com/Adiri-KSP/Pasiphae-Launch-Systems/releases/download/v0.6.1/PLS_0.6.1.zip"
+sha256 = "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51"
+gamedataFolders = ["PasiphaeLaunchSystems"]

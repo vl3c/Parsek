@@ -66,6 +66,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
 | PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | no |
 | PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | no |
+| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin), `pp141s` (Pasiphae, deployed states) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |

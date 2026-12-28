@@ -23142,6 +23142,80 @@ class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
                                         sum(int(s.get("budget", 0) or 0) for s in steps))
 
 
+class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
+    """PP-141 on modded-avalanche (todo PASIPHAE-AVALANCHE): Pasiphae's parts and Avalanche's booster
+    flame and smoke, first in air from the pad, then in orbit, report-only."""
+
+    NAME = "PP-141-part-parity-pasiphae.toml"
+    AIR = {"contexts": "air", "fx": "plume-air"}
+    # Label, the reset step's arguments, the run steps' arguments, run steps.
+    LABELS = (
+        ("pp141", AIR, dict(AIR, source="PasiphaeLaunchSystems"), 2),
+        ("pp141sq", AIR, dict(AIR, source="Squad", filter="solidBooster*"), 1),
+        ("pp141st", {}, {"source": "PasiphaeLaunchSystems", "skins": "all"}, 2),
+        ("pp141s", {}, {"source": "PasiphaeLaunchSystems", "states": "all"}, 1),
+    )
+
+    def test_the_lane_sweeps_the_air_first_and_then_orbit(self):
+        spec = load_spec(self.NAME)
+        self.assertEqual("modded-avalanche", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([row[0] for row in self.LABELS], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        want = []
+        for label, reset, run, count in self.LABELS:
+            want.append(dict(reset, label=label, op="reset"))
+            want += [dict(run, label=label, op="run", controls="true", maxSeconds="480")] * count
+        self.assertEqual(want, [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB])
+        jump = [s["cmd"] for s in steps].index("CheatTeleport")
+        self.assertEqual(["pp141", "pp141sq"],
+                         list(dict.fromkeys(s["args"]["label"] for s in steps[:jump]
+                                            if s["cmd"] == hlib.PARTPARITY_VERB)))
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_pins_match_the_tools_own_lines(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"]
+        lines = []
+        for label, _, _, _ in self.LABELS:
+            lines += ["[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s "
+                      "done=true next=12 cases=12 complete=12 crashed=0 setupFaults=0 controls=ok "
+                      "wall=301.4" % (label, label),
+                      "[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=301.4s "
+                      "label=%s done=true next=12" % (label, label)]
+        lines += ["[Parsek][INFO][PartParity] fx cases: fx=plume-air contexts=air install=61 (a=1)",
+                  "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside "
+                  "the player scope vessel=B1 from=Kerbin to=Kerbin bodyIndex=1 sma=750000 ut=52.1"]
+        self.assertEqual(len(lines) + 2, len(required))
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+
+    def test_the_smoke_pins_take_a_built_smoke_or_a_model_the_game_lacks(self):
+        required = load_spec(self.NAME)["expectations"]["logContracts"]["required"][-2:]
+        model = "Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke"
+        built = ("[Parsek][VERBOSE][EngineFx] cloned: '%s' midx=0 group='SolidSmoke' "
+                 "type=MODEL_MULTI_SHURIKEN_PERSIST transform='thrustTransform' model='%s' systems=1 "
+                 "cfgRot=(0.0, 0.0, 0.0)")
+        absent = "[Parsek][VERBOSE][GhostVisual]     Engine FX model not found: '%s' for '%s'"
+        for pin, part, other in ((required[0], "pasiphae.225.booster.long", "solidBooster.sm.v2"),
+                                 (required[1], "solidBooster.sm.v2", "pasiphae.225.booster.long")):
+            self.assertRegex(built % (part, model), pin)
+            self.assertRegex(absent % (model, part), pin)
+            self.assertNotRegex(built % (other, model), pin)
+            self.assertNotRegex((built % (part, model)).replace("systems=1", "systems=0"), pin)
+        with open(os.path.join(REPO_ROOT, "Source", "Parsek", "Ghost", "EngineFxBuilder.cs"),
+                  encoding="utf-8") as fh:
+            source = fh.read()
+        for literal in ('$"cloned: \'{partName}\' midx={moduleIndex} " +',
+                        '$"group=\'{groupName}\' type={nodeType} transform=\'{transformName}\' '
+                        'model=\'{modelName}\' " +',
+                        '$"    Engine FX model not found: \'{modelName}\' for \'{partName}\'"'):
+            self.assertIn(literal, source)
+
+
 class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
     """PP-77 (todo USI-FOUNDRIES-PARTS): the engines of the USI packs and Karbonite that burn
     intake air or sea water, from a pad host, report-only."""

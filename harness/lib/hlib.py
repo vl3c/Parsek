@@ -154,6 +154,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
+# modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
+# Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
+# (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -169,7 +172,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
-                                      "modded-raidernick", "modded-realplume")
+                                      "modded-raidernick", "modded-realplume",
+                                      "modded-avalanche")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

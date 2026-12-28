@@ -214,8 +214,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and four smaller part
 # packs, operator lanes PP-78 to PP-81 only), modded-raidernick (the Raidernick packs and FASA,
-# operator lanes PP-82 to PP-85 only) and modded-realplume (stock-minimal plus RealPlume, operator
-# lanes PP-86 and PP-87 only) are last.
+# operator lanes PP-82 to PP-85 only), modded-realplume (stock-minimal plus RealPlume, operator
+# lanes PP-86 and PP-87 only) and modded-avalanche (stock-minimal plus Avalanche and Pasiphae
+# Launch Systems, operator lane PP-141 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -225,7 +226,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-b9aero", "modded-stations", "modded-usi",
                                            "stock-nofixes",
                                            "modded-minor-planets", "modded-sterling",
-                                           "modded-raidernick", "modded-realplume")
+                                           "modded-raidernick", "modded-realplume",
+                                           "modded-avalanche")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

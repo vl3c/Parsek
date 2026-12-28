@@ -72,6 +72,15 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
+## PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays [READ 2026-12-28, lane built on the owner's go of that day; flight owed; mods, ghosts, low]
+
+- Read from both mods' files: nothing had to be built. Pasiphae's parts use modules the ghosts already replay; Avalanche's flames are Waterfall's and its smoke is the SmokeScreen node that REALPLUME-SUPPORT finished. Facts: compatibility notes, "Pasiphae Launch Systems and Avalanche".
+- Tooling: the install `modded-avalanche`, lane PP-141, and the air controls of an effects sweep fall back to the LV-T45 where the solid boosters carry Waterfall (`PartParityFxRules.AirControlParts`).
+- To check on the test copy: whether Avalanche's smoke model is where its config names it. If not, the real boosters have no smoke either, which is Avalanche's fault, not Parsek's.
+- Owed: the first flight of PP-141, then the README row.
+
+---
+
 ## REALPLUME-SUPPORT: RealPlume's engine plumes on replays [BUILT 2026-12-28 on the owner's go of that day; flights owed; mods, ghosts, medium]
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.

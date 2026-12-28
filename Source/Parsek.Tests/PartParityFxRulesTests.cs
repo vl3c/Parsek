@@ -904,6 +904,17 @@ namespace Parsek.Tests
             Assert.Equal("solidBooster.sm.v2", PartParityFxRules.ChooseControlSubject("ctl-fx-real-vs-real", false, null, noSep).Subject);
             // The air controls run on the solid booster held in the air.
             Assert.Equal("solidBooster.sm.v2", PartParityFxRules.ChooseControlSubject("ctl-fx-real-vs-real-air", true, null, stock).Subject);
+            // Avalanche gives every solid booster Waterfall: the air controls take the LV-T45.
+            var avalanche = Install(new Dictionary<string, PartParityFxSubjectFacts>
+                { ["liquidEngine2.v2"] = F(), ["liquidEngine"] = F(), ["sepMotor1"] = F(true), ["solidBooster.sm.v2"] = F(true) });
+            foreach (string id in TestCommandPartParitySweep.FxAirControlIds)
+            {
+                c = PartParityFxRules.ChooseControlSubject(id, true, null, avalanche);
+                Assert.Equal("liquidEngine2.v2", c.Subject);
+                Assert.Null(c.Outcome);
+                Assert.Equal("subject=liquidEngine2.v2 skipped=solidBooster.sm.v2:waterfall", c.Detail);
+                Assert.Contains("liquidEngine2.v2", PartParityFxRules.ControlSubjectWords(id, true));
+            }
             // No eligible subject: a required control is bad.
             c = PartParityFxRules.ChooseControlSubject("ctl-fx-smoke-dropped", false, null, Install(new Dictionary<string, PartParityFxSubjectFacts>()));
             Assert.Null(c.Subject);

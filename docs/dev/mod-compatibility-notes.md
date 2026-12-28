@@ -567,6 +567,25 @@ Known gaps. `physical` and `collide` (particles that fall and hit the ground) ar
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`). In-game cells `SmokeScreenPlumes` (3, FLIGHT: every curve of every plume against SmokeScreen's own classes, every engine lights its plumes, the drawn particles' colours and sizes) and lanes PP-86 (space) and PP-87 (air, by the sweep word `fx=plume-air`), first flights owed. The engines of other part packs with RealPlume configs use the same nodes and are not flown.
 
+## Pasiphae Launch Systems and Avalanche (Ariane 6 style parts, booster flames and smoke)
+Todo PASIPHAE-AVALANCHE, install `modded-avalanche`. Read 2026-12-28 from Pasiphae 0.6.1 and Avalanche 1.0.7 (both by Adiri; configs, models and textures, no plugin), and from the public source of SmokeScreen 2.9.1.0 and Shabby 0.4.2. The release zips were not opened, only the repositories at their tags.
+
+Pasiphae's 17 parts use stock modules, B9PartSwitch (mesh, texture and engine choices) and Waterfall, all replayed already. Its two boosters and its two separation motors take their flames from Avalanche. The upper stage engine takes its plume from Waterfall's own templates. The fairing halves carry a `ModuleEngines` that pushes them apart and has no effect, so there is none to replay.
+
+Avalanche replaces the effects of solid boosters (KSP's own, Bluedog Design Bureau's, Knes's and others') by Waterfall flames and one SmokeScreen smoke, a `MODEL_MULTI_SHURIKEN_PERSIST` node named `SolidSmoke`. The node uses only settings RealPlume's section above lists as drawn, among them `alphaMult` 1.25; `collide = false` and angle and distance curves of 1 change nothing. The smoke has no particles in vacuum.
+
+| Avalanche | On the replay |
+| --- | --- |
+| Flame, burnout glow (throttle, air density, randomness and engine event controllers) | the Waterfall plume, as for any other config pack |
+| Smoke, in air only | the SmokeScreen plume |
+| The smoke's shader, loaded by Shabby | taken from the model, as the real part does |
+
+Beside ReStock, Avalanche's configs for KSP's own boosters stand down. It cannot be installed beside another booster pack for Waterfall (its readme names RSMP). Avalanche raises SmokeScreen's particle limit to 20,000 over all craft.
+
+Avalanche 1.0.7 names its smoke model `Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke`, while its repository holds it one folder higher. If the zip does too, the real boosters have no smoke either, and replays rightly show none. The game then logs `Cannot find model Avalanche/...` (SmokeScreen) and `Engine FX model not found: 'Avalanche/...'` (Parsek).
+
+**Status:** by reading, nothing had to be built for either mod. Lane PP-141, first flight owed.
+
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
 

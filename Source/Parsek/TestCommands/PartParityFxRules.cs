@@ -1535,8 +1535,12 @@ namespace Parsek.TestCommands
         /// (the Krakensbane shear), so it cannot prove the noise floor.</summary>
         internal static readonly string[] PlumeControlParts = { "liquidEngine2.v2", "liquidEngine", "sepMotor1", "solidBooster.sm.v2" };
 
-        /// <summary>The smoke control's and every air control's subject.</summary>
+        /// <summary>The smoke control's subject.</summary>
         internal static readonly string[] SmokeControlParts = { "solidBooster.sm.v2" };
+
+        /// <summary>The air controls' preference: the Flea, then the plume controls' liquid engines,
+        /// held in the air, for an install whose solid boosters carry Waterfall (modded-avalanche).</summary>
+        internal static readonly string[] AirControlParts = { "solidBooster.sm.v2", "liquidEngine2.v2", "liquidEngine" };
 
         /// <summary>The heat control's preference. Stock's two nose cones name a clip
         /// (<c>Cone_Heat</c>) their models do not carry, so the real part never glows there
@@ -1562,7 +1566,7 @@ namespace Parsek.TestCommands
         {
             string[] built = BuiltControlPreference(controlId);
             if (built != null) return built;
-            if (airRun) return SmokeControlParts;
+            if (airRun) return AirControlParts;
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlFxSmokeDropped: return SmokeControlParts;
@@ -1575,7 +1579,7 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The key a plume control stands for among its subject's cases: the burn-full plume of the
-        /// run's own context. An air run's subject is a booster, whose only plume is an orbit case
+        /// run's own context. An air run's subject is a rocket engine, whose plumes are orbit cases
         /// (it breathes no air), so there it is that case taken into the air; null when the subject
         /// has no plume.
         /// </summary>
@@ -1665,8 +1669,9 @@ namespace Parsek.TestCommands
             string built = BuiltControlSubjectWords(controlId);
             if (built != null) return built;
             string plume = string.Join(" / ", PlumeControlParts) + " (first with no ModuleWaterfallFX)";
+            string air = string.Join(" / ", AirControlParts) + " (first with no ModuleWaterfallFX) held burning in the air";
             if (airRun && (controlId == TestCommandPartParitySweep.ControlEmpty || controlId == TestCommandPartParitySweep.ControlGhostAbsent))
-                return SmokeControlParts[0] + " held burning in the air, " + (controlId == TestCommandPartParitySweep.ControlEmpty ? "both sides hidden" : "ghost not built");
+                return air + ", " + (controlId == TestCommandPartParitySweep.ControlEmpty ? "both sides hidden" : "ghost not built");
             switch (controlId)
             {
                 case TestCommandPartParitySweep.ControlEmpty: return plume + " inside a burning wave, both sides hidden";
@@ -1680,8 +1685,8 @@ namespace Parsek.TestCommands
                 case TestCommandPartParitySweep.ControlHeatEventsDropped: return string.Join(" / ", HeatControlParts) + " at heat-hot, event-route ghost built without the polled event";
                 case TestCommandPartParitySweep.ControlPlateLightOff: return "a spot light (" + SpotPlateControlParts[0] + ", ...), the ghost's Lights disabled";
                 case TestCommandPartParitySweep.ControlPlateLightOffPoint: return "a part whose prefab Light is a point light, the ghost's Lights disabled";
-                case TestCommandPartParitySweep.ControlFxRealVsRealAir: return SmokeControlParts[0] + " held burning in the air, real against itself in alternate samples";
-                case TestCommandPartParitySweep.ControlFxPlumeOffAir: return SmokeControlParts[0] + " held burning in the air, event-route ghost built without the polled events";
+                case TestCommandPartParitySweep.ControlFxRealVsRealAir: return air + ", real against itself in alternate samples";
+                case TestCommandPartParitySweep.ControlFxPlumeOffAir: return air + ", event-route ghost built without the polled events";
                 default: return null;
             }
         }
