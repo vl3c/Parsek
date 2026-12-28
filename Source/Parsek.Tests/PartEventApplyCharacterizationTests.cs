@@ -429,6 +429,7 @@ namespace Parsek.Tests
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
                 PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
+                PartEventType.EvaMotionChanged,
             };
 
         /// <summary>
@@ -462,7 +463,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>The mod spin pair (49, 50), the mod clip (51) and the mod pose (52), on a ghost with
-        /// nothing to move, report no-family-state on their own surfaces.</summary>
+        /// nothing to move, report no-family-state on their own surfaces; a kerbal's motion (53) is left
+        /// to the animator that draws it every frame.</summary>
         [UnityEntryFact]
         public void ModuleMotion_OneEventOnAnEmptyLiveGhost_TalliesItsOwnArm()
         {
@@ -470,10 +472,11 @@ namespace Parsek.Tests
             foreach (PartEventType type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
-                PartEventType.ModulePoseSet,
+                PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged,
             })
             {
-                string surface = type == PartEventType.ModulePoseSet ? "module-pose"
+                string surface = type == PartEventType.EvaMotionChanged ? "eva"
+                    : type == PartEventType.ModulePoseSet ? "module-pose"
                     : type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState
                 {
@@ -484,7 +487,8 @@ namespace Parsek.Tests
                 expected.Add("CALL " + type + " #9 ut=100 transient=True cursor=0 transitions=null logical=2");
                 expected.Add("LOG [Parsek][VERBOSE][Flight] Applied 1 part events for ghost #9 (evtIdx now 1)");
                 expected.Add("LOG [Parsek][VERBOSE][GhostPartEvents] apply family=" + type
-                    + " surface=" + surface + " rec=9 pid=100000 applied=0 skipped=1 reason=no-family-state");
+                    + " surface=" + surface + " rec=9 pid=100000 applied=0 skipped=1 reason="
+                    + (type == PartEventType.EvaMotionChanged ? "deferred-to-driver" : "no-family-state"));
                 expected.Add("RET cursor=1 transitions=null logical=2");
                 expected.Add("KEYS Flight|part-events-9");
             }

@@ -30,11 +30,14 @@ namespace Parsek.InGameTests
         }
 
         internal static Recording Fixture(Part prefab, double t0, params (string module, string key, string value)[] state)
+            => Fixture(prefab.partInfo.name, t0, state);
+
+        internal static Recording Fixture(string partName, double t0, params (string module, string key, string value)[] state)
         {
             var snapshot = new ConfigNode("VESSEL");
             snapshot.AddValue("name", "parsektest-mod-part");
             ConfigNode part = snapshot.AddNode("PART");
-            part.AddValue("name", prefab.partInfo.name);
+            part.AddValue("name", partName);
             part.AddValue("persistentId", PartPid.ToString(CultureInfo.InvariantCulture));
             foreach (var group in state)
             {

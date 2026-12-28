@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
+  a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
@@ -38,8 +40,12 @@ Not released yet.
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
+- **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
+  Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
+  (LOST-LAMP-STAYS-LIT)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
@@ -72,6 +78,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
   begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
+- **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
+  tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
@@ -136,6 +144,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
+  your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
