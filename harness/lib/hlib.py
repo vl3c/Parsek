@@ -3726,6 +3726,13 @@ UNSCORED_CONFIRM_KEY = "unscoredConfirm"
 UNSCORED_CONFIRM_VALUES: Tuple[str, ...] = ("cancel", "continue")
 LOADGAME_UNSCORED_CONFIRM_INVALID_REASON = "unscored-confirm-arg-invalid"
 
+# `InvokeRewind reflyFault=ship-missing` (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD, lane RF-31):
+# the Re-Fly waits for a ship no save holds, so it fails after its load. Mirrored by
+# InvokeRewindFaultSourceSyncTests; the arm is refused unless PARSEK_TEST_COMMANDS=1 armed the seam.
+INVOKEREWIND_FAULT_KEY = "reflyFault"
+INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
+INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -9299,6 +9306,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     UNSCORED_CONFIRM_KEY: ("LoadGame", UNSCORED_CONFIRM_VALUES),
+    INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -13931,13 +13939,21 @@ KSP_SETTINGS_SPEC_KEY = "kspSettings"
 # `exclusive = true`: the lane moves the OS cursor or takes the foreground, so the
 # parallel runner (tools/parallel_runner.py, lib/parallel.py) flies it alone, last.
 EXCLUSIVE_SPEC_KEY = "exclusive"
+# `ghostSamples = "all"` or tree ids separated by commas: KSP boots with
+# PARSEK_GHOST_SAMPLES, the flight scene writes what it drew of the ghosts of those trees
+# (Source/Parsek/Controllers/GhostSampler.cs) and the file lands in the run's `_shots` folder.
+# Any lane may set it: nothing else of the run changes.
+GHOST_SAMPLES_SPEC_KEY = "ghostSamples"
+GHOST_SAMPLES_ENV = "PARSEK_GHOST_SAMPLES"
+GHOST_SAMPLES_FILENAME = "parsek-ghost-samples.jsonl"
+_GHOST_SAMPLES_RE = re.compile(r"^(all|[0-9A-Za-z_-]+(,[0-9A-Za-z_-]+)*)$")
 # `ledgerTracing = true`: the settings sidecar is staged with ledgerTracing on, so the
 # ledger walk prints its row lines from the very first load on (a SetSetting step comes
 # after that load's walks). A lane that reads a walk row line needs one of the two.
 LEDGER_TRACING_SPEC_KEY = "ledgerTracing"
 RUNTIME_SPEC_KEYS: Tuple[str, ...] = (
     "budgetSeconds", SCREEN_RESOLUTION_SPEC_KEY, KSP_SETTINGS_SPEC_KEY,
-    EXCLUSIVE_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
+    EXCLUSIVE_SPEC_KEY, GHOST_SAMPLES_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
 
 # The heads of the lines a ledger walk prints for each row (C# RunWalkWithRowLinesGated:
 # Verbose, and off unless ledgerTracing is on). With tracing off a `required` pattern on one
@@ -14012,12 +14028,22 @@ def validate_screen_resolution(runtime: Dict) -> List[str]:
     if EXCLUSIVE_SPEC_KEY in runtime and not isinstance(runtime[EXCLUSIVE_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (EXCLUSIVE_SPEC_KEY, runtime[EXCLUSIVE_SPEC_KEY]))
+    if GHOST_SAMPLES_SPEC_KEY in runtime and spec_ghost_samples({"runtime": runtime}) is None:
+        errors.append("runtime.%s: %r must be \"all\" or tree ids separated by commas"
+                      % (GHOST_SAMPLES_SPEC_KEY, runtime[GHOST_SAMPLES_SPEC_KEY]))
     if LEDGER_TRACING_SPEC_KEY in runtime and not isinstance(
             runtime[LEDGER_TRACING_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (LEDGER_TRACING_SPEC_KEY, runtime[LEDGER_TRACING_SPEC_KEY]))
     errors.extend(validate_ksp_gameplay_settings(runtime))
     return errors
+
+
+def spec_ghost_samples(spec: Dict) -> Optional[str]:
+    """What PARSEK_GHOST_SAMPLES is for this spec, or None (no sampling, or a value
+    validate_spec refuses)."""
+    value = (spec.get("runtime") or {}).get(GHOST_SAMPLES_SPEC_KEY)
+    return value if isinstance(value, str) and _GHOST_SAMPLES_RE.match(value) else None
 
 
 def spec_screen_resolution(spec: Dict) -> Optional[Tuple[int, int]]:
@@ -17491,6 +17517,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
+    "refly-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame unscoredConfirm= (multiplayer R1-20): a spelling fault.
     "unscored-confirm-arg-invalid": "driver-arg",
@@ -18888,7 +18915,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "allow-live-recorder-arg-invalid", "allow-live-recorder-needs-player-load",
     "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
-    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu", "refly-fault-arg-invalid",
     "cadence-arg-invalid", "cadence-arg-missing", "cargo-arg-invalid",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",

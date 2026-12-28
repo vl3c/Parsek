@@ -40,7 +40,7 @@ namespace Parsek
                 return false;
             if (!TryGetApproachCarrierCoastLead(unit, committedIndex, currentUT, loopUT, clock, out double lead))
                 lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            return TryCircle(unit, insert, currentUT, lead, out circling);
+            return TryCircle(unit, traj, insert, currentUT, loopUT, lead, out circling);
         }
 
         /// <summary>The same for a member drawn on the unit's plain clock, or with the lead
@@ -52,16 +52,21 @@ namespace Parsek
             circling = null;
             return TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert insert)
                 && RidesCirclingOrbit(unit, traj, insert)
-                && TryCircle(unit, insert, currentUT, double.IsNaN(approachLeadSeconds)
+                && TryCircle(unit, traj, insert, currentUT, loopUT, double.IsNaN(approachLeadSeconds)
                     ? ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT) : approachLeadSeconds, out circling);
         }
 
+        // A clock that stands a rounding step before the wait still reads the orbit flown up to it, not the way down.
         private static bool TryCircle(
-            in LoopUnit unit, in LoopInsert insert, double currentUT, double leadSeconds, out LoopCircling circling)
+            in LoopUnit unit, IPlaybackTrajectory traj, in LoopInsert insert, double currentUT, double loopUT, double leadSeconds,
+            out LoopCircling circling)
         {
             circling = leadSeconds != 0.0
                 ? new LoopCircling(insert, leadSeconds,
-                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null)
+                    unit.DrawsEachLaunch ? unit.LaunchCutAt(currentUT)?.TurnAt(insert.AtUT) : null,
+                    unit.Launches.AimsItsWaysDown && loopUT >= insert.AtUT
+                        && TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
+                        ? aim.OrbitLeftOn(traj.RecordingId, insert.AtUT) : null)
                 : null;
             return circling != null;
         }
@@ -317,16 +322,18 @@ namespace Parsek
         /// <summary>
         /// The way from the held instant to now on the circling orbit, turned by <paramref name="turn"/>
         /// (<see cref="LoopTurnBack.CirclingOrbitTurn"/> about the body's axis). False when the orbit
-        /// cannot be propagated. Pure apart from the Zup read of
-        /// <see cref="BallisticExtrapolator.TryPropagate"/>.
+        /// cannot be propagated. <paramref name="drawsTheRecording"/>: the scene draws the recording itself and not
+        /// the launch's own path, whose place there may be another one (<see cref="LoopCircling.DrawnFrom"/>). Pure
+        /// apart from the Zup read of <see cref="BallisticExtrapolator.TryPropagate"/>.
         /// </summary>
         internal static bool TryCreateCirclingCarry(
-            LoopCircling circling, double gravParameter, in TailPlanetTurn turn, out LoopCirclingCarry carry)
+            LoopCircling circling, double gravParameter, in TailPlanetTurn turn, out LoopCirclingCarry carry,
+            bool drawsTheRecording = false)
         {
             carry = default(LoopCirclingCarry);
             return circling != null
                 && TryComputeTailWorldOffset(
-                    circling.Orbit, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
+                    drawsTheRecording ? circling.Orbit : circling.DrawnFrom, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
                 && TryComputeTailWorldOffset(
                     circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity)
                 && LoopCirclingCarry.TryCreate(

@@ -22,6 +22,7 @@ RecordingStore.committedTrees cleared by the cold branch (ClearCommittedInternal
 RecordingStore.ghostHiddenRuleInstalled write-once marker of the type initialiser that installs Recording.GhostHiddenRule, not save state
 RecordingStore.launchIdentityRulesInstalled write-once marker of the type initialiser that installs the VesselLaunchIdentity rules, not save state
 RecordingStore.SaveGameForTesting test seam
+ReFlyReturnSave.SaveGameForTesting test seam
 RecordingStore.StateVersion monotonic change counter; readers compare it for change, so it never goes back
 PendingTreeSlot.discardsByPlayer monotonic change counter; the race exchange compares it with what it was at the load, so it never goes back
 RecordingStore.SuppressLogging test logging switch
@@ -38,6 +39,7 @@ GameStateRecorder.recordIntervalsPaidByNode weak per-live-node-instance memory; 
 GameStateRecorder.IsReplayingActions scoped SuppressionGuard flag, restored by its own Dispose
 GameStateRecorder.SuppressCrewEvents scoped SuppressionGuard flag, restored by its own Dispose
 GameStateRecorder.SuppressResourceEvents scoped SuppressionGuard flag, restored by its own Dispose
+GameStateRecorder.quietClockCause scoped by ProgressVesselScope around one stock progress handler, closed by its own Finalizer
 GameStateRecorder.clockCauseDepth scoped by ContractEarlyFailPatch and ClockCauseScopePatches around one stock call, closed by its own Finalizer
 GameStateRecorder.GroundStationSubmissionReasonKey scoped by DeployedScienceSubmitScopePatch around one stock SubmitScienceData call, cleared by its own Finalizer
 LedgerOrchestrator.clockAdvanceRecalcInProgress scoped in-progress flag of one clock-advance recalculation (try/finally)

@@ -67,7 +67,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, double liveUT)
         {
             loopTurnBackScopeBodies = IsLoopDrivenIndex(i, traj, trajectories)
-                ? GhostPlaybackLogic.ResolveLoopTurnBackBodies(loopTurnBackCache, i, trajectories, currentLoopUnits)
+                ? GhostPlaybackLogic.ResolveLoopTurnBackBodies(loopTurnBackCache, i, trajectories, currentLoopUnits, liveUT)
                 : null;
             loopTurnBackScopeLiveUT = liveUT;
             turnedConicScopeBodies = Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(traj);

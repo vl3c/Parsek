@@ -384,6 +384,11 @@ namespace Parsek
         internal double Weight;
         /// <summary>The recorded UT the carrier is drawn (and its events replayed) at.</summary>
         internal double PositionUT;
+        /// <summary>How far ahead of <see cref="PositionUT"/> the place beside the station is read: 0, but for a late ship that
+        /// makes its time up there and not on its own orbit (<see cref="LoopStationAnchor.CatchesUpBeside"/>).</summary>
+        internal double AheadBesideSeconds;
+        /// <summary>The recorded UT its place beside the station is read at.</summary>
+        internal double BesideUT => PositionUT + AheadBesideSeconds;
         /// <summary>The launch's stored leftover (seconds).</summary>
         internal double LeftoverSeconds;
         /// <summary>The leftover the lead skew applies (the stored one, clamped to the rate limit).</summary>
@@ -758,12 +763,12 @@ namespace Parsek
             out Vector3d offset, out Quaternion rotation)
         {
             rotation = TrajectoryMath.ComputeRelativeLocalRotation(shipFacing, hull);
-            if (!TryPlaceAlongOrbit(frame, frame.PositionUT, position, velocity, hull, out offset))
+            if (!TryPlaceAlongOrbit(frame, frame.BesideUT, position, velocity, hull, out offset))
                 return false;
             List<TrajectoryPoint> beside = frame.BesideFrames;
             if (beside == null || beside.Count < 2)
                 return true;
-            double ut = frame.PositionUT, from = beside[0].ut;
+            double ut = frame.BesideUT, from = beside[0].ut;
             if (!TryInterpolateRelativeOffset(beside, Math.Max(ut, from), out Vector3d at, out Quaternion facing))
                 return true;
             if (ut >= from)
@@ -800,10 +805,33 @@ namespace Parsek
         /// plan, no leftover, or the loop clock is before the lead ramp. Pure.
         /// </summary>
         internal static LoopStationApproachFrame ComputeFrame(
-            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds)
+            LoopStationApproachPlan plan, double loopUT, double leftoverSeconds, bool onTurnedWay = false)
             => ComputeFrameOnAxis(plan, loopUT, leftoverSeconds,
-                plan?.RampStartUT ?? double.NaN, plan?.MeetingUT ?? double.NaN,
-                plan?.HandOverEndUT ?? double.NaN, plan?.DockUT ?? double.NaN);
+                plan == null ? double.NaN : onTurnedWay ? TurnedWayRampStartUT(plan, leftoverSeconds) : plan.RampStartUT, plan?.MeetingUT ?? double.NaN,
+                plan?.HandOverEndUT ?? double.NaN, plan?.DockUT ?? double.NaN, onTurnedWay);
+
+        /// <summary>The shortest lead of a ship on a path turned after a dock (seconds).</summary>
+        internal const double TurnedWayLeadSeconds = 600.0;
+
+        /// <summary>
+        /// Where the lead begins on a path turned after a dock: no sooner than the leftover needs. Such a way is flown on its
+        /// own time, and only a station nudged since leaves one; the later the lead, the more of the way the ship is on
+        /// where that nudge moves nothing. Pure.
+        /// </summary>
+        internal static double TurnedWayRampStartUT(LoopStationApproachPlan plan, double leftoverSeconds)
+            => Math.Max(plan.RampStartUT, plan.MeetingUT
+                - Math.Max(TurnedWayLeadSeconds, Math.Abs(leftoverSeconds) / MaxAbsorbableLeftoverSeconds(1.0)));
+
+        /// <summary>
+        /// Whether a ship <paramref name="lateSeconds"/> late makes its time up beside the station, from the meeting to the dock
+        /// <paramref name="secondsToDock"/> after it: when the last stretch, <paramref name="finalSeconds"/> long, is too short
+        /// for that and the whole approach is not (<see cref="MaxLateReturnRateAtTheEnd"/>). The ship leaves its own orbit at
+        /// the time it is there meanwhile: a second on it is kilometres. Pure.
+        /// </summary>
+        internal static bool CatchesUpBeside(double lateSeconds, double finalSeconds, double secondsToDock)
+            => lateSeconds > 0.0 && secondsToDock > 0.0
+                && !(finalSeconds > 0.0 && SmoothstepPeakSlope * lateSeconds <= MaxFinalReturnRate * finalSeconds)
+                && SmoothstepPeakSlope * lateSeconds <= MaxLateReturnRateAtTheEnd * secondsToDock;
 
         /// <summary>
         /// The frame on one time axis: <paramref name="loopUT"/> and the plan's instants
@@ -812,11 +840,12 @@ namespace Parsek
         /// returned PositionUT is on it too. The recorded axis (the plan's own instants and the
         /// loopUT) is <see cref="ComputeFrame"/>; a launch whose phasing knob replays a parking
         /// rev reads its own timeline (GhostPlaybackLogic.ComputeStationApproachFrame), so the
-        /// approach runs once per cycle. Pure.
+        /// approach runs once per cycle. <paramref name="onTurnedWay"/>: the ship comes on a path turned after its last dock,
+        /// where a nudge of the station it left makes it late by more than a launch that waits for its stations ever is. Pure.
         /// </summary>
         internal static LoopStationApproachFrame ComputeFrameOnAxis(
             LoopStationApproachPlan plan, double loopUT, double leftoverSeconds,
-            double rampStartUT, double meetingUT, double handOverEndUT, double dockUT)
+            double rampStartUT, double meetingUT, double handOverEndUT, double dockUT, bool onTurnedWay = false)
         {
             double a = rampStartUT;
             double e = meetingUT;
@@ -890,12 +919,28 @@ namespace Parsek
             h = HandOverEndOf(plan, l, e, h, d);
 
             double u = loopUT + l;
+            if (onTurnedWay && !lateAtItsEnd && CatchesUpBeside(-l, d - (h - l), d - b))
+            {
+                double left = l * (1.0 - Smoothstep((loopUT - b) / (d - b)));
+                double beside = Math.Min(d, loopUT + left);
+                bool onOwnPath = beside < h;
+                frame.Stretch = onOwnPath ? StationApproachStretch.HandOver : StationApproachStretch.Final;
+                frame.Weight = onOwnPath && h > e ? Smoothstep((beside - e) / (h - e)) : 1.0;
+                frame.SkewSeconds = onOwnPath ? l : left;
+                frame.PositionUT = onOwnPath ? u : beside;
+                frame.AheadBesideSeconds = beside - frame.PositionUT;
+                return frame;
+            }
             if (u < h)
             {
                 frame.Stretch = StationApproachStretch.HandOver;
                 frame.SkewSeconds = l;
                 frame.PositionUT = u;
-                frame.Weight = h > e ? Smoothstep((u - e) / (h - e)) : 1.0;
+                double over = h > e ? (u - e) / (h - e) : 1.0;
+                // Later than it can make up: it flies its last seconds into the stay, where it is drawn beside the station alone.
+                if (onTurnedWay && l < 0.0 && !lateAtItsEnd && d > b)
+                    over = Math.Max(over, (loopUT - b) / (d - b));
+                frame.Weight = Smoothstep(over);
                 return frame;
             }
 

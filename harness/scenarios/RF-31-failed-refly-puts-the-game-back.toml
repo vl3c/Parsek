@@ -1,0 +1,157 @@
+schema = 1
+id = "RF-31-failed-refly-puts-the-game-back"
+# =====================================================================================
+# RF-31: A RE-FLY WHOSE SHIP NEVER LOADS PUTS THE GAME BACK AS IT WAS.
+#
+# In gameplay terms: a ship drops a probe stand on the pad, hops and lands. The player rolls a
+# second ship out on the Runway and, from its flight, re-flies the stand. The stand does not load.
+# After ten seconds the game is back at the Space Center at the moment of the click: the landed
+# ship and the one on the Runway stand where they stood, and the stand can still be re-flown.
+#
+# WHAT COULD BREAK. The rewind point's world has neither ship, and the flight's own first save
+# writes that world to persistent.sfs during the wait (REFLY-FAILED-KEEPS-THE-OLD-WORLD). A return
+# that loads that file, saves the failed flight over the kept one, or commits that flight loses the ships
+# or the time since the split, or adds a copy of the mission.
+#
+# WHAT PROVES IT: the career save after the return equals the one made just before the click
+# (careerCompare: funds, facilities, vessels), the clock reads the time of the click, the slot reading is the
+# same, no session is left, and the same slot then re-flies and merges.
+#
+# HOST and FLIGHT: MRW-26's (cs-career-mun4, the CS Flea Probe split on the pad and its hop), without
+# the purchase and the visit. The failure is `InvokeRewind reflyFault=ship-missing`: the Re-Fly waits for a ship no
+# save holds, which is what KSP leaves when it removes the ship during the load.
+#
+# THE ONE DIFFERENCE: the flight under way at the click comes back as saved, so the Space Center commits
+# it, as after any load of such a save there. That reserves its pilot, and the career gets one stand-in the
+# save of the click has not (`added = 1`; the name differs in every run).
+#
+# NUMBERS READ IN 2026-12-27_2337: 41 recordings: MRW-26's 37 to 39, the Runway ship's, and the segment
+# begun when the lane loads rf31-back into the Runway ship, which the second Re-Fly leaves behind.
+#
+# FAST-LANE CHECKLIST: 1 MRW-26 re-flies once, after a visit; a failure ends the flight it needs.
+# 2 explicit-UT WarpToUT only. 3 the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
+#
+# STATUS: LIVE-PROVEN 2026-12-28_0029 (317 s, on 51323adcbb). Before it, 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
+# since the split were first booked as a loss of funds in the world that was then dropped; fixed. 2026-12-28_0011 missed only the clock patterns, by 0.07 s.
+# =====================================================================================
+tier = "operator"
+description = "A Re-Fly that fails after its load: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, hops and lands, a second one is rolled out on the Runway, and the Re-Fly of the stand from that flight never gets its ship (reflyFault=ship-missing). The game comes back at the Space Center as it was at the click (careerCompare against the save made then, the clock, the open slot), and the same slot then re-flies and merges."
+instanceProfile = "stock-tree"
+tags = ["RF-31", "career", "refly", "refly-merge", "rewind", "unfinished-flights", "controlled-child",
+        "save-compare", "editor", "fault-injection", "kerbin"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 2 x 300 LoadGame + 2 x 120 warps + 2 x 240 hop warps + 2 x (120 GoToEditor + 180
+# LaunchFromEditor) + 2 x 180 StartRecording + 120 CommitTree + 120 exit + 2 x 300 InvokeRewind + 240
+# merge + 3 x 120 SaveGame = 3720.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the mission: the split on the pad, the hop, the landing, the commit ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf31-slots-commit-${h0.count}-${h0.rp0slot0open}-${h0.rp0slot1open}" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- a second ship on the Runway, a flight under way ----
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "186031", maxRate = "10" },                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf31-ref" },                                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf31-click" },                               expect = "OK" },
+
+  # ---- the Re-Fly whose ship never loads, and the way back ----
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "1", reflyFault = "ship-missing" }, expect = "ERROR", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h1",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf31-slots-back-${h1.count}-${h1.rp0slot0open}-${h1.rp0slot1open}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf31-back" },                                 expect = "OK", budget = 120 },
+
+  # ---- the same slot, without the fault ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf31-back", focusPid = "${b.pid}" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf31-again" },                               expect = "OK" },
+  { cmd = "InvokeRewind",   args = { rp = "${h1.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185830", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf31-merged" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rf31-ref", candidate = "rf31-back" } ]
+# MRW-26's reading and the ship on the Runway.
+minCompared = { kerbals = 5, vessels = 5, milestones = 22 }
+known = [ { facet = "kerbals", todo = "REFLY-FAILED-KEEPS-THE-OLD-WORLD", added = 1 } ]
+
+[expectations.recordings]
+# MRW-26's 37 to 39, the Runway ship's, and the segment the second Re-Fly leaves behind.
+count = { min = 37, max = 41 }
+
+[expectations.rewind]
+# Report-only: the merge writes the stand's row; the re-flown stand ends as the first one did.
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  # ---- THE CLAIM, 1: the Re-Fly loads the separation and fails there; the game kept at the click comes back ----
+  "MISSIONMARK label=rf31-click ut=1860[3-9][0-9]\\.(?:(?!MISSIONMARK label=rf31-slots-back)[\\s\\S])*?Game before the Re-Fly saved: file='Parsek_Rewind_sess_[0-9a-f]{32}_return\\.sfs' (?:(?!MISSIONMARK label=rf31-slots-back)[\\s\\S])*?Load classified: early=ReFlyStart refined=ReFlyStart scene=FLIGHT (?:(?!MISSIONMARK label=rf31-slots-back)[\\s\\S])*?Deferred flight-ready wait timed out (?:(?!MISSIONMARK label=rf31-slots-back)[\\s\\S])*?Game before the Re-Fly put back as persistent\\.sfs(?:(?!MISSIONMARK label=rf31-slots-back)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=save-file",
+  # ---- THE CLAIM, 2: the clock and the slots of the click ----
+  "MISSIONMARK label=rf31-slots-commit-1-false-true ut=[\\s\\S]*?MISSIONMARK label=rf31-slots-back-1-false-true ut=1860[3-9][0-9]\\.",
+  # ---- THE CLAIM, 3: the same slot re-flies and merges ----
+  "MISSIONMARK label=rf31-again ut=(?:(?!MISSIONMARK label=rf31-merged )[\\s\\S])*?Invocation complete: sess=\\S+ rp=rp_[0-9a-f]{32} slot=1 (?:(?!MISSIONMARK label=rf31-merged )[\\s\\S])*?Added [1-9][0-9]* supersede relations(?:(?!MISSIONMARK label=rf31-merged )[\\s\\S])*?answermergedialog (?:complete )?choice=merge result=committed",
+]
+forbidden = [
+  # The failure itself is reported; nothing else may be.
+  "\\[Parsek\\]\\[ERROR\\](?!\\[Rewind\\] (?:Deferred flight-ready wait timed out|Re-Fly failed after its load)|\\[TestCommands\\] invokerewind failed reason=rewind-failed)",
+  "invokerewind refused",
+  "Game before the Re-Fly not ",
+  "Failed Re-Fly left a flight with no ship",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

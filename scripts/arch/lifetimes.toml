@@ -94,6 +94,11 @@ reason = "the ids of the rows of further ships"
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
 
 [[type]]
+name = "Parsek.StationsLeft"
+default = "save"
+reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
+
+[[type]]
 name = "Parsek.LoopTails"
 default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
@@ -155,6 +160,7 @@ recordIntervalsPaidByNode = "process: weak table keyed by live progress nodes; a
 IsReplayingActions = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressCrewEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressResourceEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
+quietClockCause = "scoped: opened around one stock progress handler by ProgressVesselScope, closed by its Finalizer"
 clockCauseDepth = "scoped: opened around one stock call by ContractEarlyFailPatch and ClockCauseScopePatches, closed by their Finalizer"
 GroundStationSubmissionReasonKey = "scoped: set around one stock SubmitScienceData call, cleared by its Finalizer"
 
@@ -519,6 +525,20 @@ droppedTreeName = "load-transition: captured by the cold reset before the drop, 
 name = "Parsek.SaveFileLoadIntent"
 default = "load-transition"
 reason = "armed by the save-file load click, consumed (or dropped) by the next OnLoad"
+
+[[type]]
+name = "Parsek.ReFlyReturnSave"
+default = "load-transition"
+reason = "the game kept for a Re-Fly that fails, written before its load; dropped once the Re-Fly runs, by a Cold load, or used by the way back"
+[type.fields]
+SaveGameForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.RewindInvoker"
+reason = "the starter of a Re-Fly"
+[type.fields]
+automationShipMissing = "test-hook: the armed command seam's fault for lane RF-31, taken by the next Re-Fly"
+recalculationOfFailedReFly = "process: the recalculation a failed Re-Fly owes, run or dropped by that failure's own way out"
 
 [[type]]
 name = "Parsek.DiscardReFlyLoadIntent"

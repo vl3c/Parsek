@@ -1,0 +1,267 @@
+schema = 1
+id = "CLG-1-career-mun-landing-loop-and-rewatch"
+# =====================================================================================
+# ONE CAREER MISSION, FOLLOWED IN THE GAME: ITS REWATCH, THEN THREE LAUNCHES OF ITS LOOP. AUTHORED 2026-12-27.
+#
+# WHAT IT IS FOR (docs/dev/plans/plan-career-loop-check.md, stage B): the calculated check (LoopRules/LoopCheck.cs)
+# finds no fault in the loop of this mission. This lane flies the same loop, and the mission's own rewatch, in the
+# running game and writes what was really placed and drawn, twice a second and at every change
+# (`ghostSamples`, results/<runId>_shots/parsek-ghost-samples.jsonl). It judges none of it: the host is
+# a private save, so what is right is decided offline from the samples.
+#
+# HOST: steam-mirror with the operator-local fixture `career-loops` (GITIGNORED), staged with
+#   python harness/tools/stage_local_fixture.py --from "<a copy of the owner's career>" --as career-loops --no-quicksaves
+# Mission: a Mun landing, tree 065b796eaa4a4c66ac30a1d448410bc9, 6 recordings of one ship and 3 dropped stages,
+# 37,734.5 s from the pad to the ground of the Mun. Its loop is switched on with the interval the save has.
+#
+# THE TWO PASSES. The rewatch comes first, from the Space Center: it puts the save folder back when it is left. Then
+# the save is loaded again with a relay round the Sun in focus: a watch is refused beside a ship that has a docking port near
+# another one's, ends by itself when the ghost comes within 150 km of the ship in focus, and puts a ship on the ground down
+# anew when it ends (CLG-2 and CLG-3). Its own recording goes on while it is in focus, which no
+# check here reads. `StartLoopPlayback` goes to 15 s before each launch; the watch starts 2 s
+# after it, when the ghost exists, and is stopped 14 s before the end, before its own
+# countdown to the end and because a jump is refused while it runs; the end is sampled without a watch.
+#
+# FLOWN TWICE UP TO ITS LOOP, 2026-12-27: the rewatch was sampled to its end both times, then the first watch of the loop was
+# refused (`unsafe:DockingCapture`) with the ship the first version had in focus. The loop of this mission is not measured yet.
+#
+# STOPS, in seconds from the start of the recording (`${rw.startUT}`) or of the launch (`${sN.relaunchUt}`), the same in
+# all four passes, 1x across each:
+#      0.8 liftoff            24.7 two stages dropped    209.8 next recording
+#    527.4 to 529.8 burn     631.0 to 636.9 burn, next recording    643.0 to 653.5 a stage dropped
+#  4,040.6 to 4,101.7 burn, next recording    28,648.8 into the Mun's space (map open)
+# 34,525.7 to 34,541.3 two burns    36,091.3 next recording    36,281.7 landing    37,734.5 end
+# Between them the coasts are warped, never skipped. A ghost has no mesh above 50x; its place is calculated then,
+# so the drawn place is read at the stops. A watch lowers a faster warp to 100x in the air and low over the Mun.
+#
+# FAST-LANE CHECKLIST: 1 one boot for all four passes; 2 every wait has its UT; 3 the 1x stretches are the measurement,
+# about 250 s in a pass; 4/5 no burn, no mission; 6 retry none; 7 no windows, a private host; 8 tier operator;
+# 9 flight_efficiency.py after the first flight.
+# =====================================================================================
+tier = "operator"
+description = "FLOWN UP TO ITS LOOP ONLY. A Mun landing of the owner's career (operator-local fixture career-loops, steam-mirror) as its Mission Rewatch and as three launches of its loop, watched from the pad to the ground of the Mun with 1x stops at every separation, burn, edge of space and the landing, while the ghost sampler writes where each ghost was and whether it was drawn. Compared offline; the lane itself only proves that all four passes were flown and sampled."
+instanceProfile = "steam-mirror"
+tags = ["CLG-1", "loop-playback", "player-loop", "rewatch", "far-watch", "mun", "kerbin", "career",
+        "operator-local-fixture", "steam-mods", "ghost-samples"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/career-loops"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Estimated 1899 s after the main menu, of it 929 s at 1x; the step budgets add up to 16489 s
+# (a coast may fall to 50x, which adds up to 45 minutes).
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 540 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+
+  # ---- the rewatch ----
+  { cmd = "Rewatch", args = { op = "start", tree = "065b796eaa4a4c66ac30a1d448410bc9" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+40}", maxRate = "1" }, expect = "OK", budget = 185 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-rw-stages" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+204}", maxRate = "10" }, expect = "OK", budget = 121 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+216}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+522}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+536}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+626}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+660}", maxRate = "1" }, expect = "OK", budget = 145 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-rw-stage" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+4034}", maxRate = "1000" }, expect = "OK", budget = 174 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+4048}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+4096}", maxRate = "10" }, expect = "OK", budget = 92 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+4110}", maxRate = "1" }, expect = "OK", budget = 95 },
+  # Into the Mun's space, on the map.
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+28636}", maxRate = "10000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+28662}", maxRate = "1" }, expect = "OK", budget = 125 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-rw-mun-edge" }, expect = "OK" },
+  # Two burns, the way down and the landing.
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+34518}", maxRate = "10000" }, expect = "OK", budget = 228 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+34546}", maxRate = "1" }, expect = "OK", budget = 130 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+36084}", maxRate = "100" }, expect = "OK", budget = 133 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+36098}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+36270}", maxRate = "10" }, expect = "OK", budget = 123 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+36290}", maxRate = "1" }, expect = "OK", budget = 110 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-rw-landed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+37714}", maxRate = "1000" }, expect = "OK", budget = 131 },
+  { cmd = "WarpToUT", args = { ut = "${rw.startUT+37720}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "Rewatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "Rewatch", args = { op = "stop" }, label = "out", expect = "OK", budget = 420 },
+
+  # ---- the loop, from a relay round the Sun ----
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "3534633519" }, expect = "OK", budget = 540 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "065b796eaa4a4c66ac30a1d448410bc9", loop = "true" }, label = "mc", expect = "OK" },
+
+  # ---- launch 1 ----
+  { cmd = "StartLoopPlayback", args = { tree = "065b796eaa4a4c66ac30a1d448410bc9" }, label = "s0", expect = "OK", budget = 300 },
+  # Liftoff; the ghost exists from here on, and the watch can begin.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2}", maxRate = "1" }, expect = "OK", budget = 102 },
+  { cmd = "FarWatch", args = { op = "start", tree = "065b796eaa4a4c66ac30a1d448410bc9", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+40}", maxRate = "1" }, expect = "OK", budget = 140 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l0-stages" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+204}", maxRate = "10" }, expect = "OK", budget = 121 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+216}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+522}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+536}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+626}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+660}", maxRate = "1" }, expect = "OK", budget = 145 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l0-stage" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4034}", maxRate = "1000" }, expect = "OK", budget = 174 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4048}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4096}", maxRate = "10" }, expect = "OK", budget = 92 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4110}", maxRate = "1" }, expect = "OK", budget = 95 },
+  # Into the Mun's space, on the map.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28636}", maxRate = "10000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+28662}", maxRate = "1" }, expect = "OK", budget = 125 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l0-mun-edge" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Two burns, the way down and the landing.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34518}", maxRate = "10000" }, expect = "OK", budget = 228 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+34546}", maxRate = "1" }, expect = "OK", budget = 130 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36084}", maxRate = "100" }, expect = "OK", budget = 133 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36098}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36270}", maxRate = "10" }, expect = "OK", budget = 123 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+36290}", maxRate = "1" }, expect = "OK", budget = 110 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l0-landed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37714}", maxRate = "1000" }, expect = "OK", budget = 131 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37720}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "clg1-loop-0-followed" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Over the end, from the ship: the samples say what became of the ghost.
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+37742}", maxRate = "1" }, expect = "OK", budget = 90 },
+
+  # ---- launch 2 ----
+  { cmd = "StartLoopPlayback", args = { tree = "065b796eaa4a4c66ac30a1d448410bc9" }, label = "s1", expect = "OK", budget = 300 },
+  # Liftoff; the ghost exists from here on, and the watch can begin.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2}", maxRate = "1" }, expect = "OK", budget = 102 },
+  { cmd = "FarWatch", args = { op = "start", tree = "065b796eaa4a4c66ac30a1d448410bc9", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+40}", maxRate = "1" }, expect = "OK", budget = 140 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l1-stages" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+204}", maxRate = "10" }, expect = "OK", budget = 121 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+216}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+522}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+536}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+626}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+660}", maxRate = "1" }, expect = "OK", budget = 145 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l1-stage" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4034}", maxRate = "1000" }, expect = "OK", budget = 174 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4048}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4096}", maxRate = "10" }, expect = "OK", budget = 92 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4110}", maxRate = "1" }, expect = "OK", budget = 95 },
+  # Into the Mun's space, on the map.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+28636}", maxRate = "10000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+28662}", maxRate = "1" }, expect = "OK", budget = 125 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l1-mun-edge" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Two burns, the way down and the landing.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+34518}", maxRate = "10000" }, expect = "OK", budget = 228 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+34546}", maxRate = "1" }, expect = "OK", budget = 130 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+36084}", maxRate = "100" }, expect = "OK", budget = 133 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+36098}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+36270}", maxRate = "10" }, expect = "OK", budget = 123 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+36290}", maxRate = "1" }, expect = "OK", budget = 110 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l1-landed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+37714}", maxRate = "1000" }, expect = "OK", budget = 131 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+37720}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "clg1-loop-1-followed" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Over the end, from the ship: the samples say what became of the ghost.
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+37742}", maxRate = "1" }, expect = "OK", budget = 90 },
+
+  # ---- launch 3 ----
+  { cmd = "StartLoopPlayback", args = { tree = "065b796eaa4a4c66ac30a1d448410bc9" }, label = "s2", expect = "OK", budget = 300 },
+  # Liftoff; the ghost exists from here on, and the watch can begin.
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+2}", maxRate = "1" }, expect = "OK", budget = 102 },
+  { cmd = "FarWatch", args = { op = "start", tree = "065b796eaa4a4c66ac30a1d448410bc9", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+40}", maxRate = "1" }, expect = "OK", budget = 140 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l2-stages" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+204}", maxRate = "10" }, expect = "OK", budget = 121 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+216}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+522}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+536}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+626}", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+660}", maxRate = "1" }, expect = "OK", budget = 145 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l2-stage" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4034}", maxRate = "1000" }, expect = "OK", budget = 174 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4048}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4096}", maxRate = "10" }, expect = "OK", budget = 92 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4110}", maxRate = "1" }, expect = "OK", budget = 95 },
+  # Into the Mun's space, on the map.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+28636}", maxRate = "10000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+28662}", maxRate = "1" }, expect = "OK", budget = 125 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l2-mun-edge" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Two burns, the way down and the landing.
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+34518}", maxRate = "10000" }, expect = "OK", budget = 228 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+34546}", maxRate = "1" }, expect = "OK", budget = 130 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+36084}", maxRate = "100" }, expect = "OK", budget = 133 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+36098}", maxRate = "1" }, expect = "OK", budget = 95 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+36270}", maxRate = "10" }, expect = "OK", budget = 123 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+36290}", maxRate = "1" }, expect = "OK", budget = 110 },
+  { cmd = "CaptureScreenshot", args = { label = "clg1-l2-landed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+37714}", maxRate = "1000" }, expect = "OK", budget = 131 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+37720}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "clg1-loop-2-followed" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Over the end, from the ship: the samples say what became of the ghost.
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+37742}", maxRate = "1" }, expect = "OK", budget = 90 },
+
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=065b796eaa4a4c66ac30a1d448410bc9 file=parsek-ghost-samples\\.jsonl",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[0-9]+ deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "missionconfig applied: mission='[^']*' tree=065b796eaa4a4c66ac30a1d448410bc9 loop=True [^\\r\\n]*unitBuilt=True ",
+  # The three launches were followed to 14 s before their end.
+  "MISSIONMARK label=clg1-loop-0-followed[\\s\\S]*MISSIONMARK label=clg1-loop-1-followed[\\s\\S]*MISSIONMARK label=clg1-loop-2-followed",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[GhostSamples\\] stopped: ",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Aborted phase=",
+  "timejump refused reason=",
+  "farwatch rejected reason=",
+  "Auto-record started",
+  "\\[FarWatch\\] FarWatch transition [^\\n]*reason=GhostNearShip",
+]
+
+[runtime]
+budgetSeconds = 6600
+ghostSamples  = "065b796eaa4a4c66ac30a1d448410bc9"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

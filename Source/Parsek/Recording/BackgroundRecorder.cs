@@ -270,6 +270,7 @@ namespace Parsek
         {
             if (tree == null) return;
             WarnIfBackgroundStateDrift(currentUT, "UpdateOnRails");
+            RecaptureMovedOnRailsOrbits(currentUT);
 
             // Dictionary is not modified during this loop, safe to iterate directly
             foreach (var kvp in onRailsStates)

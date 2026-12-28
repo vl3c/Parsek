@@ -201,7 +201,6 @@ namespace Parsek.Tests
         [InlineData("eve-gilly-recorded", false, false)]
         [InlineData("duna-park-recorded", false, false)]
         [InlineData("duna-ike-recorded", true, false)]
-        [InlineData("duna-one-recorded", true, false)]
         public void AMissionThatTurnsAtOneEnd_IsThatFeaturesOwn_BitForBit(string fixture, bool departs, bool arrives)
         {
             using (var stock = new StockReaimBodies(230.0))

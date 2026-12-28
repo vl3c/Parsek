@@ -3526,6 +3526,11 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             manifest_rotated = True
         except OSError:
             pass
+    # The ghost samples too: the sampler appends (a rewatch has several flight scenes in
+    # one boot), so an older run's file would be read as the start of this one's.
+    samples_path = os.path.join(instance_dir, GHOST_SAMPLES_FILENAME)
+    if os.path.isfile(samples_path):
+        os.remove(samples_path)
 
     # (6) pin the instance-wide Parsek settings sidecar to the tracers-OFF
     # baseline so this run starts from a DECLARED tracer state instead of
@@ -5006,6 +5011,7 @@ def read_sampling_input(save_dir: str, log_text: str) -> "samplingq.SamplingInpu
 
 
 RENDER_MANIFEST_FILENAME = "parsek-render-manifest.txt"
+GHOST_SAMPLES_FILENAME = hlib.GHOST_SAMPLES_FILENAME
 
 
 def read_render_manifest(instance_dir: str) -> Optional["rendercompose.ManifestSnapshot"]:
@@ -6678,6 +6684,7 @@ def _run_log_validate_retrying(runtime, log_path, no_rec, logger, background_end
 #                              copy, collect-logs
 #   parsek-test-results.txt    _parse_results, collect-logs
 #   parsek-render-manifest.txt read_render_manifest, the artifact copy, collect-logs
+#   parsek-ghost-samples.jsonl the artifact copy
 #   Logs/ModuleManager/*.log   collect-logs
 #   saves/<runSave>/           the analyzer (which also WRITES analysis/ there),
 #                              count_recordings, read_save_structure,
@@ -6694,6 +6701,7 @@ POST_QUIT_ROOT_FILES: Tuple[str, ...] = (
     "KSP.log",
     RESULTS_FILE,
     RENDER_MANIFEST_FILENAME,
+    GHOST_SAMPLES_FILENAME,
     os.path.join("Logs", "ModuleManager", "ModuleManager.log"),
     os.path.join("Logs", "ModuleManager", "MMPatch.log"),
 )
@@ -7208,6 +7216,9 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         # decides whether the row can move the verdict.
         if rendercompose.declared_composition_blocks(spec.get("expectations") or {}):
             env["PARSEK_RENDER_MANIFEST"] = "1"
+        env.pop(hlib.GHOST_SAMPLES_ENV, None)
+        if hlib.spec_ghost_samples(spec) is not None:
+            env[hlib.GHOST_SAMPLES_ENV] = hlib.spec_ghost_samples(spec)
         env.pop("PARSEK_ANALYZER_BASELINE_MODE", None)  # never set at KSP launch
         run_budget = float((spec.get("runtime", {}) or {}).get("budgetSeconds", 600))
         exe = runtime.resolve_exe(instance_dir)
@@ -7258,11 +7269,12 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             logger.info("Launch", "no launch: joining boot=%s pid=%s as its lane %d budget=%ds"
                         % (joined.boot_id, proc.pid, len(joined.lanes), int(run_budget)))
         else:
-            logger.info("Launch", "launch exe=%s pid=%s env=[TEST_COMMANDS=1 AUTORUN=%s EXIT=%s ISOLATED=%s RENDER_MANIFEST=%s] batchIsolated=%s budget=%ds"
+            logger.info("Launch", "launch exe=%s pid=%s env=[TEST_COMMANDS=1 AUTORUN=%s EXIT=%s ISOLATED=%s RENDER_MANIFEST=%s GHOST_SAMPLES=%s] batchIsolated=%s budget=%ds"
                         % (exe, proc.pid, env.get("PARSEK_AUTORUN_TESTS", "unset"),
                            env.get("PARSEK_AUTORUN_EXIT", "0"),
                            env.get("PARSEK_AUTORUN_ISOLATED", "0"),
                            env.get("PARSEK_RENDER_MANIFEST", "0"),
+                           env.get(hlib.GHOST_SAMPLES_ENV, "0"),
                            hlib.spec_batch_isolated(spec), int(run_budget)))
             logger.info("Launch", "launch args=%s window=%s desktopId=%s returnForeground=%s"
                         % (" ".join(launch_args), _CTX.window_mode,
@@ -7829,7 +7841,8 @@ def _terminal_result(spec, profile, attempt, started, start_wall, runtime, verdi
 
 _EMPTY_ARTIFACTS: Dict = {"ran": False, "shotsDir": None, "kspLog": False,
                           "kspLogTruncated": False, "screenshots": 0,
-                          "screenshotsSkipped": 0, "renderManifest": False}
+                          "screenshotsSkipped": 0, "renderManifest": False,
+                          "ghostSamples": False}
 
 # M-A7: the produced render manifest is a KSP-root artifact like the results file.
 # The cap is deliberately far below the KSP.log cap - the accumulation core's own
@@ -8010,9 +8023,17 @@ def _collect_run_artifacts(run_id: str, instance_dir: Optional[str],
             os.replace(tmp, dst)
             artifacts["renderManifest"] = True
 
-        logger.info("Artifacts", "artifacts collected run=%s kspLog=%s truncated=%s screenshots=%d renderManifest=%s -> %s"
+        # (2c) The ghost samples, whole: the sampler itself stops at its byte budget
+        # (GhostSampleLog.MaxFileBytes), and a cut file could not be compared.
+        samples_src = os.path.join(instance_dir, GHOST_SAMPLES_FILENAME)
+        if os.path.isfile(samples_src):
+            shutil.copy2(samples_src, shots_dir)
+            artifacts["ghostSamples"] = True
+
+        logger.info("Artifacts", "artifacts collected run=%s kspLog=%s truncated=%s screenshots=%d renderManifest=%s ghostSamples=%s -> %s"
                     % (run_id, artifacts["kspLog"], artifacts["kspLogTruncated"],
                        artifacts["screenshots"], artifacts["renderManifest"],
+                       artifacts["ghostSamples"],
                        shots_dir))
     except Exception as exc:  # noqa: BLE001 - failure isolation by design (V3)
         logger.warn("Artifacts", "artifact collection FAILED run=%s (%s: %s); "
@@ -9772,7 +9793,9 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
         rc_declared = rendercompose.declared_composition_blocks(exp)
         print("  [LAUNCH ] %s/KSP_x64.exe budget=%ss env=[PARSEK_TEST_COMMANDS=1%s]"
               % (inst, (spec.get("runtime", {}) or {}).get("budgetSeconds"),
-                 " PARSEK_RENDER_MANIFEST=1" if rc_declared else ""))
+                 (" PARSEK_RENDER_MANIFEST=1" if rc_declared else "")
+                 + (" %s=%s" % (hlib.GHOST_SAMPLES_ENV, hlib.spec_ghost_samples(spec))
+                    if hlib.spec_ghost_samples(spec) else "")))
         for i, step in enumerate(steps):
             if hlib.harness_step_kind(step) == hlib.BARRIER_STEP:
                 # Multiplayer T-54: the pair rendezvous; no channel line.

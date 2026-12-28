@@ -58,23 +58,34 @@ namespace Parsek.Tests.LoopRules
         {
             var check = new LoopCheck(flight, launches);
             string followed = flight.AuditedShip;
-            // Unity's own turns cannot be asked for outside the game.
+            try
+            {
+                if (flight.Refusal == null)
+                    WithUnitysTurns(flight.World, check.Go);
+            }
+            finally
+            {
+                flight.AuditedShip = followed;
+            }
+            return check.report;
+        }
+
+        /// <summary>Unity's own turns cannot be asked for outside the game.</summary>
+        internal static void WithUnitysTurns(LoopWorld world, Action act)
+        {
             var (look, turn, stands) = (ParsekFlight.LookRotationOverrideForTesting, ParsekFlight.AngleAxisOverrideForTesting, GhostPlaybackLogic.MoonStandsOverGroundForTesting);
             try
             {
                 ParsekFlight.LookRotationOverrideForTesting = TrajectoryMath.PureLookRotation;
                 ParsekFlight.AngleAxisOverrideForTesting = TrajectoryMath.PureAngleAxis;
-                GhostPlaybackLogic.MoonStandsOverGroundForTesting = (moon, planet) => flight.World.ParentOf(moon) == planet && GhostPlaybackLogic.IsStandingMoon(
-                    flight.World.Bodies.RotationPeriod(planet), flight.World.Bodies.OrbitPeriod(moon), flight.World.Bodies.RotationPeriod(moon));
-                if (flight.Refusal == null)
-                    check.Go();
+                GhostPlaybackLogic.MoonStandsOverGroundForTesting = (moon, planet) => world.ParentOf(moon) == planet && GhostPlaybackLogic.IsStandingMoon(
+                    world.Bodies.RotationPeriod(planet), world.Bodies.OrbitPeriod(moon), world.Bodies.RotationPeriod(moon));
+                act();
             }
             finally
             {
-                flight.AuditedShip = followed;
                 (ParsekFlight.LookRotationOverrideForTesting, ParsekFlight.AngleAxisOverrideForTesting, GhostPlaybackLogic.MoonStandsOverGroundForTesting) = (look, turn, stands);
             }
-            return check.report;
         }
 
         /// <summary>Every ghost of the first launch over a stretch of recorded time, to look at a fault closely.</summary>
@@ -552,6 +563,19 @@ namespace Parsek.Tests.LoopRules
                 if (f.World.TryFindStation(rec.VesselPersistentId, rec.RecordedVesselGuid, out _) && IsAStop(rec))
                     return (true, "a station recorded in the flight is left out while the real one is there (The ship is always drawn)");
             }
+            // Another mission's station past a recording of it: after the last one nothing is drawn of it, whether the real one is there
+            // or not. Up to a later one it is left out only while the real one is there.
+            List<int> before = ship.Own.Where(m => f.EndOf(m) < ut).OrderBy(f.EndOf).ToList();
+            if (before.Count == 0)
+                return (false, "");
+            Recording left = f.Committed[before.Last()];
+            if (!MissionLoopUnitBuilder.StationsOfOtherMissions(f.Trip(), f.Tree, f.Windows(), f.Committed).Exists(s =>
+                    MissionPeriodicity.IsSameAnchorIdentity(s.Pid, s.Guid, left.VesselPersistentId, left.RecordedVesselGuid)))
+                return (false, "");
+            if (before.Count == ship.Own.Count)
+                return (true, "another mission's station: nothing is drawn of it after its last recording (The ship is always drawn)");
+            if (f.World.TryFindStation(left.VesselPersistentId, left.RecordedVesselGuid, out _))
+                return (true, "another mission's station is left out between two recordings while the real one is there (The ship is always drawn)");
             return (false, "");
         }
 

@@ -108,7 +108,7 @@ namespace Parsek
             bool haveOffset = frame.FramesAlongOrbit
                 ? TryPlaceAlongStationOrbit(frame, state, out offset, out relativeRot)
                 : LoopStationAnchor.TryInterpolateRelativeOffset(
-                    frame.ReanchoredFrames, frame.PositionUT, out offset, out relativeRot);
+                    frame.ReanchoredFrames, frame.BesideUT, out offset, out relativeRot);
             ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
             return true;
         }
@@ -285,10 +285,10 @@ namespace Parsek
             // The recorded offset reads across the approach run, so a hand-over or final stretch
             // that spans the pieces of one split approach follows it without a step at a seam.
             bool haveOffset = LoopStationAnchor.TryInterpolateRunOffset(
-                    traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.PositionUT,
+                    traj.TrackSections, frame.SectionIndex, frame.RunLastSectionIndex, frame.BesideUT,
                     out Vector3d offset, out Quaternion relativeRot)
                 || LoopStationAnchor.TryInterpolateRelativeOffset(
-                    section.frames, frame.PositionUT, out offset, out relativeRot);
+                    section.frames, frame.BesideUT, out offset, out relativeRot);
             ApplyStationApproachBlendCore(index, traj, state, frame, haveOffset, offset, relativeRot, ref measure);
         }
 

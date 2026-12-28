@@ -80,10 +80,7 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (bool route in new[] { false, true })
             {
-                RecordingStore.ResetForTesting();
-                foreach (uint pid in world.StationPids.ToList())
-                    world.RemoveStation(pid);
-                LoopFlight.ResetStores();
+                world.StandEmpty();
                 LoopFlight f = Fly(route, Station("K", from, altitude, tilt, stretch), Station("D", "Duna", 100e3, targetTilt, targetStretch));
                 AuditResult audit = Audit(f);
                 string way = route ? "route " : "loop ";
@@ -92,10 +89,8 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
                 Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, way + "jumps at an edge: " + audit.WorstEdgeFraction.ToString("F4", IC) + " spheres");
                 // A stretched station stands higher or lower than the way in is turned to, and goes round at another pace
-                // while the ship is docked. A loop stays drawn beside it for a moment after the undock and then crosses to
-                // its own way (todo LOOP-LEAVES-A-STRETCHED-STATION-ACROSS): never more than twice what the turn may miss it by.
-                double crosses = route || targetStretch == 0.0 ? Situations.JumpMeters : 2.0 * StationLap.MaxMissShare * 420e3;
-                Assert.True(audit.WorstJump < crosses, way + "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
+                // while the ship is docked: the ship leaves it on a coast aimed from there (StationLeaveCoast).
+                Assert.True(audit.WorstJump < Situations.JumpMeters, way + "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
             }
         }
 

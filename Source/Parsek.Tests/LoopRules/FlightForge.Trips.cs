@@ -8,7 +8,7 @@ namespace Parsek.Tests.LoopRules
     /// way (<see cref="ForgeTransfer"/>).</summary>
     internal sealed partial class FlightForge
     {
-        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16, MoonPlaces = 36;
+        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16, MoonPlaces = 36, FinerMoonPlaces = 8;
 
         private void GoTo(int i, int j)
         {
@@ -35,7 +35,7 @@ namespace Parsek.Tests.LoopRules
                 }
                 else
                 {
-                    if (k > 0 && a.FromNode != node) AddEvent(ForgedEventKind.Pass, now, 0, 0.0, a.Conic);
+                    if (k > 0 && a.FromNode != node && nodes[a.FromNode].Kind == ForgeTransfer.NodeKind.Pass) AddEvent(ForgedEventKind.Pass, now, 0, 0.0, a.Conic);
                     SetOrbit(a.Conic, nodes[a.FromNode].Burn);
                 }
                 node = a.FromNode;
@@ -99,7 +99,7 @@ namespace Parsek.Tests.LoopRules
                 },
             };
             for (int k = i; k < j; k++)
-                nodes.Add(new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Pass, Body = stops[k].Body, Rp = sky.Radius(stops[k].Body) + stops[k].Altitude });
+                nodes.Add(stops[k].Kind == StopKind.Burn ? new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Burn, Body = stops[k].Body } : new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.Pass, Body = stops[k].Body, Rp = sky.Radius(stops[k].Body) + stops[k].Altitude });
             Stop s = stops[j];
             ForgedStation known = s.Kind == StopKind.Station ? Known(s.Name) : null;
             string b = BodyOf(s);
@@ -125,6 +125,8 @@ namespace Parsek.Tests.LoopRules
         /// <paramref name="from"/>.</summary>
         private ForgeTransfer Search(ForgeConic orbit, int i, int j, double from, double[] planned, List<ForgeTransfer.Arc> arcs)
         {
+            int burns = Array.FindIndex(stops, i, j - i, s => s.Kind == StopKind.Burn);
+            if (burns >= 0) return WithABurn(orbit, i, j, burns, from, planned, arcs);
             List<ForgeTransfer.Node> nodes = NodesOf(orbit, i, j);
             int n = nodes.Count;
             var way = new ForgeTransfer(sky, nodes);
@@ -235,6 +237,45 @@ namespace Parsek.Tests.LoopRules
             return way;
         }
 
+        /// <summary>The way without the burn is timed first. At its times the place of the burn is moved off that way until the burn is
+        /// as strong as asked.</summary>
+        private ForgeTransfer WithABurn(ForgeConic orbit, int i, int j, int at, double from, double[] planned, List<ForgeTransfer.Arc> arcs)
+        {
+            Stop[] all = stops;
+            Stop burn = all[at];
+            int node = at - i + 1;
+            var times = new List<double>();
+            var straight = new List<ForgeTransfer.Arc>();
+            try
+            {
+                stops = all.Where((s, k) => k != at).ToArray();
+                ForgeTransfer direct = Search(orbit, i, j - 1, from, planned?.Where((t, k) => k != node).ToArray(), straight);
+                times.AddRange(direct.Nodes.Select(n => n.UT));
+            }
+            finally { stops = all; }
+            double burnUT = times[node - 1] + burn.Laps * (times[node] - times[node - 1]);
+            times.Insert(node, burnUT);
+            Vector3d place = straight.Single(a => a.Body == burn.Body && a.StartUT < burnUT && a.EndUT > burnUT).Conic.Pos(burnUT);
+            List<ForgeTransfer.Node> nodes = NodesOf(orbit, i, j);
+            var way = new ForgeTransfer(sky, nodes);
+            bool Solve(double off, List<ForgeTransfer.Arc> to)
+            {
+                for (int k = 0; k < nodes.Count; k++) nodes[k].UT = times[k];
+                nodes[node].Place = place * (1.0 + off) + place.magnitude * off * burn.Ecc * Up;
+                return way.Solve(to);
+            }
+            double less = 0.0, more = 0.01;
+            while (Solve(more, null) && nodes[node].Burn < burn.Altitude) { less = more; more *= 1.5; }
+            if (!(nodes[node].Burn >= burn.Altitude)) throw Cannot("no burn as strong as that on the way: " + way.Why);
+            for (int k = 0; k < 40; k++)
+            {
+                double middle = 0.5 * (less + more);
+                if (Solve(middle, null) && nodes[node].Burn < burn.Altitude) less = middle; else more = middle;
+            }
+            if (!Solve(less, arcs)) throw Cannot(way.Why);
+            return way;
+        }
+
         // A pass by a moon of the planet the ship is leaving or reaching.
         private bool PassesMoonBeside(List<ForgeTransfer.Node> nodes, int k)
         {
@@ -267,24 +308,29 @@ namespace Parsek.Tests.LoopRules
                 double best = double.PositiveInfinity, fall = moon.Sma / Math.Sqrt(2.0 * moon.Mu / moon.Sma), first = t[0];
                 double fast = leaving ? direct.Nodes[0].VOut.magnitude : 0.0;
                 double[] found = null;
-                int places = leaving ? MoonPlaces : MoonPlaces / 2;
-                for (int s = 0; s < places; s++)
-                    for (int f = 0; f < 3; f++)
-                    {
-                        double[] u = (double[])t.Clone();
-                        if (leaving)
+                // A light moon bends the path by a few degrees only: where nothing is found it is looked for once more, closer together.
+                for (int fine = 1; fine <= FinerMoonPlaces && found == null; fine += FinerMoonPlaces - 1)
+                {
+                    int places = (leaving ? MoonPlaces : MoonPlaces / 2) * fine, speeds = 2 * fine + 1;
+                    for (int s = 0; s < places; s++)
+                        for (int f = 0; f < speeds; f++)
                         {
-                            u[k] = first + moon.Period * s / places;
-                            LeaveToMoon(orbit, nodes[k].Body, fast * (0.8 + 0.2 * f), u, from);
+                            double[] u = (double[])t.Clone();
+                            double share = f * 2.0 / (speeds - 1);
+                            if (leaving)
+                            {
+                                u[k] = first + moon.Period * s / places;
+                                LeaveToMoon(orbit, nodes[k].Body, fast * (0.8 + 0.2 * share), u, from);
+                            }
+                            else
+                            {
+                                u[k + 1] += moon.Period * s / places;
+                                u[k] = u[k + 1] - fall * (0.35 + 0.3 * share);
+                            }
+                            double c = cost(u);
+                            if (c < best) { best = c; found = u; }
                         }
-                        else
-                        {
-                            u[k + 1] += moon.Period * s / places;
-                            u[k] = u[k + 1] - fall * (0.35 + 0.3 * f);
-                        }
-                        double c = cost(u);
-                        if (c < best) { best = c; found = u; }
-                    }
+                }
                 if (found == null) throw Cannot("no way past " + nodes[k].Body);
                 t = found;
             }

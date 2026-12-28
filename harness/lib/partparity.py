@@ -130,6 +130,7 @@ STRUCTURE_KEYS: Tuple[str, ...] = (
     "transformDiffers", "materialDiffers", "meshDiffers", "renderedDiffers",
 )
 RENDERER_REF_KEYS: Tuple[str, ...] = ("key", "mesh", "rendered", "nonVisual")
+RENDERED_DIFF_KEYS: Tuple[str, ...] = ("key", "field", "real", "ghost", "nonVisual")
 # One structure.transformDiffers entry (PartParityJson.TransformDiffKeys). The canopy lever
 # arm is written on an air case's canopy renderers only (null elsewhere, and absent from
 # sidecars written before it existed).
@@ -3493,6 +3494,31 @@ def is_non_visual(entry: Dict) -> bool:
     return bool(_NON_VISUAL_FALLBACK_RE.search(str(entry.get("key") or "")))
 
 
+def visible_rendered_differs(structure: Any) -> List[Dict]:
+    """The ``renderedDiffers`` entries that say something about the ghost: every one but a
+    renderer that draws nothing a picture can show (its ``nonVisual``). An engine that is off
+    keeps its Waterfall plume mesh switched on and invisible while the ghost switches it off;
+    a plume the ghost draws and the real part does not is a difference and stays in. No path
+    fallback: a sidecar without the key says nothing, and a mesh whose name merely contains
+    "mask" must not hide from the gate."""
+    raw = structure.get("renderedDiffers") if isinstance(structure, dict) else None
+    out = []
+    for e in raw or []:
+        if not isinstance(e, dict):
+            continue
+        reason = e.get("nonVisual")
+        if reason and not (reason == "fx" and rendered_diff_group(e) == GROUP_DRAWN):
+            continue
+        out.append(e)
+    return out
+
+
+def rendered_diff_group(entry: Dict) -> str:
+    """``hidden`` (the real side draws it, the ghost does not) or ``drawn``."""
+    pair = (str(entry.get("real")).lower(), str(entry.get("ghost")).lower())
+    return GROUP_HIDDEN if pair == ("true", "false") else GROUP_DRAWN
+
+
 def _rendered_entries(entries: Any) -> List[str]:
     """The keys of RENDERED structure entries that are not non-visual (``is_non_visual``)."""
     keys = []
@@ -3707,7 +3733,7 @@ def _canopy_cap_applies(structure: Dict, cap: Optional[CanopyCap]) -> bool:
             _rendered_entries(structure.get("extraOnGhost")):
         return False
     if structure.get("materialDiffers") or structure.get("meshDiffers") \
-            or structure.get("renderedDiffers"):
+            or visible_rendered_differs(structure):
         return False
     raw = structure.get("transformDiffers")
     if not isinstance(raw, list):
@@ -3860,7 +3886,7 @@ def _structure_transforms_only(structure: Any) -> Optional[List[Dict]]:
             _rendered_entries(structure.get("extraOnGhost")):
         return None
     if structure.get("materialDiffers") or structure.get("meshDiffers") \
-            or structure.get("renderedDiffers"):
+            or visible_rendered_differs(structure):
         return None
     raw = structure.get("transformDiffers")
     if not isinstance(raw, list):
@@ -6859,15 +6885,11 @@ def qualitative_differences(sidecar: Dict) -> List[FailReason]:
     out: List[FailReason] = []
     for key in ("structure", "structureStart"):
         structure = sidecar.get(key)
-        for e in (structure.get("renderedDiffers") or []) if isinstance(structure, dict) else []:
-            # No path fallback here: these entries carry no nonVisual key, and a mesh whose
-            # name merely contains "mask" must not hide from the gate.
-            if not isinstance(e, dict) or e.get("nonVisual"):
-                continue
-            real, ghost = str(e.get("real")).lower(), str(e.get("ghost")).lower()
-            group = GROUP_HIDDEN if (real, ghost) == ("true", "false") else GROUP_DRAWN
+        for e in visible_rendered_differs(structure):
             out.append(FailReason("rendered-differs:%s.%s real=%s ghost=%s"
-                                  % (key, e.get("key"), real, ghost), group, None, False))
+                                  % (key, e.get("key"), str(e.get("real")).lower(),
+                                     str(e.get("ghost")).lower()),
+                                  rendered_diff_group(e), None, False))
     flags = list(sidecar.get("flags") or [])
     flags += [f for f in derived_state_flags(sidecar) if f not in flags]
     dropped = not_applicable_state_flags(sidecar)

@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.TestCommands;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// The calculated side of harness/tools/compare_ghost_samples.py. With <c>PARSEK_GHOST_COMPARE_SAVE</c> set
+    /// <see cref="TheSamplesOfARun_GetTheirExpectations"/> writes <see cref="GhostExpectations"/> for a sample file:
+    /// <code>
+    /// PARSEK_GHOST_COMPARE_SAVE     the folder of the save the run was staged from, only read
+    /// PARSEK_GHOST_COMPARE_SAMPLES  parsek-ghost-samples.jsonl of the run
+    /// PARSEK_GHOST_COMPARE_TREE     the start of the mission's tree id
+    /// PARSEK_GHOST_COMPARE_OUT      the file to write
+    /// PARSEK_GHOST_COMPARE_DRY      a number of launches: first writes the sample file itself, as the calculated flight
+    ///                               would give it, to try the tool with no game
+    /// PARSEK_GHOST_COMPARE_ROUTE    1: that flight is made a supply route instead of a loop
+    /// </code>
+    /// The tests below hold the expectations to flights whose samples are made from the calculated flight.
+    /// </summary>
+    [Collection("Sequential")]
+    public class GhostExpectationsTests : IDisposable
+    {
+        private const string MunLanding = "mun-landing-recorded", Docks = "bdock-origin-redock-recorded", EvaFlight = "duna-park-recorded", Supply = "minmus-station-recorded";
+
+        public GhostExpectationsTests() => LoopFlight.ResetProduct();
+
+        public void Dispose() => LoopFlight.ResetProduct();
+
+        private static string Var(string name) => Environment.GetEnvironmentVariable("PARSEK_GHOST_COMPARE_" + name);
+
+        [Fact]
+        public void TheSamplesOfARun_GetTheirExpectations()
+        {
+            string save = Var("SAVE");
+            if (string.IsNullOrEmpty(save))
+                return;
+            if (Var("DRY") is string dry && dry.Length > 0)
+            {
+                using (LoopWorld world = LoopWorld.Stock())
+                using (var samples = new StreamWriter(Var("SAMPLES")))
+                {
+                    Dictionary<string, Mission> missions = CareerLoopSweepTests.Load(save, world, out double now);
+                    RecordingTree flown = RecordingStore.CommittedTrees.Single(t => t.Id.StartsWith(Var("TREE"), StringComparison.Ordinal));
+                    UndockStationHalfTests.LoadSnapshots(save, flown);
+                    string tree = flown.Id;
+                    LoopFlight looped = Var("ROUTE") == "1" ? Route(world, tree, now) : CareerLoopSweepTests.Looped(world, tree, missions, now);
+                    Assert.Null(looped.Refusal);
+                    LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, looped, samples).Replay().Loop(int.Parse(dry)));
+                }
+                LoopFlight.ResetProduct();
+            }
+            using (var to = new StreamWriter(Var("OUT")))
+                GhostExpectations.Write(save, Var("SAMPLES"), Var("TREE"), to);
+        }
+
+        // As the lane makes it: created and started at the save's own time.
+        private static LoopFlight Route(LoopWorld world, string tree, double now)
+        {
+            LoopFlight f = LoopFlight.FromStore(world, "dry", tree);
+            f.NowUT = now;
+            return f.AsRoute();
+        }
+
+        private static (List<Dictionary<string, object>> Samples, List<Dictionary<string, object>> Said) Both(string fixture, Action<List<Dictionary<string, object>>> change = null)
+        {
+            var samples = new StringWriter();
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = LoopFlight.Fixture(world, fixture);
+                f = fixture == Supply ? f.AsRoute() : f.Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
+                Assert.Null(f.Refusal);
+                LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, f, samples).Replay().Loop(1));
+                List<Dictionary<string, object>> rows = Rows(samples);
+                change?.Invoke(rows);
+                var said = new StringWriter();
+                GhostExpectations.WriteFromStore(world, rows, f.Tree.Id, said);
+                return (rows, Rows(said));
+            }
+        }
+
+        private static List<Dictionary<string, object>> Rows(StringWriter text)
+            => text.ToString().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => (Dictionary<string, object>)PartParityJsonReader.Parse(l)).ToList();
+
+        private static string Text(Dictionary<string, object> r, string key) => r.TryGetValue(key, out object v) ? v as string : null;
+        private static double Number(Dictionary<string, object> r, string key) => r.TryGetValue(key, out object v) && v is double d ? d : double.NaN;
+
+        private static double Apart(Dictionary<string, object> a, string pa, Dictionary<string, object> b, string pb, double radius)
+        {
+            Vector3d P(Dictionary<string, object> r, string p)
+            {
+                double la = Number(r, p + "lat") * Math.PI / 180.0, lo = Number(r, p + "lon") * Math.PI / 180.0, h = radius + Number(r, p + "alt");
+                return new Vector3d(h * Math.Cos(la) * Math.Cos(lo), h * Math.Cos(la) * Math.Sin(lo), h * Math.Sin(la));
+            }
+            return (P(a, pa) - P(b, pb)).magnitude;
+        }
+
+        // catches: an exporter that builds another loop from the mission node of the samples than the one that was flown, one that
+        // turns a place to the wrong ground, and a raw reading of the recording that the product's own replay does not agree with.
+        [Theory]
+        [InlineData(MunLanding, 0.0)]
+        [InlineData(EvaFlight, 0.0)]
+        [InlineData(Docks, 1.0)]
+        [InlineData(Supply, 1.0)]
+        public void TheExpectations_AreTheFlightTheSamplesCameFrom(string fixture, double stations)
+        {
+            (List<Dictionary<string, object>> samples, List<Dictionary<string, object>> said) = Both(fixture);
+            List<Dictionary<string, object>> flights = said.Where(r => Text(r, "k") == "flight").ToList();
+            Assert.Equal(new[] { "replay", fixture == Supply ? "route" : "loop" }, flights.Select(f => Text(f, "mode")));
+            Assert.All(flights, f => Assert.Null(Text(f, "refusal")));
+            Assert.Contains(said, r => Text(r, "kind") == "finding");
+            Dictionary<string, double> radius = samples.Where(r => Text(r, "k") == "body").ToDictionary(r => Text(r, "name"), r => Number(r, "radius"));
+            var expected = said.Where(r => Text(r, "k") == "x").ToLookup(r => (Number(r, "n"), Text(r, "id"), Number(r, "c")));
+            int read = 0, onRecording = 0, onJoint = 0;
+            foreach (Dictionary<string, object> g in samples.Where(r => Text(r, "k") == "g"))
+            {
+                bool loops = Number(g, "c") >= 0.0;
+                Dictionary<string, object> x = expected[(Number(g, "n"), Text(g, "id"), loops ? Number(g, "c") : double.NaN)].SingleOrDefault();
+                // On a joint itself the last bit of a time decides which of two pieces is drawn, or whether a ghost is there yet.
+                if (x == null || Number(x, "j") < 0.002)
+                {
+                    onJoint++;
+                    continue;
+                }
+                Assert.InRange(Number(x, "rut") - Number(g, "rut"), -1e-4, 1e-4);
+                Assert.Equal(Text(g, "body"), Text(x, "body"));
+                double r = radius[Text(x, "body")];
+                // The file rounds a place to a billionth of a degree.
+                Assert.InRange(Apart(g, "", x, "", r), 0.0, (loops ? 0.1 : 5.0 + Number(x, "rtol")) + 1e-10 * (r + Number(x, "alt")));
+                // The straight line between two points, or the way the game's rule bends it: nothing is left open between them.
+                if (!loops && Text(x, "rsrc") == "points" && double.IsNaN(Number(x, "ease")))
+                {
+                    double line = Apart(g, "", x, "r", r), arc = Text(x, "abody") == null ? double.PositiveInfinity : Apart(g, "", x, "a", r);
+                    Assert.InRange(Math.Min(line, arc), 0.0, 5.0);
+                    Assert.InRange(Number(x, "bend"), 0.0, Number(x, "rtol") + 1.0);
+                }
+                read++;
+                if (!loops && Text(x, "rsrc") != "product")
+                    onRecording++;
+            }
+            Assert.True(read > 200 && onJoint * 4 < read, "ghosts read: " + read + ", on a joint: " + onJoint);
+            Assert.True(onRecording > 50, "held to the recorded points and orbits: " + onRecording);
+            Assert.Equal(stations > 0.0, said.Any(r => Number(r, "beside") > 0.0));
+        }
+
+        // catches: a place read in between along the ground, 34 m above the straight line the ship is drawn on low over a small moon.
+        [Fact]
+        public void BetweenTwoPoints_TheRecordedPlace_IsOnTheStraightLine()
+        {
+            var a = new TrajectoryPoint { latitude = 0.0, longitude = 179.0, altitude = 1000.0 };
+            var b = new TrajectoryPoint { latitude = 0.0, longitude = -179.0, altitude = 1000.0 };
+            Vector3d middle = GhostExpectations.Straight(a, b, 0.5, 137000.0);
+            Assert.Equal(180.0, Math.Abs(middle.y), 9);
+            Assert.Equal(138000.0 * Math.Cos(Math.PI / 180.0) - 137000.0, middle.z, 6);
+            Vector3d end = GhostExpectations.Straight(a, b, 1.0, 137000.0);
+            Assert.Equal(-179.0, end.y, 9);
+            Assert.Equal(1000.0, end.z, 6);
+        }
+
+        // Every stretch of a fixture the game bends by a metre or more, and how far the bend is from the straight line.
+        private static IEnumerable<(TrackSection Section, List<TrajectoryPoint> Points, int I, CelestialBody Body, CoastArcBody Round, CoastArcKick Kick, double Bend)> BentPairs(LoopWorld world, string fixture)
+        {
+            LoopFlight.Fixture(world, fixture);
+            world.SpinBodies();
+            foreach (TrackSection section in RecordingStore.CommittedRecordings.ToList().SelectMany(r => r.TrackSections ?? new List<TrackSection>()))
+            {
+                CoastArcScope scope = CoastArcScope.ForSection(section);
+                for (int i = 0; scope.HasCurve && i < scope.Samples.Count - 1; i++)
+                {
+                    TrajectoryPoint a = scope.Samples[i], b = scope.Samples[i + 1];
+                    CelestialBody body = world[a.bodyName];
+                    Vector3d World(TrajectoryPoint p) => GhostExpectations.Fixed(p, body.Radius).xzy;
+                    var round = new CoastArcBody(Vector3d.zero, body.gravParameter, body.angularVelocity);
+                    if (CoastArc.IsCurvedPair(scope, i, a, b, World(a), World(b), round, World, out CoastArcKick kick, out _)
+                        && CoastArc.TryEvaluate(World(a), World(b), b.ut - a.ut, 0.5f, round, kick, out Vector3d middle)
+                        && (middle - (World(a) + World(b)) * 0.5).magnitude is double bend && bend >= 1.0)
+                        yield return (section, scope.Samples, i, body, round, kick, bend);
+                }
+            }
+        }
+
+        // catches: a bend of the game's own rule taken for proven when it goes to the wrong side, half as far as the ship flew, or
+        // leaves out the turning of the body under a coast. The speeds recorded at the two points know nothing of the rule.
+        [Theory]
+        [InlineData(MunLanding, 135, 4)]
+        [InlineData(EvaFlight, 90, 15)]
+        [InlineData(Supply, 20, 4)]
+        public void TheRecordedSpeeds_BearOutTheBendOfTheGame_AndNoWrongOne(string fixture, int atLeast, int notMore)
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                int borne = 0, not = 0;
+                foreach (var pair in BentPairs(world, fixture))
+                {
+                    bool burns = pair.Section.environment == SegmentEnvironment.ExoPropulsive;
+                    Vector3d from = GhostExpectations.Fixed(pair.Points[pair.I], pair.Body.Radius), to = GhostExpectations.Fixed(pair.Points[pair.I + 1], pair.Body.Radius);
+                    double seconds = pair.Points[pair.I + 1].ut - pair.Points[pair.I].ut;
+                    // Far out nearly all of a bend is the turning of the body: without it the rule gives no way of its own, but the line.
+                    Vector3d Way(CoastArcBody round, float t)
+                        => CoastArc.TryEvaluate(from.xzy, to.xzy, seconds, t, round, pair.Kick, out Vector3d on) ? on.xzy : from + (to - from) * t;
+                    ArcSpeeds? Held(Func<float, Vector3d> way) => ArcSpeeds.Of(pair.Points, pair.I, burns, pair.Body, way);
+                    Vector3d Bend(float t, double share)
+                    {
+                        Vector3d line = from + (to - from) * t;
+                        return line + (Way(pair.Round, t) - line) * share;
+                    }
+                    string where = fixture + " at " + pair.Points[pair.I].ut + ", bend " + pair.Bend + ": ";
+                    // A section of two points has no stretch beside its own that tells how the speeds were turned.
+                    if (!(Held(t => Way(pair.Round, t)) is ArcSpeeds right) || !right.Agree)
+                    {
+                        not++;
+                        continue;
+                    }
+                    borne++;
+                    Assert.InRange(right.Open, 0.0, 10.0);
+                    foreach (double share in new[] { -1.0, 0.0, 0.5, 1.5 })
+                    {
+                        ArcSpeeds wrong = Held(t => Bend(t, share)).Value;
+                        Assert.False(wrong.Agree, where + share + " of it is off by " + wrong.Off + " of " + wrong.Allowed);
+                        Assert.Equal(right.Allowed, wrong.Allowed, 9);
+                    }
+                    if (burns)
+                        continue;
+                    ArcSpeeds still = Held(t => Way(new CoastArcBody(Vector3d.zero, pair.Body.gravParameter, Vector3d.zero), t)).Value;
+                    Assert.False(still.Agree, where + "with no turning it is off by " + still.Off + " of " + still.Allowed);
+                }
+                Assert.True(borne >= atLeast && not <= notMore, fixture + ": borne out " + borne + ", not " + not);
+            }
+        }
+
+        // catches: a point with no recorded speed read as one that stands still.
+        [Fact]
+        public void APointWithNoSpeed_BearsNothingOut()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                var pair = BentPairs(world, MunLanding).First();
+                Vector3d from = GhostExpectations.Fixed(pair.Points[pair.I], pair.Body.Radius), to = GhostExpectations.Fixed(pair.Points[pair.I + 1], pair.Body.Radius);
+                foreach (int end in new[] { 0, 1 })
+                {
+                    var points = new List<TrajectoryPoint>(pair.Points);
+                    TrajectoryPoint p = points[pair.I + end];
+                    p.velocity = UnityEngine.Vector3.zero;
+                    points[pair.I + end] = p;
+                    Assert.Null(ArcSpeeds.Of(points, pair.I, false, pair.Body, t => from + (to - from) * t));
+                }
+                Assert.NotNull(ArcSpeeds.Of(pair.Points, pair.I, false, pair.Body, t => from + (to - from) * t));
+            }
+        }
+
+        private static void RouteNode(List<Dictionary<string, object>> rows, Action<ConfigNode> change)
+        {
+            Dictionary<string, object> line = rows.Last(r => Text(r, "k") == "tree");
+            ConfigNode node = ConfigNode.Parse(Text(line, "route")).nodes[0];
+            change(node);
+            line["route"] = node.ToString();
+        }
+
+        // catches: a ship asked for that the route kept at home, which would make a fault of a run the game rightly did not fly.
+        [Fact]
+        public void ALaunchTheRouteKeptAtHome_IsNotExpected()
+        {
+            string launch = null;
+            List<Dictionary<string, object>> said = Both(Supply, rows =>
+            {
+                double first = rows.Where(r => Text(r, "k") == "g" && Number(r, "c") == 0.0).Min(r => Number(r, "ut"));
+                launch = first.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                RouteNode(rows, n =>
+                {
+                    ConfigNode held = n.AddNode("HELD_LAUNCH");
+                    held.AddValue("launchUT", launch);
+                    held.AddValue("notSent", true.ToString());
+                });
+            }).Said;
+            Assert.NotNull(launch);
+            Assert.Contains(said, r => Text(r, "k") == "x" && double.IsNaN(Number(r, "c")));
+            Assert.DoesNotContain(said, r => Text(r, "k") == "x" && Number(r, "c") == 0.0);
+        }
+
+        // catches: the frames of a route that is switched off read as a replay of its recording.
+        [Fact]
+        public void ARouteThatIsSwitchedOff_IsNoFlight()
+        {
+            List<Dictionary<string, object>> said = Both(Supply, rows => RouteNode(rows, n => n.SetValue("status", "Paused", true))).Said;
+            Assert.Equal(new[] { "replay" }, said.Where(r => Text(r, "k") == "flight").Select(r => Text(r, "mode")));
+        }
+
+        // catches: in a run that rewatches several missions, one of them asked for in the rewatch of another.
+        [Fact]
+        public void TheRewatchOfAnotherMission_SaysNothingOfThisOne()
+        {
+            List<Dictionary<string, object>> said = Both(MunLanding, rows =>
+            {
+                Dictionary<string, object> other = null;
+                foreach (Dictionary<string, object> r in rows)
+                    if (Text(r, "k") == "g" && Number(r, "c") < 0.0)
+                        (other = r)["tree"] = "another";
+                rows.First(r => Text(r, "k") == "f" && Number(r, "rewatch") == 1.0)["watch"] = Text(other, "id");
+                foreach (Dictionary<string, object> r in rows.Where(r => Text(r, "k") == "g" && Number(r, "c") >= 0.0))
+                    r["id"] = Text(r, "id") + "#ship1";
+            }).Said;
+            Assert.Equal(new[] { "loop" }, said.Where(r => Text(r, "k") == "flight").Select(r => Text(r, "mode")));
+        }
+    }
+}

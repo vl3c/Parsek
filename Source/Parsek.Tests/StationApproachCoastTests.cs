@@ -315,6 +315,7 @@ namespace Parsek.Tests
         private sealed class Moon : IAimedLaunch
         {
             public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => null;
+            public OrbitSegment? OrbitLeftOn(string recordingId, double waitUT) => null;
 
             internal readonly List<OrbitSegment> Coast = new List<OrbitSegment>();
 

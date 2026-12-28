@@ -109,6 +109,8 @@ def ineligible_reason(spec: Dict) -> str:
     for block in ("renderComposition", "partParity", "soak"):
         if expectations.get(block):
             return "expectation:" + block
+    if hlib.spec_ghost_samples(spec) is not None:
+        return "ghost-samples"  # armed by an environment variable of the boot, one file a boot
     if (spec.get("expectedFail") or {}).get("bugId"):
         return "expected-fail"  # its red is the wanted result, so it would always re-fly
     if any("Application" in p and "Quit" in p for p in _contract_patterns(spec)):

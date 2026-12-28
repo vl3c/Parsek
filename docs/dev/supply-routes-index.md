@@ -156,8 +156,8 @@ The todo file holds only open work; a finished entry is in the newest archive vo
 The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
-- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION`, `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
+- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station, and routes that go on to another station, done 2026-12-27).
+- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
@@ -216,8 +216,9 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (built for loops) |
 | 12-23 23:21 30 years for Eeloo | 12-24 11:15 30 years for every pair with a window less often than every 20 |
 
-Only until the new part is built: a landing that passes a moon keeps today's look (12-19); a trip longer than its window
-launches at every Nth one (12-20 14:56 rules every window).
+Only until the new part is built: a trip longer than its window launches at every Nth one (12-20 14:56 rules every window).
+Built 2026-12-27, so no longer in force: a landing that passes a moon keeps today's look (12-19). Its way in is turned like
+the others (12-23 21:15 and 21:21).
 
 ### 5.3 Loops and routes: timing and shape
 
@@ -326,9 +327,11 @@ Looped missions:
   change the route configuration to try to fill more for the parts they need more of, if there's room".
 - 2026-12-27 19:59Z: "yes" to five points: (1) the number counts every part of that type on the station, whoever brought it; when one is
   there the route brings no more, and when a kerbal uses it up the next run brings a new one; (2) stacks such as repair kits are topped up first, so
-  one space stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
-  exist already start at one space per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
+  one slot stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
+  exist already start at one slot per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
   "What a run brings", todo `SUPPLY-ROUTE-PARTS-FILL-THE-STATION`).
+- 2026-12-27 23:50Z, on a picture of the rows: "not "Spaces", "Slots"; and mouse over has to clarify what it means - they're inventory slots; and
+  center those numbers between - and +". Built the same night.
 - Worked out from these, not the owner's words: the slots that ships under way will fill count too; a change counts from the next dock on; a part left out
   after the ship loaded it at a stop on the way stays aboard; the number goes up to 99.
 - 2026-12-27 19:45 WHAT THE SUPPLY RUN IS: "there's the part from launch to undock which is the supply run which should be offered as a candidate
@@ -342,6 +345,8 @@ Looped missions:
   refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
+- 2026-12-27 11:39 (card) "Turn the path at each dock": after a dock at a station in orbit a route's path to the next station is turned with the station it
+  leaves, as in loops: "Shorter stops on many routes, rarely 10 seconds; running routes get new delivery times once." Circling to save time stays. Built.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
 - Read from the 11:10 answer (2026-12-25, not a ruling of its own): cargo is delivered only by a ship that docks. A route with stations round

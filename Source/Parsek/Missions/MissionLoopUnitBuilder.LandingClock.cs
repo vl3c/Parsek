@@ -29,7 +29,7 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             double phaseAnchorUT, double spanStartUT, double span, TransitedBodyRotationMode mode, IBodyInfo bodyInfo,
             double effectiveCadence, double launchHoldPeriodSeconds, bool parkingTriggerTimesArrival,
-            bool roomToWaitAtTarget)
+            bool roomToWaitAtTarget, bool turnsPastMoons)
         {
             if (!first.Applied || !first.HasDestinationCut || first.ServedUT >= first.DestinationCut.EndUT)
                 return first;
@@ -41,8 +41,8 @@ namespace Parsek
             if (!double.IsNaN(landingUT))
             {
                 landing = TrySolveDestinationLoiterTrim(
-                    extraction, plan, loiterRuns.Where(r => r.StartUT == cutStartUT).ToList(), launchSideCuts,
-                    phaseAnchorUT, spanStartUT, span, mode, bodyInfo, landingUT);
+                    extraction, plan, loiterRuns.Where(r => r.StartUT <= cutStartUT && r.EndUT > cutStartUT).ToList(), launchSideCuts,
+                    phaseAnchorUT, spanStartUT, span, mode, bodyInfo, turnsPastMoons, landingUT);
                 var cuts = new List<GhostPlaybackLogic.LoopCut>(launchSideCuts);
                 if (landing.HasDestinationCut)
                     cuts.Add(landing.DestinationCut);

@@ -25,7 +25,7 @@ import shutil
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 import hlib
 
@@ -309,6 +309,15 @@ def gzip_text_bytes(path: str) -> int:
     with open(path, "rb") as fh:
         fh.seek(-4, os.SEEK_END)
         return int.from_bytes(fh.read(4), "little")
+
+
+def log_lines(path: str) -> Iterator[str]:
+    """Every line of a log, plain or gzipped, one after the other and without its line end: for a
+    reader that must not lose a part of a long one. Raises OSError / EOFError / zlib.error on the way."""
+    opener = gzip.open if path.endswith(GZ_SUFFIX) else open
+    with opener(path, "rt", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            yield line.rstrip("\n")
 
 
 def read_log_text(path: str) -> str:

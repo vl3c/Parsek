@@ -99,8 +99,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.Worst(LoopEventKind.Dock) < 1.0, audit.Table());
             Assert.True(audit.Worst(LoopEventKind.Liftoff) < 1.0, audit.Table());
             Assert.True(!shape.EndsWith("landing") || route || audit.Worst(LoopEventKind.Landing) < 1.0, audit.Table());
-            // The wait before a landing ends beside the way down (todo LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
-            Assert.True(audit.WorstJump < (shape.EndsWith("landing") && !route ? 2400.0 : 5.0), audit.Table());
+            Assert.True(audit.WorstJump < 5.0, audit.Table());
             for (long k = 0; k < 4; k++)
                 if (f.Unit.RelaunchSchedule.TryGetLadderLaunch(k, out LadderLaunch l))
                 {

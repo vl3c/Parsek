@@ -97,6 +97,9 @@ namespace Parsek
         /// <summary>The moon the path is turned to; null for a flight to none.</summary>
         internal virtual MoonTurn Moon => null;
 
+        /// <summary>The waits in a low orbit its launches fly, null where a way has none.</summary>
+        internal virtual IEnumerable<LowOrbitWait> LowOrbitWaits => new[] { LowOrbit };
+
         /// <summary>What a landing after the station does with the ground; null for a flight that has none to wait
         /// for.</summary>
         internal virtual LandingAfterLaps Landing => null;

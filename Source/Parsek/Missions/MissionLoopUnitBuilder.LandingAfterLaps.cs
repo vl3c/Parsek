@@ -368,6 +368,7 @@ namespace Parsek
                     });
             }
             landing.Wait = wait;
+            landing.Lander = committed[landers[0].Value].VesselPersistentId;
             return null;
         }
 
