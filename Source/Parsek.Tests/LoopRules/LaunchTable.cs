@@ -28,6 +28,10 @@ namespace Parsek.Tests.LoopRules
             return all;
         }
 
+        /// <summary>A time after which <see cref="First"/> begins with launch <paramref name="from"/>, counted from 0.</summary>
+        internal static double JustBefore(GhostPlaybackLogic.LoopUnit unit, int from)
+            => from == 0 ? double.NegativeInfinity : First(unit, from)[from - 1].UT + 1.0;
+
         // One launch more than asked: a launch lasts until the next.
         private static List<Launch> Even(GhostPlaybackLogic.LoopUnit unit, int count, double afterUT)
         {
