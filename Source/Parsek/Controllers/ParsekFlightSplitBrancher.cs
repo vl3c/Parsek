@@ -1771,7 +1771,7 @@ namespace Parsek
             uint excludePidB = 0u,
             FlightRecorder parentRecorderHint = null)
         {
-            RecordFiredShots(reason);
+            RecordFiredShots(reason, parentRecorderHint);
             int fed = host.FeedUnprocessedDecoupleCapturesToCoalescer(
                 reason, excludePidA, excludePidB, parentRecorderHint);
             bool emitted = EmitPendingSplitNow(reason, parentRecorderHint);

@@ -31,8 +31,13 @@ namespace Parsek.InGameTests
             var ctx = new CellContext("impact-gun");
             IEnumerator pre = ctx.Begin(needsCargo: false);
             while (pre.MoveNext()) yield return pre.Current;
+            // The lane switches it off, a player cannot: without it nothing samples a shot in focus.
+            ParsekSettings settings = ParsekSettings.Current;
+            InGameAssert.IsNotNull(settings, "the Parsek settings are there");
+            bool watchAfterSwitch = settings.autoRecordOnFirstModificationAfterSwitch;
             try
             {
+                settings.autoRecordOnFirstModificationAfterSwitch = true;
                 Vessel rig = null;
                 // The gun reads its projectile by title, which the editor writes on the part.
                 IEnumerator spawn = ctx.SpawnTwoPartRig(GunPart, "guns", VesselType.Probe, 40.0, v => rig = v,
@@ -105,6 +110,8 @@ namespace Parsek.InGameTests
             {
                 if (ctx.ActiveVessel != null && FlightGlobals.ActiveVessel != ctx.ActiveVessel)
                     FlightGlobals.ForceSetActiveVessel(ctx.ActiveVessel);
+                settings.autoRecordOnFirstModificationAfterSwitch = watchAfterSwitch;
+                ctx.Flight?.PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("ImpactParts cleanup");
                 ctx.Teardown();
             }
         }

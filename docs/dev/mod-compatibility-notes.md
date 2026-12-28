@@ -629,7 +629,7 @@ Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-1
 
 Known gap. A result not yet sent or recovered, on a ship that belongs to an earlier mission, is lost by a rewind to before the crash; the contract's crash step goes back too. Science already sent stays.
 
-**Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-88 and PP-89 on the `modded-parts` install, not flown yet.
+**Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-91 and PP-92 on the `modded-parts` install, not flown yet.
 
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.

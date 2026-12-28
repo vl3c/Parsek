@@ -1,5 +1,5 @@
 schema = 1
-id = "PP-88-part-parity-impact-stowed"
+id = "PP-91-part-parity-impact-stowed"
 tier = "operator"
 # PART GHOST PARITY OF THE PART MODS, STOWED (todo IMPACT-GUN-SHOTS). Impact! 1.9.2, every part
 # stowed, in every skin, beside its Parsek ghost, in LKO on the modded-parts install
@@ -24,7 +24,7 @@ tier = "operator"
 # AUTHORED 2026-12-28, NEVER FLOWN.
 description = "AUTHORED 2026-12-28, NEVER FLOWN (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-88"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-91"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -44,11 +44,11 @@ steps = [
   # Into FGV-1's sunlit window. Rails warp, explicit UT.
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Clear the label directory so no earlier run's files mix in.
-  { cmd = "PartParitySweep", args = { label = "pp88", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp91", op = "reset" }, expect = "OK", budget = 120 },
   # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
-  { cmd = "PartParitySweep", args = { label = "pp88", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp88", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp88", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp91", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp91", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp91", op = "run", source = "Impact", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -69,9 +69,9 @@ gating = false
 [expectations.logContracts]
 required = [
   # The capture engine's run-step summary line: every control ok, no case crashed.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp88 op=run ok=true label=pp88 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp91 op=run ok=true label=pp91 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp88 elapsed=[0-9.]+s label=pp88 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp91 elapsed=[0-9.]+s label=pp91 done=(true|false) ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -79,7 +79,7 @@ forbidden = [
 
 [runtime]
 # The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
-# (2160 s), plus the slower boot of the modded install.
+# (1620 s), plus the slower boot of the modded install.
 budgetSeconds = 2400
 
 [retry]

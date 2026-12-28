@@ -53,7 +53,7 @@ Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from deco
 - Shots: the gun builds its projectile with `AddComponent<Vessel>()` and `Vessel.Initialize()`, so stock raises no decouple, undock or joint break and Parsek never saw the shot leave. Built: `ParsekFlightSplitBrancher.FiredShots.cs` takes it from `onVesselCreate` and records it like a decoupled probe, whether the gun ship is the recorded one, a background one or a watched one (design 4.6).
 - A shot makes no Rewind Point: it cannot be steered (Re-Fly design 1.5; follows the rule for released rocks).
 - Spectrometer: a row in `ModPartModuleTable`.
-- To do: fly PP-88 and PP-89 on a freshly provisioned `modded-parts`, look at the pictures, pin the batch counts.
+- To do: fly PP-91 and PP-92 on a freshly provisioned `modded-parts`, look at the pictures, pin the batch counts.
 - Left out (coordinator, 2026-12-28): a crash result still unsent on a ship of an EARLIER mission is lost when the player rewinds to before the crash, and so is the contract's crash step. Science already sent or recovered stays.
 
 ---

@@ -78,8 +78,9 @@ namespace Parsek
         /// <summary>
         /// Records the noted shots: each frame, and before the focus or the recording changes, because
         /// the gun moves the focus to its shot as soon as the shot's part has started.
+        /// <paramref name="parentRecorderHint"/>: the stopped recorder a dock took off the host.
         /// </summary>
-        internal void RecordFiredShots(string reason)
+        internal void RecordFiredShots(string reason, FlightRecorder parentRecorderHint = null)
         {
             if (firedShots.Count == 0) return;
             if (ParsekFlight.restoringActiveTree)
@@ -91,10 +92,10 @@ namespace Parsek
             var shots = new List<FiredShot>(firedShots);
             firedShots.Clear();
             for (int i = 0; i < shots.Count; i++)
-                RecordFiredShot(shots[i].ship, shots[i].shot, reason);
+                RecordFiredShot(shots[i].ship, shots[i].shot, reason, parentRecorderHint);
         }
 
-        private void RecordFiredShot(Vessel ship, Vessel shot, string reason)
+        private void RecordFiredShot(Vessel ship, Vessel shot, string reason, FlightRecorder parentRecorderHint)
         {
             if (ship == null || shot == null)
             {
@@ -103,7 +104,7 @@ namespace Parsek
                 return;
             }
 
-            FlightRecorder live = host.recorder ?? host.pendingSplitRecorder;
+            FlightRecorder live = host.recorder ?? host.pendingSplitRecorder ?? parentRecorderHint;
             FiredShotRoute route = RouteFiredShot(
                 ship.persistentId,
                 live != null && host.activeTree != null && host.crashCoalescer != null ? live.RecordingVesselId : 0u,
@@ -120,6 +121,9 @@ namespace Parsek
             switch (route)
             {
                 case FiredShotRoute.Live:
+                    // The deferred scan of a joint break still in flight would take the shot for a
+                    // piece of ITS break and feed it a second time.
+                    host.preBreakVesselPids?.Add(shot.persistentId);
                     live.AppendStructuralEventSnapshot(ut, new List<Vessel>(1) { ship }, "GunShot");
                     host.FeedSplitChildToCoalescer(shot.persistentId, ownBranch, ut, ut, live,
                         ParsekFlight.DeferredSplitCheckTrigger.DecoupleCreatedVessel);

@@ -1,5 +1,5 @@
 schema = 1
-id = "PP-89-part-parity-impact-states"
+id = "PP-92-part-parity-impact-states"
 tier = "operator"
 # PART GHOST PARITY OF THE PART MODS, DEPLOYED STATES (todo IMPACT-GUN-SHOTS). Impact! 1.9.2, every
 # transforming part deployed beside its Parsek ghosts, in LKO on the modded-parts install
@@ -34,7 +34,7 @@ tier = "operator"
 # AUTHORED 2026-12-28, NEVER FLOWN.
 description = "AUTHORED 2026-12-28, NEVER FLOWN (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-89"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-92"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -54,11 +54,11 @@ steps = [
   # Into FGV-1's sunlit window. Rails warp, explicit UT.
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Clear the label directory so no earlier run's files mix in.
-  { cmd = "PartParitySweep", args = { label = "pp89", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp92", op = "reset" }, expect = "OK", budget = 120 },
   # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
-  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp92", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp92", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp92", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # The gun, fired twice from a ship under recording, and the spectrometer's own event.
   { cmd = "RunTests",   args = { category = "ImpactParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -81,9 +81,9 @@ gating = false
 [expectations.logContracts]
 required = [
   # The capture engine's run-step summary line: every control ok, no case crashed.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp89 op=run ok=true label=pp89 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp92 op=run ok=true label=pp92 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp89 elapsed=[0-9.]+s label=pp89 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp92 elapsed=[0-9.]+s label=pp92 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # First flight owed: the split stays open until it is read.

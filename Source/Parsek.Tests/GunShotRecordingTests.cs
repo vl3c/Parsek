@@ -216,7 +216,7 @@ namespace Parsek.Tests
             Assert.InRange(shots, 0, onSwitch.IndexOf("TransitionToBackground(", StringComparison.Ordinal));
 
             string flush = Method(Code("ParsekFlightSplitBrancher.cs"), "internal bool FlushPendingSplits(");
-            Assert.InRange(flush.IndexOf("RecordFiredShots(reason)", StringComparison.Ordinal), 0,
+            Assert.InRange(flush.IndexOf("RecordFiredShots(reason, parentRecorderHint)", StringComparison.Ordinal), 0,
                 flush.IndexOf("EmitPendingSplitNow(", StringComparison.Ordinal));
         }
     }
