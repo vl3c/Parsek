@@ -1,0 +1,141 @@
+schema = 1
+id = "BLN-1-balloon-rises-and-lands"
+tier = "operator"
+# =====================================================================================
+# BLN-1: A KERBALLOONS BALLOON FILLS, LIFTS A PROBE, IS LET OUT AND THE PROBE LANDS UNDER ITS
+# PARACHUTES; THE REPLAY SHOWS THE SAME BALLOON, IN A MISSION REWATCH AND AT THE SPACE CENTER.
+# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28, NEVER FLOWN.
+#
+# THE HOST. `fresh-sandbox` with the craft `Balloon Probe` (committed there, this lane is its only
+# user): an OKTO2, a battery with two radial parachutes, the mod's smallest Kerbin balloon on top.
+# The mod's editor code writes the balloon's names and numbers when the craft is loaded, so the
+# craft goes through the VAB; launched any other way its module throws at the start.
+#
+# THE FLIGHT, from the inflate press (T): the balloon fills in 4 s and the probe leaves the pad at
+# about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). The in-game batch runs
+# in the climb, beside the full balloon. T+40 the parachutes, T+48 the balloon is let out at about
+# 150 to 200 m (2 s to empty), then about 40 s down.
+#
+# WHAT IS GATED. The two recorded states (1, then 2 and the share it was let out from, about 1);
+# the batch, which holds the ghost of the flown ship against the real balloon (shown parts, place,
+# tilt, size); in the rewatch and at the Space Center the replay's balloon out, full, aimed up and gone.
+#
+# GUESSES (read a first red against these): the UTs of the climb; the size, 1.02 at the pad's
+# 100.6 kPa and 1.05 at 200 m; the recording count, since the split rules may cut at the liftoff
+# and the landing.
+#
+# NOT COVERED: a burst (it takes an hour's climb to 5 kPa; the batch shows one on a built ghost),
+# repacking by a kerbal, and the other planets' colours (B9PartSwitch looks, PP-105).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no host flies a balloon. 2
+# explicit-UT WarpToUT only. 3 dwells: the climb and the landing, each sized by the plan. 4/5 no
+# burns, no coasts. 6 retry "none". 7 count window. 8 tier operator (modded install). 9
+# flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 150 m and the probe lands under two parachutes. The KerBalloonGhost batch holds the ghost against the real balloon in the climb; a Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go. Flies on modded-parts only."
+instanceProfile = "modded-parts"
+tags = ["BLN-1", "kerballoons", "part-events", "mod-pose", "rewatch", "far-watch", "ksc-ghost", "rewind-to-launch",
+        "editor-route", "modded-parts", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the recorder's and the balloon's own lines are Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Balloon Probe" },    expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                                    expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "bln1-start" }, label = "st",          expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${st.ut+5}", maxRate = "1" },             expect = "OK", budget = 60 },
+  # ---- the climb ----
+  { cmd = "PartAction", args = { button = "deploy", part = "universalBalloonHP" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bln1-inflate" }, label = "inf",       expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+14}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-live-climb" },             expect = "OK" },
+  { cmd = "RunTests",   args = { category = "KerBalloonGhost" },                 expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+40}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+48}", maxRate = "1" },           expect = "OK", budget = 60 },
+  # ---- let out, and down ----
+  { cmd = "PartAction", args = { button = "retract", part = "universalBalloonHP" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bln1-let-out" }, label = "out",       expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+75}", maxRate = "1" },           expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-live-landed" },            expect = "OK" },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "DiscardTree",                                                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 120 },
+  # ---- a Mission Rewatch ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "latest" },                expect = "OK", budget = 420 },
+  { cmd = "MissionMark", args = { label = "bln1-rewatch" },                      expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+2}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-rewatch-filling" },        expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${inf.ut+14}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-rewatch-climb" },          expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+1}", maxRate = "1" },            expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-rewatch-emptying" },       expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+8}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "bln1-rewatch-parachutes" },     expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bln1-rewatch-done" },                 expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                  expect = "OK", budget = 420 },
+  # ---- the same flight at the Space Center ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "bln1-rewound" },                      expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${out.ut+8}", maxRate = "1" },            expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "bln1-ksc-done" },                     expect = "OK" },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=deploy pid=[0-9]+ part='universalBalloonHP' partId=[0-9]+ event=inflateBalloon ",
+  "partaction applied button=retract pid=[0-9]+ part='universalBalloonHP' partId=[0-9]+ event=deflateBalloon ",
+  # The recorded states, and the share it was let out from.
+  "(?s)MISSIONMARK label=bln1-start .*?Part event: ModulePoseSet 'universalBalloonHP' pid=[0-9]+ midx=0 value=1[^0-9.].*?KerBalloon let out: 'universalBalloonHP' pid=[0-9]+ share=(?:0\\.9[0-9]|1\\.0[0-9]).*?Part event: ModulePoseSet 'universalBalloonHP' pid=[0-9]+ midx=0 value=2\\.9[0-9]",
+  "Part event: ParachuteDeployed 'parachuteRadial' ",
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=KerBalloonGhost scene=FLIGHT",
+  "KerBalloonGhost match: state=1 shownAlike=True ",
+  "Mod pose 'universalBalloonHP' pid=[0-9]+: module=ModuleKerBalloon pose=0 Balloon moves 'Balloon'",
+  # The rewatch: out, full and aimed, gone.
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "(?s)MISSIONMARK label=bln1-rewatch .*?KerBalloon out: pid=[0-9]+ vessel='Balloon Probe'.*?KerBalloon size: fill=1\\.00 pressure=(?:9[0-9]|10[0-1])\\.[0-9]+kPa size=1\\.[01][0-9] aimed=True vessel='Balloon Probe'.*?KerBalloon gone: pid=[0-9]+ vessel='Balloon Probe'.*?MISSIONMARK label=bln1-rewatch-done ",
+  # The Space Center.
+  "(?s)MISSIONMARK label=bln1-rewound .*?\\[KSCGhost\\] Ghost #[0-9]+ \"Balloon Probe\" entered range.*?KerBalloon out: pid=[0-9]+ vessel='Balloon Probe'.*?KerBalloon size: fill=1\\.00 [^\\r\\n]*aimed=True .*?KerBalloon gone: pid=[0-9]+ vessel='Balloon Probe'.*?MISSIONMARK label=bln1-ksc-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "KerBalloon size: [^\\r\\n]*aimed=False",
+  "KerBalloon size: [^\\r\\n]*pressure=NaN",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+  "partaction rejected",
+]
+
+[runtime]
+# LoadGame 300 + editor 180 + launch 180 + recording 180 + warps 840 + batch 180 + commit 120 + exit 120
+# + rewatch 840 + rewind 300, plus short steps.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

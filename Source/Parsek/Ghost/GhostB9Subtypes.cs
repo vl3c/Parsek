@@ -223,7 +223,7 @@ namespace Parsek
             "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
             "ModuleReactionWheel", "ModuleResourceIntake", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
             // A subtype sets the index of its size or planet; the limits the ghost reads are in the craft.
-            KerBalloonModule.ModuleName,
+            ModPartModuleTable.KerBalloonModuleName,
         };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.

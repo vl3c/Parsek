@@ -1502,6 +1502,9 @@ namespace Parsek.Tests
             Assert.Equal("Toggle", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, true));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, false));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.AnimateGeneric, null));
+            // KerBalloons: one event each way, shown only when it applies.
+            Assert.Equal("inflateBalloon", TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.KerBalloon, null));
+            Assert.Equal("deflateBalloon", TestCommandPartAction.DeployButtonEventName(retract, TestCommandPartAction.DeployButtonFamily.KerBalloon, null));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(deploy, TestCommandPartAction.DeployButtonFamily.None, true));
             Assert.Null(TestCommandPartAction.DeployButtonEventName(PartActionKind.ChuteDeploy, TestCommandPartAction.DeployButtonFamily.DeployablePart, true));
         }

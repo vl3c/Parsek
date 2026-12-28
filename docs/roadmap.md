@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, SCANsat, ResearchBodies, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, KerBalloons Reinflated, SCANsat, ResearchBodies, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -740,6 +740,8 @@ Done:
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing.
+- **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
+  is let out or bursts (unit tests only so far).
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   chutes counts as landed (both unit tests only so far).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

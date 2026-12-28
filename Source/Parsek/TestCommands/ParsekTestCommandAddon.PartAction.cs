@@ -941,6 +941,8 @@ namespace Parsek.TestCommands
                 return TestCommandPartAction.DeployButtonFamily.AnimationGroup;
             if (string.Equals(module.moduleName, "RetractableLadder", StringComparison.Ordinal))
                 return TestCommandPartAction.DeployButtonFamily.RetractableLadder;
+            if (string.Equals(module.moduleName, KerBalloonModule.ModuleName, StringComparison.Ordinal))
+                return TestCommandPartAction.DeployButtonFamily.KerBalloon;
             if (module is ModuleDeployablePart)
                 return TestCommandPartAction.DeployButtonFamily.DeployablePart;
             if (module is ModuleWheels.ModuleWheelDeployment wheel)

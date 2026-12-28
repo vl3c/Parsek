@@ -12,7 +12,7 @@ namespace Parsek
     /// </summary>
     internal static class KerBalloonModule
     {
-        internal const string ModuleName = "ModuleKerBalloon";
+        internal const string ModuleName = ModPartModuleTable.KerBalloonModuleName;
 
         /// <summary>The balloon is folded under its cap: the rest, no event and no entry.</summary>
         internal const float Packed = 0f;
@@ -22,12 +22,13 @@ namespace Parsek
         /// the share it was let out from, which is under 1; none is a burst, gone at once.</summary>
         internal const float Gone = 2f;
         private const float MaxShare = 0.99f;
+        private const float StateEpsilon = 1e-3f;
 
         /// <summary>The module fills by a 200th of its full size a physics tick and empties by a 100th.</summary>
         internal const double InflateSeconds = 4.0;
         internal const double DeflateSeconds = 2.0;
 
-        internal const string InflatedField = "isInflated";
+        internal const string InflatedField = ModPartModuleTable.KerBalloonInflatedField;
         internal const string InflatingField = "isInflating";
         internal const string HasInflatedField = "hasInflated";
         internal const string DeflatingField = "isDeflating";
@@ -43,7 +44,7 @@ namespace Parsek
         internal const string MaxPressureField = "maxAtmoPressure";
         internal const string MinScaleField = "minScale";
         internal const string MaxScaleField = "maxScale";
-        internal const string BalloonNameField = "CFGballoonObject";
+        internal const string BalloonNameField = ModPartModuleTable.KerBalloonTransformField;
         internal const string RopeNameField = "CFGropeObject";
         internal const string CapNameField = "CFGcapObject";
         internal const string PointNameField = "CFGballoonPointObject";
@@ -93,7 +94,7 @@ namespace Parsek
         }
 
         /// <summary>Pure: the state an event's value names.</summary>
-        internal static float StateOf(double value) => (float)Math.Floor(value + ModPartPoses.TargetEpsilon);
+        internal static float StateOf(double value) => (float)Math.Floor(value + StateEpsilon);
 
         /// <summary>Pure: the share of its size a balloon was let out from; 0 for a burst.</summary>
         internal static double ShareOf(double value) => Math.Max(0.0, value - StateOf(value));

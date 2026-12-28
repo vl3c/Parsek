@@ -386,6 +386,11 @@ namespace Parsek
         /// <summary>The engine shroud and nozzle extension module of Nertea's mods and Bluedog.</summary>
         internal const string DeployableEngineModuleName = "ModuleDeployableEngine";
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
+        /// <summary>KerBalloons' balloon. Its names stand here, not on KerBalloonModule: the table must stay
+        /// free of a reference to what reads it (the dependency knot gate).</summary>
+        internal const string KerBalloonModuleName = "ModuleKerBalloon";
+        internal const string KerBalloonInflatedField = "isInflated";
+        internal const string KerBalloonTransformField = "CFGballoonObject";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
         internal const string FirespitterWingModuleName = "FSwing";
@@ -698,12 +703,12 @@ namespace Parsek
             // KerBalloons. Its size and its tilt follow the air and the ground below, so the state is all.
             new ModPartModuleRow
             {
-                moduleName = KerBalloonModule.ModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                moduleName = KerBalloonModuleName, family = ModPartStateFamily.Pose, poses = new[]
                 {
                     new ModPoseRow
                     {
-                        kind = ModPoseKind.Balloon, targetField = KerBalloonModule.InflatedField,
-                        transformField = KerBalloonModule.BalloonNameField,
+                        kind = ModPoseKind.Balloon, targetField = KerBalloonInflatedField,
+                        transformField = KerBalloonTransformField,
                     },
                 },
             },
