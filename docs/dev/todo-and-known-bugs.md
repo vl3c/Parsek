@@ -607,6 +607,21 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
+## ~~MOD-CHARGE-HIDES-THE-RECOVERY: a recovery has no row on the timeline when a mod charges funds for it in the same moment~~ [FOUND 2026-12-28 by reading ScrapYard after the owner's question on Oh Scrap!, shown by a unit test, not seen in the game; career with mods, low; FIXED 2026-12-28, unit tests]
+
+- What should happen: stock's payout of a recovery is one `FundsEarning(Recovery)` row, filed under its flight.
+- What happened: ScrapYard, with its setting that overrides funds (off by default), charges each recovered part under `TransactionReasons.VesselRecovery`. Stock runs the last listener first, so with ScrapYard's added after Parsek's the charge came before `ParsekScenario.OnVesselRecovered`. `LedgerRecoveryFundsPairing.TryAddVesselRecoveryFundsAction` paired the request with the charge, skipped it as "zero or negative recovery value" and dropped the request. Stock's payout followed and nothing waited for it.
+- Result: the money stayed as a nameless pool adjustment, not tied to the flight, so a Re-Fly that replaces the flight would not take it back.
+- Oh Scrap!'s "Override Stage Recovery" (off by default) charges under the same reason.
+- Fix: a change that is not a gain pairs with no request and leaves it waiting (`LedgerRecoveryFundsPairing.IsGain`). A commit that finds only a charge writes no row (`HasRecoveryChargeNear`), as before. Stock's own payout is never negative, and a zero change is not recorded.
+- Tests: the four `SmallRecoveryFundsTests.ModCharge*` cells, `AddVesselRecoveryCostActionsCharacterizationTests` (V03, V04), `GameStateRecorderLedgerTests.OnVesselRecoveryFunds_NonPositiveDelta_WritesNoRowAndLeavesTheRequestWaiting`.
+
+## SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again [FOUND 2026-12-28 by reading the mod's source after the owner's question on Oh Scrap!, not seen in the game; mod support, low; OPEN, needs the owner's go]
+
+- What should happen: a mod's own progress goes back with a rewind and each piece returns on its date (owner, 2026-12-23; game actions design 3.16).
+- What happens: ScrapYard keeps its inventory (`PartInventory`) and its build counts (`PartTracker`) in its scenario node, which a rewind takes from the older save. No adapter puts them back.
+- Fix idea: an `IModProgressAdapter` with one row for each part stored or taken and each build. `MergeIntoLive` only adds today; a part a later flight takes must leave the inventory on that date.
+
 ## KRASH-PRACTICE-JOINS-THE-TIMELINE: a practice flight of the mod KRASH is committed like a real one [FOUND 2026-12-28 by reading the mod's source, stock and our code after the owner's question, not seen in the game; mod support; OPEN, needs the owner's go]
 
 - KRASH (`mod-compatibility-notes.md` "KRASH") ends a practice by loading its own save from before it. No revert is armed, so the load is `InSessionOther` and memory's recordings and ledger stay, with the practice committed on the way out (`ParsekFlightMergeFlow.CommitTreeSceneExit`, then the auto-commit outside flight). It replays, spawns its ship, holds or kills its kerbals and pays its rewards. A quit in mid-practice ends the same way at the next start when `persistent` was saved after the recording began (stock's autosave; the saves of the launch itself come before it). Science and sandbox games too, money aside.
