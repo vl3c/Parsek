@@ -471,6 +471,29 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("promoted=0") && l.Contains("created=0") && l.Contains("failed=2"));
         }
 
+        // ---------------- which type changes are a rescue ----------------
+
+        [Theory]
+        [InlineData(ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.KerbalType.Crew,
+            ProtoCrewMember.RosterStatus.Assigned, true)]   // stock: aboard the rescue ship
+        [InlineData(ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.KerbalType.Crew,
+            ProtoCrewMember.RosterStatus.Available, true)]  // stock: recovered with his pod
+        [InlineData(ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.KerbalType.Crew,
+            ProtoCrewMember.RosterStatus.Dead, false)]      // DeepFreeze: thawed, or lost in the freezer
+        [InlineData(ProtoCrewMember.KerbalType.Tourist, ProtoCrewMember.KerbalType.Crew,
+            ProtoCrewMember.RosterStatus.Assigned, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.KerbalType.Unowned,
+            ProtoCrewMember.RosterStatus.Assigned, false)]
+        public void IsRescuePickup_IsALivingUnownedKerbalMadeCrew(ProtoCrewMember.KerbalType from,
+            ProtoCrewMember.KerbalType to, ProtoCrewMember.RosterStatus status, bool expected)
+        {
+            Assert.Equal(expected, GameStateRecorder.IsRescuePickup("Bill Kerman", from, to, status));
+
+            bool frozen = status == ProtoCrewMember.RosterStatus.Dead;
+            Assert.Equal(frozen, logLines.Any(l => l.Contains("[GameStateRecorder]")
+                && l.Contains("'Bill Kerman' is no rescue") && l.Contains("roster status is Dead")));
+        }
+
         // ---------------- a rescue no recording owns ----------------
 
         [Fact]

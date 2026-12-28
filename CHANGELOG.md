@@ -14,6 +14,8 @@ Not released yet.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
   (STERLING-AND-SMALL-PACKS)
+- **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
+  and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
@@ -28,8 +30,8 @@ Not released yet.
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
-- **A looped flight meets its moon again** when it dropped a stage close to it, and Ike on the way
-  past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
+  out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
@@ -44,6 +46,8 @@ Not released yet.
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
+  (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -116,8 +120,8 @@ Not released yet.
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 - **A supply route that makes its fuel on the way is no longer held** because the depot has none of
   that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
-- **A looped landing that passes a moon on its way in no longer goes through the planet.** It lands
-  on its place and meets the moon. (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET)
+- **A looped landing that passes a moon on its way in no longer goes through the planet,** also when
+  it let go a probe or a stage. (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET)
 - **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the

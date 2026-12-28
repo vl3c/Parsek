@@ -330,6 +330,7 @@ namespace Parsek
             ConstraintExtraction extraction = request.Extraction;
             // A loop under way at the update to 1.0.7 lands past a moon as it did.
             bool turnsPastMoons = !request.Settings.FollowsTimingOf106;
+            bool landsWithItsProbes = request.Settings.LandsWithItsProbes;
 
             // Classify across ALL members' segments (the mission's combined SOI chain): a real
             // interplanetary mission is usually a CHAIN (launch leg / transfer leg / arrival
@@ -867,7 +868,7 @@ namespace Parsek
                             launch.LoiterCuts, launchSideCuts, transitedBodyRotationMode, ArrivalAnchorUT(launch), spanStartUT,
                             spanEndUT, bodyInfo, ArrivalCadenceSeconds(launch), span,
                             launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
-                            descDirectPath, descentDecision.Engage, roomToWaitAtTarget, turnsPastMoons,
+                            descDirectPath, descentDecision.Engage, roomToWaitAtTarget, turnsPastMoons, landsWithItsProbes,
                             out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
                             out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
                     {
@@ -1371,6 +1372,8 @@ namespace Parsek
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                                 inputs.TurnsPastMoons = turnsPastMoons;
+                                inputs.FollowsAnchorsThroughSplits = landsWithItsProbes;
+                                inputs.StagesMayLeaveFromUT = landsWithItsProbes ? spanEndUT : (double?)null;
                                 return inputs;
                             }
                             double arrivalShift = FirstArrivalShiftSeconds(launch, plan.RecordedArrivalUT, spanStartUT);
@@ -1441,6 +1444,7 @@ namespace Parsek
                                 launch.ArrivalHold.AmberReason = arrivalAmber;
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
+                            plan.LandsWithItsProbes = landingDecline == null && riderOutcome.NeedsRulesOf107;
                             plan.LandingHold = landingDecline == null
                                 ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch,
                                     plan.ArrivesOffTheGround, turnClock, arrivalShift)
@@ -1469,6 +1473,7 @@ namespace Parsek
                                           (plan.ArrivalMoon != null ? $" moon={plan.ArrivalMoon}" : "") +
                                           (plan.ArrivalOuterMoon != null ? $" round={plan.ArrivalOuterMoon}" : "") +
                                           (plan.PassedMoons != null ? $" passes={string.Join(",", plan.PassedMoons)}" : "") +
+                                          (plan.LandsWithItsProbes ? " withItsProbes=1.0.7" : "") +
                                           AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null

@@ -116,6 +116,13 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["Two stations at another planet", null],
     ["KSC, two Duna stations", () => [ksc(), DS(), OR("Duna", 300)]],
     ["KSC, Duna station, Ike station", () => [ksc(), DS(), OR("Ike", 20)]],
+    ["Past a moon, then down to its planet", null],
+    [
+      "KSC past Ike straight to Duna base",
+      () => [ksc(), { ...down(GD("Duna", 10, -71.6)), past: "Ike" }],
+      undefined,
+      "Duna turns once while Ike goes round it once, so Ike and the base are both in place at every launch window. The orbits here are round. The game's Ike has a slightly stretched orbit, and the ship makes up for that with a small burn on the way to Ike and one on the way from it.",
+    ],
   ];
 // ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [
