@@ -915,6 +915,8 @@ namespace Parsek
                     ParsekLog.Verbose("Recorder", $"Part event: {ragdollEvt.Value.eventType} '{partName}' pid={pid} (eva)");
                 }
 
+                EvaMotionPoll.Poll(eva, pid, partName, ut, evaMotionTracks, PartEvents, "Recorder");
+
                 CheckHeldPart(v, p, eva, ut);
 
                 reusableEventBuffer.Clear();
