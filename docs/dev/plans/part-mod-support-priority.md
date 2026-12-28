@@ -6,7 +6,8 @@ rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 202
 lanes flew 2026-12-21, a recorded flight flew 2026-12-25 (RCH-1). Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
-(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Left: Textures Unlimited of rank 11. The ranking below is the owner's order of 2026-12-16 (13:46Z to
+(todo PROCEDURAL-PART-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, with Far Future Technologies: built 2026-12-24 (todo NERTEA-PARTS-2). Left: Textures Unlimited of rank 11. In work since the owner's go of 2026-12-28:
+the mods of section 9. The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -22,6 +23,22 @@ https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
   at the top; DMagic and Station Science at rank 4.
 - SystemHeat: does not overlap Parsek (see rank 5). The owner's Steam install may already run
   it; to check another time.
+
+### Only mods with public source (owner, 2026-12-28)
+
+"i only trust mods with open source code which we can review". The rule, for all three mod lists:
+**Parsek supports a mod only when its source is public, so that it can be reviewed. A mod that comes
+only as a closed download is not downloaded, tested or supported.** A closed mod may still run beside
+Parsek; nobody has checked it.
+
+- For a part, planet or site pack without a plugin the source is its config files. Where a mod's
+  download is hosted does not matter, its source does.
+- Checked 2026-12-28, by listing the files of each mod's public repository: every mod in the README's
+  table and on the three lists has one, except the mods marked "no public source found" (neither CKAN's
+  data nor a web search leads to one, or it holds only a readme). Those are Kerbin Side Remastered and Real Launch Sites (launch sites), Extrasolar Planets Beyond Kerbol
+  and Kerbol Origins (planets). The Airplane Plus the tests use is the "/L" version, which is public.
+- What that check did not do: read the code, or trace every small helper plugin that a pack ships with
+  its own files. That is part of the work on each mod.
 
 ## 2. What support means for a part mod
 
@@ -46,8 +63,8 @@ the default. Four kinds of gap:
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
-Science, Kerbal Planetary Base Systems, Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV,
-Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
+Science, Station Science, KAS, Infernal Robotics Next, SCANsat, Kerbal Planetary Base Systems, Mk2 and
+Mk3 Expansion, OPT, Airplane Plus, Mark IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability Expansion,
 Firespitter, Interstellar Fuel Switch, the procedural part mods of rank 12, and since 2026-12-25
 Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT Continued,
 Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies,
@@ -55,7 +72,8 @@ Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbo
 Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
-classic TweakScale, StageRecovery.
+classic TweakScale, StageRecovery. Known gap in a supported mod: ReStock's two ore converters do not
+open on replays (section 9).
 
 ## 3. The ranked list
 
@@ -76,8 +94,9 @@ Downloads are CKAN lifetime totals (section 6).
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Large for Textures Unlimited, not picked |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
-Not ranked, candidates only (parked 2026-12-22): the career mods Contract Configurator (contracts
-across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) and Strategia.
+Not ranked, in work since the owner's go of 2026-12-28, not supported yet: the career mods Contract
+Configurator (contracts across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown)
+and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
 
 ## 4. What each one needs
 
@@ -188,9 +207,9 @@ it, and manual installs from SpaceDock or CurseForge are not counted.
 
 ## 8. Popular mods on none of the three lists (2026-12-24)
 
-Found while checking the README against CKAN's download totals of 2026-12-24. No test install has them
-and none was tried; the last column is a guess from what each mod does, not a reading of its code. Not
-ranked. Far Future Technologies has its own section below.
+Found while checking the README against CKAN's download totals of 2026-12-24. Except where a row says
+built, done or in work, none was tried, and the last column is a guess from what the mod does, not a
+reading of its code. Not ranked. Far Future Technologies has its own section below.
 
 Owner, 2026-12-24: start work on the two rows of part packs and parts with modules of their own, and on
 Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks. Trajectories, Chatterer, PlanetShine
@@ -201,12 +220,13 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
-| Kerbal Engineer Redux, Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
+| Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
+| Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays and cabins: probably nothing to build, one check together. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank (compatibility notes, "Cockpit mods in the cabin (IVA) view of a Watch") |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp | 0.53M to 1.19M | BUILT 2026-12-24 (todo B9-SXT-VEN-PARTS, install `modded-b9aero`, lanes PP-58 to PP-61; what replays and the gaps: compatibility notes, "B9 Aerospace, SXT Continued and Ven's Stock Revamp") |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
-| RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
+| RealPlume | 1.10M | In work, a job of its own (section 9) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
@@ -228,3 +248,17 @@ downloads (its companion SpaceDust 0.38M).
 
 Not approved by the owner: one whole recorded and replayed mission with a Near Future ship, which no lane
 has flown.
+
+## 9. In work since 2026-12-28
+
+Owner's go of 2026-12-28 ("The small ones plus RealPlume"). Apart from ReStock itself none of these is supported yet. The gaps are read from
+the mods' files and Parsek's code; nothing was flown. Each PR that finishes one updates its row.
+
+| Mod | CKAN downloads | What a player sees wrong today | State |
+| --- | --- | --- | --- |
+| Sterling Systems | 0.60M, all its packages counted together | Nearly all parts replay already; its heat resource can count as supply route cargo, and a few glows and dishes stand still | In work |
+| ReStock, already supported | 1.96M | Its two ore converters do not open on replays | In work |
+| Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs do not move at launch | In work |
+| Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules are not replayed | In work |
+| Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Probably nothing: pictures to compare | To check |
+| RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
