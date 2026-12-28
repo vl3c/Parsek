@@ -123,6 +123,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Of a base (degrees, metres).</summary>
         internal bool OnGround;
         internal double Lat, Lon, Alt;
+        /// <summary>It is in the record only: the save it is flown in has no such vessel any more.</summary>
+        internal bool Gone;
 
         internal ForgedStation Copy() => (ForgedStation)MemberwiseClone();
     }

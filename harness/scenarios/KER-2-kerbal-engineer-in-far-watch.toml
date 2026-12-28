@@ -1,0 +1,85 @@
+schema = 1
+id = "KER-2-kerbal-engineer-in-far-watch"
+# =====================================================================================
+# KER-2: IN A FAR WATCH KERBAL ENGINEER SHOWS THE WATCHED SHIP, OR "--".
+# AUTHORED 2026-12-28 (branch `claude/project-thread-v4xnn9`, todo KER-NUMBERS-OF-THE-CAMERA;
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux").
+# LIVE-PROVEN `2026-12-28_1705` (06469b61); its first flight skipped the cell, see the status file.
+#
+# THE HOST. FW-20's, with its geometry: `refly-a-recorded`, the Jumping Flea (pid 2905720181) on
+# the pad and the looped Kerbal X ascent past 200 km from relaunchUt+169. The install is
+# `modded-parts`, which pins the mod, so the save goes through the Space Center first (KER-1).
+#
+# THE ACT is one in-game cell. It puts one section of the mod on screen with 17 readouts, reads
+# every line the mod draws, and gives the player's section back:
+#   1. on the pad: the Flea's name and electric charge, the mod's own G-Force line;
+#   2. in a far watch of the Kerbal X: its name, altitude, speeds, situation, heading and
+#      apoapsis; "--" for G-Force, electric charge and everything else that needs the real ship;
+#      the altitude the mod reads is the ghost's to a millimetre; the camera's own name is back
+#      once the mod has drawn;
+#   3. after it: the Flea again.
+# Not here: a watched ship on the ground (KER-3), a career whose access comes from an Engineer
+# (xUnit), a near watch (the mod shows the ship flown, unchanged).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: FW-20's host; that lane
+# flies on stock-minimal, which has not got the mod. 2 explicit-UT WarpToUT only. 3 dwells: 180
+# frames inside the cell. 4/5 no burns, no coasts. 6 retry "none". 7 exact batch count. 8 tier
+# operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA). On refly-a-recorded with Kerbal Engineer Redux, a far watch of the looped Kerbal X ascent from the Jumping Flea on the pad: the mod shows the watched ship's name, altitude, speeds, situation and apoapsis and '--' for what needs the real ship, and the Flea's own numbers before and after."
+instanceProfile = "modded-parts"
+tags = ["KER-2", "kerbal-engineer", "modded-parts", "far-watch", "loop-playback", "ingame-batch", "flown", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-a-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "47cea2fe7d9e4e9eb6a729a7e280cc41" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+280}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "KerbalEngineerWatch" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[KerbalEngineer\\] Kerbal Engineer found: version=",
+  "startloopplayback initiated:",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalEngineerWatch scene=FLIGHT",
+  "PASSED: KerbalEngineerInGameTests\\.FarWatch_ShowsTheWatchedShipOrNothing ",
+  "(?s)Kerbal Engineer before the far watch: .*?\\[KerbalEngineer\\] readouts show the watched ship rec=[0-9a-f]{32}[^ ]* vessel='Kerbal X.*?Kerbal Engineer in the far watch: [^\\r\\n]*Surface\\.GeeForce='--'[^\\r\\n]*Vessel\\.ElectricCharge='--'[^\\r\\n]*Vessel\\.Name='Kerbal X.*?\\[KerbalEngineer\\] readouts back on the ship flown.*?Kerbal Engineer after the far watch: ",
+  "\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{5,}\\.[0-9] height=[0-9.]+ vertical=-?[0-9.]+ horizontal=[0-9.]+ onSurface=False water=(?:True|False)",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal Engineer has another shape than the version read",
+  "a camera drone is left in the flight",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

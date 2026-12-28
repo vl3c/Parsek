@@ -227,6 +227,28 @@ downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10
 sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
 gamedataFolders = ["RealChute"]
 
+[ferram]
+# Ferram Aerospace Research Continued 0.17.0.13 (KSPModStewards; ferram4, dkavolis and others),
+# GPL-3.0, source read at the tag (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS). URL and digest are
+# CKAN's; the download of 2026-12-28 hashed to it. The zip also bundles KSPBurst,
+# ModularFlightIntegrator and ModuleManager, all left out. 2871592 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.17.0.13"
+downloadUrl = "https://github.com/KSPModStewards/Ferram-Aerospace-Research/releases/download/v0.17.0.13_testing/FAR_0.17.0.13_testing.zip"
+sha256 = "fc353995f27f745522999349d9f47c17fd864cf2c670d46e749d74bc8220e345"
+gamedataFolders = ["FerramAerospaceResearch"]
+
+[scaleredist]
+# 999_Scale_Redist.dll alone, off the zip of the tweakscale_rescaled pin: the assembly Ferram's
+# plugin references, without TweakScale itself.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.3.2.1"
+downloadUrl = "https://github.com/JonnyOThan/TweakScale/releases/download/3.3.2.1/TweakScale-3.3.2.1.zip"
+sha256 = "669199d6ec88eab5335ee96fc0066c6ac035edc332e079c627c636078847d38d"
+gamedataFolders = ["999_Scale_Redist.dll"]
+
 [outerplanetsmod]
 # Outer Planets Mod 2.2.12 (Poodmund), the planet pack the owner asked Parsek to support
 # first (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with
@@ -1245,7 +1267,7 @@ sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
 [kspburst]
-# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite). It shares its folder with the compiler
+# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite), for BurstPQS and Ferram. It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.
 mode = "release"
 kind = "gamedata-mod"
