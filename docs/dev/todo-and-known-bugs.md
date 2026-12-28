@@ -821,6 +821,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+
+- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
+- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
+- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
+
+---
+
 ## ~~LOOP-BUILT-WHILE-LEAVING: the Space Center builds a mission's loop with the replaced flight in it while the scene is being left~~ [FOUND 2026-12-27 by lane LX-4; older than 1.0.7; loops and Re-Fly, low; FIXED 2026-12-27]
 
 - Seen: after a merged Re-Fly the loop has 4 members and leaves the old attempt out. The Space Center is left for the editor at 03:36:18.381; at 18.446 it ticks once more and builds the loop with 5 members, `skipped=0`. The next scene builds it right again. Evidence on the PC: the LX-4 run of 2026-12-27 in `automation\results-archive`.
