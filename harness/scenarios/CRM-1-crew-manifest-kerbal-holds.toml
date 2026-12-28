@@ -54,8 +54,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "370", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "RunTests",   args = { category = "FreeIvaSeat" }, expect = "OK", budget = 240 },
-  { cmd = "RunTests",   args = { category = "CrewManifest" }, expect = "OK", budget = 240 },
+  { cmd = "RunTests",   args = { category = "FreeIvaSeat,CrewManifest" }, expect = "OK", budget = 480 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -76,6 +75,7 @@ required = [
   "Blocked crew transfer of 'Valentina Kerman' via FreeIva's seat ",
   "\\[ModCrew\\] Crew Manifest found: crew scope on 6 of 6 method\\(s\\)",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=CrewManifest scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
   "PASSED: CrewModInGameTests\\.CrewManifest_FollowsTheKerbalHolds ",
   "Blocked crew assignment of '[^']+' via the mod's Add \\(Crew Manifest\\)",
   # The mod tells the game "vessel changed" about the ship already on the pad.
