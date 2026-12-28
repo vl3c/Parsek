@@ -6,6 +6,7 @@ instanceDir = "automation/modded-discovery" # created by CLONE
 # modded-discovery = stock-minimal PLUS ResearchBodies (planets hidden until found) and the
 # Contract Configurator it needs, both PINNED in pins.toml (todo RESEARCHBODIES-SUPPORT; owner go
 # 2026-12-22). It is a profile of its own because the mod hides planets in every save flown on it.
+# Three contracts of a small test pack kept in this repository come with it (todo STRATEGIA-SUPPORT).
 #
 # EVERY other key is stock-minimal's: test_provlib.ModdedDiscoveryProfileTests asserts it.
 devSourcedMods = [
@@ -28,6 +29,13 @@ name = "ResearchBodies"
 required = true
 pin = "researchbodies"
 reason = "Owner go 2026-12-22: ResearchBodies 1.13.0, pinned in pins.toml; lane RBD-1."
+
+# Committed in this repository, not downloaded: copied from harness/provision/<repoFolder>.
+[[optionalMods]]
+name = "ParsekTestContractPack"
+required = true
+repoFolder = "gamedata/ParsekTestContractPack"
+reason = "The Contract Configurator contracts lane CCR-1 accepts and rewinds over."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]
