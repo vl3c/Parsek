@@ -599,6 +599,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FormatState_ReadsAWildBlueLaboratory_AfterItsConverter()
+        {
+            Assert.Equal("Lab Time:active=1;wildblue:science=12.00 cycleStart=355.8",
+                TestCommandPartAction.FormatState(new[]
+                {
+                    PartActionModuleReading.Converter("Lab Time", true),
+                    PartActionModuleReading.WildBlueLab(12f, 355.83),
+                }));
+        }
+
+        [Fact]
         public void FormatState_ReadsTheChuteDeploymentState_ArmedApartFromOpen()
         {
             // ASR-8 tells an ARMED chute (ACTIVE: staged, waiting for its pressure) from an

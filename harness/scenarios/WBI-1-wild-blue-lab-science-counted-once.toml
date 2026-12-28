@@ -1,0 +1,177 @@
+schema = 1
+id = "WBI-1-wild-blue-lab-science-counted-once"
+tier = "operator"
+# WBI-1: a Wild Blue laboratory's science across a rewind and a time jump (todo
+# WILD-BLUE-LAB-SCIENCE-TWICE, WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP) on the install modded-wildblue
+# (MOLE 1.31.2, Pathfinder 1.45.1). AUTHORED 2026-12-28, NEVER FLOWN.
+#
+# THE MOD. MOLE and Pathfinder give the stock Mobile Processing Lab a second laboratory,
+# `WBIExperimentLab`. It researches in cycles of about 6 hours counted from its saved
+# `cycleStartTime` and keeps what it finds in `scienceAdded` until the player presses Transmit;
+# then the mod pays it with `AddScience(ScienceTransmission)` when the antenna is done.
+#
+# HOST: `lab-lko-wildblue` (`lab-lko-science`, LAB-7's host, whose lab also holds the Wild Blue
+# laboratory with 12 science, research on, its cycle started at the save's UT 355.8). SCIENCE_SANDBOX,
+# science 100, the LABX Orbital Lab (pid 2200110055, lab part flightID 1270217782) in low Kerbin orbit,
+# Bob in the lab. 8 RTGs give 6 EC/s, the laboratory takes 5.
+#
+# THE STORY, LAB-7's jump branch. Record the ship until UT 910 with its 12 science still in the
+# laboratory and commit it. Transmit: science 100 -> 112. Rewind to launch, so the ship is a replay
+# and the pool is 100 again; a probe on the pad holds the flight. Jump to UT 50000: the timeline's 12
+# comes back on its date (112) and the ship is put back as it was at UT 910, its 12 science in it.
+# Fly it and transmit again: the game pays 12 more, Parsek counts it once and the pool stays 112.
+# The put-back ship has new part ids, so the two payments match only by the part's original one.
+#
+# THE JUMP. 49,090 s passed between the end of the recording and the ship's return, eight cycles. The
+# spawn moves the laboratory's clock over them, so it still holds exactly 12 and its cycle started at
+# 355.8 + 49,090 = about 49,446. Unmoved it would read 355.8, or a new start and random extra science.
+#
+# TIMES. The transmission is 15 Mits, eight packets of 2 in 0.6 s, about 5 s and 96 EC, plus the wait
+# for the antenna's "Done"; stock's antenna asks for no link to the KSC here (KSP 1.12.5 decompiled,
+# `ModuleDataTransmitter.TransmitData`). 15 s of 1x cover it.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - LAB-7 flies this route on an install without the
+# mod. (2) every wait is an explicit-UT WarpToUT. (3) 500 s of recording at 50x, so that the ship ends
+# on an orbit segment. (4) no burns. (5) no coast. (6) a refused verb fails its step; retry once.
+# (7) one committed recording. (8) operator. (9) flight_efficiency.py after the first green flight.
+description = "WBI-1: with MOLE and Pathfinder installed, an orbiting ship's Wild Blue laboratory transmits its 12 science after the flight is committed; after a Rewind-to-Launch and a time jump past eight research cycles the ship is put back with exactly those 12 science and its research clock moved over the jump, and transmitting them again is counted once, so the science pool ends where it was before the rewind."
+instanceProfile = "modded-wildblue"
+tags = ["mod-support", "wild-blue", "science", "ledger", "rewind", "rewind-to-launch", "time-jump", "real-spawn", "WBI-1", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-wildblue"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "370", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wbi1-loaded" },                        expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
+  # ---- the committed flight: the laboratory holds its 12 science at the end ----
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "900", maxRate = "50" },                   expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "910", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "wbi1-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  # ---- the first payment ----
+  { cmd = "PartAction",     args = { button = "wildbluetransmit", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "926", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",     args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "wbi1-01-before-rewind" },               expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wbi1-before-rewind" },                 expect = "OK" },
+  # ---- the rewind; a probe on the pad holds the flight ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },       expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },   expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                        expect = "OK", budget = 180 },
+  { cmd = "SaveGame",       args = { name = "wbi1-02-rewound" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wbi1-rewound" },                       expect = "OK" },
+  # ---- the jump past the end of the recording: the real ship is back ----
+  { cmd = "TimeJump",       args = { ut = "50000" },                                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "50003", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "wbi1-put-back-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "wbi1-03-put-back" },                    expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "wbi1-03-put-back", focusPid = "${c1.rec0spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },       expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "50015", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wbi1-flown" },                         expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", pid = "${c1.rec0spawnedPid}", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "wbi1-put-back-lab" },               expect = "OK" },
+  # ---- the same science once more ----
+  { cmd = "PartAction",     args = { button = "wildbluetransmit", pid = "${c1.rec0spawnedPid}", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "50031", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "wbi1-paid-again" },                    expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", pid = "${c1.rec0spawnedPid}", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["science", "recalc-engine", "ksp-state-patcher"]
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-editor", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[WildBlue\\] Money scope resolved on 3 method\\(s\\)",
+  "Supported mods found: [0-9]+, changed by an update: 0 \\[[^\\r\\n]*Wild Blue Resources[^\\r\\n]*Wild Blue Science",
+  # The laboratory as the save has it.
+  "MISSIONMARK label=wbi1-loaded ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=12\\.00 cycleStart=355\\.8",
+  "committree committed=true",
+  # The first payment: one row, named by the part, and the pool at 112.
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=wildbluetransmit pid=2200110055 part='Large\\.Crewed\\.Lab' ",
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=9[12][0-9]\\.",
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Live-only income filed: (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
+  "MISSIONMARK label=wbi1-committed-1-[0-9a-f]{32} ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
+  # Rewound: the pool of the launch.
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "MISSIONMARK label=wbi1-before-rewind ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=100\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=wbi1-rewound ",
+  # The jump: the clocks move over it, the timeline's 12 comes on its date, the ship comes back.
+  "\\[WildBlue\\] Clock of unloaded ships over a time jump: WBIOmniScenario Shifted ",
+  "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
+  "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=LABX Orbital Lab modules=[1-9][0-9]* removed=490[89][0-9]\\.[0-9] ",
+  "MISSIONMARK label=wbi1-put-back-true-[0-9]+ ",
+  # Flown: still exactly 12, its cycle moved with the jump.
+  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=(?!2200110055 )[0-9]+ part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=12\\.00 cycleStart=494[34][0-9]\\.[0-9]",
+  # The second payment carries the first one's name and is counted once.
+  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=ScienceLabEarning science=12 reason=Wild Blue: laboratory science \\[part 1270217782\\] ut=500[12][0-9]\\.",
+  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Wild Blue: laboratory science \\[part 1270217782\\] currency=science [^\\r\\n]*role=new [^\\r\\n]*credited=0 absorbed=12 takeBack=12 ",
+  "MISSIONMARK label=wbi1-flown ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Counted once: reason=Wild Blue: laboratory science (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
+  "MISSIONMARK label=wbi1-paid-again ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=(?!2200110055 )[0-9]+ part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "A Wild Blue plugin is loaded but these methods were not found",
+  "partaction rejected ",
+  "partaction error ",
+  "invokerewindtolaunch refused",
+  "timejump refused",
+  "loadgame rejected",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  "decision=CannotSpawnSafely",
+  "Removed dead/missing crew",
+  "filed StockPoolAdjustment amount=",
+  # The same 12 science twice.
+  "phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=12[0-9]\\.",
+  # Nothing else pays: no research result, no lab credit of the stock laboratory.
+  "ScienceLabCredited",
+]
+
+[runtime]
+# Two loads and a rewind (300 s each), an editor launch, about 90 s at 1x, 530 s of game time at 50x,
+# five saves, a jump.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -580,6 +580,25 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
+    def test_the_wild_blue_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "mole": ("1.31.2", "881326d17ab0af489c49f45a9dd72fc3d9edaa9d8fb0f47302f80d791b19d220",
+                     ["WildBlueIndustries/0WBIProps", "WildBlueIndustries/0WBIResources",
+                      "WildBlueIndustries/0WBIScience", "WildBlueIndustries/0WBIWidgets",
+                      "WildBlueIndustries/MOLE"]),
+            "pathfinder": ("1.45.1", "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456",
+                           ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-wildblue.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-wildblue.toml")))
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]

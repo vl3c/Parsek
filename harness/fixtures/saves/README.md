@@ -1189,6 +1189,14 @@ off. Hosts LAB-10 / LAB-10b / LAB-13. In this orbit the KSC ground station sees 
 about UT 2105 to 2480 (the first pass after the fixture's UT 355.8), so the lanes transmit
 inside that window. Drift-gated by `--check` and `harness/lib/test_lab_lko_transmit.py`.
 
+## lab-lko-wildblue (GAME Mode = SCIENCE_SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-science)
+
+`harness/tools/build_lab_lko_wildblue.py`: `lab-lko-science` as a save flown with MOLE or Pathfinder
+installed, whose patch gives the stock Mobile Processing Lab a `WBIExperimentLab` and ResearchKits.
+The added module holds 12 science, which its Transmit button pays at once, and its research is on;
+the part also gets 120 of 120 ResearchKits. Hosts WBI-1 on `modded-wildblue`; without the mods KSP
+drops both. Drift-gated by `--check` and `harness/lib/test_lab_lko_wildblue.py`.
+
 ## lab-lko-tender-rcs (GAME Mode = SCIENCE_SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-seeded-transmit)
 
 `harness/tools/build_lab_lko_tender_rcs.py`: `lab-lko-seeded-transmit` with six parts appended

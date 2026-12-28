@@ -711,6 +711,25 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), mb.get(key), key)
 
 
+class ModdedWildBlueProfileTests(unittest.TestCase):
+    """modded-wildblue (todo WILD-BLUE-LAB-SCIENCE-TWICE, lane WBI-1) is stock-minimal plus
+    EXACTLY MOLE and Pathfinder."""
+
+    def test_it_adds_exactly_the_two_mods_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-wildblue.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mw = loaded
+        self.assertEqual(["mole", "pathfinder"], [o.get("pin") for o in mw["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mw["optionalMods"]))
+        self.assertEqual("modded-wildblue", mw["name"])
+        self.assertEqual("automation/modded-wildblue", mw["instanceDir"])
+        for key in set(sm) | set(mw):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mw.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

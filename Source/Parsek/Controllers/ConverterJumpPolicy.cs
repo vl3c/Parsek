@@ -329,11 +329,15 @@ namespace Parsek
                 {
                     ConfigNode module = modules[m];
                     string name = module.GetValue("name");
+                    // How far the module's work was flown: read before its own clock moves.
+                    if (!double.TryParse(module.GetValue(TimestampKey), NumberStyles.Float, ic, out double workedUntil))
+                        workedUntil = 0.0;
                     double removed = isConverterModule(name)
-                        ? ShiftSpawnSnapshotClock(module, TimestampKey, spans, currentUT) : 0.0;
+                        ? ShiftSpawnSnapshotClock(module, TimestampKey, spans, currentUT, 0.0) : 0.0;
                     string modKey = ModClockKey(name);
                     if (modKey != null)
-                        removed = Math.Max(removed, ShiftSpawnSnapshotClock(module, modKey, spans, currentUT));
+                        removed = Math.Max(removed,
+                            ShiftSpawnSnapshotClock(module, modKey, spans, currentUT, workedUntil));
                     if (!(removed > 0.0))
                         continue;
                     maxRemoved = Math.Max(maxRemoved, removed);
@@ -343,17 +347,23 @@ namespace Parsek
             return shifted;
         }
 
-        /// <summary>Pure: moves one clock of a spawning module; returns the time removed, 0 when it stays.</summary>
+        /// <summary>Pure: moves one clock of a spawning module; returns the time removed, 0 when it stays.
+        /// A clock that marks when a cycle began is older than the module's last work
+        /// (<paramref name="workedUntil"/>), so only what was jumped after that work counts and the cycle
+        /// keeps its progress.</summary>
         private static double ShiftSpawnSnapshotClock(
-            ConfigNode module, string key, IList<KeyValuePair<double, double>> spans, double currentUT)
+            ConfigNode module, string key, IList<KeyValuePair<double, double>> spans, double currentUT,
+            double workedUntil)
         {
             if (!module.HasValue(key)
                 || !double.TryParse(module.GetValue(key), NumberStyles.Float, ic, out double oldTime)
-                || ComputeSpawnSnapshotTimestamp(oldTime, spans, currentUT, out double newTime)
-                    != ShiftOutcome.Shifted)
+                || Math.Abs(oldTime) < 1e-9)
                 return 0.0;
-            module.SetValue(key, newTime.ToString("R", ic));
-            return newTime - oldTime;
+            double from = Math.Max(oldTime, workedUntil);
+            if (ComputeSpawnSnapshotTimestamp(from, spans, currentUT, out double newTime) != ShiftOutcome.Shifted)
+                return 0.0;
+            module.SetValue(key, (oldTime + (newTime - from)).ToString("R", ic));
+            return newTime - from;
         }
 
         /// <summary>

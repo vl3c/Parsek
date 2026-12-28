@@ -10,6 +10,8 @@ Not released yet.
 
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
+  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in

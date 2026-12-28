@@ -139,6 +139,8 @@
 "lab-lko-science" = ["LABX Orbital Lab", "Settings Probe"]
 # LAB-15 launches the orbiting lab's own craft a second time from the pad.
 "lab-lko-seeded-transmit" = ["LABX Orbital Lab"]
+# WBI-1 holds the pad with the probe after its rewind, as LAB-7 does.
+"lab-lko-wildblue" = ["LABX Orbital Lab", "Settings Probe"]
 # `lab-lko-tender-rcs` (build_lab_lko_tender_rcs.py, the LAB-13b host) launches
 # nothing: its d5_redock mission names the lab VESSEL in `craftName` to tell the two
 # halves apart after the split. The row keeps the craft file a launching reader of

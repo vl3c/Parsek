@@ -236,6 +236,27 @@ namespace Parsek.Tests
             Assert.Equal(2, tally.NeverRan);
         }
 
+        // catches: a cycle that began before the jump starting over when the ship is put back, so the
+        // work of the recording's last hours is lost. Recorded to 910, rewound to 340, jumped to 50000.
+        [Fact]
+        public void AShipPutBackAfterAJump_KeepsTheProgressOfItsCycle()
+        {
+            var ship = new ConfigNode("VESSEL");
+            ConfigNode module = ship.AddNode("PART").AddNode("MODULE");
+            module.AddValue("name", "WBIExperimentLab");
+            module.AddValue("lastUpdateTime", "910");
+            module.AddValue("cycleStartTime", "355.5");
+
+            int shifted = ConverterJumpPolicy.ShiftSpawnSnapshotModules(ship,
+                new List<KeyValuePair<double, double>> { new KeyValuePair<double, double>(340.0, 50000.0) },
+                50000.0, name => true, out double removed);
+
+            Assert.Equal(1, shifted);
+            Assert.Equal(49090.0, removed);
+            Assert.Equal("50000", module.GetValue("lastUpdateTime"));
+            Assert.Equal("49445.5", module.GetValue("cycleStartTime"));
+        }
+
         [Fact]
         public void TheClockOfUnloadedShips_MovesWithTheJump_InBothPluginFamilies()
         {

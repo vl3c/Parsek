@@ -86,19 +86,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; owner go 2026-12-28: first part of the Wild Blue support, after the current bug fixes; OPEN]
+## ~~WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science could be earned twice after a rewind~~ [FOUND 2026-12-28 by reading both sides; career with mods, medium; owner go 2026-12-28; FIXED 2026-12-28, lane WBI-1 authored]
 
-- Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger files no row for either reason, and the next update books the change as a nameless `StockPoolAdjustment` on that date.
-- After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
+- Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger filed no row for either reason, and the next update booked the change as a nameless `StockPoolAdjustment` on that date.
+- After a rewind the station is back at the earlier time and earned the same science again, while the old row still came back on its date.
 - WildBlueTools, which Psi Wedge uses, holds older copies of the same classes in another assembly.
-- Fix: a `ModMoneyScope` around each of the three, in both assemblies. The laboratories are keyed by the ship's launch id (`BuildVesselReason`, as Kerbal Konstructs' recovery payment is), the biome analysis by planet and biome.
+- Fix (`Patches/WildBluePatches.cs`): a `ModMoneyScope` around each of the three, in both plugin families. A laboratory is keyed by the flightID its part was launched with (`SpawnIdentityMap.OriginalPartUid`), not by the ship: a ship Parsek puts back gets a new launch id and new part ids, and a station keeps its laboratories apart through docking and undocking. The biome analysis, which the game allows once, is keyed by planet and biome.
 
 ---
 
-## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; owner go 2026-12-28, with WILD-BLUE-LAB-SCIENCE-TWICE; OPEN]
+## ~~WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump paid a Wild Blue laboratory or converter for the skipped time~~ [FOUND 2026-12-28 by reading both sides; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 with WILD-BLUE-LAB-SCIENCE-TWICE, lane WBI-1 authored]
 
-- `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` (WBIResources) and `WBIResourceConverter` (WBIScience, the base of the experiment laboratory) count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
-- Fix: move `cycleStartTime` of both too, on loaded ships, unloaded ships and ships put back after a jump.
+- `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
+- Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`WildBlueCompat.SkipJumpedSpan`).
+- Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
 
 ---
 

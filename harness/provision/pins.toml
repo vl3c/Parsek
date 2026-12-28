@@ -1290,6 +1290,27 @@ downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/relea
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
 
+[mole]
+# Mark One Laboratory Extensions 1.31.2 (Angel-125) with the shared Wild Blue plugins, GPL-3.0; the
+# first added mod of modded-wildblue (2026-12-28, todo WILD-BLUE-LAB-SCIENCE-TWICE). Source read, its
+# DLLs compared with our own builds. The bundled ModuleManager 4.2.1 is left out. 52859509 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.31.2"
+downloadUrl = "https://github.com/Angel-125/MOLE/releases/download/v1.31.2/MOLE.zip"
+sha256 = "881326d17ab0af489c49f45a9dd72fc3d9edaa9d8fb0f47302f80d791b19d220"
+gamedataFolders = ["WildBlueIndustries/0WBIProps", "WildBlueIndustries/0WBIResources", "WildBlueIndustries/0WBIScience", "WildBlueIndustries/0WBIWidgets", "WildBlueIndustries/MOLE"]
+
+[pathfinder]
+# Pathfinder 1.45.1 (Angel-125), GPL-3.0: the second added mod of modded-wildblue. Read and compared
+# like [mole], whose shared 0WBI* folders it carries too, byte for byte. 53935448 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.45.1"
+downloadUrl = "https://github.com/Angel-125/Pathfinder/releases/download/v1.45.1/Pathfinder.zip"
+sha256 = "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456"
+gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]
+
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
 mode = "release"

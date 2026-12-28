@@ -1124,6 +1124,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # lab-lko-seeded-transmit is lab-lko-science with 12.5 science in the lab, by
         # harness/tools/build_lab_lko_transmit.py, so it carries the same node.
         "lab-lko-seeded-transmit": True,
+        # lab-lko-wildblue is lab-lko-science with a Wild Blue laboratory in the lab, by
+        # harness/tools/build_lab_lko_wildblue.py (the WBI-1 host), so it carries the same node.
+        "lab-lko-wildblue": True,
         # lab-lko-tender-rcs is lab-lko-seeded-transmit with RCS blocks and monopropellant
         # tanks on the probe tender (harness/tools/build_lab_lko_tender_rcs.py, the LAB-13b
         # host), so it carries the same node.
