@@ -565,7 +565,8 @@ class GameTests(unittest.TestCase):
             self.assertTrue(found.ok, found.errors)
         same = [specs[l]["driver"]["missionParams"] for l in ("RACE-52a1-first-hop", "RACE-52b1-same-hop")]
         self.assertEqual(same[0], same[1])
-        self.assertGreater(same[1]["recoverMinScienceGain"], 0)
+        # Bob's site is in another biome, so with her readings counted as his he would still earn 7.33 of the 21.5.
+        self.assertEqual(21.0, same[1]["recoverMinScienceGain"])
 
     def test_both_players_keep_the_same_science_after_the_node(self):
         _, _, specs = self._load("science-two")
@@ -711,7 +712,8 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("less than a day from " + FIRST, lane(1, second=361)),
                 ("countSlack is a number", lane(1, status=UNFLOWN, countSlack=-1)),
                 ("goes with the first flight", lane(1, countSlack=1)),
-                ("needs a stage that pins the science left", lane(1, scienceLeft=16)),
+                ("needs a stage that pins the science left once", lane(1, scienceLeft=16)),
+                ("recoverScience is a number", lane(1, recoverScience=21.0)),
                 ("needs two flights read", lane(1, status=UNFLOWN)),
                 ("armStructure is true or false", lane(3, armStructure="yes")),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),

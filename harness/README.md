@@ -3083,7 +3083,8 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
   split is written. `countSlack` widens such a lane's recording count, where the site may change how
   the CS flight ends; the parser refuses it once the lane has flown.
   `scienceLeft` is the science a flown lane keeps after its node, where the lanes before it earn other
-  than the CS stage's own save holds; without it the CS spec's pin is written.
+  than the CS stage's own save holds; without it the CS spec's pin is written. `recoverScience` raises the
+  least that the recovery must pay, where the CS spec's own floor would let a repeated reading pass for a first.
 - **All files are out** when the folder's state at the mark is `UpToDate left=0`. `copied out ... files=`
   counts the files of that share, `of=` those of the whole standing, so they differ after the first share.
 

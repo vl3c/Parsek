@@ -2,8 +2,9 @@
 # gap 8): experiments, reports and recoveries with a rival's flights in the game.
 #
 # THE SAME EXPERIMENTS, EACH FOR THEMSELVES. Ana flies the science career's first hop. Bob joins, has her flight, and
-# flies the same hop with the same readings: the mission wants more science of them than a second reading of the
-# same places pays, so his turn is red if hers count as his. Then each of them buys Engineering 101, which Bob cannot
+# flies the same hop with the same readings: both must be paid the full 21.5 (recoverScience), so his turn is red if
+# hers count as his. He would get 7.33 then: 3.83 for places she has read, and 3.5 for his crew report, which his site
+# has over another biome. Then each of them buys Engineering 101, which Bob cannot
 # do if her purchase came to him, and flies the second stage, which reads KSP's own save against Parsek's books at
 # the end. Nobody reaches a row of the ladder, so every board is empty.
 #
@@ -46,6 +47,7 @@ day = 2
 second = 360
 folder = "start"
 gate = "shared"
+recoverScience = 21.0
 status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1912"
 
 [[lane]]
@@ -56,6 +58,7 @@ day = 3
 second = 360
 folder = "RACE-52a1-first-hop"
 gate = "shared"
+recoverScience = 21.0
 status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1917"
 
 [[lane]]

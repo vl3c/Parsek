@@ -146,7 +146,7 @@ required = [
   "CommitTreeSceneExit: finalizing tree at UT=[0-9.]+[\\s\\S]{0,8000}?Recording stopped\\. ",
   "ground-truth game mode=SCIENCE_SANDBOX pools=science",
   "result: hardFailures=0 ",
-  "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=16\\.5",
+  "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=16\\.5(?![0-9])",
   "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [

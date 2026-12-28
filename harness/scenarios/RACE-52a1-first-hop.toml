@@ -70,7 +70,7 @@ transmitMaxExperiments = 0
 transmitMinScienceGain = 0.5
 transmitTimeoutSeconds = 120
 recoverCreditPool = "science"
-recoverMinScienceGain = 5.0
+recoverMinScienceGain = 21.0
 recoverMinFundsGain = 0.0
 recoverTimeoutSeconds = 180
 

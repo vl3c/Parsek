@@ -11,11 +11,12 @@ same: the armed leak scan had no rival's id to look for, for nobody has joined y
 the race, so that lane reports it and the other three are judged by it.
 All four green in one run on 2026-12-28 (2026-12-28_1912, 1917, 1922, 1931; 254 to 283 s each). Each player was paid 21.5 for the first hop
 and kept 16.5 after Engineering 101: Bob earned what Ana earned. The lanes pin that 16.5 (`scienceLeft`); CS-2's own 13.5 is of an older hop
-with two Goo readings.
+with two Goo readings. The floor of 21 for both first hops came after these flights, which were paid 21.5 (`final` in each mission's result); at 5,
+CS-1's own, Bob's turn would have passed with her readings counted as his, and only his second turn would have been red.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | RACE-52a1-first-hop | operator by the calibration discipline (stock-tree, one copy; tag `race`; flies through `campaign_runner.py --ladder science-two`) | GREEN 2026-12-28_1912. Ana flies the science career's first hop on day 2 from site 0: Goo on the pad, in flight and landed, a crew report, the recovery; the flight is shared whole and the board stays empty | D14 science-mode/scene-ksc/scene-editor/scene-flight; D19 campaign/science-game |
-| RACE-52b1-same-hop | operator by the calibration discipline (stock-tree, one copy; tag `race`; flies through `campaign_runner.py --ladder science-two`) | GREEN 2026-12-28_1917. Bob joins at site 2 with her flight in his game and flies the same experiments on day 3: they must pay him as first readings, not as repeats of hers | D14 science-mode/scene-ksc/scene-editor/scene-flight; D19 campaign/science-game |
+| RACE-52b1-same-hop | operator by the calibration discipline (stock-tree, one copy; tag `race`; flies through `campaign_runner.py --ladder science-two`) | GREEN 2026-12-28_1917. Bob joins at site 2 with her flight in his game and flies the same experiments on day 3: they must pay him as first readings: at least 21 of the 21.5 (as repeats of hers they would pay 7.33) | D14 science-mode/scene-ksc/scene-editor/scene-flight; D19 campaign/science-game |
 | RACE-52a2-engineering | operator by the calibration discipline (stock-tree, one copy; tag `race`; flies through `campaign_runner.py --ladder science-two`) | GREEN 2026-12-28_1922. Ana has his flight, buys Engineering 101 and flies on day 4 with a transmitted report; Parsek's books against KSP's own save (LedgerGroundTruth) with a rival's science flight in the folder | D14 science-mode/scene-ksc/scene-editor/scene-flight; D19 campaign/science-game |
 | RACE-52b2-engineering | operator by the calibration discipline (stock-tree, one copy; tag `race`; flies through `campaign_runner.py --ladder science-two`) | GREEN 2026-12-28_1931. Bob buys Engineering 101 himself after she has it, and the same check in his save | D14 science-mode/scene-ksc/scene-editor/scene-flight; D19 campaign/science-game |
