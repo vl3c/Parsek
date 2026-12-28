@@ -114,8 +114,8 @@ namespace Parsek.Tests.Race
         public void AGameWithoutAnEnd_SaysNothing()
         {
             Assert.Null(notices.Look(null, End, true));
-            Assert.Null(RaceEndNotices.CurrentEnd(null));
-            Assert.Equal(End, RaceEndNotices.CurrentEnd(new RaceManifest { EndRealTime = End }));
+            Assert.Null(RaceEndNotices.CurrentEnd(null, null));
+            Assert.Equal(End, RaceEndNotices.CurrentEnd(new RaceManifest { EndRealTime = End }, null));
         }
 
         // ------------------------------------------------------------------ in the game

@@ -13,6 +13,8 @@ namespace Parsek
         /// <summary>-1 when nothing says it.</summary>
         internal int Look;
         internal RacePoints Points;
+        /// <summary>What of them came in the stage that is shown (design 7.10); in the first one all.</summary>
+        internal RacePoints Gained;
         internal int Held;
         /// <summary>How far the player's own game is; unknown before the first share.</summary>
         internal RaceDate Frontier;
@@ -95,6 +97,21 @@ namespace Parsek
         internal RaceCellView[] Cells;
     }
 
+    /// <summary>A stage of the game that is over (design 7.10).</summary>
+    internal sealed class RaceStageView
+    {
+        /// <summary>The first is 1.</summary>
+        internal int Stage;
+        /// <summary>UTC.</summary>
+        internal DateTime End;
+        /// <summary>Those who gained the most in it, which <see cref="RacePlayerBlock.Gained"/> is; empty when nobody gained any.</summary>
+        internal List<RacePlayerBlock> Winners;
+        /// <summary>The other players, the most gained first.</summary>
+        internal List<RacePlayerBlock> Others;
+        /// <summary>The names of the players whose standing for it did not arrive; null for one without a name here.</summary>
+        internal List<string> Missing;
+    }
+
     /// <summary>
     /// Everything the Space Race window draws (design 7.13), as numbers and codes: the words are
     /// <c>SpaceRaceText</c>'s.
@@ -113,12 +130,20 @@ namespace Parsek
         internal bool NoRetakes;
         /// <summary>The firsts nobody holds.</summary>
         internal int OpenFirsts;
-        /// <summary>UTC; null for a race without an end.</summary>
+        /// <summary>The end that is still to come, or the last one that has passed. UTC; null for a race without an end.</summary>
         internal DateTime? End;
-        /// <summary>The players with the most points on the final board; null while there is none.</summary>
+        /// <summary>Who won the stage that ended at <see cref="End"/>; null while it runs.</summary>
         internal List<RacePlayerBlock> Winners;
-        /// <summary>What is shown is the final board.</summary>
-        internal bool IsFinal;
+        /// <summary>The stages that are over, the first one first.</summary>
+        internal readonly List<RaceStageView> Stages = new List<RaceStageView>();
+        /// <summary>Those with the most points of the whole game, at the last end while no stage runs; empty when nobody has any.</summary>
+        internal List<RacePlayerBlock> Leaders = new List<RacePlayerBlock>();
+        /// <summary>The stage whose board at its end is shown; 0 for the board of now.</summary>
+        internal int ShownStage;
+        /// <summary>What is shown is the board at an end.</summary>
+        internal bool IsFinal => ShownStage > 0;
+        /// <summary>The players are ranked by <see cref="RacePlayerBlock.Gained"/>: a stage after the first one is shown.</summary>
+        internal bool RanksByGained;
         /// <summary>The titles of the installed parts that keep a flight from scoring (<see cref="UncountedParts"/>).</summary>
         internal IReadOnlyList<string> UncountedInstalled = new string[0];
     }
@@ -127,19 +152,44 @@ namespace Parsek
     {
         /// <param name="race">The race of <paramref name="board"/>.</param>
         /// <param name="isShown">Whether the local player sees a rival's flights, by player id.</param>
-        /// <param name="final">Null while the race goes on.</param>
-        /// <param name="showFinal">Show it in the place of <paramref name="board"/>, when there is one.</param>
+        /// <param name="finals"><see cref="RaceFinal.ComputeAll"/>; null for none.</param>
+        /// <param name="currentEnd"><see cref="RaceStages.CurrentEnd"/>.</param>
+        /// <param name="stage"><see cref="SpaceRaceView.ShownStage"/>; null for the last one while none runs, else the board of now.</param>
         internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown,
-            RaceFinal final = null, bool showFinal = false)
+            IReadOnlyList<RaceFinal> finals = null, DateTime? currentEnd = null, int? stage = null)
         {
-            var view = new SpaceRaceView { End = race.EndRealTime, IsFinal = final != null && showFinal, NoRetakes = race.NoRetakes };
-            if (view.IsFinal)
+            finals = finals ?? new RaceFinal[0];
+            RaceFinal last = finals.Count > 0 ? finals[finals.Count - 1] : null;
+            var view = new SpaceRaceView { End = currentEnd ?? race.EndRealTime, NoRetakes = race.NoRetakes };
+            bool isOver = last != null && last.End == view.End;
+            view.ShownStage = Math.Min(finals.Count, stage ?? (isOver ? finals.Count : 0));
+            RaceBoard now = board;
+            RaceFinal final = view.IsFinal ? finals[view.ShownStage - 1] : null;
+            if (final != null)
                 board = final.Board;
+            RacePoints[] gained = final != null ? final.Gained : RaceFinal.GainedSince(isOver ? finals.Count > 1 ? finals[finals.Count - 2] : null : last, board);
+            view.RanksByGained = final != null ? final.Stage > 1 : finals.Count > (isOver ? 1 : 0);
             RaceCalendar.TryRead(race.Calendar, out view.Calendar);
             IReadOnlyList<SiteRow> sites = SiteTable.Get(race.SiteTableId);
             for (int player = 0; player < board.Players.Count; player++)
-                view.Players.Add(BlockOf(board, player, sites, race, view.Calendar, ownPlayerId, isShown));
-            view.Winners = final?.Winners.ConvertAll(p => BlockOf(final.Board, p, sites, race, view.Calendar, ownPlayerId, isShown));
+                view.Players.Add(BlockOf(board, gained, player, sites, race, view.Calendar, ownPlayerId, isShown));
+            foreach (RaceFinal ended in finals)
+            {
+                List<RacePlayerBlock> all = Enumerable.Range(0, ended.Board.Players.Count)
+                    .Select(p => BlockOf(ended.Board, ended.Gained, p, sites, race, view.Calendar, ownPlayerId, isShown)).ToList();
+                view.Stages.Add(new RaceStageView
+                {
+                    Stage = ended.Stage, End = ended.End, Winners = ended.Winners.ConvertAll(p => all[p]),
+                    Others = all.Where((b, p) => !ended.Winners.Contains(p)).OrderByDescending(b => b.Gained)
+                        .ThenBy(b => b.DisplayName, StringComparer.Ordinal).ToList(),
+                    Missing = ended.Missing.Select(id => now.Players.FirstOrDefault(p => p.PlayerId == id)?.DisplayName).ToList(),
+                });
+                if (ended == last && isOver)
+                    view.Leaders = ended.Leaders.ConvertAll(p => all[p]);
+            }
+            view.Winners = isOver ? view.Stages[finals.Count - 1].Winners : null;
+            if (!isOver)
+                view.Leaders = RaceFinal.Most(now.Scores).ConvertAll(p => BlockOf(now, now.Scores, p, sites, race, view.Calendar, ownPlayerId, isShown));
             var flights = new Dictionary<string, StandingRecording>[board.Players.Count];
             for (int player = 0; player < flights.Length; player++)
             {
@@ -174,7 +224,7 @@ namespace Parsek
             return player.Applied != null && player.Applied.VesselNames.TryGetValue(recordingId, out name) && !string.IsNullOrEmpty(name) ? name : null;
         }
 
-        private static RacePlayerBlock BlockOf(RaceBoard board, int player, IReadOnlyList<SiteRow> sites,
+        private static RacePlayerBlock BlockOf(RaceBoard board, RacePoints[] gained, int player, IReadOnlyList<SiteRow> sites,
             RaceManifest race, GameCalendar calendar, string ownPlayerId, Func<string, bool> isShown)
         {
             RacePlayerRecord record = board.Players[player];
@@ -185,6 +235,7 @@ namespace Parsek
                 DisplayName = record.DisplayName,
                 Look = record.Look,
                 Points = board.Scores[player],
+                Gained = gained[player],
                 Held = board.HeldCounts[player],
                 IsLocal = local,
                 FlightsShown = local || isShown(record.PlayerId),

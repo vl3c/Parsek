@@ -72,8 +72,7 @@ namespace Parsek
         /// </summary>
         internal void Report(SyncPorts syncPorts, ImportingPlayer player, SyncResult result)
         {
-            if (ports == null || self.EndRealTime != player.EndRealTime)
-                ReadKnown(syncPorts, player);
+            StagesNow(syncPorts, player);
             Fill(result);
         }
 
@@ -84,7 +83,7 @@ namespace Parsek
                 return;
             TakeArrivals();
             AskForFiles();
-            if (!isConcluded && IsSettled)
+            if (!isConcluded && IsSettled && !GoesThroughAgain())
             {
                 isConcluded = true;
                 Settle(result);
@@ -144,7 +143,7 @@ namespace Parsek
                     continue;
                 rival.IsNew = false;
                 // After the end only the final results are announced (design 7.2, Q-16); the board shows the player.
-                if (KeepRule.IsAfterEnd(ports.Clock.UtcNow, self.EndRealTime))
+                if (KeepRule.IsAfterEnd(ports.Clock.UtcNow, Stages.CurrentEnd))
                     Info("joined after the end, not announced: player=" + rival.PlayerId);
                 else
                     result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
@@ -331,6 +330,7 @@ namespace Parsek
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
                 BeforeEnd = beforeEnd, Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(),
+                ProofOf = rival.Witness.ProofOf,
                 SeenFrom = seq => rival.Witness.FirstSeen(seq, beforeEnd?.Seq ?? 0), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)

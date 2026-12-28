@@ -245,7 +245,7 @@ namespace Parsek.Tests
         private void DeleteOldFiles(RacePlayerBuilder player)
         {
             Dictionary<int, Standing> standings = StandingsOf(player);
-            KeepRule kept = KeepRule.For(standings.Keys, LastBeforeEnd(standings), seq => standings[seq]);
+            KeepRule kept = RaceFinals.Keep(standings.Keys, LastBeforeEnd(standings), seq => standings[seq]);
             string name = Names[race.Players.IndexOf(player)];
             foreach (string path in player.Files().Keys)
             {
@@ -322,7 +322,7 @@ namespace Parsek.Tests
 
         private RaceFinal FinalOfTheFiles()
         {
-            return RaceFinal.Compute(race.Manifest, RecordsOfTheFiles(), null, Evening.AddDays(2));
+            return RaceFinals.Only(race.Manifest, RecordsOfTheFiles(), null, Evening.AddDays(2));
         }
 
         private static int MarksOf(RaceBoard board)

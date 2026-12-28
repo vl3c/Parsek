@@ -11,19 +11,23 @@ namespace Parsek
         internal int Player;
         /// <summary>1 plus the players with more points; 0 for one without a point.</summary>
         internal int Rank;
+        /// <summary>What the player is ranked by.</summary>
+        internal RacePoints Points;
         /// <summary>Of the most points anybody has, from 0 to 1.</summary>
         internal float Share;
 
-        /// <summary>The players by points, those level by name; their ids are chance.</summary>
+        /// <summary>The players by points, in a later stage by those gained in it; those level by name; their ids are chance.</summary>
         internal static List<RaceColumn> Of(SpaceRaceView view)
         {
-            List<int> order = Enumerable.Range(0, view.Players.Count).OrderByDescending(p => view.Players[p].Points)
+            List<RacePoints> points = view.Players.ConvertAll(p => view.RanksByGained ? p.Gained : p.Points);
+            List<int> order = Enumerable.Range(0, view.Players.Count).OrderByDescending(p => points[p])
                 .ThenBy(p => view.Players[p].DisplayName, StringComparer.Ordinal).ToList();
             return order.ConvertAll(p => new RaceColumn
             {
                 Player = p,
-                Rank = view.Players[p].Points.IsNone ? 0 : 1 + order.Count(q => view.Players[q].Points.CompareTo(view.Players[p].Points) > 0),
-                Share = view.Players[p].Points.PartOf(view.Players[order[0]].Points),
+                Rank = points[p].IsNone ? 0 : 1 + order.Count(q => points[q].CompareTo(points[p]) > 0),
+                Points = points[p],
+                Share = points[p].PartOf(points[order[0]]),
             });
         }
     }
@@ -78,8 +82,8 @@ namespace Parsek
             long today = RaceDate.Of(nowUT, view.Calendar).Day;
             ranking.Lines = ranking.Columns.ConvertAll(c => LinesOf(view, c.Player, today, shut)).ToArray();
             int own = view.Players.FindIndex(p => p.IsLocal);
-            // After the end nothing more is decided.
-            if (own >= 0 && view.Winners == null && !view.Players[own].Disclosure.NotScoring)
+            // After an end nothing more is decided before the next stage.
+            if (own >= 0 && view.Winners == null && !view.IsFinal && !view.Players[own].Disclosure.NotScoring)
                 ranking.FindGains(view, own, nowUT);
             return ranking;
         }

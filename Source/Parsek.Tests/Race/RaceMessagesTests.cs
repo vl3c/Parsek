@@ -365,7 +365,7 @@ namespace Parsek.Tests.Race
             var players = world.Board().Players.ToList();
             foreach (RacePlayerRecord player in players)
                 player.BeforeEnd = player.Applied;
-            return RaceFinal.Compute(race, players, null, race.EndRealTime.Value);
+            return RaceFinals.Only(race, players, null, race.EndRealTime.Value);
         }
 
         private static RaceNews After(RaceTold told, RaceBoard now, RaceFinal final)
@@ -414,13 +414,18 @@ namespace Parsek.Tests.Race
 
         /// <summary>The window shows them, and the log.</summary>
         [Fact]
-        public void AfterTheEnd_AFirstThatChangesHands_SendsNothing()
+        public void AfterTheEnd_AFirstThatChangesHands_IsToldWhenTheGameGoesOn()
         {
             RaceBoard board = World("ana 42");
             RaceTold told = After(Told(board), board, Final("ana 42")).Told;
             RaceNews news = After(told, World("ana 42, bogdan 30"), Final("ana 42"));
             Assert.Empty(news.Messages);
+            Assert.Empty(news.Changes);
+            Assert.Same(told, news.Told);
+
+            news = After(told, World("ana 42, bogdan 30"), null);
             Assert.Single(news.Changes);
+            Assert.NotEmpty(news.Messages);
             Assert.NotNull(news.Told.End);
             Assert.True(news.Told.Reached.ContainsKey(Bogdan));
         }

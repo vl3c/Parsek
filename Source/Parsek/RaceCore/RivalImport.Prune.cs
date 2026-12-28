@@ -115,9 +115,11 @@ namespace Parsek
             seqs.Sort();
             int beforeEnd = LastBeforeEnd(rival)?.Seq ?? 0;
             // The same standings give the same answer without being read again; Keep forgets it for a new one.
-            string of = string.Join(" ", seqs) + "/" + beforeEnd.ToString(CultureInfo.InvariantCulture);
+            List<int> counted = Stages.CountedOf(rival.PlayerId);
+            int? keptAfter = Stages.KeptAfter(rival.PlayerId);
+            string of = string.Format(CultureInfo.InvariantCulture, "{0}/{1}/{2}/{3}", string.Join(" ", seqs), beforeEnd, string.Join(" ", counted), keptAfter);
             if (rival.KeptOf != of)
-                rival.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOf(rival, seq));
+                rival.Kept = KeepRule.For(seqs, beforeEnd, counted, keptAfter, seq => KeptOf(rival, seq));
             rival.KeptOf = of;
             return rival.Kept;
         }
@@ -125,7 +127,7 @@ namespace Parsek
         /// <summary>The standing that counts at the race's end, which can be the one in effect; null with none, or without an end.</summary>
         private Standing LastBeforeEnd(RivalState rival)
         {
-            return IsAfterEnd(rival.Shared) ? rival.BeforeEnd : self.EndRealTime.HasValue ? rival.Shared : null;
+            return IsAfterEnd(rival.Shared) ? rival.BeforeEnd : Stages.CurrentEnd.HasValue ? rival.Shared : null;
         }
 
         /// <summary>A standing of the cache by its number; null when it is not here or does not read. Each is read once in a visit of the save.</summary>

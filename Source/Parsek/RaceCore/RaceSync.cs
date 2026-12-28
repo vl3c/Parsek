@@ -28,6 +28,8 @@ namespace Parsek
             }
             MakeRoom(ports, inputs);
             result.Reason = Export(ports, inputs, result);
+            if (NeedsAnother(ports, inputs, result))
+                result.Reason = Export(ports, inputs, result);
             TellWhatLeft(inputs, result);
             CopyOut(ports, inputs, result);
             result.ImportHold = HoldImport(ports, inputs, result);
@@ -49,11 +51,16 @@ namespace Parsek
             if (inputs.Race == null)
                 return;
             List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest,
-                KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq));
+                KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq),
+                seq => inputs.Mirror.Standings.TryGetValue(seq, out string proof) ? proof : null);
+            RaceStages stages = result.Stages = inputs.Memory.Rivals.Stages;
             result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
-            result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
+            result.Finals = RaceFinal.ComputeAll(inputs.Race, stages, players, inputs.KnownBodies, ports.Clock.UtcNow);
+            result.Final = result.Finals.Count == stages.CurrentStage ? result.Finals[result.Finals.Count - 1] : null;
+            result.WaitsFor = result.Final != null ? stages.WaitsFor(players) : null;
+            result.CanExtend = result.WaitsFor != null && result.WaitsFor.Count == 0 && inputs.Memory.Extension == null;
             if (result.Final != null)
-                RaceFinal.NoteShares(result.Board, inputs.Race.EndRealTime);
+                RaceFinal.NoteShares(result.Board, stages.CurrentEnd);
             if (result.Board != null && result.ImportHold == null
                 && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !inputs.Memory.Rivals.AwaitsFirstOnes
                     && !IsOwnEndOnItsWay(inputs, result)))
@@ -68,7 +75,7 @@ namespace Parsek
         {
             int counted = LastCounted(inputs);
             return result.Final != null && inputs.Memory.Shared.Stop == null && inputs.Mirror.Stamps.Any(s => s.Key > counted
-                && !KeepRule.IsAfterEnd(s.Value, inputs.Race.EndRealTime) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
+                && !KeepRule.IsAfterEnd(s.Value, EndOf(inputs)) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
         }
 
         private static void Tell(SyncInputs inputs, SyncResult result)
@@ -76,7 +83,7 @@ namespace Parsek
             GameCalendar calendar;
             RaceCalendar.TryRead(inputs.Race.Calendar, out calendar);
             RaceNews news = RaceMessages.Since(inputs.Memory.Told ?? inputs.Told, result.Board, inputs.PlayerId, calendar,
-                inputs.Memory.Told == null, result.Final);
+                inputs.Memory.Told == null, result.Final, new RaceMessages.StageNews { Stages = result.Stages, WaitsFor = result.WaitsFor });
             result.Told = news.Told;
             result.Messages.AddRange(news.Messages);
             LogSome(news.Changes, "Holder changed: ");

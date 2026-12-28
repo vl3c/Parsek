@@ -55,7 +55,9 @@ namespace Parsek
         private bool frozen;
         /// <summary>The player asked for a poll now.</summary>
         private bool requested;
-        private DateTime lastLook, lastPoll, lastEndLook;
+        private DateTime lastLook, lastPoll, lastEndLook, stopAsked;
+        /// <summary>A slow folder does not hold the player who wants to stop for longer.</summary>
+        private static readonly TimeSpan MostStopWait = TimeSpan.FromSeconds(30);
         /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run; null when it failed in a flight.</summary>
         private ulong? sharedToken;
         /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
@@ -71,8 +73,62 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.Board"/>.</summary>
         internal RaceBoard Board => inputs?.Memory.Board;
-        /// <summary><see cref="SyncMemory.Final"/>.</summary>
-        internal RaceFinal Final => inputs?.Memory.Final;
+        /// <summary><see cref="SyncMemory.Finals"/>.</summary>
+        internal IReadOnlyList<RaceFinal> Finals => inputs?.Memory.Finals;
+        /// <summary>The end that counts now (<see cref="RaceStages.CurrentEnd"/>); null when there is none.</summary>
+        internal DateTime? CurrentEnd => inputs == null ? null : RaceEndNotices.CurrentEnd(inputs.Race, inputs.Memory.Rivals.Stages);
+
+        /// <summary><see cref="SyncMemory.WaitsFor"/>; never null.</summary>
+        internal List<string> WaitsFor => inputs?.Memory.WaitsFor ?? new List<string>();
+        /// <summary><see cref="SyncMemory.CanExtend"/>.</summary>
+        internal bool CanExtend => inputs != null && inputs.Memory.CanExtend;
+
+        /// <summary><see cref="RaceSync.Extend"/>, and out with it.</summary>
+        internal bool Extend(DateTime to)
+        {
+            if (inputs == null || stopped || !RaceSync.Extend(inputs, to, ports.Clock.UtcNow))
+                return false;
+            RequestSyncNow();
+            return true;
+        }
+
+        /// <summary>The player is to be asked what next (<see cref="RaceEndNotices.IsAskDue"/>).</summary>
+        internal bool IsAskDue => inputs != null && !stopped && inputs.Memory.EndNotices.IsAskDue(CurrentEnd);
+
+        internal void NoteAsked()
+        {
+            inputs.Memory.EndNotices.NoteAsked(CurrentEnd);
+        }
+
+        /// <summary>Whether the dialog about the result can open now, so that no message has to say it; null: it cannot.</summary>
+        internal Func<bool> TakesResult;
+
+        /// <summary>The player stops, or stays after all: the next standing says so, and goes out at once.</summary>
+        internal void StopPlaying(bool stops)
+        {
+            if (inputs == null || stopped)
+                return;
+            inputs.Memory.Stopping = stops;
+            stopAsked = ports.Clock.UtcNow;
+            RequestSyncNow();
+        }
+
+        /// <summary>
+        /// The standing that says the player stopped lies in the shared folder, or nothing more is done about it now: the folder is
+        /// away, or something holds the sharing.
+        /// </summary>
+        internal bool IsStopDone
+        {
+            get
+            {
+                if (inputs == null || stopped || frozen || IsPast(stopAsked, MostStopWait))
+                    return true;
+                if (requested || last == null)
+                    return false;
+                Standing latest = inputs.Mirror.Latest;
+                return latest != null && latest.Stopped && RaceSync.IsShared(inputs, latest.Seq) || !HasWork;
+            }
+        }
 
         /// <summary><see cref="SyncMemory.MissingParts"/>; null before the scene's exchange began.</summary>
         internal Dictionary<string, SortedSet<string>> MissingParts => inputs?.Memory.MissingParts;
@@ -126,6 +182,8 @@ namespace Parsek
             inputs = start;
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport, Payload = payload };
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
+            // Who opens the game again plays again.
+            inputs.Memory.Stopping = false;
             inputs.Memory.EndNotices = inputs.Memory.EndNotices ?? inputs.EndNotices ?? new RaceEndNotices();
             Guarded(() =>
             {
@@ -202,7 +260,7 @@ namespace Parsek
             if (inputs.Leaving)
                 return;
             RaceEndNotices notices = inputs.Memory.EndNotices;
-            string text = notices.Look(RaceEndNotices.CurrentEnd(inputs.Race), lastEndLook, inputs.InFlight);
+            string text = notices.Look(CurrentEnd, lastEndLook, inputs.InFlight);
             if (text != null)
                 PostOne(text);
             if (!notices.IsUnsaved || !RaceFreeze.WritesAllowed(out _))
@@ -215,6 +273,8 @@ namespace Parsek
                     node.SetValue(RaceManifestCodec.KeyEndSoonTold, notices.SoonOf, true);
                 if (notices.PassedOf != null)
                     node.SetValue(RaceManifestCodec.KeyEndPassedTold, notices.PassedOf, true);
+                if (notices.AskedOf != null)
+                    node.SetValue(RaceManifestCodec.KeyEndAsked, notices.AskedOf, true);
             });
         }
 
@@ -342,9 +402,7 @@ namespace Parsek
             bool isDone = RaceSync.ImportSome(ports, inputs, last);
             if (isDone)
             {
-                inputs.Memory.Board = last.Board;
-                inputs.Memory.Final = last.Final;
-                LogBoard(last.Final);
+                KeepBoard(last);
             }
             bool wasFirst = isDone && inputs.FirstImportDone == false;
             if (wasFirst)
@@ -475,9 +533,7 @@ namespace Parsek
             if (result.Outcome == SyncOutcome.Asking)
                 return;
             frozen = !RaceFreeze.WritesAllowed(out _);
-            inputs.Memory.Board = result.Board;
-            inputs.Memory.Final = result.Final;
-            LogBoard(result.Final);
+            KeepBoard(result);
             Post(result);
             // Not before the files are tried: one that fails at every poll would be news twice each time.
             if (result.Outcome != SyncOutcome.Deriving)
@@ -537,12 +593,17 @@ namespace Parsek
         internal void Post(SyncResult result)
         {
             foreach (RaceMessage message in result.Messages)
-                PostOne(message);
+            {
+                if (message.IsResult && TakesResult != null && TakesResult())
+                    ParsekLog.Info(Tag, "Message left to the dialog: " + message.ForLog());
+                else
+                    PostOne(message);
+            }
             result.Messages.Clear();
             if (result.Told == null)
                 return;
             if (result.Final != null)
-                inputs.Memory.EndNotices.NoteResult(RaceEndNotices.CurrentEnd(inputs.Race));
+                inputs.Memory.EndNotices.NoteResult(CurrentEnd);
             bool isNew = result.Told != (inputs.Memory.Told ?? inputs.Told);
             inputs.Memory.Told = result.Told;
             if (isNew)
@@ -683,6 +744,16 @@ namespace Parsek
             if (reason != null && inputs.Memory.Warned.Add(what + " " + reason))
                 ParsekLog.Info(Tag, what + " not noted, reason=" + reason);
             return reason == null;
+        }
+
+        private void KeepBoard(SyncResult result)
+        {
+            inputs.Memory.Board = result.Board;
+            inputs.Memory.Final = result.Final;
+            inputs.Memory.Finals = result.Finals;
+            inputs.Memory.WaitsFor = result.WaitsFor;
+            inputs.Memory.CanExtend = result.CanExtend;
+            LogBoard(result.Final);
         }
 
         private void LogBoard(RaceFinal final)

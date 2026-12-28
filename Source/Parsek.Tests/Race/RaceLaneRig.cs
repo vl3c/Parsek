@@ -205,8 +205,7 @@ namespace Parsek.Tests.Race
             List<KeyValuePair<string, string>> payload = kind == ListHandlesKind.Board
                 ? TestCommandBoardReadback.BuildPayload(session.Runtime.Board, session.Manifest)
                 : kind == ListHandlesKind.RaceTimeline
-                ? TestCommandRaceTimelineReadback.BuildPayload(RaceBoardPresentation.Build(session.Runtime.Board, session.Manifest, session.Link.PlayerId,
-                    session.Runtime.IsRivalShown, session.Runtime.Final, true), 120)
+                ? TestCommandRaceTimelineReadback.BuildPayload(session.Runtime.View(), 120)
                 : TestCommandListHandles.BuildCommittedPayload(RecordingStore.CommittedRecordings.Select(r =>
                     (IReadOnlyList<CommittedRow>)new[] { new CommittedRow { RecordingId = r.RecordingId } }).ToList());
             ParsekLog.Info(Seam, string.Format("listhandles kind={0} count={1} truncated={2}{3}", TestCommandListHandles.KindToken(kind),

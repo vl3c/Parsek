@@ -84,7 +84,9 @@ namespace Parsek
                 rival.Named.AddRange(RivalFile.Of(rival.Shared).FindAll(f => names.Add(f.Name)));
             rival.SharedFiles = rival.Named.Count;
             if (rival.BeforeEnd != null)
-                rival.Named.AddRange(RivalFile.Of(rival.BeforeEnd).FindAll(f => names.Add(f.Name)));
+                rival.Named.AddRange(RivalFile.Of(rival.BeforeEnd).FindAll(f =>
+                    // It counts by itself, so nothing waits for a file that is gone from the rival's folder.
+                    (rival.BeforeEnd.Seq != rival.Shared?.Counts?.Share.Seq || rival.Listed.Contains(f.Name) || rival.Here.Contains(f.Name)) && names.Add(f.Name)));
             rival.NamedBy = rival.Shared;
         }
 

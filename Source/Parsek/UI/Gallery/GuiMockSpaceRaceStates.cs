@@ -64,6 +64,12 @@ namespace Parsek.UI.Gallery
                 new string[0], () => Season().Named("p3", "WWWWWWWW").Named("p4", "MMMMMMMM"), SpaceRaceWindowUI.MinWindowWidth, 520));
             into.Add(New("spacerace.ranking.final", Ranking, "The final board of a race with two winners, by points.",
                 new string[0], FinalBoard));
+            into.Add(New("spacerace.ranking.second-stage", Ranking, "The second stage runs: ranked by the points gained in it, with the stage before it on top.",
+                new string[0], SecondStage));
+            into.Add(New("spacerace.ranking.fifth-stage", Ranking, "The fifth stage runs in the narrowest window: the stages before it.",
+                new string[0], FifthStage, SpaceRaceWindowUI.MinWindowWidth, 520));
+            into.Add(New("spacerace.ranking.second-stage-over", Ranking, "The board at the end of the second stage, which another player won than the first.",
+                new string[0], () => SecondStage().Ends(true)));
             into.Add(New("spacerace.ranking.test-game", Ranking, "A test game, in which a cheated flight counts.",
                 new string[0], () => JointLead().Cheated("p3").TestGame()));
             into.Add(New("spacerace.ranking.words", Ranking, "The words of dates and players in the columns, after the end.",
@@ -218,6 +224,19 @@ namespace Parsek.UI.Gallery
             return JointLead().Ends(true).NextShare().Reached("p4", "Mun/Flyby", 14, 2000);
         }
 
+        private static RaceInputs SecondStage()
+        {
+            return JointLead().StageOver(40).NextShare().EndsIn(new TimeSpan(12, 4, 30, 0)).At("p4", 120)
+                .Reached("p4", "Mun/Flyby", 14, 2000).Reached("p4", "Mun/Orbit", 14, 9000).Reached(Own, "Mun/Orbit", 31, 100);
+        }
+
+        private static RaceInputs FifthStage()
+        {
+            return JointLead().StageOver(100).NextShare().Reached("p4", "Mun/Flyby", 14, 2000).StageOver(80).NextShare().StageOver(60).NextShare()
+                .Reached("p1", "Mun/Landing", 60, 100).StageOver(40).NextShare().Reached("p3", "Minmus/Flyby", 80, 100).StageOver(20).NextShare()
+                .Reached(Own, "Minmus/Orbit", 90, 100).EndsIn(new TimeSpan(12, 4, 30, 0));
+        }
+
         private static RaceInputs JointLead()
         {
             return FourPlayers().At("p1", 100).At(Own, 100).At("p3", 90).At("p4", 85)
@@ -231,9 +250,11 @@ namespace Parsek.UI.Gallery
         {
             private readonly List<Standing> standings = new List<Standing>();
             private readonly Dictionary<string, Standing> beforeEnd = new Dictionary<string, Standing>();
+            private readonly List<KeyValuePair<DateTime, List<Standing>>> stages = new List<KeyValuePair<DateTime, List<Standing>>>();
             private readonly HashSet<string> unsynced = new HashSet<string>();
             private readonly HashSet<string> changed = new HashSet<string>();
             private Standing ownOlder;
+            private const string Proof = "proof";
             private DateTime? end;
             private bool showFinal;
             private string late;
@@ -426,6 +447,54 @@ namespace Parsek.UI.Gallery
                 return this;
             }
 
+            /// <summary>A stage ended so many days ago with the standings of now, and somebody went on from it.</summary>
+            internal RaceInputs StageOver(int daysAgo)
+            {
+                stages.Add(new KeyValuePair<DateTime, List<Standing>>(DateTime.UtcNow.AddDays(-daysAgo), standings.ConvertAll(Copy)));
+                return this;
+            }
+
+            private List<StageRow> Extensions()
+            {
+                var rows = new List<StageRow>();
+                for (int i = 0; i < stages.Count; i++)
+                {
+                    var row = new StageRow { From = stages[i].Key, To = i + 1 < stages.Count ? stages[i + 1].Key : end.Value, MadeAt = stages[i].Key, By = Own };
+                    foreach (Standing counted in stages[i].Value)
+                        row.Counted[counted.PlayerId] = new CountingShare { Seq = counted.Seq, Proof = Proof };
+                    rows.Add(row);
+                }
+                return rows;
+            }
+
+            /// <summary>What counted at the end of a stage.</summary>
+            private Standing KeptOf(string player, int seq)
+            {
+                foreach (KeyValuePair<DateTime, List<Standing>> stage in stages)
+                {
+                    Standing kept = stage.Value.Find(s => s.PlayerId == player && s.Seq == seq);
+                    if (kept != null)
+                        return kept;
+                }
+                return null;
+            }
+
+            private static Standing Copy(Standing s)
+            {
+                var then = new Standing
+                {
+                    PlayerId = s.PlayerId, Seq = s.Seq, FormatClass = s.FormatClass, ExportedRealTime = s.ExportedRealTime,
+                    Look = s.Look, FrontierUT = s.FrontierUT,
+                };
+                then.Recordings.AddRange(s.Recordings);
+                foreach (string flight in s.VesselNames.Keys)
+                    then.VesselNames[flight] = s.VesselNames[flight];
+                then.Milestones.AddRange(s.Milestones);
+                foreach (string rival in s.Seen.Keys)
+                    then.Seen[rival] = s.Seen[rival];
+                return then;
+            }
+
             /// <summary>The race is over, and the standings of now are the ones that count.</summary>
             /// <param name="show">The window shows them, not what comes after.</param>
             internal RaceInputs Ends(bool show = false)
@@ -433,20 +502,7 @@ namespace Parsek.UI.Gallery
                 showFinal = show;
                 end = DateTime.UtcNow.AddHours(-3);
                 foreach (Standing s in standings)
-                {
-                    var then = new Standing
-                    {
-                        PlayerId = s.PlayerId, Seq = s.Seq, FormatClass = s.FormatClass, ExportedRealTime = s.ExportedRealTime,
-                        Look = s.Look, FrontierUT = s.FrontierUT,
-                    };
-                    then.Recordings.AddRange(s.Recordings);
-                    foreach (string flight in s.VesselNames.Keys)
-                        then.VesselNames[flight] = s.VesselNames[flight];
-                    then.Milestones.AddRange(s.Milestones);
-                    foreach (string rival in s.Seen.Keys)
-                        then.Seen[rival] = s.Seen[rival];
-                    beforeEnd[s.PlayerId] = then;
-                }
+                    beforeEnd[s.PlayerId] = Copy(s);
                 return this;
             }
 
@@ -472,7 +528,7 @@ namespace Parsek.UI.Gallery
                     if (s.PlayerId != Own)
                         rivals.Add(new RivalStandingVerdict
                         {
-                            PlayerId = s.PlayerId, Shared = unsynced.Contains(s.PlayerId) ? null : s, Manifest = AtJoin(s), BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null,
+                            PlayerId = s.PlayerId, Shared = unsynced.Contains(s.PlayerId) ? null : s, Manifest = AtJoin(s), BeforeEnd = AtTheEnd(s.PlayerId), Kept = seq => KeptOf(s.PlayerId, seq), ProofOf = _ => Proof,
                             Marks = changed.Contains(s.PlayerId) ? new List<string> { "changed" } : null,
                             SeenFrom = seq => s.PlayerId == late && seq == AtTheEnd(late).Seq ? end + new TimeSpan(2, 0, 0) : null,
                         });
@@ -490,12 +546,19 @@ namespace Parsek.UI.Gallery
                     EndRealTime = end,
                 };
                 List<RacePlayerRecord> players = RacePlayerRecords.Build(rivals, Own, own.Look, own, AtTheEnd(Own),
-                    seq => ownOlder != null && ownOlder.Seq == seq ? ownOlder : null);
+                    seq => ownOlder != null && ownOlder.Seq == seq ? ownOlder : KeptOf(Own, seq), _ => Proof);
                 RaceBoard board = RaceBoard.Compute(race, players, bodies);
-                RaceFinal final = RaceFinal.Compute(race, players, bodies, DateTime.UtcNow);
-                if (final != null)
+                if (stages.Count > 0)
+                    race.EndRealTime = stages[0].Key;
+                var said = new Standing();
+                said.Stages.AddRange(Extensions());
+                RaceStages ends = RaceStages.Of(race.EndRealTime, new[] { said });
+                List<RaceFinal> finals = RaceFinal.ComputeAll(race, ends, players, bodies, DateTime.UtcNow);
+                bool isOver = finals.Count == ends.CurrentStage;
+                if (isOver)
                     RaceFinal.NoteShares(board, end);
-                SpaceRaceView view = RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
+                SpaceRaceView view = RaceBoardPresentation.Build(board, race, Own, player => player != "p4", finals, ends.CurrentEnd,
+                    isOver && !showFinal ? 0 : (int?)null);
                 view.UncountedInstalled = uncountedInstalled;
                 return view;
             }

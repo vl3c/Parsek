@@ -283,7 +283,13 @@ namespace Parsek
         internal static string Ends(DateTime? utc)
         {
             return utc == null ? NoEnd
-                : "Ends " + utc.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) + ", your time.";
+                : "Ends " + LocalTime(utc.Value) + ", your time.";
+        }
+
+        /// <summary><c>28 Feb 2027, 20:00</c>, in this PC's time.</summary>
+        internal static string LocalTime(DateTime utc)
+        {
+            return utc.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -303,6 +309,12 @@ namespace Parsek
                 local = local.AddMinutes(23 * 60 + 59);
             utc = DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime();
             return true;
+        }
+
+        /// <summary>The end that a new stage is offered: the evening four weeks ahead, as <see cref="TryReadEnd"/> reads it.</summary>
+        internal static string EndToOffer(DateTime localNow)
+        {
+            return localNow.Date.AddDays(28).AddHours(20).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The path when it fits, else its end: a text field shows the beginning, and the folder it ends in is what matters.</summary>

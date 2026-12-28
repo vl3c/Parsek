@@ -117,7 +117,8 @@ namespace Parsek
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
                 || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason)
                 || !TryReadDebugCompletions(node, read, out reason)
-                || !TryReadSeen(node, read, out reason))
+                || !TryReadSeen(node, read, out reason)
+                || !TryReadStages(node, read, out reason))
             {
                 // What a newer format may hold is not known here, so a value is not bad for it.
                 if (read.FormatClass == RaceFormatClass.Newer)

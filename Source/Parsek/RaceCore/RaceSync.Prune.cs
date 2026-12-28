@@ -68,15 +68,19 @@ namespace Parsek
         private static KeepRule WhatIsKept(SyncPorts ports, SyncInputs inputs, List<int> seqs)
         {
             OwnMirrorState mirror = inputs.Mirror;
+            // The first thing that asks, in a save whose own files are still on their way back.
+            RaceStages stages = inputs.Memory.Rivals.StagesNow(ports, PlayerOf(inputs));
             int beforeEnd = LastCounted(inputs);
             // One that does not read may be the last before the end.
-            if (inputs.Race.EndRealTime.HasValue && seqs.Exists(seq => seq > beforeEnd && !mirror.Stamps.ContainsKey(seq)))
+            if (stages.CurrentEnd.HasValue && seqs.Exists(seq => seq > beforeEnd && !mirror.Stamps.ContainsKey(seq)))
                 return null;
             // Standings never change, so the same ones give the same answer without being read again.
-            string of = string.Join(" ", seqs) + "/" + beforeEnd.ToString(CultureInfo.InvariantCulture);
+            List<int> counted = stages.CountedOf(inputs.PlayerId);
+            int? keptAfter = stages.KeptAfter(inputs.PlayerId);
+            string of = string.Format(CultureInfo.InvariantCulture, "{0}/{1}/{2}/{3}", string.Join(" ", seqs), beforeEnd, string.Join(" ", counted), keptAfter);
             SyncMemory memory = inputs.Memory;
             if (memory.Kept == null || memory.KeptOf != of)
-                memory.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOwn(ports, inputs, seq));
+                memory.Kept = KeepRule.For(seqs, beforeEnd, counted, keptAfter, seq => KeptOwn(ports, inputs, seq));
             memory.KeptOf = of;
             return memory.Kept;
         }
@@ -87,12 +91,7 @@ namespace Parsek
         /// </summary>
         private static int LastCounted(SyncInputs inputs)
         {
-            SharedOwnFiles shared = inputs.Memory.Shared;
-            return KeepRule.LastBeforeEnd(inputs.Mirror.Stamps.Where(s =>
-            {
-                string name = RaceFileNames.Standing(s.Key);
-                return inputs.Memory.Files.IsCopiedOut(name) || shared != null && shared.Names.Contains(name);
-            }), inputs.Race.EndRealTime);
+            return KeepRule.LastBeforeEnd(inputs.Mirror.Stamps.Where(s => IsShared(inputs, s.Key)), EndOf(inputs));
         }
 
         /// <summary>An own standing by its number; null when it is not here or does not read. Each is read once in a visit of the save.</summary>

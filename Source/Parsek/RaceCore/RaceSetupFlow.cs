@@ -25,6 +25,12 @@ namespace Parsek
         ChangeFolder,
         /// <summary>In a running game, from Settings: another name or look.</summary>
         ChangePlayer,
+        /// <summary>In a running game, at the end of a stage: what next.</summary>
+        StageEnd,
+        /// <summary>The end of the next stage.</summary>
+        NewStage,
+        /// <summary>The player stops, and the last standing goes out.</summary>
+        Stopping,
     }
 
     /// <summary>What a player can do on a page.</summary>
@@ -44,8 +50,13 @@ namespace Parsek
         Load,
         ChangeFolder,
         ChangePlayer,
-        /// <summary>What a page of Settings changed is kept.</summary>
+        /// <summary>What a page of a running game changed is kept.</summary>
         Saved,
+        WhatNext,
+        NewStage,
+        Stop,
+        /// <summary>What the player flew is out, and the game goes to the main menu.</summary>
+        Stopped,
         Back,
         Cancel,
         Escape,
@@ -87,7 +98,16 @@ namespace Parsek
                 case RaceSetupAct.ChangePlayer:
                     return page == RaceSetupPage.Closed ? RaceSetupPage.ChangePlayer : page;
                 case RaceSetupAct.Saved:
-                    return page == RaceSetupPage.ChangeFolder || page == RaceSetupPage.ChangePlayer ? RaceSetupPage.Closed : page;
+                    return page == RaceSetupPage.ChangeFolder || page == RaceSetupPage.ChangePlayer || page == RaceSetupPage.NewStage
+                        ? RaceSetupPage.Closed : page;
+                case RaceSetupAct.WhatNext:
+                    return page == RaceSetupPage.Closed ? RaceSetupPage.StageEnd : page;
+                case RaceSetupAct.NewStage:
+                    return page == RaceSetupPage.StageEnd ? RaceSetupPage.NewStage : page;
+                case RaceSetupAct.Stop:
+                    return page == RaceSetupPage.StageEnd ? RaceSetupPage.Stopping : page;
+                case RaceSetupAct.Stopped:
+                    return page == RaceSetupPage.Stopping ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.Back:
                     return Before(page);
                 case RaceSetupAct.Cancel:
@@ -114,6 +134,8 @@ namespace Parsek
                     return RaceSetupPage.CreateMods;
                 case RaceSetupPage.JoinSeat:
                     return RaceSetupPage.JoinFolder;
+                case RaceSetupPage.NewStage:
+                    return RaceSetupPage.StageEnd;
                 default:
                     return page;
             }

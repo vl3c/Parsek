@@ -232,11 +232,13 @@ namespace Parsek
             RaceFreeze.WritesAllowed(out _);
             if (session == null)
                 yield break;
+            session.Sync.TakesResult = ParsekRaceStageEnd.TakesResult;
             StartSync(session, game.SaveFolder, scene == GameScenes.FLIGHT, CameFromSave(ParsekScenario.Instance?.LoadedAs));
             // For as long as the scene lasts: there is a poll every minute, and more to share after each commit.
             while (serial == requestSerial && RaceSession.Current == session)
             {
                 session.Sync.Step();
+                ParsekRaceStageEnd.Tick(session);
                 yield return null;
             }
         }

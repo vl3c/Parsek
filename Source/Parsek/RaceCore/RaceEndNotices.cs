@@ -20,6 +20,8 @@ namespace Parsek
 
         /// <summary>The ends whose first and second message are done with, as the stamps of the file; null for none.</summary>
         internal string SoonOf, PassedOf;
+        /// <summary>The end at which the player was asked what next (design 7.10), as its stamp; null for none.</summary>
+        internal string AskedOf;
         /// <summary>One of them is not in <c>local.cfg</c> yet.</summary>
         internal bool IsUnsaved;
 
@@ -28,16 +30,28 @@ namespace Parsek
         private DateTime? passedSeen;
         private DateTime? resultOf;
 
-        /// <summary>The end of <paramref name="race"/> that counts now; null when there is none. Whoever asks for the end of a game asks here.</summary>
-        internal static DateTime? CurrentEnd(RaceManifest race)
+        /// <summary>The end that counts now; null when there is none.</summary>
+        /// <param name="stages">Null before the players' standings were read in this visit.</param>
+        internal static DateTime? CurrentEnd(RaceManifest race, RaceStages stages)
         {
-            return race?.EndRealTime;
+            return race == null ? null : stages != null ? stages.CurrentEnd : race.EndRealTime;
         }
 
         /// <summary>The player knows the result at that end.</summary>
         internal void NoteResult(DateTime? end)
         {
             resultOf = end;
+        }
+
+        /// <summary>The player knows the result at that end and was not asked yet what next.</summary>
+        internal bool IsAskDue(DateTime? end)
+        {
+            return end != null && resultOf == end && AskedOf != RaceTimestamp.Format(end.Value);
+        }
+
+        internal void NoteAsked(DateTime? end)
+        {
+            IsNew(end.Value, ref AskedOf);
         }
 
         /// <summary>What to say now; null for nothing.</summary>

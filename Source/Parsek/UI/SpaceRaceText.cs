@@ -306,15 +306,6 @@ namespace Parsek
                 : left.TotalMinutes >= 1 ? string.Format(Ic, "{0}m left", left.Minutes) : "less than 1m left";
         }
 
-        /// <summary><c>Ana wins with 14 points.</c></summary>
-        internal static string Winner(SpaceRaceView view)
-        {
-            List<string> names = view.Winners.ConvertAll(Name);
-            return names.Count == 0 ? "Nobody has points."
-                : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToShort() + " points."
-                : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToShort() + " points each.";
-        }
-
         // ------------------------------------------------------------------ the header
 
         internal static string OpenFirsts(int count)

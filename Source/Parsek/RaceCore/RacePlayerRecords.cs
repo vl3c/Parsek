@@ -18,6 +18,8 @@ namespace Parsek
         internal Standing BeforeEnd;
         /// <summary>One of the player's older standings by its number; null when it is not here. The field is null without any.</summary>
         internal Func<int, Standing> Kept;
+        /// <summary>The SHA-256 of one of the player's standings by its number; null when it is not known here.</summary>
+        internal Func<int, string> ProofOf;
         /// <summary><see cref="RivalStandingVerdict.SeenFrom"/>; null for this PC's own player.</summary>
         internal Func<int, DateTime?> SeenFrom;
         /// <summary><see cref="RivalStandingVerdict.Marks"/>; never null, and empty for this PC's own player.</summary>
@@ -39,11 +41,11 @@ namespace Parsek
                 : BeforeEnd != null && BeforeEnd.Seq == seq ? BeforeEnd : Kept?.Invoke(seq);
         }
 
-        /// <summary>The player as the final board sees them: what came after the end is not there.</summary>
-        internal RacePlayerRecord AtTheEnd()
+        /// <summary>The player as the board of an end sees them: what came after <paramref name="counting"/> is not there.</summary>
+        internal RacePlayerRecord At(Standing counting)
         {
             var then = (RacePlayerRecord)MemberwiseClone();
-            then.Applied = BeforeEnd;
+            then.Applied = then.BeforeEnd = counting;
             return then;
         }
     }
@@ -58,14 +60,18 @@ namespace Parsek
         /// <param name="own">This player's newest standing; null before the first share.</param>
         /// <param name="ownBeforeEnd"><see cref="RacePlayerRecord.BeforeEnd"/>.</param>
         /// <param name="ownKept"><see cref="RacePlayerRecord.Kept"/>.</param>
+        /// <param name="ownProof"><see cref="RacePlayerRecord.ProofOf"/>.</param>
         internal static List<RacePlayerRecord> Build(IEnumerable<RivalStandingVerdict> rivals, string ownPlayerId,
-            StandingLook ownLook, Standing own, Standing ownBeforeEnd = null, Func<int, Standing> ownKept = null)
+            StandingLook ownLook, Standing own, Standing ownBeforeEnd = null, Func<int, Standing> ownKept = null,
+            Func<int, string> ownProof = null)
         {
             var players = new List<RacePlayerRecord> { Of(ownPlayerId, ownLook, own, ownBeforeEnd, ownKept) };
+            players[0].ProofOf = ownProof;
             foreach (RivalStandingVerdict rival in rivals)
             {
                 RacePlayerRecord player = Of(rival.PlayerId, rival.Shared?.Look ?? AtJoin(rival.Manifest), rival.Shared, rival.BeforeEnd, rival.Kept);
                 player.SeenFrom = rival.SeenFrom;
+                player.ProofOf = rival.ProofOf;
                 player.Marks = rival.Marks ?? player.Marks;
                 player.Disagreements = rival.Disagreements ?? player.Disagreements;
                 player.HasNewerShare = rival.Outcome == RivalStandingOutcome.NewerFormat;

@@ -22,8 +22,8 @@ namespace Parsek
     /// <summary>
     /// The messages about what the others did (design 7.8): one when a player reaches a milestone for the first
     /// time, whatever their place in it, and one when a first that is or was this player's goes to or comes from a
-    /// rival. A date that does both is told once, as the second. The board shows the rest. After the race's end only the
-    /// final board is worth a message.
+    /// rival. A date that does both is told once, as the second. The board shows the rest. After an end only the
+    /// board there is worth a message, until the game goes on: then what was reached since is told.
     /// </summary>
     internal static class RaceMessages
     {
@@ -32,13 +32,23 @@ namespace Parsek
 
         /// <param name="told">Null: the player was never told anything here, so nothing counts as a change.</param>
         /// <param name="away">The changes came while the game was closed.</param>
-        /// <param name="final">Null while the race goes on.</param>
+        /// <param name="final">Null while a stage runs.</param>
+        /// <param name="ends">Null for a game without them.</param>
         internal static RaceNews Since(RaceTold told, RaceBoard board, string localPlayerId, GameCalendar calendar, bool away,
-            RaceFinal final = null)
+            RaceFinal final = null, StageNews ends = null)
         {
             var news = new RaceNews();
             var said = new List<Item>();
-            var now = new RaceTold { End = told?.End, Reached = RaceTold.CopyOf(told?.Reached) };
+            var now = new RaceTold { End = told?.End, GoesOnTo = told?.GoesOnTo, Reached = RaceTold.CopyOf(told?.Reached) };
+            bool isGoingOn = GoesOn(news, told, now, board, localPlayerId, ends?.Stages);
+            if (final != null && told != null && told.Reached != null)
+            {
+                foreach (KeyValuePair<string, RaceToldRow> row in told.Rows)
+                    now.Rows[row.Key] = row.Value;
+                Finish(news, now, final, localPlayerId, ends?.WaitsFor);
+                news.Told = now.End == told.End && !isGoingOn ? told : now;
+                return news;
+            }
             // A note of an older build does not say what the others had reached, so what they have now is no news.
             bool knowsReached = told?.Reached != null, isNoted = knowsReached;
             int me = PlaceOf(board, localPlayerId);
@@ -75,13 +85,49 @@ namespace Parsek
             if (final == null)
                 Gather(news, said, board, away);
             else
-            {
-                string end = AtTheEnd(now, final, localPlayerId);
-                if (end != null)
-                    news.Messages.Add(end);
-            }
-            news.Told = isNoted && news.Changes.Count == 0 && now.End == told.End ? told : now;
+                Finish(news, now, final, localPlayerId, ends?.WaitsFor);
+            news.Told = isNoted && news.Changes.Count == 0 && now.End == told.End && !isGoingOn ? told : now;
             return news;
+        }
+
+        /// <summary>What a run knows of the ends of the game.</summary>
+        internal sealed class StageNews
+        {
+            internal RaceStages Stages;
+            /// <summary><see cref="RaceStages.WaitsFor"/>; null while a stage runs.</summary>
+            internal List<string> WaitsFor;
+        }
+
+        /// <summary>Says who set a new end, once for each. True when the player did not know of it.</summary>
+        private static bool GoesOn(RaceNews news, RaceTold told, RaceTold now, RaceBoard board, string localPlayerId, RaceStages stages)
+        {
+            if (stages == null || stages.Extensions.Count == 0)
+                return false;
+            StageRow last = stages.Extensions[stages.Extensions.Count - 1];
+            string to = RaceTimestamp.Format(last.To);
+            if (now.GoesOnTo == to)
+                return false;
+            now.GoesOnTo = to;
+            int by = PlaceOf(board, last.By);
+            // Who just joined did not see it begin.
+            if (told != null)
+                news.Messages.Add(InColor(board, last.By == localPlayerId ? -1 : by, (last.By == localPlayerId ? "You" : by < 0 ? "A rival" : Name(board, by))
+                    + " extended the game to " + RaceSetupText.LocalTime(last.To)));
+            return true;
+        }
+
+        private static void Finish(RaceNews news, RaceTold now, RaceFinal final, string localPlayerId, List<string> waitsFor)
+        {
+            RaceToldEnd before = now.End;
+            string end = AtTheEnd(now, final, localPlayerId);
+            if (end != null)
+                news.Messages.Add(new RaceMessage(end) { IsResult = before == null || before.At != now.End.At });
+            if (now.End.CanGoOn || waitsFor == null || waitsFor.Count > 0)
+                return;
+            // The result says it itself when nobody was missing.
+            if (before != null && before.At == now.End.At)
+                news.Messages.Add("Everybody has synced: the game can go on for another stage");
+            now.End = new RaceToldEnd { At = now.End.At, Winners = now.End.Winners, Players = now.End.Players, Held = now.End.Held, CanGoOn = true };
         }
 
         /// <summary>One thing to tell.</summary>
@@ -157,20 +203,24 @@ namespace Parsek
         /// </summary>
         private static string AtTheEnd(RaceTold now, RaceFinal final, string localPlayerId)
         {
-            RaceToldEnd before = now.End;
+            string at = RaceTimestamp.Format(final.End);
+            RaceToldEnd before = now.End != null && now.End.At == at ? now.End : null;
             string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
             string[] winners = final.Winners.Select(p => players[p]).ToArray();
             string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.StateText()));
             // A player whose counting standing cannot be read now has not lost what it held.
             if (before != null && (before.Held == held || before.Players.Except(players).Any()))
                 return null;
-            now.End = new RaceToldEnd { Winners = winners, Players = players, Held = held };
+            now.End = new RaceToldEnd { At = at, Winners = winners, Players = players, Held = held, CanGoOn = before != null && before.CanGoOn };
             bool mine = winners.Contains(localPlayerId);
             var names = new List<string>();
             if (mine)
                 names.Add("you");
             names.AddRange(final.Winners.Where(p => players[p] != localPlayerId).Select(p => Name(final.Board, p)));
             string all = names.Count == 0 ? "nobody has points" : RaceText.Listed(names);
+            if (before == null && final.Stage > 1)
+                return "Stage " + final.Stage.ToString(Ic) + " has ended: " + (names.Count == 0 ? "nobody gained points" : all
+                    + (names.Count > 1 ? " are joint winners" : mine ? " win" : " wins"));
             if (before == null)
                 return "The game has ended: " + all + (names.Count == 0 ? "" : names.Count > 1 ? " are joint winners" : mine ? " win" : " wins");
             return "A late share changed the final board" + (before.Winners.SequenceEqual(winners) ? ""
