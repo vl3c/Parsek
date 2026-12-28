@@ -159,32 +159,32 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // catches: a loop that meets a station at a moon whose clock of before the update is read off today's launches: the ship
-        // that is up jumps to a launch it never made, and the next one leaves before it has ended.
+        // catches: a loop that meets a station at a moon, or turns with one, whose clock of before the update is read off today's
+        // launches: the ship that is up jumps to a launch it never made. The launch it made is the one that clock gives before
+        // any has left: once one is up, it is what today's launches would be taken for.
         [Theory]
-        [InlineData("2.5x:eve-station-gilly-base")]
-        [InlineData("2.5x:mun-station-base-station-home")]
-        [InlineData("10x:kerbin-tilted-orbit-mun-station")]
-        [InlineData("jnsq:mun-station-kerbin-landing")]
-        public void ALoopWhoseLaunchesTheLimitsMove_FinishesTheRunThatIsUp(string name)
+        [InlineData("2.5x:minmus-station-mun-base", 0)]
+        [InlineData("2.5x:eve-station-gilly-base", 0)]
+        [InlineData("10x:minmus-station-kerbin-base", 1)]
+        [InlineData("jnsq:mun-station-kerbin-landing", 1)]
+        public void ALoopWhoseLaunchesTheLimitsMove_FinishesTheRunThatIsUp(string name, int launch)
         {
             using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
             {
                 LoopFlight l = ForgedFlights.Play(w, RescaledFlights.Make(w, name), false);
-                double lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT, far = l.NowUT + 600.0 * Situations.YearSeconds;
-                l.Mission.LoopRules107FromUT = far;
+                double today = LaunchTable.First(l.Unit, launch + 1)[launch].UT;
+                l.Mission.LoopRules107FromUT = l.NowUT + 600.0 * Situations.YearSeconds;
                 l = l.Reload(l.NowUT);
                 Assert.True(l.Unit.At(l.NowUT).Limits.AreStock);
-                double loadUT = LaunchTable.First(l.Unit.At(l.NowUT), 2)[1].UT + 0.1 * lasts;
-                l = l.Reload(loadUT);
-                GhostPlaybackLogic.LoopUnit due = l.Unit.At(loadUT);
-                Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(due, loadUT, out double leftUT, out double overUT));
+                double leftUT = LaunchTable.First(l.Unit.At(l.NowUT), launch + 1)[launch].UT;
+                Assert.True(Math.Abs(leftUT - today) > 1000.0, "the limits move no launch of this flight");
 
+                double loadUT = leftUT + 0.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
                 l.Mission.LoopRules107FromUT = loadUT;
                 l = l.Reload(loadUT);
                 for (int build = 0; build < 2; build++) // a rebuild finds the launches the build before it said
                 {
-                    Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(loadUT), loadUT, out double stillLeftUT, out _));
+                    Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit.At(loadUT), loadUT, out double stillLeftUT, out double overUT));
                     Assert.Equal(leftUT, stillLeftUT, 3);
                     Assert.True(l.Unit.At(loadUT).Limits.AreStock);
                     double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, loadUT);
