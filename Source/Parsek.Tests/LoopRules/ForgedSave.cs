@@ -117,6 +117,7 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = ForgedFlights.Play(world, f, true);
             if (l.Refusal != null) throw new InvalidOperationException(l.Refusal);
             Route route = l.Route;
+            route.Name = "Route of 1.0.6";
             route.LoopRules107FromUT = 1e12; // no rule of 1.0.7 for any launch: 1.0.6
             LoopFlight.ForgetBuilds();
             l.Mission = RouteBackingMission.BuildMission(route, l.NowUT);
