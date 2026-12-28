@@ -101,6 +101,9 @@ namespace Parsek
                 // The mod's own load draws the text a frame later, when this copy is off again.
                 if (moduleName == GhostDecalPlan.TextModuleName)
                     ProceduralPartCopy.Call(decal, GhostDecalPlan.UpdateTextMethod, false);
+                // The mod's load works out the size after it has filled the material; a live decal fills it
+                // again when it is attached.
+                ProceduralPartCopy.Call(decal, GhostDecalPlan.UpdateMaterialsMethod);
 
                 GhostDecalLook look = Read(copy, decal);
                 copy.gameObject.SetActive(false);

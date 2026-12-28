@@ -17,7 +17,7 @@ namespace Parsek.InGameTests
     /// </summary>
     public class DecalPartGhostTests
     {
-        private const string Category = "DecalParts";
+        private const string Category = "PartOverlays";
         private const string Tag = "DecalParts";
         private const string Tank = "fuelTank";
         private const string Decoupler = "Decoupler.1";
@@ -44,6 +44,14 @@ namespace Parsek.InGameTests
         private static List<string> SubtypesOf(AvailablePart decal)
             => (decal.partConfig.GetNodes("MODULE").FirstOrDefault(m => m.GetValue("name") == "ModuleB9PartSwitch")
                 ?.GetNodes("SUBTYPE") ?? new ConfigNode[0]).Select(s => s.GetValue("name")).ToList();
+
+        // The one sign that is taller than its part's first one, where the part has it: its size and tiling
+        // are its own.
+        private static string SignOf(AvailablePart decal)
+        {
+            List<string> subtypes = SubtypesOf(decal);
+            return subtypes.Contains("door-danger") ? "door-danger" : subtypes[2];
+        }
 
         private static PartModule ModuleOf(Part part)
         {
@@ -131,7 +139,7 @@ namespace Parsek.InGameTests
             };
             for (int i = 0; i < signs.Count; i++)
                 parts.Add(OnTheTank(signs[i], ids[4 + i], 0, Vector3.zero, Vector3.right, 0.55f - 0.5f * i, 0.4f,
-                    SubtypesOf(signs[i])[2]));
+                    SignOf(signs[i])));
 
             Vessel real = null;
             GhostCoOrbitalRig.LiveGhost ghost = null;
@@ -148,6 +156,8 @@ namespace Parsek.InGameTests
 
                 InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromLiveVessel(real, "parsektest-decals",
                     "ParsekTest_Decals", out ghost, out string failed), "ghost built: " + failed);
+                // The builder leaves a ghost switched off; its decals show once it is on.
+                ghost.Build.root.SetActive(true);
                 foreach (Part part in real.parts.Where(p => ModuleOf(p) != null)) CompareDecal(part, ghost.Build.root);
                 camera = PartParityCapture.Create(Tile);
                 ComparePictures(real, ghost.Build.root, camera);

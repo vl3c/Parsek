@@ -27,6 +27,7 @@ namespace Parsek
         internal const string CustomFlagField = "useCustomFlag";
         internal const string UpdateFlagMethod = "UpdateFlag";
         internal const string UpdateTextMethod = "UpdateText";
+        internal const string UpdateMaterialsMethod = "UpdateMaterials";
         internal const string ConfigTypeName = "ConformalDecals.DecalConfig";
         internal const string BlacklistMethod = "IsBlacklisted";
 

@@ -263,7 +263,7 @@ reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
 name = "ConformalDecals"
 required = true
 pin = "conformaldecals"
-reason = "2026-12-28: flags, texts and signs drawn on other parts; the DecalParts cells, lane PP-51."
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

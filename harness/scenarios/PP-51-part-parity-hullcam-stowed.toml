@@ -38,7 +38,7 @@ tier = "operator"
 # (8) Tier: operator (146 s wall). (9) flight_efficiency.py check owed.
 #
 # DECALS (2026-12-28). The install also carries Conformal Decals 0.4.2, whose parts no sweep can
-# photograph: a decal alone in space explodes. The closing DecalParts batch puts them on a tank in
+# photograph: a decal alone in space explodes. The closing PartOverlays batch puts them on a tank in
 # this lane's orbit, compares the real ones with their ghost (a sheet in Screenshots/), drops a
 # stage with decals on it, and measures the frame with 200 of them. This is the shortest parity
 # lane of the install with no batch of its own.
@@ -72,7 +72,7 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp51", op = "run", source = "HullCameraVDS", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp51", op = "run", source = "HullCameraVDS", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # Flags, texts and signs on a tank.
-  { cmd = "RunTests",   args = { category = "DecalParts" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests",   args = { category = "PartOverlays" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -96,7 +96,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp51 op=run ok=true label=pp51 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp51 elapsed=[0-9.]+s label=pp51 done=(true|false) ",
-  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=DecalParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=PartOverlays scene=FLIGHT",
   "PASSED: DecalPartGhostTests\\.TheGhostOfARealTankWearsItsDecals ",
   "PASSED: DecalPartGhostTests\\.ADecalGoesWithThePartItIsOn ",
   "PASSED: DecalPartGhostTests\\.EveryDecalHasAPictureForAGhost ",
