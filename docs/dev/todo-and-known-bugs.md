@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock [2026-12-28, owner asked whether he can install it and for support if it is useful; read, NOT FLOWN]
+
+- BurstPQS (Phantomical, MIT, 1.0.36 read at its tag) computes the terrain in compiled jobs on several cores. It saves nothing in the save, and falls back to stock on a planet whose terrain it cannot handle.
+- What it changes under Parsek: `PQS.LocalSpacePQList` stays empty, because it places and turns every terrain tile itself when the body's frame flips (a postfix on `CelestialBody.CBUpdate`), and ground colliders arrive a tick or more later than stock's.
+- By reading, nothing in Parsek breaks: `FarWatchTerrainAlign` finds no tile to turn and passes, and the hand-back waits several ticks for the ground before it releases a landed ship.
+- Tests: install `modded-terrain`, lanes BPQ-1 (FW-42 on it: the landed ship after a far watch) and BPQ-2 (GGH-1 on it: ghosts on the ground).
+- Left: fly both lanes; fix what they show; then README's Supported Mods, the roadmap and mod-compatibility-notes. Parallax Continued beside it has its own part in BurstPQS and is covered by the steam-mirror lanes (GGH-2, MRW-18, FW-34) only once the owner's Steam install has the mod.
+
+---
+
 ## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
 
 - Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.

@@ -154,6 +154,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
+# modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -161,7 +163,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets")
+                                      "modded-minor-planets", "modded-terrain")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -15586,8 +15588,11 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+# modded-terrain unpacks the Burst compiler and compiles the mods' jobs in its first boot after a
+# provision, which is not measured yet.
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
-                                                       "stock-nofixes": 600.0}
+                                                       "stock-nofixes": 600.0,
+                                                       "modded-terrain": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"

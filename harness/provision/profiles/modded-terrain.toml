@@ -1,0 +1,80 @@
+schema = 1
+name = "modded-terrain"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-terrain"   # created by CLONE
+
+# modded-terrain = stock-minimal PLUS BurstPQS and what it needs, the install that shows whether
+# Parsek's far watch, landed ships and ghosts on the ground work when BurstPQS builds the terrain
+# (todo BURSTPQS-SUPPORT, owner go 2026-12-28). All pinned in pins.toml at the versions of the
+# owner's Steam install, except ModularFlightIntegrator (a Kopernicus dependency), which is the dev
+# install's. Parallax Continued beside BurstPQS is not covered here (its textures are large): the
+# steam-mirror lanes cover it once the owner's Steam install has BurstPQS.
+#
+# The first boot after a provision unpacks the Burst compiler and compiles the mods' jobs
+# (hlib.BOOT_MAINMENU_DEADLINE_BY_PROFILE). EVERY other key is stock-minimal's:
+# test_provlib.ModdedTerrainProfileTests asserts it.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  "ModularFlightIntegrator",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "BurstPQS"
+required = true
+pin = "burstpqs"
+reason = "Owner go 2026-12-28: BurstPQS 1.0.36, pinned in pins.toml; lanes BPQ-1 and BPQ-2."
+
+[[optionalMods]]
+name = "KSPBurst"
+required = true
+pin = "kspburst"
+reason = "BurstPQS' CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "KSPBurstCompiler"
+required = true
+pin = "kspburstcompiler"
+reason = "The Burst compiler KSPBurst runs, pinned in pins.toml; without it the jobs run uncompiled."
+
+[[optionalMods]]
+name = "Kopernicus"
+required = true
+pin = "kopernicus"
+reason = "BurstPQS' CKAN-declared dependency (252 or newer), pinned in pins.toml."
+
+[[optionalMods]]
+name = "KSPTextureLoader"
+required = true
+pin = "ksptextureloader"
+reason = "BurstPQS' and Kopernicus' CKAN-declared dependency, pinned in pins.toml."
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

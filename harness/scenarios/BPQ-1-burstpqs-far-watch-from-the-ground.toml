@@ -1,0 +1,91 @@
+schema = 1
+id = "BPQ-1-burstpqs-far-watch-from-the-ground"
+# FW-42 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). Authored
+# 2026-12-28, not flown yet.
+#
+# A landed ship whose player watches a ghost far away round the same body stays on its spot while
+# the Mun turns under it. Without BurstPQS stock keeps ground tiles in PQS.LocalSpacePQList and
+# Parsek turns the kept ones back (FarWatchTerrainAlign). BurstPQS leaves that list empty and
+# places and turns all its tiles itself when the body's frame flips, so here Parsek must find no
+# tile to turn (quads=0) and the ship must still come back settled on its ground.
+#
+# Steps, times and drift bound are FW-42's; see that lane for where they come from.
+#
+# Fast-lane checklist: 1 no other host has BurstPQS; 2 to 8 as FW-42; 9 owed after the first green
+# flight.
+tier = "operator"
+description = "FW-42 with BurstPQS: the landed Kerbal X on the Mun follows a looped ghost in Mun orbit for 220 s and comes back; BurstPQS keeps the ground turned itself, the ship is released at its rest height, stays LANDED and moves under 0.3 m (todo BURSTPQS-SUPPORT)."
+instanceProfile = "modded-terrain"
+tags = ["BPQ-1", "burstpqs", "modded", "far-watch", "loop-playback", "terrain", "watch-mode", "mun", "airless"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2708531065" }, expect = "OK", budget = 540 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "0da22482a8a648c6835b7bcd6b0f200d" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+21523.8}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21528.8}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "start", tree = "0da22482a8a648c6835b7bcd6b0f200d", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21748.7}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21756}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#[0-9]+",
+  # Stock's list of kept tiles is empty: BurstPQS places its own.
+  "\\[FarWatch\\] kept ground checked sphere=Mun quads=0: none tilted",
+  # BurstPQS builds the Mun's ground, compiled, and did not fall back to stock.
+  "\\[KSPBurst\\]: Burst compilation is enabled",
+  "\\[BurstPQS\\] BatchPQS enabled for surface Mun(?:\\s|$)",
+  "\\[FarWatch\\] hand-back ground placement decision=(Placed|WithinTolerance) shipPid=2708531065 sit=LANDED ",
+  "\\[FarWatch\\] ship after the far watch verdict=Settled shipPid=2708531065 sit=LANDED driftM=0\\.[0-2][0-9]* ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[BurstPQS\\] BatchPQS not supported for surface Mun",
+  # An exception with BurstPQS at the top of its stack.
+  "\\[EXC [^\\n]*\\n\\s*BurstPQS\\.",
+  "hand-back ground placement decision=TooFar",
+  "ship after the far watch verdict=(Moved|Lost|StillPacked)",
+  # The second layer must not be what saved it: no rebuild, no ship left on rails.
+  "ground under the ship is not where it was; the ship is not released step=Rebuild",
+  "never answered in [0-9]+ ticks; it stays on rails",
+  "kept ground pass threw",
+  "kept ground not checked",
+  "ground rebuild threw",
+  "farwatch rejected reason=",
+  "timejump refused reason=",
+  "Auto-record started",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

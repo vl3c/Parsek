@@ -1,0 +1,140 @@
+schema = 1
+id = "BPQ-2-burstpqs-grounded-ghosts"
+# GGH-1 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). Authored
+# 2026-12-28, not flown yet.
+#
+# BurstPQS computes the ground heights itself, bakes the ground's colliders on worker threads and
+# hands them over a tick or more later than stock. So: a kerbal stands and a seismometer is placed
+# on that ground, both are recorded, and after a rewind and a reload their ghosts are drawn at the
+# recorded height above it (0.05 m).
+#
+# Host, steps and tallies are GGH-1's; see that lane for where they come from.
+#
+# Fast-lane checklist: 1 no other host has BurstPQS; the rest as GGH-1; a check of the lane's
+# length is owed after the first green flight.
+tier = "operator"
+description = "GGH-1 with BurstPQS: a kerbal and a seismometer he places beside the lander on the Mun are recorded standing on the ground BurstPQS builds, and after Rewind-to-Launch and a reload their ghosts are drawn at the recorded height above it (todo BURSTPQS-SUPPORT)."
+instanceProfile = "modded-terrain"
+tags = ["BPQ-2", "burstpqs", "modded", "eva", "ground-science", "breaking-ground", "ghost-placement", "terrain-clearance", "rewind-to-launch", "mun"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft              = []
+
+# The index-0 asteroid (Ast. MII-526) goes, so the lander is what a Space Center save
+# focuses (EVA-9's recipe; savepatch keeps the boot focus on the lander, activeVessel 1 -> 0).
+[[fixture.liveState]]
+pid    = 2815888106
+remove = true
+
+# Jeb's own inventory: no take out of the pod, so the lander is never adopted into his tree
+# and stays in the rewind's world for the FLIGHT reload (EVA-9's 2026-10-22 note).
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene (EVA-6 / EVA-9).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bpq2-boot" },                    expect = "OK" },
+  # ACT 1: Jeb walks out 19 m from the lander (EVA-10: clear of its legs, so the placement
+  # ray hits the ground), the recording starts, he places the seismometer, steps ~7 m from
+  # it and stands still.
+  { cmd = "EvaExit",    args = { release = "true" }, label = "ex",           expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "19", bearing = "60" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "15", bearing = "75" }, expect = "OK", budget = 120 },
+  # 1x FLIGHT time: Jeb stands still to ex+50. The seismometer's own recording ends when it
+  # has settled (measured 2026-12-13 `_1127`: placed at ex+1.2, ended ex+14.4, then spawned
+  # real), so the check runs at ex+8, after the placement and the step, inside both.
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+50}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bpq2-commit-count-${c0.count}" }, expect = "OK" },
+  # ACT 2: Rewind-to-Launch lands at the Space Center 15 s before the kerbal recording;
+  # a Space Center save reloads FLIGHT on vessel 0, the lander, beside the site.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "bpq2-rewound" },                    expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "bpq2-rewound" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ACT 3: 1x to ex+8, where the kerbal's ghost and the seismometer's ghost both play
+  # from samples recorded standing on the ground.
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+8}", maxRate = "1" },         expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "GroundedGhostHeight" },         expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  # For a look: watch Jeb's ghost (the latest tree) from 6 m, let the watch camera settle,
+  # and photograph him.
+  { cmd = "EnterWatchMode", args = { tree = "latest", distance = "6", pitch = "-5" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+20}", maxRate = "1" },        expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "bpq2-grounded-ghosts" },    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["mun", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's rows, the kerbal and the seismometer: 14 at the end, 13 at the commit mark
+# (measured `2026-12-13_1235`).
+count = { min = 14, max = 14 }
+
+[expectations.logContracts]
+required = [
+  # BurstPQS builds the Mun's ground, compiled, and did not fall back to stock.
+  "\\[KSPBurst\\]: Burst compilation is enabled",
+  "\\[BurstPQS\\] BatchPQS enabled for surface Mun(?:\\s|$)",
+  "evaexit complete",
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  "evagroundscience step ground kerbal=Jebediah Kerman feetClearance=-?[0-9.]+ [^\\r\\n]*groundSource=raycast ok=true",
+  "MISSIONMARK label=bpq2-commit-count-13(?:\\s|$)",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # THE CHECK: the kerbal's ghost and the seismometer's ghost, each compared with its
+  # recorded height above the terrain after the frame drew (todo
+  # GHOST-GROUNDED-LIFTED-BY-TERRAIN-FLOOR: they stood 0.25 m and 0.5 m too high).
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=eva [^\\r\\n]*vessel='Jebediah Kerman' body=Mun [^\\r\\n]*verdict=ok",
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=vessel [^\\r\\n]*body=Mun [^\\r\\n]*verdict=ok",
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight summary: scene=FLIGHT [^\\r\\n]* bad=0 eva=[1-9][0-9]* vessel=[1-9][0-9]* ",
+  # The host must tell the fix from the old floor: a ghost recorded under 0.4 m (the old
+  # floor lifts it to 0.5 m), drawn at its recorded height.
+  "\\[GroundedGhostHeight\\] GroundedGhostHeight: kind=(?:eva|vessel) [^\\r\\n]* recordedClearance=(?:-0\\.[0-9]{3}|0\\.[0-3][0-9]{2}) [^\\r\\n]*verdict=ok",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=GroundedGhostHeight scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[BurstPQS\\] BatchPQS not supported for surface Mun",
+  # An exception with BurstPQS at the top of its stack.
+  "\\[EXC [^\\n]*\\n\\s*BurstPQS\\.",
+  "verdict=off-the-ground",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience step ground [^\\r\\n]*ok=false",
+  "Vessel Jebediah Kerman crashed through terrain",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  "invokerewindtolaunch refused",
+]
+
+[runtime]
+# Boot 300 + ~60 s of 1x flight + commit 120 + rewind 300 + save 120 + reload 300 + 1x wait
+# + RunTests 300 + save + margin.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
