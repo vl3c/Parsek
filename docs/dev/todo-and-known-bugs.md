@@ -44,6 +44,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056), OPEN; test tooling]
+
+- What should happen: a fault of the replay that nobody has read yet turns the lane red. Today the sweeps of the mod installs report only (`gating = false`), so PP-81 was green with 22 fails, 12 of them from three real faults.
+- The measures do not tell them apart: the Knes glow (a fault) and the overheated preheater (a known limit) both fail on `color-blob-px` alone. Someone has to look once.
+- Fix, not started: arm these lanes with the gate the stock lanes have (`partparity.gate_sweep`, a baseline plus the accepted-differences list) from the last flight that was read. Every fail read as a limit goes on the list with its reason, and a new or changed fail reds. A case whose `fx` check has no flame on one side only (Sterling's cluster thruster) can red without any list. A pack's first flight stays a reading, and its status row says "not read" until it was.
+
+---
+
 ## USI-PULSE-ENGINES-NO-BLASTS: USI's Orion and Medusa nuclear pulse engines show no blasts on a replay [FOUND 2026-12-28 by PP-69 (run 2026-12-28_1529), OPEN; mods, ghosts, low]
 
 - What should happen: while the engine burns, the replay flashes with every charge and its shock plate moves, as the real one does. Today the ghost shows neither.
