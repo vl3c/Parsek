@@ -78,9 +78,10 @@ namespace Parsek
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
-            if (state == null)
-                state = GroundTurnedQueryState(index, playbackUT);
+            if (state == null && (state = GroundTurnedQueryState(index, playbackUT)) != null)
+                state.shadowSections = shadowSections;
             // A re-aim window's climb and launch burns are drawn from its recording.
+            IPlaybackTrajectory flown = traj;
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
 
@@ -284,6 +285,13 @@ namespace Parsek
                 return true;
             }
 
+            if (GhostPlaybackEngine.TryFindOrbitAcrossShortHole(flown, playbackUT, out OrbitSegment acrossHole, out int acrossHoleIdx)
+                && TryResolveOrbitWorldPosition(new List<OrbitSegment> { acrossHole }, playbackUT,
+                    index * 10000 + acrossHoleIdx, out worldPos, state, coastLeadSeconds, flown))
+            {
+                return true;
+            }
+
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
                 && TryResolveOrbitWorldPosition(
@@ -454,6 +462,7 @@ namespace Parsek
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
+            turnBack.ShadowSections = state.shadowSections;
             turnBack.TurnedConicBodies = GhostPlaybackLogic.TurnedConicBodiesOf(state);
             return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
@@ -564,7 +573,8 @@ namespace Parsek
                 TrackSection section = trackSections[i];
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
                 {
-                    if (coasts && TryGoOnAlongOrbit(section, endUT, last, out point))
+                    if (coasts && TrajectoryMath.BoundaryFrame.TryGoOnAlongOrbit(section.recordedCheckpoints ?? section.checkpoints, endUT, last,
+                            UnrecordedCoastBridge.MinHoleSeconds, PlaybackBodyRotation, out point))
                         return true;
                     break;
                 }
@@ -587,31 +597,8 @@ namespace Parsek
 
         private static bool TryGoOnAlongNextOrbit(
             TrackSection checkpoint, double sectionEndUT, TrajectoryPoint last, out TrajectoryPoint point)
-            => TryGoOnAlongOrbit(checkpoint, Math.Max(sectionEndUT, checkpoint.startUT), last, out point);
-
-        // The last sample moved over the ground as the recorded orbit moves from the sample's time to the given instant.
-        // Only the way it goes is read from the orbit: the samples of a piece turned with its
-        // planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
-        private static bool TryGoOnAlongOrbit(
-            TrackSection checkpoint, double ut, TrajectoryPoint last, out TrajectoryPoint point)
-        {
-            point = last;
-            List<OrbitSegment> orbits = checkpoint.recordedCheckpoints ?? checkpoint.checkpoints;
-            if (!(ut > last.ut + 1e-6) || ut - last.ut >= UnrecordedCoastBridge.MinHoleSeconds
-                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, PlaybackBodyRotation,
-                    out string fromBody, out double fromLat, out double fromLon, out double fromAlt)
-                || !TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(orbits, ut, PlaybackBodyRotation,
-                    out string toBody, out double toLat, out double toLon, out double toAlt)
-                || !string.Equals(fromBody, last.bodyName, StringComparison.Ordinal)
-                || !string.Equals(toBody, last.bodyName, StringComparison.Ordinal))
-                return false;
-            double turned = (toLon - fromLon) % 360.0;
-            point.ut = ut;
-            point.latitude += toLat - fromLat;
-            point.longitude += turned > 180.0 ? turned - 360.0 : turned < -180.0 ? turned + 360.0 : turned;
-            point.altitude += toAlt - fromAlt;
-            return true;
-        }
+            => TrajectoryMath.BoundaryFrame.TryGoOnAlongOrbit(checkpoint.recordedCheckpoints ?? checkpoint.checkpoints,
+                Math.Max(sectionEndUT, checkpoint.startUT), last, UnrecordedCoastBridge.MinHoleSeconds, PlaybackBodyRotation, out point);
 
         private static TrajectoryMath.BoundaryFrame.BodyRotation? PlaybackBodyRotation(string bodyName)
         {
