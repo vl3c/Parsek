@@ -425,6 +425,7 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept()
         {
+            EnergyResources.LookupOverrideForTesting = name => name == "IntakeAtm";
             var anchor = Manifest(new[] { TransportPid },
                 Res(("ElectricCharge", 0.0), ("IntakeAir", 0.0), ("IntakeAtm", 0.0)), Res());
             var gains = RouteHarvestAnalysis.ComputeFullRunGains(anchor,

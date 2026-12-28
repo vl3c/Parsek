@@ -2113,6 +2113,7 @@ namespace Parsek.Tests
         [InlineData("IntakeAtm")]
         public void ComputeFlowClosure_IntakeGasNoise_Ignored(string gas)
         {
+            EnergyResources.LookupOverrideForTesting = name => name == "IntakeAtm";
             var residual = new Dictionary<string, double> { [gas] = 999.0 };
             FlowClosureResult closure = RouteAnalysisEngine.ComputeFlowClosure(
                 null,

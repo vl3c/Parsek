@@ -1617,3 +1617,9 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.Logistics.EnergyResources"
+reason = "which resources are never route cargo"
+[type.fields]
+scoopedResources = "process: the resources the loaded parts' intakes scoop, read once; parts never change after the game has loaded"

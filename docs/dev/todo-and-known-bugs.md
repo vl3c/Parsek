@@ -83,8 +83,9 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ## ~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~: a supply run with some mods' air intakes was refused [FOUND 2026-12-28 by reading, shown with a unit test; FIXED 2026-12-28; mods, logistics, low]
 
-- What was wrong: Mk2 Expansion, Near Future Aeronautics and Rational Resources give every intake a second gas, the Community Resource Pack's `IntakeAtm`. Routes ignored only stock's IntakeAir. On a run from an orbital depot down to a base in air the intakes filled on the way, so the ship docked with more of it than it started with and the run read as having gained cargo nobody saw it take.
-- Fix: `EnergyResources.IsNeverCargo` names it too (logistics design 19.4, the transferability rule). Old recordings gain it as well: the check reads what was recorded. Proof: `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept`, `ComputeFlowClosure_IntakeGasNoise_Ignored`.
+- What was wrong: Mk2 Expansion, Near Future Aeronautics and Rational Resources give every intake a second gas, the Community Resource Pack's `IntakeAtm`. Routes ignored only stock's IntakeAir. Firespitter's electric propellers (its own and Kerbal Aircraft Expansion's) do the same with `FSCoolant`, Feline Utility Rovers' engines with `FURIntakeOxygen` and `FURIntakeLiquid`, Mk2 Expansion's lift fans with `FanIntakeAir`. On a run from an orbital depot down to a base in air the intakes filled on the way, so the ship docked with more of it than it started with and the run read as having gained cargo nobody saw it take.
+- Fix: one rule for all of them (`EnergyResources.IsFreeScoop`, logistics design 19.4, the transferability rule): a resource that an intake of a loaded part scoops and that has no price is no cargo. `IntakeLqd` (sea water) has a price and stays cargo. Old recordings gain it as well: the check reads what was recorded. Proof: `IsFreeScoop_ScoopedAndWithoutPrice`, `ScoopedBy_StockIntakesAndModulesNamedSo`, `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept`, `ComputeFlowClosure_IntakeGasNoise_Ignored`.
+- Owed: PP-79 once more (install `modded-sterling`). Its cell `EnergiesAreNoCargo` now asks the game itself that `IntakeAtm` is no cargo and `IntakeLqd` still is.
 
 ---
 
