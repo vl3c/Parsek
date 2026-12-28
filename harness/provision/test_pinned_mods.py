@@ -274,6 +274,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                                    ["IRConnectionSystem"]),
             "dockingfunctions": ("1.0.11", "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085",
                                  ["DockingFunctions"]),
+            "ircanadarm": ("1.0.3", "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69",
+                           ["IRCanadarm"]),
+            "irkinematics": ("1.0.307", "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e",
+                             ["IRKinematics"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
