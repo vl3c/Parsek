@@ -15609,8 +15609,10 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+# modded-rescale works out the far-away look of every resized body on its first boot (not measured).
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
-                                                       "stock-nofixes": 600.0}
+                                                       "stock-nofixes": 600.0,
+                                                       "modded-rescale": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
