@@ -73,7 +73,7 @@ totals (section 6).
 | 1 | Kerbal Konstructs launch sites, with site packs (KSC Extended, KSC++, Water Launch Sites; Kerbin Side Remastered: no public source found, so not supported) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
 | 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | BUILT 2026-12-22 (section 9; lane KSW-1 green). Before: ships parked on the moved pad came back as real vessels, and the put-away circle sat on empty ground where the KSC used to be | Small |
 | 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | Never flown. A ship built at a base is not linked to the base, so a rewind to before the build may let the same parts be built twice; an orbital build couples the new ship to the station | Medium |
-| 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two ships into one through docking ports; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
+| 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | MKS and Konstruction READ 2026-12-28 (section 4). Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two docked ships into one, and by reading the replay then loses one half; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
 | 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
 | 6 | Ground Construction (kits assembled by kerbals at a base) | 0.33M | Never flown; listed as outdated for 1.12.4 and later | Medium; only if it is maintained |
 | 7 | 3D printing: Sandcastle, OSE Workshop | 0.06M / 0.02M + 0.02M | Probably fine: printed parts land in stock inventories, which Parsek records | Small, measure only |
@@ -118,8 +118,11 @@ totals (section 6).
 4. Colony mods. Pin MKS and Pathfinder on a test install and fly a base-building run with a route
    delivering to it. Expected limits: MKS production, its planetary logistics and its route system
    (WOLF) live in its own save data and catch up when a base loads, so they roll back on a rewind
-   like other mod data (a user guide line); Konstruction welding needs one flight to see how the
-   replay draws the merged ship. Kerbal Colonies colonies are Kerbal Konstructs scenery, not
+   like other mod data (a user guide line); Konstruction and MKS were read
+   from source on 2026-12-28 (compatibility notes, "Umbra Space Industries"): the weld fault, the
+   crane arms and the missing MKS motions are small to medium (todo
+   KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP, USI-KONSTRUCTION-AND-MKS), ships built at the orbital
+   shipyard belong with rank 3, and MKS's career, logistics and WOLF stay limits. No go yet. Kerbal Colonies colonies are Kerbal Konstructs scenery, not
    vessels: a route delivers only to a vessel, so they stay outside routes unless the owner wants
    otherwise. Kerbal Planetary Base Systems (part mod list, rank 7) pairs with this install.
 5. Kerbal Konstructs facilities. The hangar stores a ship by taking it out of the game
