@@ -38,6 +38,8 @@ class RouteSimulatorTests(unittest.TestCase):
             ["pairs.js", "--check", "7"],
             ["random-routes.js", "60", "stock", "1"],
             ["random-routes.js", "60", "opm", "1"],
+            ["random-routes.js", "60", "x25", "1"],
+            ["random-routes.js", "30", "jnsq", "1"],
         ):
             with self.subTest(check=" ".join(check)):
                 run = subprocess.run(

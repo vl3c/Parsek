@@ -1,11 +1,11 @@
 // ---- "All trips": a small graph for every trip from one place to another, with the launches of the Ideal and of today's game under each
 // other. The Ideal is worked out here (route.js). Today's game is read from TRIPS (trips.json): what the game's own scheduler and replay
-// do with a test flight of that trip, written by SimulatorTripsTests in Source/Parsek.Tests in the way of game.json, with the ways in it. Trips with a body of another planet system are not in the file: there routes have the estimate of today.js, and loops nothing.
+// do with a test flight of that trip, written by SimulatorTripsTests in Source/Parsek.Tests in the way of game.json, with the ways in it. Trips with a body of another planet system are not in the file: with Outer Planets Mod routes have the estimate of today.js there, and loops nothing. Among larger planets there is only the Ideal.
 const tripBodies = () => {
     const at = (b) => (up(b).includes("Kerbin") ? 0 : 1);
     return NAMES.filter((b) => O[b].par && b != DOT).sort((a, b) => at(a) - at(b));
   },
-  inFile = (b) => !BODIES[SYS] || SYS == STOCK || !BODIES[SYS][b],
+  inFile = (b) => !larger() && (SYS == STOCK || !BODIES[SYS][b]),
   placeName2 = (p) => (p.b == "Kerbin" && p.g ? "KSC" : `${p.b} ${p.g ? "base" : "station"}`),
   // the places of the planet system that is shown: the ground of every body and a station round it
   // Kerbin and its moons first, then outwards
@@ -64,6 +64,8 @@ function tripOf(t) {
     const G = tripGame(t, REP);
     is.old = G ? { ...G, Q: G.N } : { no: "Not worked out yet." };
   }
+  // the estimate is made for stock's sizes: here it would show faults that the game does not have
+  else if (larger()) is.old = { no: "Not worked out for larger planets, but for the numbered examples.", say: "not worked out" };
   else if (R && notToday(R)) is.old = { no: "Not worked out: a loop to a station round the body it starts at is not timed like a route.", say: "not worked out" };
   else {
     const o = more(R, runsOld, N);
