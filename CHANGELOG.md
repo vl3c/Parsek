@@ -180,6 +180,8 @@ Not released yet.
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
+- **A ship that came back after one rewind and was then lost outside flight stays lost** after the
+  next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 
 ## 1.0.6
 
