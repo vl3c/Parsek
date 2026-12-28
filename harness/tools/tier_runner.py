@@ -201,7 +201,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # (modded-restock plus RealChute, operator lanes PP-16 / PP-17 only), modded-parts
 # (modded-restock plus the pinned part mods, operator part parity lanes PP-20 and up
 # only), modded-planets (modded-compat plus Outer Planets Mod, operator lane OPM-1
-# only), modded-sites (stock-minimal plus the launch-site mods, operator lanes KKS-1 /
+# only), modded-sites (stock-minimal plus the launch-site mods, operator lanes KKS-1, KSCE-1, KSCE-2 /
 # KSW-1 only), modded-planes, modded-rockets and modded-bluedog (modded-restock plus the
 # part packs, operator lanes PP-30 to PP-35 and, with Firefly, PP-73 to PP-76 only),
 # modded-discovery (stock-minimal plus ResearchBodies, operator lane RBD-1 only), modded-procedural (modded-restock plus the
