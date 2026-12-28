@@ -266,8 +266,9 @@ namespace Parsek
                 var light = p.FindModuleImplementing<ModuleLight>();
                 if (light == null)
                 {
-                    PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
-                        state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
+                    if (!PartStatePoller.PollKerbalLamp(p, state.lightsOn, ut, treeRec.PartEvents, "BgRecorder"))
+                        PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
+                            state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
                     continue;
                 }
 

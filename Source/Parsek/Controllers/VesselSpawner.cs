@@ -453,7 +453,8 @@ namespace Parsek
                 // lost cargo). No capture on the snapshot keeps the roster inventory.
                 crewInventoryRestore = CrewInventorySnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
 
-                var runningHarvesters = SpawnedHarvesterRestore.CollectActiveHarvesters(spawnNode);
+                var runningHarvesters = SpawnedHarvesterRestore.CollectActiveHarvesters(
+                    spawnNode, SpawnedHarvesterRestore.IsHarvesterModuleName);
                 pv = new ProtoVessel(spawnNode, HighLogic.CurrentGame);
                 HighLogic.CurrentGame.flightState.protoVessels.Add(pv);
                 pv.Load(HighLogic.CurrentGame.flightState);
