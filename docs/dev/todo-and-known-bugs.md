@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN: a ship Parsek put back and that is destroyed at the Space Center or in the Tracking Station is not remembered as lost~~ [FOUND 2026-12-28 by reading; career timeline; rare in stock, common with an orbit decay mod; FIXED 2026-12-28, lane SOI-4]
+
+- The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost.
+- What happened: outside flight every loss of a put-back ship was taken for a failed spawn, because only a flight keeps when it saw the ship stand. No row was written, and after a rewind the ship came back and outlived its loss.
+- Stock can do it: `Vessel.CheckKill` runs under time warp in both scenes, for example on a ship whose orbit meets a moon.
+- Fix: Parsek notes when it puts a ship back (`PutBackShips`). Outside flight a loss is a failed spawn only within 5 s of that, or within 60 frames: stock first checks a new ship after 25 frames, which in time warp is far more than 5 s (decompiled `Vessel.PhysicsHoldExpired`). Any other loss writes its row at once. In flight nothing changes.
+- Lane SOI-4 has two new cells: a put-back ship that rails warp takes into the Mun, and one put back under the ground in warp.
+
+---
+
 ## ~~REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; with crew respawn off they can die before it comes back~~ [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; Re-Fly, crew, high; FIXED 2026-12-28, PR 3984, lane RF-32]
 
 - What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
@@ -144,6 +154,19 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
+## ~~BACKGROUND-RESOURCE-PROCESSING: the mod Background Resource Processing changes the tanks of ships nobody flies, and Parsek did not know~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 0.3.4; BUILT 2026-12-28, unit tests, lane PP-130 live-proven the same day (`2026-12-28_1852`)]
+
+The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
+
+- **A supply route read old amounts.** The saved tanks are as old as the last change of a rate, days sometimes, so a route waited for cargo that was there. Every route read and write of an unloaded ship settles that ship first (the constructors of the two probes and the two writers), and after a write the mod takes over the new amounts and works out its rates again, or a drill that stopped on full tanks never starts again. A ship that unloads gets its new tanks linked at once.
+- **A Parsek time jump counted as production time.** `ConverterJumpPolicy.Apply` now takes the jumped span out of the mod's clock too.
+- **A ship put back from a recording came with the mod's state of the last game save** and under old part ids. The snapshot now gets the state of its own moment (or none), the spawn carries it to the new part ids, and the spans jumped before the spawn are taken out.
+- **The far watch's camera part was refused,** because the mod adds its module to every ship (`CameraDrone.AllowedModVesselModules`).
+- Checked, nothing to do: a depot that fills by itself is no proof of cargo flown there, because the mod does nothing on a loaded ship and a dock window is read on loaded ships. Routes still ignore electric charge.
+- Not covered: Kerbalism's own background work (the mod refuses to run beside it, and Kerbalism is not supported).
+
+---
+
 ## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, not seen in the game; mod support, low; owner go 2026-12-28, after the current bug fixes; OPEN]
 
 - Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. `FlightRecorder.OnPartJointBreak` finds a parent and the part's own attach joint, and records a Decoupled event. The deferred check finds no new vessel (`WithinSegment`) and keeps the event; `ApplyDecoupledPartEvent` hides the part and everything behind it.
@@ -220,6 +243,15 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 - `KerbalKonstructsCompat.RecoveryReason` tells recoveries apart by the ship's id (`Vessel.id`). A ship that undocks or decouples after the rewind point gets a new id when that part of the flight is flown again, so its second recovery is another payment and not a repeat. The crew's recovery reputation had the same fault and is now named by the kerbal and `Part.missionID`, which every part keeps from its launch (`CrewRecoveryScope`).
 - Direction: name the money by the root part's `missionID` and the ship's name, and check two ships of one launch with the same name.
+
+---
+
+## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 green 2026-12-28; mod support, low]
+
+- Easy Vessel Switch 2.3, `EasyVesselSwitch.Controller.HandleVesselSelection`: with Alt held, a click on a part calls `FlightGlobals.ForceSetActiveVessel` for its ship. No Re-Fly check and no merge / discard step. A ghost, a far watch and a Mission Rewatch are covered (`GhostVesselForceSwitchPatch`, `CameraDroneSwitchTokenPatch`).
+- `HandleCameraFocusSelection`: with O held, a click makes a part the camera's target, also during a watch.
+- Fix: the call in the mod's own method is replaced by `EasyVesselSwitch.Switch`, which gives it the gates of the `[` / `]` keys, whose stock call it is: `ReFlySwitchGate`, the vessel switching lock, `TryTakePreSwitch`, else the mod's own switch, with no intent armed. In a near watch the click ends the watch first, as in a far watch. The camera click is skipped while a watch holds the camera, as HullcamVDS is. Another shape of the mod: one warning, and it works as before.
+- Compatibility notes: "Easy Vessel Switch".
 
 ---
 
@@ -432,20 +464,24 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
 - It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
 
-## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; OPEN]
+## ~~ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; FIXED 2026-12-28, unit tests and flight PP-108]
 
 - What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
 - What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
 - Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
 - Station Science needs no other mod for it: in its default Auto mode a lab switches its lights off when its ship loads, on again when it works, and off when it stops. Each switch is an event after the recording's start, so a visit to a station with a working lab is probably kept and claims the station, though the player did nothing. Not with SystemHeat, whose patch leaves the labs dark.
-- Fix idea: treat the clip as a light in both classifiers when the part carries a known light owner (`StationScienceModule`, `SampleAnalyzer`; today listed only in `PartParityStateRules.LightsOwnerModules`), looked up in the recording's snapshot as `CountConvertersOnPart` does. Unit tests, and the visit once in a lane without SystemHeat.
+- Fix: `LightOnlyClips` names the four parts of Station Science whose clip changes only the glow color (read from the model files) and takes only the part's first `ModuleAnimateGeneric`, so a part that also moves, another clip on the lab or a part no snapshot shows still counts. `SwitchSegmentNoOpClassifier` skips it (`lightClips=` in the log) and the chain walker asks `GhostingTriggerClassifier.ChangesTheVessel`. The recorder, the replay and the optimizer's own check (`HasGhostingTriggerEvents`) are unchanged, so no committed recording is cut or joined anew.
+- Left: another mod whose lights are a clip needs its parts named in `LightOnlyClips`. A lab that stops by itself still keeps the visit through its converter event (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE).
+- Tests: `StationScienceTests` (red before the fix). Flown: lane PP-108-lab-lights-visit-discarded (green 2026-12-28, `2026-12-28_1822`), a visit to a ship with a Spectrometron (on `modded-parts`; its SystemHeat patch stops the lights of the three labs, not those of this part).
 
-## STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE: after a rewind the 30 times first-time pay of a Station Science contract can be earned twice [FOUND 2026-12-28 by reading Station Science 2.6.2.1, not seen in the game; mod support, contracts, medium; OPEN]
+## ~~STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE: after a rewind the 30 times first-time pay of a Station Science contract can be earned twice~~ [FOUND 2026-12-28 by reading Station Science 2.6.2.1, not seen in the game; mod support, contracts, medium; FIXED 2026-12-28, unit tests]
 
 - What should happen: a goal the committed future already accepts is not offered a second time before that date (`docs/parsek-game-actions-and-resources-recorder-design.md` 3.15 step 8).
 - What happens: the first contract per experiment and planet pays 30 times the funds and twice the science and reputation. "First" means that no finished contract of the pair is in the game. The player finishes one, rewinds to before it was offered, and the mod can offer the pair as first again; both pay. With the contract already offered or active at the rewind point the mod itself refuses a second.
 - Cause: the twin rule sees neither identity. Stock's `ContractID` is different every time, because the mod's parameters build it from `GetHashCode()`, and `ContractGoalKey` covers three stock types only.
-- Fix idea: a goal key for `StnSciContract` (experiment and planet, saved as `experimentType` / `targetBody`), only while no contract of the pair is finished. That offer comes once per career, as the owner's rule of 2026-10-27 asks; a later repeat at normal pay keeps no key and is never blocked. Unit tests are enough.
+- Fix: a goal key for `StnSciContract` (experiment and planet), read through the mod's public getters and only while no completed contract of the pair is in the game, the mod's own test for the bonus. So the first offer stays out until the committed accept is past, and a repeat at normal pay has no key on either side and is never blocked. Only offers are held back; nothing earned changes.
+- Left: an accept filed before this version has no key and holds nothing back.
+- Tests: `StationScienceTests` (red before the fix), `ModUpdateCheckTests`.
 
 ## ~~BARN-KIT-CONTRACT-SLOTS-BY-TIER: with a mod that adds Mission Control levels, a later upgrade is read with the contract limit of another level~~ [FOUND 2026-12-28 by reading CustomBarnKit 1.1.23.1, not seen in the game; mod support, low; FIXED 2026-12-28, unit tests]
 

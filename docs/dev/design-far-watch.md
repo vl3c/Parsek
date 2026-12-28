@@ -583,6 +583,7 @@ With Physics Range Extender the time in which the mod has the focus on a far lan
 | An alarm bound to the ship | stock `AlarmClockScenario` alarms with the ship's `vesselId` | 60 s, plus the alarm's own warp drop |
 | Alarm Jump to the ship | `AlarmJumpSwitchPatch` | ends the watch (ruled) |
 | Alarm Jump / Switch To / map Switch To another vessel | `AlarmJumpSwitchPatch`, the alarm list's Switch To (`AlarmClockUIFrame.OnSwitchTo`, refused by the switch-token patch and replayed after the hand-back, 12.2), `MapFocusObjectOnSelectPatch` | hand back first, then today's rules run (ruled) |
+| A click on another vessel with the mod Easy Vessel Switch | `EasyVesselSwitchPatch`; in a far watch the switch-token patch | the same; in a near watch the watch ends first, too |
 
 ### 8.6 The watch warp cap (owner rulings 2026-12-13, 100x since 2026-12-15)
 

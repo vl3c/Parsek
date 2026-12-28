@@ -760,6 +760,8 @@ Done:
   KSC Switcher; KSC Enhanced since 1.0.7.
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
+- **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
+  ship's tanks as they are now, and a time jump makes nothing.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
@@ -768,6 +770,7 @@ Done:
 - **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6).
 - **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
   and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
+- **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
@@ -778,7 +781,7 @@ Done:
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-range`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-background`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:

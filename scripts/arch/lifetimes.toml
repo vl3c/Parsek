@@ -1640,6 +1640,12 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.PutBackShips"
+reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
+[type.fields]
+moments = "process: read only within 5 s or 60 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
+
+[[type]]
 name = "Parsek.SettledSceneNotices"
 reason = "the screen messages that wait for the next settled scene"
 [type.fields]
@@ -1669,3 +1675,10 @@ reason = "the focus Physics Range Extender borrows for about two seconds and the
 name = "Parsek.Patches.PhysicsRangeExtenderClipPatch"
 default = "scoped"
 reason = "true while a replay is watched, written again on every camera step of the mod"
+
+[[type]]
+name = "Parsek.BackgroundResourceBridge"
+reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's three types, null without the mod"

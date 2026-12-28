@@ -791,6 +791,7 @@ namespace Parsek
         {
             if (v == null) return;
             if (GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
+            BackgroundResourceBridge.NoteUnloaded(v);
             uint pid = v.persistentId;
             loadedAnchorVessels.Remove(pid);
 

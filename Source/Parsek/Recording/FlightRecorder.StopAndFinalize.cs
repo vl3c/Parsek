@@ -1116,7 +1116,8 @@ namespace Parsek
                 return;
 
             SnapshotBackupCost cost;
-            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost);
+            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost,
+                recordBackground: force && reason != "destroy_event");
             snapshotBackupCosts.Add(cost, periodic: !force, succeeded: snapshot != null);
 
             if (snapshot != null)
