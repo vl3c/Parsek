@@ -161,6 +161,10 @@ namespace Parsek
             public int VesselsPreserved;
 
             public int VesselsRemoved;
+
+            /// <summary>Kerbals of the removed ships set Available in the save's roster (<see cref="FreeCrewOfRemovedVessels"/>).</summary>
+            public int CrewFreed;
+
             public int SelectedActiveIndex;
             public int ThrottleResets;
             public int SidecarEpochsRefreshed;
@@ -301,6 +305,7 @@ namespace Parsek
                 flightState.RemoveNode(remove[i]);
 
             result.VesselsRemoved = remove.Count;
+            result.CrewFreed = FreeCrewOfRemovedVessels(gameNode, remove, flightState.GetNodes("VESSEL"));
             SetOrAddValue(flightState, "activeVessel",
                 Math.Max(0, result.SelectedActiveIndex).ToString(CultureInfo.InvariantCulture));
             int sidecarSkipped;
@@ -314,12 +319,57 @@ namespace Parsek
                 $"Re-Fly save scrub applied: rp={rp.RewindPointId} slot={selectedSlotIndex} " +
                 $"vesselsBefore={result.VesselCountBefore} kept={result.VesselsKept} " +
                 $"preserved={result.VesselsPreserved} " +
-                $"removed={result.VesselsRemoved} activeVessel={result.SelectedActiveIndex} " +
+                $"removed={result.VesselsRemoved} crewFreed={result.CrewFreed} activeVessel={result.SelectedActiveIndex} " +
                 $"throttleResets={result.ThrottleResets} orbitsRepaired={result.OrbitsRepaired} " +
                 $"sidecarEpochsRefreshed={result.SidecarEpochsRefreshed} " +
                 $"sidecarEpochRefreshSkipped={result.SidecarEpochRefreshSkipped} " +
                 $"path='{sfsPath}'");
             return result;
+        }
+
+        /// <summary>
+        /// Sets the kerbals aboard the <paramref name="removed"/> ships Available in the save's own
+        /// roster, and returns how many. Those ships come back with their crew at the end of their
+        /// recordings, but until then no ship names these kerbals: stock's next save sets an Assigned
+        /// kerbal without a ship Missing for 2000 s (<c>KerbalRoster.ValidateAssignments</c>,
+        /// decompiled), a scene load after that kills him when crew respawn is off
+        /// (<c>ProtoCrewMember.CheckRespawnTimer</c>), and the end spawn gives up a ship whose crew is
+        /// dead. Done in the file, so it holds from the flight's first save on.
+        /// Their reservations keep them out of the crew lists. A kerbal aboard a ship that stays, one
+        /// who is not Assigned, and a tourist or a kerbal to rescue (stock marks only its own crew)
+        /// keep their status.
+        /// </summary>
+        internal static int FreeCrewOfRemovedVessels(
+            ConfigNode gameNode, IList<ConfigNode> removed, IList<ConfigNode> kept)
+        {
+            ConfigNode roster = gameNode?.GetNode("ROSTER");
+            if (roster == null || removed == null || removed.Count == 0)
+                return 0;
+            var stranded = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < removed.Count; i++)
+                stranded.UnionWith(CrewReservationManager.ExtractCrewFromSnapshot(removed[i]));
+            for (int i = 0; kept != null && i < kept.Count; i++)
+                stranded.ExceptWith(CrewReservationManager.ExtractCrewFromSnapshot(kept[i]));
+            if (stranded.Count == 0)
+                return 0;
+
+            string assigned = ProtoCrewMember.RosterStatus.Assigned.ToString();
+            string crewType = ProtoCrewMember.KerbalType.Crew.ToString();
+            var freed = new List<string>();
+            foreach (ConfigNode kerbal in roster.GetNodes("KERBAL"))
+            {
+                string name = kerbal.GetValue("name");
+                if (name == null || !stranded.Contains(name) || kerbal.GetValue("state") != assigned
+                    || kerbal.GetValue("type") != crewType)
+                    continue;
+                kerbal.SetValue("state", ProtoCrewMember.RosterStatus.Available.ToString());
+                freed.Add(name);
+            }
+            if (freed.Count > 0)
+                ParsekLog.Info(InvokeTag,
+                    $"Re-Fly save scrub: crew of the removed ship(s) set Available: [{string.Join(", ", freed.ToArray())}] " +
+                    "(they come back with their ship at the end of its recording)");
+            return freed.Count;
         }
 
         /// <summary>

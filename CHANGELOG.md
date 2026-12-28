@@ -36,6 +36,8 @@ Not released yet.
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **The crew of the ship you do not fly again no longer dies during a long Re-Fly** when crew
+  respawn is off, so the ship comes back with its crew. (REFLY-STRANDED-CREW-CAN-DIE)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
