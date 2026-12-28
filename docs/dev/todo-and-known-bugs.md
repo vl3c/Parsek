@@ -3563,7 +3563,7 @@ Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `S
 
 ---
 
-## MP-EXTRA-MILESTONES: achievements as extra entries of the scoring table [BUILT 2026-12-28, unit tests green; OPEN: lane RACE-54 to be flown green; multiplayer R7-15, design 7.9 "Extra entries"]
+## MP-EXTRA-MILESTONES: achievements as extra entries of the scoring table [BUILT 2026-12-28, unit tests and lane RACE-54 green (run 2026-12-28_2138); multiplayer R7-15, design 7.9 "Extra entries"]
 
 What: 23 rows, 683 points, beside the 93 rows, which are unchanged: the first anomaly on each of 15 worlds, landings at the own space center, runway and pad,
 all moons of Kerbin and of Jool, flags on 5, 10 and 14 worlds (`RaceCore/LadderAchievements.cs`, `RaceSets.cs`). A new game's green monoliths stand where the race id puts them, the same for every player.

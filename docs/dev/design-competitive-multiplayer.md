@@ -2790,7 +2790,7 @@ It keeps the id `standard-1`: no player has a game with the points of before. Fr
 new id beside the old table.
 
 **Extra entries: achievements** (owner, 2026-12-28: "with points, but there are extra entries in the scoring table, don't
-change the scoring system we already have"; R7-15, built 2026-12-28; its lane RACE-54 has not flown). The 93 rows above keep their points, and the places, the proof
+change the scoring system we already have"; R7-15, built 2026-12-28; flown green by RACE-54). The 93 rows above keep their points, and the places, the proof
 and the marks of 7.8 hold for the new rows as for every other. 23 rows, 683 points, so a full table is 116 rows and 5243 points.
 The owner chose the kinds; the exact rows and points below were filled in from his rule that points follow stock, and he can
 change any of them until the release.

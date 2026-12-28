@@ -294,7 +294,7 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-15 Achievements as extra entries of the scoring table
 
-- **Status:** ruled by the owner on 2026-12-28 (design section 0), built the same day; the lane RACE-54 has flown twice, not green yet (see "First flight"). In before the first release with multiplayer:
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), built the same day; the lane RACE-54 is green (run 2026-12-28_2138, the third flight). In before the first release with multiplayer:
   until then `standard-1` can take rows, afterwards a new table needs a new id beside it.
 - **What the player gets:** the 23 rows of design 7.9 "Extra entries", in all three tabs and in the messages, like every other row.
 - **What is there already** (read in the code, not flown): stock's progress nodes `POI<world><name>`, `KSCLanding`,
@@ -339,6 +339,7 @@ Owner: "we need notification messages in the color of the player when they do so
   - *First flight* (2026-12-28_1940): the anomaly, the runway and the pad of a moved space center complete and reach the board. The pad and the runway did not bring `KSCLanding`: at the first level
     their names are plain `LaunchPad` and `Runway`, and `KSC` is the name of the grounds. The entry stays stock's; its hover says the grounds, and the lane lands there too.
     Second flight (2026-12-28_2113): all five complete at a moved space center and are on the board; red on a check of the ledger (todo EARNINGS-CHECK-CUT-IN-MERGED-PAY).
+    Third flight (2026-12-28_2138): green. RACE-7, 9, 10 and 26 flew green with it.
   - *Flown by nobody:* the sets, the anomalies of other worlds, a landing here that scores (the lane teleports, so its dates bring 0 points).
 
 ### R7-11 A multiplayer save opens only with Parsek

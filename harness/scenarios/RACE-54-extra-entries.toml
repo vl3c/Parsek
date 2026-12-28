@@ -3,7 +3,7 @@ id = "RACE-54-extra-entries"
 tier = "operator"
 # =====================================================================================
 # THE SCORING TABLE'S EXTRA ENTRIES, FLOWN (multiplayer R7-15; design docs/dev/design-competitive-multiplayer.md 7.9
-# "Extra entries"; docs/dev/plans/multiplayer/r7-owner-review.md). AUTHORED 2026-12-28; flown twice, no entry missing in the second.
+# "Extra entries"; docs/dev/plans/multiplayer/r7-owner-review.md). AUTHORED 2026-12-28; GREEN 2026-12-28_2138.
 #
 # WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
 #   one place  In Ana's save and in Bob's stock draws Kerbin's green monolith at the same spot, and it stands there: the save
