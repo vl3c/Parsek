@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>What a loop draws of <see cref="RetouchedFlights"/>, and the seconds after a launch at which their lanes look.</summary>
+    [Collection("Sequential")]
+    public class RetouchedFlightsTests : IDisposable
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world = LoopWorld.Stock();
+
+        public RetouchedFlightsTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // catches: laps counted on the orbit the ship left at once, so that it jumps by some hundred metres where they are left out.
+        [Fact]
+        public void TheLongWait_LeavesOutItsLapsWithoutAJump()
+        {
+            LoopFlight l = ForgedFlights.Play(world, RetouchedFlights.Make(world, RetouchedFlights.LongWait), false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            GhostPlaybackLogic.LoopCut cut = l.Unit.LoiterCuts.OrderByDescending(c => c.LengthSeconds).First();
+            Assert.True(cut.LengthSeconds > 100.0 * 1958.0, "only " + cut.LengthSeconds.ToString("R", IC) + " s are left out");
+            LaunchTable.Launch first = LaunchTable.First(l.Unit, 1)[0];
+            double at = first.UT + GhostPlaybackLogic.CompressSpanUT(cut.StartUT, l.Unit.LoiterCuts) - l.Unit.SpanStartUT;
+            output.WriteLine("launch " + first.UT.ToString("R", IC) + ", laps left out after " + (at - first.UT).ToString("R", IC) + " s: " + cut.LengthSeconds.ToString("R", IC) + " s from recorded " + cut.StartUT.ToString("R", IC));
+
+            var probe = new ReplayProbe(l);
+            Vector3d Place(double live)
+            {
+                List<ProbeGhost> shown = probe.Flight(live).Where(g => g.Placed && !g.NextCopy).ToList();
+                Assert.True(shown.Count == 1, shown.Count + " ghosts at " + (live - first.UT).ToString("R", IC));
+                Assert.Equal("Kerbin", shown[0].Body);
+                return shown[0].Pos - world.BodyPos("Kerbin", live);
+            }
+            // The same second three times: before the cut, over it and after it. Each is 2.2 km of the orbit.
+            double before = (Place(at - 1.0) - Place(at - 2.0)).magnitude, over = (Place(at + 0.5) - Place(at - 0.5)).magnitude, after = (Place(at + 2.0) - Place(at + 1.0)).magnitude;
+            output.WriteLine("in a second: before " + before.ToString("F2", IC) + " m, over it " + over.ToString("F2", IC) + " m, after " + after.ToString("F2", IC) + " m");
+            Assert.InRange(over, before - 20.0, before + 20.0);
+            Assert.InRange(after, before - 1.0, before + 1.0);
+        }
+
+        // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
+        // records it again.
+        [Fact]
+        public void TheDepotRecordedAgain_IsDrawnInBetween_WhileTheRealOneIsGone()
+        {
+            ForgedFlight f = RetouchedFlights.Make(world, RetouchedFlights.DepotAgain);
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            double undock = f.Itinerary.Single(e => e.Kind == ForgedEventKind.Undock).UT;
+            uint station = f.Stations.Single().Pid;
+            Assert.True(f.EndUT > undock + RetouchedFlights.AgainAfterSeconds + 600.0, "the flight ends too early");
+            LaunchTable.Launch first = LaunchTable.First(l.Unit, 1)[0];
+            output.WriteLine("launch " + first.UT.ToString("R", IC) + ", undock after " + (undock - f.StartUT).ToString("R", IC) + " s, flight " + (f.EndUT - f.StartUT).ToString("R", IC) + " s, cuts " + (l.Unit.LoiterCuts?.Count ?? 0));
+
+            var probe = new ReplayProbe(l);
+            var drawn = new List<string>();
+            foreach (double s in new[] { 5.0, 30.0, 600.0, 1200.0, RetouchedFlights.AgainAfterSeconds - 5.0, RetouchedFlights.AgainAfterSeconds + 10.0, RetouchedFlights.AgainAfterSeconds + 60.0 })
+            {
+                double live = first.UT + undock - f.StartUT + s;
+                List<ProbeGhost> shown = probe.Flight(live).Where(g => l.Committed[g.Member].VesselPersistentId == station).ToList();
+                drawn.Add(shown.Count.ToString(IC));
+                foreach (ProbeGhost g in shown)
+                    output.WriteLine(s.ToString("F0", IC) + " s: " + l.Committed[g.Member].RecordingId + " " + (g.Reason ?? "at " + ((g.Pos - world.BodyPos("Kerbin", live)).magnitude - 600e3).ToString("F0", IC) + " m"));
+            }
+            Assert.Equal("1 1 1 1 1 1 0", string.Join(" ", drawn));
+        }
+    }
+}

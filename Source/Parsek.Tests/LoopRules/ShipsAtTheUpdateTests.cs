@@ -194,14 +194,7 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Stop.Orbit("Kerbin", 100e3, 400) }.Concat(then).ToArray());
             f.Name = name;
-            // The wait begins with an orbit the ship left again at once, 20 cm higher.
-            Recording waits = f.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Kerbin" && s.endUT - s.startUT > 100.0 * 1958.0));
-            int at = waits.OrbitSegments.FindIndex(s => s.bodyName == "Kerbin" && s.endUT - s.startUT > 100.0 * 1958.0);
-            OrbitSegment left = waits.OrbitSegments[at], stayed = left;
-            left.endUT = stayed.startUT = left.startUT + 0.76;
-            left.semiMajorAxis += 0.2;
-            waits.OrbitSegments[at] = stayed;
-            waits.OrbitSegments.Insert(at, left);
+            RetouchedFlights.LeaveTheFirstOrbitAtOnce(f);
             f.PutInStore();
             return f;
         }
