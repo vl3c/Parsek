@@ -279,6 +279,34 @@ namespace Parsek.Tests
             Assert.Equal(keptSma == firstSma ? 100.0 : second, one.epoch); // its own place on it goes with the orbit
         }
 
+        // catches: an orbit the recorder cut into pieces judged by its first piece, or by its longest, so that a shorter time on
+        // another orbit gives the place for the whole wait.
+        [Theory]
+        [InlineData("0:3,0:699997,2:1000", 0, 0)]
+        [InlineData("2:1000,0:3,0:699997", 0, 1)]
+        [InlineData("0:400,0:400,0:400,2:1000", 0, 0)]
+        [InlineData("2:1000,0:400,0:400,0:400", 0, 1)]
+        [InlineData("0:400,0:400,2:1000,2:5", 2, 2)]
+        public void CoalesceSameOrbitFragments_CountsTheTimeOfAnOrbitInPieces(string pieces, int keptTenths, int keptFrom)
+        {
+            var segs = new List<OrbitSegment>();
+            double at = 100.0;
+            foreach (string piece in pieces.Split(','))
+            {
+                string[] p = piece.Split(':');
+                double end = at + double.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture);
+                var seg = Seg("Kerbin", at, end, at, sma: 700000.0 + 0.1 * int.Parse(p[0]));
+                seg.angularVelocity = new UnityEngine.Vector3(segs.Count + 1, 0f, 0f);
+                segs.Add(seg);
+                at = end;
+            }
+            OrbitSegment one = Assert.Single(TrajectoryMath.CoalesceSameOrbitFragments(segs));
+            Assert.Equal(700000.0 + 0.1 * keptTenths, one.semiMajorAxis);
+            Assert.Equal(segs[keptFrom].epoch, one.epoch);
+            Assert.Equal(at, one.endUT);
+            Assert.Equal(1f, one.angularVelocity.x); // told at the start of the first piece, so it stays with it
+        }
+
         [Fact]
         public void CoalesceSameOrbitFragments_KeepsRealManeuverBoundary()
         {

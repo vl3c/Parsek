@@ -441,12 +441,14 @@ namespace Parsek
         /// re-aim sorts before calling). Never mutates the recorded data - it returns a NEW list.</para>
         ///
         /// <para>Merges adjacent segments while <see cref="AreOrbitSegmentsEquivalentForMapDisplay"/>
-        /// holds AND <c>isPredicted</c> matches, taking [first.startUT, last.endUT] and KEEPING the elements /
-        /// epoch / frame of the fragment flown LONGEST, the first of equally long ones (the predicate ignores epoch +
-        /// mean anomaly; a fragment's own epoch anchors the merged arc). The predicate forgives 10 m of semi-major axis,
+        /// holds AND <c>isPredicted</c> matches, taking [first.startUT, last.endUT] and KEEPING the elements +
+        /// epoch of the orbit flown LONGEST, the first of equally long ones (the predicate ignores epoch + mean anomaly; a
+        /// fragment's own epoch anchors the merged arc). The attitude stays the first fragment's: it is told at its start.
+        /// The predicate forgives 10 m of semi-major axis,
         /// and a wait that begins with a second on an orbit 20 cm higher is 750 m off after 400 laps of that one: drawn
-        /// on the orbit the ship stayed on, it is off only over the seconds it was on another. Fragments with one
-        /// semi-major axis keep the first's. A real maneuver (the escape burn changes
+        /// on the orbit the ship stayed on, it is off only over the seconds it was on another. Neighbours with one
+        /// semi-major axis are one orbit, their time counts together. A second pass reads the kept orbits and may merge
+        /// two runs whose first fragments lie apart. A real maneuver (the escape burn changes
         /// sma by millions, ecc 0.0013 -> 1.19) is far outside the predicate tolerance, so boundaries that
         /// matter are preserved; the <c>isPredicted</c> guard keeps a predicted ballistic-tail segment
         /// from folding into a non-predicted coast. Element equivalence is the load-bearing test, NOT the
@@ -491,34 +493,43 @@ namespace Parsek
                 return segs;
 
             var merged = new System.Collections.Generic.List<OrbitSegment>(segs.Count);
-            OrbitSegment current = segs[0], stayedOn = segs[0];
+            // The run so far with its first fragment's orbit; the orbit it is on last, over its own span; the longest such.
+            OrbitSegment current = segs[0], onNow = segs[0], stayedOn = segs[0];
             for (int i = 1; i < segs.Count; i++)
             {
                 OrbitSegment next = segs[i];
                 if (CanCoalesceOrbitFragments(current, next))
                 {
                     // Same orbit, contiguous fragment: extend the running segment over the gap + the new
-                    // data. What merges is read against the first fragment; the longest one's orbit is kept.
+                    // data. What merges is read against the first fragment; the orbit flown longest is kept.
                     if (next.endUT > current.endUT)
                         current.endUT = next.endUT;
-                    if (next.semiMajorAxis != stayedOn.semiMajorAxis
-                        && next.endUT - next.startUT > stayedOn.endUT - stayedOn.startUT)
-                        stayedOn = next;
+                    if (next.semiMajorAxis != onNow.semiMajorAxis)
+                        onNow = next;
+                    else if (next.endUT > onNow.endUT)
+                        onNow.endUT = next.endUT;
+                    if (onNow.endUT - onNow.startUT > stayedOn.endUT - stayedOn.startUT)
+                        stayedOn = onNow;
                 }
                 else
                 {
                     merged.Add(Over(stayedOn, current));
-                    current = stayedOn = next;
+                    current = onNow = stayedOn = next;
                 }
             }
             merged.Add(Over(stayedOn, current));
             return merged;
 
-            OrbitSegment Over(OrbitSegment orbit, OrbitSegment span)
+            OrbitSegment Over(OrbitSegment orbit, OrbitSegment run)
             {
-                orbit.startUT = span.startUT;
-                orbit.endUT = span.endUT;
-                return orbit;
+                run.inclination = orbit.inclination;
+                run.eccentricity = orbit.eccentricity;
+                run.semiMajorAxis = orbit.semiMajorAxis;
+                run.longitudeOfAscendingNode = orbit.longitudeOfAscendingNode;
+                run.argumentOfPeriapsis = orbit.argumentOfPeriapsis;
+                run.meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch;
+                run.epoch = orbit.epoch;
+                return run;
             }
         }
 

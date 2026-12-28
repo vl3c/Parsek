@@ -7,8 +7,9 @@ id = "FFL-147-long-wait-round-kerbin-then-jool-loop"
 # THE FLIGHT IS MADE UP: `kerbin-long-wait-jool` of `RetouchedFlights`: pad, 400 laps 100 km up, Jool. The wait begins with 0.76 s on
 # an orbit 20 cm higher, which the ship left again at once, as mission 20 of a career had it.
 #
-# WHAT IT PROVES: a launch leaves out all laps but the last, and counts them on the orbit the ship stayed on. Counted on the
-# orbit it left (until PR 3927), a lap is 0.8 ms too long, and over 399 laps the ship jumped by some 750 m, 230 s after launch.
+# WHAT IT PROVES: a launch leaves out all laps but the last, and the ship flies on evenly there. Counted, or
+# drawn, on the orbit it left, a lap is 0.8 ms too long, which is some 750 m over 399 laps. Until PR 3927 both were, so the step
+# came where the ship leaves the wait, which this lane does not watch; with only one of them it comes at the cut, 230 s after launch.
 # A RED MEANS: the loop was not built or the watch lost the ship. The jump itself is read offline: a ghost that steps over 100 m
 # aside writes a sample `jump`, and there must be none in the 1x stretch (`tools/compare_ghost_samples.py`);
 # `RetouchedFlightsTests` holds the same second to 20 m.
@@ -20,7 +21,7 @@ id = "FFL-147-long-wait-round-kerbin-then-jool-loop"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "A made-up flight (preset forged-kerbin-long-wait-jool) that waits 400 laps round Kerbin before it leaves for Jool, looped and followed over the moment the laps are left out: the ship flies on evenly instead of jumping 750 m."
+description = "A made-up flight (preset forged-kerbin-long-wait-jool) that waits 400 laps round Kerbin before it leaves for Jool, looped and followed over the moment the laps are left out: the ship flies on evenly there."
 instanceProfile = "stock-minimal"
 tags = ["FFL-147", "forged-flight", "player-loop", "loop-playback", "re-aim", "low-orbit", "far-watch", "ghost-samples", "kerbin", "jool"]
 
