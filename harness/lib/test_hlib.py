@@ -19416,7 +19416,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
+                  "WildBlueTransmitToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -19506,6 +19507,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn("module.Actions[TestCommandPartAction.CollectAllActionName]", applier)
         self.assertIn("if (!(module is ModuleScienceContainer container)) continue;", applier)
         self.assertIn("activeNow.FindPartModuleImplementing<ModuleScienceContainer>()", applier)
+        # wildbluetransmit calls the laboratory's own transmit method, found by name.
+        self.assertIn("WildBlueCompat.TransmitLaboratory(c.WildBlueLab);", applier)
         # takeall presses the container's own EVA "Take Data", after the refresh stock runs when
         # the part menu opens, and asks takedata's question about the active vessel.
         self.assertIn("if (!(module is ModuleScienceContainer source)) continue;", applier)

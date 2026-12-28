@@ -287,6 +287,18 @@ namespace Parsek
                     BackgroundResourceBridge.ModuleIdField, BackgroundResourceBridge.ResourceNameProperty,
                     BackgroundResourceBridge.AmountField + ":Double", BackgroundResourceBridge.OriginalAmountField + ":Double",
                     BackgroundResourceBridge.SnapshotProperty)),
+            // Wild Blue Industries' plugins: two of MOLE and Pathfinder, the older one of Psi Wedge.
+            Mod("Wild Blue Resources", "WBIResources",
+                Type("WBIResources.WBIOmniConverter", WildBlueCompat.YieldMethod, WildBlueCompat.ClockField + ":Double"),
+                Type("WBIResources.WBIGeoLab", WildBlueCompat.BiomeMethod),
+                Type("WBIResources.WBIOmniScenario", WildBlueCompat.ClockField + ":Double")),
+            Mod("Wild Blue Science", "WBIScience",
+                Type("WBIScience.TransmitHelper", WildBlueCompat.TransmitMethod, WildBlueCompat.TransmitPartField)),
+            Mod("Wild Blue Tools", "WildBlueTools",
+                Type("WildBlueIndustries.WBIOmniConverter", WildBlueCompat.YieldMethod, WildBlueCompat.ClockField + ":Double"),
+                Type("WildBlueIndustries.TransmitHelper", WildBlueCompat.TransmitMethod, WildBlueCompat.TransmitPartField),
+                Type("WildBlueIndustries.WBIGeoLab", WildBlueCompat.BiomeMethod),
+                Type("WildBlueIndustries.WBIOmniManager", WildBlueCompat.ClockField + ":Double")),
             // Only their presence is read.
             Mod("Persistent Rotation", FlightRecorder.PersistentRotationAssemblyNames),
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),

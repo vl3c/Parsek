@@ -1140,7 +1140,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)
+    #     collect-not-active-vessel)|wildbluetransmit (a Wild Blue laboratory's own
+    #     TransmitResults(), the Transmit button of its results window)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -4956,7 +4957,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall",
+    "collectall", "takeall", "wildbluetransmit",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

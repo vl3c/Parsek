@@ -329,7 +329,7 @@ namespace Parsek.TestCommands
             //   PartAction button=undock|decouple|controlfrom|deploy|retract|startconverter|
             //     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff
             //     (later also activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
-            //     breakpanel|breakwheel|takedata|collectall|takeall)
+            //     breakpanel|breakwheel|takedata|collectall|takeall|wildbluetransmit)
             //     [part=] [converter=] [all=true] [pid=] presses one button of one part's stock
             //     right-click menu (all=true: every candidate)
             //     (ModuleDockingNode.Undock, ModuleDecouplerBase.Decouple,

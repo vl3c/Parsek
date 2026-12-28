@@ -28,14 +28,14 @@ namespace Parsek.Patches
         internal const string Tag = "WildBlue";
         internal const string ModName = "Wild Blue";
 
-        internal const string OmniConverterType = "WBIOmniConverter";
-        internal const string TransmitHelperType = "TransmitHelper";
-        internal const string GeoLabType = "WBIGeoLab";
-
         internal const string YieldMethod = "produceYieldResources";
         internal const string TransmitMethod = "OnTransmitComplete";
         internal const string BiomeMethod = "perfomBiomeAnalysys";
         internal const string TransmitPartField = "part";
+
+        /// <summary>A laboratory's science waiting to be sent, and the method its Transmit button calls.</summary>
+        internal const string LaboratoryScienceField = "scienceAdded";
+        internal const string LaboratoryTransmitMethod = "TransmitResults";
 
         /// <summary>The saved UT a Wild Blue converter, laboratory or manager counts its cycle from.</summary>
         internal const string ClockField = "cycleStartTime";
@@ -49,12 +49,12 @@ namespace Parsek.Patches
         /// <summary>The paying methods: full type name, method.</summary>
         internal static readonly KeyValuePair<string, string>[] PayingMethods =
         {
-            new KeyValuePair<string, string>("WBIResources." + OmniConverterType, YieldMethod),
-            new KeyValuePair<string, string>("WBIScience." + TransmitHelperType, TransmitMethod),
-            new KeyValuePair<string, string>("WBIResources." + GeoLabType, BiomeMethod),
-            new KeyValuePair<string, string>("WildBlueIndustries." + OmniConverterType, YieldMethod),
-            new KeyValuePair<string, string>("WildBlueIndustries." + TransmitHelperType, TransmitMethod),
-            new KeyValuePair<string, string>("WildBlueIndustries." + GeoLabType, BiomeMethod),
+            new KeyValuePair<string, string>("WBIResources.WBIOmniConverter", YieldMethod),
+            new KeyValuePair<string, string>("WBIScience.TransmitHelper", TransmitMethod),
+            new KeyValuePair<string, string>("WBIResources.WBIGeoLab", BiomeMethod),
+            new KeyValuePair<string, string>("WildBlueIndustries.WBIOmniConverter", YieldMethod),
+            new KeyValuePair<string, string>("WildBlueIndustries.TransmitHelper", TransmitMethod),
+            new KeyValuePair<string, string>("WildBlueIndustries.WBIGeoLab", BiomeMethod),
         };
 
         /// <summary>The paying methods on the classes <paramref name="resolveType"/> finds by full
@@ -135,6 +135,29 @@ namespace Parsek.Patches
                 ResourceUtilities.Deg2Rad(vessel.latitude),
                 ResourceUtilities.Deg2Rad(UtilMath.ClampDegrees180(vessel.longitude)), vessel.mainBody);
             return BiomeReason(vessel.mainBody.bodyName, biome != null ? biome.name : vessel.SituationString);
+        }
+
+        /// <summary>Reads a laboratory: its science waiting to be sent and the UT its cycle counts
+        /// from. False for any other module.</summary>
+        internal static bool TryReadLaboratory(object module, out float science, out double cycleStartUT)
+        {
+            science = 0f;
+            cycleStartUT = 0.0;
+            Type type = module != null ? module.GetType() : null;
+            if (type == null || type.Assembly == typeof(Part).Assembly
+                || !(type.GetField(LaboratoryScienceField)?.GetValue(module) is float waiting)
+                || !(type.GetField(ClockField)?.GetValue(module) is double clock)
+                || type.GetMethod(LaboratoryTransmitMethod, Type.EmptyTypes) == null)
+                return false;
+            science = waiting;
+            cycleStartUT = clock;
+            return true;
+        }
+
+        /// <summary>Presses a laboratory's Transmit button.</summary>
+        internal static void TransmitLaboratory(object module)
+        {
+            module.GetType().GetMethod(LaboratoryTransmitMethod, Type.EmptyTypes).Invoke(module, null);
         }
 
         // ---- the scope ----
