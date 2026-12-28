@@ -614,6 +614,17 @@ Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and p
 
 **Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
 
+## Kerbin Environmental Institute (KEI) - free science of the space center
+Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
+
+- What it does. Only at the Space Center, in career and science games, it pays the science left in every unlocked experiment for every KSC area, through stock's `ResearchAndDevelopment.SubmitScienceData` with no vessel. Lite pays by itself 2 s after the player enters the Space Center, Medium the same for experiments already done there once, Full from its window.
+- Booking. No flight records at the Space Center, so each result is one untagged science row with its subject and cap.
+- Rewind and Re-Fly. After a rewind to before a payment the mod pays the same results again at the earlier date. The walk credits the earliest row up to the subject's cap and the later one then earns nothing (game actions design 3.15), so the total stays the same. A new setting of the mod only changes when it pays.
+- One recalculation per payment. A dozen or more results land in one frame, and each used to recalculate the whole career, which freezes a long one for seconds. `KerbinInstituteScienceBatchPatch` opens a `LiveRecalcBatch` around the mod's two paying methods (`GainScience`, `GainCompletedScience`); a version that lacks one or both is named in the log and still pays, with a recalculation per result (todo KEI-SCIENCE-RECALC-PER-RESULT).
+- Not Parsek's: its payment after a building upgrade does not happen in Lite and Medium, because `OnKSCFacilityUpgraded` first uses a button those modes never make and throws.
+
+**Status:** xUnit-proven (`KerbinInstituteTests`), not flown.
+
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 
