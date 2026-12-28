@@ -71,6 +71,7 @@ namespace Parsek
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
             (new[] { "EasyVesselSwitchFocus" }, "Easy Vessel Switch camera focus while watching"),
             (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
+            (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

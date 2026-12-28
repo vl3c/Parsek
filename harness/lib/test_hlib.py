@@ -11644,6 +11644,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-56-part-parity-nertea-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-14's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust photographed live through their motion beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
+        "PP-126-part-parity-flexible-docking-states.toml": "tier=operator by PURPOSE, NOT debt: PP-47's shape on modded-parts (todo FLEXIBLE-DOCKING-TUBE): Flexible Docking's three tubes out beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the FlexoTube in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-28",
         "PP-100-part-parity-canadarm-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): the parts of IR-Canadarm stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-28",
         "PP-101-part-parity-canadarm-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): the parts of IR-Canadarm in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalArms in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-28 on its second flight",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost from the b1-pad-craft pad host over one label, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); flown once INVALID on its dust half, dropped 2026-12-24; owed: a green flight, nothing else",
@@ -22802,7 +22803,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100 and PP-101 (todo PART-MOD-SUPPORT-PRIORITY): ten groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126 (todo PART-MOD-SUPPORT-PRIORITY): ten groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22818,18 +22819,22 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "hullcam": "HullCameraVDS",
         "canadarm": "IRCanadarm",
         "impact": "Impact",
+        "flexible-docking": "FlexoDocking",
     }
-    # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
+    # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
+    # Flexible Docking's tubes have one skin, and a state case shows the stowed reference.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
-               "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92)}
+               "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
+               "flexible-docking": (None, 126)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
             stowed, states = self.NUMBERS[group]
-            yield stowed, "PP-%d-part-parity-%s-stowed.toml" % (stowed, group), source, "skins"
+            if stowed is not None:
+                yield stowed, "PP-%d-part-parity-%s-stowed.toml" % (stowed, group), source, "skins"
             if states is not None:
                 yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
 
@@ -24235,7 +24240,11 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("if (settle || untilDocked)", text)
         self.assertIn("internal const double MaxDockSpeed = %.1f;" % hlib.DRIVEVESSEL_MAX_DOCK_SPEED,
                       text)
-        self.assertIn("parsed <= 0.0 || parsed > MaxDockSpeed", text)
+        self.assertIn("internal const double MaxDriveSpeed = %.1f;"
+                      % hlib.DRIVEVESSEL_MAX_DRIVE_SPEED, text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDockSpeed, out cap)", text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDriveSpeed, out maxSpeed)", text)
+        self.assertIn("parsed <= 0.0 || parsed > most", text)
         self.assertIn("internal const double MaxSettleBelow = %.1f;"
                       % hlib.DRIVEVESSEL_MAX_SETTLE_BELOW, text)
         self.assertIn("parsed <= 0.0 || parsed > MaxSettleBelow", text)
@@ -24260,7 +24269,7 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         applier = self._source("TestCommands", "ParsekTestCommandAddon.DriveVessel.cs")
         self.assertIn("v.OnFlyByWire += DriveVesselFlyByWire;", applier)
         self.assertIn("v.OnFlyByWire -= DriveVesselFlyByWire;", applier)
-        self.assertIn("s.wheelThrottle = driveThrottle;", applier)
+        self.assertIn("s.wheelThrottle = TestCommandDriveVessel.ResolveDriveThrottle(driveThrottle,", applier)
         # The dock drive ends on stock's own couple of one of the vessel's Ready ports, and
         # every exit path unhooks it.
         self.assertIn("GameEvents.onPartCouple.Add(OnDriveVesselPartCouple);", applier)
@@ -24334,9 +24343,18 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
                              "maxSpeed": bad})
                 self.assertEqual(1, len(errs), errs)
                 self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
-        errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "0.2"})
-        self.assertEqual(1, len(errs), errs)
-        self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
+        # A plain drive takes a cap of its own range; a settle and a crash drive take none.
+        self.assertEqual([], v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "6"}))
+        for bad in ("0", "10.5", "nan"):
+            with self.subTest(driveMaxSpeed=bad):
+                errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": bad})
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
+        for args in ({"settleBelow": "0.05"}, {"wheelThrottle": "1", "untilCrash": "true"}):
+            with self.subTest(args=args):
+                errs = v(0, dict(args, seconds="30", maxSpeed="6"))
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
         # Crash mode: untilCrash=true (the STRING), never with settle or dock.
         self.assertEqual([], v(0, {"wheelThrottle": "1", "seconds": "25", "untilCrash": "true"}))
         for bad in ("True", "1", True, "yes"):
@@ -29993,6 +30011,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
         "BackgroundRecorder.Finalization.cs",
         "BackgroundRecorder.GameEventHandlers.cs",
         "BackgroundRecorder.MemberReconcile.cs",
+        "BackgroundRecorder.ModHold.cs",
         "BackgroundRecorder.RelativeAnchors.cs",
         "BackgroundRecorder.Sampling.cs",
         "BackgroundRecorder.SplitDetection.cs",

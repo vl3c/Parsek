@@ -47,6 +47,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~FLEXIBLE-DOCKING-TUBE: the tubes of the mod Flexible Docking stay in on replays~~ [FILED 2026-12-28 from the owner's go ("yes to all, separate PRs", item 6 of the mod list); mods, ghosts, small to medium; DONE 2026-12-28, flown in PP-126]
+
+- The module `FlexoTube` is a subclass of stock's `ModuleDockingNode` that plays a clip and holds four more by code. Parsek knew neither, so a replayed tube stood in and a ship docked through one floated beside it.
+- Fix: the clip is a Deploy row and the head's shift and tilt a Pose row of the new kind `ClipPair` in `ModPartModuleTable`; no new event and no format change. What is recorded and drawn: `docs/dev/mod-compatibility-notes.md`, "Flexible Docking".
+- A saved dock was read by the module name `ModuleDockingNode` alone, so a route stop through a tube lost the docked ship's own parts; `DockingPortModules` lists `FlexoTube` too.
+- The release zip was compared with the source on 2026-12-28 (the DLL by reading its decompiled code, not by a rebuild): no difference in behaviour. Lane PP-126 passed on its first flight (run `2026-12-28_2123`, both in-game tests).
+- Left as it is: in the report-only pictures the replayed `dmFlexoTube` (and by less `dmFlexoTubeSr`) has a slightly different shade, with the same shape and folds. The cause was not traced.
+
+---
+
 ## ~~PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN: a ship Parsek put back and that is destroyed at the Space Center or in the Tracking Station is not remembered as lost~~ [FOUND 2026-12-28 by reading; career timeline; rare in stock, common with an orbit decay mod; FIXED 2026-12-28, lane SOI-4]
 
 - The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost.
@@ -67,6 +77,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - A save where it already happened: a Missing kerbal still comes back with the ship if its recording ends before a load kills him. A dead one is not repaired; a Rewind to before the Re-Fly's mission brings him back with the old roster.
 
 ---
+
+## ~~ROUTE-SERVES-A-BASE-DRIVEN-AWAY: a supply route goes on delivering to a base or rover on the ground that the player drove away~~ [FOUND 2026-12-28 by reading the code, not seen in the game; supply routes, medium; FIXED 2026-12-28, lane RVR-36 green (`2026-12-28_2119`)]
+
+- **Should be:** `docs/dev/route-and-loop-rules.md`: a route always meets the real station or base, and holds while it was moved.
+- **Was:** only stations in orbit were checked (`RouteStationOrbitGate`). A base on the ground was found by its identity wherever it stood, so it got its cargo while the ship docked at the old spot. The logistics design said so as built; no ruling of the owner's kept the ground out.
+- **Fix:** `RouteBasePlace` reads where the recordings leave the base, `RouteBaseGate` holds the route while the live one stands more than 100 m from there, for a stop and for the start, with the station hold's row, messages and resume (design 7.2). A base known by its craft file's number alone (recordings from before 2026-09) is not checked.
+- **Checked:** `RouteBaseGateTests`; every committed save with such a dock on the ground has its base within 100 m of its place.
 
 ## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; step 1 BUILT and flown; step 2 OPEN]
 
@@ -314,6 +331,19 @@ Known gaps: that section.
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
 - The same for Orbital Material Science's Kemini contract, which on accept makes an experiment part that is not bought yet experimental (`KeminiExperimentContract.OnAccepted`). Parsek does that again for stock's `PartTest` only, so the part is missing until it is bought.
+
+---
+
+## ~~PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender~~ [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; DONE 2026-12-28, lanes PP-98 and PP-99 green]
+
+Read from the mod's source (1.22.0) and decompiled KSP. What went wrong and what was built:
+
+1. **The recording ended for a far landed ship.** The mod makes such a ship active for about two seconds; Parsek read that as two ship switches. Fix: `BorrowedFocus` tells the mod's own focus change from the player's, the recorder stays on the flown ship, and a lifted background ship is not sampled.
+2. **A far watch with the long range on.** Ships would load around the camera drone and the mod could take the focus from it. Fix: the mod's range steps are skipped while the camera is away, its settings untouched; a far watch waits while the mod holds the focus.
+3. **A watched ship close to the camera was cut off,** because the mod moves the near clip plane by the player's ship. Fix: the plane is stock's during a watch.
+4. **Ghost map markers asked to be loaded every frame** after the mod wrote their ranges. Fix: the refused load zeroes them again.
+
+Seen in the game: PP-98 (`2026-12-28_1815`) proves 1; one far ship loaded costs no measurable frame time (6.34 against 6.36 ms). PP-99 (`2026-12-28_2101`) proves 2 with a ship at the Mun. 4 has a unit test. 3 is by reading only: neither a lane nor a test looks at the near clip plane.
 
 ---
 
@@ -809,6 +839,23 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - Tests: `RouteCandidateFinderTests`, `RouteSourceReFlyGateTests`, `RouteLastUndockTests`, `RouteSourceEpochMetadataRewriteTests`, `ReFlyAfterRouteUndockRestoreTests` (the load and the merge).
 
 ---
+
+## ~~LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS: a loop there and back between planets whose interval nobody set flies one ship and misses windows~~ [FOUND 2026-12-28 in the owner's career, 1 of its 56 missions; mission loops, medium; FIXED 2026-12-28; lane FFL-11 with that interval flown green 2026-12-28; the career itself computed, not flown]
+
+- Seen: a flight of 735 days to another planet and back, whose window opens every 527 days, looped with one ship: it stayed home at every second window. `route-and-loop-rules.md` ("Loops too", owner 2026-12-25) sends one ship for each window.
+- Cause: `MissionLoopUnitBuilder.LaunchesOf` gave a tour the mission's interval as the least time between launches. The interval a mission is made with (10 s) counted as asked for, and `TourLaunches` flies one ship wherever one was asked for. Auto was right.
+- Fix: an interval nobody set (`IsUntouchedInterval`, under `LaunchSettings.UntouchedFliesOneShip`) asks for nothing there. An interval set by hand is flown as before, and routes are as before.
+- A loop that ran before the update finishes the run under way as it left (`UnitTiming.FinishingOneShip`, `TourLaunches.HandedOver`, from `Mission.LoopRules107FromUT`); the next ship leaves at the first window after the update, also while that run is under way.
+- Only where 1.0.6 flew the same tour with one ship. Where it refused the tour (the flight's own lander read as a station, while the real one is in orbit there) it aimed the flight at the other planet alone, and `TryFinishTheRun` lands that ship first. A flight that sends one ship either way (past a third planet, or one that ships part from) keeps the 10 s as its least time, so both timings share one search and its ship under way stays.
+- Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut`, `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`. Lane FFL-11 loops with the 10 s and requires two ships (`2026-12-28_2131` PASS).
+
+## LOOP-TOUR-HAND-OVER-DROPS-COPIES: at the update to 1.0.7 a looped trip to another planet and back can lose a ship it had under way [FOUND 2026-12-28 by the review of PR 4019; mission loops, low; older than that PR]
+
+- When: the flight's own real lander is still in orbit at the other planet. 1.0.6 took it for a station, refused to time the trip there and back, and aimed the flight at the other planet alone, with a launch every second window and so two ships under way.
+- The ship of the recorded flight is finished (`TryFinishTheRun`). The second one vanishes at the update: `RunsOf106` (`MissionLoopUnitBuilder.Ships.cs`) returns null for a flight that is a tour today.
+- From reading, not run: where the trip's timing changed in 1.0.7 for another reason too (`MissionTour.ChangedSince106`: a far burn, laps counted anew, a moon now aimed at), `TryBuildWithShorterStays` returns early on `HandsOverItself`, before it builds what 1.0.6 flew. The launches then finish the run of a trip there and back that 1.0.6 never flew, in place of the ship that was under way.
+- It shows once, at the update. Fix: let `RunsOf106` also serve a tour whose loop was none in 1.0.6, and build what 1.0.6 flew before `HandsOverItself` is trusted.
+- `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow` covers the ship that is finished.
 
 ## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
