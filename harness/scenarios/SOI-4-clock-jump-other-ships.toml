@@ -39,6 +39,13 @@ tier = "operator"
 #   (6) `kept`: two probes and one forward jump of 20000 s, no warp. One is on the path of
 #       `impact` and a committed future flight holds it (the real rule and gate, the timeline scan's
 #       answer supplied by the cell); one stands on the ground. Both must live.
+#   Two more cells since 2026-12-28 (todo PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN), rails warp and no
+#   jump. A committed recording's ship is put back by Parsek's own spawn (`VesselSpawner.RespawnVessel`):
+#   (8) `lost`: on the path of `impact`. Stock removes it hours later; the timeline must hold its
+#       lost row (lostRows=1). On the code before the fix lostRows=0.
+#   (9) `failed spawn`: 20 km under the Mun's ground, in 1000x warp. Stock removes it at its first
+#       check, some 25 frames and hundreds of seconds of game time later: no row (lostRows=0), so the
+#       spawn is tried again.
 # Then the category `ClockJumpCrewLoss`, one cell:
 #   (7) `crew`: a pod with one kerbal hits the Mun, once under rails warp and then, on the same
 #       clock, in a forward jump of 20000 s each. As many death reports in both (stock: two, one
@@ -111,8 +118,11 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # Interim pin: total exact, the split regexed until the first green flight (INTERIM_PIN_IDS).
-  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=ClockJumpOtherShips scene=SPACECENTER",
+  "\\[ClockJumpOtherShips\\] put back ship at the Space Center: cell=lost pid=[0-9]+ seconds=1[0-9]{4} frames=[0-9]+ lostRows=1",
+  "\\[ClockJumpOtherShips\\] put back ship at the Space Center: cell=failed spawn pid=[0-9]+ seconds=[0-9]+ frames=[0-9]+ lostRows=0",
+  "Recorded ship destroyed: pid=[0-9]+ \\('ClockJump put back lost'\\) .*: row, nothing recording",
+  "Recorded ship destroyed: pid=[0-9]+ \\('ClockJump put back failed spawn'\\) .*: not noted: spawn death",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=escape kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=flyby kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=inside kind=epoch-shift jump=14400 warpBody=Mun jumpBody=Mun gapMeters=[0-9]+\\.[0-9]",

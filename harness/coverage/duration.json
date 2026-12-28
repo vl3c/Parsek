@@ -862,6 +862,26 @@
         "2026-11-22T11:42:13Z": 140.0
       }
     },
+    "FERR-1-ferram-recorded-drop": {
+      "last": 486.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 486.0,
+      "p95": 486.0,
+      "samples": {
+        "2026-12-28T17:00:11Z": 486.0
+      }
+    },
+    "FERR-2-ferram-stage-ends-landed": {
+      "last": 95.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 95.0,
+      "p95": 95.0,
+      "samples": {
+        "2026-12-28T16:37:06Z": 95.0
+      }
+    },
     "FFC-1-time-jump-across-committed-ksc-rows": {
       "last": 143.0,
       "lastVsP50": 1.0,
@@ -880,6 +900,16 @@
       "p95": 258.0,
       "samples": {
         "2026-12-28T14:00:29Z": 258.0
+      }
+    },
+    "FFL-146-route-of-1-0-6-under-way-past-ike": {
+      "last": 390.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 390.0,
+      "p95": 390.0,
+      "samples": {
+        "2026-12-28T15:27:01Z": 390.0
       }
     },
     "FLY-1-ts-fly-committed-clone": {
@@ -3601,6 +3631,16 @@
         "2026-11-23T18:33:49Z": 1332.0
       }
     },
+    "PP-88-part-parity-ferram-chutes-air": {
+      "last": 116.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 116.0,
+      "p95": 116.0,
+      "samples": {
+        "2026-12-28T16:29:23Z": 116.0
+      }
+    },
     "PP-9-part-parity-fx-restock": {
       "last": 1317.0,
       "lastVsP50": 1.0,
@@ -3610,6 +3650,16 @@
       "samples": {
         "2026-11-23T11:12:23Z": 1338.0,
         "2026-11-23T18:11:34Z": 1317.0
+      }
+    },
+    "PP-90-part-parity-ferram-surfaces": {
+      "last": 335.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 335.0,
+      "p95": 335.0,
+      "samples": {
+        "2026-12-28T16:35:13Z": 335.0
       }
     },
     "PPB-1-untouched-career-backup": {

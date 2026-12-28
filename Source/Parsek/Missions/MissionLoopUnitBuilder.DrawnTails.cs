@@ -16,7 +16,10 @@ namespace Parsek
         /// next one, and after its last one to <paramref name="spanEndUT"/> when it flew on. Called after every launch is
         /// timed, because a tail is drawn and never timed. No tail for a recording the mission's selection cuts short, before
         /// one it leaves out, for a dropped stage, for a ship that was destroyed, recovered, docked or boarded, and for one of
-        /// <paramref name="realStations"/>: that station stands in the world itself. A ship that goes on in a unit of its own
+        /// <paramref name="realStations"/>: that station stands in the world itself. With <paramref name="stationsRecordedAgain"/>
+        /// one that the flight records again later is drawn up to there, and its window names it, so that every scene leaves the
+        /// tail out while the real one is there (<see cref="GhostPlaybackLogic.IsStationTailHidden"/>); after its last recording
+        /// it has none all the same. A ship that goes on in a unit of its own
         /// (<paramref name="parted"/>) is drawn here until its first recording there. A recording that a launch draws less of
         /// than the mission's <paramref name="selected"/> windows hold is of a ship the flight left: it goes on as long as that
         /// ship was recorded. The given windows themselves when there is no tail. Pure.
@@ -25,7 +28,7 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, MissionStructure structure,
             IReadOnlyList<Recording> committed, Dictionary<string, int> indexById, double spanEndUT,
             List<(uint Pid, string Guid)> realStations = null, List<LaunchPlan.PartedShip> parted = null,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> selected = null)
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> selected = null, bool stationsRecordedAgain = false)
         {
             if (windows == null || structure == null || committed == null || indexById == null)
                 return windows;
@@ -36,13 +39,14 @@ namespace Parsek
                 for (int p = 0; p < pieces.Count; p++)
                 {
                     Recording rec = committed[pieces[p]];
-                    if (rec.IsDebris || !(FliesOn(rec) || rec.TerminalStateValue == null) || IsOneOf(realStations, rec)
+                    bool isStation = IsOneOf(realStations, rec);
+                    if (rec.IsDebris || !(FliesOn(rec) || rec.TerminalStateValue == null) || (isStation && !stationsRecordedAgain)
                         || !windows.TryGetValue(pieces[p], out GhostPlaybackLogic.LoopUnit.MemberWindow window)
                         || !(window.EndUT > window.StartUT))
                         continue;
                     int nextAt = p + 1 < pieces.Count ? pieces[p + 1] : -1;
                     Recording next = nextAt < 0 ? null : committed[nextAt];
-                    double endUT = window.EndUT, untilUT = next == null ? (FliesOn(rec) ? spanEndUT : double.NaN) : double.NaN;
+                    double endUT = window.EndUT, untilUT = next == null && !isStation && FliesOn(rec) ? spanEndUT : double.NaN;
                     LaunchPlan.PartedShip apart = next == null ? null
                         : parted?.Find(s => s.MemberWindows.ContainsKey(nextAt) && !s.MemberWindows.ContainsKey(pieces[p]));
                     if (apart != null)
@@ -52,7 +56,7 @@ namespace Parsek
                     }
                     else if (window.EndUT < rec.EndUT - LoopTiming.BoundaryEpsilon)
                     {
-                        if (selected == null || !selected.TryGetValue(pieces[p], out GhostPlaybackLogic.LoopUnit.MemberWindow whole)
+                        if (isStation || selected == null || !selected.TryGetValue(pieces[p], out GhostPlaybackLogic.LoopUnit.MemberWindow whole)
                             || whole.EndUT < rec.EndUT - LoopTiming.BoundaryEpsilon)
                             continue;
                         Recording last = committed[pieces[pieces.Count - 1]];
@@ -64,7 +68,7 @@ namespace Parsek
                         continue;
                     drawn = drawn ?? new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>(windows);
                     drawn[pieces[p]] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
-                        window.StartUT, untilUT, endUT, next?.RecordingId);
+                        window.StartUT, untilUT, endUT, next?.RecordingId, stationTail: isStation ? StationTailOf(rec) : null);
                 }
             }
             return drawn ?? windows;
@@ -100,6 +104,14 @@ namespace Parsek
             }
             return held ?? windows;
         }
+
+        // Who the real one is: the vessel of the recording that is drawn on. An undock gives a station a new id, and the save's
+        // links join it to the one the ship docked with.
+        private static LoopStationApproachPlan StationTailOf(Recording rec) => new LoopStationApproachPlan
+        {
+            Mode = StationApproachMode.TimingOnly, StationPid = rec.VesselPersistentId, StationGuid = rec.RecordedVesselGuid,
+            StationName = rec.VesselName,
+        };
 
         /// <summary>The stations the flight starts from and docks with that are no ship of the mission: a recording of one is
         /// a few seconds beside it, and the station itself is in the world.</summary>

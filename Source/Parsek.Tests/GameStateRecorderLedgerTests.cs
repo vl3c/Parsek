@@ -887,15 +887,12 @@ namespace Parsek.Tests
                 l.Contains("paired FundsChanged(VesselRecovery) event"));
         }
 
-        // Fails if: the non-positive paired-delta guard goes away. No cell in
-        // the tree builds a FundsChanged(VesselRecovery) whose valueAfter is
-        // at or below valueBefore, so without this one a zero/negative
-        // recovery writes a negative FundsEarning(Recovery) credit into the
-        // career ledger. The guard must also CONSUME the event (return true
-        // and record the dedup key) so the queued request does not sit
-        // waiting and re-pair against the same event later.
+        // Fails if: a FundsChanged(VesselRecovery) that is not a gain pairs. It
+        // would write a negative FundsEarning(Recovery) credit into the career
+        // ledger, or use up the request that waits for stock's payout (a mod's
+        // charge under the recovery reason comes first).
         [Fact]
-        public void OnVesselRecoveryFunds_PairedEventNonPositiveDelta_WritesNoRowAndConsumesEvent()
+        public void OnVesselRecoveryFunds_NonPositiveDelta_WritesNoRowAndLeavesTheRequestWaiting()
         {
             int before = Ledger.Actions.Count;
 
@@ -922,10 +919,11 @@ namespace Parsek.Tests
             Assert.DoesNotContain(Ledger.Actions, a =>
                 a.Type == GameActionType.FundsEarning &&
                 a.FundsSource == FundsEarningSource.Recovery);
-            // Request consumed, not left queued for a later re-pair.
-            Assert.Equal(0, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
+            Assert.Equal(1, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
+            Assert.Contains(logLines, l =>
+                l.Contains("[LedgerOrchestrator]") && l.Contains("is a charge, not a recovery payout"));
 
-            // The consumed dedup key keeps a replay of the same event inert.
+            // The same event again stays inert.
             LedgerOrchestrator.OnRecoveryFundsEventRecorded(evt);
             Assert.Equal(before, Ledger.Actions.Count);
         }

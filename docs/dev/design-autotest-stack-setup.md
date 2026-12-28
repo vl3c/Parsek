@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain` and `modded-strategia`.
+  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-ferram` and `modded-background`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -539,7 +539,9 @@ mods whose parts take the shape the player gives them, each pinned: Procedural P
 Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; its example craft stay in
 the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50320. Lanes PP-49 and PP-50.
+50320. Lanes PP-49 and PP-50. Since 2026-12-28 it also carries Decoupler Shroud 0.9.2 (todo
+DECOUPLER-SHROUD-SUPPORT, zip 1 MB; its library SpaceTuxLibrary comes with modded-restock), lanes PP-93
+and PP-94.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -582,6 +584,14 @@ unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
 50500. Lanes BPQ-1 and BPQ-2.
 
+`modded-ferram.toml` (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS) is `modded-restock` plus Ferram Aerospace
+Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jobs run uncompiled) and
+`999_Scale_Redist.dll` off the TweakScale Rescaled zip, all pinned; ModularFlightIntegrator and
+KSPCommunityFixes are the dev install's. Ferram changes the flight model of every ship, so no other install
+carries it, and RealChute stays off this one. `test_provlib.ModdedFerramProfileTests` asserts every other key
+equal to modded-restock's. kRPC port base 50580; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
+PP-88 and PP-90.
+
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
 one pinned mod, Minor Planets Expansion 1.1.1 (pin `minorplanetsexpansion`, folder `MPE`, zip
 0.33 GB; configs and textures, no plugin), and its own `instanceDir`
@@ -598,6 +608,12 @@ ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.
 profile of its own because the mod removes stock's strategies, which the strategy lanes on
 `stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
 stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
+
+`modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
+Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
+`modded-terrain`, each pinned: the install for mods that change ships while the player is away.
+`test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
+base 50620. Lane PP-130.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1022,7 +1038,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-ferram 50580, modded-background 50620) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
