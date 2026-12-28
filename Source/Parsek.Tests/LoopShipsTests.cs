@@ -483,7 +483,7 @@ namespace Parsek.Tests
                         out GhostPlaybackLogic.FlightShips ships));
                     return ships;
                 }
-                // The launches of the further ships that belong to a window whose even step was over at `from`, up to `to`.
+                // The launches of the further ships from `from` up to `to`, half a window on: only the window that is still open has one.
                 List<double> LeftOver(GhostPlaybackLogic.FlightShips ships, double from, double to)
                 {
                     var found = new List<double>();
@@ -491,7 +491,7 @@ namespace Parsek.Tests
                         for (long n = 0; n < 3; n++)
                         {
                             double ut = ships[s].Launches.LaunchUT(n);
-                            if (ut >= from && ut < to && ships[s].PhaseAnchorUT + n * ships[s].CadenceSeconds < from)
+                            if (ut >= from && ut < to)
                                 found.Add(ut);
                         }
                     return found;
@@ -499,7 +499,7 @@ namespace Parsek.Tests
 
                 GhostPlaybackLogic.FlightShips all = On(1.0, 1.0);
                 double window = all[0].ReaimSchedule.Value.SynodicPeriodSeconds;
-                int asked = 0, flown = 0;
+                int asked = 0, flown = 0, leftOut = 0;
                 // Not the windows of the first ship: those the one ship of 1.0.5 flew, so no further ship has its place there.
                 for (int s = 1; s < all.Count; s++)
                     for (long n = 1; n < 120 && asked < 4 * s; n++)
@@ -509,13 +509,18 @@ namespace Parsek.Tests
                             continue;
                         asked++;
                         double from106UT = leavesUT - 0.5 * late, from107UT = leavesUT + 0.5 * window;
-                        flown += LeftOver(On(from106UT, from106UT), from106UT, from107UT).Count;
+                        flown += LeftOver(On(from106UT, from106UT), from106UT, from107UT).Count(ut => Math.Abs(ut - leavesUT) < 1.0);
                         GhostPlaybackLogic.FlightShips ships = On(from106UT, from107UT);
                         Assert.Null(ships[0].EarlierRun?.LoopOf106);
-                        Assert.Empty(LeftOver(ships, from106UT, from107UT));
+                        // 1.0.6 counts the windows from the first launch of the recorded flight. Where that one leaves later after its
+                        // even step than this one, the window was still ahead for it and its ship is under way.
+                        bool sent = Enumerable.Range(1, 3).Any(k => Math.Abs(ships[0].PhaseAnchorUT - k * window - leavesUT) < 0.25 * window
+                            && ships[0].PhaseAnchorUT - k * window >= from106UT);
+                        leftOut += sent ? 0 : 1;
+                        Assert.Equal(sent ? 1 : 0, LeftOver(ships, from106UT, from107UT).Count);
                     }
-                Assert.True(asked > 0, "no window leaves after its even step");
-                Assert.True(flown > 0, "no such window is flown with both updates at once: the test shows nothing");
+                Assert.True(leftOut > 0, "1.0.6 left out none of the " + asked + " windows that leave after their even step");
+                Assert.True(flown == asked, flown + " of " + asked + " such windows are flown with both updates at once");
             }
         }
 
