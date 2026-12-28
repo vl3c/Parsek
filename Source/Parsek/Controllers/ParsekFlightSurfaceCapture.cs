@@ -688,13 +688,14 @@ namespace Parsek
 
         /// <summary>
         /// The recording that just started flies a ship a base built (<see cref="ShipyardBuilds"/>):
-        /// the base joins the tree as its member. A base the tree already records needs no link.
+        /// the base joins the tree as its member. A base the tree already records needs no link, nor does
+        /// a ship an earlier recording knows.
         /// </summary>
         internal void LinkShipyardOfStartedShip(Vessel ship)
         {
             ShipyardBuild build = ShipyardBuilds.Of(ship);
             if (build == null) return;
-            ShipyardBuilds.Remove(build);
+            build.StartTried = true;
             Vessel yard = FlightRecorder.FindVesselByPid(build.YardPid);
             string yardGuid = AnchorDetector.TryReadLiveVesselGuid(yard);
             Recording shipRec = TryGetActiveTreeRecording(host.activeTree);
@@ -702,7 +703,9 @@ namespace Parsek
                 : yard == null || GhostMapPresence.IsGhostOrDroneVessel(yard.persistentId)
                     || VesselLaunchIdentity.GuidsConclusivelyDiffer(yardGuid, build.YardGuid) ? "the base is gone"
                 : ForeignInventoryTransfer.ResolveMembership(host.activeTree, build.YardPid)
-                    != ForeignInventoryMembership.None ? "this flight already records the base" : null;
+                    != ForeignInventoryMembership.None ? "this flight already records the base"
+                : ShipyardBuilds.IsAccountedFor(build, shipRec.RecordingId, VesselNameStore.GatherTrees())
+                    ? "an earlier recording of the ship settled it" : null;
             if (skip != null)
             {
                 ParsekLog.Info(ShipyardBuilds.Tag, "Base not linked: " + skip + " " + ShipyardBuilds.Describe(build));

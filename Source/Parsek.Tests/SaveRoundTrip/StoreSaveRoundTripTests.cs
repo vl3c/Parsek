@@ -26,6 +26,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(LedgerHeldWindow))]
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
+    [SaveRoundTripCovers(typeof(ShipyardBuilds))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
@@ -59,6 +60,7 @@ namespace Parsek.Tests.SaveRoundTrip
             LedgerHeldWindow.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            ShipyardBuilds.Forget();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
@@ -229,6 +231,20 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(RemovedReplayFlags))
                     .NotPersisted("re-entry guard held only for the length of a Die() call", "parsekRemovalDepth"),
                 NestedSpecs = () => new[] { new FieldSpec(typeof(RemovedReplayFlags.Tombstone)) },
+            },
+            new StoreCase
+            {
+                Name = "ShipyardBuilds", Store = typeof(ShipyardBuilds),
+                Save = ShipyardBuilds.SaveInto, Reset = ShipyardBuilds.Forget,
+                Load = n => ShipyardBuilds.LoadFrom(n, "round-trip test"),
+                Spec = () => new FieldSpec(typeof(ShipyardBuilds))
+                    .NotPersisted("the craft on its way onto its dock, a few frames", "attachingGuid"),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(ShipyardBuild))
+                        // Not in the save: a loaded build always waits for its first change.
+                        .Fill("StartTried", () => true),
+                },
             },
             new StoreCase
             {

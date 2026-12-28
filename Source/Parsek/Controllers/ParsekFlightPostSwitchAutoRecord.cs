@@ -1742,8 +1742,8 @@ namespace Parsek
 
             // A ship a base just built records from now on, not from its first movement: the base
             // paid for it already, and a rewind to before the build must know both.
-            ShipyardBuild build = ShipyardBuilds.Of(v);
-            if (ShipyardBuilds.StartsAtOnce(build, state.TrackedInActiveTree))
+            ShipyardBuild build = ShipyardBuilds.DueToStart(v, state.TrackedInActiveTree);
+            if (build != null)
             {
                 build.StartTried = true;
                 TryStartPostSwitchAutoRecord(

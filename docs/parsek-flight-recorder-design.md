@@ -677,23 +677,31 @@ build a ship away from the space center and take its parts from the base. The ru
 
 `Patches/ShipyardBuildPatch.cs` hooks the two mods by name and notes ship and base
 (`ShipyardBuilds`); the post-switch watch starts the recording at the first physics frame of the
-ship off rails, and `ParsekFlightSurfaceCapture.LinkShipyardOfStartedShip` adopts the base. The note
-lives in memory only. That is enough because a build gives the ship the focus at once: Konstruction's
-ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and reloads the
-flight scene (decompiled KSP 1.12.5), which keeps the note. A craft finished at a dock of
-Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is no
-launch and no ship yet; the undock that lets it go makes the ship.
+ship off rails, and `ParsekFlightSurfaceCapture.LinkShipyardOfStartedShip` adopts the base. Every
+note is kept and saved (`SHIPYARD_BUILDS`, one row for each built ship, matched by its launch guid
+alone; a cold load takes the save's rows, any other load keeps memory's). Normally the recording has
+started before the player can leave. The note is for the ship whose first recording is not the one
+that began at the build: it never started (stock refused the focus), or the player threw it away.
+Whenever that ship is flown, days later too, its recording takes the base in, unless an earlier
+recording knows the ship (`ShipyardBuilds.IsAccountedFor`).
+
+Konstruction's ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and
+reloads the flight scene (decompiled KSP 1.12.5); that load keeps memory's note. A craft finished at a
+dock of Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is
+no launch and no ship yet; the undock that lets it go makes the ship.
 
 What reads the member differently from cargo moved by a kerbal, all through `IsShipyardBuild`: a
 loop does not take the base for a station the flight docks with (`OrbitDepartureTurn`), and the
 Missions tab, its step list and the Mission Profile say that a ship was built.
 
-Limits: with no recording of the ship there is no link. That needs the ship dropped, or left before
-its recording starts; then neither is on the timeline, and a rewind to before the build undoes both.
-A ship that did not get the focus (stock refuses the switch with the throttle up, for one), or that
-the player left at once, is linked when he first flies it in the same session, however he gets to it:
-the click's own segment (`BindLiveRecorderToSwitchSegment`) asks for the link as `StartRecording`
-does. After the game was closed in between it is not linked.
+Built at 500, first recorded at 800: the base joins at 800, in the form it has then. A rewind to
+before the build holds it from there to the end of its member, so the parts cannot be spent twice. A
+rewind to between 500 and 800 holds it too, as any base a later flight takes from, although it has
+paid already. A route's delivery in between is taken off its end form, as for any base.
+
+Limits: a built ship with no recording at all has no link. Then neither ship nor payment is on the
+timeline, and a rewind to before the build undoes both. A ship built before this version, or while
+Parsek was off, has no note.
 
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),

@@ -46,18 +46,19 @@ namespace Parsek.Tests
         };
 
         // The parked ship's own flight, with the base as its member (what LinkShipyardOfStartedShip does).
-        private static (RecordingTree tree, Recording ship, Recording yard) ParkedShip(double end = ParkedUT)
+        private static (RecordingTree tree, Recording ship, Recording yard) ParkedShip(
+            double end = ParkedUT, double from = BuiltUT)
         {
             var tree = new RecordingTree { Id = "t", TreeName = "Tug", RootRecordingId = "ship" };
-            var ship = Rec("ship", tree.Id, ShipPid, ShipGuid, "Tug", BuiltUT, end);
+            var ship = Rec("ship", tree.Id, ShipPid, ShipGuid, "Tug", from, end);
             tree.AddOrReplaceRecording(ship);
             var (bp, yard) = ForeignInventoryTransfer.BuildMemberBranchData(
-                ship.RecordingId, tree.Id, BuiltUT, BasePid, "Orbital Yard", ship.Generation);
+                ship.RecordingId, tree.Id, from, BasePid, "Orbital Yard", ship.Generation);
             bp.SplitCause = BranchPoint.ShipyardSplitCause;
             yard.RecordedVesselGuid = BaseGuid;
             yard.VesselSnapshot = new ConfigNode("VESSEL");
             yard.Points = new List<TrajectoryPoint>();
-            ForeignInventoryTransfer.AttachMember(tree, ship, bp, yard, ShipyardBuilds.BuildEvent(Build(), BuiltUT));
+            ForeignInventoryTransfer.AttachMember(tree, ship, bp, yard, ShipyardBuilds.BuildEvent(Build(), from));
             yard.ExplicitEndUT = end;
             yard.TerminalStateValue = TerminalState.Orbiting;
             return (tree, ship, yard);
@@ -72,6 +73,13 @@ namespace Parsek.Tests
                 VesselSnapshot = new ConfigNode("VESSEL"), Points = new List<TrajectoryPoint>()
             };
 
+        private static RecordingTree TreeOf(Recording rec)
+        {
+            var tree = new RecordingTree { Id = rec.TreeId, TreeName = rec.VesselName, RootRecordingId = rec.RecordingId };
+            tree.AddOrReplaceRecording(rec);
+            return tree;
+        }
+
         private static List<ReFlyHoldEntry> Held(double rewindUT, List<Recording> committed, params (uint, string)[] save)
             => ReFlyInvokeHold.Classify(new List<(uint, string)>(save), null, committed,
                 new List<GameAction>(), null, rewindUT, out _);
@@ -79,41 +87,70 @@ namespace Parsek.Tests
         // ---- which ship a build made ----
 
         [Fact]
-        public void ABuildIsFoundByItsShipsGuid_AndByPidOnlyWhenAGuidIsMissing()
+        public void ABuildIsFoundByItsShipsGuidAlone()
         {
             ShipyardBuild build = Build();
             ShipyardBuilds.Note(build);
-            Assert.Same(build, ShipyardBuilds.Find(ShipPid, ShipGuid));
-            Assert.Same(build, ShipyardBuilds.Find(99u, ShipGuid));
+            Assert.Same(build, ShipyardBuilds.Find(ShipGuid));
             // The same craft file built again carries the same pid: another guid is another ship.
-            Assert.Null(ShipyardBuilds.Find(ShipPid, BaseGuid));
-            Assert.Same(build, ShipyardBuilds.Find(ShipPid, null));
-            Assert.Null(ShipyardBuilds.Find(0u, null));
+            Assert.Null(ShipyardBuilds.Find(BaseGuid));
+            Assert.Null(ShipyardBuilds.Find(null));
             Assert.Contains(logLines, l => l.Contains("[Shipyard]") && l.Contains("Ship built:")
                 && l.Contains("base='Orbital Yard'") && l.Contains("ut=500.00"));
-
-            ShipyardBuilds.Remove(build);
-            Assert.Null(ShipyardBuilds.Find(ShipPid, ShipGuid));
         }
 
         [Fact]
         public void ABuildWithoutAShipOrThatIsTheBaseItself_IsRefused()
         {
             ShipyardBuilds.Note(Build(BaseGuid));
-            ShipyardBuilds.Note(new ShipyardBuild { ShipPid = ShipPid, Mod = "Konstruction" });
-            Assert.Null(ShipyardBuilds.Find(ShipPid, null));
+            ShipyardBuilds.Note(Build(null));
+            Assert.Null(ShipyardBuilds.Find(BaseGuid));
+            Assert.False(ShipyardBuilds.AnyStartDue());
             Assert.Equal(2, logLines.FindAll(l => l.Contains("Build not noted:")).Count);
         }
 
         [Fact]
-        public void TheShipStartsAtTheBuild_OnceAndOnlyWhenNoFlightRecordsItAlready()
+        public void BuiltThenFlownAfterTheGameWasClosed_TheShipStillKnowsItsBase_AndWaitsForItsFirstChange()
         {
-            ShipyardBuild build = Build();
-            Assert.True(ShipyardBuilds.StartsAtOnce(build, trackedInActiveTree: false));
-            Assert.False(ShipyardBuilds.StartsAtOnce(build, trackedInActiveTree: true));
-            build.StartTried = true;
-            Assert.False(ShipyardBuilds.StartsAtOnce(build, trackedInActiveTree: false));
-            Assert.False(ShipyardBuilds.StartsAtOnce(null, trackedInActiveTree: false));
+            ShipyardBuilds.Note(Build());
+            Assert.True(ShipyardBuilds.AnyStartDue());
+            var save = new ConfigNode("PARSEK");
+            ShipyardBuilds.SaveInto(save);
+            ShipyardBuilds.Forget();
+
+            ShipyardBuilds.LoadFrom(save, "test");
+            ShipyardBuild loaded = ShipyardBuilds.Find(ShipGuid);
+            Assert.Equal((BasePid, BaseGuid, BuiltUT), (loaded.YardPid, loaded.YardGuid, loaded.UT));
+            Assert.False(ShipyardBuilds.AnyStartDue());
+            // No recording knows the ship (it was never started, or thrown away): the next one links it.
+            Assert.False(ShipyardBuilds.IsAccountedFor(loaded, "first-flight", new[]
+                { TreeOf(Rec("first-flight", "t2", ShipPid, ShipGuid, "Tug", FlownUT, 900.0)) }));
+        }
+
+        [Fact]
+        public void ALaterFlightOfAShipARecordingKnows_DoesNotClaimTheBaseAgain()
+        {
+            var (tree, _, _) = ParkedShip();
+            RecordingTree later = TreeOf(Rec("later", "t2", ShipPid, ShipGuid, "Tug", FlownUT, 900.0));
+            Assert.True(ShipyardBuilds.IsAccountedFor(Build(), "later", new[] { tree, later }));
+            // A second ship from the same craft file (same pid) is another build.
+            Assert.False(ShipyardBuilds.IsAccountedFor(
+                Build("44444444444444444444444444444444"), "later", new[] { tree, later }));
+        }
+
+        [Fact]
+        public void FirstRecordedAt800_ARewindToBeforeTheBuildStillHoldsTheBase_WithTheRefillOf700TakenOff()
+        {
+            // Built at 500 with no recording, refilled by a route at 700, flown at 800 for the first time.
+            var (tree, _, yard) = ParkedShip(end: 900.0, from: FlownUT);
+            ReFlyHoldEntry held = Assert.Single(
+                Held(300.0, new List<Recording>(tree.Recordings.Values), (BasePid, BaseGuid)));
+            Assert.Equal((BasePid, FlownUT), (held.Pid, held.FirstClaimUT));
+            Dictionary<uint, GhostChain> chains = GhostChainWalker.ComputeAllGhostChains(
+                new List<RecordingTree> { tree }, 300.0, supersedes: null);
+            Assert.True(GhostChainWalker.ShouldGhostChainAtUT(chains[BasePid], 300.0));
+            // The end form was taken at 900, so a delivery at 700 counts as inside it.
+            Assert.Equal(900.0, ChainTipRouteCargo.BuildTipIdentity(yard, chains, new List<RecordingTree> { tree }).CaptureUT);
         }
 
         [Fact]

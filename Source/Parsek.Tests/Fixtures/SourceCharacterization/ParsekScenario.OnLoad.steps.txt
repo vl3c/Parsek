@@ -64,6 +64,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -264,6 +266,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -377,6 +381,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -559,6 +565,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -744,6 +752,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -943,6 +953,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over
@@ -1126,6 +1138,8 @@ phase playback-replay-scope-load
 call ParsekScenario.LoadPlaybackReplayScope
 phase removed-replay-flags-load
 call ParsekScenario.LoadRemovedReplayFlags
+phase shipyard-builds-load
+call ParsekScenario.LoadShipyardBuilds
 phase rescue-accept-deferrals-load
 call ParsekScenario.LoadRescueAcceptDeferrals
 phase rewind-point-carry-over

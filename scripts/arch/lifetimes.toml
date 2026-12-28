@@ -96,7 +96,7 @@ reason = "the orbits of the stations looped ships are on their way from, for a l
 [[type]]
 name = "Parsek.ShipyardBuilds"
 default = "save"
-reason = "ships a base built that have no recording yet, carried over the scene reload the build itself asks for; ShipyardBuilds.Forget in ResetSaveScopedSessionState"
+reason = "the ships bases built; ShipyardBuilds.Forget in ResetSaveScopedSessionState, then LoadFrom installs the save's on a cold load"
 
 [[type]]
 name = "Parsek.LoopTails"

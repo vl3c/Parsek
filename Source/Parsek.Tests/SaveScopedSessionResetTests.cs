@@ -67,7 +67,7 @@ namespace Parsek.Tests
             typeof(LoopTails),
             // LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: the stations looped ships are on their way from.
             typeof(StationsLeft),
-            // USI-KONSTRUCTION-AND-MKS: ships a base built that have no recording yet.
+            // USI-KONSTRUCTION-AND-MKS: the ships bases built, before the save's own are read.
             typeof(ShipyardBuilds),
         };
 

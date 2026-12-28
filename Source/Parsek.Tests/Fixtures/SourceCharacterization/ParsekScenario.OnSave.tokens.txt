@@ -86,6 +86,9 @@ A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
 A:savePhase
+S:"shipyard-builds"
+C:ShipyardBuilds.SaveInto
+A:savePhase
 S:"unrecorded-departures"
 C:UnrecordedDepartures.SaveInto
 A:savePhase
