@@ -54,6 +54,7 @@ namespace Parsek
         internal void OnVesselSwitchingToUnloaded(Vessel from, Vessel to)
         {
             GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to);
+            Patches.KonstructionShipyardPatch.NoteBeforeStockSaves(to);
         }
 
         /// <summary>

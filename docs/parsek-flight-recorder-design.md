@@ -682,11 +682,14 @@ note is kept and saved (`SHIPYARD_BUILDS`, one row for each built ship, matched 
 alone; a cold load takes the save's rows, any other load keeps memory's). Normally the recording has
 started before the player can leave. The note is for the ship whose first recording is not the one
 that began at the build: it never started (stock refused the focus), or the player threw it away.
-Whenever that ship is flown, days later too, its recording takes the base in, unless an earlier
-recording knows the ship (`ShipyardBuilds.IsAccountedFor`).
+Whenever that ship gets on record, days later too, the base joins that flight: flown, boarded or docked
+with by another flight, or giving parts to a kerbal. A flight that already holds both ship and base has
+settled the build (`IsShipyardSettled`), so a later one does not claim the base again; one that holds
+the ship alone has not.
 
 Konstruction's ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and
-reloads the flight scene (decompiled KSP 1.12.5); that load keeps memory's note. A craft finished at a
+reloads the flight scene (decompiled KSP 1.12.5). The build is noted before that save, on
+`onVesselSwitchingToUnloaded`, so a game quit right after the build still has the note. A craft finished at a
 dock of Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is
 no launch and no ship yet; the undock that lets it go makes the ship.
 

@@ -1220,6 +1220,10 @@ namespace Parsek
             else
             {
                 host.PrepareSessionStateForRecorderStart("CreateMergeBranch");
+                // A built ship boarded or docked with is on record from here: its base comes along.
+                // Either side can be the built ship, and only one guid survives a dock.
+                host.SurfaceCapture.LinkShipyardOfStartedShip(FlightRecorder.FindVesselByPid(mergedVesselPid));
+                host.SurfaceCapture.LinkShipyard(ShipyardBuilds.Find(branchPartnerGuid));
             }
 
             // 11. Log

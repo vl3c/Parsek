@@ -62,7 +62,7 @@ namespace Parsek
         /// <summary>Why a build cannot be linked, or null. Pure.</summary>
         internal static string Refusal(ShipyardBuild b)
         {
-            if (string.IsNullOrEmpty(b.ShipGuid) || b.YardPid == 0) return "no ship or no base";
+            if (string.IsNullOrEmpty(b.ShipGuid) || string.IsNullOrEmpty(b.YardGuid) || b.YardPid == 0) return "no ship or no base";
             return SameGuid(b.ShipGuid, b.YardGuid) ? "the ship is the base" : null;
         }
 
@@ -74,7 +74,7 @@ namespace Parsek
             return null;
         }
 
-        private static bool SameGuid(string a, string b)
+        internal static bool SameGuid(string a, string b)
             => !string.IsNullOrEmpty(a) && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>The live vessel's build, or null.</summary>
@@ -92,19 +92,6 @@ namespace Parsek
         {
             for (int i = 0; i < builds.Count; i++)
                 if (!builds[i].StartTried) return true;
-            return false;
-        }
-
-        /// <summary>
-        /// Does another recording know this ship already? The base was linked, or was in the flight
-        /// itself, when that one started, so a later flight of the ship must not claim the base again. Pure.
-        /// </summary>
-        internal static bool IsAccountedFor(ShipyardBuild b, string startedRecordingId, IEnumerable<RecordingTree> trees)
-        {
-            foreach (RecordingTree tree in trees)
-                foreach (Recording rec in tree.Recordings.Values)
-                    if (rec != null && rec.RecordingId != startedRecordingId && SameGuid(b.ShipGuid, rec.RecordedVesselGuid))
-                        return true;
             return false;
         }
 
@@ -137,7 +124,7 @@ namespace Parsek
                 ConfigNode n = root.AddNode(EntryNodeName);
                 n.AddValue("ship", b.ShipGuid);
                 n.AddValue("shipPid", b.ShipPid.ToString(CultureInfo.InvariantCulture));
-                n.AddValue("base", b.YardGuid ?? "");
+                n.AddValue("base", b.YardGuid);
                 n.AddValue("basePid", b.YardPid.ToString(CultureInfo.InvariantCulture));
                 n.AddValue("baseName", b.YardName ?? "");
                 n.AddValue("mod", b.Mod ?? "");

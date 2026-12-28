@@ -1453,7 +1453,8 @@ namespace Parsek
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
                         "ParsekScenario.LoadShipyardBuilds -> ShipyardBuilds.LoadFrom installs the loaded node's "
-                        + "SHIPYARD_BUILDS: every save that holds a built ship was written after its build");
+                        + "SHIPYARD_BUILDS: every save that holds a built ship was written after the build was noted "
+                        + "(KonstructionShipyardPatch.NoteBeforeStockSaves)");
                 case LoadKind.PlainRewind:
                 case LoadKind.ReFlyStart:
                 case LoadKind.DiscardReFly:
@@ -1461,8 +1462,7 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Memory,
-                        "ShipyardBuilds is static memory, kept across the load: Konstruction's build reloads the "
-                        + "flight scene from a save written before it is noted, and a row whose ship the loaded "
+                        "ShipyardBuilds is static memory, kept across the load: a row whose ship the loaded "
                         + "world does not hold matches nothing (the launch guid is new with every build)");
             }
             throw UnknownKind(kind);

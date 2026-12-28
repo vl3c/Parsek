@@ -99,6 +99,12 @@ default = "save"
 reason = "the ships bases built; ShipyardBuilds.Forget in ResetSaveScopedSessionState, then LoadFrom installs the save's on a cold load"
 
 [[type]]
+name = "Parsek.Patches.KonstructionShipyardPatch"
+reason = "the base while Konstruction's build method runs"
+[type.fields]
+building = "scoped: set by Prefix, cleared by Finalizer in the same call"
+
+[[type]]
 name = "Parsek.LoopTails"
 default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"

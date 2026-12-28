@@ -130,7 +130,7 @@ members = [
 "Parsek.Patches.FlagPickUpCapturePatch::Prefix(FlagSite)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Patches/FlagPickUpCapturePatch.cs:18" }
 "Parsek.Patches.FlightResultsDialogLogPatches::ActiveVesselName()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Patches/FlightResultsDialogLogPatches.cs:70" }
 "Parsek.Patches.MapFocusObjectOnSelectPatch::ReadClearToSaveStatus()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Patches/MapFocusObjectOnSelectPatch.cs:797" }
-"Parsek.Patches.KonstructionShipyardPatch::Prefix(Vessel&)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "todo USI-KONSTRUCTION-AND-MKS: the mod takes the materials of the active vessel, so that one is noted as the base; a drone noted here is refused when the ship's recording starts (LinkShipyardOfStartedShip)" }
+"Parsek.Patches.KonstructionShipyardPatch::Prefix()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "todo USI-KONSTRUCTION-AND-MKS: the mod takes the materials of the active vessel, so that one is noted as the base; a drone noted here is refused when the ship's recording starts (LinkShipyardOfStartedShip)" }
 "Parsek.Patches.LaunchpadsBuildPatch::Postfix(object)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "todo USI-KONSTRUCTION-AND-MKS: the mod has just forced the focus onto the craft it built, in the same call, so the active vessel is that craft, never the drone" }
 "Parsek.Patches.PhysicsFramePatch::Postfix(VesselPrecalculate)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Patches/PhysicsFramePatch.cs:81" }
 "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle(bool,Parsek.Patches.VesselCycleReFlySwitchPatch/CycleReport)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "B Patches/VesselCycleReFlySwitchPatch.cs:245" }

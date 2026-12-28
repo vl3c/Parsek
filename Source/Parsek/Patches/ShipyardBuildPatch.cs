@@ -73,7 +73,9 @@ namespace Parsek.Patches
     /// Konstruction's orbital shipyard: takes the materials, spawns the ship 100 m away and asks for
     /// the focus on it. The new ship is not loaded yet, so stock answers with a save and a reload of the
     /// flight scene (decompiled FlightGlobals.setActiveVessel, KSP 1.12.5): the ship is read off the
-    /// vessel list, never off the active vessel.
+    /// vessel list, never off the active vessel. That save holds the ship and the base that has paid, so
+    /// the build is noted before it (onVesselSwitchingToUnloaded); when stock refuses the focus, the
+    /// postfix notes it.
     /// </summary>
     [HarmonyPatch]
     internal static class KonstructionShipyardPatch
@@ -85,12 +87,29 @@ namespace Parsek.Patches
 
         static MethodBase TargetMethod() => Resolve();
 
-        static void Prefix(out Vessel __state) => __state = FlightGlobals.ActiveVessel;
+        // The base, while the mod's method runs.
+        private static Vessel building;
 
-        static void Postfix(Vessel __state)
+        static void Prefix() => building = FlightGlobals.ActiveVessel;
+
+        static void Postfix()
         {
-            if (ParsekGameModeGate.CheckInert("KonstructionShipyardPatch.Postfix")) return; // S9 game-mode gate
-            ShipyardMods.Note(FlightGlobals.Vessels.LastOrDefault(), __state, "Konstruction");
+            if (building != null) NoteBuild(FlightGlobals.Vessels.LastOrDefault());
+        }
+
+        static void Finalizer() => building = null;
+
+        internal static void NoteBeforeStockSaves(Vessel ship)
+        {
+            if (building != null) NoteBuild(ship);
+        }
+
+        private static void NoteBuild(Vessel ship)
+        {
+            Vessel yard = building;
+            building = null;
+            if (ParsekGameModeGate.CheckInert("KonstructionShipyardPatch.NoteBuild")) return; // S9 game-mode gate
+            ShipyardMods.Note(ship, yard, "Konstruction");
         }
     }
 

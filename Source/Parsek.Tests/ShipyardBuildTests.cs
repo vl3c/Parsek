@@ -122,20 +122,27 @@ namespace Parsek.Tests
             ShipyardBuild loaded = ShipyardBuilds.Find(ShipGuid);
             Assert.Equal((BasePid, BaseGuid, BuiltUT), (loaded.YardPid, loaded.YardGuid, loaded.UT));
             Assert.False(ShipyardBuilds.AnyStartDue());
-            // No recording knows the ship (it was never started, or thrown away): the next one links it.
-            Assert.False(ShipyardBuilds.IsAccountedFor(loaded, "first-flight", new[]
+            // No flight holds ship and base (none was started, or it was thrown away): the next one links them.
+            Assert.False(ParsekFlightSurfaceCapture.IsShipyardSettled(loaded, new[]
                 { TreeOf(Rec("first-flight", "t2", ShipPid, ShipGuid, "Tug", FlownUT, 900.0)) }));
         }
 
         [Fact]
-        public void ALaterFlightOfAShipARecordingKnows_DoesNotClaimTheBaseAgain()
+        public void OnlyAFlightWithBothShipAndBase_SettlesABuild()
         {
             var (tree, _, _) = ParkedShip();
             RecordingTree later = TreeOf(Rec("later", "t2", ShipPid, ShipGuid, "Tug", FlownUT, 900.0));
-            Assert.True(ShipyardBuilds.IsAccountedFor(Build(), "later", new[] { tree, later }));
+            Assert.True(ParsekFlightSurfaceCapture.IsShipyardSettled(Build(), new[] { later, tree }));
             // A second ship from the same craft file (same pid) is another build.
-            Assert.False(ShipyardBuilds.IsAccountedFor(
-                Build("44444444444444444444444444444444"), "later", new[] { tree, later }));
+            Assert.False(ParsekFlightSurfaceCapture.IsShipyardSettled(
+                Build("44444444444444444444444444444444"), new[] { later, tree }));
+
+            // A kerbal of another flight took a part from the ship: that flight holds the ship, not the
+            // base. A third holds the base alone. The build is still open.
+            RecordingTree visit = TreeOf(Rec("kerbal", "t3", 33u, "33333333333333333333333333333333", "Bob", 600.0, 650.0));
+            visit.AddOrReplaceRecording(Rec("ship-member", "t3", ShipPid, ShipGuid, "Tug", 610.0, 650.0));
+            RecordingTree baseAlone = TreeOf(Rec("base", "t4", BasePid, BaseGuid, "Orbital Yard", 400.0, 450.0));
+            Assert.False(ParsekFlightSurfaceCapture.IsShipyardSettled(Build(), new[] { visit, baseAlone, later }));
         }
 
         [Fact]
@@ -294,11 +301,16 @@ namespace Parsek.Tests
         }
         private class OtherLogistics { public static bool AnyNearbyVessels(float range) => false; }
 
-        /// <summary>A built ship first flown by Fly or Switch To starts through the click's own segment.</summary>
+        /// <summary>
+        /// Every way a built ship gets on record: flown, by Fly or Switch To (the click's own segment),
+        /// boarded or docked with by a flight, and as the vessel a kerbal takes parts from.
+        /// </summary>
         [Theory]
         [InlineData("ParsekFlight.RecorderSession.cs", "public void StartRecording(")]
         [InlineData("ParsekFlightSwitchContinuation.cs", "internal bool BindLiveRecorderToSwitchSegment(")]
-        public void EveryStartOfAShipsRecordingAsksForItsBase(string file, string method)
+        [InlineData("ParsekFlightSplitBrancher.cs", "internal void CreateMergeBranch(")]
+        [InlineData("ParsekFlightSurfaceCapture.cs", "void AdoptForeignCargoPartner(Recording")]
+        public void EveryWayOnRecordAsksForTheShipsBase(string file, string method)
         {
             string code = SourceScanText.StripCommentsAndMaskLiterals(SourceScanText.ReadSourceText(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", file)));
