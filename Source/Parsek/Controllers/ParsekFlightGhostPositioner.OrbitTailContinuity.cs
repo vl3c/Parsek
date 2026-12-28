@@ -198,8 +198,8 @@ namespace Parsek
                                     out anchorWorld))
                             {
                                 source = "relative-body-fixed-primary";
-                                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
-                                    turnBack.AnchoredBodyFixedShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(section), lastPoint.bodyName));
+                                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT, anchorUT,
+                                    turnBack.AnchoredBodyFixedShiftFor(GhostPlaybackLogic.TurnBackAnchorKey(section), lastPoint.bodyName, anchorUT));
                                 return true;
                             }
                         }
@@ -224,7 +224,7 @@ namespace Parsek
                                 out anchorWorld))
                         {
                             source = "absolute-section";
-                            anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
+                            anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT, anchorUT,
                                 turnBack.BodyFixedShiftFor(lastPoint.bodyName));
                             return true;
                         }
@@ -238,7 +238,7 @@ namespace Parsek
             if (TryResolveTrajectoryPointWorldPosition(lastPoint, out anchorWorld))
             {
                 source = "flat-point";
-                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT - anchorUT,
+                anchorWorld = ContinuityAnchorInSpace(lastPoint.bodyName, anchorWorld, playbackUT, anchorUT,
                     turnBack.BodyFixedShiftFor(lastPoint.bodyName));
                 return true;
             }
@@ -247,15 +247,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A place over the ground as it stands in this frame, taken back to where it was in space
-        /// <paramref name="secondsAgo"/> earlier: the conic is read at the point's own time, and the ground has
+        /// A place over the ground as it stands in this frame, drawn at <paramref name="playbackUT"/>, taken back to where
+        /// it was in space at <paramref name="anchorUT"/>: the conic is read at the point's own time, and the ground has
         /// turned since (176 m each second at Kerbin's surface), by a different amount for every ghost that asks
         /// first at another delay. A loop adds <paramref name="drawnShift"/>, the turn the recorded stretch before the
-        /// tail is drawn with, so the offset it measures against the conic is the original flight's.
+        /// tail is drawn with, so the offset it measures against the conic is the original flight's;
+        /// a tilt of it is about an axis in space and is read with the ground as it stood under the point.
         /// </summary>
         private static Vector3d ContinuityAnchorInSpace(
-            string bodyName, Vector3d groundWorld, double secondsAgo, BodyFixedTurn drawnShift)
-            => TurnWorldPositionAboutBody(bodyName, drawnShift.WithSeconds(drawnShift.Seconds + secondsAgo), groundWorld);
+            string bodyName, Vector3d groundWorld, double playbackUT, double anchorUT, BodyFixedTurn drawnShift)
+            => TurnWorldPositionAboutBody(bodyName, drawnShift.SinceTheSample(anchorUT, playbackUT), groundWorld);
 
         /// <summary>
         /// Whether the continuity offset may read the last flat point as lat/lon/alt when the
