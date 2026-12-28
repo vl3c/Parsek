@@ -500,8 +500,9 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.FlightShips all = On(1.0, 1.0);
                 double window = all[0].ReaimSchedule.Value.SynodicPeriodSeconds;
                 int asked = 0, flown = 0;
-                for (int s = 0; s < all.Count; s++)
-                    for (long n = 1; n < 120 && asked < 12; n++)
+                // Not the windows of the first ship: those the one ship of 1.0.5 flew, so no further ship has its place there.
+                for (int s = 1; s < all.Count; s++)
+                    for (long n = 1; n < 120 && asked < 4 * s; n++)
                     {
                         double leavesUT = all[s].Launches.LaunchUT(n), late = leavesUT - (all[s].PhaseAnchorUT + n * all[s].CadenceSeconds);
                         if (!(late > 7200.0))
