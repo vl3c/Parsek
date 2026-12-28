@@ -19,8 +19,8 @@ Second flights, same day on commit 85618f12: PP-93 PASS (`2026-12-28_1754`, no s
 pictures match, batch 3 of 3), PP-94 PASS (`2026-12-28_1757`), PP-49 PASS (`2026-12-28_1800`, 120 of
 121). The last case, `pill-shroud`, differs because the two mods disagree on a loaded save: the live
 shroud floats 0.4 m above a 0.2 m decoupler (`mod-compatibility-notes.md`, "Decoupler Shroud"). The
-replay draws it where the player built it. The case now takes a length of 1 m, where both agree; PP-49
-flies once more on that.
+replay draws it where the player built it. The case now takes a length of 1 m, where both agree:
+PP-49 PASS (`2026-12-28_1834`, 156 s, 121 of 121).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

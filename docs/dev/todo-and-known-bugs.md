@@ -183,7 +183,7 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
-## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-93 and PP-94 green, PP-49 flies again]
+## ~~DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays~~ [owner go 2026-12-28 "Build it"; mod support; DONE 2026-12-28, lanes PP-93, PP-94 and PP-49 green]
 
 Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
 
@@ -191,9 +191,9 @@ Fix: the hidden copy of PROCEDURAL-PART-SUPPORT also takes a shroud. `Procedural
 
 Flown 2026-12-28: PP-93 (`2026-12-28_1720`, in-game cells 3 of 3), PP-94 (`2026-12-28_1722`), PP-49 (`2026-12-28_1725`, 120 of its 121 cases match). Three faults of the picture test itself, corrected after it: no stock decoupler stood in PP-93's sweep (their source is ReStock on that install), a shroud was asked of radial decouplers, off which the mod takes its module, and of Procedural Parts' decoupler in a cylinder shape it does not have.
 
-Corrected sweep flown: PP-93 (`2026-12-28_1754`, 54 of 54), PP-94 (`2026-12-28_1757`), PP-49 (`2026-12-28_1800`, 120 of 121). PP-49's last case shows a fault of the two mods together, not of the replay: on a loaded save the shroud floats 0.4 m above Procedural Parts' decoupler (see that section). The case now uses a length without it.
+Corrected sweep flown: PP-93 (`2026-12-28_1754`, 54 of 54), PP-94 (`2026-12-28_1757`), PP-49 (`2026-12-28_1800`, 120 of 121). PP-49's last case shows a fault of the two mods together, not of the replay: on a loaded save the shroud floats 0.4 m above Procedural Parts' decoupler (see that section). The case now uses a length without it: `2026-12-28_1834`, 121 of 121.
 
-Left: PP-49 once more, and the known gaps listed in that section.
+Known gaps: that section.
 
 ---
 
