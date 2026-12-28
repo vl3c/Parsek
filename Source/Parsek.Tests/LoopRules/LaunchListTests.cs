@@ -372,7 +372,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData(1)]
         public void OneSlowLaunch_CutsNoListShort(int kind)
         {
-            Take(n => kind == 0 ? (n == 0 ? 400.0 : 90.0) : (n % 2 == 0 ? 200.0 : 100.0));
+            Take(n => kind == 0 ? (n == 0 ? 400.0 : 140.0) : (n % 2 == 0 ? 200.0 : 140.0));
             Fly("duna-direct-recorded");
             Share(flight.NowUT);
             Assert.InRange(Ahead(rows.Single()), 11, 12);

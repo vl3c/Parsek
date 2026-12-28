@@ -303,6 +303,67 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(12, rows.Where(r => r.UntilUT == null).Sum(r => LoopLaunches.Ahead(r, now)));
         }
 
+        // catches: on a slow PC, a list cut short whose launches all stayed home, so that it is never told and never goes on.
+        [Fact]
+        public void ARouteThatWaits_OnASlowPC_IsToldAgainWhenAShipLeaves()
+        {
+            Take(n => 200.0);
+            FlyRoute("kerbin-ground-duna-base");
+            Route route = flight.Route;
+            Share(flight.NowUT);
+            Share(flight.NowUT);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).Where(ut => ut > flight.NowUT).ToList();
+            Assert.InRange(at.Count, 11, 12);
+            route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = at[1] } };
+            Share(at[1] + 5.0);
+            string text = StandingCodec.LoopsText(rows);
+
+            source = Source();
+            Share(at[1] + 5.0);
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            // The one after it stays home too, and the next one leaves.
+            route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = at[1], Passed = true }, new HeldLaunch { LaunchUT = at[2], Passed = true } };
+            Share(at[3] + 5.0);
+            Assert.Contains(rows, r => r.UntilUT == null && r.Launches.Exists(l => Math.Abs(l.UT - at[3]) < 1.0));
+            Share(at[3] + 5.0);
+            Assert.InRange(rows.Where(r => r.UntilUT == null).Sum(r => LoopLaunches.Ahead(r, at[3] + 5.0)), 11, 12);
+        }
+
+        // catches: on a slow PC, a route whose first ship is under way and that is told a minute late, after twelve launches.
+        [Fact]
+        public void ARouteThatNeverSent_OnASlowPC_IsToldWithItsFirstShips()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            FlyRoute("kerbin-ground-duna-base");
+            Route route = flight.Route;
+            Share(flight.NowUT);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).Where(ut => ut > flight.NowUT).ToList();
+
+            Take(n => 200.0);
+            source = Source();
+            rows = new List<StandingLoop>();
+            route.HeldLaunches = new List<HeldLaunch> { new HeldLaunch { LaunchUT = at[0] } };
+            LookOn(at[0] + 5.0);
+            rows = Next();
+            Assert.Empty(rows);
+            route.HeldLaunches[0] = new HeldLaunch { LaunchUT = at[0], Passed = true };
+            asked = 0;
+            LookOn(at[1] + 5.0);
+            Assert.InRange(asked, 1, 3);
+            rows = Next();
+            Assert.Contains(rows.Single().Launches, l => Math.Abs(l.UT - at[1]) < 1.0);
+        }
+
+        private void LookOn(double nowUT)
+        {
+            At(PlannedLoops.Units, nowUT);
+            for (int looks = 0; looks == 0 || source.Loops().NotRead.Count > 0; looks++)
+            {
+                Assert.True(looks < 100, "it never ends");
+                source.LoopsToken(rows);
+            }
+        }
+
         private List<StandingLoop> Next()
             => LoopRows.Next(rows, source.Loops(), flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0]);
 

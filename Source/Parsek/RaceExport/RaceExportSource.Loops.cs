@@ -116,15 +116,18 @@ namespace Parsek
             open.TryGetValue(list, out row);
             int ahead = row != null ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT);
             LoopDepartures route;
-            list.FewAreEnough = home.TryGetValue(list.TreeId, out route) && !route.SendsOn
-                || row != null && ahead > LoopLaunches.FewAhead && IsSoFar(row, list, home, nowUT);
-            // Told first, and one ship after the other: nothing is said of a loop while one of its ships is being read.
-            if (list.IsCutShort && (InFlight || !loopReader.Lists.Where(l => l.TreeId == list.TreeId).All(l => l.IsRead && IsTold(l, open, home, nowUT))))
+            bool isTold = row != null && IsSoFar(row, list, home, nowUT);
+            list.FewAreEnough = home.TryGetValue(list.TreeId, out route) && !route.SendsOn || isTold && ahead > LoopLaunches.FewAhead;
+            // Told first, and one ship after the other: nothing is said of a loop while one of its ships is being read. With none
+            // ahead there is nothing to wait for: those of a route may all have stayed home.
+            if (list.IsCutShort && list.Ahead(nowUT) > 0 && (InFlight || !isTold
+                || !loopReader.Lists.Where(l => l.TreeId == list.TreeId).All(l => l.IsRead && IsTold(l, open, home, nowUT))))
                 return;
             if (ahead <= LoopLaunches.FewAhead || (list.IsBetweenPlanets && !list.FewAreEnough && list.Ahead(nowUT) <= LoopLaunches.FewAhead))
-                list.FillUp(nowUT);
+                list.FillUp(nowUT, isTold);
         }
 
+        /// <summary>Also when there is nothing to say of it.</summary>
         private bool IsTold(LaunchList list, Dictionary<LaunchList, StandingLoop> open, Dictionary<string, LoopDepartures> home, double nowUT)
         {
             StandingLoop row;

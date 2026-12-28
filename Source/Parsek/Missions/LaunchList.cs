@@ -78,7 +78,7 @@ namespace Parsek
         internal bool IsRead { get; private set; }
         /// <summary>It is read as far as it is told first: its launches are slow, and there are more.</summary>
         internal bool IsCutShort { get; private set; }
-        /// <summary>Some of its launches ahead were read before, so it is told already and nobody waits for the others.</summary>
+        /// <summary>Some of its launches ahead are told already, so nobody waits for the others.</summary>
         internal bool GoesOn { get; private set; }
         internal bool LastTookLong { get; private set; }
         /// <summary>Why the last launch that is left out cannot be said; null for none.</summary>
@@ -166,7 +166,7 @@ namespace Parsek
 
         /// <summary>Asks for as many launches ahead as there may be. Nothing to do while there are, and until the next one has
         /// left when no more were found.</summary>
-        internal void FillUp(double nowUT)
+        internal void FillUp(double nowUT, bool isTold)
         {
             if (!IsRead || Ahead(nowUT) >= Wanted || nowUT < restsUntilUT)
                 return;
@@ -190,7 +190,7 @@ namespace Parsek
                 looked.RemoveRange(0, over);
                 Launches.RemoveAll(l => l.LaunchUT < from);
             }
-            GoesOn = Ahead(nowUT) > 0;
+            GoesOn = isTold && Ahead(nowUT) > 0;
         }
 
         /// <summary>Reads one launch more. False when there is nothing to read for now: which launch flies, or leaves next, is still
