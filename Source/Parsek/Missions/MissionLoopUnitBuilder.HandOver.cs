@@ -157,6 +157,8 @@ namespace Parsek
             double launchesFromUT = flying.RelaunchSchedule?.MinSpacingSeconds > 0.0
                 ? LaunchesFrom(untilUT, lastLaunchUT, flying.RelaunchSchedule.SpacingAfterLaunchAt(lastLaunchUT))
                 : byStations || IsUntouchedInterval(mission) ? untilUT : LaunchesFrom(untilUT, lastLaunchUT, mission.LoopIntervalSeconds);
+            if (isOf106)
+                launchesFromUT = Math.Max(launchesFromUT, FromItsOwnWindowAfter(mission, unit, flying, lastLaunchUT));
             if (!SuppressLogging)
             {
                 var ic = CultureInfo.InvariantCulture;
@@ -261,6 +263,9 @@ namespace Parsek
             string finishes = underWay ? "run-under-way" : "none";
             double nearSeconds = SameWindowSeconds(unit, earlier);
             double launchesFromUT = LaunchesFrom(untilUT, lastLaunchUT, nearSeconds);
+            // 1.0.5 sent one ship, 1.0.6 one for every window.
+            if (since107)
+                launchesFromUT = Math.Max(launchesFromUT, FromItsOwnWindowAfter(mission, unit, earlier, lastLaunchUT));
             if (!underWay)
             {
                 double announcedUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier, fromUT);
@@ -492,6 +497,23 @@ namespace Parsek
             bool turned = left.Launches.TurnsItsPathAt(nowUT);
             return turned == unit.Launches.TurnsItsPathAt(nowUT)
                 && (!turned || TurnedAfterDock.LeavesAlike(was, now, way.LeftUT, way.FromUT, SameWayRadians));
+        }
+
+        // The window of the launch of `was` at launchUT, whose own path may have left days before or after it.
+        private static double WindowOfLaunchUT(in GhostPlaybackLogic.LoopUnit was, double launchUT)
+            => WindowStartUT(was) + Math.Round((launchUT - was.PhaseAnchorUT) / was.CadenceSeconds) * was.CadenceSeconds;
+
+        // From when the recorded flight's ship of `unit` leaves after its launch at launchUT on the clock of `was`, which had other
+        // ships in the windows between: half a window before its own next one, as its own path may leave early. NegativeInfinity
+        // where nothing holds it.
+        private static double FromItsOwnWindowAfter(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit was, double launchUT)
+        {
+            int windows = WindowsPerLaunch(unit);
+            if (windows <= 1 || WindowsPerLaunch(was) <= 1 || double.IsNaN(launchUT) || LaunchSettings.For(mission).ShipsFollowTheFirst)
+                return double.NegativeInfinity;
+            return WindowOfLaunchUT(was, launchUT) + (windows - 0.5) * (unit.CadenceSeconds / windows)
+                - (WindowStartUT(unit) - unit.PhaseAnchorUT);
         }
 
         // One of several ships of a flight leaves again at its own next window, the one its launch at launchUT is

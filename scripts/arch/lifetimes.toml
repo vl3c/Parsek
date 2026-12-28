@@ -1677,6 +1677,12 @@ default = "scoped"
 reason = "true while a replay is watched, written again on every camera step of the mod"
 
 [[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
+
+[[type]]
 name = "Parsek.BackgroundResourceBridge"
 reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
 [type.fields]

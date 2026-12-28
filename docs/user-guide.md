@@ -309,6 +309,8 @@ With the **HullcamVDS Continued** mod, **V** goes on after Horizon-Locked throug
 
 The **Trajectories** mod is off while you watch: its line, window, keys and toolbar button. It would show the path of your own ship, not of the ship you watch. When the watch ends it is back the way you had it. The same goes for a Mission Rewatch.
 
+**Kerbal Engineer Redux** shows the ship you watch in a Mission Rewatch and while you watch a ship far from your own: its name, situation, altitude, speeds, orbit, attitude and throttle. Numbers a replay does not have, such as delta-v, thrust, mass and G-force, read "--". While the ship you watch is near your own, the mod shows your own ship as always.
+
 With **Physics Range Extender**, its long range is off while you watch a ship far from your own and in a Mission Rewatch, and back when you return to your ship. Landed ships far away unload meanwhile. If another ship is flying in air within the mod's range, you cannot start such a watch: without the long range the game would lose it. When a far landed ship loads, the mod shows it for about two seconds; your recording stays on your own ship.
 
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.

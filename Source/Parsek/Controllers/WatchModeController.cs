@@ -4625,6 +4625,13 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The watched ship's throttle, 0 to 1, or null while it is not on screen.</summary>
+        internal float? WatchedShipThrottle()
+        {
+            GhostPlaybackState state = ResolveWatchedStateReadOnly();
+            return state != null ? WatchCabinView.ReadThrottle(state) : (float?)null;
+        }
+
         private GhostPlaybackState ResolveWatchedStateReadOnly()
         {
             if (watchedRecordingIndex < 0 || host == null || host.Engine == null)

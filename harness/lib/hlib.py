@@ -127,7 +127,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
 # Tools, Kerbal Engineer, Easy Vessel Switch and Impact!, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48,
 # PP-51, PP-52, PP-91 and PP-92,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 and of EVS-1
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3 and of EVS-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
@@ -162,6 +162,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
+# modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
+# the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -172,7 +174,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-background")
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                      "modded-background")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

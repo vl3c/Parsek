@@ -100,6 +100,9 @@ namespace Parsek.Patches
         private static readonly Type Core = AccessTools.TypeByName(KerbalEngineerSwitch.CoreTypeName);
         private static readonly KerbalEngineerSwitch Request = new KerbalEngineerSwitch(Core);
 
+        /// <summary>The mod's next <c>Update</c> switches ships.</summary>
+        internal static bool IsRequestPending => Request.CanRead && Request.IsPending;
+
         static bool Prepare(MethodBase original)
         {
             if (Core == null) return false;
