@@ -395,7 +395,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Running loops between planets keep the old lap until they are switched on again (`MissionLoopUnitBuilder.KeepsItsLaps`), the jump included: a lap a hair longer moves every launch by 0.148 s, that is a hand-over, and the further ships in the air would be gone, because they are counted from the recorded flight's launches (review, 2026-12-28). Near one planet a ship under way since 1.0.6 is finished with the old lap (`UnitTiming.AsOf106`) and the next launches use the new one.
 - Left with the lap of the first orbit: supply routes; the coast between stations whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`).
 - Mission 20 is flown as a tour, so the first build of the fix did not reach it (sweep `depot-laps-1`: still 328 m). `TourPlan.Read` now takes the same count (`lapsAsFlown`), and the digest of a tour's launches knows the laps left out in a piece.
-- Tests: `ReaimLoiterCompressorTests` (`DetectRuns_...`, five, and `ALoopCountsItsLapsAsFlown_...`), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`, `ShipsAtTheUpdateTests.EveryShipBetweenPlanets_FliesOnThoughItsLapsWereCountedOnAnOrbitItLeft`. For tours: `TourPlanTests.LapsOfATour_...` and the second row of the `ShipsAtTheUpdateTests` one. Sweep `depot-laps-2` against `main-1`, 56 missions: mission 20 without this fault, no other mission's result differs but mission 40's (the next entry).
+- Tests: `ReaimLoiterCompressorTests` (`DetectRuns_...`, five, and `ALoopCountsItsLapsAsFlown_...`), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`, `ShipsAtTheUpdateTests.EveryShipBetweenPlanets_FliesOnThoughItsLapsWereCountedOnAnOrbitItLeft`. For tours: `TourPlanTests.LapsOfATour_...` ; the same at the update has no test yet (a row of the `ShipsAtTheUpdateTests` one did not end in 5 minutes and is taken out). Sweep `depot-laps-2` against `main-1`, 56 missions: mission 20 without this fault, no other mission's result differs but mission 40's (the next entry).
 
 ---
 
@@ -417,7 +417,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - To Laythe, from the ground: the first launch moves by 6,702 s. At the update 3 ships are under way, right after it 1. All 3 are there again after about 42 million s (4.6 Kerbin years). To Jool, from orbit: 18,155 s, 3 ships, then 1.
 - Cause: `TryFinishTheRun` lets only the recorded flight's ship finish its run; the further ships are counted from its new launches (`ShipsLeaveFrom` knows only the update from 1.0.5).
 - Not found with the other rules of 1.0.7: 14 more trips keep their launches (a lander at Vall, Laythe, Eeloo, Dres, Moho or Duna, a tug at Jool, there and back). The two missions of the career with several ships keep theirs too.
-- Pinned as it is today: `ShipsAtTheUpdateTests.AFlightThatDocksWithItsOwnShipAtHome_LosesItsFurtherShipsAtTheUpdate_KnownGap` (written, its result not read yet).
+- Pinned as it is today: `ShipsAtTheUpdateTests.AFlightThatDocksWithItsOwnShipAtHome_LosesItsFurtherShipsAtTheUpdate_KnownGap` (passes).
 
 ---
 
