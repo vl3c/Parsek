@@ -23153,7 +23153,6 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
         ("pp141", AIR, dict(AIR, source="PasiphaeLaunchSystems"), 2),
         ("pp141sq", AIR, dict(AIR, source="Squad", filter="solidBooster*"), 1),
         ("pp141st", {}, {"source": "PasiphaeLaunchSystems", "skins": "all"}, 2),
-        ("pp141s", {}, {"source": "PasiphaeLaunchSystems", "states": "all"}, 1),
     )
 
     def test_the_lane_sweeps_the_air_first_and_then_orbit(self):

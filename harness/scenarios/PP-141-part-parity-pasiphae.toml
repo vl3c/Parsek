@@ -6,15 +6,15 @@ tier = "operator"
 # and smoke Avalanche gives solid boosters, Pasiphae's and KSP's own. The flame is Waterfall's and
 # the smoke SmokeScreen's, of the node type RealPlume uses, so Parsek needs nothing new for them.
 #
-# FOUR LABELS, ONE FLIGHT (PP-127's shape). Avalanche's smoke is there only in air, so the lane
+# THREE LABELS, ONE FLIGHT (PP-127's shape). Avalanche's smoke is there only in air, so the lane
 # starts from the pad and then puts the pad host in orbit with stock's own Set Orbit (CheatTeleport
 # op=orbit-direct).
 #   pp141    Pasiphae's engines burning full and low over the KSC (`fx=plume-air`).
 #   pp141sq  KSP's Flea, Hammer and Thumper the same way, with Avalanche's flame and smoke.
 #   pp141st  Pasiphae's parts stowed, in every sweep skin.
-#   pp141s   Pasiphae's parts in every orbit state case.
 # No orbit effects label: its smoke control needs a booster without Waterfall, and Avalanche leaves
-# none.
+# none. No deployed states label: no Pasiphae part has a state the sweep knows (the fairing's cargo
+# bay names an engine as its door), and a label without cases reads INVALID(parity-incomplete).
 #
 # WHOSE FAULT A MISSING SMOKE IS. Avalanche 1.0.7 names its smoke model
 # Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke; its repository holds the model one folder
@@ -26,8 +26,8 @@ tier = "operator"
 # and reds the lane. After a green flight read which of the two it was.
 #
 # SIZING. 6 Pasiphae and 3 KSP engines at up to two throttles with four controls in waves of four
-# (PP-77: 598 s for 39 cases); 17 parts with about 70 subtypes stowed and a handful of states at
-# about a second each. A run step stops itself after its `maxSeconds` and the next one resumes; a
+# (PP-77: 598 s for 39 cases); 17 parts with about 70 subtypes stowed at about a second
+# each. A run step stops itself after its `maxSeconds` and the next one resumes; a
 # last step that answers `done=false` reads INVALID(parity-incomplete): add run steps, never a
 # longer step.
 #
@@ -38,6 +38,9 @@ tier = "operator"
 # as not modelled; Avalanche raises SmokeScreen's limit to 20,000 particles, so the limit
 # does not thin the live smoke here.
 #
+# The air controls run on the LV-T45 here, for the first time: a bad `ctl-fx-real-vs-real-air` is the
+# noise of its plume against itself, the instrument's fault and not a ghost's.
+#
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one flight for both mods, on PP-5's
 # host. (2) No game-time wait. (3) The time box is the measurement. (4)/(5) No burns, no coasts.
 # (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
@@ -45,7 +48,7 @@ tier = "operator"
 # (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo PASIPHAE-AVALANCHE): part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin and in every orbit state case, beside their Parsek ghosts, over four source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo PASIPHAE-AVALANCHE): part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-avalanche"
 tags = ["part-parity", "ghost-visual", "modded-avalanche", "PP-141"]
 
@@ -80,9 +83,6 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp141st", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp141st", op = "run", source = "PasiphaeLaunchSystems", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp141st", op = "run", source = "PasiphaeLaunchSystems", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  # Every orbit state case.
-  { cmd = "PartParitySweep", args = { label = "pp141s", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp141s", op = "run", source = "PasiphaeLaunchSystems", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -110,8 +110,6 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp141sq elapsed=[0-9.]+s label=pp141sq done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp141st op=run ok=true label=pp141st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp141st elapsed=[0-9.]+s label=pp141st done=(true|false) ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp141s op=run ok=true label=pp141s done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp141s elapsed=[0-9.]+s label=pp141s done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=plume-air contexts=air install=[1-9][0-9]* \\(",
   "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=.* from=Kerbin to=Kerbin bodyIndex=[0-9]+ sma=750000 ut=",
   # Avalanche's smoke on a ghost of a Pasiphae booster and of KSP's own (header, "WHOSE FAULT").
@@ -123,9 +121,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, 4 resets of 120 s, 6 run steps of 540 s) come to 4020 s; the rest
+# The step budgets (LoadGame 300, 3 resets of 120 s, 5 run steps of 540 s) come to 3360 s; the rest
 # is the boot of the modded install.
-budgetSeconds = 4260
+budgetSeconds = 3600
 
 [retry]
 policy = "none"
