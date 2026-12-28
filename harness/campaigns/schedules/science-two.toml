@@ -7,6 +7,9 @@
 # do if her purchase came to him, and flies the second stage, which reads KSP's own save against Parsek's books at
 # the end. Nobody reaches a row of the ladder, so every board is empty.
 #
+# scienceLeft: CS-1 earns 21.5 since it takes three Goo readings, and Engineering 101 costs 5. CS-2's own save is of an
+# older hop with two, so its pin is 13.5. That both players keep the same 16.5 is the proof that hers did not count as his.
+#
 # lib/racecampaign.py holds the rules, race-mun.toml explains the keys of a lane, and harness/README.md
 # ("The race campaign") the ones a game with a joining player needs. Change this table, never a generated file, then run
 #
@@ -43,9 +46,8 @@ day = 2
 second = 360
 folder = "start"
 gate = "shared"
-status = "AUTHORED 2026-12-28, NEVER FLOWN"
+status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1912"
 
-# No science flight has started from site 2 yet: where the capsule comes down may add or save a recording.
 [[lane]]
 id = "RACE-52b1-same-hop"
 player = "Bob"
@@ -54,8 +56,7 @@ day = 3
 second = 360
 folder = "RACE-52a1-first-hop"
 gate = "shared"
-countSlack = 1
-status = "AUTHORED 2026-12-28, NEVER FLOWN"
+status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1917"
 
 [[lane]]
 id = "RACE-52a2-engineering"
@@ -65,7 +66,8 @@ day = 4
 second = 360
 folder = "RACE-52b1-same-hop"
 gate = "shared"
-status = "AUTHORED 2026-12-28, NEVER FLOWN"
+scienceLeft = 16.5
+status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1922"
 
 [[lane]]
 id = "RACE-52b2-engineering"
@@ -75,4 +77,5 @@ day = 5
 second = 360
 folder = "RACE-52a2-engineering"
 gate = "shared"
-status = "AUTHORED 2026-12-28, NEVER FLOWN"
+scienceLeft = 16.5
+status = "AUTHORED 2026-12-28; first green flight 2026-12-28_1931"

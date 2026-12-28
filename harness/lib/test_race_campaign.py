@@ -567,6 +567,14 @@ class GameTests(unittest.TestCase):
         self.assertEqual(same[0], same[1])
         self.assertGreater(same[1]["recoverMinScienceGain"], 0)
 
+    def test_both_players_keep_the_same_science_after_the_node(self):
+        _, _, specs = self._load("science-two")
+        for lane_id in ("RACE-52a2-engineering", "RACE-52b2-engineering"):
+            pins = [p for p in specs[lane_id]["expectations"]["logContracts"]["required"] if "observedAfter=science=" in p]
+            self.assertEqual(1, len(pins))
+            self.assertTrue(re.search(pins[0].split(" ")[-1] + "$", "observedAfter=science=16.5"))
+            self.assertFalse(re.search(pins[0].split(" ")[-1], "observedAfter=science=13.5"))
+
     def test_a_first_that_turns_up_in_a_science_game_reds_its_lane(self):
         _, _, patterns, logs, _ = self._logs("science-two")
         lane_id = "RACE-52b1-same-hop"
@@ -703,6 +711,7 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("less than a day from " + FIRST, lane(1, second=361)),
                 ("countSlack is a number", lane(1, status=UNFLOWN, countSlack=-1)),
                 ("goes with the first flight", lane(1, countSlack=1)),
+                ("needs a stage that pins the science left", lane(1, scienceLeft=16)),
                 ("needs two flights read", lane(1, status=UNFLOWN)),
                 ("armStructure is true or false", lane(3, armStructure="yes")),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),

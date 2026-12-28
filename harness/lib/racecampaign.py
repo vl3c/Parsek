@@ -42,7 +42,7 @@ SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "har
 PLAYER_KEYS = ("name", "id", "slot")
 JOIN_LOOK_KEY = "joinLook"
 LANE_KEYS = ("id", "player", "from", "flies", "day", "second", "folder", "takes", "gate", "status",
-             "look", "countSlack", "armStructure")
+             "look", "countSlack", "armStructure", "scienceLeft")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
@@ -116,6 +116,7 @@ class Lane:
     count_slack: int = 0
     flies: bool = True           # False: the turn only exchanges and looks at the board
     arm_structure: bool = False  # the structure facets gate, not only report
+    science_left: float = None   # after the node, where the flights before earn other than the stage's own save holds
 
     @property
     def short(self) -> str:
@@ -287,13 +288,18 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
                     second, tuple(folders), tuple(takes), str(row.get("gate")),
                     str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
-                    row.get("countSlack", 0), flies, row.get("armStructure", False))
+                    row.get("countSlack", 0), flies, row.get("armStructure", False), row.get("scienceLeft"))
         if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
             problems.append("%s: countSlack is a number of recordings, and goes with the first "
                             "flight" % where)
         if lane.arm_structure not in (True, False) or (lane.arm_structure and lane.unflown):
             problems.append("%s: armStructure is true or false, and needs two flights read "
                             "without a mismatch" % where)
+        if lane.science_left is not None and (lane.unflown or not isinstance(lane.science_left, float)
+                                              or not any(SCIENCE_LEFT_RE.search(p) for sid in lane.sources
+                                                         for p in spec_patterns(specs_by_id.get(sid) or {}, "required"))):
+            problems.append("%s: scienceLeft is a number with a point, read in the lane's first flight, and "
+                            "needs a stage that pins the science left" % where)
         if not lane.status:
             problems.append("%s: status is required" % where)
         had = lanes_before(lanes, lane)
@@ -649,6 +655,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     if lane.unflown:
         required = [SCIENCE_LEFT_RE.sub("[0-9.]+", BATCH_SPLIT_RE.sub(
             "passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)) for p in required]
+    elif lane.science_left is not None:
+        required = [SCIENCE_LEFT_RE.sub(lambda _: re.escape(repr(lane.science_left)), p) for p in required]
     if lane.player.slot:
         required = [p.replace(DRY_LANDING, ANY_LANDING) for p in required]
     forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]

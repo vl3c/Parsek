@@ -2,7 +2,7 @@
 # CS-2-science-engineering101. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN. Ana starts from the folder RACE-52b1-same-hop left and launches at UT 65160.
+# AUTHORED 2026-12-28; first green flight 2026-12-28_1922. Ana starts from the folder RACE-52b1-same-hop left and launches at UT 65160.
 # Holds after the load: nobody anything.
 # Holds after the flight: nobody anything.
 # Flies only through tools/campaign_runner.py --ladder science-two, which has that folder.
@@ -146,8 +146,8 @@ required = [
   "CommitTreeSceneExit: finalizing tree at UT=[0-9.]+[\\s\\S]{0,8000}?Recording stopped\\. ",
   "ground-truth game mode=SCIENCE_SANDBOX pools=science",
   "result: hardFailures=0 ",
-  "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "kscaction action=research-node target=engineering101 applied=true manifestKind=tech-unlock observedAfter=science=16\\.5",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

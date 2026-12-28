@@ -2,7 +2,7 @@
 # CS-1-science-first-hop. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN. Bob starts from the folder RACE-52a1-first-hop left and launches at UT 43560.
+# AUTHORED 2026-12-28; first green flight 2026-12-28_1917. Bob starts from the folder RACE-52a1-first-hop left and launches at UT 43560.
 # Holds after the load: nobody anything.
 # Holds after the flight: nobody anything.
 # Flies only through tools/campaign_runner.py --ladder science-two, which has that folder.
@@ -88,7 +88,7 @@ D19 = ["campaign", "science-game"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 0, max = 3 }
+count = { min = 1, max = 2 }
 
 [expectations.race]
 gating = true

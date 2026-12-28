@@ -2402,7 +2402,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-32a/b-two-synced-folders | r7 section 5 | operator (two slots) | no (launch) | 3.6 min, green 2026-12-27 | A flight that arrives without files, half written and whole; four turns over two synced folders |
 | RACE-34a1 to c2 (`game-three`, 6 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to three) | no (kRPC) | 6 stages green 2026-12-27 | Three players fly the first orbit without each other's files, one joins; then the folders are put together |
 | RACE-35a1 to d2 (`game-four`, 9 lanes) | r7 section 5 | operator (one leased stock-tree copy; up to two) | no (kRPC) | 9 stages green 2026-12-27 | Four players, four sites and colours, an end date; every save finds one final board |
-| RACE-52a1 to b2 (`science-two`, 4 lanes) | r7 section 6, gap 8 | operator (one leased stock-tree copy) | no (kRPC) | not flown | Two players fly the same experiments in a science game, and each earns their own science |
+| RACE-52a1 to b2 (`science-two`, 4 lanes) | r7 section 6, gap 8 | operator (one leased stock-tree copy) | no (kRPC) | 254 to 283 s each, green 2026-12-28 | Two players fly the same experiments in a science game, and each earns their own science |
 | RACE-14-scoring-marks | T-40 | operator | yes | 49 s | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 36) |
