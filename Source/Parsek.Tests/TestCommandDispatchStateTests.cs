@@ -89,6 +89,7 @@ namespace Parsek.Tests
             public void PlaceBeside(ParsedCommand cmd) => Calls.Add("PlaceBeside");
             public void CleanVessel(ParsedCommand cmd) => Calls.Add("CleanVessel");
             public void CheatTeleport(ParsedCommand cmd) => Calls.Add("CheatTeleport");
+            public void KrashPractice(ParsedCommand cmd) => Calls.Add("KrashPractice");
             public void MenusKey(ParsedCommand cmd) => Calls.Add("MenusKey");
             public void SetVesselOrbit(ParsedCommand cmd) => Calls.Add("SetVesselOrbit");
             public void TrackingStationTerminate(ParsedCommand cmd) => Calls.Add("TrackingStationTerminate");
@@ -263,6 +264,8 @@ namespace Parsek.Tests
         [InlineData("CleanVessel", "RequiresFlight")]
         // CheatTeleport teleports the active vessel in FLIGHT.
         [InlineData("CheatTeleport", "RequiresFlight")]
+        // KrashPractice: the editor or the flight by op, the executor's typed REJECTED.
+        [InlineData("KrashPractice", "RequiresGameLoaded")]
         // MenusKey: any loaded game; press / status refuse outside FLIGHT and the Space
         // Center in the executor (menuskey-wrong-scene).
         [InlineData("MenusKey", "RequiresGameLoaded")]
@@ -364,6 +367,7 @@ namespace Parsek.Tests
             fake.PlaceBeside(cmd);
             fake.CleanVessel(cmd);
             fake.CheatTeleport(cmd);
+            fake.KrashPractice(cmd);
             fake.MenusKey(cmd);
             fake.SetVesselOrbit(cmd);
             fake.TrackingStationTerminate(cmd);

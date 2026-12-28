@@ -18,18 +18,32 @@ namespace Parsek
         ReturnToTimeline,
         /// <summary>The state names another save folder and the node is unmarked: drop it, load as usual.</summary>
         ClearOtherFolder,
+        /// <summary>An unmarked node under a running KRASH practice flight: the node is marked and
+        /// Parsek goes off.</summary>
+        EnterPractice,
+    }
+
+    /// <summary>What took a save off the Parsek timeline.</summary>
+    internal enum OffTimelineCause
+    {
+        /// <summary>A confirmed cheat teleport (a marker with no cause key).</summary>
+        Teleport = 0,
+        /// <summary>A KRASH practice flight, whose world KRASH throws away when it ends.</summary>
+        Practice,
     }
 
     /// <summary>
-    /// The teleport test mode's off-timeline state (design-teleport-test-mode.md): after a
-    /// confirmed cheat teleport the game is off the Parsek timeline and Parsek is inert in it,
+    /// The off-timeline state of the teleport test mode and of a KRASH practice flight
+    /// (design-teleport-test-mode.md): after a confirmed cheat teleport, or while a practice
+    /// flight runs, the game is off the Parsek timeline and Parsek is inert in it,
     /// as in a mission game. The state is keyed by save folder, set by the load that enters or
     /// stays off (<c>ParsekScenario.OnLoad</c>), cleared by the load of an unmarked save of that
     /// folder (the return), by a load in another folder and by the main menu.
     /// <see cref="ParsekGameModeGate"/> reads it as its third inert reason.
     ///
     /// <para>The marked save node (section 3 of the design): the keys <c>offTimeline</c>,
-    /// <c>offTimelineReturnSave</c>, <c>offTimelineSinceUT</c> and the timeline's own node
+    /// <c>offTimelineReturnSave</c>, <c>offTimelineSinceUT</c>, for a practice flight
+    /// <c>offTimelineCause</c>, and the timeline's own node
     /// nested under <c>OFF_TIMELINE_HELD</c>, so a build without this feature reads the save as
     /// an empty Parsek game and never as the timeline. Additive keys and child: no format bump.</para>
     /// </summary>
@@ -39,20 +53,31 @@ namespace Parsek
         internal const string MarkerKey = "offTimeline";
         internal const string ReturnSaveKey = "offTimelineReturnSave";
         internal const string SinceUtKey = "offTimelineSinceUT";
+        internal const string CauseKey = "offTimelineCause";
+        internal const string PracticeCauseValue = "practice";
         internal const string HeldNodeName = "OFF_TIMELINE_HELD";
         /// <summary>The return save's file name (without <c>.sfs</c>) in the save folder.</summary>
         internal const string ReturnSaveName = "Parsek - before teleport";
+        /// <summary>The save KRASH writes when a practice flight starts, loads when it ends and
+        /// then deletes.</summary>
+        internal const string PracticeReturnSaveName = "KRASHRevert";
         /// <summary>The inert pass-through reason the off-timeline node is stashed under.</summary>
         internal const string InertPassthroughReason = "off the Parsek timeline";
 
         private static string offSaveFolder;
         private static string offReturnSave;
         private static double offSinceUT = double.NaN;
+        private static OffTimelineCause offCause;
+        private static bool practiceOverAnnounced;
+        // Counts the notices of the state, so one that waits for a scene posts only while it is
+        // still the last word on it.
+        private static int noticeSerial;
 
         internal static bool IsAnyActive => offSaveFolder != null;
         internal static string ActiveSaveFolder => offSaveFolder;
         internal static string ActiveReturnSave => offReturnSave;
         internal static double ActiveSinceUT => offSinceUT;
+        internal static OffTimelineCause ActiveCause => offCause;
 
         /// <summary>True when the off-timeline state names <paramref name="saveFolder"/>.</summary>
         internal static bool IsActiveFor(string saveFolder)
@@ -63,7 +88,8 @@ namespace Parsek
         }
 
         /// <summary>Sets the state for <paramref name="saveFolder"/> (replacing any other folder's).</summary>
-        internal static void Enter(string saveFolder, string returnSave, double sinceUT, string reason)
+        internal static void Enter(string saveFolder, string returnSave, double sinceUT, string reason,
+            OffTimelineCause cause = OffTimelineCause.Teleport)
         {
             if (string.IsNullOrEmpty(saveFolder))
             {
@@ -72,10 +98,13 @@ namespace Parsek
             }
             string previous = offSaveFolder;
             offSaveFolder = saveFolder;
-            offReturnSave = string.IsNullOrEmpty(returnSave) ? ReturnSaveName : returnSave;
+            offReturnSave = ReturnSaveOrDefault(returnSave, cause);
             offSinceUT = sinceUT;
+            offCause = cause;
+            practiceOverAnnounced = false;
+            noticeSerial++;
             ParsekLog.Info(Tag, "Off the Parsek timeline: save='" + saveFolder + "' returnSave='" + offReturnSave
-                + "' sinceUT=" + FormatUt(sinceUT) + " reason=" + (reason ?? "?")
+                + "' sinceUT=" + FormatUt(sinceUT) + " cause=" + cause + " reason=" + (reason ?? "?")
                 + (previous != null && !string.Equals(previous, saveFolder, StringComparison.Ordinal)
                     ? " (replaces save '" + previous + "')"
                     : ""));
@@ -87,9 +116,49 @@ namespace Parsek
             if (offSaveFolder == null)
                 return;
             ParsekLog.Info(Tag, "Off-timeline state cleared: save='" + offSaveFolder + "' reason=" + (reason ?? "?"));
+            ResetState();
+        }
+
+        private static void ResetState()
+        {
             offSaveFolder = null;
             offReturnSave = null;
             offSinceUT = double.NaN;
+            offCause = OffTimelineCause.Teleport;
+            practiceOverAnnounced = false;
+            noticeSerial++;
+        }
+
+        private static string ReturnSaveOrDefault(string returnSave, OffTimelineCause cause)
+        {
+            if (!string.IsNullOrEmpty(returnSave))
+                return returnSave;
+            return cause == OffTimelineCause.Practice ? PracticeReturnSaveName : ReturnSaveName;
+        }
+
+        /// <summary>
+        /// Numbers a notice about to be queued; every later notice, <see cref="Enter"/> or
+        /// <see cref="Clear"/> makes it stale (<see cref="IsNoticeCurrent"/>).
+        /// </summary>
+        internal static int TakeNoticeSerial() => ++noticeSerial;
+
+        /// <summary>Whether the save is still off the timeline as when notice
+        /// <paramref name="serial"/> was queued. KRASH restores a practice left by quitting the
+        /// game a moment after the load, and the notice must not outlive that.</summary>
+        internal static bool IsNoticeCurrent(int serial) => offSaveFolder != null && serial == noticeSerial;
+
+        /// <summary>
+        /// True once per stay off the timeline: the practice flight that took this save off it
+        /// is over (KRASH's own flag is off) while the loaded save is still a practice save, so
+        /// KRASH ended it without bringing the career back.
+        /// </summary>
+        internal static bool ShouldAnnouncePracticeOver(bool practiceRunning)
+        {
+            if (offSaveFolder == null || offCause != OffTimelineCause.Practice
+                || practiceRunning || practiceOverAnnounced)
+                return false;
+            practiceOverAnnounced = true;
+            return true;
         }
 
         /// <summary>True when <paramref name="node"/> carries <c>offTimeline = True</c>.</summary>
@@ -109,9 +178,7 @@ namespace Parsek
             sinceUT = double.NaN;
             if (!IsMarked(node))
                 return false;
-            returnSave = node.GetValue(ReturnSaveKey);
-            if (string.IsNullOrEmpty(returnSave))
-                returnSave = ReturnSaveName;
+            returnSave = ReturnSaveOrDefault(node.GetValue(ReturnSaveKey), ReadCause(node));
             string ut = node.GetValue(SinceUtKey);
             double parsed;
             if (!string.IsNullOrEmpty(ut)
@@ -122,14 +189,24 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>What took a marked save off the timeline; a marker with no cause, or one this
+        /// build does not know, reads as a teleport's.</summary>
+        internal static OffTimelineCause ReadCause(ConfigNode node)
+        {
+            return node != null && string.Equals(node.GetValue(CauseKey), PracticeCauseValue, StringComparison.Ordinal)
+                ? OffTimelineCause.Practice
+                : OffTimelineCause.Teleport;
+        }
+
         /// <summary>
         /// The marked node the entry load stashes: the marker keys plus
         /// <paramref name="loaded"/> (the return save's node) nested verbatim under
         /// <see cref="HeldNodeName"/>, minus the stock <c>name</c> / <c>scene</c> values.
         /// </summary>
-        internal static ConfigNode BuildMarkedNode(ConfigNode loaded, string returnSave, double sinceUT)
+        internal static ConfigNode BuildMarkedNode(ConfigNode loaded, string returnSave, double sinceUT,
+            OffTimelineCause cause = OffTimelineCause.Teleport)
         {
-            ConfigNode marked = BuildMarkerOnlyNode(returnSave, sinceUT);
+            ConfigNode marked = BuildMarkerOnlyNode(returnSave, sinceUT, cause);
             ConfigNode held = new ConfigNode(HeldNodeName);
             if (loaded != null)
             {
@@ -151,23 +228,28 @@ namespace Parsek
         }
 
         /// <summary>The marker keys alone (the no-stash guard of the inert OnSave writes these).</summary>
-        internal static ConfigNode BuildMarkerOnlyNode(string returnSave, double sinceUT)
+        internal static ConfigNode BuildMarkerOnlyNode(string returnSave, double sinceUT,
+            OffTimelineCause cause = OffTimelineCause.Teleport)
         {
             ConfigNode marked = new ConfigNode("SCENARIO");
             marked.AddValue(MarkerKey, "True");
-            marked.AddValue(ReturnSaveKey, string.IsNullOrEmpty(returnSave) ? ReturnSaveName : returnSave);
+            marked.AddValue(ReturnSaveKey, ReturnSaveOrDefault(returnSave, cause));
             marked.AddValue(SinceUtKey, sinceUT.ToString("R", CultureInfo.InvariantCulture));
+            if (cause == OffTimelineCause.Practice)
+                marked.AddValue(CauseKey, PracticeCauseValue);
             return marked;
         }
 
         /// <summary>
         /// Pure: what a load does with the off-timeline state. The entry intent wins (the
         /// return save it reloads is unmarked); a marked node stays off (quietly when the folder
-        /// is already off); an unmarked node returns to the timeline when its folder is off and
-        /// drops a state that names another folder.
+        /// is already off); an unmarked node goes off while a KRASH practice flight runs in the
+        /// loaded game (<paramref name="practiceRunning"/>), else returns to the timeline when
+        /// its folder is off and drops a state that names another folder.
         /// </summary>
         internal static OffTimelineLoadDecision DecideLoad(
-            bool nodeMarked, bool entryIntentForThisFolder, string activeFolder, string currentFolder)
+            bool nodeMarked, bool entryIntentForThisFolder, string activeFolder, string currentFolder,
+            bool practiceRunning = false)
         {
             if (entryIntentForThisFolder)
                 return OffTimelineLoadDecision.EnterFromTeleport;
@@ -176,6 +258,8 @@ namespace Parsek
                 && string.Equals(activeFolder, currentFolder, StringComparison.Ordinal);
             if (nodeMarked)
                 return activeHere ? OffTimelineLoadDecision.StayOffQuiet : OffTimelineLoadDecision.StayOffAnnounce;
+            if (practiceRunning)
+                return OffTimelineLoadDecision.EnterPractice;
             if (activeFolder == null)
                 return OffTimelineLoadDecision.NotOff;
             return activeHere ? OffTimelineLoadDecision.ReturnToTimeline : OffTimelineLoadDecision.ClearOtherFolder;
@@ -193,14 +277,31 @@ namespace Parsek
                 + "' or an older save to return to your timeline.";
         }
 
+        /// <summary>
+        /// The notice of a save made during a KRASH practice flight: when a game opens on it, and
+        /// when a practice ends without KRASH bringing the career back. KRASH deletes its own
+        /// save at the end of a practice, so it is named only while it exists.
+        /// </summary>
+        internal static string FormatPracticeNotice(string returnSave, bool returnSaveExists)
+        {
+            if (!returnSaveExists)
+                return "Parsek is off in this save (it was made during a KRASH practice flight). Load any save"
+                    + " from before the practice to return to your timeline.";
+            return "Parsek is off in this save (it was made during a KRASH practice flight). Load '"
+                + ReturnSaveOrDefault(returnSave, OffTimelineCause.Practice)
+                + "' or an older save to return to your timeline.";
+        }
+
         /// <summary>The gate's Info line for a scene or load while the save is off the timeline.</summary>
-        internal static string FormatGateLogLine(string saveFolder, string returnSave, GameScenes scene, string site)
+        internal static string FormatGateLogLine(string saveFolder, string returnSave, GameScenes scene, string site,
+            OffTimelineCause cause = OffTimelineCause.Teleport)
         {
             return "Parsek inert: save '" + (saveFolder ?? "") + "' is off the Parsek timeline"
-                + " (a cheat teleport) scene=" + scene
+                + (cause == OffTimelineCause.Practice ? " (a KRASH practice flight)" : " (a cheat teleport)")
+                + " scene=" + scene
                 + " site=" + (string.IsNullOrEmpty(site) ? "?" : site)
                 + " - nothing is recorded, played or booked until '"
-                + (string.IsNullOrEmpty(returnSave) ? ReturnSaveName : returnSave)
+                + ReturnSaveOrDefault(returnSave, cause)
                 + "' or an older save is loaded";
         }
 
@@ -211,9 +312,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
-            offSaveFolder = null;
-            offReturnSave = null;
-            offSinceUT = double.NaN;
+            ResetState();
         }
     }
 }

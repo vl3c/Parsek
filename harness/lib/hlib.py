@@ -1428,6 +1428,13 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     onTime= pid= vessel= selected=true fly=`; a greyed button is the late REJECTED
     #     tswarp-button-greyed. World-mutating.
     "TrackingStationWarpToSpawn",
+    # ADDITIVE (79 -> 80 implemented, reserved unchanged at 4), lane KRASH-1:
+    #   KrashPractice op=start|restart|end|over, TWO-PHASE, 240 s: a KRASH practice flight
+    #     through the calls KRASH's own buttons make (start in an editor with a ship, restart /
+    #     end in the practice's flight), or the wait until the loaded game has none (over, any
+    #     scene: KRASH ends one left by a killed game itself). OK `op= scene= running= parsekOff=
+    #     ut= funds=`. World-mutating.
+    "KrashPractice",
 )
 
 # The M-A7 export verb, named once. Referenced by the verb/block coupling rule in
@@ -1863,6 +1870,9 @@ DISPATCH_DEFERRAL_BUDGET_SECONDS: Dict[str, float] = {
     # DeferralBudget.CheatTeleportSeconds: the return save's write, the entry reload's flight
     # start, stock's PostInit and the unpack wait (confirm=1). Unmeasured (never flown).
     "CheatTeleport": 240.0,
+    # DeferralBudget.KrashPracticeSeconds: KRASH's save and one or two scene loads. Unmeasured
+    # (never flown).
+    "KrashPractice": 240.0,
     # DeferralBudget.TrackingStationRouteSeconds: stock's persistent save and one scene load
     # that re-reads no save, the ExitToSpaceCenter size. Unmeasured (never flown).
     "GoToTrackingStation": 120.0,
@@ -2125,6 +2135,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     # CheatTeleport writes the return save, reloads the flight off the timeline and moves the
     # active vessel into a new orbit.
     "CheatTeleport": TAIL_ROLE_WORLD_MUTATING,
+    # KrashPractice writes saves, changes the scene and moves money.
+    "KrashPractice": TAIL_ROLE_WORLD_MUTATING,
     # MenusKey stores a setting (op=bind) and posts a key stock also reads (op=press: P
     # deploys an EVA kerbal's parachute).
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
@@ -2403,6 +2415,9 @@ SEAM_VERB_POST_MISSION_ROLE: Dict[str, str] = {
     # CheatTeleport is `recording`: its OK is "the teleport test mode replayed the teleport
     # off the timeline", a Parsek claim, never a mission outcome.
     "CheatTeleport": POST_MISSION_ROLE_RECORDING,
+    # KrashPractice is `recording`: its OK is "the practice flies / is over and the scene
+    # settled", never a mission outcome.
+    "KrashPractice": POST_MISSION_ROLE_RECORDING,
     # MenusKey is `recording`: its OK is "Unity read the key, and the Parsek menus are open /
     # closed after it", a Parsek claim, never a mission outcome.
     "MenusKey": POST_MISSION_ROLE_RECORDING,
@@ -6845,6 +6860,22 @@ CHEATTELEPORT_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# KrashPractice: mirrored from TestCommands/TestCommandKrashPractice.cs
+# (KrashPracticeSourceSyncTests). `op=start|restart|end|over`, REQUIRED, and nothing else.
+KRASHPRACTICE_VERB = "KrashPractice"
+KRASHPRACTICE_OP_KEY = "op"
+KRASHPRACTICE_OPS: Tuple[str, ...] = ("start", "restart", "end", "over")
+KRASHPRACTICE_REASONS: Tuple[str, ...] = (
+    "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
+    "krashpractice-not-installed", "krashpractice-shape-unknown",
+    "krashpractice-wrong-scene", "krashpractice-no-ship",
+    "krashpractice-already-running", "krashpractice-not-running",
+)
+KRASHPRACTICE_ERROR_REASONS: Tuple[str, ...] = (
+    "krashpractice-threw", "krashpractice-returned-to-menu", "krashpractice-timeout",
+)
+
+
 # MenusKey: mirrored from TestCommands/TestCommandMenusKey.cs (MenusKeySourceSyncTests).
 # `op=press key=` | `op=bind primary= [secondary=]` | `op=status`; a key is a KeyCode member
 # NAME (case-sensitive), press takes only A-Z, Alpha0-Alpha9 and F1-F12.
@@ -7163,6 +7194,25 @@ def validate_menus_key_step(index: int, step_args: Dict) -> List[str]:
     if extra:
         errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently "
                       "ignored" % (index, MENUSKEY_VERB, op, ", ".join(known), ", ".join(extra)))
+    return errors
+
+
+def validate_krash_practice_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``KrashPractice`` step: ``op=start|restart|end|over``
+    REQUIRED, and no other key."""
+    errors: List[str] = []
+    op = step_args.get(KRASHPRACTICE_OP_KEY)
+    if op is None or str(op) == "":
+        errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
+                      "krashpractice-op-arg-missing" % (index, KRASHPRACTICE_OP_KEY, KRASHPRACTICE_VERB))
+    elif str(op) not in KRASHPRACTICE_OPS:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "krashpractice-op-arg-invalid"
+                      % (index, KRASHPRACTICE_OP_KEY, op, ", ".join(KRASHPRACTICE_OPS)))
+    extra = sorted(str(k) for k in step_args if k != KRASHPRACTICE_OP_KEY)
+    if extra:
+        errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
+                      % (index, KRASHPRACTICE_VERB, KRASHPRACTICE_OP_KEY, ", ".join(extra)))
     return errors
 
 
@@ -11168,6 +11218,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # KrashPractice reads its own `op=`; validate_krash_practice_step checks it.
+            if cmd == KRASHPRACTICE_VERB and arg_key == KRASHPRACTICE_OP_KEY:
+                continue
             # LaunchFromEditor reads its own `site=` (a launch site's name, open: a mod's site
             # is legal; SimulateStockSwitchClick owns the table row for map/ts/ksc);
             # validate_launch_from_editor_step checks it.
@@ -11259,6 +11312,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_clean_vessel_step(i, step_args))
         elif cmd == CHEATTELEPORT_VERB:
             errors.extend(validate_cheat_teleport_step(i, step_args))
+        elif cmd == KRASHPRACTICE_VERB:
+            errors.extend(validate_krash_practice_step(i, step_args))
         elif cmd == MENUSKEY_VERB:
             errors.extend(validate_menus_key_step(i, step_args))
         elif cmd == SETVESSELORBIT_VERB:
@@ -16285,6 +16340,16 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-sma-below-surface": "driver-gate",
     "cheatteleport-refused": "driver-gate",
     "cheatteleport-not-intercepted": "driver-gate",
+    # KrashPractice: a malformed op is the SPEC's fault; no KRASH, a KRASH of another shape or
+    # the wrong moment is a live state (KrashPracticeSourceSyncTests).
+    "krashpractice-op-arg-missing": "driver-arg",
+    "krashpractice-op-arg-invalid": "driver-arg",
+    "krashpractice-not-installed": "driver-gate",
+    "krashpractice-shape-unknown": "driver-gate",
+    "krashpractice-wrong-scene": "driver-gate",
+    "krashpractice-no-ship": "driver-gate",
+    "krashpractice-already-running": "driver-gate",
+    "krashpractice-not-running": "driver-gate",
     # MenusKey: a malformed arg is the SPEC's fault; the wrong scene, a non-Windows host, no
     # game window or a refused post is a live state the press would not act in
     # (MenusKeySourceSyncTests).
@@ -17276,6 +17341,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
+    "krashpractice-op-arg-missing", "krashpractice-op-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",

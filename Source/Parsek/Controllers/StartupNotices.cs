@@ -58,6 +58,7 @@ namespace Parsek
             (new[] { "ResearchBodies" }, "ResearchBodies planet discoveries"),
             (new[] { "Strategia" }, "Strategia payments"),
             (new[] { "KerbalKonstructs" }, "Kerbal Konstructs launch site prices and repairs"),
+            (new[] { "Krash" }, "the price of KRASH practice flights"),
             (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "KerbinInstitute" }, "Kerbin Environmental Institute science"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),

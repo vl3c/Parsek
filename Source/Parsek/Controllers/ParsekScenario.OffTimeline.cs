@@ -5,35 +5,43 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    // The teleport test mode's off-timeline load step (design-teleport-test-mode.md 5).
+    // The off-timeline load step of the teleport test mode and of a KRASH practice flight
+    // (design-teleport-test-mode.md 5 and 14).
     public partial class ParsekScenario
     {
-        // The timeline in memory when the teleport entry reload went off it (the return save
-        // was written from it a moment before), and whether the Cold return load compares its
+        // The timeline in memory when the teleport entry reload or a practice flight's first load
+        // went off it (the return save was written from it a moment before), and whether the Cold return load compares its
         // own load against it. Process lifetime: the stores survive the off-timeline period
         // untouched, so the return load's counts must equal these.
         private static int offTimelineEntryRecordings = -1;
         private static int offTimelineEntryTrees = -1;
         private static int offTimelineEntryLedgerActions = -1;
         private static bool offTimelineReturnCheckPending;
+        // KRASH takes the practice ship's price back while Parsek still runs, after it wrote its
+        // save, so memory's ledger holds rows of the start that the save rightly lacks.
+        private static bool offTimelineReturnCheckSkipsLedger;
 
         /// <summary>
         /// Pure: the line the Cold return load logs, comparing the timeline it loaded from the
         /// return save with the one in memory when the teleport left it. A count of -1 was not
         /// read; with no entry counts (a marked save loaded later) <c>equal=unknown</c>.
+        /// <paramref name="compareLedger"/> false names the ledger counts without judging them.
         /// </summary>
         internal static string FormatOffTimelineReturnCheck(int recordingsBefore, int treesBefore,
-            int ledgerBefore, int recordingsAfter, int treesAfter, int ledgerAfter, out bool? equal)
+            int ledgerBefore, int recordingsAfter, int treesAfter, int ledgerAfter, out bool? equal,
+            bool compareLedger = true)
         {
             var ic = CultureInfo.InvariantCulture;
             if (recordingsBefore < 0 || treesBefore < 0 || ledgerBefore < 0)
                 equal = null;
             else
-                equal = recordingsBefore == recordingsAfter && treesBefore == treesAfter && ledgerBefore == ledgerAfter;
+                equal = recordingsBefore == recordingsAfter && treesBefore == treesAfter
+                    && (!compareLedger || ledgerBefore == ledgerAfter);
             return "Off-timeline return timeline check: committedRecordings before="
                 + recordingsBefore.ToString(ic) + " after=" + recordingsAfter.ToString(ic)
                 + " committedTrees before=" + treesBefore.ToString(ic) + " after=" + treesAfter.ToString(ic)
                 + " ledgerActions before=" + ledgerBefore.ToString(ic) + " after=" + ledgerAfter.ToString(ic)
+                + (compareLedger ? "" : " (not compared: the practice's start booked rows the save lacks)")
                 + " equal=" + (equal == null ? "unknown" : (equal.Value ? "true" : "false"));
         }
 
@@ -43,6 +51,7 @@ namespace Parsek
             offTimelineEntryTrees = -1;
             offTimelineEntryLedgerActions = -1;
             offTimelineReturnCheckPending = false;
+            offTimelineReturnCheckSkipsLedger = false;
         }
 
         internal static void ResetOffTimelineReturnCheckForTesting() => ResetOffTimelineReturnCheck();
@@ -55,7 +64,7 @@ namespace Parsek
             offTimelineReturnCheckPending = false;
             string line = FormatOffTimelineReturnCheck(offTimelineEntryRecordings, offTimelineEntryTrees,
                 offTimelineEntryLedgerActions, SafeCommittedRecordingCount(), SafeCommittedTreeCount(),
-                SafeLedgerActionCount(), out bool? equal) + " loadStatus=" + (loadStatus ?? "?");
+                SafeLedgerActionCount(), out bool? equal, !offTimelineReturnCheckSkipsLedger) + " loadStatus=" + (loadStatus ?? "?");
             ResetOffTimelineReturnCheck();
             if (equal == false)
                 ParsekLog.Warn(OffTimelineMode.Tag, line);
@@ -65,7 +74,7 @@ namespace Parsek
 
         /// <summary>
         /// Run by every OnLoad ahead of the game-mode gate (not under the backup hold). Consumes
-        /// the teleport entry intent and applies <see cref="OffTimelineMode.DecideLoad"/>: true
+        /// the teleport entry intent, reads KRASH's practice flag and applies <see cref="OffTimelineMode.DecideLoad"/>: true
         /// when this load is off the timeline, with <paramref name="stashNode"/> the node the
         /// inert pass-through keeps (the marked node); false for an ordinary load, after the
         /// return to the timeline has armed its Cold load.
@@ -91,8 +100,9 @@ namespace Parsek
                 return false;
             }
             bool marked = OffTimelineMode.IsMarked(node);
+            bool practiceRunning = KrashPractice.IsRunningInLoadedGame();
             OffTimelineLoadDecision decision = OffTimelineMode.DecideLoad(
-                marked, entry, OffTimelineMode.ActiveSaveFolder, folder);
+                marked, entry, OffTimelineMode.ActiveSaveFolder, folder, practiceRunning);
             switch (decision)
             {
                 case OffTimelineLoadDecision.EnterFromTeleport:
@@ -100,23 +110,43 @@ namespace Parsek
                     string returnSave = OffTimelineMode.ReturnSaveName;
                     stashNode = marked ? node : OffTimelineMode.BuildMarkedNode(node, returnSave, sinceUT);
                     OffTimelineMode.Enter(folder, returnSave, sinceUT, "teleport entry reload");
-                    offTimelineEntryRecordings = SafeCommittedRecordingCount();
-                    offTimelineEntryTrees = SafeCommittedTreeCount();
-                    offTimelineEntryLedgerActions = SafeLedgerActionCount();
-                    ParsekLog.Info(OffTimelineMode.Tag, "Timeline left by the teleport: committedRecordings="
-                        + offTimelineEntryRecordings.ToString(CultureInfo.InvariantCulture)
-                        + " committedTrees=" + offTimelineEntryTrees.ToString(CultureInfo.InvariantCulture)
-                        + " ledgerActions=" + offTimelineEntryLedgerActions.ToString(CultureInfo.InvariantCulture)
-                        + " (the return save holds the same)");
+                    NoteTimelineLeft("the teleport", "the return save holds the same");
                     CheatTeleportTestMode.SetPendingReplay(teleport);
+                    RegisterMainMenuHook();
+                    return true;
+                }
+                case OffTimelineLoadDecision.EnterPractice:
+                {
+                    double startUT = ReadLoadedFlightStateUTRaw();
+                    stashNode = OffTimelineMode.BuildMarkedNode(
+                        node, OffTimelineMode.PracticeReturnSaveName, startUT, OffTimelineCause.Practice);
+                    // The player pressed KRASH's own button a moment ago, so only a game opened on a
+                    // practice left running says anything. Its stores are not the timeline's yet.
+                    bool opensGame = !initialLoadDone;
+                    OffTimelineMode.Enter(folder, OffTimelineMode.PracticeReturnSaveName, startUT,
+                        opensGame ? "game opened in a KRASH practice flight" : "KRASH practice flight started",
+                        OffTimelineCause.Practice);
+                    ResetOffTimelineReturnCheck();
+                    if (opensGame)
+                        QueuePracticeNotice();
+                    else
+                        NoteTimelineLeft("the practice flight", "KRASH wrote its save before the start booked its last rows");
                     RegisterMainMenuHook();
                     return true;
                 }
                 case OffTimelineLoadDecision.StayOffAnnounce:
                 {
                     OffTimelineMode.TryReadMarker(node, out string returnSave, out double markedSince);
-                    OffTimelineMode.Enter(folder, returnSave, markedSince, "marked save loaded");
+                    OffTimelineCause cause = OffTimelineMode.ReadCause(node);
+                    OffTimelineMode.Enter(folder, returnSave, markedSince, "marked save loaded", cause);
                     stashNode = node;
+                    if (cause == OffTimelineCause.Practice)
+                    {
+                        OffTimelineMode.ShouldAnnouncePracticeOver(practiceRunning);
+                        QueuePracticeNotice();
+                        RegisterMainMenuHook();
+                        return true;
+                    }
                     // Posted once the scene settles (an OnLoad message can land under the loading screen).
                     ParsekHarmony.QueueNoticeForSettledScene(OffTimelineMode.FormatOffSaveNotice(
                         OffTimelineMode.ActiveReturnSave, ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave)));
@@ -125,15 +155,21 @@ namespace Parsek
                 }
                 case OffTimelineLoadDecision.StayOffQuiet:
                     stashNode = node;
+                    if (OffTimelineMode.ShouldAnnouncePracticeOver(practiceRunning))
+                        QueuePracticeNotice();
                     RegisterMainMenuHook();
                     ParsekLog.Verbose(OffTimelineMode.Tag,
                         "Marked save loaded in the save already off the timeline: save='" + folder + "' scene=" + scene);
                     return true;
                 case OffTimelineLoadDecision.ReturnToTimeline:
+                    offTimelineReturnCheckSkipsLedger = OffTimelineMode.ActiveCause == OffTimelineCause.Practice;
                     OffTimelineMode.Clear("an unmarked save of '" + folder + "' was loaded: back on the timeline");
                     CheatTeleportTestMode.ClearPending("off-timeline-return");
                     ArmColdReturnForOffTimelineExit();
                     offTimelineReturnCheckPending = true;
+                    // Before anything of this load dates a row or reads the clock.
+                    if (scene == GameScenes.EDITOR)
+                        KrashPractice.RestoreEditorClock(scene, ReadLoadedFlightStateUTRaw());
                     // OnAwake skipped its gravity restore while the save was still off.
                     GravityHackDetector.RestoreActiveHack("ParsekScenario.OnLoad(off-timeline-return)");
                     return false;
@@ -145,6 +181,32 @@ namespace Parsek
                 default:
                     return false;
             }
+        }
+
+        /// <summary>Keeps memory's counts for the return load's check, and logs them.</summary>
+        private static void NoteTimelineLeft(string by, string returnSave)
+        {
+            offTimelineEntryRecordings = SafeCommittedRecordingCount();
+            offTimelineEntryTrees = SafeCommittedTreeCount();
+            offTimelineEntryLedgerActions = SafeLedgerActionCount();
+            ParsekLog.Info(OffTimelineMode.Tag, "Timeline left by " + by + ": committedRecordings="
+                + offTimelineEntryRecordings.ToString(CultureInfo.InvariantCulture)
+                + " committedTrees=" + offTimelineEntryTrees.ToString(CultureInfo.InvariantCulture)
+                + " ledgerActions=" + offTimelineEntryLedgerActions.ToString(CultureInfo.InvariantCulture)
+                + " (" + returnSave + ")");
+        }
+
+        // Queued, and dropped if the save is back on its timeline before the scene settles: KRASH
+        // ends a practice left by quitting the game in the first moments of the next start.
+        // Out of line: the headless load tests swap the call it makes.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void QueuePracticeNotice()
+        {
+            int serial = OffTimelineMode.TakeNoticeSerial();
+            ParsekHarmony.QueueNoticeWhileWanted(
+                OffTimelineMode.FormatPracticeNotice(OffTimelineMode.ActiveReturnSave,
+                    ReturnSaveFileExists(OffTimelineMode.ActiveReturnSave)),
+                _ => OffTimelineMode.IsNoticeCurrent(serial));
         }
 
         /// <summary>
@@ -163,7 +225,7 @@ namespace Parsek
                 bool exists = File.Exists(path);
                 if (!exists)
                     ParsekLog.Info(OffTimelineMode.Tag, "Marked save names a return save that is not in the save folder: '"
-                        + name + ".sfs'; the notice points at any save from before the teleport");
+                        + name + ".sfs'; the notice points at any older save");
                 return exists;
             }
             catch (Exception ex)

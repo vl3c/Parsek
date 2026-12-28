@@ -287,6 +287,12 @@ namespace Parsek
                     BackgroundResourceBridge.ModuleIdField, BackgroundResourceBridge.ResourceNameProperty,
                     BackgroundResourceBridge.AmountField + ":Double", BackgroundResourceBridge.OriginalAmountField + ":Double",
                     BackgroundResourceBridge.SnapshotProperty)),
+            Mod(KrashPractice.ModName, KrashPractice.AssemblyName,
+                Type(KrashCompat.MainTypeName, KrashCompat.UpdateMethod),
+                Type(KrashCompat.StateTypeName, KrashCompat.FlightPriceProperty + ":Double",
+                    KrashCompat.SetupPriceProperty + ":Single", KrashCompat.FundsAtStartProperty + ":Double",
+                    KrashCompat.PersistentField),
+                Type(KrashPractice.ScenarioTypeName, KrashPractice.ActiveKey + ":Boolean")),
             // Only their presence is read.
             Mod("Persistent Rotation", FlightRecorder.PersistentRotationAssemblyNames),
             Mod("Parallax", FarWatchTerrainReset.ParallaxAssemblies),

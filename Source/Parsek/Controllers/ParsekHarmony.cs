@@ -195,7 +195,11 @@ namespace Parsek
         /// makes sure this process-lifetime addon's poster is running, so it posts once the next
         /// playable scene settles. Without the addon it posts directly.
         /// </summary>
-        internal static void QueueNoticeForSettledScene(string notice)
+        internal static void QueueNoticeForSettledScene(string notice) => QueueNoticeWhileWanted(notice, null);
+
+        /// <summary><see cref="QueueNoticeForSettledScene"/> for a notice the wait can overtake:
+        /// <paramref name="stillWanted"/> is asked when it is about to post, and false drops it.</summary>
+        internal static void QueueNoticeWhileWanted(string notice, System.Func<GameScenes, bool> stillWanted)
         {
             if (string.IsNullOrEmpty(notice))
                 return;
@@ -205,7 +209,8 @@ namespace Parsek
                 ParsekLog.ScreenMessage(notice, StartupNotices.NoticeDurationSeconds);
                 return;
             }
-            StartupNotices.Enqueue(notice);
+            SettledSceneNotices.Enqueue(new SettledSceneNotice(
+                notice, StartupNotices.NoticeDurationSeconds, stillWanted));
             StartNoticePoster();
             ParsekLog.Verbose("Init", "Notice queued for the next settled scene: " + notice);
         }

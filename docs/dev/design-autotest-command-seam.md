@@ -849,6 +849,11 @@ the updates below record how each verb arrived.
 > orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
 > Contract below (`#### SetVesselOrbit`).
 
+> Update (KrashPractice, 2026-12-28): one ADDITIVE verb, `KrashPractice op=start|restart|end|over`,
+> taking the table to **80 implemented / 4 reserved** (TrackingStationWarpToSpawn took it to 79).
+> A KRASH practice flight through KRASH's own calls (lane KRASH-1). Full contract below
+> (`#### KrashPractice`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -6214,6 +6219,32 @@ call is made before it, as a mod's would be). SINGLE-PHASE: once the call return
 bodyIndex= sma= ut=` (Info) and answers OK with the payload `op body sma vessel from to ut`
 (`from` / `to` the active vessel's main body before and after the call).
 
+#### KrashPractice (additive; a KRASH practice flight started, restarted, ended)
+
+**Why.** Parsek switches off while a KRASH practice flight runs
+(`docs/dev/design-teleport-test-mode.md` section 14). Nothing else in the seam can start one.
+
+**Grammar.** `cmd=KrashPractice op=start|restart|end|over`, `RequiresGameLoaded`, TWO-PHASE,
+240 s, world-mutating tail role, `recording` post-mission role, refused while a load or a merge
+journal is in flight. Every step is a call one of KRASH's own buttons makes, reached by name:
+
+- `start`, in an editor with a ship: the toolbar button (`LaunchGUI.GUIToggle`), 30 frames of the
+  window, then `LaunchSim` and `SetVisible(false)`. OK once the practice flies.
+- `restart`, in a practice: `FlightDriver.RevertToLaunch` and `KRASH.DestroyModules`. OK once a new
+  flight scene stands.
+- `end`, in a practice: `SimulationPauseMenu.TerminateSimNoDialog`; the results window it shows is
+  closed after 30 frames. OK once the editor is back.
+- `over`, any scene: OK once the loaded game has no practice running. KRASH ends one left by a
+  killed game itself, with a reload at the first Space Center.
+
+Each waits for 120 frames in a row of the settled scene, in which KRASH also takes its price.
+OK payload `op scene running parsekOff ut funds`, line `krashpractice complete:`. REJECTED
+`krashpractice-op-arg-missing` / `-op-arg-invalid` (deterministic), `-not-installed`,
+`-shape-unknown`, `-wrong-scene`, `-no-ship`, `-already-running`, `-not-running`; ERROR
+`krashpractice-threw`, `-returned-to-menu`, `-timeout`. Pure half `TestCommandKrashPractice`,
+applier `ParsekTestCommandAddon.KrashPractice.cs`, xUnit `TestCommandKrashPracticeTests`, mirrored
+by `KrashPracticeSourceSyncTests`.
+
 #### MenusKey (additive; the Parsek menus key pressed as a real key, rebound, read)
 
 `cmd=MenusKey op=press key=<KeyCode> | op=bind primary=<KeyCode> [secondary=<KeyCode|None>] |
@@ -7156,6 +7187,7 @@ wall-clock. Some verbs need a different bound and override the default:
 | `Recover` | 120 s | TWO-PHASE, the `ExitToSpaceCenter` size: stock's save, the Space Center load and the 8-frame delay before `VesselRetrieval.recoverVessels`; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationRecover` | 120 s | TWO-PHASE, the `Recover` size: the Tracking Station load, a few frames of select / confirm / summary dismissal, and the Space Center load back; NOT a `DEFERRED_SEAM_VERB` |
 | `CheatTeleport` | 240 s | TWO-PHASE with `confirm=1`: the return save's write, the entry reload's flight start, stock's PostInit and the unpack wait (at most 10 s); unmeasured; NOT a `DEFERRED_SEAM_VERB` |
+| `KrashPractice` | 240 s | TWO-PHASE: KRASH's own save and one or two scene loads, then 120 settled frames; unmeasured; NOT a `DEFERRED_SEAM_VERB` |
 | `MenusKey` | (default) 60 s | TWO-PHASE for `op=press` only: at most 120 polls for the key-down read and 120 for the release, a few frames when the post lands; the completion answers ERROR `menuskey-key-not-seen` / `-key-not-released` before the budget runs out; NOT a `DEFERRED_SEAM_VERB` |
 | `TrackingStationTerminate` | (default) 60 s | TWO-PHASE: already in the Tracking Station, so a few frames for the selection, the confirm popup and the removal; no scene change; NOT a `DEFERRED_SEAM_VERB` |
 | `DifficultySettings` | (default) 60 s | TWO-PHASE for a change only: a few frames for the dialog to open, Accept or Cancel, and close; a read answers at once; NOT a `DEFERRED_SEAM_VERB` |

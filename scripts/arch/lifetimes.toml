@@ -259,6 +259,7 @@ offTimelineEntryRecordings = "process: the committed recording count the telepor
 offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
+offTimelineReturnCheckSkipsLedger = "load-transition: set and consumed with offTimelineReturnCheckPending; the return from a practice flight does not compare ledger rows"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -1397,7 +1398,7 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies, Kerbal Konstructs, Strategia or KRASH method that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"

@@ -1315,7 +1315,9 @@ class SpecValidationRejectTests(unittest.TestCase):
         # through stock's own dialog, or read (DIF-1 to DIF-3).
         # 79 / 4 after TrackingStationWarpToSpawn, an ADDITION by one: a ghost's popup in the
         # Tracking Station and its Warp to Spawn button (TSW-1).
-        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 79)
+        # 80 / 4 after KrashPractice, an ADDITION by one: a KRASH practice flight started,
+        # restarted and ended through KRASH's own calls (KRASH-1).
+        self.assertEqual(len(hlib.IMPLEMENTED_SEAM_VERBS), 80)
         self.assertEqual(len(hlib.RESERVED_SEAM_VERBS), 4)
         # Disjointness, asserted rather than assumed: Classify checks Implemented
         # first in the C# mirror, so a leftover reserved row would be invisible.
@@ -20649,6 +20651,58 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
+
+
+class KrashPracticeSourceSyncTests(unittest.TestCase):
+    """`KrashPractice`. Reads OUTSIDE harness/: the verb, the op tokens and the refusal and error
+    reasons (IN ORDER) of the comment-stripped TestCommands/TestCommandKrashPractice.cs, and the
+    applier's calls into KRASH, so the pre-launch validator cannot drift from what the seam
+    answers."""
+
+    _source = CheatTeleportSourceSyncTests._source
+
+    def test_the_ops_and_reasons_mirror_the_c_sharp(self):
+        text = self._source("TestCommands", "TestCommandKrashPractice.cs")
+        self.assertIn('internal const string Verb = "%s";' % hlib.KRASHPRACTICE_VERB, text)
+        self.assertIn('internal const string OpKey = "%s";' % hlib.KRASHPRACTICE_OP_KEY, text)
+        self.assertEqual(list(hlib.KRASHPRACTICE_OPS), re.findall(r'case "([a-z]+)": op = ', text))
+        self.assertIn("internal const double BudgetSeconds = %r;"
+                      % hlib.dispatch_deferral_budget(hlib.KRASHPRACTICE_VERB), text)
+        self.assertEqual(list(hlib.KRASHPRACTICE_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "Reasons"))
+        self.assertEqual(list(hlib.KRASHPRACTICE_ERROR_REASONS),
+                         StockScreenSourceSyncTests._cs_string_array(text, "ErrorReasons"))
+        for reason in hlib.KRASHPRACTICE_REASONS:
+            arg = "-arg-" in reason
+            self.assertEqual("driver-arg" if arg else "driver-gate",
+                             hlib._SEAM_REFUSAL_SUBKINDS[reason], reason)
+            self.assertEqual(arg, reason in hlib.DETERMINISTIC_SEAM_ERROR_REASONS, reason)
+        for reason in hlib.KRASHPRACTICE_ERROR_REASONS:
+            self.assertNotIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
+
+    def test_the_applier_makes_the_calls_of_krash_s_own_buttons(self):
+        applier = self._source("TestCommands", "ParsekTestCommandAddon.KrashPractice.cs")
+        for name in ("GUIToggle", "LaunchSim", "SetVisible", "TerminateSimNoDialog", "DestroyModules"):
+            self.assertIn('"%s"' % name, applier)
+        self.assertIn("FlightDriver.RevertToLaunch();", applier)
+        self.assertIn("FlightResultsDialog.Close();", applier)
+
+    def test_the_verb_is_registered_on_every_axis(self):
+        verb = hlib.KRASHPRACTICE_VERB
+        self.assertIn(verb, hlib.IMPLEMENTED_SEAM_VERBS)
+        self.assertNotIn(verb, hlib.DEFERRED_SEAM_VERBS)
+        self.assertEqual(240.0, hlib.dispatch_deferral_budget(verb))
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE[verb])
+        self.assertEqual(hlib.POST_MISSION_ROLE_RECORDING, hlib.SEAM_VERB_POST_MISSION_ROLE[verb])
+        self.assertFalse(hlib.post_mission_step_gates(verb))
+
+    def test_the_step_validator(self):
+        v = hlib.validate_krash_practice_step
+        for op in hlib.KRASHPRACTICE_OPS:
+            self.assertEqual([], v(0, {"op": op}))
+        self.assertIn("krashpractice-op-arg-missing", v(0, {})[0])
+        self.assertIn("krashpractice-op-arg-invalid", v(0, {"op": "stop"})[0])
+        self.assertIn("silently ignored", v(0, {"op": "end", "to": "editor"})[0])
 
 
 class MenusKeySourceSyncTests(unittest.TestCase):

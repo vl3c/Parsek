@@ -272,7 +272,7 @@ namespace Parsek
                 lastHoldLoggedGame = gameToken;
                 lastHoldLoggedScene = scene;
                 ParsekLog.Info(Tag, OffTimelineMode.FormatGateLogLine(
-                    saveFolder, OffTimelineMode.ActiveReturnSave, scene, site));
+                    saveFolder, OffTimelineMode.ActiveReturnSave, scene, site, OffTimelineMode.ActiveCause));
             }
             return true;
         }
