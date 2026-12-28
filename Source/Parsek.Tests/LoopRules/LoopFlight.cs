@@ -246,6 +246,7 @@ namespace Parsek.Tests.LoopRules
             KeepSearchesOf(World);
             GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode, Faithful);
             PlaybackRows.Publish(all.Ships?.Rows);
+            EveryUnit = all;
             ships = null;
             besideStations = all.BesideStations;
             List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
@@ -259,6 +260,9 @@ namespace Parsek.Tests.LoopRules
             }
             return this;
         }
+
+        /// <summary>All loop units as <see cref="Build"/> made them, for a scene that plays the flight.</summary>
+        internal GhostPlaybackLogic.LoopUnitSet EveryUnit { get; private set; }
 
         private GhostPlaybackLogic.FlightShips ships;
         private BesideStationPaths besideStations;
