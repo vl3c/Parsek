@@ -42,6 +42,12 @@ namespace Parsek
         /// <summary>The same tilt with another longitude shift.</summary>
         internal BodyFixedTurn WithSeconds(double seconds) => new BodyFixedTurn(seconds, tilt, tiltUT, bodyName);
 
+        /// <summary>This turn for a place over the ground as it stands at <paramref name="drawnUT"/>, back to where it was in
+        /// space at the sample's own <paramref name="sampleUT"/>: the ground has turned since, and the tilt is about an axis in
+        /// space, read with the ground as it stood under the sample. Pure.</summary>
+        internal BodyFixedTurn SinceTheSample(double sampleUT, double drawnUT)
+            => At(sampleUT).WithSeconds(Seconds + (drawnUT - sampleUT));
+
         /// <summary>The tilt alone, in the body's own frame; false without one. Pure.</summary>
         internal bool TryGetTilt(out TrajectoryMath.AxisTurn turn)
         {

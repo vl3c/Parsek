@@ -1,5 +1,5 @@
 // Loads the page's own rules, so that a check can use their names: rules() for whole routes, or rules("model.js") for a part.
-// Then useSystem("opm") changes to the planets of Outer Planets Mod; without it they are the stock ones.
+// Then useSystem("opm") changes to the planets of Outer Planets Mod, "x25" and "jnsq" to larger ones; without it they are the stock ones.
 const fs = require("fs"),
   vm = require("vm"),
   path = require("path");
