@@ -8,14 +8,11 @@ namespace Parsek.TestCommands
     /// <c>SealSlot</c> verb (the FIFTH strict reserved-name promotion since M-C1 - the
     /// wire token is byte-identical before and after, only the response changes).
     ///
-    /// <para><b>WHY THIS VERB EXISTS.</b> Route candidacy is gated on a FULLY SEALED
-    /// tree: <c>RouteCandidateFinder.IsTreeFullySealed</c> requires every recording in
-    /// the tree to read <c>MergeState.Immutable</c> through its slot's effective tip, and a flight whose terminals are
-    /// flight-class leaves open provisionals behind. Nothing an unattended run could
-    /// reach closed them - the Seal action is a per-row button in the Unfinished
-    /// Flights UI - so H35's route fixture is documented as deliberately NOT a
-    /// candidate and end-to-end route CREATION was un-automatable
-    /// (ROUTE-CANDIDACY-GATED-ON-SEAL-NO-SEAM-PATH). This verb is that button.</para>
+    /// <para><b>WHY THIS VERB EXISTS.</b> A flight whose terminals are flight-class
+    /// leaves open provisionals behind, and the Seal action that closes them is a per-row
+    /// button in the Unfinished Flights UI that no unattended run could reach
+    /// (ROUTE-CANDIDACY-GATED-ON-SEAL-NO-SEAM-PATH). This verb is that button. A route no
+    /// longer needs it: a flight that can still be re-flown is offered.</para>
     ///
     /// <para><b>It drives the production path, not a field poke.</b> Every seal goes
     /// through <c>UnfinishedFlightSealHandler.TrySeal</c>, which is what the UI button

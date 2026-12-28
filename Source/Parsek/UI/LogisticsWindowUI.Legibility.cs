@@ -77,8 +77,7 @@ namespace Parsek
                     TreeId = nm.Tree?.Id,
                     Name = NearMissTreeLabel(nm.Tree),
                     Status = nm.Status,
-                    NotSealed = nm.NotSealed,
-                    ReflyableCount = nm.ReflyableCount,
+                    NotFinished = nm.NotFinished,
                     RejectDetail = nm.RejectDetail,
                 });
             }
@@ -364,6 +363,8 @@ namespace Parsek
             string[] stopNames = ResolveStopNames(route, destShort, stopVessels, stopTexts);
             leg.DeliversCellText = LogisticsDeliveryPresentation.FormatRouteCargoCell(route.Stops, stopNames);
             leg.DeliversLine = LogisticsDeliveryPresentation.FormatRouteCargoLine(route.Stops, stopNames, destShort);
+            leg.CargoRows = RouteCargoPresentation.BuildRows(
+                route.Stops, stopNames, StructureListWindowUI.ResolvePartTitle);
 
             if (route.Status == RouteStatus.DestinationFull)
                 leg.CapacityContext = ResolveCapacityContext(route, destVessel, destText, stopVessels, stopTexts);
@@ -463,14 +464,18 @@ namespace Parsek
             var entries = new List<LogisticsDeliveryPresentation.CapacityEntry>();
             Dictionary<string, double> manifest;
             int capacityStop = 0;
-            int fullStop = -1;
+            // The full stop the capacity gate names (-1 when some cargo fits now), and why.
+            int fullStop = FindFullStopIndex(route, stopVessels ?? new[] { destVessel }, out string fullToken);
+            // No tank is the reason when the player leaves everything out or a part fills its
+            // number of spaces: the hold line says it.
+            if (fullStop >= 0 && RouteDestinationCapacityCheck.IsPlayerSetting(fullToken))
+                return null;
             if (route?.Stops != null && route.Stops.Count > 1 && stopVessels != null && stopTexts != null)
             {
                 // GUI-P20: name and probe the full stop the capacity gate names (its
                 // requested amounts include earlier stops delivering to the same
                 // vessel); when some cargo fits now, fall
                 // back to the stop the Destination cell names.
-                fullStop = FindFullStopIndex(route, stopVessels);
                 capacityStop = fullStop >= 0
                     ? fullStop
                     : LogisticsDeliveryPresentation.ResolveDestinationStopIndex(route.Stops);
@@ -493,7 +498,7 @@ namespace Parsek
             else
             {
                 manifest = route?.Stops != null && route.Stops.Count > 0 && route.Stops[0] != null
-                    ? route.Stops[0].DeliveryManifest
+                    ? RouteCargoSettings.DeliveredResources(route.Stops[0])
                     : null;
             }
 
@@ -914,8 +919,9 @@ namespace Parsek
         /// probe). Returns
         /// -1 when some cargo fits now (capacity freed since the hold) or none resolved.
         /// </summary>
-        private static int FindFullStopIndex(Route route, Vessel[] stopVessels)
+        private static int FindFullStopIndex(Route route, Vessel[] stopVessels, out string fullToken)
         {
+            fullToken = null;
             if (route?.Stops == null || stopVessels == null)
                 return -1;
             var probes = new EndpointScopedCache<IDeliveryCapacityProbe>();
@@ -934,7 +940,7 @@ namespace Parsek
                     return probes.GetOrAdd(v.persistentId, scope,
                         () => new LiveDeliveryCapacityProbe(v, isLoaded, scope));
                 },
-                out _,
+                out fullToken,
                 out int fullStopIndex);
             return fits ? -1 : fullStopIndex;
         }

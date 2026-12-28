@@ -17,6 +17,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The tree of the running Re-Fly session, or null when none runs or no scenario is
+        /// loaded. For a caller outside this module that must leave that flight alone.
+        /// </summary>
+        internal static string CurrentReFlyTreeIdOrNull()
+        {
+            return ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId;
+        }
+
+        /// <summary>
         /// The loaded scenario's supersede version, or 0 when none is loaded. For a cache
         /// outside this module that rebuilds when the rows of
         /// <see cref="CurrentSupersedesOrEmpty"/> change.
@@ -47,7 +56,7 @@ namespace Parsek
 
         /// <summary>
         /// The MergeState a tree member counts as for a "can this tree still change"
-        /// gate (route candidacy, the SealSlot seam). A Rewind Point slot's open /
+        /// gate (the SealSlot and route command seams). A Rewind Point slot's open /
         /// closed bit lives on its effective chain+supersede tip only: Seal, Stash, the
         /// load-time sweeps and the Re-Fly merge flip that one recording, and the
         /// commit promotion and the optimizer split leave a chain HEAD (or a
@@ -72,29 +81,10 @@ namespace Parsek
             RecordingTree tree,
             IReadOnlyList<RecordingSupersedeRelation> supersedes)
         {
-            return ResolveMemberSealState(rec, memberKey, tree, supersedes, out _);
-        }
-
-        /// <summary>
-        /// <see cref="ResolveMemberSealState(Recording, string, RecordingTree, IReadOnlyList{RecordingSupersedeRelation})"/>
-        /// that also names the recording whose state decided: the resolved tip, or the
-        /// member itself when it reads its own state. Members of one slot share it, so a
-        /// count of distinct deciding ids counts open flights rather than recordings.
-        /// Null for a null member.
-        /// </summary>
-        internal static MergeState ResolveMemberSealState(
-            Recording rec,
-            string memberKey,
-            RecordingTree tree,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes,
-            out string decidingRecordingId)
-        {
-            decidingRecordingId = null;
             if (rec == null)
                 return MergeState.Immutable;
 
             string id = !string.IsNullOrEmpty(rec.RecordingId) ? rec.RecordingId : memberKey;
-            decidingRecordingId = id;
             if (rec.MergeState == MergeState.NotCommitted)
                 return MergeState.NotCommitted;
             if (string.IsNullOrEmpty(id))
@@ -111,7 +101,6 @@ namespace Parsek
                 tip = FindCommittedRecordingByIdRaw(tipId);
             if (tip == null)
                 return rec.MergeState;
-            decidingRecordingId = tipId;
             return tip.MergeState;
         }
     }

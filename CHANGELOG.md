@@ -8,8 +8,32 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A supply route no longer fills a station with the same parts:** one inventory space per part
+  type. Leave cargo out or set the spaces in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
+- **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
+  planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
+- **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
+  after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
+- **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
+  and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
+  ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
+  brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
+- **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
+  (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
+- **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
+  (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
+- **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
+  (LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP)
+- **A ghost ship no longer vanishes for a few seconds** as it coasts away from a ship it left
+  behind. (GHOST-GONE-BEFORE-ITS-COAST)
 - **A fly-by that flies on out of its last planet or the Sun now ends "Escaping",** not
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
+- **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
+  long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
+  It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -36,6 +60,8 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
+  begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
@@ -60,6 +86,8 @@ Not released yet.
   (GHOST-STOWED-LAMP-LENS-LIT)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
+- **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
+  (LEDGER-WALK-LINES-STALL-THE-MERGE)
 - **Loading a career with many recordings or save files is faster,** most of all the first time.
   (LOAD-SLOW-MANY-SAVES)
 - **The Recordings tab opens faster in a long career,** and opens all its folders without a long
@@ -76,6 +104,16 @@ Not released yet.
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
+- **The refund for launch clamps is booked when the game pays it,** without a "Kept your earned
+  funds" message later. (LAUNCH-CLAMP-REFUND-UNLEDGERED)
+- **A milestone another ship reaches on its own no longer counts for the flight you are on,** so
+  dropping that flight does not take it away. (OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT)
+- **The Mission Profile no longer says a ship has no delta-v left** because its engine was switched
+  off at the end of the flight. (PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF)
+- **The Recordings tab no longer says "Destroyed" for a ship you later flew on,** and a watched loop
+  of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
+- **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
+  changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 
 ## 1.0.6
 

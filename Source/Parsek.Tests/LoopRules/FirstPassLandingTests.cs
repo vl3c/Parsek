@@ -189,7 +189,7 @@ namespace Parsek.Tests.LoopRules
 
         // Every ship of the unit the scenes draw at `ut`: its launch number and where in the recording it is, read as the
         // engine and the Space Center read them (one copy for each launch where the flight overlaps itself, else one).
-        private static SortedDictionary<long, double> ShipsAt(LoopFlight l, double ut)
+        internal static SortedDictionary<long, double> ShipsAt(LoopFlight l, double ut)
         {
             var ships = new SortedDictionary<long, double>();
             GhostPlaybackLogic.LoopUnitSet live = l.Units.LiveAt(ut);
@@ -234,7 +234,8 @@ namespace Parsek.Tests.LoopRules
         public void ALoopWithSeveralShipsUnderWay_LosesNone_AndTheNextLandsOnTheFirstPass(
             string body, double km, double laps, double share, bool since106, bool rewound)
         {
-            LoopFlight l = Loop(Forge(Stop.Orbit(body, km * 1e3, laps), Stop.Ground(body, 0.0, 40.0)));
+            // The player asked for a ship every half minute: with an interval nobody set they fly one at a time.
+            LoopFlight l = Loop(Forge(Stop.Orbit(body, km * 1e3, laps), Stop.Ground(body, 0.0, 40.0)), m => OneShipAtATimeTests.Every(m, 30.0));
             GhostPlaybackLogic.LoopUnit today = l.Unit;
             Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0,
                 world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
@@ -286,15 +287,11 @@ namespace Parsek.Tests.LoopRules
         // catches: a ship lost where so many are under way that only every second or third turn of the ground has a launch, and
         // the shorter run launches more often; where the two never meet on one launch the loop goes on as it was.
         [Theory]
-        [InlineData(240.0, 0.0, true)]
+        [InlineData(240.0, 30.0, true)]
         [InlineData(500.0, 32000.0, false)]
         public void ALoopWithMoreShipsThanAreDrawn_LosesNone(double laps, double everySeconds, bool handsOver)
         {
-            LoopFlight l = Loop(Forge(Stop.Orbit("Kerbin", 100e3, laps), Stop.Ground("Kerbin", 0.0, 40.0)), m =>
-            {
-                m.LoopTimeUnit = everySeconds > 0.0 ? LoopTimeUnit.Sec : LoopTimeUnit.Auto;
-                m.LoopIntervalSeconds = everySeconds;
-            });
+            LoopFlight l = Loop(Forge(Stop.Orbit("Kerbin", 100e3, laps), Stop.Ground("Kerbin", 0.0, 40.0)), m => OneShipAtATimeTests.Every(m, everySeconds));
             GhostPlaybackLogic.LoopUnit today = l.Unit;
             Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(l.Mission, l.Trees, l.Committed, 30.0,
                 world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));

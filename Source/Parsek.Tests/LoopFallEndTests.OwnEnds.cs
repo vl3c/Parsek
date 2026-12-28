@@ -46,13 +46,14 @@ namespace Parsek.Tests
 
         private static double SelfOverlapFrame(
             GhostPlaybackEngine engine, ZoneProbe probe, GhostPlaybackLogic.LoopUnit unit, int index,
-            IReadOnlyList<IPlaybackTrajectory> all, FrameContext ctx, bool suppress = false)
+            IReadOnlyList<IPlaybackTrajectory> all, FrameContext ctx, bool suppress = false,
+            TrajectoryPlaybackFlags flags = default(TrajectoryPlaybackFlags))
         {
             engine.ghostStates.TryGetValue(index, out GhostPlaybackState state);
             bool active = false;
             IPlaybackTrajectory traj = all[index];
             return Frame(probe, () => engine.UpdateUnitMemberSelfOverlap(
-                index, traj, default(TrajectoryPlaybackFlags), ctx, all, unit, "unit-0",
+                index, traj, flags, ctx, all, unit, "unit-0",
                 unit.SpanEndUT - unit.SpanStartUT, unit.MemberStartUT(index, traj.StartUT),
                 unit.MemberEndUT(index, traj.EndUT), suppress, suppress, ref state, ref active));
         }
@@ -647,6 +648,28 @@ namespace Parsek.Tests
                 SelfOverlapFrame(engine, probe, unit, 0, all,
                     Watching(now, 0, GhostPlaybackEngine.WatchHoldCycleIndex));
             Assert.Empty(events);
+        }
+
+        // A predicted crash the player flew on from (a linked old tip): no explosion is played there, so
+        // the camera must not be held for one but go on with the ship's next row. A real crash holds it.
+        [Theory]
+        [InlineData(true, "HoldForNextRow")]
+        [InlineData(false, "HoldAtExplosion")]
+        public void Watch_CrashThatWasFlownPast_GoesOnToTheNextRow(bool flownPast, string hold)
+        {
+            GhostPlaybackLogic.LoopUnit unit = TwoRows();
+            var probe = new ZoneProbe();
+            GhostPlaybackEngine engine = WatchEngine(unit, probe);
+            List<IPlaybackTrajectory> all = TwoRowTrajectories(TerminalState.Destroyed);
+            var flags = new TrajectoryPlaybackFlags { endIsLinkedOldTip = flownPast };
+            Seed(engine, 0, 0);
+            SelfOverlapFrame(engine, probe, unit, 0, all, Watching(249, 0, 0), flags: flags);
+            SelfOverlapFrame(engine, probe, unit, 0, all, Watching(250.1, 0, 0), flags: flags);
+            Assert.Contains("watch=" + hold, Assert.Single(EndLines()));
+            var expected = new List<string> { "handoff UnitHandoffRetarget #1 cycle=0" };
+            if (!flownPast)
+                expected.AddRange(Cycle0Ending);
+            Assert.Equal(expected, events);
         }
 
         // The newest launch crosses the same row change while the camera holds at an end: no handoff.

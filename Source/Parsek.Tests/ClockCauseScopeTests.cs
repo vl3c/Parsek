@@ -393,6 +393,138 @@ namespace Parsek.Tests
             Assert.True(string.IsNullOrEmpty(row.RecordingId));
         }
 
+        // ================================================================
+        // A milestone of a ship the flight does not record
+        // (OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT)
+        // ================================================================
+
+        // catches: a stock rename or signature drift dropping one progress handler from the scope.
+        [Fact]
+        public void ProgressHandlerTargets_ResolveAgainstStock()
+        {
+            var soi = ProgressSoiChangeScopePatch.ResolveTargetMethodsForTesting();
+            Assert.Equal(new[] { "CelestialBodyEscape", "CelestialBodyFlyby" },
+                soi.Select(m => m.DeclaringType.Name).OrderBy(n => n, StringComparer.Ordinal));
+            var situation = ProgressSituationChangeScopePatch.ResolveTargetMethodsForTesting();
+            Assert.Equal(new[]
+                {
+                    "CelestialBodyFlight", "CelestialBodyLanding", "CelestialBodyOrbit", "CelestialBodyReturn",
+                    "CelestialBodySplashdown", "CelestialBodySuborbit", "ReachSpace"
+                },
+                situation.Select(m => m.DeclaringType.Name).OrderBy(n => n, StringComparer.Ordinal));
+            Assert.DoesNotContain(logLines, l => l.Contains("Progress handler targets resolved"));
+        }
+
+        // catches: a probe leaving Eeloo on its own while another ship is flown paying its
+        // Escape award to that ship's recording, so a discard of the flight takes it back.
+        [Fact]
+        public void MilestoneOfAnUnloadedShipOutsideTheFlight_IsUntaggedAndInTheLedgerAtOnce()
+        {
+            InFlightWithALiveRecorder();
+            GameStateRecorder.LiveFlightVesselProviderForTesting = pid => pid == 1001u;
+            bool entered = ProgressVesselScope.TryEnter(2002u, "Fly-By", false, "CelestialBodyEscape");
+            Assert.True(entered);
+            GameStateRecorder.RegisterPendingMilestoneEvent("Eeloo/Escape", 700.0);
+            ProgressVesselScope.Exit(entered);
+
+            Assert.False(GameStateRecorder.InClockCauseScope);
+            Assert.Contains(logLines, l => l.Contains("[GameStateRecorder]") && l.Contains(
+                "Clock-caused transition begins: CelestialBodyEscape of unloaded vessel 'Fly-By' pid=2002, which the live flight does not record"));
+            var evt = GameStateStore.Events.Single(e => e.eventType == GameStateEventType.MilestoneAchieved);
+            Assert.Equal("", evt.recordingId);
+            var row = Ledger.Actions.Single(a => a.Type == GameActionType.MilestoneAchievement);
+            Assert.Equal("Eeloo/Escape", row.MilestoneId);
+            Assert.True(string.IsNullOrEmpty(row.RecordingId));
+        }
+
+        // catches (the mirror): the flight's own ship, or a background member of its tree,
+        // losing its milestone's tag; and a loaded neighbour, which the flight can act on.
+        [Theory]
+        [InlineData(1001u, false)]
+        [InlineData(1002u, false)]
+        [InlineData(2002u, true)]
+        public void MilestoneOfAShipTheFlightRecords_StaysTagged(uint pid, bool loaded)
+        {
+            InFlightWithALiveRecorder();
+            GameStateRecorder.LiveFlightVesselProviderForTesting = p => p == 1001u || p == 1002u;
+            bool entered = ProgressVesselScope.TryEnter(pid, "Ship", loaded, "CelestialBodyEscape");
+            Assert.False(entered);
+            GameStateRecorder.RegisterPendingMilestoneEvent("Eeloo/Escape", 700.0);
+            ProgressVesselScope.Exit(entered);
+
+            var evt = GameStateStore.Events.Single(e => e.eventType == GameStateEventType.MilestoneAchieved);
+            Assert.Equal("rec-live", evt.recordingId);
+            Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.MilestoneAchievement);
+        }
+
+        // catches: another ship's milestone during a Re-Fly filed under no flight, so it stays
+        // after the attempt is cancelled and the world goes back to before it.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void MilestoneOfAnotherShipDuringAReFly_GoesWithTheCancelledAttempt(bool retry)
+        {
+            InFlightWithALiveRecorder();
+            GameStateRecorder.LiveFlightVesselProviderForTesting = pid => pid == 1001u;
+            var marker = new ReFlySessionMarker
+            {
+                SessionId = "sess-ms", TreeId = "tree-ms", ActiveReFlyRecordingId = "rec-live",
+                OriginChildRecordingId = "rec-origin", RewindPointId = "rp-ms",
+            };
+            var scenario = new ParsekScenario
+            {
+                RewindPoints = new List<RewindPoint>(),
+                RecordingSupersedes = new List<RecordingSupersedeRelation>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+                ActiveReFlySessionMarker = marker,
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            try
+            {
+                bool entered = ProgressVesselScope.TryEnter(2002u, "Fly-By", false, "CelestialBodyEscape");
+                Assert.False(entered);
+                GameStateRecorder.RegisterPendingMilestoneEvent("Eeloo/Escape", 700.0);
+                ProgressVesselScope.Exit(entered);
+                var evt = GameStateStore.Events.Single(e => e.eventType == GameStateEventType.MilestoneAchieved);
+                Assert.Equal("rec-live", evt.recordingId);
+
+                if (retry)
+                    MergeDialog.RepairSessionBeforeRetry(scenario, marker, "test-retry");
+                else
+                    MergeDialog.PruneActiveReFlyAttemptOwnedTopology(marker, "test-discard");
+                Assert.DoesNotContain(Ledger.Actions, a => a.Type == GameActionType.MilestoneAchievement);
+                Assert.Contains(logLines, l => l.Contains("pid=2002 stays with the Re-Fly attempt"));
+
+                // The session over, the same milestone is filed under no flight again.
+                scenario.ActiveReFlySessionMarker = null;
+                Assert.True(ProgressVesselScope.TryEnter(2002u, "Fly-By", false, "CelestialBodyEscape"));
+                ProgressVesselScope.Exit(true);
+            }
+            finally
+            {
+                ParsekScenario.ResetInstanceForTesting();
+            }
+        }
+
+        [Fact]
+        public void MilestoneWithNoLiveRecorder_OrInsideARecovery_OpensNoScope()
+        {
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => false;
+            GameStateRecorder.LiveFlightVesselProviderForTesting = p => false;
+            Assert.False(ProgressVesselScope.TryEnter(2002u, "Ship", false, "CelestialBodyEscape"));
+
+            InFlightWithALiveRecorder();
+            RecoveryDispatchScope.Open(RecoveredVesselIdentity.FromRawName("Ship"), 2002u, "test");
+            try
+            {
+                Assert.False(ProgressVesselScope.TryEnter(2002u, "Ship", false, "CelestialBodyEscape"));
+            }
+            finally
+            {
+                RecoveryDispatchScope.Close("test");
+            }
+        }
+
         // catches: a Contract Configurator auto-accept contract accepted by a mid-flight
         // refresh filed under the live flight, and a player's accept losing its tag.
         [Theory]

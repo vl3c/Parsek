@@ -71,6 +71,8 @@ namespace Parsek
 
         /// <summary>The terrain of the bodies the watch leaves.</summary>
         private readonly FarWatchTerrainReset terrainReset = new FarWatchTerrainReset();
+        /// <summary>The ground kept while the watch was away on the same body.</summary>
+        private readonly FarWatchTerrainAlign terrainAlign = new FarWatchTerrainAlign();
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
@@ -820,6 +822,9 @@ namespace Parsek
             teardownWaitTerrain = false;
             terrainReadyTicks = 0;
             teardownTicks = 0;
+            terrainAlign.Clear();
+            groundSettle.Reset();
+            groundAsItIs = false;
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
             forcedReturnCause = FarWatchReturnCause.None;
@@ -1153,6 +1158,11 @@ namespace Parsek
             winHoldRenewals++;
             TrackShipLoadForReleaseTrace();
             TickPrelaunchGuard();
+            if (terrainAlign.Tick())
+            {
+                terrainReadyTicks = 0;
+                groundSettle.TilesTurned();
+            }
 
             if (state == FarWatchState.Teardown)
             {
@@ -1270,7 +1280,8 @@ namespace Parsek
                 RaycastHit hit;
                 bool hitTerrain = RaycastGroundUnder(tv, endSpawnSwitched ? double.NaN : shipRestHeight, out hit);
                 RecordTeardownHit(hitTerrain, hit);
-                terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
+                terrainReadyTicks = CountReadyTicks(terrainReadyTicks, hitTerrain, tv,
+                    endSpawnSwitched ? double.NaN : shipRestHeight);
                 FarWatchTerrainStep step = FarWatchHandbackGround.DecideTerrainWait(terrainReadyTicks,
                     HoldTicksAfterTerrain, teardownTicks, TerrainWaitMaxTicks);
                 if (step == FarWatchTerrainStep.Wait)

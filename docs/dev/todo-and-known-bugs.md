@@ -21,6 +21,242 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~SUPPLY-ROUTE-PARTS-FILL-THE-STATION: every run of a supply route stores its parts in new inventory slots until the station is full of them~~ [FOUND 2026-12-27 by the owner while planning a parts route; supply routes, inventory, medium; FIXED 2026-12-27, seen in the game by lane RVR-35, `2026-12-27_2217`]
+
+- Seen: each run added its stored parts in empty slots until the inventory was full, then went on with the fuel alone. The game has no way to throw stored parts out of a station without an EVA, and slots the player clears are filled with the same parts by the next runs.
+- Cause: the planner asked only whether a slot was empty (`RouteDeliveryPlanner` with `ProbeFirstEmptyInventorySlot`). It neither counted what the station already had nor looked for a stack with room.
+- Fix (owner rulings 2026-12-27, `supply-routes-index.md` 5.4): per delivering stop the player ticks what the route delivers, and per part type sets how many inventory spaces it may fill, 1 unless he changes it, for routes that exist already too. Units go on a stack of the same part first, then into a new slot while the type is under its number. The ship stays home when nothing would land, and the hold says which setting is the reason. Design 6.5, "the cargo settings".
+- In code: `RouteCargoSettings` (the values and their save node), `RouteCargoConfig` (the one edit, shared by the window and the seam), `InventorySlotBook` (slots per part type and stacks with room), `UI/RouteCargoPresentation` (the rows). `RouteDeliveryPlanner` alone applies them; the launch check, the claims of ships under way and the dock all go through it.
+- Tests: `RouteCargoSettingsTests`, `RouteCargoPresentationTests`, `RouteCargoLaneFixtureTests` (the planner over the lanes' own saves), the loaded stack write in `LogisticsDeliveryRuntimeTests`.
+- Every lane whose numbers the new default moved flew green on 2026-12-27 (`autotest-status/2026-12-27-route-cargo-settings.md`). They flew before the route changes of ROUTE-NOT-OFFERED-OPEN-REFLY's follow-up (PR 3918) were merged in.
+- The rows look right in the pictures of GUI-20 to GUI-22, but `1x Probodobodyne Experiment Control Station` was cut off: the name column is wider since. Not in a picture yet: the wider column, an item left out, a number above 1, a route with several stations.
+
+---
+
+## ~~ROUTE-OFFERED-TWICE-WHILE-IT-SLEEPS: after a Re-Fly to before a route was made, its flight is offered as a route again~~ [FOUND 2026-12-27 by a review of the merged code, not seen in the game; supply routes, medium; FIXED 2026-12-27, unit tests only]
+
+- A Re-Fly of the part after the last undock goes back to before the route was made, so the route sleeps (Dormant Routes) and comes back by itself (ROUTE-PAUSED-AFTER-A-REFLY). Meanwhile its flight stood in the Candidates list again, with the "This flight qualifies" message if it had never been announced. A route made of it was a second one, paused and with the default cargo, and at the first route's date `RouteStore.MaterializeDueDormantRoutes` dropped the first, with its name and cargo list.
+- Cause: `RouteRunPrompt.NotifyTreeCommittedCore` and the window's `RouteCandidateFinder.DeriveCandidatesAndNearMisses` asked the committed routes alone which flights have a route.
+- Fix: both ask `RouteStore.CommittedAndDormantRoutes`. Who wants another route of that flight at once deletes the sleeping one in the Dormant Routes section, and the flight is offered again. A sleeping route is still dropped for a route made of its flight before this fix. The same holds after a plain rewind, where a sleeping route comes back paused.
+- Tests: `RouteRunPromptTests.ASleepingRoute_*`.
+
+---
+
+## REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; OPEN]
+
+- A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
+- Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
+- Fix idea: looking back from a predicted orbit, also walk back through touching predicted orbits of the same body in `OrbitSegments`.
+
+---
+
+## PROGRESS-SCOPE-LOG-BURST: about 270 log lines in one frame when another, unloaded ship changes its situation [FILED 2026-12-27 by the same review; log only, low; OPEN]
+
+- `ProgressVesselScope.TryEnter` (`Patches/ClockCauseScopePatches.cs`, from OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT) logs its opening and closing around each progress handler, before stock asks whether the body is its own: 8 handlers on every body but the home one. Only while a flight records and the other ship is not part of it. Nothing is booked wrongly; some 6 ms by the 22 us a line of LEDGER-WALK-LINES-STALL-THE-MERGE, not measured.
+- Fix idea: open the scope quietly and write a line only when an event is filed inside it.
+
+---
+
+## ~~ROUTE-PAUSED-AFTER-A-REFLY: a running supply route comes back paused after a Re-Fly~~ [FOUND 2026-12-27, FIXED]
+
+- Seen: a route made after the flight, then a Re-Fly of the part after its last undock. The clock goes back to before the route was made, the route sleeps, and when the clock is there again it came back paused, so deliveries stopped until the player noticed.
+- Owner ruling 2026-12-27 22:26: it switches itself back on if it was running before, and stays paused if he had paused it.
+- Fix: the Re-Fly marks a route it puts to sleep while switched on (`Route.RunsWhenBack`, sparse key `runsWhenBack`); `RouteStore.MaterializeDueDormantRoutes` activates it as of its creation UT. The message says whether the route is running or paused.
+- A discarded Re-Fly does the same, also when the route had come back and was running by then. A quickload takes the routes, and the mark, from the save it loads.
+- Known: the plain rewind and a stock revert to before the route was made still bring it back paused (S7-G2, not ruled).
+- Tests: `RouteRewindDormantTests` (every status, a second Re-Fly, a discarded one, missing recordings, the plain rewind, save and load).
+
+---
+
+## ~~LAUNCH-CLAMP-REFUND-UNLEDGERED: the refund for the launch clamps is not booked, and comes back later as "Kept your earned funds"~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, every launch with clamps, medium; FIXED 2026-12-27, unit tests, not flown]
+
+- Seen: a minute after a launch the game paid 200 for each of four clamps. Parsek wrote no row. At the merge its check missed 800 funds (`missing earning channel`), then the 800 went into a `StockPoolAdjustment` row (`GUARDED DRAWDOWN`) with the message "Kept your earned funds".
+- Stock (decompiled, KSP 1.12.5): the `FlightState` constructor calls `SetAutoClean("it was debris cluttering up KSC")` on debris landed in the KSC; `ProtoVessel.Clean` fires `onVesselRecovered(this, quick: true)`, and stock's `VesselRecovery` listener pays through `Funding.onVesselRecoveryProcessing` in the same call.
+- Cause: `ParsekScenario.OnVesselRecovered` booked a refund only outside the flight scene. In flight it left it to the commit of the recording that owns the vessel, and no recording owns a clamp. The payout's event was also tagged to the flight, so the flight's commit check counted it.
+- Fix: a recovery inside stock's own dispatch, in the flight scene, of a vessel that neither the live nor the pending tree records (`RecoveryDispatchScope.DecideOutsideTheFlight`) is booked at once as its own `FundsEarning(Recovery)` row at stock's amount. Its events are filed under no flight (the clock-cause scope). The row is untagged, unless a committed recording carries the vessel's launch identity; the name never decides, because clamps are called "<ship> Debris". The four walks are put off one frame and become one.
+- During a Re-Fly nothing is booked at once: the payout stays with the attempt, as before, because Discard and Retry load the rewind point again, where stock pays again, and remove only the attempt's own rows.
+- A commit no longer books a payout that already has another row (`LedgerRecoveryFundsPairing.IsBookedByAnotherRow`): debris recovered at the clamps' moment under the same name would have taken a clamp's refund a second time. The other way round, debris recovered inside stock's dispatch waits for the payout stock sends later in that dispatch and never takes one that is already there.
+- After a rewind to before the launch the row is a future row like any other and pays when the clock reaches it. A revert to launch drops it. Rows already in a save stay as they are.
+- Not covered: a mod that recovers an unrecorded vessel in flight outside stock's dispatch (StageRecovery) is booked as before.
+- Tests: `LaunchClampRefundTests`. No lane flies it yet.
+
+---
+
+## ~~OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT: a milestone of a ship left alone is filed under the flight being flown~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, medium, rare; FIXED 2026-12-27, unit tests, not flown]
+
+- Seen: a probe on rails left Eeloo's sphere while another ship was flown. `Eeloo/Escape` and the milestone it completed, their funds, science and reputation, and a strategy's cut were all tagged to the ship being flown. Dropping or re-flying that flight would have taken the probe's award back.
+- Stock (decompiled, KSP 1.12.5): the progress nodes listen to `onVesselSOIChanged` and `onVesselSituationChange`, which also fire for unloaded vessels, and pay inside the handler. The recorder's `Emit` tags every event with the live recording.
+- Fix: `ProgressSoiChangeScopePatch` (Escape, Flyby) and `ProgressSituationChangeScopePatch` (Flight, Suborbit, Orbit, Landing, Splashdown, Return, ReachSpace) open the clock-cause scope when the vessel is unloaded and the live flight does not record it, by the rule background science already used (`GameStateRecorder.IsVesselEventOutsideTheFlight`). The award is an untagged row at once. A ship the flight records, active or in the background, keeps the tag. So does every milestone during a Re-Fly: a cancelled attempt goes back to before it.
+- Not covered: the world records (altitude, speed, distance, depth), which stock checks for every vessel every frame. An award already saved under the wrong flight stays there.
+- Tests: `ClockCauseScopeTests`. No lane flies it yet.
+
+---
+
+## ~~LEDGER-WALK-LINES-STALL-THE-MERGE: a switch that merges a flight stops the game for 0.5 to 1.1 s~~ [FOUND 2026-12-27 in the owner's playtest of 1.0.6; career, grows with the number of ledger rows, medium; FIXED 2026-12-27 (the log lines; the number of walks stays), unit tests, not flown, gain not measured in the game]
+
+- Seen: each silent merge at a switch stopped the game for 0.5 to 1.1 s. A recalculation walks every row of the career and wrote one to three lines for each; those lines were 57% of a 221 MB log and most of the walk's time.
+- Fix: a walk's Verbose lines are off unless `ledgerTracing` is on (`LedgerOrchestrator.RunWalkWithRowLinesGated`), and one line names how many rows it walked without them. Info, Warn and Error lines, the input summary, the patch lines and the closing line still write. `ContractsModule` wrote an Info line per accepted contract, completed contract and paid parameter on every walk: they are Verbose, and one Info line counts them.
+- Readers: a harness lane that reads a row line sets `ledgerTracing = true` under `[runtime]` (new key, staged before KSP starts) or turns it on with `SetSetting`; `LedgerWalkRowReaderTests` holds every lane to it. The offline ledger audit says how many walks printed no rows, and reads SKIP instead of PASS when it had none to judge.
+- The merge's second walk stays. `ParsekFlightMergeFlow.CommitTreeFlight` recalculates again after `LedgerOrchestrator`'s own commit walk, at the same UT. In between, the commit spawns the tree's crewed vessels and swaps the reserved crew, and the roster patch decides on stand-ins from the live vessels, so the second result can differ from the first. When the commit filed no row, the first walk does not run at all and the second is the only one.
+- "Conversion legs follow their cause: walking again" stays too. The first pass decides the shares from a walk in which every leg counts in full; starting from the last walk's shares would change what it decides, and with the lines off the second pass is the cheap part.
+- Tests: `LedgerWalkRowLinesTests`, `RowLinesOffTests` in `harness/lib/test_ledgeraudit.py`.
+
+---
+
+## REFLY-PAYS-CLEANED-UP-DEBRIS-TWICE: a Re-Fly to before stock's clean-up of debris at the Space Center pays the refund again [FILED 2026-12-27 with LAUNCH-CLAMP-REFUND-UNLEDGERED; career, a few hundred funds, low; read from the code, not seen; OPEN]
+
+- A Re-Fly loads a world in which the clamps (or other debris landed at the KSC) still stand. Stock cleans them up and pays again, and the first refund's row is still in the timeline.
+- Only a merged Re-Fly counts both. The attempt's payment is tagged to the attempt and gets no row of its own (`RecoveryDispatchScope.DecideOutsideTheFlight`), so after the merge it comes back as a `StockPoolAdjustment`, as it did before the first refund had a row. Discard and Retry leave nothing of it.
+- A departure note (`UnrecordedDepartures`) would remove such debris from the restored world, but debris is left out of those notes on purpose (`UnrecordedDepartures.SkipReason`), and nothing was checked about stock cleaning up a vessel Parsek holds. Both need a decision.
+
+---
+
+## ~~REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT: a replayed ship steps 3 to 11 m where recorded points and a recorded orbit meet~~ [FOUND 2026-12-27 in the owner's playtest of a station route; ghosts, visual, medium; FIXED 2026-12-27, unit tests; the in-game cell passed in SGH-4 on 2026-12-27: the ghost at most 0.01 m off its root part, which lies 11.2 m from the centre of mass]
+
+- Seen: at the start and end of every coast near a planet the ghost jumped by a few metres in one frame, 11 m for a station.
+- Cause: a recorded point is the place of the ship's root part (`FlightRecorder.PointCommit`, `v.transform.position`), a recorded orbit the path of its centre of mass (stock `OrbitDriver` reads `Vessel.CoMD` and puts a ship on rails with its root `rotation * localCoM` away). Playback put the root part on the orbit. In that career the gap is the snapshot's `CoM` in length and direction; over its 570 places round Kerbin where a coast meets points it is 1.5 m in the middle and 12.8 m at most, near all bodies 28 m.
+- Fix: `OrbitPointJoin` (todo PROBE-JUMPS-300M-FROM-ITS-STAGE) already draws an orbit moved to its points, but was off where 1e-7 of the distance to the body is under 1 m. Its limit is now that share plus 50 m, the length of a ship. A ship recorded beside a neighbour that was on rails is placed from that neighbour's root part too (`AnchorOrbitJoins`): 19 such stretches in that career, and in the two that could be checked the recorded offset was measured from there (11.2 and 11.0 m). A drawn ghost holds its attitude to its orbit, so the gap is kept as one offset along the orbit's axes: right at both ends of a coast, and in the middle of a long one up to twice the offset from where the ship was (the real ship held its attitude in space). Nothing recorded changes and old recordings are drawn right too.
+- Loops, supply routes, the rewatch and the far watch draw through the same call and are fixed with it. Unchanged: the last stretch to a station and the dock (they stand on the real station), the map, the Tracking Station and the Space Center (a few metres do not show), and every launch that is aimed again (its orbits are not the recorded ones). In a Re-Fly a recording whose points the render anchors move onto the orbit keeps the old rule.
+- Left: where a coast crosses into another sphere of influence its two halves are each joined to their own points, so the metres that differ between them now show at the crossing (26 of 35 crossings in that career over 1 m, 8.9 m at most). An old Re-Fly recorded beside a GHOST on rails was measured from the orbit, not from the root part, and would now be drawn off by that ghost's offset; no such recording was found, and new ones are measured from the root part. Not checked in the game: a neighbour on rails whose recorded orbit holds no attitude is taken to point along its path, and the offset recorded beside it then points hundreds of metres elsewhere (computed for most of those stretches; whether they are drawn that way is open, and older than this fix).
+- Tests: `OrbitPointJoinTests` (made-up ships, and the coasts of three committed station flights).
+
+---
+
+## ~~PLAYTEST-LOG-NOISE-2026-12-27: three log lines that mislead~~ [FOUND 2026-12-27 in the owner's station route playtest; logs only, low; FIXED 2026-12-27]
+
+- `the live copy's data up to the commit end ... differs from the committed row (points 272!=273)` was a false alarm, four times: the resumed recorder samples the ship at the commit end once more. `SplitRuleV4.LiveHeadMismatch` leaves that one sample out; any other difference still warns.
+- `Route window delta` named resources only. It now ends with `transportParts=[...] endpointParts=[...]`, the stored parts each side gained or lost (`RouteProofCapture.FormatRoutePartsDelta`). The part of the line lanes BDOCK-1 and RDK-7 read is unchanged.
+- `Foreign inventory transfer not recorded` came once for every part moved between two slots of the player's own ship. It is rate limited per reason and vessel.
+- Tests: `LiveHeadMismatch_TheResumeSampleAtTheCommitEnd_IsNone`, `FormatRoutePartsDelta_NamesWhatEachSideGainedAndLost`.
+
+---
+
+## ~~VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE: a look at a station whose lab is running is kept as a flight~~ [FOUND 2026-12-27 in the owner's station route playtest; switch segments, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: two visits to a station that changed nothing were kept, with `noOp=False reason=part-event:ConverterActivated`.
+- Cause: when a recording starts, the recorder writes one `ConverterActivated` for each converter that is already running (`FlightRecorder.EmitConverterSeedEventsForPromotion`), and `SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent` read it as the player switching the lab on.
+- Fix: a `ConverterActivated` at the segment's own start does not count when its part has exactly one converter (a lab, a fuel cell), like the seed of a jetpack that was already out. A start or a stop after the segment's start counts, and so does a lab payout. A converter that stops by itself (full tank, no power) keeps the visit too: the event does not say who stopped it. `PartStateSeeder.IsPromotionStateEvent` is unchanged.
+- Known limit: a visit to a running drill (three converters) or ISRU (four) is still kept. The recorder writes one event per part, so a change to another converter of a running part leaves nothing but the seed, and the segment has no end snapshot yet to compare with. `SwitchSegmentNoOpClassifier.CountConvertersOnPart` counts them in the segment's start snapshot; an unknown number keeps the visit.
+- Left, as before this fix: a resume in place (`IsNoOpResumeTail`) reads only what comes after the resume, so there a change to another converter of a running drill or ISRU goes unseen and the resume can be dropped.
+- Tests: `PromotionPartStateTests` (`AVisitToAStationWithARunningLab_IsANoOp_AndALaterStartIsThePlayers`, `AVisitInWhichARunningConverterStops_IsKept`, `AVisitToARunningPartWithSeveralOrUnknownConverters_IsKept`, `ConvertersOnAPart_AreCountedByPid_ThenByName_InEitherSnapshot`). No lane visits a running lab and leaves; S0.12 is the same visit without one.
+
+---
+
+## ~~FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING: the row of a ship that flew on says Destroyed~~ [FOUND 2026-12-27 in the owner's station route playtest; Recordings tab, watch of a loop, low; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a depot's row said Destroyed in the Recordings tab while the depot flew on. The row had been committed with a predicted crash, and a later flight went on from its end (a linked old tip, `design-split-rule-v4.md` 5.4).
+- Cause: the row keeps the ending of its commit on purpose, and these readers took it at face value.
+- Fix: the row's Status word, its hover and its sort order ask `RecordingChainQueries.EndingWasFlownPast` (a predicted ending or Destroyed, on a linked old tip) and show the row like any earlier piece. An ending that was flown, such as Orbiting, still shows.
+- Same reading, wrong too, fixed: the camera at the end of a loop copy held for an explosion that is not played instead of going on with the ship (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`); `SeamCarry.BuildLinks` said such a ship does not go on, so the far watch camera held at the seam; `GhostPlaybackLogic.ComesDownBy` refused the arrival shift of a cut parking orbit as if the ship had come down.
+- Left: the Tracking Station ghost popup's `End state` still prints the row's own ending.
+- Tests: `OldTipReader_TableRow_ShowsNoEndingTheShipFlewPast`, `Watch_CrashThatWasFlownPast_GoesOnToTheNextRow`, `GoesOn_AfterAPredictedCrashThatWasFlownPast`, `TheDecisionAtTheTarget_NamesWhyItDeclines`, each with the unchanged version-3 row or a real crash beside it.
+
+---
+
+## ~~PROFILE-LEFT-READS-ZERO-WITH-THE-ENGINE-OFF: the Mission Profile says a ship has 0 m/s left when its engine was off at the end~~ [FOUND 2026-12-27 in the owner's station route playtest; Mission Profile, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: a transporter with 858 m/s after its last burn showed `Left` 0 at its dock and at the end of its flight.
+- Cause: the figure is stock's. `DeltaVStageInfo` (decompiled, KSP 1.12.5) leaves an engine of the current stage out while it is not ignited, so a ship with its engine off reads 0 with full tanks.
+- Fix: `DeltaVSnapshotList.WithoutEngineOffZeros`, called by `MissionPhaseAnalyzer.CorrectEngineOffReadings` on a copy, never on the stored readings. A zero with no burn, staging, dock or other vessel event since the last reading takes that reading. A zero at the start of a stretch that a higher reading follows is unknown. A zero after a burn stays: the tanks can be empty. The build line counts the corrected readings (`dvEngineOff=`).
+- Known limit: a ship flown only with its engine off since its last dock or undock has no other reading and still shows 0.
+- Tests: `MissionPhaseAnalyzerTests` (`EngineOff*`, `TanksBurnedEmpty_LeftStaysZero`, `LastStageDropped_LeftStaysZero`, `OnlyZeroReadings_StayZero`). Lane DV-1 reads the snapshots of an ascent, not the window.
+
+---
+
+## ~~DOCKED-SHIP-READS-AS-DEAD: a ship that docks into another one is counted as a death of its own earlier recording~~ [FOUND 2026-12-27 in the owner's station route playtest; spawn bookkeeping, medium; FIXED 2026-12-27, unit tests, no flight]
+
+- Seen: the player flew a committed ship on and docked it to a station. In the frame of the dock the log said `Spawn-death detected for terminal orbit and will not be retried` for the ship's committed row (two rows, two docks).
+- Cause: a dock gives the joined ship the pid of one side, so the other pid is gone. `ParsekPlaybackPolicy.RunSpawnDeathChecks` looks for the pid of each row's spawn claim and had no case for a ship that its own running flight had just docked. The row lost its claim and was marked as never to be put back, and the commit of the docking flight then found no spawned pid to hand on to the joined ship.
+- Effect: none seen in that flight, since both rows have a later piece that owns the ship. The mark is saved, so it can keep the ship from being put back when the docking flight is thrown away; that case is not proven.
+- Second case: a deleted ship's row that already ends Destroyed (a predicted crash, committed while the ship still flew) held a claim too and counted a death.
+- Fix: `ParsekPlaybackPolicy.DockedSpawnClaims.cs`. The claim is kept, with no death and no respawn, while the running or pending flight docked or boarded the ship under another pid (`FindDockedLegOfSpawnClaim`), or while the root part of an absorbed ship stands in a live vessel, which after an undock is the ship itself under its new pid. A row that ends Destroyed gives its claim up without a death.
+- A ship that is really lost is still a death: no dock, a dock that left the ship its pid, a dock before the recording began, a dock of another launch of the same craft, and a docked ship whose root part no vessel holds any more.
+- Tests: `DockedSpawnClaimTests`. No lane docks a flown-on ship from its own running flight; CI-9 and CI-14 forbid the spawn-death line for the ship that is docked to.
+
+---
+
+## ~~ROUTE-NOT-OFFERED-OPEN-REFLY: a supply flight was not offered as a route, not even in the list of flights that cannot be one yet~~ [FOUND 2026-12-27 by the owner in his career; supply routes, high; FIXED 2026-12-27]
+
+- Seen: launch, dock at a station, move fuel and stored parts, undock, deorbit the transporter. No route offer. The flight stood under "Not finished yet" with a hover that did not say Seal is the way out.
+- Cause: a flight was offered only when all of it was sealed, and a transporter thrown away after the undock leaves a flight that can still be re-flown.
+- Owner ruling 2026-12-27 19:45 (words in `supply-routes-index.md` 5.4): launch to undock is the supply run, finished at the undock and offered at once; what follows stays re-flyable and is no part of the route.
+- Fix: `RouteCandidateFinder.IsTreeFinished` (committed, no Re-Fly running) is the gate. `RewindInvoker.SlotChangesRouteSource` closes Fly only before the last undock the route uses (`RouteLastUndock`, new sparse route key `lastUsedUndockUT`). Seal and Stash no longer mark a recording's files changed: that paused a route made from the flight at the next load. A Re-Fly's load copies committed recordings its rewind point lacks or holds in an older shape (a launch cut later, a booster that ended later); a copy that is on disk as it stands is no longer written again (`ParsekScenario.CommittedCopyIsOnDisk`), which had moved its epoch and stopped the route as SourceChanged.
+- Known: any trip back in time to before the route was made, a Re-Fly of the last part too, puts the route to sleep until the clock is there again. How it comes back: ROUTE-PAUSED-AFTER-A-REFLY.
+- Tests: `RouteCandidateFinderTests`, `RouteSourceReFlyGateTests`, `RouteLastUndockTests`, `RouteSourceEpochMetadataRewriteTests`, `ReFlyAfterRouteUndockRestoreTests` (the load and the merge).
+
+---
+
+## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
+
+- Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.
+- Cause: the interval a mission is made with (10 s) and Auto were read as if the player had asked for that many copies (`MissionLoopUnitBuilder`, the overlap cadence from `ComputeEffectiveLaunchCadence`), and `LaunchPlan.AsRecorded` and `TimeByWholePeriods` kept it. Only the methods that aim a flight launched one ship at a time.
+- Fix: an interval nobody set (`IsUntouchedInterval`) makes the overlap cadence the span clock's own (`LaunchSettings.UntouchedFliesOneShip`). An interval set by hand is flown as before. Between planets a flight aimed at its planet still sends a ship in every window; one on its recorded timing (`forceFaithfulLoopPlayback`, or a flight no method aims) flies one ship at a time too. A flight that goes on round the Sun for longer than one window stays a tour (`OverlapsAtItsWindows`): the one ship at a time alone would have turned it like a moon flight and left its burns out there up to 1,400 km off their path.
+- A loop that ran before (`loopRules107FromUT`, design 7.5a "One ship at a time"): every ship under way flies to its end, no other leaves on the old clock, and the first launch of today's timing follows. A loop with an interval set by hand hands over alike, from 1.0.5 too, also where its new timing still sends several at once: before that one shorter than its flight lost every ship at the first load after the update.
+- An update straight from 1.0.5 still dropped them where no rule of 1.0.6 times the loop (2026-12-27, second review): `TryBuildOnItsClock` asked `TimingRulesMatter` alone, and a flight whose own lander is no station any more is a plain loop on another clock than 1.0.5's. Round Kerbin every 42,556 s or 120,574 s, and a long stay round the Mun every 9,000, 68,270 or 273,082 s, lost every ship. Such a loop is now built by the rules of 1.0.5 too and hands over when its launches differ (`SameLaunchesFrom`); one that launches as it did hands over nothing. Test: `ShipsAtTheUpdateTests`, whose 1.0.5 side now comes from the 1.0.5 rules themselves: before, it went through the same early return and compared the loop with itself.
+- Tests: `OneShipAtATimeTests`, `TourReplayTests`, `ForgedMatrixTests`, `MoonTurnLoopTests.ALoopThatFliesSeveralAtOnce_KeepsDoingSo`.
+- Docked time on the ground is left out of such a loop too: `MissionLoopUnitBuilder.ApplyStayCuts` no longer refuses it with `overlapping-copies` (that refusal is for an interval the player set). Of the committed flights the two rover routes, the rover relays and the miner's launch leave sooner by it. Tests: `MissionStayCutsTests.TheInterval`, `CommittedFixtures_OnlyTheGroundDocksChange`, `OneShipAtATimeTests.DockedTimeOnTheGround_IsLeftOut_ButNotOfTheShipsUnderWay`.
+- Lanes: GS-12, V16M, V16T, V28M, V29M and V30M asked for the old launches. Their patterns and jump times are changed and read against a headless build of each, NOT FLOWN YET (`autotest-status/2026-12-27-loops-one-ship-at-a-time.md`). V8F asked for copies of a flight between planets on its recorded timing: it sets 30 s by hand now. LX-1, LX-2, SWS-2 and FW-21 launch first at the same time and repeat as often, without the copies in between.
+
+---
+
+## ~~LOOP-OWN-SHIPS-READ-AS-STATIONS: a loop misses its moon because it takes its own lander or kerbal for a station~~ [FOUND 2026-12-27 in the owner's career; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
+
+- Seen: a Mun and a Minmus landing with crew missed their moon by 2 to 10 times the radius of its space, another Minmus landing by up to 39, and a second Mun landing waited for its own lander.
+- Cause: `MissionPeriodicity.ResolveAnchorCandidate` counted as the mission's own only the vessel the mission starts with. A part of the recording flown beside the flight's own lander or a kerbal on EVA named a station; two of them were a "multi-rendezvous" (`UnsupportedRendezvous`), and then no launch rule applied.
+- Fix: `OwnShips` (read by `MissionTripReader.ReadOwnShips`) says which vessels came with the flight, by where each recording of the tree came from: split off from the ship, not docked or boarded from another flight. They ask for nothing. A station stays a station, also when its own recording lies in the tree or is the first one the loop flies (`HasNot`), and so does a half of an undock that may be one. A pid counts only with its launch, and not at all where a half that may be a station bears it: the docked pair such a flight began as has the pid of one of its halves (`OwnShips.AddUnknown`), and the loop of one was timed by the wrong half and slid 244 m past its station with every launch.
+- A ship of another flight that the crew boarded and brought down, or that was recovered or lost, asks for nothing either: it is no longer where they met (rules file, the table of clocks: "something the flight itself moved elsewhere"). While it stays in orbit it is waited for as before.
+- Routes name their stations by their stops and are not changed. `MissionTrip` reads its stops as before.
+- After it: the first two meet their moon exactly at every launch. The third needed LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME too. A flight that stays round Kerbin, lets its lander go in orbit and docks with it again leaves 104 s sooner and then once a day (21,549 s) where it took 21,969 s: it waited not only for the turn of the pad but also for its own lander's orbit (`turned-ground-launch`, period 2,739 s), as for a station; now for the pad alone (`whole-periods`). All its checks read the same.
+- Tests: `OwnShipsTests`, `ForgedSaveTests`, `MotherShipTests.ALanderRecordedAgainstItsShip_IsNoStationTheLoopWaitsFor`.
+
+---
+
+## ~~LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME: a looped Minmus landing and back leaves years apart and still passes beside Minmus~~ [FOUND and FIXED 2026-12-27 with LOOP-OWN-SHIPS-READ-AS-STATIONS; mission loops, medium; computed, not looked at in the game]
+
+- One Minmus landing of the owner's career had no foreign ship any more, but no method that turns or aims it fitted: it left on whole periods, first some 3,270 Kerbin days ahead, and passed 0.4 to 0.9 of the radius of Minmus' space beside its recorded way in. Now it leaves 13 days ahead and then about every 23, and meets Minmus exactly.
+- Cause: 1,140 s after it leaves Minmus' space the ship burns 166 m/s, more than the 143 m/s a new burn on the way may cost, and then coasts home for 175,000 s. Only the coast next to the edge was aimed again, and 1,140 s are too short to turn anything.
+- Fix (`MoonBend.EarlyBurn.cs`, `MoonBends.BurnSoonAfterTheEdge`): where the last burn dearer than that limit comes within the first tenth of the way home, the coast after it is the one aimed again. The ship leaves the moon as recorded, flies on to the burn with the moon's motion of that launch, burns at the recorded instant, and the burn itself is what changes. Its change counts as the new burn and has the same two limits (143 m/s for Minmus, 44 degrees). Tried only when nothing else turns the flight, so no other flight changes: launches of 46 committed fixtures and 249 forged flights are the same.
+- Also: a vessel left on the ground, on record with its place alone or with gaps between its sections, counts as standing (`StandsOnTheGround`), no longer as one that "flies on beside" the landing.
+- Neither is used by a supply route or by a run that left on the timing of 1.0.6 (`LaunchSettings.KeepsEarlyBurns`, `KnowsLoneStands`).
+- Not covered: a big burn shortly before the ship arrives at a moon, a flight to several moons of one planet, and routes. None is known to need it.
+- Tests: `MoonAimTests.ABurnSoonAfterTheMoon_Stays_AndTheCoastAfterItIsAimed`, `AFlightThatCanBeAimedFromTheEdge_KeepsNoBurnApart`, `LandingAfterLapsTests.AVesselLeftAloneOnTheGround_StandsThere`, `LaunchPlannerTests.TheSettings_TellALoopFromARoute`.
+
+---
+
+## ~~FAR-WATCH-HANDBACK-LOW-SHIP-LOCKED: a low landed ship stays locked for 90 s after a far watch~~ [FOUND 2026-12-27 by the first flight on a copy of the owner's install; far watch, high; FIXED 2026-12-27, flown on a copy of the owner's install in `2026-12-27_2201` and `2026-12-27_2212`]
+
+- A landed one-part ship on Kerbin, whose root rests 0.013 m up, came back from a 40 s far watch at 0.708 m over the ground. That is over the 0.5 m bound, so it was kept on rails with its controls locked for the whole wait (30 s) and the whole hold (60 s), although the ground was right from the first tick.
+- Cause: stock raises it. `Vessel.Load` gives every landed ship `getCorrectedLandedAltitude`, the larger of its saved altitude and the calculated surface (`PQS.GetSurfaceHeight`): 991.23 m became 992.01 m. The game's own first load of that save did it too, before any far watch: 991.26 m in the save, 992.0 m loaded, 991.23 m once stock had put it down. The ground a ship stands on is the flat triangles of the deepest tile, and on domed land they lie lower than that surface. No mod and no coarse tile is needed: the height was the same at tick 1, 100 and 1500, while the tiles went from 176 to 256. Any install does it, to any landed ship whose root is lower than the calculated surface at its place: probes, rovers, single parts. A lander's root is some metres up and is never raised, which is why no flight showed it before.
+- What stock does about it when the ship comes off rails: `GoOffRails` runs its own ground check only for a ship of one part, and moves it down itself (that first load: `ground contact! - error. Moving Vessel  down -0.778m`). For a landed ship of several parts on unchanged terrain levels it skips the check, so a raised probe or rover drops. The hand-back puts every such ship on the ground before that.
+- Fix: how far the ship is from the ground says nothing about the ground. Once every kept tile was checked and the ground stands still for 1.5 s, the ship is put at its rest height, up or down, and released (`FarWatchGroundSettle`). A ship that stood on a building or a runway that is not there yet waits 5 s for it; ground that keeps moving, or a height that keeps crossing the 0.5 m, 10 s at the most, and 20 s while a tile may still be tilted. Only missing ground has no limit and starts that count over. Stock's full rebuild runs once per watch and only when the tiles could not be checked. `design-far-watch.md` 7.2 step 6.
+- The placement line now has `calculatedGroundAltM` (a raised ship has the same `altBeforeM`) and `sideM` (how far from its place along the ground).
+- Flown: six hand-backs of the ship on Kerbin (`2026-12-27_2201`), each 0.70 to 0.79 m over its rest height, put down 1.5 s after the ground was there and Settled with at most 0.08 m of drift; three of a probe on the Mun (`2026-12-27_2212`), 0.18 m up, put down with no drift. All nine came back at exactly `calculatedGroundAltM`. The way the wait counts was changed after those two flights (one bound that only missing ground starts over) and flown again with that: `2026-12-27_2226`, PASS, six hand-backs on Kerbin put down at `stillTicks=75 thereTicks=76`, each Settled with at most 0.06 m of drift.
+- Tests: `FarWatchGroundMismatchTests`. No committed fixture has such a ship, so the lanes are local ones on a private save.
+
+---
+
+## ~~FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT: no far watch from a ship with a docking port built onto another part, or near one~~ [FOUND 2026-12-27 by the same round of flights; far watch, medium; FIXED 2026-12-27, flown on a copy of the owner's install in `2026-12-27_2212`]
+
+- A watch from a landed probe on the Mun was refused with `DockingCapture`, because of a rover of the same mission 85 m away. Both stood still and nothing was docking.
+- Cause: the check took the port state `PreAttached` for a capture. It is the resting state of a port whose docking side was joined to another part in the editor (`ModuleDockingNode.lateFSMStart` starts there), and it lasts until the player presses Undock. So every ship built that way, a lander on its mother ship for one, and every ship with one of those loaded nearby was refused for good, on the ground and in orbit.
+- Fix: only `Acquire` and `Acquire (dockee)`, where the magnet pulls, are a capture (`FarWatchShipSafety.IsDockingCaptureState`). Tests: `FarWatchShipSafetyTests`. Flown: the same watch from the same probe is accepted three times (`2026-12-27_2212`).
+
+---
+
+## ~~FAR-WATCH-HANDBACK-GROUND-TILTED: a landed ship is put back in the ground after a far watch and thrown up~~ [FOUND 2026-12-27 by the test flights CLG-2 and CLG-3; far watch, high; FIXED 2026-12-27, flown green in FW-42 `2026-12-27_1948`]
+
+- A lander on the Mun watched a looped ghost in Mun orbit for 220 s. Back at the ship it stood 1.7 m in the ground (rest height 4.108 m, then 2.415 m) and was thrown up at 25 m/s; the same in a second flight, and 0.54 m on Duna after 15 s.
+- Cause: the ground tile under a ship is not a child of the planet in KSP (`PQ.SetupQuad` puts the deepest level under `PQS.LocalSpacePQStorage`). High up the frame is inertial and `CelestialBody.CBUpdate` turns the planet; the tile keeps its old rotation, and stock's correction (`PQ.PreciseUpdateSubQuadsPosition`) writes its position only. A watch round the ship's own planet keeps the tiles (`PQSMod_CelestialBodyTransform` only deactivates the sphere), so they come back tilted by the spin over the time away.
+- Proof: that tilt times the ship's distance from its tile's centre is the error in all four flights: 220.3 s, 0.571 degrees, 170 m, 1.69 m; 223.0 s, 1.72 m; Duna 15.3 s, 0.54 m; Duna 6.5 s, 0.23 m. When the watch went to another planet or moon the ground was built anew and the ship was right to 0.1 m. The error grows with the time away: an hour on the Mun would be 28 m.
+- The Duna ship that was 0.23 m off was under the 0.5 m bound, so it was lifted onto the tilted ground and its altitude was saved that way until the next hand-back.
+- Stock then let the ship go in the ground: `Vessel.GoOffRails` skips its ground check for a landed ship of several parts whose stored terrain levels equal the planet's.
+- Fix: whenever the watch is back in the rotating frame of a planet, tiles that do not have the planet's rotation get it, with stock's own position correction after (`FarWatchTerrainAlign`; line `kept ground turned back to the body`). Second layer: a ship is not released while its ground is over 0.5 m from its rest height (`FarWatchHandbackGround.IsOffItsGround`). How long it waits was changed the same day: FAR-WATCH-HANDBACK-LOW-SHIP-LOCKED.
+- A root part that rests about 0.1 m up (a landed probe) comes back a few centimetres under its surface, where stock's ray from the root misses it or reads what is below a runway. The height is therefore signed and read over the whole column of the root (`ReadGround`), and such a ship is lifted and released. The highest surface within 0.25 m of the rest height counts, so a slab wins over the terrain just under it. No committed fixture has a landed ship with a root that low (the lowest that is no debris, flag or kerbal is over 0.4 m), so this case has unit tests and no lane.
+- Not from here: the exit of a Mission Rewatch loads a save, which builds all ground anew (`PSystemSetup.OnSceneChange`), and a time jump beside the ship does not turn the planet in the rotating frame (`CBUpdate` moves `Planetarium.InverseRotAngle`). A jump or warp during a far watch adds to the time away and is covered.
+- Tests: `FarWatchTerrainAlignTests`, `FarWatchGroundMismatchTests`.
+
+---
+
 ## ~~FLYBY-ENDS-SUBORBITAL: a fly-by that leaves its last body is shown as ended suborbital~~ [FOUND 2026-12-27 by the owner on an Eeloo fly-by; Missions, Recordings, Timeline and Profile words, medium; FIXED 2026-12-27]
 
 - Seen: a probe passed Eeloo 10 km up and leaves the Sun for good. The Missions row, its summary line, the Mission Log and the Profile all said Suborbital. The Profile also gave `reached 115,056 km` for the pass (the edge of Eeloo's sphere), and the Summary's bodies left Eeloo out.
@@ -50,11 +286,35 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, high; OPEN]
+## ~~GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT: a dropped stage steps up to 200 m aside where its recorded points end~~ [FOUND 2026-12-27 by the ghost comparison, seen in the game's samples and log; replays and loops, low; FIXED 2026-12-27, unit tests and the calculated comparison, not flown yet]
+
+- Past its last recorded point a stage is drawn on its predicted orbit, and what the two lie apart at that point fades over 5 to 10 s (`ParsekFlightGhostPositioner.TryResolvePredictedOrbitTailContinuityOffset`). The point was placed over the ground where the planet stood in the frame that asked first, the orbit where it was at the point's own time. So the offset held the turn of the planet between the two: about 176 m for each second at Kerbin's surface, more further out.
+- Proof: two runs of CLG-1 replay one recording. The log gives `rawMeters=45.04` when the first frame past the point is 0.256 s late and `rawMeters=19.50` when it is 0.111 s late (rec 40f18aac). The value was kept for the whole fade. High warp makes the first frame late, so the step was largest there.
+- Fix: `ContinuityAnchorInSpace` takes the point back to where it was in space at its own time, on top of the turn a loop draws the stretch before it with. The Space Center has the same rule (`ParsekKSC.TryResolveKscTailPose`). In a loop the offset is measured anew each frame, because every launch turns the point by another amount, and a stage recorded beside its parent now takes its parent's turn (it took none). The map icon has no fade and was right. A tail that starts more than 30 s after the last point (the slide) measured both sides alike already.
+- Tests: `GhostJointStepTests` (the replay, the same stage beside its parent, two launches of a loop, an orbit that starts 8 s later, the Space Center).
+
+---
+
+## ~~LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION: a looped ship is drawn beside the player's real ship of the same flight~~ [FOUND 2026-12-27 by the career loop sweep; mission loops, high; FIXED 2026-12-27, computed on that career, not looked at in the game]
 
 - Missions 47 and 53, and a few metres in 52. In 47 the lander of the flight still stands in orbit as a real ship, so the loop takes it for a station (`station=674585384 name='Mun 9 - CL Lander' inPlace=true ... -> the loop flies to the real one`): at the dock its two ships are 18.4 km apart, and at the undock (recorded 85461082.6) the looped ship jumps by 19 km. In 53 the probe starts beside the real mother ship where that stands today, 111 m from its place, and steps over to its own path within half a second.
 - Cause in 47: `StationsAsFlown.Judge` asks whether the station came along with the flight only when the real one is not in place. Cause in 53: `RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose` (through `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`) binds any real ship of the same launch and leaves out only the stations listed as flown as recorded.
-- To decide with the fix: a ship of the looped flight itself is never its station. A real station that the flight only visited stays one.
+- Fix, 47: the ships that came with the flight are no stations any more (LOOP-OWN-SHIPS-READ-AS-STATIONS, `OwnShips`).
+- Fix, 53 and 52: `MissionLoopUnitBuilder.WithVesselsAsRecorded` (`.OwnShips.cs`) puts the same ships on the list of vessels a loop has as recorded (`LoopUnit.StationsAsRecorded`), which both views already read before they place a ghost beside a real ship (`ParsekFlight.LiveLaunchMatchedAnchorFor`, `IsReadAsRecorded`). Ships of a loop that parted from it carry the same list.
+- Stays as it was: a real station the flight only visited, a vessel that cannot be told from one, a pid that a vessel of another flight bears too, supply routes, plain replay, Mission Rewatch and Re-Fly (none of them reads the list). A run still under way on the timing of 1.0.6 docks with the real ship it was sent to and ends as it left.
+- A real ship more than 200 m from its recorded place took no part already (`StationLeaveBlend.IsOutOfDockingRange`), so only one near the looped ship drew it aside.
+- Left: where the other ship's recording has ended and the ship has one sample of its own, the ghost is gone for that stretch when no real ship stands in for the other: one Minmus landing of the career, 2.8 s after an undock. It was drawn beside the real one there, and jumped 560 m at the end of the stretch. A replay with no real ship up has the same hole (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE is its neighbour).
+- Tests: `MotherShipTests.ALanderWithTheRealMotherShipNearby_ClosesInOnTheDrawnOne` (91 m off instead of 11 without the fix), `OwnShipsTests.TheVesselsAlwaysDrawnAsRecorded_AreTheShipsOfTheFlight`.
+
+---
+
+## ~~LOOP-LANDER-NOT-TURNED-WITH-ITS-MOTHER-SHIP: on a loop turned to its moon a lander docks beside its mother ship, not with it~~ [FOUND 2026-12-27 by `MotherShipTests` on forged flights; mission loops, high; FIXED 2026-12-27, computed, not seen in the game]
+
+- Seen: a forged Mun flight whose lander goes back up to its mother ship: 299 s before the dock the two are drawn 454 km apart, on a Minmus flight 140 km. The same with and without a real ship in orbit.
+- Cause: near its mother ship the lander is recorded relative to it. The mother ship is recorded as an orbit there, and `RelativeAnchorResolver` gives that recorded orbit, while the mother ship itself is drawn on the orbit turned to where the moon is now. Tours to other planets had this rule already.
+- Fix: `GhostPlaybackLogic.IsBesideAShipOfItsTour` also answers for a loop whose path is turned or aimed at each launch: beside a ship that came with the flight (`LoopUnit.OwnShips`) the lander is drawn from its own samples, which take the turn. Flight view and map read the same answer. Beside a real station nothing changed, nor in supply routes and in loops that fly as recorded.
+- A recording without samples of its own beside the ship keeps the old picture.
+- Tests: `MotherShipTests.ALanderRecordedAgainstItsShip_ClosesInOnIt`, the Mun and Minmus rows (454 and 140 km off without the fix).
 
 ---
 
@@ -85,9 +345,39 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 - Mission 48, a lander and a kerbal: past the last sample of a Relative section (recorded 111947810.0 to 811.15 and three more) the ghost is on the other side of Duna, 806 to 846 km off.
 - Cause: a stretch beside another ship of the flight is drawn from the ship's own samples, which take the launch's turn. A section ends up to a sample interval after its last one, and there the ship was put beside the other ship's recorded orbit, which nothing had turned (`ParsekFlightGhostPositioner.TryResolveRecordedRelativeAnchorPose`; the edge branch is never reached). The same in a piece of 0.04 s between two such stretches, which the second of them draws.
-- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`.
+- Fix: there the ship goes on along its own path, for at most 3 s, else the other ship's orbit takes the turn it is drawn with (`TurnOrbitAnchorWithTheShip`), and the short piece counts as beside that ship (`GhostPlaybackLogic.IsBesideAShipOfItsTour`). Tests: `TourDrawingTests.AShipBesideTheShipOfTheTour_StaysThere_PastItsLastSample`; for a flight turned to its moon `MotherShipTests.ALanderOfAFlightTurnedToItsMoon_StaysWithItsShip_PastItsLastSample` (without it 140 to 454 km off).
+- Mission 34, a lander beside its mother ship: for 0.1 s after the last sample of a Relative section (recorded 28018752.53 to .63) it is 157 km off, on the orbit the mother ship was recorded on. The map does the same at recorded 28018566.7. The same cause and the same fix.
 - Mission 51, recorded 150423689.80 to .83, was an error of the check and not of the game: round the Sun a launch hands out orbits alone and the ship is on its arc all the time, but `ReplayProbe.BesideLiveStation` read the recorded sections there. There is no hole between two arcs. The probe asks what the launch hands out now.
 - Left: in mission 48 the map has no icon for the lander for those 1.3 s (`RelativeNotCovered`), as in a plain replay.
+
+---
+
+## ~~GHOST-GONE-BEFORE-ITS-COAST: a ship vanishes for up to three seconds between its last sample beside a ship it left behind and its coast~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; FIXED 2026-12-27, computed]
+
+- Mission 34, a mother ship on its way up from Minmus with its lander left in orbit: gone for 2.76 s at recorded 28019265.2, with everyone aboard (seven recordings, one leg).
+- Cause: the recorder closed a Relative section on the first sample of the next coast, so the section holds one sample and an orbit-only one follows. The lander it is recorded beside had ended 90 s earlier, and one sample draws nothing by itself.
+- Main has it too: the map icon is refused there at the same time (`RelativeNotCovered`, all three launches), and so is a replay without the lander still flying. The loop's ship in flight was drawn on main only because the lander is still a real ship in that career and the loop was put beside it, 159 km off; since LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION it is not, and the gap shows.
+- Fix: such a section goes on along the last stretch of the section before it, for at most 3 s (`DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam`, which flight, the map and the Space Center all ask). Test: `ParentAnchoredSectionSeamTests.LoneSampleBeforeACoast_GoesOnAlongTheWayItCame`.
+
+---
+
+## GHOST-ONE-TICK-BEHIND-WHERE-A-SECTION-BEGINS: a ghost is a metre or two behind for one or two frames where a recorded section begins [FOUND 2026-12-27 by the career loop sweep, computed, too short to see; recorder, visual, very low; OPEN]
+
+- Mission 34, two kerbals beside their ship: 1.37 m off for about 0.04 s at two section starts (recorded 28019233.68, 28019163.64). The sweep's limits there are 1.255 m and 0.553 m.
+- Cause, read from the samples: a new section begins with two samples of one time whose places over the ground differ by one physics tick of ground motion (0.02 s at 137 m/s, 2.74 m). The first one's place is a tick old (`FlightRecorder.SeedBoundaryPoint`, `SeedRelativeBoundaryPoint`). The short gap to the section before is drawn towards that one, so the ship is half a tick behind; a kerbal drawn from its own samples is right.
+- Main has it too: the first of the two is there with the same 1.36987 m, also at today's launch dates. At the second one main draws the kerbal from its ship, so both are behind together.
+- Mission 51 has it at a separation round the Sun (recorded 150135113.87, sweep 233 to 246 m off, limit 5 m): the probe's first sample, 0.54 s later, stands 237 m behind and 17 m under its place beside the ship, one tick of the ship's way round the Sun. The next sample, 0.16 s later, is within 2 m. That one is the background recorder's.
+- Direction: the recorder takes the place and the time of a section's first sample from one tick. Flights recorded already stay as they are.
+
+---
+
+## GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; OPEN]
+
+- A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
+- A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
+- Not from the one ship at a time (mission 34, 2026-12-27): with main's binding of the loop to the ships left behind and today's launch dates the same five parts come late by the same seconds (150.17, 140.94, 118.74, 97.29 and 16.14).
+- Missions 38 and 40 were named here at first and do not belong here: LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK.
+- Direction: a recording that starts on the ground stands at its first sample from its start on. A recorded place is not moved by that.
 
 ---
 
@@ -117,6 +407,40 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
 - Cause: between two samples the flight view draws a straight line and the map goes evenly in latitude, longitude and height (`GhostMapPlacementResolver.PlanFromSamples`). The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon. Recomputed from the samples: 208.07 and 475.21 m between the two readings, to the centimetre what the sweep says. The flight view is 0.4 and 2.0 m from a smooth curve through the samples, the map 208 and 475 m.
 - It has nothing to do with loops: a plain replay reads the same. A fix would place the icon on the line between the two samples, and moves every map icon by a little, so it is left for a change of its own. Not visible at the size of the map.
+
+---
+
+## LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT: a looped ship jumps by some hundred metres where thousands of laps are left out [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 20, a flight past Eve that waited 75 days round Kerbin: 328 m at recorded 12406088.9, on every launch (the sweep's limit is 100 m).
+- Cause, recomputed from the recording: 3,393 laps are left out, counted with the lap of the first orbit of the wait (`ReaimLoiterCompressor.DetectRuns`, `firstA`). That orbit was recorded for 0.76 s and is 1 cm larger than the one the ship then stayed on. The lap differs by 0.000044 s, over all laps by 0.148 s, which is 334 m at that speed.
+- Direction: count the laps with the orbit the ship was on for most of the wait. With it the jump is 3 cm. It moves the times of such a loop by a fraction of a second, so it needs the rule for loops that run already.
+
+---
+
+## LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK: a loop stops drawing a depot a few seconds after the undock, and draws it again when the flight goes back to it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 40, fuel moved between vehicles on the ground: a landed depot of another mission is drawn for the 11 s recorded after the undock, then not for 273.8 s, then again from where the flight switches to it and recovers it.
+- The rules decide it (`route-and-loop-rules.md`, The ship is always drawn): between two recordings of one ship it is drawn up to the start of the next one, on the ground where it was left; and a station recorded in the flight itself is left out only while the real one is there. This one is recorded in the flight twice and is gone from the world. "Nothing after them" is about a second copy beside the real station, of which the flight holds only the seconds at the undock.
+- Cause: `MissionLoopUnitBuilder.WithDrawnTails` gives no tail to any recording of a station of another mission (`IsOneOf(realStations, ...)`), also when the flight records it again later.
+- Direction: such a recording gets its tail up to the station's next recording in the flight, and is left out for as long as the real one is there, as the rule has it.
+- Not a fault: two vehicles of missions 38 and 40, not drawn for the last 46.0 s and 509.9 s. Each is another mission's, with nothing recorded after the undock, and nothing is drawn after those seconds, as ruled. The undock gave them a new id; the save's links say they are the same vehicle, and it stands there. The sweep (`LoopCheck.StandsThereItself`) does not know that line of the rules and should accept them.
+
+---
+
+## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
+
+- Mission 51, two separations far out round the Sun: 101 to 129 m (recorded 150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
+- A third separation there is 1.2 m off (150423689.79), as recorded.
+
+---
+
+## LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list [FOUND 2026-12-27 by the career loop sweep; test tooling, low; OPEN]
+
+- Mission 32, a ship round the Mun, 161 moments between recorded 3399384.7 and 3402683.6. For those 55 minutes, 1.2 laps, nothing was recorded, and the flight view draws the ship on the coast that bridges the hole (`CoastBridgePlayback`).
+- The sweep's map (`ReplayProbe.Map`) asks only for the recorded orbits (`rec.OrbitSegments`), finds none and goes the short way between the two samples, which in the middle is the other side of the Mun: twice the orbit's radius, 464 km. The game's map takes the bridge (`GhostMapPresence.FlightMapLifecycle`, `CoastBridgePlayback.TryGetBridgeAtUT`).
+- Read from the code and the samples, not run. Direction: the probe asks for the bridge as the game does; if the fault stays then, it is the game's.
 
 ---
 
@@ -560,6 +884,8 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 **Fix:** `harness/tools/trim_results.py` (rules in `harness/lib/resultstrim.py`, contract in `harness/README.md` "Trimming old flights"): saves and pictures of archived, uncited flights older than 3 days go (14 days when the flight did not pass); pictures of red and yellow parts stay, and so does every flight on a save that is not a committed fixture. It refuses a results folder outside the umbrella or behind a link. `run.py` calls it for its own worktree only while the owner's switch file is on.
 
+**Follow-up (2026-12-28):** `run.py` and `collect-logs.py` compress the text files they leave behind in place (`scripts/compress_text.py`, Windows' lossless LZX): 60 GB of old logs and saves shrank to about 10 GB that way.
+
 **Not covered:** the other count-based passes in `run.py` (saves, `_shots`) can still remove cited flights. The part comparison one keeps red and yellow pictures since PR 3873.
 
 ---
@@ -877,7 +1203,7 @@ Left by bugs that are fixed and archived (small)
 
 Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included); write his answers there and here.
 
-- X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science for ships that are really there (a ship that appears during the jump keeps the ruling of 2026-10-17); S5-G1 a cargo flight is not offered while its tanker could be re-flown; S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; S7-G2 a route comes back paused; S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
+- X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science for ships that are really there (a ship that appears during the jump keeps the ruling of 2026-10-17); ~~S5-G1 a cargo flight is not offered while its tanker could be re-flown~~ (decided and fixed 2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY); S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; S7-G2 a route comes back paused (decided for a Re-Fly 2026-12-27, ROUTE-PAUSED-AFTER-A-REFLY; open for the plain rewind); S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
 - Low: S1-G2, S2-G4, S4-G3, S5-G4, S5-G7, S8-G4, S9-G3 (the typed period of a window-locked loop cannot be edited), S8-G6 (one drift limit for both checks), S10-G3, S11-G6, S15-G1, X1-G6, X2-G4.
 
 Texts, small: S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
@@ -1151,7 +1477,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 **Replayed ships and the watch**
 
 - REWATCH-SWITCH-TO-COASTING-PROBE-FAILS: a ship switch in a rewatch that fails for another reason comes back with the default view, not the player's (`NoteViewForLostWatch`).
-- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans, and a ship recorded beside one that was on rails.
+- PROBE-JUMPS-300M-FROM-ITS-STAGE: a re-aimed loop launch is not joined at the separation; a real ship can appear up to a few hundred metres from its ghost far out round the Sun; one probe's first sample stands 229 m aside for one frame. Found by review, seen in no recording: a place query over a hole that a coast bridge spans.
 - REMOVED-SEPARATOR-EXPLODES-IN-REPLAY: the ship the player flies, when a mod removes it whole.
 - CHAIN-PAUSE-COAST-ON-A-DROPPED-PREDICTION: a pause that crosses into another sphere of influence is coasted on one orbit, so the ghost steps at the start of its next piece.
 - SHIPS-BLINK-AT-DOCK-SEAM: a mission relaunched before it is over still shows the short gap; between two pieces a short pause apart the old ghost can step back for a frame or two. No case seen.

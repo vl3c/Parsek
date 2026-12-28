@@ -173,9 +173,10 @@ namespace Parsek
         // The overlap cadence follows the span one: a self-overlapping unit's copies are placed
         // member by member and read no cuts, so a cut unit never overlaps itself.
         // A player's mission whose interval is shorter than even the cut run launches the next copy
-        // before the last one ends; it keeps that number and the recorded run.
+        // before the last one ends; it keeps that number and the recorded run. An interval nobody set asks for no copy: its
+        // loop flies the cut run, one ship after the other (LaunchSettings.UntouchedFliesOneShip).
         private static void ApplyStayCuts(
-            Mission mission, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts,
+            Mission mission, in LaunchSettings settings, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts,
             double autoLoopIntervalSeconds, bool reaimed, double spanStartUT, double spanEndUT,
             MissionRelaunchSchedule relaunchSchedule, bool phaseLocked, double phasePeriod,
             ref IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts, ref double phaseAnchorUT,
@@ -187,7 +188,9 @@ namespace Parsek
             double played = spanEndUT - spanStartUT - GhostPlaybackLogic.TotalCutLength(cuts);
             string refusal = RefuseRouteStayCuts(
                 cuts, leadCuts, relaunchSchedule, reaimed, phaseLocked, spanStartUT, spanEndUT);
-            if (refusal == null && relaunchSchedule == null && !LaunchSettings.For(mission).OneShipAtATime
+            bool oneShip = settings.OneShipAtATime
+                || (settings.UntouchedFliesOneShip && IsUntouchedInterval(mission) && !UntouchedIntervalAsksForCopies);
+            if (refusal == null && relaunchSchedule == null && !oneShip
                 && CopiesOverlap(mission, autoLoopIntervalSeconds, phaseLocked ? phasePeriod : double.NaN, played))
                 refusal = StayCutRefusalOverlap;
             double lead = MissionRelaunchSchedule.StayCuts.LeadOf(cuts, leadCuts);

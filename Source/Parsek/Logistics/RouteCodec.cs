@@ -187,6 +187,9 @@ namespace Parsek.Logistics
             // Sparse creation stamp (route-timeline events): -1 = unknown, omit.
             if (route.CreatedUT >= 0.0)
                 node.AddValue("createdUT", route.CreatedUT.ToString("R", ic));
+            // Sparse: only a route a Re-Fly put to sleep while it was running.
+            if (route.RunsWhenBack)
+                node.AddValue("runsWhenBack", route.RunsWhenBack.ToString());
             node.AddValue("completedCycles", route.CompletedCycles.ToString(ic));
             node.AddValue("skippedCycles", route.SkippedCycles.ToString(ic));
             // Sparse dispatch priority (M1): 0 (the floor / default) writes nothing.
@@ -225,6 +228,9 @@ namespace Parsek.Logistics
             if (!string.IsNullOrEmpty(route.DockMemberRecordingId))
                 node.AddValue("dockMemberRecordingId", route.DockMemberRecordingId);
             node.AddValue("recordedDockUT", route.RecordedDockUT.ToString("R", ic));
+            // Sparse: -1 = a route made before the value was stored.
+            if (route.LastUsedUndockUT != -1.0)
+                node.AddValue("lastUsedUndockUT", route.LastUsedUndockUT.ToString("R", ic));
             // Sparse (M-MIS-5 P2b): -1 = launch-rooted route (no start trim), omit.
             if (route.RecordedOriginUndockUT != -1.0)
                 node.AddValue("recordedOriginUndockUT",
@@ -509,6 +515,7 @@ namespace Parsek.Logistics
             TryParseBool(node.GetValue("sendOnceArmed"), out route.SendOnceArmed);
             // Sparse creation stamp (route-timeline events): absent -> -1 (unknown).
             TryParseDoubleWithDefault(node.GetValue("createdUT"), inv, ic, -1.0, out route.CreatedUT);
+            bool.TryParse(node.GetValue("runsWhenBack") ?? "", out route.RunsWhenBack);
             TryParseInt(node.GetValue("completedCycles"), ic, 0, out route.CompletedCycles);
             TryParseInt(node.GetValue("skippedCycles"), ic, 0, out route.SkippedCycles);
             // Sparse dispatch priority: absent -> the floor (0). Clamp on read so a
@@ -540,6 +547,8 @@ namespace Parsek.Logistics
             route.DockMemberRecordingId = NullIfEmpty(node.GetValue("dockMemberRecordingId"));
             // Missing -> field default (-1), so seed the out-default to -1.
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
+            TryParseDoubleWithDefault(node.GetValue("lastUsedUndockUT"), inv, ic, -1.0,
+                out route.LastUsedUndockUT);
             TryParseDoubleWithDefault(node.GetValue("recordedOriginUndockUT"), inv, ic, -1.0,
                 out route.RecordedOriginUndockUT);
             TryParseDoubleWithDefault(node.GetValue("spanStartFloorUT"), inv, ic, -1.0,
@@ -924,6 +933,9 @@ namespace Parsek.Logistics
             // the manifest is null/empty, so a delivery-only stop writes nothing.
             SerializeFlatResourceManifest(node, PickupManifestNode, stop.PickupManifest, ic);
             SerializeInventoryItems(node, InventoryPickupManifestNode, stop.InventoryPickupManifest, ic);
+
+            // The player's cargo settings, one node per item that is not at its default.
+            RouteCargoSettings.Serialize(node, stop, ic);
         }
 
         private static RouteStop DeserializeStop(
@@ -953,6 +965,7 @@ namespace Parsek.Logistics
             // manifests use, so a pre-M3 save reads back null pickup manifests.
             stop.PickupManifest = DeserializeFlatResourceManifest(node, PickupManifestNode, inv, ic);
             stop.InventoryPickupManifest = DeserializeInventoryItems(node, InventoryPickupManifestNode, ic);
+            RouteCargoSettings.Deserialize(node, stop, ic);
 
             return stop;
         }

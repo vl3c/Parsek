@@ -76,6 +76,21 @@ namespace Parsek.Logistics
         /// <summary>Read-only view of dormant routes.</summary>
         internal static IReadOnlyList<Route> DormantRoutes => dormantRoutes;
 
+        /// <summary>
+        /// Every route a flight already has: the committed ones, and the dormant ones, which come back by
+        /// themselves. A flight is offered as a candidate only when none of these repeats it: a second route
+        /// made of it would take the dormant one's place for good (<see cref="MaterializeDueDormantRoutes"/>).
+        /// </summary>
+        internal static IReadOnlyList<Route> CommittedAndDormantRoutes()
+        {
+            if (dormantRoutes.Count == 0)
+                return committedRoutes;
+            var all = new List<Route>(committedRoutes.Count + dormantRoutes.Count);
+            all.AddRange(committedRoutes);
+            all.AddRange(dormantRoutes);
+            return all;
+        }
+
         // -----------------------------------------------------------------
         // M6 candidate intent helper: dismissed route-candidate trees.
         // -----------------------------------------------------------------
@@ -752,7 +767,10 @@ namespace Parsek.Logistics
         /// when the former partner is present, add, clear any manual loop the
         /// tree acquired during the re-fly, and revalidate sources so a
         /// superseded tree surfaces as MissingSourceRecording instead of
-        /// silently pretending health.</para>
+        /// silently pretending health. A route a Re-Fly put to sleep while it was
+        /// running (<see cref="Route.RunsWhenBack"/>) is switched on as of its
+        /// creation UT, not the tick's: at high warp a tick comes long after it,
+        /// and the runs between are owed.</para>
         /// </summary>
         /// <returns>Number of routes materialized this pass.</returns>
         internal static int MaterializeDueDormantRoutes(double currentUT)
@@ -775,7 +793,9 @@ namespace Parsek.Logistics
 
             int materialized = 0;
             int droppedOccupied = 0;
+            int switchedOn = 0;
             var materializedNames = new List<string>();
+            var back = new List<KeyValuePair<Route, bool>>();
             // Processing order is dormant-list order (= classify order). Two
             // dormant entries sharing one source tree (a deep-rewind sleeper
             // plus a newer dormant twin) resolve first-in-list-wins: the first
@@ -801,6 +821,8 @@ namespace Parsek.Logistics
                 string partnerHint = route.LinkedRouteId;
                 route.LinkedRouteId = null;
 
+                bool runsAgain = route.RunsWhenBack;
+                route.RunsWhenBack = false;
                 RouteRewindClassifier.ResetToFreshForMaterialize(route);
                 int countBeforeAdd = committedRoutes.Count;
                 AddRoute(route);
@@ -834,7 +856,13 @@ namespace Parsek.Logistics
                 // paths).
                 RouteTreeGuard.ForceClearManualLoopForRoute(route, currentUT);
 
-                PostMaterializeScreenMessage(route);
+                // Before the revalidation below, so a route whose recordings are gone recovers to
+                // running and not to paused.
+                bool isOn = runsAgain && RouteOrchestrator.TryActivate(
+                    route, route.CreatedUT, RouteOrchestrator.RunningBeforeReFlyReason);
+                if (isOn)
+                    switchedOn++;
+                back.Add(new KeyValuePair<Route, bool>(route, isOn));
             }
 
             if (materialized > 0)
@@ -845,11 +873,16 @@ namespace Parsek.Logistics
                 // its AutoPause:MissingSourceRecording row at the correct
                 // timeline position (route-timeline events).
                 RevalidateSources("dormant-materialize", currentUT);
+                // After the check: a route it stopped is not running.
+                foreach (KeyValuePair<Route, bool> entry in back)
+                    PostMaterializeScreenMessage(
+                        entry.Key, entry.Value && !IsSourceProblemStatus(entry.Key.Status));
                 ParsekLog.Info(Tag,
                     $"Materialize: {materialized} dormant route(s) materialized at " +
                     $"ut={currentUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} " +
                     $"({string.Join(", ", materializedNames)}); {droppedOccupied} dropped occupied; " +
-                    $"{dormantRoutes.Count} still dormant");
+                    $"{dormantRoutes.Count} still dormant" +
+                    (switchedOn > 0 ? $"; {switchedOn} switched back on" : string.Empty));
             }
             else if (droppedOccupied > 0)
             {
@@ -903,13 +936,13 @@ namespace Parsek.Logistics
         /// Best-effort player notification for a materialized route; guarded
         /// so an off-Unity context (unit tests) never throws.
         /// </summary>
-        private static void PostMaterializeScreenMessage(Route route)
+        private static void PostMaterializeScreenMessage(Route route, bool isOn)
         {
             try
             {
                 ScreenMessages.PostScreenMessage(
                     $"[Parsek] Supply route '{StockFontText.ForStockUi(route.Name) ?? "<unnamed>"}' available again " +
-                    "(timeline reached its creation point)", 6f);
+                    (isOn ? "and running " : "and paused ") + "(timeline reached its creation point)", 6f);
             }
             catch (System.Exception ex)
             {

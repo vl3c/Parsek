@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Parsek.Logistics
 {
     /// <summary>
-    /// A derived (not stored) Supply Run candidate: a committed, fully-sealed
+    /// A derived (not stored) Supply Run candidate: a committed, finished
     /// recording tree whose source path carries exactly one eligible
     /// dock-deliver-undock <see cref="RouteConnectionWindow"/>. Candidates are
     /// recomputed on demand from <see cref="RecordingStore.CommittedTrees"/>;
@@ -28,13 +28,11 @@ namespace Parsek.Logistics
     /// the reason surfaced for the M3 near-miss subsection. Two disjoint reason
     /// families:
     /// <list type="bullet">
-    ///   <item><b>Not fully sealed</b> (<see cref="NotSealed"/> true): at least one
-    ///   member still reads re-flyable through its slot's effective tip
-    ///   (<see cref="EffectiveState.ResolveMemberSealState"/> !=
-    ///   <see cref="MergeState.Immutable"/>); <see cref="ReflyableCount"/> counts the
-    ///   distinct open flights behind them (<see cref="RouteCandidateFinder.CountReflyableFlights"/>).
+    ///   <item><b>Not finished</b> (<see cref="NotFinished"/> true): a member is not
+    ///   committed yet, or a Re-Fly of the flight is running
+    ///   (<see cref="RouteCandidateFinder.IsTreeFinished"/>).
     ///   <see cref="Status"/> is unused in this case.</item>
-    ///   <item><b>Sealed but ineligible</b> (<see cref="NotSealed"/> false):
+    ///   <item><b>Finished but ineligible</b> (<see cref="NotFinished"/> false):
     ///   <see cref="Status"/> carries the <see cref="RouteAnalysisEngine"/> reject
     ///   status.</item>
     /// </list>
@@ -45,39 +43,37 @@ namespace Parsek.Logistics
     {
         internal RecordingTree Tree;
         internal RouteAnalysisStatus Status;
-        internal bool NotSealed;
-        internal int ReflyableCount;
+        internal bool NotFinished;
         /// <summary>
         /// Optional reject quantifier copied from
         /// <see cref="RouteAnalysisResult.RejectDetail"/> (M2, plan finding
         /// 12) - e.g. the unaccounted <c>UntrackedCargoGain</c> amount. Null
-        /// for statuses without one and for the not-sealed family.
+        /// for statuses without one and for the not-finished family.
         /// </summary>
         internal string RejectDetail;
     }
 
     /// <summary>
     /// Derives Supply Run candidates from committed recording trees. A tree
-    /// becomes a candidate only when it is <b>fully sealed</b> (every recording
-    /// reads <see cref="MergeState.Immutable"/> through its slot's effective tip:
-    /// committed and slot-closed, so the route proof can no longer drift) AND <see cref="RouteAnalysisEngine"/>
+    /// becomes a candidate only when it is <b>finished</b> (every recording is
+    /// committed and no Re-Fly of it is running) AND <see cref="RouteAnalysisEngine"/>
     /// finds it eligible AND its source recording is not already backing a
     /// promoted route.
     /// </summary>
     /// <remarks>
-    /// The candidate's sealed / eligible / dedup gates are PROOF gates, unchanged
+    /// The candidate's finished / eligible / dedup gates are PROOF gates, unchanged
     /// by the Missions-foundation rebase (design §0). The route's render geometry
     /// (the looped <c>[launch .. undock]</c> Mission segment) is derived separately
     /// by <see cref="RouteBackingMission"/> at creation time from the eligible
     /// window's <c>UndockUT</c>; this finder does not scan trajectory geometry.
     ///
-    /// The "fully sealed" gate is deliberate and load-bearing: an open
-    /// <see cref="MergeState.CommittedProvisional"/> (re-flyable Unfinished
-    /// Flight) or <see cref="MergeState.NotCommitted"/> recording can still be
-    /// rewritten, which would flip a route built from it to
-    /// <see cref="RouteStatus.SourceChanged"/>. Only sealed trees yield stable
-    /// route proof, so candidates never surface from a tree that can still
-    /// change underneath the player.
+    /// A flight that can still be re-flown (a <see cref="MergeState.CommittedProvisional"/>
+    /// member) IS offered: the usual cargo flight throws its transporter away, which leaves
+    /// that slot open. The run ends at its last undock (owner ruling 2026-12-27): a Re-Fly
+    /// from there on changes nothing the route reads, and one from before it cannot START
+    /// while a stored route uses the flight (<c>RewindInvoker.SlotChangesRouteSource</c>).
+    /// That block is read only at the start, so a Re-Fly already running keeps the flight
+    /// out of the list until it is merged or discarded.
     /// </remarks>
     internal static class RouteCandidateFinder
     {
@@ -101,6 +97,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// <see cref="IsTreeFullySealed(RecordingTree)"/> over explicit supersede rows.
+        /// Not a candidacy gate (<see cref="IsTreeFinished"/> is): only the command seam reports it.
         /// Logs one rate-limited summary when the tree reads sealed only because some
         /// members were read through their tip.
         /// </summary>
@@ -136,9 +133,34 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// True when the flight can back a route: it has recordings, all of them committed,
+        /// and no Re-Fly of it is running (<paramref name="reFlyTreeId"/>, the tree of the live
+        /// session or null). A flight with an open Re-Fly slot is finished. Pure.
+        /// </summary>
+        internal static bool IsTreeFinished(RecordingTree tree, string reFlyTreeId)
+        {
+            if (tree?.Recordings == null || tree.Recordings.Count == 0)
+                return false;
+            if (!string.IsNullOrEmpty(reFlyTreeId)
+                && string.Equals(tree.Id, reFlyTreeId, StringComparison.Ordinal))
+                return false;
+            foreach (KeyValuePair<string, Recording> kvp in tree.Recordings)
+                if (kvp.Value != null && kvp.Value.MergeState == MergeState.NotCommitted)
+                    return false;
+            return true;
+        }
+
+        /// <summary><see cref="IsTreeFinished(RecordingTree, string)"/> over the loaded
+        /// scenario's Re-Fly session.</summary>
+        internal static bool IsTreeFinished(RecordingTree tree)
+        {
+            return IsTreeFinished(tree, EffectiveState.CurrentReFlyTreeIdOrNull());
+        }
+
+        /// <summary>
         /// Production entry point of the Logistics window, which draws both lists and
         /// re-derives them about once a second: one sweep over the live stores, so each
-        /// sealed tree is analysed once. Skips the trees the player dismissed as route
+        /// finished tree is analysed once. Skips the trees the player dismissed as route
         /// candidates (<see cref="RouteStore.DismissedCandidateTreeIds"/>) from both lists.
         /// </summary>
         internal static void DeriveCandidatesAndNearMisses(
@@ -146,22 +168,20 @@ namespace Parsek.Logistics
             Func<RecordingTree, RouteAnalysisResult, RouteCandidate> trimOffer = null)
         {
             DeriveCandidatesAndNearMisses(
-                RecordingStore.CommittedTrees, RouteStore.CommittedRoutes,
+                RecordingStore.CommittedTrees, RouteStore.CommittedAndDormantRoutes(),
                 RouteStore.DismissedCandidateTreeIds, out candidates, out nearMisses, trimOffer);
         }
 
         /// <summary>
         /// Pure form over the supplied trees and routes. The candidates are those of
         /// <see cref="DeriveCandidates"/>. The near misses are the same walk's other half:
-        /// a not-fully-sealed tree yields a <see cref="RouteNearMiss"/> with
-        /// <see cref="RouteNearMiss.NotSealed"/> set and a re-flyable count; a
-        /// sealed-but-ineligible tree yields one carrying its
+        /// an unfinished tree yields a <see cref="RouteNearMiss"/> with
+        /// <see cref="RouteNearMiss.NotFinished"/> set; a
+        /// finished-but-ineligible tree yields one carrying its
         /// <see cref="RouteAnalysisStatus"/>; an eligible tree (already promoted to a route or
         /// still an open candidate) is neither. Gate-safe: reads the members' MergeState
-        /// through <see cref="EffectiveState.ResolveMemberSealState"/> (which owns its own
-        /// store lookup) and the <see cref="RouteAnalysisEngine"/>, never a raw ledger /
-        /// committed read here.
-        /// <para><paramref name="trimOffer"/> is asked about each sealed flight that is refused
+        /// and the <see cref="RouteAnalysisEngine"/>, never a raw ledger / committed read here.
+        /// <para><paramref name="trimOffer"/> is asked about each finished flight that is refused
         /// whole and backs no route: a candidate it returns (a part of the flight that can be a
         /// route) replaces the near miss. Null, as the "This flight qualifies" prompt leaves it,
         /// offers whole flights only.</para>
@@ -218,11 +238,10 @@ namespace Parsek.Logistics
             }
 
             HashSet<string> promotedRecIds = BuildPromotedRecordingIdSet(existingRoutes);
-            IReadOnlyList<RecordingSupersedeRelation> supersedes =
-                EffectiveState.CurrentSupersedesOrEmpty();
+            string reFlyTreeId = EffectiveState.CurrentReFlyTreeIdOrNull();
 
             int empty = 0;
-            int notSealed = 0;
+            int notFinished = 0;
             int ineligible = 0;
             int alreadyPromoted = 0;
             int dismissed = 0;
@@ -251,23 +270,17 @@ namespace Parsek.Logistics
                     continue;
                 }
 
-                // An empty tree is not a meaningful near-miss: "not fully sealed (0
-                // recordings still re-flyable)" contradicts itself.
+                // An empty tree is not a meaningful near-miss.
                 if (tree.Recordings == null || tree.Recordings.Count == 0)
                 {
                     empty++;
                     continue;
                 }
 
-                if (!IsTreeFullySealed(tree, supersedes))
+                if (!IsTreeFinished(tree, reFlyTreeId))
                 {
-                    notSealed++;
-                    nearMisses?.Add(new RouteNearMiss
-                    {
-                        Tree = tree,
-                        NotSealed = true,
-                        ReflyableCount = CountReflyableFlights(tree, supersedes)
-                    });
+                    notFinished++;
+                    nearMisses?.Add(new RouteNearMiss { Tree = tree, NotFinished = true });
                     continue;
                 }
 
@@ -311,7 +324,7 @@ namespace Parsek.Logistics
                     {
                         Tree = tree,
                         Status = status,
-                        NotSealed = false,
+                        NotFinished = false,
                         // M2 (plan finding 12): carry the reject quantifier so
                         // the near-miss row can name the unaccounted amount.
                         RejectDetail = analysis?.RejectDetail
@@ -343,7 +356,7 @@ namespace Parsek.Logistics
             {
                 string summary =
                     $"DeriveCandidates: trees={committedTrees.Count} candidates={candidates.Count} " +
-                    $"notSealed={notSealed + empty} ineligible={ineligible} alreadyPromoted={alreadyPromoted} " +
+                    $"notFinished={notFinished + empty} ineligible={ineligible} alreadyPromoted={alreadyPromoted} " +
                     $"dismissed={dismissed} trimmedOnly={trimmedOnly} {reasons}";
                 ParsekLog.VerboseRateLimited(Tag, "DeriveCandidates|" + summary, summary);
             }
@@ -351,45 +364,9 @@ namespace Parsek.Logistics
             {
                 string summary =
                     $"DeriveNearMisses: trees={committedTrees.Count} nearMisses={nearMisses.Count} " +
-                    $"notSealed={notSealed} ineligible={ineligible} dismissed={dismissed} {reasons}";
+                    $"notFinished={notFinished} ineligible={ineligible} dismissed={dismissed} {reasons}";
                 ParsekLog.VerboseRateLimited(Tag, "DeriveNearMisses|" + summary, summary);
             }
-        }
-
-        // Number of distinct open flights in the tree: the recordings whose state decides
-        // an open member through EffectiveState.ResolveMemberSealState (the read
-        // IsTreeFullySealed uses), counted once each. Every member of one slot (a split
-        // chain head and its tip, a superseded recording and its open fork) resolves to
-        // the same open tip, so the near-miss hover's "N flights can still be re-flown"
-        // names the flights the player can re-fly, not the recordings behind them. A
-        // NotCommitted member counts as its own flight. Null slots are skipped, as in
-        // IsTreeFullySealed.
-        internal static int CountReflyableFlights(
-            RecordingTree tree, IReadOnlyList<RecordingSupersedeRelation> supersedes)
-        {
-            if (tree?.Recordings == null)
-                return 0;
-            HashSet<string> openFlights = null;
-            int unnamed = 0;
-            foreach (KeyValuePair<string, Recording> kvp in tree.Recordings)
-            {
-                Recording rec = kvp.Value;
-                if (rec == null)
-                    continue;
-                if (EffectiveState.ResolveMemberSealState(
-                        rec, kvp.Key, tree, supersedes, out string decidingId)
-                    == MergeState.Immutable)
-                    continue;
-                if (string.IsNullOrEmpty(decidingId))
-                {
-                    unnamed++;
-                    continue;
-                }
-                if (openFlights == null)
-                    openFlights = new HashSet<string>(StringComparer.Ordinal);
-                openFlights.Add(decidingId);
-            }
-            return (openFlights?.Count ?? 0) + unnamed;
         }
 
         /// <summary>True when a stored route repeats the flight <paramref name="treeId"/> or a

@@ -152,6 +152,18 @@ namespace Parsek.Tests.Logistics
                     + " - delivers when there is more",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "on-the-way:stored-part:radialDrill", 0.0)));
 
+            c.Add(C("DestinationHasPartNumber",
+                "destination already has its set number of 'radialDrill'"
+                    + " - delivers when some are used, or raise its Spaces",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "part-number:radialDrill", 0.0)));
+            c.Add(C("DestinationHasPartNumberInHistory",
+                "destination already has its set number of 'Drill'",
+                LogisticsHoldPresentation.DescribeHoldForHistory(
+                    DestinationFull, "destination-full-part-number:radialDrill", 0.0, name => "Drill")));
+            c.Add(C("AllCargoLeftOut",
+                "all of this route's cargo is left out - delivers when you tick an item again",
+                LogisticsHoldPresentation.DescribeHold(DestinationFull, "cargo-left-out", 0.0)));
+
             // -- EndpointLost --
             c.Add(C("EndpointLostOrigin",
                 "origin vessel could not be found - each run looks again within 100 m of its place;"
@@ -327,6 +339,10 @@ namespace Parsek.Tests.Logistics
 
             c.Add(C("CompactShipsOnTheWay", "LiquidFuel on the way",
                 LogisticsHoldPresentation.CompactHold(DestinationFull, "on-the-way:LiquidFuel", 0.0)));
+            c.Add(C("CompactHasPartNumber", "has its number of 'radialDrill'",
+                LogisticsHoldPresentation.CompactHold(DestinationFull, "destination-full-part-number:radialDrill", 0.0)));
+            c.Add(C("CompactAllCargoLeftOut", "all cargo left out",
+                LogisticsHoldPresentation.CompactHold(DestinationFull, "cargo-left-out", 0.0)));
 
             c.Add(C("CompactEndpointLostOrigin", "origin vessel lost",
                 LogisticsHoldPresentation.CompactHold(EndpointLost, "origin-no-live-vessel", 0.0)));
@@ -461,24 +477,20 @@ namespace Parsek.Tests.Logistics
         // ------------------------------------------------------------------
         // Near-miss / candidate REJECT clauses:
         // LogisticsRejectPresentation.DescribeNearMiss ->
-        // RouteCreationFormatters.FormatRejectMessage, plus the not-sealed gate.
+        // RouteCreationFormatters.FormatRejectMessage, plus the not-finished gate.
         // ------------------------------------------------------------------
 
         private static void AddRejectCases(List<Case> c)
         {
-            c.Add(C("RejectNotFullySealedSingular",
-                "not finished yet (1 flight can still be re-flown)",
+            c.Add(C("RejectNotFinished",
+                "This flight is still being flown. Merge or discard it first.",
                 LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, true, 1)));
-            c.Add(C("RejectNotFullySealedPlural",
-                "not finished yet (1234 flights can still be re-flown)",
-                LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, true, 1234)));
+                    RouteAnalysisStatus.Eligible, true)));
 
             c.Add(C("RejectEligibleIsBlank",
                 string.Empty,
                 LogisticsRejectPresentation.DescribeNearMiss(
-                    RouteAnalysisStatus.Eligible, false, 0)));
+                    RouteAnalysisStatus.Eligible, false)));
 
             c.Add(C("RejectMissingRouteProof",
                 "The route is not valid because the flight did not end with an undocking.",
@@ -570,7 +582,7 @@ namespace Parsek.Tests.Logistics
 
         private static string Reject(RouteAnalysisStatus status, string detail = null)
         {
-            return LogisticsRejectPresentation.DescribeNearMiss(status, false, 0, detail);
+            return LogisticsRejectPresentation.DescribeNearMiss(status, false, detail);
         }
     }
 }

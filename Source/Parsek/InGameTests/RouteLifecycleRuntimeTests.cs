@@ -709,7 +709,7 @@ namespace Parsek.InGameTests
         // ==================================================================
 
         [InGameTest(Category = Category,
-            Description = "Live sibling of the headless RouteCommand seam tests: the action=create candidacy gate walked against the REAL committed store and RouteCandidateFinder - an unknown tree id classifies UnknownTree, a planted UNSEALED tree classifies TreeNotSealed, and sealing its recordings advances the walk past that gate (no route is created; a synthetic tree is never analysis-eligible)")]
+            Description = "Live sibling of the headless RouteCommand seam tests: the action=create candidacy gate walked against the REAL committed store and RouteCandidateFinder - an unknown tree id classifies UnknownTree, a planted tree with a NotCommitted recording classifies TreeNotFinished, and one with an open Re-Fly slot passes that gate (no route is created; a synthetic tree is never analysis-eligible)")]
         public void RouteCommandSeam_CreateGateWalk_LiveCommittedTree()
         {
             double liveUT = RequireLiveContext();
@@ -730,10 +730,10 @@ namespace Parsek.InGameTests
                     ClassifyLiveCreateRefusal(NewId("routecmd-absent")),
                     "An id no committed tree carries must classify UnknownTree");
 
-                // (ii) Plant an UNSEALED two-leg tree in the live committed store.
+                // (ii) Plant a two-leg tree that is still being flown in the live committed store.
                 RecordingTree tree = BuildTwoLegTree(treeId);
                 foreach (Recording rec in tree.Recordings.Values)
-                    rec.MergeState = MergeState.CommittedProvisional;
+                    rec.MergeState = MergeState.NotCommitted;
                 RecordingStore.AddCommittedTreeForTesting(tree);
                 treeAdded = true;
                 foreach (Recording rec in tree.Recordings.Values)
@@ -742,42 +742,42 @@ namespace Parsek.InGameTests
                     committedRecs.Add(rec);
                 }
 
-                InGameAssert.IsFalse(RouteCandidateFinder.IsTreeFullySealed(tree),
-                    "A CommittedProvisional tree read as fully sealed");
+                InGameAssert.IsFalse(RouteCandidateFinder.IsTreeFinished(tree),
+                    "A NotCommitted tree read as finished");
                 InGameAssert.AreEqual(
-                    RouteCreateRefusal.TreeNotSealed, ClassifyLiveCreateRefusal(treeId),
-                    "An unsealed committed tree must classify TreeNotSealed (run SealSlot first)");
+                    RouteCreateRefusal.TreeNotFinished, ClassifyLiveCreateRefusal(treeId),
+                    "A tree still being flown must classify TreeNotFinished");
 
-                // (iii) Seal it: the gate the SealSlot verb closes. The walk must now
-                // get PAST TreeNotSealed. It does NOT reach None - a synthetic tree
+                // (iii) Commit it with its Re-Fly slot still open. The walk must now
+                // get PAST TreeNotFinished. It does NOT reach None - a synthetic tree
                 // carries no route proof, so the analysis refuses it - and that is
                 // the point: the classification advances to the NEXT gate rather
                 // than sticking, which is what proves the walk order is live.
                 foreach (Recording rec in tree.Recordings.Values)
-                    rec.MergeState = MergeState.Immutable;
-                InGameAssert.IsTrue(RouteCandidateFinder.IsTreeFullySealed(tree),
-                    "A tree whose recordings are all Immutable did not read as sealed");
+                    rec.MergeState = MergeState.CommittedProvisional;
+                InGameAssert.IsTrue(RouteCandidateFinder.IsTreeFinished(tree),
+                    "A flight with an open Re-Fly slot did not read as finished");
 
-                RouteCreateRefusal sealedRefusal = ClassifyLiveCreateRefusal(treeId);
-                InGameAssert.AreNotEqual(RouteCreateRefusal.TreeNotSealed, sealedRefusal,
-                    "Sealing the tree did not advance the create gate walk past TreeNotSealed");
-                InGameAssert.AreNotEqual(RouteCreateRefusal.UnknownTree, sealedRefusal,
+                RouteCreateRefusal finishedRefusal = ClassifyLiveCreateRefusal(treeId);
+                InGameAssert.AreNotEqual(RouteCreateRefusal.TreeNotFinished, finishedRefusal,
+                    "An open Re-Fly slot held the create gate walk at TreeNotFinished");
+                InGameAssert.AreNotEqual(RouteCreateRefusal.UnknownTree, finishedRefusal,
                     "The planted tree stopped resolving in the live committed store");
-                InGameAssert.AreEqual(RouteCreateRefusal.CandidateIneligible, sealedRefusal,
-                    $"A synthetic sealed tree classified {sealedRefusal}; the live route analysis " +
+                InGameAssert.AreEqual(RouteCreateRefusal.CandidateIneligible, finishedRefusal,
+                    $"A synthetic finished tree classified {finishedRefusal}; the live route analysis " +
                     "was expected to refuse it (no route proof, no dock window)");
 
                 // The wire token a driven lane classifies off (compound tail on the
                 // ineligible branch, per the refly-gate shape).
                 string msg = TestCommandRouteCommand.RefusalMsg(
-                    sealedRefusal, RouteAnalysisStatus.MissingRouteProof);
+                    finishedRefusal, RouteAnalysisStatus.MissingRouteProof);
                 InGameAssert.IsNotNull(msg, "RefusalMsg returned null for a refusal");
                 InGameAssert.Contains(msg, TestCommandRouteCommand.CandidateIneligibleReason,
                     $"Refusal msg '{msg}' does not lead with the candidate-ineligible token");
 
                 ParsekLog.Info("TestRunner",
                     $"RouteLifecycle routecommand-gate: PASS treeId={treeId} " +
-                    $"sealedRefusal={sealedRefusal} liveUT={liveUT.ToString("R", IC)}");
+                    $"finishedRefusal={finishedRefusal} liveUT={liveUT.ToString("R", IC)}");
             }
             finally
             {
@@ -1301,11 +1301,11 @@ namespace Parsek.InGameTests
             RecordingTree tree = FindCommittedTree(treeId);
             bool treeFound = tree != null;
             bool dismissed = treeFound && RouteStore.IsCandidateDismissed(treeId);
-            bool treeSealed = treeFound && RouteCandidateFinder.IsTreeFullySealed(tree);
+            bool treeFinished = treeFound && RouteCandidateFinder.IsTreeFinished(tree);
 
             bool eligible = false;
             bool alreadyPromoted = false;
-            if (treeFound && !dismissed && treeSealed)
+            if (treeFound && !dismissed && treeFinished)
             {
                 RouteAnalysisResult analysis =
                     RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet);
@@ -1318,7 +1318,7 @@ namespace Parsek.InGameTests
             }
 
             return TestCommandRouteCommand.ClassifyCreateRefusal(
-                treeFound, dismissed, treeSealed, eligible, alreadyPromoted);
+                treeFound, dismissed, treeFinished, eligible, alreadyPromoted);
         }
 
         private static bool IsSourceAlreadyPromoted(RouteAnalysisResult analysis)

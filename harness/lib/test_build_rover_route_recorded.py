@@ -230,11 +230,13 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
                 "part%d/mod%d/slot%s still holds the route-delivered %s"
                 % (target[0], target[1], slot, name))
 
-    def test_the_repaired_slot_headroom_takes_one_runs_parts_and_no_more(self):
+    def test_the_repaired_slot_headroom_takes_two_runs_parts_less_one(self):
         """The INVENTORY half of RVR-2's three-run chain, checked the way the
         LiquidFuel half is: the numbers and the conclusion against each other, so
-        neither can move alone. Run 1 takes every free slot, so run 2 places no
-        part and run 3 has nothing at all that fits.
+        neither can move alone. The kit goes on the stack that is there (owner ruling
+        2026-12-27: stacks first), so run 1 takes two of the three free slots, run 2
+        the last one with one part left over, and run 3 has nothing at all that fits.
+        `RouteCargoLaneFixtureTests` plans the same runs with the production planner.
 
         Slot capacity is 3 per `ConformalStorageUnit`, MEASURED off the collected
         log's `ProbeLoadedFirstEmpty: ... modulesScanned=2 slotsOccupied=5
@@ -248,13 +250,18 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
         capacity = len(modules) * b.ENDPOINT_INVENTORY_SLOTS_PER_MODULE
         free = capacity - occupied
         items = b.ROUTE_MANIFEST_INVENTORY_ITEMS
-        self.assertGreaterEqual(
-            free, items,
-            "run 1 would leave a part behind: the endpoint is still polluted")
+        self.assertEqual(3, items)
         self.assertEqual(
-            0, free - items,
-            "run 2 would place a part, so it would not be the fuel-only top-up "
-            "the spec pins, and run 3 might still have something that fits")
+            3, free, "two parts a run: run 1 fits, run 2 takes the last slot and "
+            "leaves one part behind, run 3 finds none")
+        kits = [(int(savepatch.get_value(self.lines, sp, "quantity")),
+                 int(savepatch.get_value(self.lines, sp, "stackCapacity")))
+                for _p, _m, module, _pid in modules
+                for holder in savepatch.child_nodes(self.lines, module, "STOREDPARTS")
+                for sp in savepatch.child_nodes(self.lines, holder, "STOREDPART")
+                if savepatch.get_value(self.lines, sp, "partName") == "evaScienceKit"]
+        self.assertEqual([(2, 4)], kits,
+                         "the stack must take exactly the kits of runs 1 and 2")
 
     def test_the_fixture_carries_no_route_and_that_is_what_rvr2_needs(self):
         """The mirror image of `depot-route-recorded`, stated so the two are not
@@ -374,6 +381,8 @@ class RoverRouteSpecFixtureSyncTests(unittest.TestCase):
              # `hysteresis` token. It reads none of the recorded corpus; the corpus's
              # only role is the `recordings.count` window and the kill triple.
              "RVR-21-rover-drive-surface-hysteresis.toml",
+             # The cargo settings (2026-12-27), on an endpoint with its containers cleared.
+             "RVR-35-route-cargo-settings.toml",
              # SSC-1 (2026-11-23, test-gap batch 4, SEAL-SPLIT-CHAIN-LANE-OWED) boots these
              # bytes only as a career-free stock-minimal host with the kill triple: it flies
              # a fresh Flea from the pad and reads none of the recorded corpus; the corpus's
@@ -455,7 +464,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
 
     THE THREE STRONGEST CELLS ARE
     `test_rvr16s_staged_tank_leaves_the_slots_as_the_only_room` (the whole
-    reason RVR-16's first run is a parts-only delivery and its second is held),
+    reason RVR-16's runs are parts-only deliveries and its third is held),
     `test_rvr18s_proximity_pick_is_the_nearest_surface_vessel` (which recomputes
     the fallback's own search over the committed coordinates) and
     `test_rvr19_leaves_only_the_transport_as_a_candidate` (which recomputes the
@@ -476,7 +485,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     RVR18 = "RVR-18-rover-route-endpoint-removed.toml"
     RVR19 = "RVR-19-rover-route-endpoint-transport-only.toml"
     # Every lane that stages this fixture through `[[fixture.liveState]]` and is
-    # held to RVR-2's driver up to its second run. A new matrix lane joins here and inherits the
+    # held to RVR-2's driver (`test_every_matrix_lane_drives_rvr2s_steps`). A new matrix lane joins here and inherits the
     # whole-matrix cells at the bottom of the class.
     MATRIX = (RVR16, RVR18, RVR19)
 
@@ -600,22 +609,27 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
 
     def test_rvr16s_staged_tank_leaves_the_slots_as_the_only_room(self):
         """The lane's whole premise, re-derived: with the tank staged FULL no run
-        has fuel room, so run 1 flies on its stored parts alone and run 2, the
-        slots spent, has nothing that fits. With any fuel room run 2 would fly
+        has fuel room, so runs 1 and 2 fly on their stored parts alone and run 3,
+        the slots spent, has nothing that fits. With any fuel room run 3 would fly
         (a run is held only when nothing fits at any stop)."""
         staged = float(self._live_state(self.RVR16)[int(self.ENDPOINT_PID)]
                        ["resources"]["LiquidFuel"])
         _stored, capacity = self._liquid_fuel(self.ENDPOINT_PID)
         self.assertEqual(capacity, staged,
-                         "above it the applier refuses, below it run 2 flies")
+                         "above it the applier refuses, below it run 3 flies")
 
-    def test_rvr16s_slot_arithmetic_fits_once_and_not_twice(self):
-        free = self._free_slots(self.ENDPOINT_PID)
-        items = self.builder.ROUTE_MANIFEST_INVENTORY_ITEMS
-        self.assertGreaterEqual(free, items, "cycle 0 would leave a part behind")
-        self.assertEqual(0, free - items,
-                         "a slot would be left after cycle 0, so cycle 1 would fly "
-                         "with a part instead of being held")
+    def test_rvr16_and_rvr2_raise_the_two_numbers_that_would_stop_the_parts(self):
+        """The endpoint already holds one space of every part of the route, so at the
+        default of one space per part type nothing but the kits would land. Two
+        `action=cargo` steps raise the other two; the kits go on their stack."""
+        rvr2 = load_toml(os.path.join(SCENARIOS_DIR, "RVR-2-rover-route-create.toml"))
+        for spec in (rvr2, self.spec[self.RVR16]):
+            raised = {s["args"]["item"]: s["args"]["spaces"]
+                      for s in spec["driver"]["steps"]
+                      if s.get("args", {}).get("action") == "cargo"}
+            self.assertEqual({"evaChute": "9", "DeployedCentralStation": "9"}, raised)
+        # Two parts a run into three free slots: run 1 fits, run 2 leaves one behind.
+        self.assertEqual(3, self._free_slots(self.ENDPOINT_PID))
 
     def _inventory_census(self, holder_name):
         """{(partName, identityHash): quantity} for one window inventory census."""
@@ -659,8 +673,8 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
                          "the builder's item count and the window disagree")
 
     def test_rvr16_pins_a_store_token_for_every_manifest_item(self):
-        """Cycle 0 must be shown to consume ALL THREE free slots, or cycle 1's
-        zero-free-slot refusal is not a state the lane created."""
+        """Cycle 0 must be shown to store every part, or cycle 2's refusal is not a
+        state the lane created."""
         required = self._required(self.RVR16)
         for name, _hash in self._delivery_manifest_items():
             self.assertIn("part=%s" % name, required,
@@ -693,7 +707,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
 
     def test_rvr16_forbids_the_reading_an_unpatched_run_would_print(self):
         """The staging's falsification. On the UNPATCHED fixture run 1 writes 97.6
-        LiquidFuel and run 2 the 4.8 left (RVR-2), so a patch that silently did
+        LiquidFuel and run 2 the 4.8 left (as RVR-2 does), so a patch that silently did
         nothing prints a fuel write; the staged-full tank takes none."""
         self.assertIn("Delivery write:", self._forbidden(self.RVR16))
 
@@ -784,8 +798,8 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     def test_rvr18s_substitute_takes_one_full_run_and_a_top_up(self):
         """The substitute's own arithmetic, which decides RVR-18's second delivery:
         its tank takes one full load and part of a second, and its CLEARED
-        containers hold two runs' worth of items, so the second run is a partial
-        one short of fuel alone and is not held."""
+        containers hold the first run's items, one space each; the second run puts its
+        kit on that stack, is short of fuel alone and is not held."""
         stored, capacity = self._liquid_fuel(self.SUBSTITUTE_PID)
         manifest = self._manifest()
         self.assertGreaterEqual(capacity - stored, manifest)
@@ -796,9 +810,8 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
         slots = (len(savepatch.inventory_modules(self.lines, span))
                  * self.builder.ENDPOINT_INVENTORY_SLOTS_PER_MODULE)
         self.assertGreaterEqual(
-            slots, 2 * self.builder.ROUTE_MANIFEST_INVENTORY_ITEMS,
-            "a cleared substitute must have room for both runs' parts, or the "
-            "second one would leave parts behind")
+            slots, self.builder.ROUTE_MANIFEST_INVENTORY_ITEMS,
+            "a cleared substitute must have room for the first run's parts")
         pins = self.spec[self.RVR18]["expectations"]["logContracts"]["required"]
         line = ("Delivery write: route=r1 dest=A pid=%s resource=LiquidFuel "
                 "requested=%r written=%r tankBefore=%r tankAfter=400 capacity=400 "
@@ -1144,17 +1157,22 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     def test_every_matrix_lane_drives_rvr2s_steps(self):
         """The matrix design: the driver is the CONTROL and the liveState block is
         the variable. A lane that quietly changed a step would be measuring
-        something RVR-2's green run does not underwrite. RVR-2 sends a third run
-        (the one its full tank holds); the matrix lanes stop after two, so the
-        comparison drops exactly that third `send-once` + `TimeJump` pair."""
+        something RVR-2's green run does not underwrite. RVR-16 drives RVR-2's steps;
+        RVR-18 and RVR-19 stop after two runs and keep the cargo settings as created,
+        so for them the comparison drops the third `send-once` + `TimeJump` pair and
+        the two `cargo` steps."""
         base = load_toml(os.path.join(SCENARIOS_DIR, "RVR-2-rover-route-create.toml"))["driver"]["steps"]
         third = len(base) - 4
         self.assertEqual(["RouteCommand", "TimeJump", "SaveGame", "FlushAndQuit"],
                          [s["cmd"] for s in base[third:]])
         self.assertEqual("send-once", base[third]["args"]["action"])
         self.assertEqual("2800", base[third + 1]["args"]["ut"])
-        base = base[:third] + base[third + 2:]
+        whole = base
+        short = [s for s in base[:third] + base[third + 2:]
+                 if s.get("args", {}).get("action") != "cargo"]
+        self.assertEqual(len(whole) - 4, len(short))
         for name in self.MATRIX:
+            base = whole if name == self.RVR16 else short
             steps = self.spec[name]["driver"]["steps"]
             self.assertEqual(len(base), len(steps), name)
             for want, got in zip(base, steps):

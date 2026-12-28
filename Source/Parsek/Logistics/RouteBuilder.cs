@@ -603,6 +603,7 @@ namespace Parsek.Logistics
                 BackingMissionTreeId = source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
                 RecordedDockUT = recordedDockUT,
+                LastUsedUndockUT = RouteLastUndock.OfStop(lastAnalysisStop),
                 // A2 review fold: the route-span pair (RecordedDockUT /
                 // DockMemberRecordingId) must reference the SAME leaf - the
                 // run-end (last, max-DockUT) dock. RecordedDockUT already uses

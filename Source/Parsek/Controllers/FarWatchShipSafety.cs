@@ -408,6 +408,20 @@ namespace Parsek
                 string.IsNullOrEmpty(trigger) ? "start" : trigger) + shipPart;
         }
 
+        /// <summary>
+        /// Whether a docking port in this state is pulling at another one. Only stock's "Acquire"
+        /// and "Acquire (dockee)" are (<c>ModuleDockingNode.st_acquire</c>, whose fixed update
+        /// applies the magnet). "PreAttached" is the resting state of a port built onto its
+        /// neighbour in the editor: <c>lateFSMStart</c> starts there whenever something is
+        /// attached to the port's docking node, and it stays there until the player presses Undock
+        /// (<c>on_undock</c>) or that part is decoupled or taken off (<c>on_preattachedDecouple</c>,
+        /// <c>on_construction_Detach</c>).
+        /// </summary>
+        internal static bool IsDockingCaptureState(string portState)
+        {
+            return portState != null && portState.IndexOf("Acquire", StringComparison.Ordinal) >= 0;
+        }
+
         private static double FirstAtOrAfter(List<double> uts, double now)
         {
             if (uts == null) return double.NaN;

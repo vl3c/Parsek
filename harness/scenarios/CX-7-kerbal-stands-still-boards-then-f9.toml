@@ -135,6 +135,8 @@ forbidden = [
 # + 300 load + saves; about 4 minutes expected (WF-1's first half plus the wait and two loads).
 [runtime]
 budgetSeconds = 2700
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 # Seam only, no flying: the same steps every time.
 [retry]

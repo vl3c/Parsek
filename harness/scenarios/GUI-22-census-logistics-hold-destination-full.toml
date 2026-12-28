@@ -29,7 +29,7 @@ tier = "operator"
 # GUI-CENSUS-CAPACITY-CONTEXT-IS-STATUS-GATED-OFF-THE-LOOP-PATH); the partial-delivery line
 # needs a run that delivers less than recorded, which RVR-14 flies and no census lane does.
 # Basic mode draws the same window.
-description = "GUI census: a DESTINATION-side hold on RVR-13's chain plus a capture tail - the Logistics window's dated 'Last run held on ...: destination has no room for LiquidFuel ...' line, which carries no number, beside GUI-21's origin-side one, which does. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): rover A is staged with a full tank AND full inventory slots, because its three free slots would otherwise take the stored parts and send the run. FLOWN GREEN `2026-12-23_1507`; flown green under the old rule on 2026-09-21_2117. An extra TimeJump to ut=1700 dates the hold before the capture. DREW-only: RVR-13 keeps the gating [expectations.routes] windows and the D10 claim."
+description = "GUI census: a DESTINATION-side hold on RVR-13's chain plus a capture tail - the Logistics window's dated 'Last run held on ...: destination has no room for LiquidFuel ...' line, which carries no number, beside GUI-21's origin-side one, which does. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): rover A is staged with a full tank AND full inventory slots, because its three free slots would otherwise take the stored parts and send the run. FLOWN GREEN `2026-12-23_1507`; flown green under the old rule on 2026-09-21_2117. An extra TimeJump to ut=1700 dates the hold before the capture. DREW-only: RVR-13 keeps the gating [expectations.routes] windows and the D10 claim. RE-STAGED 2026-12-27 for stacks filled first: rover A's containers are cleared before the fill, so no half full stack is left; not flown since."
 instanceProfile = "stock-minimal"
 tags = ["gui-census", "screenshots", "ui", "logistics", "GUI-22", "pending-operator"]
 
@@ -42,9 +42,13 @@ craft              = []
 
 [[fixture.liveState]]
 # Rover A, the DELIVERY DESTINATION, full on both axes (RVR-13's declaration): 400 is the
-# tank's own `maxAmount`, and `fill` takes the three free inventory slots.
+# tank's own `maxAmount`, and `fill` takes every inventory slot.
+# RE-STAGED 2026-12-27 for stacks filled first (owner rulings of that day): `clear` empties both
+# containers before the `fill`, so all six slots hold an evaChute. As committed A also holds a
+# half full stack of evaScienceKits, and the two recorded kits would land on it. NOT FLOWN SINCE.
 pid       = 4280917262
 resources = { LiquidFuel = 400 }
+inventory = "clear"
 fill      = { part = "evaChute", slots = 3 }
 
 [driver]

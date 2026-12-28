@@ -61,7 +61,7 @@ namespace Parsek
                     return null;
                 stops = null;
             }
-            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops);
+            MoonTurn turned = TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops, keepsEarlyBurn: request.Settings.KeepsEarlyBurns);
             if (turned == null && stops?.Count > 0 && !needsStations)
             {
                 stops = null;
@@ -212,11 +212,13 @@ namespace Parsek
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
         // ships are aimed whatever the moon does: the planet's end asks for more, or the part at the moon is turned into the orbit
         // of its station (`tilt`), or the way home ends at a station on the turned path (`homeStation`). `endsAt`: the last of
-        // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt).
+        // several moons, where the way to it is flown longer or shorter (MoonTour.EndsAt). `keepsEarlyBurn`: a flight that cannot be
+        // aimed on the short way to a big burn soon after the moon is aimed after that burn.
         private static MoonTurn TurnToMoon(
             in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
             IReadOnlyList<MoonTour.StationStop> stops = null, MoonBends.Ways? aimedWays = null,
-            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null)
+            Func<double, double, TrajectoryMath.AxisTurn?> tilt = null, Func<MoonTurn, StationOverhead> homeStation = null, string endsAt = null,
+            bool keepsEarlyBurn = false)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -267,6 +269,10 @@ namespace Parsek
                     moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default,
                     moon ?? default, tilt, homeStation);
                 turned = aimed ?? turned;
+                if (turned == null && keepsEarlyBurn && !aimedWays.HasValue)
+                    turned = MoonTurn.TryBuildAimed(
+                        trip, pieces, moonOrbit, planet.Value, moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out _,
+                        new MoonBends.Ways { KeepsEarlyBurn = true }, moon ?? default);
                 reason = turned != null ? null : reason != null ? reason + "; " + notAimed : notAimed;
             }
             if (turned != null)
@@ -322,7 +328,7 @@ namespace Parsek
             else
                 moon = ReadMoonTurn(request, out trip, out next, out refusal, out reason);
             if (moon != null && !trip.VisitsSeveralMoons && request.Settings.LaunchesFromEveryWindow
-                && OverlapsAtItsWindows(request, launch))
+                && OverlapsAtItsWindows(request, launch, roundASun: !GoesRoundABody(trip.PlanetName, request.Bodies)))
             {
                 refusal = LaunchRefusals.SeveralAtOnce;
                 reason = "several of its flights are under way at once, one from each of its windows";
@@ -394,12 +400,16 @@ namespace Parsek
             return refusal;
         }
 
-        // Whether the windows it would keep find one flight still under way when the next one leaves.
-        private static bool OverlapsAtItsWindows(in LaunchPlanRequest request, LaunchPlan asRecorded)
+        // Whether the windows it would keep find one flight still under way when the next one leaves. A flight that goes on
+        // round the Sun for longer than one of its windows is a tour (TimeByTour), also with an interval nobody set, which
+        // asks for no second ship: a turn leaves its burns out there off their path.
+        private static bool OverlapsAtItsWindows(in LaunchPlanRequest request, LaunchPlan asRecorded, bool roundASun)
         {
             LaunchPlan windows = asRecorded.Copy();
-            return TimeByWholePeriods(request, windows) == null
-                && windows.RelaunchSchedule == null && windows.OverlapCadenceSeconds < request.Span;
+            if (TimeByWholePeriods(request, windows) != null || windows.RelaunchSchedule != null)
+                return false;
+            bool everyWindow = roundASun && request.Settings.UntouchedFliesOneShip && IsUntouchedInterval(request.Mission);
+            return (everyWindow ? request.Periods.P : windows.OverlapCadenceSeconds) < request.Span;
         }
     }
 }

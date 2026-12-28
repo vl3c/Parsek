@@ -119,12 +119,16 @@ namespace Parsek.Tests
             var splicedCapsuleExo = loaded.Recordings["rec_capsule_exo"];
             Assert.NotSame(committed.Recordings["rec_capsule_exo"], splicedCapsuleExo);
 
-            // FilesDirty must be true so the next OnSave rewrites the .sfs
-            // (and advances the .prec sidecar epoch in lockstep — without
-            // this, the spliced recording would surface as a stale-sidecar
-            // warning on the next quickload).
-            Assert.True(splicedCapsuleExo.FilesDirty);
-            Assert.True(loaded.Recordings["rec_booster_exo"].FilesDirty);
+            // The committed copies are saved and clean, so the clones carry the
+            // epoch of the files on disk and need no write: a write would move
+            // the epoch and stop a supply route made from them. (A copy that is
+            // not on disk is marked dirty:
+            // ParsekScenarioSpliceMissingPhaseTests.)
+            Assert.False(splicedCapsuleExo.FilesDirty);
+            Assert.False(loaded.Recordings["rec_booster_exo"].FilesDirty);
+            Assert.Equal(
+                committed.Recordings["rec_capsule_exo"].SidecarEpoch,
+                splicedCapsuleExo.SidecarEpoch);
 
             // BranchPoint parent ids must follow the post-merge truth.
             BranchPoint bp = loaded.BranchPoints.Find(b => b.Id == "bp_booster_split");
@@ -678,7 +682,9 @@ namespace Parsek.Tests
             Recording loadedR = loaded.Recordings["rec_R"];
             Assert.Equal(50, loadedR.Points.Count);
             Assert.Equal("bp_split_new", loadedR.ChildBranchPointId);
-            Assert.True(loadedR.FilesDirty);
+            // It is now the committed copy that is on disk: nothing to write.
+            Assert.False(loadedR.FilesDirty);
+            Assert.Equal(committed.Recordings["rec_R"].SidecarEpoch, loadedR.SidecarEpoch);
 
             string entry = logLines.Find(l =>
                 l.Contains("[Scenario]")

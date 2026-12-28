@@ -80,7 +80,8 @@ namespace Parsek
                     ? ParsekTimeFormat.FormatCountdown(rec.StartUT - now)
                     : "future";
             }
-            if (now <= rec.EndUT && !rec.TerminalStateValue.HasValue)
+            bool hasEnding = rec.TerminalStateValue.HasValue && !RecordingChainQueries.EndingWasFlownPast(rec);
+            if (now <= rec.EndUT && !hasEnding)
             {
                 statusOrder = 1;
                 return rec.Points.Count > 0
@@ -88,7 +89,7 @@ namespace Parsek
                     : "active";
             }
             statusOrder = 2;
-            if (rec.TerminalStateValue.HasValue)
+            if (hasEnding)
             {
                 statusTextIsTerminalState = true;
                 return TerminalStatusWord(rec);
@@ -142,7 +143,9 @@ namespace Parsek
         internal static int GetStatusOrder(Recording rec, double now)
         {
             if (now < rec.StartUT) return 0;  // future
-            if (now <= rec.EndUT && !rec.TerminalStateValue.HasValue) return 1;    // active
+            if (now <= rec.EndUT
+                && (!rec.TerminalStateValue.HasValue || RecordingChainQueries.EndingWasFlownPast(rec)))
+                return 1;                      // active
             return 2;                          // past
         }
 

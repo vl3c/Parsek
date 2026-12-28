@@ -202,6 +202,8 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-23 22:23 (card) a loop waits at most 10 years for a clean launch | 12-23 23:20, 23:21 at most 20 years, 30 for Eeloo |
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
+| a flight is offered as a route only when all of it is sealed | 12-27 19:45 launch to the last undock is the supply run, offered without Seal (5.4) |
+| 11-18 (Q17) no part of a route's flight can be re-flown | 12-27 19:45 only the part up to the last undock the route uses (5.4) |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
 | 12-23 20:21 loops fly whole laps of a flown orbit, the rest at the edge | 12-24 10:57 a round, level orbit is left at any point of a lap |
 | 12-23 20:36 the cheapest path of each window | 12-24 11:04 the cheapest one within 20% of the flown flight time |
@@ -317,6 +319,27 @@ Looped missions:
 
 ### 5.4 Supply routes
 
+- 2026-12-27 19:56Z, on runs that fill a station's inventory with the same parts: "a cargo configurator for the supply route where we can
+  select what we leave out of delivery - probably as a list with each item having a toggle.. and a number of inventory spaces that specific
+  part can occupy!"
+- 2026-12-27 19:57Z: "a route should start with a part type occupying only one inventory slot, and if the user wants more than one they can
+  change the route configuration to try to fill more for the parts they need more of, if there's room".
+- 2026-12-27 19:59Z: "yes" to five points: (1) the number counts every part of that type on the station, whoever brought it; when one is
+  there the route brings no more, and when a kerbal uses it up the next run brings a new one; (2) stacks such as repair kits are topped up first, so
+  one space stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
+  exist already start at one space per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
+  "What a run brings", todo `SUPPLY-ROUTE-PARTS-FILL-THE-STATION`).
+- Worked out from these, not the owner's words: the slots that ships under way will fill count too; a change counts from the next dock on; a part left out
+  after the ship loaded it at a stop on the way stays aboard; the number goes up to 99.
+- 2026-12-27 19:45 WHAT THE SUPPLY RUN IS: "there's the part from launch to undock which is the supply run which should be offered as a candidate
+  route; that part is sealed, it ended at the undocking; then there's the second part, from undocking to.. deorbiting and projected crash; I can
+  understand that this part of the mission stays re-fly-able, but it does not affect the supply route, its not part of it". Asked again with a
+  recommendation to close Fly on the whole flight, 19:46: "no, read what i told you". Built the same day (design 5.3).
+- 2026-12-27 22:26 A ROUTE COMES BACK RUNNING AFTER A RE-FLY: asked whether a route that was running switches itself back on when the clock, after
+  a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). The plain rewind was not asked:
+  there it still comes back paused (S7-G2 of the design review).
+- Worked out from the 19:45 ruling, not his words: with several stops the run ends at the last undock the route uses; the part before that undock keeps the older
+  refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
@@ -341,7 +364,8 @@ Looped missions:
   adopted endpoint parts (2026-10-07, 7.1); room checked once at dispatch for a multi-stop run
   (2026-10-25, 10.13; what does not fit is no longer paid for, see 5.2); a mission spanning a route tree is route-bound (2026-10-31, 0.6); route
   overview lines retired (2026-11-12, 17); a route seals the Re-Fly of its destination
-  (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16).
+  (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16; since 2026-12-27 only up to
+  the last undock, see the top of this list).
 - 2026-12-16 (launch-site thread, 14:52Z): a launch site on another world (a Kerbal Konstructs site
   on the Mun) counts as a free cargo source for routes, like the KSC.
   `docs/dev/plans/launch-site-mod-support-priority.md` section 1; built 2026-12-22

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Parsek;
 using Parsek.Logistics;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests.Logistics
@@ -47,6 +48,62 @@ namespace Parsek.Tests.Logistics
             RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
+        }
+
+        // ------------------------------------------------------------------
+        // A flight whose route sleeps (RouteStore.DormantRoutes)
+        // ------------------------------------------------------------------
+
+        // The flight has a running route; the part after its last undock (UT 160) is re-flown and merged.
+        private static RecordingTree WithItsRouteAsleep()
+        {
+            RecordingTree tree = BuildEligibleTree("t-ss");
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            Route route = new RouteFixtureBuilder().WithId("mine").WithName("Station Supply").WithStatus(RouteStatus.Active)
+                .WithBackingMissionTreeId("t-ss").WithRecordingId("mid")
+                .WithSourceRef(new RouteSourceRef { RecordingId = "mid", TreeId = "t-ss" })
+                .WithOrigin(new RouteEndpoint { BodyName = "Kerbin", IsSurface = true })
+                .WithStop(new RouteStop
+                {
+                    Endpoint = new RouteEndpoint { BodyName = "Mun", VesselPersistentId = 9001 },
+                    ConnectionKind = RouteConnectionKind.DockingPort,
+                    DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 50 } },
+                }).Build();
+            route.CreatedUT = 900.0;
+            RouteStore.InstallRoutesAtRewind(new List<Route> { route }, new List<Route>());
+            ReconciliationBundle.Restore(ReconciliationBundle.Capture(), 160.0);
+            Assert.True(Assert.Single(RouteStore.DormantRoutes).RunsWhenBack);
+            Assert.Empty(RouteStore.CommittedRoutes);
+            return tree;
+        }
+
+        private static int Offered()
+        {
+            RouteCandidateFinder.DeriveCandidatesAndNearMisses(out List<RouteCandidate> offered, out _);
+            return offered.Count;
+        }
+
+        // catches: the flight announced and listed as a new route while its own sleeps, so that a second route
+        // takes the first one's place with its name and cargo list.
+        [Fact]
+        public void ASleepingRoute_ItsFlightIsNotOfferedAgain()
+        {
+            RecordingTree tree = WithItsRouteAsleep();
+
+            RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
+
+            Assert.Empty(screenMessages);
+            Assert.Null(RouteRunPrompt.PendingPromptTreeId);
+            Assert.Equal(0, Offered());
+        }
+
+        // catches: a flight never offered again although the player deleted its sleeping route.
+        [Fact]
+        public void ASleepingRoute_Deleted_ItsFlightIsOfferedAgain()
+        {
+            WithItsRouteAsleep();
+            Assert.True(RouteStore.RemoveDormantRoute("mine"));
+            Assert.Equal(1, Offered());
         }
 
         // ------------------------------------------------------------------
@@ -327,15 +384,27 @@ namespace Parsek.Tests.Logistics
                 l.Contains("RouteRunPrompt skipped") && l.Contains("reason=dismissed"));
         }
 
-        // catches: a near-miss commit (here: a not-fully-sealed tree, the
-        // common straight-after-commit shape with open re-fly slots)
-        // prompting, OR burning the tree's one shot - a later sealed commit
-        // must still be able to prompt.
+        // The first commit after the undock comes with the transporter's Re-Fly slot open: it
+        // is the commit that must prompt. (ROUTE-NOT-OFFERED-OPEN-REFLY)
+        [Fact]
+        public void Notify_FlightThatCanStillBeReflown_Prompts()
+        {
+            RecordingTree tree = BuildEligibleTree("t-open");
+            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+
+            RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
+
+            Assert.True(RouteRunPrompt.HasPendingPrompt);
+            Assert.Equal("t-open", RouteRunPrompt.PendingPromptTreeId);
+        }
+
+        // catches: a near-miss commit (here: a flight still being flown) prompting, OR burning
+        // the tree's one shot - a later finished commit must still be able to prompt.
         [Fact]
         public void Notify_NearMissTree_NoPromptAndNoShotBurned()
         {
             RecordingTree tree = BuildEligibleTree("t-nm");
-            tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            tree.Recordings["mid"].MergeState = MergeState.NotCommitted;
 
             RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
 
@@ -344,7 +413,6 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(logLines, l =>
                 l.Contains("RouteRunPrompt skipped") && l.Contains("reason=not-eligible-candidate"));
 
-            // Seal and re-commit: the shot was not burned, so it prompts now.
             tree.Recordings["mid"].MergeState = MergeState.Immutable;
             RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
             Assert.True(RouteRunPrompt.HasPendingPrompt);

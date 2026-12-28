@@ -292,6 +292,7 @@ OrbitReseed                             with OrbitReseed
 OrbitSegmentCheckpointBridge            core
 OrbitWaitArrivalAim                     core
 OrbitalCheckpointDensifier              core
+OwnShips                                cut 1
 ParkedSplitSaveOverlay                  cut 3
 ParsekFileCollector                     cut 3
 ParsekFlight                            cut 2
@@ -429,6 +430,8 @@ RouteBuilder                            core
 RouteCadence                            core
 RouteCandidate                          core
 RouteCandidateFinder                    core
+RouteCargoConfig                        cut 4
+RouteCargoSettings                      with RouteCargoSettings
 RouteCirclingFuel                       core
 RouteCodec                              cut 4
 RouteConnectionWindow                   with InventoryPayloadItem
@@ -458,6 +461,7 @@ RouteHistoryBuilder                     core
 RouteIds                                cut 4
 RouteIntervalSwitch                     core
 RouteLadderChain                        cut 4
+RouteLastUndock                         core
 RouteLaunchGate                         core
 RouteLegibility                         core
 RouteLoadReconcile                      core
@@ -482,6 +486,7 @@ RouteSendOncePresentation               core
 RouteSplitStay                          core
 RouteStationOrbitGate                   core
 RouteStaySwitch                         core
+RouteStop                               with RouteCargoSettings
 RouteStore                              core
 RouteTreeGuard                          core
 RouteTrimApplyContext                   core

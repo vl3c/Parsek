@@ -107,8 +107,9 @@ namespace Parsek
             MergeState oldState = tipRec.MergeState;
             if (tipRec.MergeState != MergeState.Immutable)
             {
+                // .sfs metadata only: not FilesDirty, which would advance the sidecar epoch a
+                // supply route built from this recording compares (as TreeCommitService does).
                 tipRec.MergeState = MergeState.Immutable;
-                tipRec.FilesDirty = true;
             }
             // Before the save below writes the slot.
             int marked = MarkSealedForGood(slot, scenarioForSupersedes);

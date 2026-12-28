@@ -399,6 +399,8 @@ forbidden = [
 # QL-4's budget: two LoadGame, the ~120 s hop, two phys-ladder warps (~20 s and ~145 s
 # measured on QL-4), the EVA, the exit; the inert steps answer in about a frame each.
 budgetSeconds = 3600
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

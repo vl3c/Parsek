@@ -748,6 +748,25 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("stops=2->1"));
         }
 
+        // catches: a trim, which builds the stops anew, setting the cargo of a stop it keeps back to the
+        // default.
+        [Fact]
+        public void Apply_KeepsTheCargoSettingsOfTheStopItKeeps()
+        {
+            RecordingTree tree = F.BuildKscShuttleTree();
+            Route route = BuildDefaultPausedRoute(tree);
+            RouteStop kept = route.Stops.Single(s => s.Endpoint.VesselPersistentId == F.DepotAPid);
+            string item = kept.DeliveryManifest.Keys.First();
+            Assert.True(RouteCargoSettings.SetDelivers(kept, item, isPart: false, deliver: false));
+
+            Assert.True(RouteTrimService.Apply(route, F.StopAt("w-b"), Context(tree, new List<RouteEvent>())).Applied);
+
+            RouteStop stop = Assert.Single(route.Stops);
+            Assert.NotSame(kept, stop);
+            Assert.False(RouteCargoSettings.Delivers(stop, item, isPart: false));
+            Assert.Contains(logLines, l => l.Contains("Trim applied:") && l.Contains("cargoSettingsKept=1"));
+        }
+
         // catches: a trim that forgets the runs a restart dropped, so that the next ships take ids whose docks are in the
         // log already and bring nothing.
         [Fact]
@@ -1039,6 +1058,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LadderNextLaps):
                 case nameof(Route.LadderNextCoastLapSeconds):
                 case nameof(Route.LadderNextWaits):
+                case nameof(Route.LastUsedUndockUT):
                 case nameof(Route.LadderNextCircling):
                 case nameof(Route.HasLadderBase):
                 case nameof(Route.CountsLaunchChain):
@@ -1065,6 +1085,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LastPartialDeliveryCycleId):
                 case nameof(Route.AdoptedEndpointParts):
                 case nameof(Route.OldLaunchCapChecked):
+                case nameof(Route.RunsWhenBack):
                     return RouteTrimFieldClass.Runtime;
                 case nameof(Route.LastHoldKind):
                 case nameof(Route.LastHoldDetail):
@@ -1112,6 +1133,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(RouteStop.DeliveryOffsetSeconds):
                 case nameof(RouteStop.RecordedDockUT):
                 case nameof(RouteStop.LastFiredCycleIndex):
+                case nameof(RouteStop.CargoSettings): // carried over from the stop it was
                     return RouteTrimFieldClass.Definition;
                 default:
                     return RouteTrimFieldClass.Unclassified;

@@ -237,6 +237,8 @@ forbidden = [
 
 [runtime]
 budgetSeconds = 4800
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

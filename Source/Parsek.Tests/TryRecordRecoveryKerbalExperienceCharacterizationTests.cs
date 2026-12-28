@@ -29,6 +29,8 @@ namespace Parsek.Tests
 
         public TryRecordRecoveryKerbalExperienceCharacterizationTests()
         {
+            // The walk row lines these tests read print only with ledgerTracing on.
+            LedgerTrace.ForceEnabledForTesting = true;
             // The written cases end in a full recalc walk. ParsekSettings' static constructor
             // logs once per process when a walk first touches it; run it before the sink so
             // the transcript does not depend on which class ran first. The walk formats some
@@ -40,7 +42,11 @@ namespace Parsek.Tests
             Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = false;
-            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            // The tracer's own lines are not part of what the golden describes.
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (!line.Contains("[LedgerTrace]")) logLines.Add(line);
+            };
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.ClockOverrideForTesting = () => 1000.0;
             ResetAll();
@@ -48,6 +54,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            LedgerTrace.ForceEnabledForTesting = false;
             GameStateRecorder.ResetForTesting();
             RecordingStore.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();

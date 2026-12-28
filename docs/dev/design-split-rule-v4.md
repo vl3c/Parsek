@@ -1476,6 +1476,10 @@ every cell over the appended shape at version 4 and again at version 3 (unchange
 | `MissionStructureListBuilder.IsCloseOut` | `MissionLogCloseOut_KeepsTheActionAtTheSeam` |
 | `TimelineRowHover.ResolveLaunchEnd` (`IsLaterEnd`) | `TimelineLaunchEnd_EndsAtTheTip` |
 | `RecordingsTableUI.GetGroupStatus` | `GroupStatus_IgnoresTheOldTipEnding` |
+| `RecordingsTableUI.ResolveRecordingStatusText` / `GetStatusOrder` and `RecordingsTableFormatters.FormatEndPosition`, only for an ending the ship flew past (predicted, or Destroyed: `RecordingChainQueries.EndingWasFlownPast`; added 2026-12-27) | `TableRow_ShowsNoEndingTheShipFlewPast` |
+| `SeamCarry.BuildLinks` (does the ship go on; added 2026-12-27) | `SeamCarryTests.GoesOn_AfterAPredictedCrashThatWasFlownPast` |
+| The camera at a loop copy's end (`GhostPlaybackEngine.LoopPlayback` / `.LoopFalls`: no explosion hold; added 2026-12-27) | `LoopFallEndTests.Watch_CrashThatWasFlownPast_GoesOnToTheNextRow` |
+| `GhostPlaybackLogic.ComesDownBy` (the arrival cut shift; added 2026-12-27) | `LaunchCutShiftTests.TheDecisionAtTheTarget_NamesWhyItDeclines` |
 | `ParsekScenario.IsTerminalEventTarget` (the pending-tree recovery / destruction stamp, `InFlightRecoveryRequest`, `RecoveryDispatchScope.ResolveOwner`) | `TerminalEventTarget_IsTheTipNotTheOldTip` |
 | `RewindInvoker.ResolveInPlaceContinuationDebrisToKill` | `InPlaceDebrisKill_SparesTheOldTipVessel` |
 | `MissionProfileLineBuilder.JoinEndings` (`DebrisLineTerminal`: the chain tip's ending) | `ProfileDebrisEnding_ReadsTheChainTip` |
@@ -1527,8 +1531,8 @@ orbit and endpoint tail sources, the ProtoVessel, TS and flight map lifecycles, 
 `GhostCommNet` / `GhostCommNetManager`'s held source (held until the next piece takes over at the
 seam), `FarWatchController.HoldPastRecordingEnd`, `ParsekFlight.PadEvidence`,
 `LaunchSiteOnlyGhost` (every point must stay in the zone anyway), `ReaimedTrajectory` (forwards),
-and the per-row displays: the recordings table row status and end position, the TS ghost popup's
-"End state" (`GhostTrackingStationPatch` -> `ParsekTrackingStation.BuildGhostPopupText`).
+and the per-row displays: the recordings table row status and end position when that ending was
+flown (a predicted one is gated above since 2026-12-27), the TS ghost popup's "End state" (`GhostTrackingStationPatch` -> `ParsekTrackingStation.BuildGhostPopupText`).
 
 FINAL (keyed on an ending an old tip cannot carry: Recovered, a flown Destroyed, Disassembled,
 Docked and Boarded end the vessel, so no later flight continues it; or excluding every row that

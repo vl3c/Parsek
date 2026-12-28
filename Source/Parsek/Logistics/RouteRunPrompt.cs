@@ -127,7 +127,7 @@ namespace Parsek.Logistics
         /// dispatches to <see cref="NotifyTreeCommittedCore"/>. Called from
         /// <see cref="MergeDialog.MergeCommit"/> and
         /// <see cref="ParsekFlight.CommitTreeFlight"/> after the tree has
-        /// moved into committed storage (so the finder sees its final sealed
+        /// moved into committed storage (so the finder sees its final
         /// state). Never throws into the commit path.
         /// </summary>
         internal static void NotifyTreeCommitted(RecordingTree tree)
@@ -156,9 +156,9 @@ namespace Parsek.Logistics
         /// Gate-parameterized core (test seam). Classifies the committed tree
         /// through the SAME finder pass the Logistics window's Candidates
         /// section uses - <see cref="RouteCandidateFinder.DeriveCandidates"/>
-        /// over a single-tree list (fully-sealed + analysis-eligible +
+        /// over a single-tree list (finished + analysis-eligible +
         /// not-already-promoted-to-a-route + not-dismissed) - so a near-miss
-        /// (including a not-yet-sealed tree) never prompts. On a positive
+        /// (including a flight whose Re-Fly is running) never prompts. On a positive
         /// decision: marks the tree prompted (persisted), arms the banner, and
         /// announces via ScreenMessage.
         /// </summary>
@@ -173,7 +173,7 @@ namespace Parsek.Logistics
                 {
                     eligible = RouteCandidateFinder.DeriveCandidates(
                         new List<RecordingTree> { tree },
-                        RouteStore.CommittedRoutes,
+                        RouteStore.CommittedAndDormantRoutes(),
                         RouteStore.DismissedCandidateTreeIds).Count > 0;
                 }
                 catch (System.Exception ex)
