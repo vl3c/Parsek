@@ -139,16 +139,34 @@ namespace Parsek
             entry.transformName = transformName;
             entry.modelName = modelNode.GetValue("modelName") ?? string.Empty;
             entry.groupName = groupName;
-            entry.rawLocalRotation = modelNode.GetValue("localRotation");
+            entry.rawLocalRotation = LastValue(modelNode, "localRotation");
 
             // ModelMultiParticleFX, ModelParticleFX and SmokeScreen's node all read localPosition;
             // localOffset is PREFAB_PARTICLE's key, and one written here (Ven's LV-T15) does nothing.
             // The node of an older SmokeScreen, whose code was not checked, still takes either key.
-            string localPosition = modelNode.GetValue("localPosition");
+            string localPosition = LastValue(modelNode, "localPosition");
             if (string.IsNullOrEmpty(localPosition) && nodeType == "MODEL_MULTI_PARTICLE_PERSIST")
                 localPosition = modelNode.GetValue("localOffset");
             GhostVisualBuilder.TryParseVector3(localPosition, out entry.localPos);
             return true;
+        }
+
+        /// <summary>The value stock ends up with when a config writes a key twice: its loader sets the field
+        /// once per value (USI's nuclear engines write two positions).</summary>
+        internal static string LastValue(ConfigNode node, string key)
+        {
+            string[] values = node.GetValues(key);
+            return values == null || values.Length == 0 ? null : values[values.Length - 1];
+        }
+
+        /// <summary>
+        /// Leaves the mounts stock nests a model effect under: a MODEL_PARTICLE has one, the first of its
+        /// name (<c>ModelParticleFX.OnInitialize</c>, FindModelTransform, KSP 1.12.5), also when a variant
+        /// switched that one off; every other kind has all of them.
+        /// </summary>
+        internal static void KeepStockMounts<T>(string nodeType, List<T> mounts)
+        {
+            if (nodeType == "MODEL_PARTICLE" && mounts.Count > 1) mounts.RemoveRange(1, mounts.Count - 1);
         }
 
         internal static bool TryReadPrefabParticleConfigEntry(
@@ -785,6 +803,7 @@ namespace Parsek
                 var (nodeType, transformName, modelName, mmpLocalPos, mmpLocalRot, groupName, fxCurves) = modelFxEntries[f];
 
                 var fxTransforms = GhostVisualBuilder.FindTransformsRecursive(prefab.transform, transformName);
+                KeepStockMounts(nodeType, fxTransforms);
                 // Stock nests an instance under every mount, the other variants' included.
                 Transform firstMount = fxTransforms.Count > 0 ? fxTransforms[0] : null;
                 // #242c: exclude transforms under disabled variant GameObjects
