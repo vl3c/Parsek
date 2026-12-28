@@ -198,6 +198,12 @@ GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SpawnedHarvesterRestore"
+reason = "turns the drills of a ship Parsek puts back on again"
+[type.fields]
+harvesterModuleNameCache = "process: cache keyed by module class name; a loaded class never changes"
+
+[[type]]
 name = "Parsek.KspStatePatcher"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -727,6 +733,11 @@ reason = "generated asteroid / comet ghost meshes keyed on part, prefab URL, see
 name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
+
+[[type]]
+name = "Parsek.GhostDecalCopies"
+default = "process"
+reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
 
 # --- Scene objects ---------------------------------------------------------------------
 
@@ -1634,6 +1645,12 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.PutBackShips"
+reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
+[type.fields]
+moments = "process: read only within 5 s or 60 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
+
+[[type]]
 name = "Parsek.SettledSceneNotices"
 reason = "the screen messages that wait for the next settled scene"
 [type.fields]
@@ -1655,6 +1672,28 @@ kept = "process: at most 256, found again only by equal terms (orbits, times and
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
 
 [[type]]
+name = "Parsek.BorrowedFocus"
+default = "scene"
+reason = "the focus Physics Range Extender borrows for about two seconds and the ships it lifts; Reset drops them when the flight scene goes"
+
+[[type]]
+name = "Parsek.Patches.PhysicsRangeExtenderClipPatch"
+default = "scoped"
+reason = "true while a replay is watched, written again on every camera step of the mod"
+
+[[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
+
+[[type]]
+name = "Parsek.BackgroundResourceBridge"
+reason = "the types and members of the mod Background Resource Processing; the loaded assemblies change only with a game restart"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's three types, null without the mod"
+
 name = "Parsek.Patches.HaystackGo"
 default = "process"
 reason = "the answer for the ship Haystack's Go button shows, keyed on the ship and RecordingStore.StateVersion and asked again after a second"

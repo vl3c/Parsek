@@ -8,14 +8,16 @@ namespace Parsek
     {
         /// <summary>
         /// The waiting laps in <paramref name="orbits"/>, flown by the ship of row <paramref name="ownIndex"/>,
-        /// that every other drawn ship lets a launch leave out or add. Pure apart from the log.
+        /// that every other drawn ship lets a launch leave out or add. <paramref name="lapsAreSaved"/>: the launches
+        /// on record were counted in laps of the first orbit, and still are. Pure apart from the log.
         /// </summary>
-        private static List<ReaimLoiterCompressor.LoiterRun> LapsEveryShipLetsChange(
+        internal static List<ReaimLoiterCompressor.LoiterRun> LapsEveryShipLetsChange(
             in LaunchPlanRequest request, int ownIndex, IReadOnlyList<OrbitSegment> orbits,
-            long mostExtraLaps = MissionPeriodicity.MaxExtraLoiterRevs)
+            long mostExtraLaps = MissionPeriodicity.MaxExtraLoiterRevs, bool lapsAreSaved = false)
         {
             List<ReaimLoiterCompressor.LoiterRun> runs =
-                ReaimLoiterCompressor.DetectRuns(orbits, request.Bodies.GravParameter);
+                ReaimLoiterCompressor.DetectRuns(orbits, request.Bodies.GravParameter,
+                    lapsAsFlown: request.Settings.CountsLapsAsFlown && !lapsAreSaved);
             LapsBesideOtherShips beside = runs.Count == 0 ? null : ShipsBeside(request, ownIndex);
             if (beside == null)
                 return runs;

@@ -80,7 +80,7 @@ namespace Parsek
         /// for a canopy with no state. Null when the part carries no RealChute module.
         /// </summary>
         public List<string> realChuteCanopyStates;
-        /// <summary>ModuleLight.isOn.</summary>
+        /// <summary>ModuleLight.isOn; on a kerbal the helmet lamp, <c>KerbalEVA.lampOn</c>.</summary>
         public bool? lightOn;
         /// <summary>ModuleLight.isBlinking.</summary>
         public bool? lightBlinking;
@@ -277,6 +277,11 @@ namespace Parsek
                         if (baseline.realChuteCanopyStates == null)
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(module);
                         continue;
+                    case FerramChuteRead.ModuleName:
+                        if (baseline.realChuteCanopyStates == null)
+                            baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
+                                FerramChuteRead.BuildSavedNode(module, null));
+                        continue;
                     case "ModuleLight":
                         hasModuleLight = true;
                         if (!baseline.lightOn.HasValue
@@ -289,6 +294,10 @@ namespace Parsek
                             && TryParseSnapshotFloat(module.GetValue("blinkRate"), out float blinkRate)
                             && blinkRate > 0f)
                             baseline.lightBlinkRate = blinkRate;
+                        continue;
+                    case "KerbalEVA":
+                        if (TryParseSnapshotBool(module.GetValue("lampOn"), out bool lampOn))
+                            baseline.lightOn = lampOn;
                         continue;
                     case "ModuleColorChanger":
                         if (!baseline.colorChangerOn.HasValue
@@ -596,7 +605,7 @@ namespace Parsek
         {
             for (int i = 0; row.poses != null && i < row.poses.Length; i++)
             {
-                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                float? target = ModPartPoses.ReadSaved(row.poses[i], module);
                 if (!target.HasValue) continue;
                 if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
                 baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));

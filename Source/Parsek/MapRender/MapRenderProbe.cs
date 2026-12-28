@@ -2972,8 +2972,8 @@ namespace Parsek
         internal const string SkipOrbitChangesBeforeSeam = "orbit-changes-before-seam";
 
         /// <summary>
-        /// The recorded legs as the map draws them: pieces of one coast joined under the first piece's
-        /// epoch (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
+        /// The recorded legs as the map draws them: pieces of one coast joined on the orbit
+        /// flown longest (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
         /// feeds the drive). Compared piece by piece, a ghost on a later piece reads as drawn on
         /// another leg. Read-only, like the list it wraps.
         /// </summary>

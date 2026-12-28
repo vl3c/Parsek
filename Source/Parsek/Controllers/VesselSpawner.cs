@@ -434,6 +434,7 @@ namespace Parsek
                 {
                     ParsekLog.Info("Spawner", "SpawnAtPosition: preserving vessel identity (chain-tip spawn)");
                 }
+                ReleaseAbsentPortPartners(spawnNode, "SpawnAtPosition");
                 VesselNameSpawn.ApplySpawnStamp(spawnNode, nameSource, "SpawnAtPosition");
                 VesselSnapshotOps.EnsureSpawnReadiness(spawnNode);
 
@@ -452,7 +453,8 @@ namespace Parsek
                 // lost cargo). No capture on the snapshot keeps the roster inventory.
                 crewInventoryRestore = CrewInventorySnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
 
-                var runningHarvesters = SpawnedHarvesterRestore.CollectActiveHarvesters(spawnNode);
+                var runningHarvesters = SpawnedHarvesterRestore.CollectActiveHarvesters(
+                    spawnNode, SpawnedHarvesterRestore.IsHarvesterModuleName);
                 pv = new ProtoVessel(spawnNode, HighLogic.CurrentGame);
                 HighLogic.CurrentGame.flightState.protoVessels.Add(pv);
                 pv.Load(HighLogic.CurrentGame.flightState);
@@ -482,6 +484,7 @@ namespace Parsek
 
                 // Zero velocity for surface spawns to prevent physics jitter (#239)
                 ApplyPostSpawnStabilization(pv.vesselRef, sit);
+                PutBackShips.Note(pv.vesselRef.persistentId, Planetarium.GetUniversalTime());
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "SpawnAtPosition");
 
@@ -600,7 +603,7 @@ namespace Parsek
         /// destroyed ship stays destroyed. Just over the G-force grace a spawn gets (240 physics
         /// frames, 4.8 s).
         /// </summary>
-        internal const double SpawnDeathPhysicsWindowSeconds = 5.0;
+        internal const double SpawnDeathPhysicsWindowSeconds = PutBackShips.SpawnDeathSeconds;
 
         /// <summary>
         /// Pure: <see cref="SpawnDeathPhysicsWindowSeconds"/>, cut short to three quarters of the

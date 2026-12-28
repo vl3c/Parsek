@@ -506,6 +506,7 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap,
             bool hasRetractableLadder, string ladderAnimName, string ladderAnimRootName,
             bool hasAnimationGroupDeploy, string animationGroupDeployAnimName,
+            RecordedCargoBay cargoBay,
             bool hasStandaloneAnimateGenericDeploy, string standaloneAnimateGenericAnimName,
             bool hasAeroSurfaceDeploy, SurfaceDeployConfig aeroSurfaceConfig,
             bool hasControlSurfaceDeploy, SurfaceDeployConfig controlSurfaceConfig,
@@ -616,7 +617,8 @@ namespace Parsek
             // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
             {
-                List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                // No clip is a bay's here: the part has none, or was recorded with Ferram.
+                List<DeployClipModule> several = WithoutCargoBay(CollectSeveralDeployModules(prefab));
                 if (several != null)
                     deployableInfo = BuildDeployClips(prefab, partNode, several, modelNodeTransform, persistentId, partName);
             }
@@ -694,7 +696,6 @@ namespace Parsek
             // Detect cargo bays (ModuleCargoBay + linked ModuleAnimateGeneric) — reuses DeployableGhostInfo
             if (deployableInfo == null)
             {
-                ModuleCargoBay cargoBay = prefab.FindModuleImplementing<ModuleCargoBay>();
                 if (cargoBay != null)
                 {
                     // Falls back to any ModuleAnimateGeneric when DeployModuleIndex does not
@@ -707,7 +708,7 @@ namespace Parsek
                         // through the same node pick and resolver the snapshot baseline uses,
                         // so the spawn pose and every later CargoBayOpened agree.
                         float? deployLimitStop = ResolveSnapshotCargoBayDeployLimitStop(
-                            FindSnapshotCargoAnimateGenericNode(partNode, cargoBay.DeployModuleIndex),
+                            FindSnapshotCargoAnimateGenericNode(partNode, cargoBay.deployModuleIndex),
                             animModule.allowDeployLimit, animModule.revClampPercent,
                             cargoBay.closedPosition);
                         var sampledStates = SampleCargoBayStates(
@@ -1020,6 +1021,44 @@ namespace Parsek
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// A kerbal's helmet lamp: the suit's own lights copied onto the ghost's lamp object, dark until
+        /// <see cref="GhostPlaybackLogic.SetLightState"/> switches it. Stock: <c>KerbalEVA.headLamp.SetActive(lampOn)</c>
+        /// at start and at each toggle. Null for a part that is no kerbal, or a suit without a lamp.
+        /// </summary>
+        private static LightGhostInfo BuildKerbalLampInfo(
+            Part prefab, uint persistentId, string partName, System.Func<Transform, Transform> cloneBone)
+        {
+            KerbalEVA kerbal = prefab.FindModuleImplementing<KerbalEVA>();
+            Transform lamp = kerbal != null && kerbal.headLamp != null ? cloneBone(kerbal.headLamp.transform) : null;
+            if (lamp == null) return null;
+
+            var info = new LightGhostInfo
+            {
+                partPersistentId = persistentId,
+                lights = new List<Light>(),
+                kerbalLamp = lamp.gameObject,
+            };
+            foreach (Light source in kerbal.headLamp.GetComponentsInChildren<Light>(true))
+            {
+                Light light = cloneBone(source.transform).gameObject.AddComponent<Light>();
+                light.type = source.type;
+                light.color = source.color;
+                light.intensity = source.intensity;
+                light.range = source.range;
+                light.spotAngle = source.spotAngle;
+                light.cullingMask = source.cullingMask;
+                light.shadows = LightShadows.None;
+                light.renderMode = source.renderMode;
+                light.enabled = false;
+                info.lights.Add(light);
+            }
+            info.kerbalLamp.SetActive(false);
+            ParsekLog.VerboseRateLimited("GhostVisual", "kerbal-lamp-" + partName,
+                $"  Helmet lamp '{partName}' pid={persistentId}: {info.lights.Count} light(s) on '{lamp.name}'", 60.0);
+            return info;
         }
 
         internal const string ReStockEnhancedLightModule = "ModuleRestockEnhancedLight";
@@ -1685,7 +1724,7 @@ namespace Parsek
                         $"    Part '{partName}' pid={persistentId} ModuleJettison[{moduleIndex}] '{jettisonNameList}': " +
                         (hideReason != JettisonSpawnHideReason.None ? "starts hidden" : "starts shown") +
                         $" (reason={hideReason} bottomNode='{jettison.bottomNodeName}' " +
-                        $"bottomEmpty={IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
+                        $"bottomEmpty={VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
                         $"ignoreNodes={jettison.ignoreNodes} isFairing={jettison.isFairing} " +
                         $"decoupleEnabled={jettison.decoupleEnabled} carrierIndex={moduleCarrierIndex} " +
                         $"transforms={moduleTransforms})", 60.0);
