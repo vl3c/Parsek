@@ -1,0 +1,130 @@
+schema = 1
+id = "RF-32-refly-a-part-while-the-crewed-ship-waits"
+# =====================================================================================
+# RF-32: THE CREW OF THE SHIP YOU DO NOT FLY AGAIN IS ALIVE WHEN THE SHIP COMES BACK.
+#
+# In gameplay terms: crew respawn is off (as on Moderate and Hard). A ship drops a probe stand on the
+# pad, hops, lands and stands there for 40 minutes with its pilot aboard. The player re-flies the
+# stand from the split, stays with it for 35 minutes and merges. When the clock passes the end of the
+# ship's recording, the ship stands where it landed, with its pilot.
+#
+# WHAT BROKE (todo REFLY-STRANDED-CREW-CAN-DIE). The Re-Fly's save scrub takes the ship out of the
+# split's save (Rewind/RewindInvoker.QuicksaveScrub.cs) and left its pilot Assigned to no ship. Stock's
+# next save sets him Missing for 2000 s, the first scene load after that kills him with respawn off, and
+# the end spawn gives up a ship whose whole crew is dead. The scrub now sets him Available.
+#
+# HOST and FLIGHT: cs-career-mun4 and RF-27's flight without its EVA: the hop takes the ship out of the
+# 50 m pad circle, inside which no end is spawned. The 2000 s run from the split (~185801), so the
+# merge's scene load is at 187900, and the ship's recording ends after it, at 188400.
+#
+# FAST-LANE CHECKLIST: 1 RF-27 merges 28 s in and needs the plant's date ahead of it, so no host fits. 2
+# explicit-UT WarpToUT only, both long waits at 100x. 3 the hop at 1x (physics). 4-5 n/a. 6 none: the
+# outcome is deterministic. 7 and 9 owed on the first green flight.
+#
+# STATUS: never flown.
+# =====================================================================================
+tier = "operator"
+description = "The crew of the mission's other ship outlives a long Re-Fly: on cs-career-mun4 with crew respawn off, a CS Flea Probe drops its probe stand on the pad, hops, lands and is recorded for 40 minutes; the stand is re-flown from the split for 2100 s and merged. The ship's pilot is never set Missing or Dead, and the ship comes back with the pilot aboard when the clock passes the end of its recording."
+instanceProfile = "stock-tree"
+tags = ["RF-32", "career", "refly", "refly-merge", "rewind", "crew", "crew-respawn", "difficulty-settings",
+        "unfinished-flights", "controlled-child", "supersede", "editor", "kerbin"]
+
+[fixture]
+saveTemplate = "fixtures/saves/cs-career-mun4"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "DifficultySettings", args = { crewRespawn = "false" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "185800", maxRate = "100" },                     expect = "OK", budget = 120 },
+
+  # ---- the ship: the split, the hop, the landing, 40 minutes on the ground ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "CS Flea Probe" },          expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                     label = "a",             expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",     args = { button = "decouple", part = "radialDecoupler" },      expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+50}", maxRate = "1" },                  expect = "OK", budget = 240 },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "${ig.ut+155}", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "188400", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "rewindpoints" },     label = "h0",            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf32-committed" },                           expect = "OK" },
+
+  # ---- the Re-Fly of the stand, 2100 s of it, then the merge's scene load ----
+  { cmd = "InvokeRewind",   args = { rp = "${h0.rp0}", slot = "1" },                       expect = "OK", budget = 300 },
+  # THE FLIGHT-READY WAIT (REFLY-LANES-JUMP-BEFORE-FLIGHT-READY, RF-3's order).
+  { cmd = "ListHandles",    args = { kind = "chains" },                                    expect = "OK" },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                        expect = "OK" },
+  { cmd = "DifficultySettings",                                                            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rf32-refly" },                               expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf32-01-refly" },                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "187900", maxRate = "100" },                     expect = "OK", budget = 120 },
+  { cmd = "AnswerMergeDialog", args = { choice = "merge" },                                expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "rf32-merged" },                              expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "rf32-02-merged" },                            expect = "OK", budget = 120 },
+
+  # ---- past the end of the ship's recording at the Space Center, the last 10 s at 1x ----
+  { cmd = "WarpToUT",       args = { ut = "188395", maxRate = "50" },                      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "188415", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "rf32-settled" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D9  = ["rewind-to-separation", "supersede-relation"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 34, the ship before and after the split, the stand, the attempt, a landing cut or none.
+# READ ON THE FIRST FLIGHT.
+count = { min = 37, max = 40 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight: the pilot in one seat.
+crewAboard = { "Jebediah Kerman" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # The premise: respawn off inside the Re-Fly, the save after the scrub, the merge over 2000 s later.
+  "MISSIONMARK label=rf32-committed ut=1884[0-9]{2}\\.(?:(?!MISSIONMARK label=rf32-refly )[\\s\\S])*?Re-Fly save scrub applied: rp=rp_[0-9a-f]{32} slot=1 ",
+  "MISSIONMARK label=rf32-committed ut=(?:(?!MISSIONMARK label=rf32-refly )[\\s\\S])*?difficultysettings op=read [^\\r\\n]*crewRespawn=false ",
+  "MISSIONMARK label=rf32-refly ut=1858[0-9]{2}\\.[\\s\\S]*?answermergedialog (?:complete )?choice=merge result=committed[\\s\\S]*?MISSIONMARK label=rf32-merged ut=1879[0-9]{2}\\.",
+
+  # ---- THE CLAIM: freed in the save, and the ship comes back ----
+  "MISSIONMARK label=rf32-committed ut=(?:(?!MISSIONMARK label=rf32-refly )[\\s\\S])*?Re-Fly save scrub: crew of the removed ship\\(s\\) set Available: \\[Jebediah Kerman\\]",
+  "MISSIONMARK label=rf32-merged ut=(?:(?!MISSIONMARK label=rf32-settled )[\\s\\S])*?\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"CS Flea Probe\" pid=[1-9][0-9]* ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Stock's two steps, and what they led to.
+  "Crewmember Jebediah Kerman found assigned but no vessels reference",
+  "Jebediah Kerman has been missing for too long",
+  "Spawn (?:FAILED|ABANDONED) for #[0-9]+",
+  "invokerewind refused",
+  "warptout refused reason=",
+]
+
+[runtime]
+budgetSeconds = 4200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
