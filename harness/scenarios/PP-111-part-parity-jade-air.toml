@@ -1,13 +1,16 @@
 schema = 1
 id = "PP-111-part-parity-jade-air"
 tier = "operator"
-# PART GHOST PARITY OF THE MK2 LOBES ENGINES THAT NEED AIR (todo JADEOFMAAR-PACKS). What PP-110's
-# orbit sweep cannot light: the strutjet's air-breathing mode and both modes of the VTOL
-# turbofan. PP-77's shape on the modded-sterling install: a pad host, each case held in the
+# PART GHOST PARITY OF THE MK2 LOBES TURBOFAN, WHICH NEEDS AIR (todo JADEOFMAAR-PACKS). What
+# PP-110's orbit sweep cannot light: both modes of the VTOL turbofan. PP-77's shape on the modded-sterling install: a pad host, each case held in the
 # air over the KSC showcase band.
 #
 # The sweep's `source=` filter is the first path segment of a part's model url; an air run
 # plans only what needs air or water, so nothing of PP-110 is flown twice.
+#
+# NOT JUDGED: the strutjet's air-breathing mode. Its velCurve gives no thrust below Mach 1 and a
+# held part stands still, so its cases are expected to read `state-timeout`; its closed cycle is
+# PP-110's.
 #
 # SIZING. Two parts, three engine modes and the controls: a few minutes.
 # A run step stops itself after its `maxSeconds` and the next one resumes where it stopped; a
@@ -26,7 +29,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, never flown.
-description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes engines that burn intake air (the strutjet and the VTOL turbofan) on modded-sterling, held over the KSC showcase band beside their Parsek ghosts, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-111"]
 

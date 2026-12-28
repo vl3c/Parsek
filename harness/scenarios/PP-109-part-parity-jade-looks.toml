@@ -9,10 +9,15 @@ tier = "operator"
 # flight, one label per kind of sweep.
 #
 # The sweep's `source=` filter is the first path segment of a part's model url. The packs
-# have 60 parts, ten of them warp nacelles that stay hidden without Blueshift. The numbers were read
+# have 64 parts, ten of them for warp drives, hidden without Blueshift. The numbers were read
 # from the configs, not from a sweep, so compare the manifest's case list with the packs on
 # the first flight. What to look at: the grey rims of the greenhouses and the coloured bands of
 # the supply tanks (B9PartSwitch colours by hex digits and by name).
+#
+# NOT IN THE SWEEPS. With ReStock installed, as here, Impulse Party gives its scoops, power cores
+# and dishes ReStock's converter animation (ModuleRestockISRUAnimation), which the state and motion
+# sweeps do not plan. The SterlingParts batch at the end starts, runs and stops every such part on
+# a ghost. PP-79 flew that batch before these packs were on the install.
 #
 # SIZING. A few hundred B9 choices at 0.35 to 0.85 s, then about 30 transforming parts at 2.2
 # to 4 s a state and about 12 s a motion.
@@ -32,7 +37,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, never flown.
-description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every part stowed in every skin, every transforming part deployed and photographed through its motion beside its Parsek ghost in LKO, over 6 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every part stowed in every skin, the transforming parts deployed and photographed through their motion beside their Parsek ghosts in LKO, over 6 resumable source-filtered PartParitySweep steps, then the SterlingParts batch for the parts with the converter animation of ReStock, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-109"]
 
@@ -65,6 +70,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp109mo", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp109mo", op = "run", source = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp109mo", op = "run", source = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The parts with ReStock's converter animation (see above).
+  { cmd = "RunTests",   args = { category = "SterlingParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -95,14 +102,16 @@ required = [
   # The steps planned orbit runs of their kinds.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  # `total=` is exact; the rest is a pattern until the first flight.
+  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=0 category=SterlingParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets come to 4020 s; the rest is the slower boot of the modded install.
-budgetSeconds = 4260
+# The step budgets come to 4320 s; the rest is the slower boot of the modded install.
+budgetSeconds = 4560
 
 [retry]
 policy = "none"

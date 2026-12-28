@@ -23188,7 +23188,7 @@ class PartParityJadeLanesShapeTests(unittest.TestCase):
             ("pp109mo", {"motion": "all"}, {"motion": "all"}, 2, SOURCE)),
             (("state", "states", "none"), ("motion", "motion", "none"))),
         "PP-110-part-parity-jade-fx.toml": (LKO, (
-            ("pp110", {"fx": "all"}, {}, 3, SOURCE),), (("fx", "fx", "none"),)),
+            ("pp110", {"fx": "all"}, {}, 2, SOURCE),), (("fx", "fx", "none"),)),
         "PP-111-part-parity-jade-air.toml": (PAD, (
             ("pp111", {"contexts": "air", "fx": "all"}, {"contexts": "air", "fx": "all"}, 1,
              "Mk2Lobes"),), (("fx", "fx", "air"),)),
@@ -23230,6 +23230,11 @@ class PartParityJadeLanesShapeTests(unittest.TestCase):
             lines.append("[Parsek][INFO][PartParity] case mk2l-engvtf--default--burn-full--air--"
                          "0c14133b: held in the air at lat=-0.09000 lon=-74.53000 alt=1600m "
                          "(fell 1.00m before the hold")
+        batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+        self.assertEqual(["SterlingParts"] if "looks" in name else [], batch)
+        if batch:
+            lines.append("BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 "
+                         "category=SterlingParts scene=FLIGHT")
         required = spec["expectations"]["logContracts"]["required"]
         self.assertEqual(len(lines), len(required))
         for pin, line in zip(required, lines):

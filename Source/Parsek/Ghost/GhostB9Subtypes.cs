@@ -197,7 +197,7 @@ namespace Parsek
     /// textures and material floats go on the first material of the renderers they pick
     /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). A <c>MODULE</c> rule is given to the
     /// builders of the modules in <see cref="ModelledModules"/>; one on any other module that could
-    /// change a look, and a material colour, is not modelled: such a subtype is reported unmodelled.
+    /// change a look, and a colour B9 itself refuses, is not modelled: such a subtype is reported unmodelled.
     /// </summary>
     internal static class GhostB9Subtypes
     {

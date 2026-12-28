@@ -154,7 +154,8 @@ Read from the source of all four mods and their library DockingFunctions, checke
 ## JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays [owner's go 2026-12-28; BUILT 2026-12-28, flights owed]
 
 - Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
-- Owed: the first flights of PP-109 (stowed, deployed, moving), PP-110 (effects in orbit) and PP-111 (the Mk2 Lobes engines that need air) on `modded-sterling`, provisioned again with the four new pins. Look first at the rims of the greenhouses and the bands of the supply tanks.
+- Owed: the first flights of PP-109 (stowed, deployed, moving), PP-110 (effects in orbit) and PP-111 (the Mk2 Lobes turbofan, which needs air) on `modded-sterling`, provisioned again with the four new pins. Look first at the rims of the greenhouses and the bands of the supply tanks.
+- With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
 - When green: the four in README's Supported Mods and in the roadmap's list.
 - Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.
 

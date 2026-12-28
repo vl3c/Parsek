@@ -3,11 +3,12 @@ id = "PP-110-part-parity-jade-fx"
 tier = "operator"
 # PART GHOST PARITY OF FOUR JADEOFMAAR PACKS, EFFECTS (todo JADEOFMAAR-PACKS). Impulse Party,
 # Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on the modded-sterling install
-# (harness/provision/profiles/modded-sterling.toml): every part with a plume, puffs, glow or
-# lamp on a held test stand beside its Parsek ghost in LKO. Waterfall draws the plumes of Mk2
-# Lobes and Tea Kettle RCS. The two engine modes of Mk2 Lobes that burn intake air are PP-111's.
+# (harness/provision/profiles/modded-sterling.toml): every part with a plume or thruster
+# puffs on a held test stand beside its Parsek ghost in LKO. Waterfall draws the plumes of Mk2
+# Lobes and Tea Kettle RCS. The engine modes of Mk2 Lobes that burn intake air are PP-111's.
 #
-# SIZING. About 35 parts with an effect at about 8 s a case with the controls.
+# SIZING. By the configs nine parts: the strutjet's closed cycle, the VTOL aerospike, four impulse
+# engines and three thruster blocks, a few cases each at about 8 s, and the controls.
 # A run step stops itself after its `maxSeconds` and the next one resumes where it stopped; a
 # step after the sweep is done answers at once. If the last step of a label answers
 # `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
@@ -24,7 +25,7 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, never flown.
-description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every plume and thruster puff beside its Parsek ghost in LKO, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-110"]
 
@@ -47,7 +48,6 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp110", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp110", op = "run", source = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp110", op = "run", source = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp110", op = "run", source = "ImpulseParty,Mk2Lobes,MoldaviteMachines,TeaKettleRCS", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -79,8 +79,8 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets come to 2160 s; the rest is the slower boot of the modded install.
-budgetSeconds = 2400
+# The step budgets come to 1620 s; the rest is the slower boot of the modded install.
+budgetSeconds = 1860
 
 [retry]
 policy = "none"
