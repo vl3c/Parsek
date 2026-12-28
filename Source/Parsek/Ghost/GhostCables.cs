@@ -41,6 +41,21 @@ namespace Parsek
             /// <summary>The frame it was last drawn in, and the one its ghost last had it hanging in.</summary>
             internal int frame, hungFrame;
             internal bool logged;
+            /// <summary>What draws a KAS link; not found again when it could not be built.</summary>
+            internal KasLinkVisual link;
+            internal bool linkBuilt;
+
+            internal void Hide()
+            {
+                mesh.Hide();
+                link?.Hide();
+            }
+
+            internal void Destroy()
+            {
+                mesh.Destroy();
+                link?.Destroy();
+            }
         }
 
         private readonly List<Drawn> drawn = new List<Drawn>();
@@ -80,10 +95,10 @@ namespace Parsek
                 for (int i = drawn.Count - 1; i >= 0; i--)
                 {
                     if (drawn[i].frame == frame) continue;
-                    drawn[i].mesh.Hide();
+                    drawn[i].Hide();
                     // One that hangs undrawn (no far end, too far away) keeps its place, and with it the time of its search.
                     if (frame == drawn[i].hungFrame || (drawn[i].nearGhost != null && frame - drawn[i].hungFrame < 600)) continue;
-                    drawn[i].mesh.Destroy();
+                    drawn[i].Destroy();
                     drawn.RemoveAt(i);
                 }
             }
@@ -98,7 +113,7 @@ namespace Parsek
 
         internal void Clear()
         {
-            for (int i = 0; i < drawn.Count; i++) drawn[i].mesh.Destroy();
+            for (int i = 0; i < drawn.Count; i++) drawn[i].Destroy();
             drawn.Clear();
             tethers.Destroy();
         }
@@ -139,12 +154,15 @@ namespace Parsek
             if (!Stands(d.nearPart)) return;
             if (!FarEndStands(d, state) && !FindFarEnd(rows, index, state, cable, d)) return;
 
+            if (cable.mod == CableTrack.Kas)
+            {
+                DrawKasLink(d, cable, state, camera, frame);
+                return;
+            }
             Place(cable.near, d.nearPart, d.nearBone, out Vector3 a, out Vector3 dirA);
             Place(cable.far, d.farPart, d.farBone, out Vector3 b, out Vector3 dirB);
             float distance = (b - a).magnitude;
-            // Two ends this far apart are not the two the cable hung between.
-            if (distance > cable.length * 2f + 10f) return;
-            if (camera != null && (camera.transform.position - (a + b) * 0.5f).magnitude > MaxDistanceMeters + distance) return;
+            if (!IsInReach(a, b, distance, cable, camera)) return;
 
             var shape = new CableShapeInput
             {
@@ -160,14 +178,42 @@ namespace Parsek
             CableShape.Solve(shape, nodes, count);
             Transform upFrom = d.nearBone != null ? d.nearBone : d.nearPart;
             d.mesh.Show(a, nodes, count, dirA, dirB, upFrom.up, !cable.near.backpack, !cable.far.backpack, tethers.For(cable.line));
+            Drew(d, cable.line ? "line" : "cable", cable, state, distance, frame);
+        }
+
+        private void DrawKasLink(Drawn d, CableState cable, GhostPlaybackState state, Camera camera, int frame)
+        {
+            KasNodePose near = KasNodePose.Of(cable.near, d.nearPart, d.nearBone), far = KasNodePose.Of(cable.far, d.farPart, d.farBone);
+            float distance = (far.position - near.position).magnitude;
+            if (!IsInReach(near.position, far.position, distance, cable, camera)) return;
+            if (!d.linkBuilt)
+            {
+                d.linkBuilt = true;
+                d.link = KasLinkVisual.Build(cable.look);
+            }
+            if (d.link == null) return;
+            if (cable.lookIsFar) d.link.Show(d.farPart, d.farShip == null, far, near);
+            else d.link.Show(d.nearPart, true, near, far);
+            Drew(d, cable.look, cable, state, distance, frame);
+        }
+
+        private static bool IsInReach(Vector3 a, Vector3 b, float distance, CableState cable, Camera camera)
+        {
+            // Two ends this far apart are not the two the cable hung between.
+            if (distance > cable.length * 2f + 10f) return false;
+            return camera == null || (camera.transform.position - (a + b) * 0.5f).magnitude <= MaxDistanceMeters + distance;
+        }
+
+        private static void Drew(Drawn d, string kind, CableState cable, GhostPlaybackState state, float distance, int frame)
+        {
             d.frame = frame;
             if (d.logged) return;
             d.logged = true;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Cable drawn: rec={0} cycle={1} ut={2:F2} kind={3} length={4:F2} apart={5:F2} hangs={6} far={7} key={8}",
-                state.recordingId, state.loopCycleIndex, state.drawnUT, cable.line ? "line" : "cable", cable.length, distance,
+                state.recordingId, state.loopCycleIndex, state.drawnUT, kind, cable.length, distance,
                 cable.hangs, d.farShip != null ? "ship:" + d.farShip.persistentId.ToString(CultureInfo.InvariantCulture)
-                    : "replay:" + d.far?.recordingId, sample.key));
+                    : "replay:" + d.far?.recordingId, d.key));
         }
 
         private Drawn Find(GhostPlaybackState state, string key)

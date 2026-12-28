@@ -116,7 +116,17 @@ reason = "accessors to KerbalEVA's protected fields, looked up once, and the nam
 [[type]]
 name = "Parsek.KspTethersRead"
 default = "process"
-reason = "the members of KSP Tethers, looked up once, and its cables as last read: read again after 0.1 s of game time or a step back in it, so a load never sees the ones before it for longer"
+reason = "the members of KSP Tethers, looked up once"
+
+[[type]]
+name = "Parsek.KasRead"
+default = "process"
+reason = "the members of KAS, looked up once, and its link modules on the loaded ships, found again whenever a ship or a number of parts differs; one that is gone reads as null and is left out"
+
+[[type]]
+name = "Parsek.LiveCables"
+default = "process"
+reason = "the cables of all mods as last read: read again after 0.1 s of game time or a step back in it, so a load never sees the ones before it for longer"
 
 [[type]]
 name = "Parsek.GhostKerbalAnimator"

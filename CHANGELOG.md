@@ -10,6 +10,8 @@ Not released yet.
 
 - **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
+  kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in

@@ -14,6 +14,8 @@ namespace Parsek
         /// <summary>Thickness as a share of the width; 1 is round.</summary>
         internal float aspect = 1f;
         internal float tilesPerMeter = 7f;
+        /// <summary>The rope alone, with no collars; <see cref="fitting"/> is unset.</summary>
+        internal bool bare;
     }
 
     /// <summary>
@@ -67,7 +69,7 @@ namespace Parsek
             if (!ReferenceEquals(look, with))
             {
                 look = with;
-                renderer.sharedMaterials = new[] { with.rope, with.fitting };
+                renderer.sharedMaterials = with.bare ? new[] { with.rope } : new[] { with.rope, with.fitting };
             }
             vertices.Clear();
             normals.Clear();
@@ -77,24 +79,28 @@ namespace Parsek
             fittingTriangles.Clear();
 
             AddRope(nodes, count, upA);
-            float r = with.radius, collar = Math.Max(0.05f, r * 3f);
-            Vector3 b = nodes[count - 1];
-            AddCylinder(dirA * -0.01f, dirA * collar, r * 1.75f, upA);
-            AddCylinder(b + dirB * collar, b - dirB * 0.005f, r * 1.75f, CableShape.Perpendicular(dirB));
-            if (plateA) AddCylinder(dirA * -0.004f, dirA * 0.012f, r * 3.4f, upA);
-            if (plateB) AddCylinder(b + dirB * 0.012f, b - dirB * 0.004f, r * 3.4f, CableShape.Perpendicular(dirB));
+            if (!with.bare) AddFittings(nodes[count - 1], dirA, dirB, upA, plateA, plateB, with.radius);
 
             mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetTangents(tangents);
             mesh.SetUVs(0, uvs);
-            mesh.subMeshCount = 2;
+            mesh.subMeshCount = with.bare ? 1 : 2;
             mesh.SetTriangles(ropeTriangles, 0);
-            mesh.SetTriangles(fittingTriangles, 1);
+            if (!with.bare) mesh.SetTriangles(fittingTriangles, 1);
             mesh.RecalculateBounds();
             drawn.transform.SetPositionAndRotation(origin, Quaternion.identity);
             if (!drawn.activeSelf) drawn.SetActive(true);
+        }
+
+        private void AddFittings(Vector3 b, Vector3 dirA, Vector3 dirB, Vector3 upA, bool plateA, bool plateB, float r)
+        {
+            float collar = Math.Max(0.05f, r * 3f);
+            AddCylinder(dirA * -0.01f, dirA * collar, r * 1.75f, upA);
+            AddCylinder(b + dirB * collar, b - dirB * 0.005f, r * 1.75f, CableShape.Perpendicular(dirB));
+            if (plateA) AddCylinder(dirA * -0.004f, dirA * 0.012f, r * 3.4f, upA);
+            if (plateB) AddCylinder(b + dirB * 0.012f, b - dirB * 0.004f, r * 3.4f, CableShape.Perpendicular(dirB));
         }
 
         private void AddRope(Vector3[] nodes, int count, Vector3 upA)

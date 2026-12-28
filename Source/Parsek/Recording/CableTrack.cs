@@ -18,7 +18,7 @@ namespace Parsek
         public Vector3 normal;
     }
 
-    /// <summary>One line or cable as it hangs. The near end is on the ship or kerbal whose recording says so.</summary>
+    /// <summary>One line, cable or pipe as it hangs. The near end is on the ship or kerbal whose recording says so.</summary>
     internal struct CableState
     {
         /// <summary>The mod it is from (<see cref="CableTrack.KspTethers"/>).</summary>
@@ -34,6 +34,10 @@ namespace Parsek
         /// <summary>The ship at the far end: its persistentId and launch guid (null when unknown).</summary>
         public uint farShipPid;
         public string farShipGuid;
+        /// <summary>What draws it, as "part name/renderer name" (<see cref="CableTrack.Kas"/>); null for KSP Tethers.</summary>
+        public string look;
+        /// <summary>The part named in <see cref="look"/> is the far end: its own ship was not recorded.</summary>
+        public bool lookIsFar;
         /// <summary>It was clipped on now; false when the event only says again what already hung.</summary>
         public bool isNew;
     }
@@ -68,6 +72,8 @@ namespace Parsek
     internal static class CableTrack
     {
         internal const string KspTethers = "tethers";
+        /// <summary>Kerbal Attachment System: pipes, winch cables and hoses. They are always straight.</summary>
+        internal const string Kas = "kas";
 
         /// <summary>A change of length is written from this many metres, or this share of the length
         /// when that is more: a kerbal's line pays out all the time he moves away.</summary>
@@ -103,6 +109,7 @@ namespace Parsek
                 + ";near=" + FormatEnd(s.near)
                 + ";far=" + FormatEnd(s.far)
                 + ";farShip=" + s.farShipPid.ToString(ic) + ":" + (s.farShipGuid ?? "")
+                + (string.IsNullOrEmpty(s.look) ? "" : ";look=" + s.look + (s.lookIsFar ? ";from=far" : ""))
                 + (s.isNew ? ";new=1" : "");
         }
 
@@ -140,6 +147,8 @@ namespace Parsek
                     case "hangs": s.hangs = val == "1"; break;
                     case "near": near = TryParseEnd(val, out s.near); break;
                     case "far": far = TryParseEnd(val, out s.far); break;
+                    case "look": s.look = val; break;
+                    case "from": s.lookIsFar = val == "far"; break;
                     case "new": s.isNew = val == "1"; break;
                     case "farShip":
                         int colon = val.IndexOf(':');

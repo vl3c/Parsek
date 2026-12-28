@@ -642,9 +642,11 @@ Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` 
 
 Supply routes. A route needs a docking port or a claw, so a stop joined by a docked KAS pipe is refused (`ConnectionProducerClassifier`, kind `Unknown`). Resources pumped through an attached hose are no delivery.
 
-Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
+Known gaps. A connector that hangs loose from its winch or lies on the ground is not drawn on replays (it has no part at its end), nor is the small ball at the ends of a hose; when the pipe or winch is on a real ship nobody recorded, its parked pipe or connector stays visible beside the drawn one. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
-**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
+**Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). Its links on replays: built 2026-12-28, in-game cells `GhostKasLinks` (4), lane PP-118 (not flown yet).
+
+**On replays** (`docs/parsek-flight-recorder-design.md` 4.17). `KasRead` reads each link its mod draws, from the source module's `isLinked`, `linkTarget` and `linkRenderer.isStarted`; `KasLinkVisual` draws it from the prefab of the source part. A telescopic pipe is a copy of the `srcPartJoint` tree in the part's model, posed like `KASRendererTelescopicPipe.UpdateLinkLengthAndOrientation`; a cable or hose is a straight tube with a copy of the connector, posed like `KASRendererPipe` (KAS keeps those straight too, slack or not). `KASRendererBezierPipe` is in no part of KAS 1.12 and would be drawn straight.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are recorded and drawn on replays (`docs/parsek-flight-recorder-design.md` 4.17, todo KSP-TETHERS-NOT-ON-REPLAYS).

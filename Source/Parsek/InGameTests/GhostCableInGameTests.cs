@@ -16,6 +16,7 @@ namespace Parsek.InGameTests
     public class GhostCableInGameTests
     {
         private const string Category = "GhostCables";
+        private const string KasCategory = "GhostKasLinks";
         private const string Tag = "GhostCableTest";
         private const string CableObject = "Parsek_GhostCable";
         private const string PartName = "probeCoreOcto2.v2";
@@ -43,19 +44,34 @@ namespace Parsek.InGameTests
             return new SegmentEvent { ut = ut, type = SegmentEventType.CableHeld, details = CableTrack.Format(state) };
         }
 
-        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "A recorded cable is drawn from ghost to ghost while it hangs, not before, not after, and not when the far ship is at another moment; pictures in Screenshots/ghost-cables.png")]
-        public IEnumerator ACableIsDrawnBetweenTwoGhosts()
+        /// <summary>Two one-part flights of one mission; the far one has its own part id and launch guid.</summary>
+        private static void TwoShips(string nearPart, string farPart, double t0, out Recording near, out Recording far)
         {
-            if (MapView.MapIsEnabled) InGameAssert.Skip("the map is open");
-            double t0 = Planetarium.GetUniversalTime();
-            Recording near = ModPartModuleGhostTests.Fixture(PartName, t0), far = ModPartModuleGhostTests.Fixture(PartName, t0);
+            near = ModPartModuleGhostTests.Fixture(nearPart, t0);
+            far = ModPartModuleGhostTests.Fixture(farPart, t0);
             near.TreeId = far.TreeId = "parsektest-cables";
             near.RecordedVesselGuid = Guid.NewGuid().ToString("N");
             far.RecordedVesselGuid = FarGuid;
             far.VesselPersistentId = FarPart;
             foreach (ConfigNode snapshot in new[] { far.GhostVisualSnapshot, far.VesselSnapshot })
                 snapshot.GetNode("PART").SetValue("persistentId", FarPart.ToString(Ic));
+        }
+
+        private static void WriteSheet(byte[][][] tiles, string file)
+        {
+            byte[] sheet = PartParityImage.BuildAtlas(tiles, tiles[0].Length, Tile, out int width, out int height);
+            string folder = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty, "Screenshots");
+            Directory.CreateDirectory(folder);
+            FileIOUtils.SafeWriteBytes(PartParityPng.EncodeRgba(width, height, sheet), Path.Combine(folder, file), Tag);
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A recorded cable is drawn from ghost to ghost while it hangs, not before, not after, and not when the far ship is at another moment; pictures in Screenshots/ghost-cables.png")]
+        public IEnumerator ACableIsDrawnBetweenTwoGhosts()
+        {
+            if (MapView.MapIsEnabled) InGameAssert.Skip("the map is open");
+            double t0 = Planetarium.GetUniversalTime();
+            TwoShips(PartName, PartName, t0, out Recording near, out Recording far);
             // Floating with slack, taut, hanging.
             near.SegmentEvents.Add(Held(t0 + 10.0, true, 8f, false));
             near.SegmentEvents.Add(Held(t0 + 20.0, true, 5.4f, false));
@@ -128,11 +144,102 @@ namespace Parsek.InGameTests
                 UnityEngine.Object.Destroy(a.root);
                 UnityEngine.Object.Destroy(b.root);
             }
-            byte[] sheet = PartParityImage.BuildAtlas(tiles, 3, Tile, out int width, out int height);
-            string folder = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty, "Screenshots");
-            Directory.CreateDirectory(folder);
-            FileIOUtils.SafeWriteBytes(PartParityPng.EncodeRgba(width, height, sheet), Path.Combine(folder, "ghost-cables.png"), Tag);
+            WriteSheet(tiles, "ghost-cables.png");
             ParsekLog.Info(Tag, "sheet drawn: moments=3");
+        }
+
+        [InGameTest(Category = KasCategory, Scene = GameScenes.FLIGHT,
+            Description = "A recorded KAS pipe joins two ghosts, whichever of the two recordings has it; the ghost's own parked pipe is hidden meanwhile and back after; pictures in Screenshots/ghost-kas-pipe.png")]
+        public IEnumerator AKasPipeJoinsTwoGhosts()
+        {
+            const string source = "KAS.TJ1", target = "KAS.JS1";
+            if (PartLoader.getPartInfoByName(source) == null || PartLoader.getPartInfoByName(target) == null)
+                InGameAssert.Skip("KAS is not installed");
+            if (MapView.MapIsEnabled) InGameAssert.Skip("the map is open");
+            double t0 = Planetarium.GetUniversalTime();
+            var tiles = new byte[1][][] { new byte[2][] };
+            for (int side = 0; side < 2; side++)
+            {
+                // First the pipe's own ship says so, then, when that one was not the recorded one, the other.
+                bool lookIsFar = side == 1;
+                TwoShips(lookIsFar ? target : source, lookIsFar ? source : target, t0, out Recording near, out Recording far);
+                var state = new CableState
+                {
+                    mod = CableTrack.Kas, length = 2.164f, isNew = true, look = source + "/telescopicPipe", lookIsFar = lookIsFar,
+                    near = new CableEnd { partPid = 100000u, pos = new Vector3(0f, 0.0362f, 0f), normal = Vector3.up },
+                    farShipPid = FarPart, farShipGuid = FarGuid,
+                    far = new CableEnd { partPid = FarPart, pos = new Vector3(0f, 0.0362f, 0f), normal = Vector3.up },
+                };
+                near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 10.0, type = SegmentEventType.CableHeld, details = CableTrack.Format(state) });
+                near.SegmentEvents.Add(new SegmentEvent { ut = t0 + 20.0, type = SegmentEventType.CableReleased, details = CableTrack.FormatRelease(CableTrack.KeyOf(state)) });
+
+                GhostBuildResult a = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(near, "ParsekTest_KasNear");
+                GhostBuildResult b = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(far, "ParsekTest_KasFar");
+                InGameAssert.IsTrue(a?.root != null && b?.root != null, "no ghosts built");
+                var cables = new GhostCables(GhostVisualBuilder.FindGhostPartTransform);
+                PartParityCapture camera = PartParityCapture.Create(Tile);
+                try
+                {
+                    Vessel here = FlightGlobals.ActiveVessel;
+                    Transform frame = here.transform;
+                    Vector3 at = frame.position + frame.up * HeightMeters;
+                    a.root.transform.SetPositionAndRotation(at, frame.rotation);
+                    // Upside down above the other, and a little aside, so every joint of the pipe turns.
+                    b.root.transform.SetPositionAndRotation(at + frame.up * 1.8f + frame.right * 0.5f,
+                        frame.rotation * Quaternion.AngleAxis(180f, Vector3.forward));
+                    a.root.SetActive(true);
+                    b.root.SetActive(true);
+                    var stateA = new GhostPlaybackState { ghost = a.root, recordingId = near.RecordingId };
+                    var stateB = new GhostPlaybackState { ghost = b.root, recordingId = far.RecordingId };
+                    var ghosts = new Dictionary<int, GhostPlaybackState> { { 0, stateA }, { 1, stateB } };
+                    var more = new Dictionary<int, List<GhostPlaybackState>>();
+                    var rows = new List<Recording> { near, far };
+                    Transform parked = GhostKerbalRig.FindBelow(lookIsFar ? b.root.transform : a.root.transform, "srcPartJoint");
+                    InGameAssert.IsNotNull(parked, "the ghost has no parked pipe");
+                    int draws = 100000;
+                    List<GameObject> DrawAt(double ut)
+                    {
+                        stateA.drawnUT = stateB.drawnUT = ut;
+                        cables.Draw(ghosts, more, rows, null, ++draws);
+                        return UnityEngine.Object.FindObjectsOfType<Transform>().Where(t => t.name == "Parsek_GhostKasLink"
+                            && (t.position - at).magnitude < 5f).Select(t => t.gameObject).ToList();
+                    }
+
+                    InGameAssert.IsTrue(DrawAt(t0 + 5.0).Count == 0 && parked.gameObject.activeSelf, "drawn before it is linked");
+                    List<GameObject> drawn = DrawAt(t0 + 15.0);
+                    InGameAssert.AreEqual(1, drawn.Count, "one pipe");
+                    InGameAssert.IsFalse(parked.gameObject.activeSelf, "the parked pipe is still there");
+                    InGameAssert.AreEqual(0, drawn[0].GetComponentsInChildren<Collider>(true).Length, "it has a collider");
+                    Transform farJoint = GhostKerbalRig.FindBelow(drawn[0].transform, "tgtPartJoint");
+                    Transform end = lookIsFar ? a.root.transform : b.root.transform;
+                    Transform endPart = GhostVisualBuilder.FindGhostPartTransform(end.gameObject, lookIsFar ? 100000u : FarPart);
+                    float off = (farJoint.position - endPart.TransformPoint(new Vector3(0f, 0.0362f, 0f))).magnitude;
+                    ParsekLog.Info(Tag, string.Format(Ic, "kas pipe: lookIsFar={0} off={1:F4}", lookIsFar, off));
+                    InGameAssert.IsTrue(off < 0.02f, "the pipe ends " + off.ToString("F3", Ic) + " m off the far part");
+
+                    yield return new WaitForEndOfFrame();
+                    DrawAt(t0 + 15.0);
+                    List<Renderer> all = new[] { a.root, b.root, drawn[0] }
+                        .SelectMany(o => o.GetComponentsInChildren<Renderer>(false)).Where(r => r is MeshRenderer).ToList();
+                    PartParityAabb box = PartParityAabb.FromMinMax(new[] { -0.4, -0.2, -0.4 }, new[] { 0.9, 2.0, 0.4 });
+                    PartParityViewShot shot = camera.CaptureSides(a.root.transform, box, 4.0, TestCommandPartParitySweep.ViewSideC,
+                        all, new IList<Renderer>[] { all }, 1 << a.root.layer | 1);
+                    InGameAssert.IsTrue(shot.Error == null, shot.Error);
+                    tiles[0][side] = shot.Sides[0];
+
+                    InGameAssert.IsTrue(DrawAt(t0 + 21.0).Count == 0 && parked.gameObject.activeSelf, "the parked pipe is not back");
+                }
+                finally
+                {
+                    cables.Clear();
+                    camera.Dispose();
+                    UnityEngine.Object.Destroy(a.root);
+                    UnityEngine.Object.Destroy(b.root);
+                }
+                yield return null;
+            }
+            WriteSheet(tiles, "ghost-kas-pipe.png");
+            ParsekLog.Info(Tag, "kas sheet drawn: sides=2");
         }
     }
 }

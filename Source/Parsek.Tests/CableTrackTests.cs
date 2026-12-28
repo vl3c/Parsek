@@ -63,6 +63,27 @@ namespace Parsek.Tests
             Assert.Equal(Guid1, back.farShipGuid);
         }
 
+        [Fact]
+        public void Details_OfAKasLink_NameWhatDrawsIt()
+        {
+            CableState s = Line(2.16f);
+            s.mod = CableTrack.Kas;
+            s.line = false;
+            s.look = "KAS.TJ1/telescopicPipe";
+            string near = CableTrack.Format(s);
+            Assert.EndsWith(";look=KAS.TJ1/telescopicPipe", near);
+            s.lookIsFar = true;
+            Assert.EndsWith(";look=KAS.TJ1/telescopicPipe;from=far", CableTrack.Format(s));
+
+            Assert.True(CableTrack.TryParse(near, out CableState back));
+            Assert.Equal("KAS.TJ1/telescopicPipe", back.look);
+            Assert.False(back.lookIsFar);
+            Assert.True(CableTrack.TryParse(CableTrack.Format(s), out back));
+            Assert.True(back.lookIsFar);
+            // A line of KSP Tethers reads as before.
+            Assert.DoesNotContain("look=", CableTrack.Format(Line(5f)));
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]

@@ -82,7 +82,7 @@ Downloads are CKAN lifetime totals (section 6).
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | DONE for Rescaled, flown 2026-12-22 (size on replays, plumes per version); the classic version is built the same way and not flown | Small |
-| 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
+| 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves: built 2026-12-28, lane PP-118 not flown yet | Done; routes over a docked pipe are an open idea |
 | 3 | RealChute | 0.99M | DONE, flown 2026-12-21, lanes PP-16 and PP-17 (canopies replay per canopy, case size, VAB looks); an open canopy of RealChute's own parts can be up to 10% longer or shorter than the real one, which RealChute itself varies per flight | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic DONE, flown 2026-12-22; Station Science checked 2026-12-23, nothing to fix: its parts have no deploy to replay and its science reaches the timeline | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE for Near Future, Station Parts Expansion Redux and SystemHeat, flown 2026-12-22; Kerbal Atomics (0.94M), Cryo Engines (0.84M) and Cryo Tanks (0.72M) on the install `modded-nertea` since 2026-12-24, lanes PP-53 to PP-56 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
@@ -271,7 +271,7 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Probably nothing: pictures to compare | To check |
 | RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 not flown yet |
-| KAS, already supported | 0.61M | Its pipes and cables are not drawn | After KSP Tethers |
+| KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 not flown yet |
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 

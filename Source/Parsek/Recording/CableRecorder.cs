@@ -8,7 +8,7 @@ namespace Parsek
     /// Writes the lines and cables of one recorded ship or kerbal into its recording
     /// (<see cref="CableTrack"/>, design section 4.17). One per recorder, for the ship in focus and for
     /// each one in the background. A cable is written once: by the recording of the mod's own first end
-    /// (the kerbal of a safety line), else, when that ship is not recorded, by the other end's.
+    /// (the kerbal of a safety line, the winch or pipe part of a KAS link), else, when that ship is not recorded, by the other end's.
     /// </summary>
     internal sealed class CableRecorder
     {
@@ -30,8 +30,8 @@ namespace Parsek
         /// <returns>True when it added an event.</returns>
         internal bool Poll(Vessel v, Func<uint, bool> isRecorded, List<SegmentEvent> written, List<SegmentEvent> into, double ut, string tag)
         {
-            if (v == null || !KspTethersRead.Installed) return false;
-            List<LiveCable> cables = KspTethersRead.Cables(ut, out int read);
+            if (v == null || !LiveCables.Installed) return false;
+            List<LiveCable> cables = LiveCables.At(ut, out int read);
             if (looked && read == seenRead) return false;
             seenRead = read;
 

@@ -6,34 +6,6 @@ using UnityEngine;
 
 namespace Parsek
 {
-    /// <summary>One line or cable of a mod as it hangs in the game now.</summary>
-    internal struct LiveCable
-    {
-        internal string mod;
-        internal bool line;
-        internal float length;
-        internal bool hangs;
-        internal Vessel shipA, shipB;
-        internal CableEnd a, b;
-
-        /// <summary>As the recording of one of its two ships says it.</summary>
-        internal CableState SeenFrom(bool fromA)
-        {
-            Vessel far = fromA ? shipB : shipA;
-            return new CableState
-            {
-                mod = mod,
-                line = line,
-                length = length,
-                hangs = hangs,
-                near = fromA ? a : b,
-                far = fromA ? b : a,
-                farShipPid = far.persistentId,
-                farShipGuid = far.id != Guid.Empty ? VesselLaunchIdentity.LaunchGuidToText(far.id) : null,
-            };
-        }
-    }
-
     /// <summary>
     /// Reads the lines and cables of the mod KSP Tethers (1.1.0) by name: its list
     /// <c>TetherRegistry.All</c> is internal, and there is no compile-time reference. Only what holds is
@@ -43,8 +15,6 @@ namespace Parsek
     {
         internal const string AssemblyName = "KSPTethers";
         private const string Tag = "KspTethers";
-        /// <summary>The list is read again after this much game time; both recorders share one read.</summary>
-        internal const double ReadIntervalSeconds = 0.1;
 
         private const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic
             | BindingFlags.Instance | BindingFlags.Static;
@@ -52,10 +22,6 @@ namespace Parsek
         private static bool looked;
         private static FieldInfo all, ropeLength, localPos, localNormal;
         private static PropertyInfo kind, endA, endB, attached, endPart, endIsKerbal;
-
-        private static readonly List<LiveCable> cables = new List<LiveCable>();
-        private static double readUT = double.NaN;
-        private static int reads;
 
         internal static bool Installed
         {
@@ -66,31 +32,8 @@ namespace Parsek
             }
         }
 
-        /// <param name="read">Another number whenever the list was read again.</param>
-        internal static List<LiveCable> Cables(double ut, out int read)
-        {
-            // A UT before the last read is a rewind or another save.
-            if (!(ut >= readUT && ut - readUT < ReadIntervalSeconds))
-            {
-                readUT = ut;
-                reads++;
-                cables.Clear();
-                try
-                {
-                    ReadAll();
-                }
-                catch (Exception ex)
-                {
-                    cables.Clear();
-                    all = null;
-                    ParsekLog.Warn(Tag, $"Lines and cables can not be read: {ex.GetType().Name}: {ex.Message}; not recorded this session");
-                }
-            }
-            read = reads;
-            return cables;
-        }
-
-        private static void ReadAll()
+        /// <summary>Adds what holds now.</summary>
+        internal static void ReadInto(List<LiveCable> cables)
         {
             var list = all.GetValue(null) as IList;
             for (int i = 0; list != null && i < list.Count; i++)
@@ -115,6 +58,9 @@ namespace Parsek
                 });
             }
         }
+
+        /// <summary>The mod can not be read: nothing of it is recorded this session.</summary>
+        internal static void GiveUp() => all = null;
 
         private static CableEnd EndOf(object end, Part part)
         {

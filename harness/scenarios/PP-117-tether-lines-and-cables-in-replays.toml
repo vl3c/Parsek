@@ -115,7 +115,7 @@ forbidden = [
   "Cables not drawn: ",
   "cable event\\(s\\) unreadable",
   "its lines and cables can not be read",
-  "Lines and cables can not be read",
+  "Cables of [^\\r\\n]* can not be read",
   "evamove rejected reason=",
   "\\[Rewatch\\] Entry refused",
   "\\[Rewatch\\] Aborted phase=",

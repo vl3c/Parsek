@@ -1901,6 +1901,7 @@ matters because these are the categories a reader would reach for first:
 |---|---|---|---|---|
 | `LogContracts` | 10 | 10 | 2 | Ties `SpawnRotation` as the largest wireable category left. The 2 guarded members are the FLIGHT-scoped store / career pair; the other 8 are unconditional |
 | `GhostAudio` | 9 | 8 | 1 | One member is SPACECENTER-scoped, so it scene-skips at FLIGHT and the pin carries `skipped=1` |
+| `GhostKasLinks` | 4 | 4 | 0 | 0 | 0 | 4 | PP-118-kas-links-in-replays (FLIGHT, operator, `modded-parts`), authored 2026-12-28, not flown yet (todo KSP-TETHERS-NOT-ON-REPLAYS): 4 / 0 derived. A KAS pipe, winch cable and hose between the recorded ship and another one is written when linked and unlinked and its drawn copy compared piece by piece with the mod's own (skip without the mod), and a recorded pipe joins two ghosts from either of the two recordings | A |
 | `Diagnostics` | 6 | 6 | 1 | |
 | `MapPresence` | 5 | 5 | 2 | |
 | `KspApiSanity` | 5 | 5 | 3 | |
