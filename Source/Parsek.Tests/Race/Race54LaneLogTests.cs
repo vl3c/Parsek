@@ -85,7 +85,6 @@ namespace Parsek.Tests.Race
             ListHandles(ListHandlesKind.Board);
             Label("race54-a-has-them");
             session.Sync.Stop();
-            Assert.DoesNotContain(messages, m => m.Contains("onolith"));
             return string.Join("\n", log) + "\n";
         }
 
@@ -104,7 +103,7 @@ namespace Parsek.Tests.Race
         {
             Assert.Empty(Reds(Played));
             Assert.Equal(12, Patterns("required").Length);
-            Assert.Equal(4, Patterns("forbidden").Length);
+            Assert.Equal(3, Patterns("forbidden").Length);
         }
 
         [Theory]
@@ -121,7 +120,6 @@ namespace Parsek.Tests.Race
         [InlineData("the runway has another date at Ana's", "(b-flew ut=[\\s\\S]*?Kerbin/RunwayLanding [^\n]*@)41.25", "${1}42.25")]
         [InlineData("a cheated date scores", "Kerbin/LaunchPadLanding holders=none names=''", "Kerbin/LaunchPadLanding holders=x names='Bob'")]
         [InlineData("the anomaly is there from the pad", "(MISSIONMARK label=race54-b-on-pad .*\n)", "$1MilestoneAchieved 'POIKerbinKSC2'\n")]
-        [InlineData("a message names it", "(MISSIONMARK label=race54-a-has-them )", "Message posted: Bob found Monolith01\n$1")]
         [InlineData("an error", "(MISSIONMARK label=race54-a-has-them )", "[Parsek][ERROR][Race] x\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

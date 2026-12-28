@@ -13,7 +13,6 @@ tier = "operator"
 #   flown      Bob's ship goes from space to an anomaly, then comes down on the runway and on the pad of HIS space center, at
 #              slot 1: stock completes the anomaly and the three landings there, not only at the stock space center.
 #   received   Ana, back in her save, has the four rows on her board with Bob's dates.
-#   no name    No message names the anomaly (owner, 2026-12-28).
 #
 # HOW HE GETS THERE, and what that leaves unproved. `CheatTeleport op=position-direct`, stock's own Set Position call. The
 # flight carries the teleport's mark, so the dates are on every board and score nothing (design 7.12): no holder, 0 points.
@@ -42,7 +41,8 @@ tier = "operator"
 #   - the ship fell over or broke on the pad: the lane's own way (LowestPart, the ease-in), no defect of the entries.
 #
 # WHAT OTHER LANES HOLD: an exchanged flight in full is RACE-6's, an entry that changes hands RACE-7's, points of flown
-# firsts RCB-1's. The sets (all moons, flags on worlds) and the other worlds' anomalies are flown by nobody.
+# firsts RCB-1's. That no word names the anomaly is LadderAchievementsTests': a marked date brings no message, so this lane
+# could not see one. The sets (all moons, flags on worlds) and the other worlds' anomalies are flown by nobody.
 #
 # TIME. One boot, two new games, one load, one editor and one launch: 120 to 150 s expected, by RACE-6 without its rewatch.
 #
@@ -51,7 +51,7 @@ tier = "operator"
 # deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was; (8) operator, as every
 # race lane; (9) flight_efficiency.py after a flight.
 # =====================================================================================
-description = "The scoring table's extra entries, flown (multiplayer R7-15): Kerbin's green monolith stands in one place in both players' saves and no anomaly is beside a space center; Bob's ship goes to space, finds an anomaly and comes down on the runway and the pad of his own space center, and Ana's board has the four entries with his dates, without a word on which anomaly it was."
+description = "The scoring table's extra entries, flown (multiplayer R7-15): Kerbin's green monolith stands in one place in both players' saves and no anomaly is beside a space center; Bob's ship goes to space, finds an anomaly and comes down on the runway and the pad of his own space center, and Ana's board has the four entries with his dates."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-54", "career", "new-game", "save-switch", "editor", "teleport", "milestone", "board"]
 
@@ -161,8 +161,6 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # Which anomaly it was is for the others to find out.
-  "Message posted: [^\\n]*(?:POI|[Mm]onolith)",
   # The pad gives nobody an anomaly before the flight has left it.
   "MISSIONMARK label=race54-b-joined ut=(?:(?!MISSIONMARK label=race54-b-in-space ut=)[\\s\\S])*?MilestoneAchieved 'POI",
   "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
