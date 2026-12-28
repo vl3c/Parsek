@@ -1,4 +1,4 @@
-"""Fixture gates for `eva2-lko-shroud` and the two lanes that fly it, PP-88 and PP-89 (todo
+"""Fixture gates for `eva2-lko-shroud` and the two lanes that fly it, PP-93 and PP-94 (todo
 DECOUPLER-SHROUD-SUPPORT).
 
 Stdlib only; ASCII only; no em dashes.
@@ -17,8 +17,8 @@ from _fixture_corpus import load_toml
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS = os.path.dirname(_HERE)
-_PP88 = "PP-88-part-parity-decoupler-shroud.toml"
-_PP89 = "PP-89-decoupler-shroud-staging-replay.toml"
+_PP93 = "PP-93-part-parity-decoupler-shroud.toml"
+_PP94 = "PP-94-decoupler-shroud-staging-replay.toml"
 
 
 def _load_builder():
@@ -62,8 +62,8 @@ class DecouplerShroudLaneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.builder = _load_builder()
-        cls.pp88 = _spec(_PP88)
-        cls.pp89 = _spec(_PP89)
+        cls.pp93 = _spec(_PP93)
+        cls.pp94 = _spec(_PP94)
 
     @staticmethod
     def _matches(patterns, text):
@@ -71,7 +71,7 @@ class DecouplerShroudLaneTests(unittest.TestCase):
 
     def test_both_lanes_are_valid_and_fly_the_fixture_on_the_install_with_the_mod(self):
         registry = load_toml(os.path.join(_HARNESS, "coverage", "registry.toml"))
-        for spec in (self.pp88, self.pp89):
+        for spec in (self.pp93, self.pp94):
             with self.subTest(lane=spec["id"]):
                 self.assertEqual((), tuple(hlib.validate_spec(spec, registry).errors))
                 self.assertEqual("modded-procedural", spec["instanceProfile"])
@@ -84,18 +84,18 @@ class DecouplerShroudLaneTests(unittest.TestCase):
                           "pid=1 kind=DecouplerShroud: MissingMethodException: x")
                 self.assertTrue(self._matches(spec["expectations"]["logContracts"]["forbidden"], failed))
 
-    def test_pp88_sweeps_its_two_labels_report_only(self):
-        self.assertEqual(["pp88", "pp88s"], partparity.sweep_labels(self.pp88))
-        self.assertFalse(partparity.gating_armed(self.pp88["expectations"]))
-        runs = [s for s in self.pp88["driver"]["steps"]
+    def test_pp93_sweeps_its_two_labels_report_only(self):
+        self.assertEqual(["pp93", "pp93s"], partparity.sweep_labels(self.pp93))
+        self.assertFalse(partparity.gating_armed(self.pp93["expectations"]))
+        runs = [s for s in self.pp93["driver"]["steps"]
                 if s["cmd"] == hlib.PARTPARITY_VERB and s["args"]["op"] == "run"]
         self.assertEqual(["default", "shaped", "shaped"], [s["args"]["skins"] for s in runs])
         self.assertEqual(runs[1], runs[2])
         for step in runs:
             self.assertEqual(int(step["args"]["maxSeconds"]) + 60, step["budget"])
 
-    def test_pp88_reads_the_lines_the_game_writes(self):
-        required = self.pp88["expectations"]["logContracts"]["required"]
+    def test_pp93_reads_the_lines_the_game_writes(self):
+        required = self.pp93["expectations"]["logContracts"]["required"]
         event = ("[Parsek][VERBOSE][Recorder] Part event: ShroudJettisoned 'Decoupler.2' "
                  "pid=%d midx=0 value=0 (ModuleDecouplerShroud)" % self.builder.DECOUPLER_PID)
         self.assertEqual(1, len(self._matches(required, event)))
@@ -105,15 +105,15 @@ class DecouplerShroudLaneTests(unittest.TestCase):
         self.assertEqual(1, len(self._matches(required, built)))
         self.assertEqual([], self._matches(required, built.replace("shroud=yes ", "")))
 
-    def test_pp89_wants_a_ghost_with_the_shroud_and_its_staging(self):
-        required = self.pp89["expectations"]["logContracts"]["required"]
+    def test_pp94_wants_a_ghost_with_the_shroud_and_its_staging(self):
+        required = self.pp94["expectations"]["logContracts"]["required"]
         pid = self.builder.DECOUPLER_PID
-        start = "MISSIONMARK label=pp89-replay ut=423.1\n"
+        start = "MISSIONMARK label=pp94-replay ut=423.1\n"
         built = ("ProceduralShape built part='Decoupler.2' pid=%d kind=DecouplerShroud "
                  "shroud=yes copy=#1 ms=9.1 kept=4\n" % pid)
         gone = ("[GhostPartEvents] apply family=Decoupled surface=visibility rec=0 pid=%d "
                 "applied=25 skipped=0 reason=none\n" % pid)
-        end = "MISSIONMARK label=pp89-replay-done ut=460.0\n"
+        end = "MISSIONMARK label=pp94-replay-done ut=460.0\n"
         commit = "committree committed=true\n"
         self.assertEqual(2, len(self._matches(required, commit + start + built + gone + end)))
         self.assertEqual(1, len(self._matches(required, commit + start + gone + end)))
@@ -121,16 +121,16 @@ class DecouplerShroudLaneTests(unittest.TestCase):
         # A shape built before the commit is no ghost of this flight, nor is a staging after the replay.
         self.assertEqual([], self._matches(required, built + commit + start + end + gone))
 
-    def test_pp89_stages_between_its_pictures(self):
+    def test_pp94_stages_between_its_pictures(self):
         order = []
-        for step in self.pp89["driver"]["steps"]:
+        for step in self.pp94["driver"]["steps"]:
             if step["cmd"] == "WarpToUT":
                 order.append(float(step["args"]["ut"]))
             elif step["cmd"] in ("PartAction", "CaptureScreenshot", "InvokeRewindToLaunch"):
                 order.append(step["args"].get("button") or step["args"].get("label") or "rewind")
-        self.assertEqual([424.0, 440.0, "pp89-real-before", 450.0, "decouple", 454.0,
-                          "pp89-real-after", 470.0, "rewind", 428.0, 440.0, "pp89-replay-before",
-                          453.0, "pp89-replay-after", 460.0, "pp89-replay-apart"], order)
+        self.assertEqual([424.0, 440.0, "pp94-real-before", 450.0, "decouple", 454.0,
+                          "pp94-real-after", 470.0, "rewind", 428.0, 440.0, "pp94-replay-before",
+                          453.0, "pp94-replay-after", 460.0, "pp94-replay-apart"], order)
 
 
 if __name__ == "__main__":

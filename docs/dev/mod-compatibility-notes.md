@@ -576,7 +576,7 @@ ModuleManager puts `ModuleDecouplerShroud` on every part with a `ModuleDecouple`
 
 Known gaps. Loose shells vanish at the throw, as those of stock engine shrouds do. A decoupler that carries a stock `ModuleJettison` as well keeps that one's events, so its Decoupler Shroud stays until the decoupler leaves. A flight recorded before this support holds no throw event: a shroud thrown with the button, or by a decoupler that stays on the recorded ship, stays drawn there. The paint of Textures Unlimited is not drawn, on the shroud or on the ring. A shroud on a decoupler resized with TweakScale is placed as TweakScale Rescaled's source places it; not flown.
 
-**Status:** xUnit-proven (`ProceduralPartShapeTests`, `ModPartModuleTests` over both recorders). In-game cells `DecouplerShroud` (3, FLIGHT) and lanes PP-88 and PP-89 on `modded-procedural`, written 2026-12-28, not flown yet.
+**Status:** xUnit-proven (`ProceduralPartShapeTests`, `ModPartModuleTests` over both recorders). In-game cells `DecouplerShroud` (3, FLIGHT) and lanes PP-93 and PP-94 on `modded-procedural`, written 2026-12-28, not flown yet.
 
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.

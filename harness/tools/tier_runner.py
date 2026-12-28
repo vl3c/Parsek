@@ -205,7 +205,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # KSW-1 only), modded-planes, modded-rockets and modded-bluedog (modded-restock plus the
 # part packs, operator lanes PP-30 to PP-35 and, with Firefly, PP-73 to PP-76 only),
 # modded-discovery (stock-minimal plus ResearchBodies, operator lanes RBD-1 / CCR-1 only), modded-procedural (modded-restock plus the
-# procedural part mods, operator lanes PP-49 / PP-50 / PP-88 / PP-89 only), modded-nertea (modded-compat plus
+# procedural part mods, operator lanes PP-49 / PP-50 / PP-93 / PP-94 only), modded-nertea (modded-compat plus
 # Nertea's engine and tank packs, operator lanes PP-53 to PP-56 only), modded-b9aero (B9
 # Aerospace, SXT Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only),
 # modded-stations (modded-restock plus the station, shuttle and surface part packs, operator

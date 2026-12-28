@@ -139,7 +139,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-88 and PP-89 (todo
+# PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
 # DECOUPLER-SHROUD-SUPPORT).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).

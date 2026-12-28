@@ -5659,7 +5659,7 @@ stock offers it on the active vessel only (`partaction-collect-not-active-vessel
 refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
 counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
-`button=jettison part=<name>` (2026-12-28, lane PP-88) presses the `Jettison` event of a shroud, the same name on stock's
+`button=jettison part=<name>` (2026-12-28, lane PP-93) presses the `Jettison` event of a shroud, the same name on stock's
 `ModuleJettison` and on Decoupler Shroud's `ModuleDecouplerShroud`; a shroud already thrown is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name

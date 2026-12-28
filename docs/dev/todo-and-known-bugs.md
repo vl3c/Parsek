@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-88 and PP-89 not flown yet]
+## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-93 and PP-94 not flown yet]
 
 Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
 

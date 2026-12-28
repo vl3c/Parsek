@@ -2235,7 +2235,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 / PP-88 / PP-89 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  PP-50 / PP-93 / PP-94 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and

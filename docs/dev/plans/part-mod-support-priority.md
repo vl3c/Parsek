@@ -96,7 +96,7 @@ Downloads are CKAN lifetime totals (section 6).
 
 Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
 the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
-them. Lanes PP-88 and PP-89.
+them. Lanes PP-93 and PP-94.
 
 Not ranked, in work since the owner's go of 2026-12-28, not supported yet: the career mods Contract
 Configurator (contracts across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown)

@@ -4,7 +4,7 @@
 `eva2-lko-crewed` (Kerbal X in a 93 x 106 km orbit, the Kerbal X Probe 16 m beside it, clock
 UT 421.19) with its Title restamped and one MODULE added to Kerbal X's TD-25: a Decoupler Shroud
 of three shells around the heat shield and the pod's lower half (todo DECOUPLER-SHROUD-SUPPORT,
-the host of PP-88 and PP-89).
+the host of PP-93 and PP-94).
 
 The TD-25 sits under the pod's heat shield. Its explosive node is `top`, so a decouple leaves it
 on the lower stage, and the mod throws the shells because the part above it changed.

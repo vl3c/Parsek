@@ -6,8 +6,8 @@ instanceDir = "automation/modded-procedural"   # created by CLONE
 # modded-procedural = modded-restock PLUS the mods whose parts take the shape the player gives
 # them, all PINNED in pins.toml: Procedural Parts, Procedural Fairings and B9 Procedural Wings
 # (2026-12-23, todo PROCEDURAL-PART-SUPPORT) and Decoupler Shroud (2026-12-28, todo
-# DECOUPLER-SHROUD-SUPPORT). The part ghost parity lanes PP-49, PP-50 and PP-88 photograph their
-# parts, reshaped, beside their ghosts; PP-89 replays a staging that throws a shroud.
+# DECOUPLER-SHROUD-SUPPORT). The part ghost parity lanes PP-49, PP-50 and PP-93 photograph their
+# parts, reshaped, beside their ghosts; PP-94 replays a staging that throws a shroud.
 #
 # WHAT THEY NEED. ROUtils (Procedural Parts and Procedural Fairings) and, for ROUtils,
 # SerializationFix: both pinned. Decoupler Shroud needs SpaceTuxLibrary, which every modded-restock
@@ -106,7 +106,7 @@ reason = "Required by ROUtils."
 name = "DecouplerShroud"
 required = true
 pin = "decouplershroud"
-reason = "Owner request 2026-12-28: Decoupler Shroud 0.9.2; lanes PP-88 / PP-89."
+reason = "Owner request 2026-12-28: Decoupler Shroud 0.9.2; lanes PP-93 / PP-94."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
