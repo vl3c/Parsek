@@ -4,7 +4,10 @@ tier = "operator"
 # =====================================================================================
 # CCR-1: CONTRACTS OF A CONTRACT PACK (CONTRACT CONFIGURATOR) ACROSS A REWIND-TO-LAUNCH.
 # Todo STRATEGIA-SUPPORT, first part (owner go 2026-12-28, "Full support, contract packs
-# first"). AUTHORED 2026-12-28, NOT FLOWN YET.
+# first"). AUTHORED 2026-12-28. First full run 2026-12-28_1350: everything
+# it reached held (copy 1 withdrawn, both accepted contracts back once, no advance paid twice), but
+# it rewound 6 s after the accepts, before the mod had started its own contract, so the batch
+# skipped two of three cells (PARSEK-FAIL, a lane fault). Not green yet.
 #
 # THE PLAYER'S STORY. A career with a contract pack accepts two of its contracts at the Space
 # Center, and the pack starts a third on its own because the first is open, as Strategia's
@@ -20,18 +23,21 @@ tier = "operator"
 # space and stay out.
 #
 # THE TIMELINE (UTs are the plan):
-#   ~10    boot on the pad, recover the Flea: the Space Center, where the mod makes offers.
+#   ~10    boot at the Space Center (the mod's offer maker joins a save there, not on the pad),
+#          recover the Flea by its marker (the plain Recover leaves a dialog that blocks warp).
 #   100    the pack offers ParsekTestOffer (copy 1) and ParsekTestKept.
 #   L      the Settings Probe from the VAB, recorded on the pad and committed: the rewind save
 #          holds both offers.
 #   ~110   back at the Space Center: decline copy 1. The mod makes copy 2 under another guid.
 #   200    accept copy 2 and ParsekTestKept. The mod then accepts ParsekTestProgram itself.
-#   230    the rewind, to about L - 15 s.
+#   340    the rewind, to about L - 15 s. The wait runs at 1x: the mod looks at a contract type
+#          whose requirement failed again only after 60 real seconds, and waits 15 to 60 more
+#          after a pass that made nothing (ContractPreLoader, 2.14.0.0).
 #   after  copy 1 is on offer again (from the save) and is withdrawn, because copy 2 takes the
 #          one place later; ParsekTestKept is on offer again under its own guid, stays, and its
 #          Accept is refused by the click block.
 #   150    the mod has had some seconds to offer another copy: none.
-#   240    the clock passes the accepts again. The in-game batch reads each contract open once,
+#   350    the clock passes the accepts again. The in-game batch reads each contract open once,
 #          under the guid the timeline accepted, with nothing on offer beside it.
 #
 # RED WITHOUT THE FIX: no withdrawal, the accept of copy 1 is applied (a REJECTED step answers
@@ -41,7 +47,6 @@ tier = "operator"
 #   * The mod makes both offers within the real seconds of the first warp at 10x (it makes one
 #     contract per frame, and waits only after a full pass that made none), and copy 2 within
 #     those of the second.
-#   * The program's requirement is looked at again within the seconds of the warp to 230.
 #   * The rewound clock is below 150.
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, explicit-UT warps only. The
@@ -60,12 +65,11 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },  expect = "OK" },
   # Not the in-flight Recover: its summary dialog refuses the warp (`warp-locked
   # holders=MissionSummaryDialog`, first flight 2026-12-28).
-  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 120 },
   { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                     expect = "OK", budget = 60 },
   # The pack's first offers.
   { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },               expect = "OK", budget = 120 },
@@ -83,7 +87,7 @@ steps = [
   { cmd = "WarpToUT",       args = { ut = "200", maxRate = "10" },               expect = "OK", budget = 120 },
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestOffer" }, expect = "OK", budget = 60 },
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestKept" }, expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",       args = { ut = "230", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "340", maxRate = "1" },                expect = "OK", budget = 240 },
   # Back to before the accepts.
   { cmd = "MissionMark",    args = { label = "ccr1-rewind" },                    expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
@@ -96,7 +100,7 @@ steps = [
   { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestOffer" }, expect = "REJECTED", budget = 60 },
   # The dates pass again.
   { cmd = "MissionMark",    args = { label = "ccr1-cross" },                     expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "240", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "350", maxRate = "10" },               expect = "OK", budget = 120 },
   { cmd = "RunTests",       args = { category = "ContractPack" },                expect = "OK", budget = 300 },
   { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                        expect = "OK" },
@@ -148,7 +152,7 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 300 + exit 120 + KscMarkerRecover 60 + five warps 600 + editor 120 + launch 180 + StartRecording 180 +
+# LoadGame 300 + KscMarkerRecover 60 + five warps 720 + editor 120 + launch 180 + StartRecording 180 +
 # commit 120 + exit 120 + six KscAction 360 + rewind 300 + RunTests 300 + SaveGame 120, plus
 # short steps.
 budgetSeconds = 3000
