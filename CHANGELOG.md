@@ -50,6 +50,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
+  camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
 - **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and

@@ -957,6 +957,21 @@ Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), 
 
 **Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
 
+## Easy Vessel Switch - a click on another ship
+Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public domain), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
+
+**What was read.** The mod has no Harmony patches and writes nothing to the save. A ghost has no parts, so the mouse never finds one. After any switch the mod eases the camera over in 0.3 s; a watch puts its own camera back every frame.
+
+**The two clicks.** With its switch key held (left Alt), a click on a part runs `Controller.HandleVesselSelection`, which calls `FlightGlobals.ForceSetActiveVessel` for the part's ship: stock's call for the `[` / `]` keys, without Parsek's rules for them. With its focus key held (O), a click runs `HandleCameraFocusSelection`, which makes the part the camera's target.
+
+**What Parsek does.** `EasyVesselSwitchClickPatch` replaces that one call in the mod's method by `EasyVesselSwitch.Switch`, which gives it the gates of `VesselCycleReFlySwitchPatch`: refused for a ship outside a Re-Fly or while vessel switching is locked, then the merge / discard step, which switches by itself, else the mod's own switch with no intent armed. Unlike the keys, which only leave a watch, a click names a ship: in a near watch it ends the watch and then switches, as every Switch To does in a far watch (`design-far-watch.md` 8.5). A click that has a recording to decide is refused, with stock's own message, while the game cannot be saved (under acceleration, in the atmosphere, moving over the ground), as with the keys. The game's `CanSwitchVesselsNear` rule is not read, as the mod never read it. A ghost and a click during a far watch or a Mission Rewatch go to the patches of the stock method, as from any caller. `EasyVesselSwitchFocusPatch` skips the camera click while `HoldsFlightCameraForWatch`.
+
+**When the mod changes.** Both methods are found by name at load. If one is gone, or holds no such call: one warning, and that click works as before.
+
+**Log** (tag `EasyVesselSwitch`): `Easy Vessel Switch found: version=`, `Easy Vessel Switch click targetPid= route= preSwitch= watchEnded=`, `Easy Vessel Switch camera focus skipped`.
+
+**Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, flown green 2026-12-28 (`2026-12-28_1758`).
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 

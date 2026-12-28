@@ -253,6 +253,10 @@ Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It 
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
 (todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
 
+Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
+reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
+install `modded-parts`, lane EVS-1).
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo
