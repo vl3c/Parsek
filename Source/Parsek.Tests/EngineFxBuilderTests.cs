@@ -294,7 +294,7 @@ namespace Parsek.Tests
             node.AddValue("localPosition", "0, 0, 0.0");
             Assert.True(EngineFxBuilder.TryReadModelFxConfigEntry("MODEL_PARTICLE", node, "running", out EngineFxBuilder.ModelFxConfigEntry entry));
             AssertVector3Close(Vector3.zero, entry.localPos);
-            Assert.Null(EngineFxBuilder.LastValue(node, "localRotation"));
+            Assert.Null(GhostFxCurve.LastValue(node, "localRotation"));
         }
 
         [Theory]

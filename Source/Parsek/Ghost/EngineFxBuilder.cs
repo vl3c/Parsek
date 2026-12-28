@@ -139,24 +139,16 @@ namespace Parsek
             entry.transformName = transformName;
             entry.modelName = modelNode.GetValue("modelName") ?? string.Empty;
             entry.groupName = groupName;
-            entry.rawLocalRotation = LastValue(modelNode, "localRotation");
+            entry.rawLocalRotation = GhostFxCurve.LastValue(modelNode, "localRotation");
 
             // ModelMultiParticleFX, ModelParticleFX and SmokeScreen's node all read localPosition;
             // localOffset is PREFAB_PARTICLE's key, and one written here (Ven's LV-T15) does nothing.
             // The node of an older SmokeScreen, whose code was not checked, still takes either key.
-            string localPosition = LastValue(modelNode, "localPosition");
+            string localPosition = GhostFxCurve.LastValue(modelNode, "localPosition");
             if (string.IsNullOrEmpty(localPosition) && nodeType == "MODEL_MULTI_PARTICLE_PERSIST")
                 localPosition = modelNode.GetValue("localOffset");
             GhostVisualBuilder.TryParseVector3(localPosition, out entry.localPos);
             return true;
-        }
-
-        /// <summary>The value stock ends up with when a config writes a key twice: its loader sets the field
-        /// once per value (USI's nuclear engines write two positions).</summary>
-        internal static string LastValue(ConfigNode node, string key)
-        {
-            string[] values = node.GetValues(key);
-            return values == null || values.Length == 0 ? null : values[values.Length - 1];
         }
 
         /// <summary>
