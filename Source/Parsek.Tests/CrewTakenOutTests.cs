@@ -270,6 +270,37 @@ namespace Parsek.Tests
             Assert.False(Walk(start, half).IsReservedAt(Bill, 501));
         }
 
+        // catches: terminating the ship he left, or its retirement at the KSC, ending his hold on the
+        // ship he boarded since.
+        [Fact]
+        public void TheShipHeLeftIsTerminatedOrRetired_TheShipHeBoardedKeepsHim()
+        {
+            Recording left = Flight("left", new[] { Jeb, Bill }, new[] { Jeb }, TerminalState.Landed, 100, 500);
+            left.CrewTakenOutAlive = new List<CrewTakenOut> { Out(150, Bill) };
+            KerbalsModule.PopulateCrewEndStates(left);
+            var rows = new List<GameAction>
+            {
+                new GameAction { UT = 900, Type = GameActionType.VesselTerminated, RecordingId = "left" },
+            };
+            foreach (var state in left.CrewEndStates)
+                rows.Add(new GameAction
+                {
+                    UT = 100, Type = GameActionType.KerbalAssignment, RecordingId = "left",
+                    KerbalName = state.Key, KerbalRole = "Pilot", KerbalEndStateField = state.Value,
+                });
+            var takenOut = new Dictionary<string, Recording> { ["left"] = left };
+
+            var terminated = new Dictionary<string, List<KerbalsModule.RecoveryClosure>>();
+            Assert.Equal(1, KerbalsModule.CollectTerminationClosures(rows, terminated, takenOut));
+            Assert.Equal(new[] { Jeb }, terminated.Keys);
+
+            var retired = new Dictionary<string, List<KerbalsModule.RecoveryClosure>>();
+            int recoveries;
+            Assert.Equal(1, KerbalsModule.CollectKscRetirementClosures(
+                rows, new Dictionary<string, double> { ["left"] = 500 }, retired, null, out recoveries, takenOut));
+            Assert.Equal(new[] { Jeb }, retired.Keys);
+        }
+
         private static KerbalsModule Walk(params Recording[] recordings)
         {
             RecordingStore.ResetForTesting();

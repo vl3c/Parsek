@@ -166,7 +166,7 @@ namespace Parsek
                     $"row(s) for {recoveryClosures.Count.ToString(CultureInfo.InvariantCulture)} kerbal(s)");
             }
 
-            int terminationClosures = CollectTerminationClosures(crewRows, recoveryClosures);
+            int terminationClosures = CollectTerminationClosures(crewRows, recoveryClosures, takenOutByRecording);
             if (terminationClosures > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -198,7 +198,7 @@ namespace Parsek
                 int recoveryRowWins;
                 int retiredClosures = CollectKscRetirementClosures(
                     crewRows, kscRetiredEndUTs, recoveryClosures, treeIdByRecordingId,
-                    out recoveryRowWins);
+                    out recoveryRowWins, takenOutByRecording);
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {kscRetiredEndUTs.Count.ToString(CultureInfo.InvariantCulture)} KSC-retired " +
                     $"recording(s) free {retiredClosures.ToString(CultureInfo.InvariantCulture)} aboard crew " +
@@ -611,12 +611,15 @@ namespace Parsek
         /// vessel's crew stayed open forever, since the vessel no longer respawns for a later
         /// recovery to close it. The closure ends the reservation only; it is not a recovery.
         /// A tombstoned row is absent from the walk's action list, so the hold reopens with
-        /// it. One closure per (kerbal, owner): the earliest row. Returns the closures added.
+        /// it. One closure per (kerbal, owner): the earliest row. A kerbal a crew mod had taken
+        /// out before was not aboard and gets none (<see cref="IsTakenOutAliveRow"/>). Returns the
+        /// closures added.
         /// Pure.
         /// </summary>
         internal static int CollectTerminationClosures(
             IReadOnlyList<GameAction> actions,
-            Dictionary<string, List<RecoveryClosure>> into)
+            Dictionary<string, List<RecoveryClosure>> into,
+            IReadOnlyDictionary<string, Recording> takenOutByRecording = null)
         {
             if (actions == null || into == null) return 0;
             var terminatedAtByOwner = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -643,6 +646,7 @@ namespace Parsek
                 if (a.KerbalEndStateField != KerbalEndState.Aboard
                     && a.KerbalEndStateField != KerbalEndState.Unknown)
                     continue;
+                if (IsTakenOutAliveRow(a, takenOutByRecording)) continue;
                 double terminatedUT;
                 if (!terminatedAtByOwner.TryGetValue(a.RecordingId, out terminatedUT)) continue;
                 if (!seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
@@ -662,6 +666,22 @@ namespace Parsek
                 added++;
             }
             return added;
+        }
+
+        /// <summary>
+        /// Is <paramref name="row"/> the open row of a kerbal a crew mod took out of that ship alive?
+        /// What happens to the ship afterwards (terminated, parked at the KSC) is not his, and a
+        /// closure for it would also end his hold on another ship of the mission he boarded since:
+        /// <see cref="CollectTakenOutClosures"/> alone ends his holds. Pure.
+        /// </summary>
+        private static bool IsTakenOutAliveRow(
+            GameAction row, IReadOnlyDictionary<string, Recording> takenOutByRecording)
+        {
+            Recording rec;
+            return takenOutByRecording != null
+                && row.KerbalEndStateField == KerbalEndState.Unknown
+                && takenOutByRecording.TryGetValue(row.RecordingId, out rec)
+                && CrewTakenOutList.Contains(rec.CrewTakenOutAlive, row.KerbalName);
         }
 
         /// <summary>
@@ -765,7 +785,8 @@ namespace Parsek
             IReadOnlyDictionary<string, double> retiredEndUTByRecordingId,
             Dictionary<string, List<RecoveryClosure>> into,
             IReadOnlyDictionary<string, string> treeIdByRecordingId,
-            out int recordedRecoveryWins)
+            out int recordedRecoveryWins,
+            IReadOnlyDictionary<string, Recording> takenOutByRecording = null)
         {
             recordedRecoveryWins = 0;
             if (actions == null || retiredEndUTByRecordingId == null || into == null)
@@ -789,6 +810,7 @@ namespace Parsek
                 if (a.KerbalEndStateField != KerbalEndState.Aboard
                     && a.KerbalEndStateField != KerbalEndState.Unknown)
                     continue;
+                if (IsTakenOutAliveRow(a, takenOutByRecording)) continue;
 
                 double endUT;
                 if (!retiredEndUTByRecordingId.TryGetValue(a.RecordingId, out endUT)) continue;
