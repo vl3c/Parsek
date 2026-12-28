@@ -231,6 +231,10 @@ namespace Parsek.Tests
             // is reached through the module's list.
             literals.Add("CurrentSubtypeName");
             literals.Add("RealChute.Parachute");
+            // Strategia's classes have one name in two namespaces, so the code joins the two.
+            foreach (string space in Patches.StrategiaCompat.Namespaces)
+                foreach (string name in literals.Where(l => !l.Contains(".")).ToArray())
+                    literals.Add(space + "." + name);
             var unread = new List<string>();
             foreach (SupportedModType type in SupportedMods.All.SelectMany(m => m.types))
             {

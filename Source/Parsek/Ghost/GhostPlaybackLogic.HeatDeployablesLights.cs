@@ -143,8 +143,11 @@ namespace Parsek
 
         /// <summary>Fallback clip length when the prefab animation's own length is unreadable.</summary>
         internal const float DefaultDeployableClipSeconds = 3f;
-        internal const float MinDeployableClipSeconds = 0.25f;
-        internal const float MaxDeployableClipSeconds = 30f;
+        /// <summary>One physics step. A clip of a single frame (0.04 s: Raidernick's covers and panels that
+        /// come off) is over at once on the ship, and so on the ghost.</summary>
+        internal const float MinDeployableClipSeconds = 0.02f;
+        /// <summary>Room for the slowest clip read, a launch tower lift of Modular Launch Pads (100 s).</summary>
+        internal const float MaxDeployableClipSeconds = 120f;
 
         /// <summary>
         /// Clamps a prefab <c>AnimationState.length</c> into a plausible deployable-clip duration.
@@ -1225,6 +1228,11 @@ namespace Parsek
             if (!state.lightInfos.TryGetValue(partPersistentId, out info)
                 || info == null || info.lights == null)
                 return;
+            if (info.kerbalLamp != null)
+            {
+                WriteKerbalLamp(info, on, KerbalLampLights(on, state.lastRenderDistance));
+                return;
+            }
             // A fade that stopped short (a blink, a loop reset) left the module's lights dimmed.
             float target = on ? 1f : 0f;
             bool restore = on && info.level != target;
@@ -1238,6 +1246,28 @@ namespace Parsek
             info.level = target;
             WriteLightLensAndFlare(info, on);
             ApplyWaterfallLightFx(info);
+        }
+
+        /// <summary>
+        /// Pure: whether a helmet lamp that is on also casts its light. Every Unity light draws again
+        /// whatever stands in its 15 m, so of many replayed kerbals only those near enough to be seen
+        /// moving get one; the small flares on the helmet stay.
+        /// </summary>
+        internal static bool KerbalLampLights(bool on, double renderDistance)
+            => on && !(renderDistance > GhostKerbalAnimator.MaxDistanceMeters);
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteKerbalLamp(LightGhostInfo info, bool on, bool lights)
+        {
+            if (info.kerbalLamp.activeSelf != on)
+            {
+                info.kerbalLamp.SetActive(on);
+                ParsekLog.VerboseRateLimited(GhostKerbalRig.Tag, "lamp-" + info.partPersistentId + on,
+                    $"Kerbal helmet lamp shown: pid={info.partPersistentId} on={on} lights={(lights ? info.lights.Count : 0)}", 30.0);
+            }
+            for (int i = 0; i < info.lights.Count; i++)
+                if (info.lights[i] != null && info.lights[i].enabled != lights) info.lights[i].enabled = lights;
         }
 
         /// <summary>

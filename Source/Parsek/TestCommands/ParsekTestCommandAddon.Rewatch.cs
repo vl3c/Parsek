@@ -590,7 +590,7 @@ namespace Parsek.TestCommands
                 }
                 case RewatchProbeCheck.Look:
                 {
-                    if (!flight.TryTurnCabinHeadForSeam(args.Target, out float headPitch, out float headYaw))
+                    if (!flight.TryTurnHeadForSeam(args.Target, out float headPitch, out float headYaw))
                     {
                         RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "look=" + args.Target);
                         return;

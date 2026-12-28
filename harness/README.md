@@ -1422,11 +1422,13 @@ every install, changes nothing the lane judges, and keeps the lane out of a shar
 ```bash
 dotnet build ../Source/Parsek.Tests -m:2 -p:SkipKspDeploy=true
 python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-ghost-samples.jsonl \
-    --log results/<runId>_shots/KSP.log --save <the save folder the run was staged from> --tree <start of the tree id> \
+    --log results/<runId>_shots/KSP.log --save results/<runId>_save --tree <start of the tree id> \
     --out ../../logs/investigations/<topic>
 ```
 
-It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+Give the save the run left behind: a load can cut a recording in two, and the second half then has a new id every time, which
+only that save shares with the samples (a run stopped before it saved left the staged one). A slim save ("Flights on a local
+fixture are kept slim") is refused until `rebuild_local_save.py` has put it together. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
@@ -1891,14 +1893,16 @@ eat the owner's working space. `--remove` deletes copy K >= 2 under the
 machine lock: it refuses copy 1, a dir that aliases the dev install or is
 itself a link, a live slot lock, or a KSP running from the dir, and it unlinks
 every junction first, so the delete never follows one into the dev install.
-Provisioning refuses `EC-10` while any slot lock is live. Contract:
+Provisioning refuses `EC-10` while any slot lock is live. A profile's own copy goes
+only with `--remove-finished-profile`, which the owner's cleanup command passes for a
+profile whose lanes are done; a test session never uses it. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-realplume 50640; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-realplume 50640, modded-cryo 50700; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2235,7 +2239,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  PP-50 / PP-93 / PP-94 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
@@ -2244,7 +2248,13 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-sterling` (modded-compat plus
   Sterling Systems, Modular Launch Pads and smaller packs, operator lanes PP-78 to PP-81 only), then
   `modded-raidernick` (modded-restock plus the Raidernick packs and FASA, operator lanes PP-82 to PP-85 only), then
-  `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only); inside that, spec file order. A test pins that every
+  `modded-realplume` (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only), then
+  `modded-terrain` (stock-minimal plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus
+  ReStrategia, operator lanes SGA-1 / SGA-2 only), then `modded-range` (stock-minimal plus Physics Range Extender,
+  operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
+  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-background` (stock-minimal plus Background Resource
+  Processing, operator lane PP-130 only), then `modded-cryo` (stock-minimal plus
+  DeepFreeze and USI Life Support, operator lane FRZ-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -3553,7 +3563,8 @@ an entry to `fixtures/saves/README.md` in the same commit.
 
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
-bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+bodies), or one of `RetouchedFlights.cs`, whose record holds one thing more than the forge writes (a flight for a lane alone,
+in no matrix); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
 `forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only. A new entry
 in any list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
 

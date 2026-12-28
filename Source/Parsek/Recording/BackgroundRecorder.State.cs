@@ -76,6 +76,8 @@ namespace Parsek
             public HashSet<uint> jetpackDeployedParts = new HashSet<uint>();
             /// <summary>S4: pids whose KerbalEVA is ragdolled.</summary>
             public HashSet<uint> ragdollParts = new HashSet<uint>();
+            /// <summary>The motion last recorded per kerbal pid (see FlightRecorder.evaMotionTracks).</summary>
+            public readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
             public HashSet<uint> lightsOn = new HashSet<uint>();
             public HashSet<uint> blinkingLights = new HashSet<uint>();
             public Dictionary<uint, float> lightBlinkRates = new Dictionary<uint, float>();

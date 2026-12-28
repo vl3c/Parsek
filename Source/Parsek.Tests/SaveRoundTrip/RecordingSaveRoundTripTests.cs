@@ -69,8 +69,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
             .NotPersisted("the bounds read from the recording's own lists, kept with their change counters and "
                 + "compared on every read (todo FRAME-COST-MANY-RECORDINGS)", "boundsMemo")
-            .NotPersisted("names the path a read view of a launch aimed again holds, 0 on a stored recording",
-                "ViewPathKey")
+            .NotPersisted("what a read view of a launch aimed again holds of its path, not set on a stored recording",
+                "ViewPathKey", "ViewLeftOn")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
             .NotPersisted("names the recording a further ship's row is made from; the row is built, never stored",
@@ -200,9 +200,14 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec CrewSeatingSpec() => new FieldSpec(typeof(CrewSeating))
             .Fill("Raw", () => null);
 
+        // Likewise: CrewTakenOutTests pins a held KERBAL node.
+        internal static FieldSpec CrewTakenOutSpec() => new FieldSpec(typeof(CrewTakenOut))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
             Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
+            CrewTakenOutSpec(),
         };
     }
 
@@ -219,6 +224,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
+    [SaveRoundTripCovers(typeof(CrewTakenOutCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable

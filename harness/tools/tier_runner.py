@@ -205,7 +205,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # KSW-1 only), modded-planes, modded-rockets and modded-bluedog (modded-restock plus the
 # part packs, operator lanes PP-30 to PP-35 and, with Firefly, PP-73 to PP-76 only),
 # modded-discovery (stock-minimal plus ResearchBodies, operator lanes RBD-1 / CCR-1 only), modded-procedural (modded-restock plus the
-# procedural part mods, operator lanes PP-49 / PP-50 only), modded-nertea (modded-compat plus
+# procedural part mods, operator lanes PP-49 / PP-50 / PP-93 / PP-94 only), modded-nertea (modded-compat plus
 # Nertea's engine and tank packs, operator lanes PP-53 to PP-56 only), modded-b9aero (B9
 # Aerospace, SXT Continued and Ven's Stock Revamp, operator lanes PP-58 to PP-61 only),
 # modded-stations (modded-restock plus the station, shuttle and surface part packs, operator
@@ -214,7 +214,15 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and four smaller part
 # packs, operator lanes PP-78 to PP-81 only), modded-raidernick (the Raidernick packs and FASA,
-# operator lanes PP-82 to PP-85 only) and modded-realplume (stock-minimal plus RealPlume, operator
+# operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS, operator lanes
+# BPQ-1 and BPQ-2 only), modded-strategia (stock-minimal plus ReStrategia, operator lanes SGA-1
+# and SGA-2 only),
+# modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
+# modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
+# PP-88 and PP-90 only),
+# modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only),
+# modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
+# and modded-realplume (stock-minimal plus RealPlume, operator
 # lanes PP-86 and PP-87 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
@@ -225,7 +233,9 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-b9aero", "modded-stations", "modded-usi",
                                            "stock-nofixes",
                                            "modded-minor-planets", "modded-sterling",
-                                           "modded-raidernick", "modded-realplume")
+                                           "modded-raidernick", "modded-realplume", "modded-terrain",
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                           "modded-background", "modded-cryo")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

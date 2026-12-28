@@ -1539,6 +1539,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "eva2-lko-contract-done": (
             1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),
+        # PP-94 removes the same asteroid on the copy with the shroud.
+        "eva2-lko-shroud": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
+        ),
         # SPW-1 / SPW-3 remove the index-0 asteroid so the Space Center save after the
         # strip focuses the first `Duna Rocket Debris` (1165394793, Kerbin orbit).
         "laythe-park-nerv": (

@@ -1,0 +1,147 @@
+# =============================================================================
+# EVA-27: THE KERBALS OF A REPLAY MOVE.
+#
+# WHAT IT PROVES (todo KERBAL-REPLAY-ANIMATIONS). A recording notes what a kerbal does on EVA at every
+# change (walking, planting a flag, an EVA experiment, ...), and his ghost plays stock's own clip for
+# it. BEFORE: a replayed kerbal stood in the T pose of his model for the whole EVA.
+#
+# TWO HALVES. (1) The in-game category KerbalMotions on every loaded suit: each motion takes the pose
+# of stock's clip bone for bone, the pieces of the suit stay at their bones, the tools appear and go,
+# an older recording walks, and every motion is drawn to `kerbal-motions.png` (the lane's shots dir).
+# It runs first, on the unflown pad. (2) A real EVA: Jebediah leaves the pod, walks, plants a flag,
+# plays golf (the EVA kit's experiment, KerbalEVA picks golf on a warm world) and boards; then a
+# Mission Rewatch follows him, with a picture of the live and of the replayed golf and walk.
+#
+# HOST: MRW-12's. `gloops-airshow` (mk1-capsule on the pad, no recording) with the EVA experiments kit
+# in Jebediah's inventory: the golf button needs it.
+#
+# READING A RED. A missing `EvaMotionChanged ... motion=Golf` with the PartAction OK: stock did not
+# start the clip (the kerbal must stand, walk, run or float free). A missing `Kerbal motion shown` in the
+# rewatch with the events recorded: the ghost was past the 1000 m limit or never watched. A red
+# EveryMotionTakesStocksOwnPose names the suit, motion and bone.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) MRW-12's host; its flight has no walk, flag or kit;
+# (2) explicit-UT waits only; (3) dwells are the clips' lengths; (4)(5) no burns or coasts; (6) every
+# verb refuses at once; (7) the tree count and the batch split are exact;
+# (8) operator until a p50 exists; (9) one green run of 200 s.
+#
+# STATUS: AUTHORED 2026-12-28. Run 1 (2026-12-28_1333) red on 2 of 5 cells: lamp and parachute left behind
+# (fixed), and the plain female suit compared with the vintage one (the test, fixed). Run 2 (2026-12-28_1418):
+# all 6 cells green, the rewatch half refused at the camera step (fixed in the seam). Run 3 (2026-12-28_1433): PASS.
+# =============================================================================
+# Budget: load 300, batch 300, EVA verbs 120 + 90 + 180 + 120, waits 300, commit / exit / two saves 480,
+# rewatch 300 + 300, its waits 420.
+schema = 1
+id = "EVA-27-kerbals-move-in-replays"
+tier = "operator"
+description = "EVA-27 (todo KERBAL-REPLAY-ANIMATIONS): the in-game KerbalMotions category poses every suit's ghost against stock's own clips and draws every motion to a picture; then Jebediah walks, plants a flag and plays golf on the pad, and a Mission Rewatch shows him doing each of them."
+instanceProfile = "stock-minimal"
+tags = ["EVA-27", "eva", "kerbal-motions", "ingame-batch", "rewatch", "far-watch", "watch-mode", "flag-plant",
+        "ground-science", "kerbin", "sandbox", "save-compare"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "evaScienceKit"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "RunTests",          args = { category = "KerbalMotions" },                      expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "eva27 exit" },                            expect = "OK" },
+  { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
+  # Sideways, so that the camera sees him from the side for a while.
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "6" }, label = "mv", expect = "OK", budget = 90 },
+  { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.endUT+20}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVA", experiment = "evaScience" }, label = "gf", expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva27-live-golf" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+20}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "EvaBoard",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "SaveGame",          args = { name = "eva27-ref" },                              expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  # MRW-7's step: ] moves the watch from the pod to the kerbal.
+  { cmd = "WarpToUT",          args = { ut = "${ex.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
+  # Close enough to see his arms and legs.
+  { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "4", pitch = "8", heading = "60" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.startUT+3}", maxRate = "1" },         expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva27-replay-walk" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${mv.endUT+4}", maxRate = "1" },             expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva27-replay-planting" },                 expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${mv.endUT+17}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva27-replay-flag" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+3}", maxRate = "1" },                expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva27-replay-golf" },                     expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${gf.ut+15}", maxRate = "1" },               expect = "OK", budget = 60 },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "eva27-after" },                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["eva-branch"]
+D7  = ["flag-plant"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "eva27-ref", candidate = "eva27-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=7 passed=7 failed=0 skipped=0 category=KerbalMotions scene=FLIGHT",
+  "\\[KerbalMotions\\] sheet drawn: part=\\S+ motions=[1-9][0-9]+ ",
+  "Tree branch created: type=EVA",
+  # RECORDED: each thing he does, at its start.
+  "Part event: EvaMotionChanged 'kerbalEVA' pid=[0-9]+ motion=(WalkForward|WalkBack|Run) ut=",
+  "Part event: EvaMotionChanged 'kerbalEVA' pid=[0-9]+ motion=PlantFlag ut=",
+  "Part event: EvaMotionChanged 'kerbalEVA' pid=[0-9]+ motion=Golf ut=",
+  "Flag event captured",
+  "committree committed=true",
+  # REPLAYED: his ghost does the same, from the record, with the club in his hands.
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motions: rec=\\S+ pid=[0-9]+ source=recorded ",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=(WalkForward|WalkBack|Run) [^\\n]*source=recorded",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=PlantFlag [^\\n]*source=recorded",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal motion shown: rec=\\S+ pid=[0-9]+ motion=Golf [^\\n]*source=recorded",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal prop built: Flag pid=[0-9]+ meshes=[1-9]",
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Kerbal prop built: Golf pid=[0-9]+ meshes=[1-9]",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal prop not drawn",
+  "has no idle clip",
+  "evaboard (failed|refused)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

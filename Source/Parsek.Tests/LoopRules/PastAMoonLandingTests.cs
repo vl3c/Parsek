@@ -145,8 +145,10 @@ namespace Parsek.Tests.LoopRules
 
         // catches: a moon missed because a probe let go on the way from it holds the ship to its recorded path; a probe, or a piece that is no
         // member of the loop, left on the recorded path while the ship is on its new one; a landing beside its place.
-        [Fact]
-        public void WhatIsLetGoAfterTheMoon_GoesAlong_AndEachLandsAsRecorded()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhatIsLetGoAfterTheMoon_GoesAlong_AndEachLandsAsRecorded(bool route)
         {
             Listen();
             ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
@@ -154,6 +156,7 @@ namespace Parsek.Tests.LoopRules
             f.PutInStore();
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
             l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
+            l.Mission.IsRouteOwned = route;
             l.Build();
             Assert.True(l.Refusal == null, l.Refusal);
             Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
@@ -220,26 +223,6 @@ namespace Parsek.Tests.LoopRules
                 ParsekFlightPlaybackHost.SubstituteLaterPieces(l.Unit, live, rows);
                 return rows[stage].Points;
             }
-        }
-
-        // catches: a supply route whose ship is on another path than before, until routes take the rules of 1.0.7 together.
-        [Fact]
-        public void ARoute_IsBackOnItsRecordedPathBeforeItLetsAnythingGo()
-        {
-            Listen();
-            ForgedFlight f = WithAProbeLetGoAfterIke(out double parts);
-            f.PutInStore();
-            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
-            l.Mission.LoopRules107FromUT = l.Mission.LoopAnchorUT;
-            l.Mission.IsRouteOwned = true;
-            log.Clear();
-            l.Build();
-            Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
-            string aimed = log.Single(s => s.Contains("lands on Duna past Ike") && s.Contains("aimed=["));
-            Assert.DoesNotContain("letGoBy=", aimed);
-            MatchCollection back = Regex.Matches(aimed, @"from ship=\d+ burnUT=([0-9.]+)");
-            Assert.NotEmpty(back);
-            Assert.All(back.Cast<Match>(), m => Assert.True(double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) <= parts, aimed));
         }
 
         // Two moons are not aimed at together with the landing place: the landing is turned for its place, and the moons are

@@ -39,8 +39,8 @@ namespace Parsek
     // of an abandoned future was never paid on this timeline: the write applies its credited
     // part when the clock reaches it, and nothing is taken back for it.
     //
-    // Costs. A mod's cost (IsModCostRow, filed only inside a ModMoneyScope) is counted once by
-    // the same rule, in its own group: the walk charges the most any one timeline had paid by
+    // Costs. A mod's cost (IsModCostRow, and reputation it takes, IsModReputationLoss; filed only
+    // inside a ModMoneyScope) is counted once by the same rule, in its own group: the walk charges the most any one timeline had paid by
     // then, and stock's repeat of a charge is given back (a negative take-back). A refund
     // (ModMoneyScope.IsRefundReason) is a group of its own by the same rule, so it is absorbed
     // only against a refund another timeline got, never against missing costs: ResearchBodies
@@ -54,12 +54,13 @@ namespace Parsek
     internal static partial class LiveOnlyIncome
     {
         /// <summary>Pure: a mission or mod income gain the rule groups (a funds, science or
-        /// reputation earning under a non-cheat unconverted reason), or a mod's cost.</summary>
+        /// reputation earning under a non-cheat unconverted reason), or a mod's cost or
+        /// reputation loss.</summary>
         internal static bool IsAbsorbRow(GameAction row)
         {
             if (!IsModIncomeRow(row))
                 return false;
-            if (IsModCostRow(row))
+            if (IsModCostRow(row) || IsModReputationLoss(row))
                 return true;
             switch (row.Type)
             {
@@ -84,13 +85,14 @@ namespace Parsek
                 case GameActionType.FundsSpending: return "funds";
                 case GameActionType.ScienceLabEarning:
                 case GameActionType.ScienceSpending: return "science";
-                case GameActionType.ReputationEarning: return "reputation";
+                case GameActionType.ReputationEarning:
+                case GameActionType.ReputationPenalty: return "reputation";
                 default: return null;
             }
         }
 
         /// <summary>Pure: the captured amount of an absorb row in its own units (reputation
-        /// nominal, before stock's curve).</summary>
+        /// from a query is nominal, before stock's curve; a mod's is what stock applied).</summary>
         internal static double CapturedAmount(GameAction row)
         {
             if (row == null)
@@ -100,6 +102,7 @@ namespace Parsek
                 case GameActionType.FundsEarning: return row.FundsAwarded;
                 case GameActionType.ScienceLabEarning: return row.ScienceAwarded;
                 case GameActionType.ReputationEarning: return row.NominalRep;
+                case GameActionType.ReputationPenalty: return row.NominalPenalty;
                 case GameActionType.FundsSpending: return row.FundsSpent;
                 case GameActionType.ScienceSpending: return row.Cost;
                 default: return 0.0;
@@ -131,7 +134,7 @@ namespace Parsek
                 if (!(amount > 0.0) || double.IsInfinity(amount))
                     continue;
                 string costReason = null;
-                bool isCost = IsModCostRow(row);
+                bool isCost = IsModCostRow(row) || IsModReputationLoss(row);
                 bool isRefund = !isCost && ModMoneyScope.IsRefundReason(row.IncomeReason, out costReason);
                 string plan = (costReason ?? row.IncomeReason) + "|" + CurrencyOf(row);
                 string key = isCost ? "cost|" + plan : isRefund ? "refund|" + plan : plan;
@@ -228,6 +231,7 @@ namespace Parsek
                         // Stock charged a cost the timeline already paid: given back.
                         case GameActionType.FundsSpending: row.TakeBackFunds = -(float)d.TakeBack; break;
                         case GameActionType.ScienceSpending: row.TakeBackScience = -(float)d.TakeBack; break;
+                        case GameActionType.ReputationPenalty: row.TakeBackRep = -(float)d.TakeBack; break;
                     }
                     row.TakeBackWitness = "the " + row.IncomeReason + " " + CurrencyOf(row)
                         + (IsLoss(row) ? " cost another timeline paid (" : " income another timeline earned (")

@@ -205,6 +205,8 @@ namespace Parsek.Tests.LoopRules
             Assert.True(l.Refusal == null, l.Refusal);
             Assert.False(l.Unit.DrawsEachLaunch);
             double last = beside.frames.Last().ut, most = 0.0;
+            // catches: the predicted orbit after such a last section fading from a sample that lost the turn of the launch.
+            Assert.All(new[] { last - 1.0, m.DockUT + 3.0 }, ut => Assert.True(GhostPlaybackLogic.DrawsFromOwnSamples(l.Unit, row, ut, ut)));
             var probe = new ReplayProbe(l);
             foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, 2))
             {

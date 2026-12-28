@@ -27,6 +27,12 @@ namespace Parsek
     /// span since the last load is remembered, and the spawn removes from each snapshot converter
     /// clock the part of those spans that lies after the clock, so stock catches up only time that
     /// really passed.</para>
+    ///
+    /// <para>The same two rules hold for the clock Background Resource Processing keeps per ship
+    /// (<see cref="BackgroundResourceBridge"/>).</para>
+    ///
+    /// <para>A mod whose labs or converters keep a clock of their own beside or instead of stock's
+    /// has a row in <see cref="ModClockKey"/>, and that clock moves the same way.</para>
     /// </summary>
     internal static class ConverterJumpPolicy
     {
@@ -64,29 +70,54 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure over a ConfigNode: shifts the <c>lastUpdateTime</c> value of one unloaded
-        /// converter's module snapshot (<c>ProtoPartModuleSnapshot.moduleValues</c>).
+        /// The saved work clock a mod's own module keeps, or null: the module's class name, and the
+        /// name of the persistent field (the same on the live module and in the save) that holds the
+        /// UT up to which it has worked. 0 must mean "not working", which the policy leaves alone.
+        /// One row per class; a subclass needs its own. A module that is also a stock
+        /// <c>BaseConverter</c> has both clocks moved.
+        /// </summary>
+        internal static string ModClockKey(string moduleName)
+        {
+            switch (moduleName)
+            {
+                // Orbital Material Science (NEOS): Lab.OnStart works off now - last_active, a double
+                // kept as text, "0" while the lab rests.
+                case "MPL_Module":
+                case "MSL_Module":
+                case "MEP_Module":
+                case "Kemini_Module":
+                case "KEES_Lab":
+                    return "last_active";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// Pure over a ConfigNode: shifts one clock value (stock's <c>lastUpdateTime</c>, or the
+        /// <paramref name="key"/> of a mod's own clock) of an unloaded module's snapshot
+        /// (<c>ProtoPartModuleSnapshot.moduleValues</c>).
         /// </summary>
         internal static ShiftOutcome ShiftModuleSnapshot(
             ConfigNode moduleValues, double preJumpUT, double postJumpUT,
-            out double oldTime, out double newTime)
+            out double oldTime, out double newTime, string key = TimestampKey)
         {
             oldTime = 0.0;
             newTime = 0.0;
-            if (moduleValues == null || !moduleValues.HasValue(TimestampKey))
+            if (moduleValues == null || !moduleValues.HasValue(key))
                 return ShiftOutcome.NoValue;
 
-            string raw = moduleValues.GetValue(TimestampKey);
+            string raw = moduleValues.GetValue(key);
             if (!double.TryParse(raw, NumberStyles.Float, ic, out oldTime))
                 return ShiftOutcome.Unparseable;
 
             ShiftOutcome outcome = ComputeShiftedTimestamp(oldTime, preJumpUT, postJumpUT, out newTime);
             if (outcome == ShiftOutcome.Shifted)
-                moduleValues.SetValue(TimestampKey, newTime.ToString("R", ic));
+                moduleValues.SetValue(key, newTime.ToString("R", ic));
             return outcome;
         }
 
-        /// <summary>Per-jump tallies, logged as one summary line.</summary>
+        /// <summary>Per-jump tallies of clocks (a mod's converter can have two), logged as one summary line.</summary>
         internal struct JumpTally
         {
             internal int LoadedShifted;
@@ -115,7 +146,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure over the snapshots of one unloaded vessel: shifts every module the predicate
-        /// classifies as a converter. Modules are given as (moduleName, moduleValues) pairs.
+        /// classifies as a converter, and every mod clock (<see cref="ModClockKey"/>).
+        /// Modules are given as (moduleName, moduleValues) pairs.
         /// </summary>
         internal static void ShiftUnloadedVesselModules(
             IList<KeyValuePair<string, ConfigNode>> modules,
@@ -127,11 +159,13 @@ namespace Parsek
                 return;
             for (int i = 0; i < modules.Count; i++)
             {
-                if (!isConverterModule(modules[i].Key))
-                    continue;
-                ShiftOutcome outcome = ShiftModuleSnapshot(
-                    modules[i].Value, preJumpUT, postJumpUT, out _, out _);
-                tally.Count(outcome, loaded: false);
+                if (isConverterModule(modules[i].Key))
+                    tally.Count(ShiftModuleSnapshot(
+                        modules[i].Value, preJumpUT, postJumpUT, out _, out _), loaded: false);
+                string modKey = ModClockKey(modules[i].Key);
+                if (modKey != null)
+                    tally.Count(ShiftModuleSnapshot(
+                        modules[i].Value, preJumpUT, postJumpUT, out _, out _, modKey), loaded: false);
             }
         }
 
@@ -181,6 +215,9 @@ namespace Parsek
                 else
                     ApplyUnloaded(v, preJumpUT, postJumpUT, ref tally);
             }
+
+            BackgroundResourceBridge.SkipJumpedSpan(
+                vessels, GhostMapPresence.IsGhostMapVessel, preJumpUT, postJumpUT, jumpKind);
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
@@ -257,7 +294,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure over a spawning VESSEL node: applies <see cref="ComputeSpawnSnapshotTimestamp"/>
-        /// to every PART / MODULE the predicate classifies as a converter. Returns the number of
+        /// to every PART / MODULE the predicate classifies as a converter, and to every mod clock
+        /// (<see cref="ModClockKey"/>). Returns the number of
         /// modules shifted and the largest amount of time removed.
         /// </summary>
         internal static int ShiftSpawnSnapshotModules(
@@ -275,20 +313,32 @@ namespace Parsek
                 for (int m = 0; m < modules.Length; m++)
                 {
                     ConfigNode module = modules[m];
-                    if (!isConverterModule(module.GetValue("name")) || !module.HasValue(TimestampKey))
+                    string name = module.GetValue("name");
+                    double removed = isConverterModule(name)
+                        ? ShiftSpawnSnapshotClock(module, TimestampKey, spans, currentUT) : 0.0;
+                    string modKey = ModClockKey(name);
+                    if (modKey != null)
+                        removed = Math.Max(removed, ShiftSpawnSnapshotClock(module, modKey, spans, currentUT));
+                    if (!(removed > 0.0))
                         continue;
-                    if (!double.TryParse(module.GetValue(TimestampKey), NumberStyles.Float, ic,
-                            out double oldTime))
-                        continue;
-                    if (ComputeSpawnSnapshotTimestamp(oldTime, spans, currentUT, out double newTime)
-                        != ShiftOutcome.Shifted)
-                        continue;
-                    module.SetValue(TimestampKey, newTime.ToString("R", ic));
-                    maxRemoved = Math.Max(maxRemoved, newTime - oldTime);
+                    maxRemoved = Math.Max(maxRemoved, removed);
                     shifted++;
                 }
             }
             return shifted;
+        }
+
+        /// <summary>Pure: moves one clock of a spawning module; returns the time removed, 0 when it stays.</summary>
+        private static double ShiftSpawnSnapshotClock(
+            ConfigNode module, string key, IList<KeyValuePair<double, double>> spans, double currentUT)
+        {
+            if (!module.HasValue(key)
+                || !double.TryParse(module.GetValue(key), NumberStyles.Float, ic, out double oldTime)
+                || ComputeSpawnSnapshotTimestamp(oldTime, spans, currentUT, out double newTime)
+                    != ShiftOutcome.Shifted)
+                return 0.0;
+            module.SetValue(key, newTime.ToString("R", ic));
+            return newTime - oldTime;
         }
 
         /// <summary>
@@ -313,6 +363,13 @@ namespace Parsek
                         "Converter jump policy (spawn): {0} vessel={1} modules={2} removed={3:F1} spans={4} ut={5:F1}",
                         context ?? "?", spawnNode.GetValue("name") ?? "?", shifted, maxRemoved,
                         jumpedSpans.Count, now));
+            double background = BackgroundResourceBridge.ShiftSpawnState(spawnNode,
+                clock => ComputeSpawnSnapshotTimestamp(clock, jumpedSpans, now, out double shiftedClock)
+                    == ShiftOutcome.Shifted ? shiftedClock - clock : 0.0);
+            if (background > 0.0)
+                ParsekLog.Info(Tag,
+                    string.Format(ic, "Background production clock shifted (spawn): {0} vessel={1} removed={2:F1} ut={3:F1}",
+                        context ?? "?", spawnNode.GetValue("name") ?? "?", background, now));
         }
 
         /// <summary>True when the stock converter clock field resolved by reflection.</summary>
@@ -353,35 +410,73 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// Applies the policy to a mod's own clock on a live module, a <c>double</c> field or a
+        /// number kept as text. <see cref="ShiftOutcome.NoValue"/> when the class has no such field.
+        /// </summary>
+        internal static ShiftOutcome ShiftLoadedModClock(
+            object module, string fieldName, double pre, double post, out double oldTime, out double newTime)
+        {
+            oldTime = 0.0;
+            newTime = 0.0;
+            FieldInfo field = module?.GetType().GetField(fieldName,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (field == null)
+                return ShiftOutcome.NoValue;
+            object raw = field.GetValue(module);
+            if (raw is double number)
+                oldTime = number;
+            else if (!double.TryParse(raw as string, NumberStyles.Float, ic, out oldTime))
+                return ShiftOutcome.Unparseable;
+            ShiftOutcome outcome = ComputeShiftedTimestamp(oldTime, pre, post, out newTime);
+            if (outcome == ShiftOutcome.Shifted)
+                field.SetValue(module, raw is double ? (object)newTime : newTime.ToString("R", ic));
+            return outcome;
+        }
+
         private static void ApplyLoaded(Vessel v, double pre, double post, ref JumpTally tally)
         {
             if (v.parts == null) return;
             if (lastUpdateTimeField == null)
-            {
                 tally.Unreadable++;
-                return;
-            }
             for (int pi = 0; pi < v.parts.Count; pi++)
             {
                 Part p = v.parts[pi];
                 if (p == null || p.Modules == null) continue;
                 for (int m = 0; m < p.Modules.Count; m++)
                 {
-                    var converter = p.Modules[m] as BaseConverter;
-                    if (converter == null) continue;
-                    ShiftOutcome outcome = ShiftLoadedConverter(
-                        converter, pre, post, out double oldTime, out double newTime);
-                    if (outcome == ShiftOutcome.Shifted)
+                    PartModule module = p.Modules[m];
+                    if (module == null) continue;
+                    if (lastUpdateTimeField != null && module is BaseConverter converter)
                     {
-                        ParsekLog.Verbose(Tag,
-                            string.Format(ic,
-                                "Converter timestamp shifted (loaded): vessel={0} part={1} module={2} old={3:F1} new={4:F1}",
-                                Recording.ResolveLocalizedName(v.vesselName), p.partInfo?.name ?? "?",
-                                converter.GetType().Name, oldTime, newTime));
+                        ShiftOutcome outcome = ShiftLoadedConverter(
+                            converter, pre, post, out double oldTime, out double newTime);
+                        CountLoaded(v, p, module, outcome, oldTime, newTime, ref tally);
                     }
-                    tally.Count(outcome, loaded: true);
+                    string modKey = ModClockKey(module.GetType().Name);
+                    if (modKey != null)
+                    {
+                        ShiftOutcome outcome = ShiftLoadedModClock(
+                            module, modKey, pre, post, out double oldTime, out double newTime);
+                        CountLoaded(v, p, module, outcome, oldTime, newTime, ref tally);
+                    }
                 }
             }
+        }
+
+        private static void CountLoaded(
+            Vessel v, Part p, PartModule module, ShiftOutcome outcome, double oldTime, double newTime,
+            ref JumpTally tally)
+        {
+            if (outcome == ShiftOutcome.Shifted)
+            {
+                ParsekLog.Verbose(Tag,
+                    string.Format(ic,
+                        "Converter timestamp shifted (loaded): vessel={0} part={1} module={2} old={3:F1} new={4:F1}",
+                        Recording.ResolveLocalizedName(v.vesselName), p.partInfo?.name ?? "?",
+                        module.GetType().Name, oldTime, newTime));
+            }
+            tally.Count(outcome, loaded: true);
         }
 
         private static void ApplyUnloaded(Vessel v, double pre, double post, ref JumpTally tally)

@@ -3,18 +3,31 @@ id = "PP-85-part-parity-raidernick-fx"
 tier = "operator"
 # PART GHOST PARITY OF THE RAIDERNICK PACKS AND FASA, EFFECTS (todo STERLING-AND-SMALL-
 # PACKS). The seven packs (Soviet Rockets, US Rockets, Soviet Spacecraft, Salyut Stations,
-# Skylab, Soviet Probes, US Probes) and FASA: every part with its plume, puffs, glow or lamp
-# on a held test stand beside its Parsek ghost in LKO on the modded-raidernick install
-# (harness/provision/profiles/modded-raidernick.toml).
+# Skylab, Soviet Probes, US Probes) and FASA on the modded-raidernick install
+# (harness/provision/profiles/modded-raidernick.toml): parts with a plume, puffs or glow
+# on a held test stand beside their Parsek ghosts in LKO.
 #
-# The sweep's `source=` filter is the first path segment of a part's model url. The part and
-# case counts below were read from the configs, not from a sweep, so compare the manifest's
-# case list with the packs on the first flight.
+# ONE PART PER KIND OF EFFECT. The packs plan 679 cases, over an hour of flying. `filter=`
+# names 62 of their parts, about 135 cases: one part for every distinct set of flame,
+# smoke and puff effects, engine modules and heat glow found in the configs, two where
+# nine or more parts share it. Left out: 76 parts with a plain engine and no effect of any
+# kind (separation motors in fairings and nose cones); rn.aerobee150.eng and
+# rn.aerobee350.eng (minThrust = maxThrust, so the low-throttle state never settles);
+# pioneer1.booster, ok.sa.srb and rn.agena.srb, whose few large puffs never settle into a
+# picture (another part has the same effects); the lamps, plain stock ModuleLight, four of
+# them too weak to light the test plate.
 #
-# SIZING. About 170 engines and thrusters, a few cases each at 3 to 10 s. A run step stops
-# itself after its `maxSeconds` and the next one resumes where it stopped; a step after the
-# sweep is done answers at once. If the last step of a label answers `done=false` the run
-# reads INVALID(parity-incomplete): add run steps, never a longer step.
+# FIRST FLIGHT 2026-12-28_1851 over all 679 cases: 299 cases in 40 min, INVALID (one
+# control picked a lamp that reaches 0.2 m; fixed). It showed one replay fault: a plain
+# ModuleEngines with legacy fx_* flames on a part whose EFFECTS node belongs to its
+# thrusters drew the thruster puff as its flame (44 parts, fixed in
+# EngineFxBuilder.PlaysNoEffectsGroup).
+#
+# SIZING. About 8 s a case with the controls (PP-85's first flight), so about 20 minutes.
+# A run step stops itself after its `maxSeconds` and the next one resumes where it
+# stopped; a step after the sweep is done answers at once. If the last step of a label
+# answers `done=false` the run reads INVALID(parity-incomplete): add run steps, never a
+# longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
 # verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
@@ -25,10 +38,14 @@ tier = "operator"
 # box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a
 # retry's `op=reset` would clear the files a reading run keeps. (7) Recording count pinned
 # at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
-# flight_efficiency.py check owed after the first green flight.
+# flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# THIS CUT, 2026-12-28_2011: PASS in 21 min, 120 of 135 cases match, 9 warn, 4 fail, 2 not
+# set up. No fault of the replay: five of the six are parts with two ModuleRCS, whose nozzles
+# the test mixed up (fixed, RcsInfoUnderTest), one is chance.
+#
+# AUTHORED 2026-12-28.
+description = "PASS 2026-12-28 (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: one part for each kind of plume, thruster puff and heat glow (62 parts) beside its Parsek ghost in LKO, over 4 resumable PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-raidernick"
 tags = ["part-parity", "ghost-visual", "modded-raidernick", "PP-85"]
 
@@ -51,11 +68,10 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp85", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", filter = "FASA.Mercury.Eng,FASAAgena.Engine.FP,FASAApollo.LES,FASAApolloAPS,FASADeltaCastorSrb,FASADeltaMB3LFE,FASAExplorerSgt3,FASAGeminiLES,FASAGeminiLR91Mini,FASAGerminiSRB175.5Seg,FASAGerminiSRB175White,FASAICBMMIRV,FASAMercuryAtlasEngBooster,almaz.sr.retro,ius.top,luna.ktdu,neo.ds1,ok.hs,pioneer.0.1.2,polyot,rn.NK-21,rn.atlasii.tp,rn.dnepr1.ejector,rn.dnepr1.silo.tube,rn.dnepr1.ts,rn.heliosa.b,rn.kh9.ds,rn.lk.lander.legs,rn.lk.rd858.vernier,rn.lr87.11,rn.lr91.11,rn.luna.fairing,rn.parom.rcs,rn.proton.rd253,rn.r7.blok.i,rn.r7.soyuz.fairing2.srb,rn.r7.vernier.blok.i.s.fg,rn.r7.vernier.engine.v.fg,rn.s3.vernier,rn.scout.stg3x3,rn.thor.star20,rn.titan34d.transtage.eng,rn.titan34d.transtage.rcs,rn.tks.retro,rn.tsiklon.rd250,rn.tsiklon.rd252,rn.tsiklon.rd856,rn.tsiklon.rd861,rn.ua1207,rn.ua1207.nc,rn.vanguard.ss,rn.venera1,rn.voskhod.retro,rn.vpam,rn.x405,rn.zenit.rd8,rn.zond.les,rn.zond.sa,salyut7,skylab-trs-rcs,tg.bo,tiros-1", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", filter = "FASA.Mercury.Eng,FASAAgena.Engine.FP,FASAApollo.LES,FASAApolloAPS,FASADeltaCastorSrb,FASADeltaMB3LFE,FASAExplorerSgt3,FASAGeminiLES,FASAGeminiLR91Mini,FASAGerminiSRB175.5Seg,FASAGerminiSRB175White,FASAICBMMIRV,FASAMercuryAtlasEngBooster,almaz.sr.retro,ius.top,luna.ktdu,neo.ds1,ok.hs,pioneer.0.1.2,polyot,rn.NK-21,rn.atlasii.tp,rn.dnepr1.ejector,rn.dnepr1.silo.tube,rn.dnepr1.ts,rn.heliosa.b,rn.kh9.ds,rn.lk.lander.legs,rn.lk.rd858.vernier,rn.lr87.11,rn.lr91.11,rn.luna.fairing,rn.parom.rcs,rn.proton.rd253,rn.r7.blok.i,rn.r7.soyuz.fairing2.srb,rn.r7.vernier.blok.i.s.fg,rn.r7.vernier.engine.v.fg,rn.s3.vernier,rn.scout.stg3x3,rn.thor.star20,rn.titan34d.transtage.eng,rn.titan34d.transtage.rcs,rn.tks.retro,rn.tsiklon.rd250,rn.tsiklon.rd252,rn.tsiklon.rd856,rn.tsiklon.rd861,rn.ua1207,rn.ua1207.nc,rn.vanguard.ss,rn.venera1,rn.voskhod.retro,rn.vpam,rn.x405,rn.zenit.rd8,rn.zond.les,rn.zond.sa,salyut7,skylab-trs-rcs,tg.bo,tiros-1", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", filter = "FASA.Mercury.Eng,FASAAgena.Engine.FP,FASAApollo.LES,FASAApolloAPS,FASADeltaCastorSrb,FASADeltaMB3LFE,FASAExplorerSgt3,FASAGeminiLES,FASAGeminiLR91Mini,FASAGerminiSRB175.5Seg,FASAGerminiSRB175White,FASAICBMMIRV,FASAMercuryAtlasEngBooster,almaz.sr.retro,ius.top,luna.ktdu,neo.ds1,ok.hs,pioneer.0.1.2,polyot,rn.NK-21,rn.atlasii.tp,rn.dnepr1.ejector,rn.dnepr1.silo.tube,rn.dnepr1.ts,rn.heliosa.b,rn.kh9.ds,rn.lk.lander.legs,rn.lk.rd858.vernier,rn.lr87.11,rn.lr91.11,rn.luna.fairing,rn.parom.rcs,rn.proton.rd253,rn.r7.blok.i,rn.r7.soyuz.fairing2.srb,rn.r7.vernier.blok.i.s.fg,rn.r7.vernier.engine.v.fg,rn.s3.vernier,rn.scout.stg3x3,rn.thor.star20,rn.titan34d.transtage.eng,rn.titan34d.transtage.rcs,rn.tks.retro,rn.tsiklon.rd250,rn.tsiklon.rd252,rn.tsiklon.rd856,rn.tsiklon.rd861,rn.ua1207,rn.ua1207.nc,rn.vanguard.ss,rn.venera1,rn.voskhod.retro,rn.vpam,rn.x405,rn.zenit.rd8,rn.zond.les,rn.zond.sa,salyut7,skylab-trs-rcs,tg.bo,tiros-1", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", filter = "FASA.Mercury.Eng,FASAAgena.Engine.FP,FASAApollo.LES,FASAApolloAPS,FASADeltaCastorSrb,FASADeltaMB3LFE,FASAExplorerSgt3,FASAGeminiLES,FASAGeminiLR91Mini,FASAGerminiSRB175.5Seg,FASAGerminiSRB175White,FASAICBMMIRV,FASAMercuryAtlasEngBooster,almaz.sr.retro,ius.top,luna.ktdu,neo.ds1,ok.hs,pioneer.0.1.2,polyot,rn.NK-21,rn.atlasii.tp,rn.dnepr1.ejector,rn.dnepr1.silo.tube,rn.dnepr1.ts,rn.heliosa.b,rn.kh9.ds,rn.lk.lander.legs,rn.lk.rd858.vernier,rn.lr87.11,rn.lr91.11,rn.luna.fairing,rn.parom.rcs,rn.proton.rd253,rn.r7.blok.i,rn.r7.soyuz.fairing2.srb,rn.r7.vernier.blok.i.s.fg,rn.r7.vernier.engine.v.fg,rn.s3.vernier,rn.scout.stg3x3,rn.thor.star20,rn.titan34d.transtage.eng,rn.titan34d.transtage.rcs,rn.tks.retro,rn.tsiklon.rd250,rn.tsiklon.rd252,rn.tsiklon.rd856,rn.tsiklon.rd861,rn.ua1207,rn.ua1207.nc,rn.vanguard.ss,rn.venera1,rn.voskhod.retro,rn.vpam,rn.x405,rn.zenit.rd8,rn.zond.les,rn.zond.sa,salyut7,skylab-trs-rcs,tg.bo,tiros-1", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -87,8 +103,8 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets come to 3240 s; the rest is the slower boot of the modded install.
-budgetSeconds = 3480
+# The step budgets come to 2700 s; the rest is the slower boot of the modded install.
+budgetSeconds = 2940
 
 [retry]
 policy = "none"

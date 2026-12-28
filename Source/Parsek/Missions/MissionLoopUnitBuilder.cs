@@ -809,8 +809,11 @@ namespace Parsek
             // Where ships part, each is drawn until the last of them is there. How long that is on its own clock differs with
             // the laps each launch leaves out: its window is long enough for all, and LaunchTimings.FlightEndUT ends it.
             double restSeconds = launch.Parted == null ? 0.0 : spanEndUT - spanStartUT;
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = WithSeams(WithDrawnTails(
-                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex), committed);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnWindows(bool stationsRecordedAgain) => WithSeams(WithDrawnTails(
+                launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain), committed);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(
+                // A supply route flies to the real one and holds without it, so there is none to draw in its place.
+                stationsRecordedAgain: launch.Parted == null && settings.ReadsStationsAsFlown);
             if (launch.Parted != null)
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
                     ship.MemberWindows = WithSeams(WithDrawnTails(
@@ -898,6 +901,9 @@ namespace Parsek
                     || stationLock.BasesLeftOut > 0,
                 parted: parted,
                 lapsLeftOutSeconds: timing.LapsLeftOutSeconds);
+            // Where copies of the flight overlap no scene asks for the real station: it would stand there twice.
+            if (unit.HasStationTails && GhostPlaybackLogic.UnitMemberOverlaps(unit))
+                unit = unit.WithMemberWindows(DrawnWindows(stationsRecordedAgain: false));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -1736,7 +1742,9 @@ namespace Parsek
         /// Quantizes a cadence to the nearest multiple of <paramref name="p"/> at or ABOVE the
         /// cadence (which is already floored at MinCycleDuration / the overlap cap). Rounds UP so
         /// the quantized cadence never drops below the existing floor, keeping the instance-count
-        /// cap intact. A degenerate P (&lt;= 0 / NaN) leaves the cadence unchanged. Pure.
+        /// cap intact. A multiple that falls short by a rounding error is taken, but the cadence itself is
+        /// returned then: a flight of that length would overlap itself. A degenerate P (&lt;= 0 / NaN) leaves
+        /// the cadence unchanged. Pure.
         /// </summary>
         internal static double QuantizeCadenceToMultipleOfP(double cadence, double p)
         {
@@ -1748,7 +1756,7 @@ namespace Parsek
             double k = Math.Ceiling(cadence / p - 1e-9);
             if (k < 1.0)
                 k = 1.0;
-            return k * p;
+            return Math.Max(k * p, cadence);
         }
 
         /// <summary>

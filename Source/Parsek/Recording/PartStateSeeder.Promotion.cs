@@ -679,12 +679,14 @@ namespace Parsek
         /// <summary>
         /// Whether the seeder and the snapshot reader read the same lamp: a ModuleLight by its
         /// exact name, else the part's FIRST ModuleColorChanger when the seeder tracks it
-        /// (toggleInFlight).
+        /// (toggleInFlight). A kerbal's is his helmet lamp.
         /// </summary>
         private static bool HasSnapshotReadableLight(Part p)
         {
             var light = p.FindModuleImplementing<ModuleLight>();
             if (light != null) return light.moduleName == "ModuleLight";
+            var kerbal = p.FindModuleImplementing<KerbalEVA>();
+            if (kerbal != null) return kerbal.moduleName == "KerbalEVA";
             var colorChanger = p.FindModuleImplementing<ModuleColorChanger>();
             if (colorChanger == null) return ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light);
             return colorChanger.moduleName == "ModuleColorChanger" && colorChanger.toggleInFlight;

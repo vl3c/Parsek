@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
+`docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
+name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.
+No new window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-routes-index.md` 5.4,
 todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; seen in the pictures of GUI-20 to GUI-22, which cut a long
 part name off, so the name column went from 250 to 330 wide). In a route's details (3.6),
@@ -346,6 +351,14 @@ SURFACE CHANGE 2026-12-24, a loop never stops for its station (owner ruling, tod
 LOOPED-DOCK-LIVE-STATION, `docs/dev/design-mission-phasing-alignment.md` 5.8): the two screen
 messages `Loop stopped: ...` and `Loop resumed: ...` left (3.14), and the Missions tab's summary
 hover no longer has a standing reason for a moved station. The two supply route messages stay.
+
+SURFACE CHANGE 2026-12-28, a route's ground base that was driven away (todo
+ROUTE-SERVES-A-BASE-DRIVEN-AWAY): no new surface and no new producer. The station hold's texts have
+one more cause: Status cell `base moved from its place` / `origin moved from its place`, hover
+`destination base was moved away from its place on this route - deliveries resume when it is back
+within 100 m of it` (`origin base ...` for the start), and the two messages `Supply route <route>
+paused: <base> was moved away from its place on this route. Put it back within 100 m of it to resume
+deliveries.` / `resumed: <base> is back in its place.`
 
 SURFACE CHANGE 2026-12-12, the supply route station hold and the loop stop wording (todo
 LOOPED-DOCK-LIVE-STATION review follow-up E1, owner request V 2026-12-12,

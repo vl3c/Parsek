@@ -164,6 +164,10 @@ namespace Parsek.Tests
             Assert.Equal(GhostPlaybackLogic.MaxDeployableClipSeconds,
                 GhostPlaybackLogic.ClampDeployableClipSeconds(600f));
             AssertClose(1.4f, GhostPlaybackLogic.ClampDeployableClipSeconds(1.4f), 4);
+            // A clip of one frame is over at once, on the ship and on the ghost.
+            AssertClose(0.0417f, GhostPlaybackLogic.ClampDeployableClipSeconds(0.0417f), 4);
+            // The lifts of Modular Launch Pads run 33 to 100 s, so the ghost's does too.
+            AssertClose(100f, GhostPlaybackLogic.ClampDeployableClipSeconds(100f), 4);
         }
 
         [Fact]
@@ -643,12 +647,17 @@ namespace Parsek.Tests
         [Fact]
         public void DustProbe_OnlyBelowTheHighestTerrainPlusTheReach()
         {
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(70.0, 30f));
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 30.0, 30f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 31.0, 30f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(80000.0, 50f));
-            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(double.NaN, 50f));
-            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(-20.0, float.NaN));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(70.0, 30f, 0.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 30.0, 30f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(GhostPlaybackLogic.LaunchDustProbeCeilingMeters + 31.0, 30f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(80000.0, 50f, 0.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(double.NaN, 50f, 0.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(-20.0, float.NaN, 0.0));
+            // Stock Bop's own peaks are under the fixed height; a Bop 2.5 times as large has them at about 41 km.
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(26000.0, 30f, 21800.0));
+            Assert.True(GhostPlaybackLogic.ShouldProbeLaunchDust(41000.0, 30f, 41000.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(41031.0, 30f, 41000.0));
+            Assert.False(GhostPlaybackLogic.ShouldProbeLaunchDust(26000.0, 30f, double.NaN));
         }
 
         [Fact]

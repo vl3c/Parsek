@@ -224,6 +224,11 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Where a surface stands with no deflection: a flap where its pose last put it.</summary>
+        internal static Quaternion ControlSurfaceRest(ControlSurfaceGhostInfo c, int index)
+            => c.flap == null || double.IsNaN(c.flap.writtenValue)
+                ? c.neutralRotations[index] : ModPoseRotation(c.flap, c.flap.writtenValue);
+
         /// <summary>
         /// Restores every synthesized transform to the neutral pose captured at build time. Called
         /// on a loop cycle (step 3g) — <see cref="ResetForLoopCycle"/> can zero the numbers but not
@@ -263,7 +268,7 @@ namespace Parsek
                     for (int t = 0; t < c.surfaceTransforms.Count && t < c.neutralRotations.Count; t++)
                     {
                         if (c.surfaceTransforms[t] == null) continue;
-                        c.surfaceTransforms[t].localRotation = c.neutralRotations[t];
+                        c.surfaceTransforms[t].localRotation = ControlSurfaceRest(c, t);
                         restored++;
                     }
                 }
@@ -316,7 +321,7 @@ namespace Parsek
             restored += RestoreConverterClips(synth);
             restored += RestoreModSpins(synth);
             restored += RestoreModClips(synth);
-            restored += RestoreModPoses(synth);
+            restored += RestoreModPoses(state, synth);
 
             if (restored > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", "loop-synth-restore",
@@ -1236,7 +1241,7 @@ namespace Parsek
                 {
                     Transform tr = c.surfaceTransforms[t];
                     if (tr == null) continue;
-                    tr.localRotation = c.neutralRotations[t] * offset;
+                    tr.localRotation = ControlSurfaceRest(c, t) * offset;
                 }
             }
         }

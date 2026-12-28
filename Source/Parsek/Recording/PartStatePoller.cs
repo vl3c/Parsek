@@ -110,8 +110,9 @@ namespace Parsek
 
         /// <summary>
         /// The first module of <paramref name="p"/> whose <c>moduleName</c> is RealChute's
-        /// <c>RealChuteModule</c>, or null. Matched by name: Parsek does not reference RealChute,
-        /// and a stock install has no such module, so this is a string compare per module.
+        /// <c>RealChuteModule</c> or Ferram's <c>RealChuteFAR</c> (read as one canopy,
+        /// <see cref="FerramChuteRead"/>), or null. Matched by name: Parsek references neither mod,
+        /// and a stock install has no such module, so this is two string compares per module.
         /// </summary>
         internal static PartModule FindRealChuteModule(Part p)
         {
@@ -119,8 +120,7 @@ namespace Parsek
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
-                if (module != null && string.Equals(module.moduleName,
-                        ParachuteProtoModuleRead.RealChuteModuleName, StringComparison.Ordinal))
+                if (module != null && ParachuteProtoModuleRead.IsCanopyModuleName(module.moduleName))
                     return module;
             }
             return null;
@@ -1094,7 +1094,8 @@ namespace Parsek
         /// <summary>
         /// The active recorder's light poll: ModuleLight on / off and blink edges, and on a part
         /// with no ModuleLight the first toggleable ModuleColorChanger (cabin lights) as
-        /// LightOn / LightOff. The background recorder keeps its own ModuleLight-only loop.
+        /// LightOn / LightOff; on a kerbal his helmet lamp. A lamp whose module was removed goes dark
+        /// (<see cref="PollRemovedLamp"/>). The background recorder keeps its own loop, without the cabin lights.
         /// <paramref name="eventBuffer"/> is the caller's scratch list for the blink edges.
         /// </summary>
         internal static void PollLights(Vessel v, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
@@ -1141,6 +1142,7 @@ namespace Parsek
                 // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
                 if (!hasModuleLight)
                 {
+                    if (PollKerbalLamp(p, lightsOn, ut, sink.Events, sink.Tag)) continue;
                     bool foundToggleableColorChanger = false;
                     var modules = p.Modules;
                     for (int mi = 0; mi < modules.Count; mi++)
@@ -1163,8 +1165,64 @@ namespace Parsek
                     }
 
                     if (!foundToggleableColorChanger)
-                        continue;
+                        PollRemovedLamp(p, lightsOn, blinkingLights, lightBlinkRates, eventBuffer, ut, sink);
                 }
+            }
+        }
+
+        /// <summary>
+        /// The helmet lamp of a kerbal, on foot or in a command seat, as LightOn / LightOff of his part.
+        /// False for a part that is no kerbal. A suit's own ModuleColorChanger is not read beside it: stock's
+        /// <c>KerbalEVA.ToggleLamp</c> (KSP 1.12.5, decompiled) switches both together.
+        /// </summary>
+        internal static bool PollKerbalLamp(
+            Part p, HashSet<uint> lightsOn, double ut, List<PartEvent> events, string logTag)
+        {
+            KerbalEVA kerbal = p.FindModuleImplementing<KerbalEVA>();
+            if (kerbal == null) return false;
+            var evt = FlightRecorder.CheckLightTransition(
+                p.persistentId, p.partInfo?.name ?? "unknown", kerbal.lampOn, lightsOn, ut);
+            if (evt.HasValue)
+            {
+                events.Add(evt.Value);
+                ParsekLog.Verbose(logTag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                    $"pid={evt.Value.partPersistentId} (helmet lamp)");
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Ends the light of a lit part whose ModuleLight was taken off it in flight, as Dang It!
+        /// does with a failed lamp: no module is left to read "off" from. Only for a part whose
+        /// prefab has the module, because <paramref name="lightsOn"/> also holds parts lit by a
+        /// mod's own module or a colour changer, which never had one.
+        /// </summary>
+        internal static void PollRemovedLamp(Part p, HashSet<uint> lightsOn, HashSet<uint> blinkingLights,
+            Dictionary<uint, float> lightBlinkRates, List<PartEvent> eventBuffer, double ut, PartPollSink sink)
+        {
+            uint pid = p.persistentId;
+            if (!lightsOn.Contains(pid) && !blinkingLights.Contains(pid)) return;
+            Part prefab = p.partInfo?.partPrefab;
+            if (prefab == null || prefab.FindModuleImplementing<ModuleLight>() == null) return;
+            if (ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light)) return;
+            EndLampLight(pid, p.partInfo.name, lightsOn, blinkingLights, lightBlinkRates, eventBuffer, ut, sink);
+        }
+
+        /// <summary>Writes LightOff and LightBlinkDisabled for whichever of the two the part still has.</summary>
+        internal static void EndLampLight(uint pid, string partName, HashSet<uint> lightsOn,
+            HashSet<uint> blinkingLights, Dictionary<uint, float> lightBlinkRates,
+            List<PartEvent> eventBuffer, double ut, PartPollSink sink)
+        {
+            eventBuffer.Clear();
+            var off = FlightRecorder.CheckLightTransition(pid, partName, false, lightsOn, ut);
+            if (off.HasValue) eventBuffer.Add(off.Value);
+            FlightRecorder.CheckLightBlinkTransition(
+                pid, partName, false, 0f, blinkingLights, lightBlinkRates, ut, eventBuffer);
+            for (int e = 0; e < eventBuffer.Count; e++)
+            {
+                sink.Events.Add(eventBuffer[e]);
+                ParsekLog.Verbose(sink.Tag, $"Part event: {eventBuffer[e].eventType} '{partName}' " +
+                    $"pid={pid} (light module removed){sink.EventSuffix()}");
             }
         }
 
@@ -1223,7 +1281,8 @@ namespace Parsek
                     hasMovingSignal, movingSignal, positionValue, deadband, ut,
                     activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
                     roboticMotionWindows, sampleIntervalSeconds,
-                    out string movingSource, out _);
+                    out string movingSource, out _,
+                    FlightRecorder.TurnsWithoutEnd(module, moduleName));
 
                 if (loggedRoboticModuleKeys.Add(key))
                 {

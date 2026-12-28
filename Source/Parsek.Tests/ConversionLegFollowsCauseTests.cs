@@ -1177,9 +1177,9 @@ namespace Parsek.Tests
                     valueBefore = 10000, valueAfter = 9300,
                 },
             };
-            Assert.Equal(300.0, KscActionReconciler.SumCausedStrategyFundsLegs(new List<GameAction> { buy, leg }, 100, "RnDPartPurchase"), 6);
-            Assert.Equal(0.0, KscActionReconciler.SumCausedStrategyFundsLegs(new List<GameAction> { buy, leg }, 100, "StructureRepair"), 6);
-            Assert.Equal(0.0, KscActionReconciler.SumCausedStrategyFundsLegs(new List<GameAction> { buy, leg }, 101, "RnDPartPurchase"), 6);
+            Assert.Equal(300.0, KscActionReconciler.SumCausedStrategyLegs(new List<GameAction> { buy, leg }, 100, "RnDPartPurchase", StockPool.Funds), 6);
+            Assert.Equal(0.0, KscActionReconciler.SumCausedStrategyLegs(new List<GameAction> { buy, leg }, 100, "StructureRepair", StockPool.Funds), 6);
+            Assert.Equal(0.0, KscActionReconciler.SumCausedStrategyLegs(new List<GameAction> { buy, leg }, 101, "RnDPartPurchase", StockPool.Funds), 6);
 
             KscActionReconciler.ReconcileKscAction(events, new List<GameAction> { buy, leg }, buy, 100);
             Assert.DoesNotContain(logLines, l => l.Contains("KSC reconciliation") && l.Contains("delta mismatch"));
