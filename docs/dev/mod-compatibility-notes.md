@@ -780,6 +780,26 @@ Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends,
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
 
+## Flexible Docking - docking tubes that bend to the other port
+Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, needs ModuleManager), read in full 2026-12-28 from its source. Three parts (0.625, 1.25 and 2.5 m) with one module, `FlexoTube`, a subclass of stock's `ModuleDockingNode`. Stock's docking events and Parsek's dock recording see it as a docking port.
+
+| What the tube does | What the module does | Recorded as |
+| --- | --- | --- |
+| Goes out and in | plays the clip `Extend`; `IsDeployed` flips at the press on the way out, and on the way in when the clip starts | the deploy events, at the start of the clip |
+| Turns its head to a port in reach | every drawn frame moves four clips (`TranslateXAxis` / `YAxis`, `RotateXAxis` / `YAxis`) at most 2 frames of 401 towards the port, both of a pair at equal weight | `ModulePoseSet` per clip, in frames from the middle: one each 10 frames, and where it comes to stand |
+| Holds the port while docked | keeps the four frames | nothing new |
+| Undocked, goes back to the middle | 1 frame per drawn frame | the same events |
+| Told to go in while it reaches for a port | 2 frames per drawn frame to the middle, then the clip backwards | the same events, then the deploy event |
+
+- **Where a ship starts or ends docked.** The module saves the four targets and goes back to them only when its saved docking state begins with `Docked`; else it starts in the middle. The start snapshot is read the same way. A ship put back at the end of its recording keeps its docking state, targets and partner (`VesselNameSpawn.RemapDockRecordUids`), so its tube stands bent as it was.
+- **Two clips on the same bones.** The deploy clip moves what the four clips move, so the ghost writes them only while the tube stands fully out, half of each clip of a pair (`ModPoseKind.ClipPair`). The bones of the hose are in the four clips alone, so the ghost puts those back once when the tube stops standing out, on Retract and at the start of a loop's next cycle.
+- **Not a player's action.** The head moves by itself, so a flight continued only to look at a docked ship is still dropped as unchanged.
+- **Supply routes.** A stop through a tube is a dock at a docking port, and the docked ship's own parts are found behind it.
+- **Stock's port rotation** is off on these parts.
+- **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
+
+**Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
+
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
 

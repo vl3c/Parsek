@@ -200,7 +200,7 @@ namespace Parsek
             if (state?.synthesizedMotionInfos != null)
             {
                 RestoreModClips(state.synthesizedMotionInfos);
-                RestoreModPoses(state.synthesizedMotionInfos);
+                RestoreModPoses(state, state.synthesizedMotionInfos);
             }
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
