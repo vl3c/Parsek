@@ -156,6 +156,8 @@ Not released yet.
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 - **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
   list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
+- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
+  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 
 ## 1.0.6
 
