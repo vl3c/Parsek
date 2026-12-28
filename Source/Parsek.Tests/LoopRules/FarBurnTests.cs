@@ -238,9 +238,9 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(-1.0, pushes.z, 3);
         }
 
-        // catches: a supply route whose launches move at the update, though its deliveries are counted by them.
+        // catches: a launch from before the update on the new path; a supply route that never takes the landings of 1.0.7.
         [Fact]
-        public void ARoute_AndTheLaunchesOf106_LeaveTheBurnOut()
+        public void TheLaunchesOf106_FollowNoRuleOf107_AndARouteTakesItsLandings()
         {
             var loop = new Mission("m", "t", "Loop");
             Assert.True(LaunchSettings.For(loop).KeepsFarBurns);
@@ -249,7 +249,9 @@ namespace Parsek.Tests.LoopRules
             Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).KeepsFarBurns);
             loop.IsRouteOwned = true;
             Assert.False(LaunchSettings.For(loop).KeepsFarBurns);
-            Assert.False(LaunchSettings.For(loop).LandsWithItsProbes);
+            Assert.True(LaunchSettings.For(loop).LandsWithItsProbes && LaunchSettings.For(loop).RidesPastMoons
+                && LaunchSettings.For(loop).MeetsMoonsBesideTheGround);
+            Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).LandsWithItsProbes);
         }
     }
 }

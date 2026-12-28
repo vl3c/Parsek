@@ -77,9 +77,14 @@ namespace Parsek.Tests.LoopRules
             }
             else
                 f = LoopFlight.Fixture(world, name);
+            return Of(f);
+        }
+
+        private static Route Of(LoopFlight f)
+        {
             var route = new Route
             {
-                Id = "route-107", Name = name, Status = RouteStatus.Active, IsKscOrigin = true,
+                Id = "route-107", Name = f.Name, Status = RouteStatus.Active, IsKscOrigin = true,
                 Origin = new RouteEndpoint { BodyName = "Kerbin", IsSurface = true },
                 BackingMissionTreeId = f.Tree.Id, LoopAnchorUT = 1.0, CadenceMultiplier = 1, DispatchInterval = 1000.0, TransitDuration = 1000.0,
                 CostManifest = new Dictionary<string, double> { { "LiquidFuel", 10.0 } },
@@ -159,6 +164,175 @@ namespace Parsek.Tests.LoopRules
             Assert.True(unit.ReaimPlan.Value.LandingTurnEligible);
             double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(unit, endUT);
             Assert.True(nextUT >= endUT, nextUT.ToString("F0", IC));
+        }
+
+        // Under way on the launch after the first, at that part of it, on 1.0.6.
+        private Route UnderWay(string name, double part, out GhostPlaybackLogic.LoopUnit old, out double launchUT, out double endUT, out double loadUT)
+        {
+            Route route = Over(name);
+            old = Of106(route);
+            launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out endUT));
+            loadUT = launchUT + part * (endUT - launchUT);
+            return SaveAt106AndLoad(route, old, loadUT);
+        }
+
+        private static ConfigNode Saved()
+        {
+            var node = new ConfigNode("PARSEK");
+            RouteStore.SaveRoutesTo(node);
+            return node;
+        }
+
+        private static Route Load(ConfigNode node, double ut)
+        {
+            RouteStore.ResetForTesting();
+            RouteStore.LoadRoutesFrom(node);
+            RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, ut);
+            LoopFlight.ForgetBuilds();
+            return RouteStore.CommittedRoutes.Single();
+        }
+
+        // catches: a dock paid twice or lost when the time jumps over the end of the old run, or when the game is saved and
+        // loaded on the way; a loaded route that takes a later date and finishes a run on the old path again.
+        [Theory]
+        [InlineData(Duna3, false)]
+        [InlineData(Duna3, true)]
+        [InlineData(PastIke, false)]
+        [InlineData(PastIke, true)]
+        public void EveryDockIsPaidOnce_OverAJumpOrReloads(string name, bool reloads)
+        {
+            Route route = UnderWay(name, 0.6, out _, out _, out double endUT, out double loadUT);
+            Assert.Equal(loadUT, route.LoopRules107FromUT);
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(loadUT, env);
+            if (reloads)
+            {
+                double midUT = 0.5 * (loadUT + endUT);
+                RouteOrchestrator.Tick(midUT, env);
+                route = Load(Saved(), midUT);
+                Assert.Equal(loadUT, route.LoopRules107FromUT);
+                Assert.Equal(endUT, RouteOrchestrator.ResolveLoopUnit(route, midUT).Value.EarlierRun.UntilUT, 1);
+                RouteOrchestrator.Tick(endUT + 100.0, env);
+                Assert.Equal(1, Delivered().Count);
+                route = Load(Saved(), endUT + 100.0);
+                Assert.Null(RouteOrchestrator.ResolveLoopUnit(route, endUT + 100.0).Value.EarlierRun);
+            }
+            GhostPlaybackLogic.LoopUnit turned = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+            double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(turned, endUT);
+            // The ship may wait at Duna's edge, so the run is longer than the recorded one.
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(turned, nextUT + 1.0, out _, out double landedUT));
+            double docksUT = landedUT + 1.0;
+            for (int i = 0; i < 20; i++)
+                RouteOrchestrator.Tick(docksUT, env);
+            Assert.Equal(2, Delivered().Count);
+            Assert.Equal(route.LoopAnchorUT, route.LoopRules107FromUT);
+        }
+
+        // catches: a load that goes back to a save of 1.0.6 and leaves the date ahead of the clock, or behind on the kept route.
+        [Fact]
+        public void BackInASaveFromBeforeTheUpdate_TheRunIsFinishedAgain()
+        {
+            Route route = UnderWay(Duna3, 0.6, out _, out double launchUT, out double endUT, out double loadUT);
+            Route saved = RouteCodecCopy(route);
+            saved.LoopRules107FromUT = double.NaN;
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(loadUT, env);
+            RouteOrchestrator.Tick(endUT + 100.0, env);
+            Assert.True(route.LoopRules107FromUT >= endUT);
+
+            RouteRewindClassifier.ResetCycleStateForRewind(route, loadUT);
+            RouteLoadReconcile.RestoreLoopPositionFromSave(new[] { route }, new[] { saved }, loadUT, loadUT, out _, out _);
+            Assert.Equal(loadUT, route.LoopRules107FromUT);
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+            Assert.Equal(endUT, unit.EarlierRun.UntilUT, 1);
+            Assert.False(unit.At(loadUT).ReaimPlan.Value.LandingTurnEligible);
+        }
+
+        private static Route RouteCodecCopy(Route route)
+        {
+            var node = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(route, node);
+            return RouteCodec.DeserializeFrom(node);
+        }
+
+        // catches: a route made or started again on this build that first flies a run by the rules of 1.0.6.
+        [Fact]
+        public void ARouteStartedOnThisBuild_TurnsFromItsFirstLaunch_AlsoAfterALoad()
+        {
+            Route route = Over(Duna3);
+            RouteStore.AddRoute(route);
+            double startUT = 1e7;
+            RouteOrchestrator.RestartLoopObservation(route, startUT);
+            for (int i = 0; i < 2; i++)
+            {
+                GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, startUT + 1.0).Value;
+                Assert.Null(unit.EarlierRun);
+                Assert.True(unit.ReaimPlan.Value.LandingTurnEligible);
+                Assert.Equal(startUT, route.LoopRules107FromUT);
+                route = Load(Saved(), startUT + 5e7);
+            }
+        }
+
+        // catches: the date of a save without one, ahead of the clock, or before the route's start.
+        [Theory]
+        [InlineData(100.0, double.NaN, 500.0, 500.0)]
+        [InlineData(100.0, 300.0, 500.0, 300.0)]
+        [InlineData(100.0, 100.0, 500.0, 100.0)]
+        [InlineData(100.0, 900.0, 500.0, 500.0)]
+        [InlineData(900.0, 900.0, 500.0, 900.0)]
+        [InlineData(900.0, double.NaN, 500.0, 900.0)]
+        [InlineData(400.0, 300.0, 500.0, 500.0)]
+        public void TheDate_IsTheSaves_OrTheLoadedClock(double anchorUT, double savedUT, double clockUT, double expected)
+            => Assert.Equal(expected, RouteLoadReconcile.RulesOf107From(
+                new Route { LoopAnchorUT = anchorUT, LoopRules107FromUT = savedUT }, clockUT));
+
+        // catches: a flight past several planets whose old launches meet Ike at the update, or whose new ones do not; launches
+        // counted anew, so that a dock is paid twice or not at all.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightPastIkeAndAnotherPlanet_KeepsTheLaunchesItHad_AndMeetsIkeAfterThem(bool lands)
+        {
+            Stop pad = Stop.Ground("Kerbin", -0.0972, -74.5577), ike = Stop.FlyBy("Ike", 20e3);
+            ForgedFlight f = lands ? FlightForge.Forge(world, 1e5, false, pad, ike, Stop.Ground("Duna"), Stop.Ground("Kerbin"))
+                : FlightForge.Forge(world, 1e5, false, pad, ike, Stop.Orbit("Dres", 50e3));
+            f.Name = "past-ike";
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, f.Name);
+            Route route = Of(l);
+            LoopFlight Built(double ut)
+            {
+                LoopFlight.ForgetBuilds();
+                l.NowUT = ut;
+                l.Mission = RouteBackingMission.BuildMission(route, ut);
+                l.Build();
+                Assert.True(l.Refusal == null, l.Refusal);
+                return l;
+            }
+            route.LoopRules107FromUT = 1e10;
+            List<LaunchTable.Launch> old = LaunchTable.First(Built(1.0).Unit, 2);
+            double loadUT = old[1].UT + 0.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            route.LoopRules107FromUT = double.NaN;
+            route.LastObservedLoopCycleIndex = RouteLoopClock.DockCycleIndexAt(l.Unit, route.RecordedDockUT, loadUT);
+            route.RunsTodaysTiming = true;
+            RouteStore.AddRoute(route);
+            route = Load(Saved(), loadUT);
+            Assert.Equal(loadUT, route.LoopRules107FromUT);
+
+            AuditResult audit = RuleAudit.Run(Built(loadUT), 4);
+            Assert.Equal(old.Select(x => x.UT), audit.Launches.Take(2).Select(x => x.LaunchUT));
+            double Edge(AuditLaunch launch) => audit.Of(LoopEventKind.Edge).Where(r => r.Launch == launch.Cycle).Max(r => r.SphereFraction);
+            Assert.True(Edge(audit.Launches[1]) > 0.01, audit.Table());
+            Assert.True(audit.Launches.Skip(2).All(x => Edge(x) < 0.001), audit.Table());
+
+            RouteOrchestrator.SetClockRate(1000.0);
+            // A launch that waits for its next window at Duna takes longer than the recorded flight.
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, audit.Launches[2].LaunchUT + 1.0, out _, out double homeUT));
+            for (int i = 0; i <= 40; i++)
+                RouteOrchestrator.Tick(loadUT + i / 40.0 * (homeUT + 1.0 - loadUT), env);
+            Assert.Equal(2, Delivered().Count);
+            Assert.Equal(loadUT, route.LoopRules107FromUT);
         }
     }
 }

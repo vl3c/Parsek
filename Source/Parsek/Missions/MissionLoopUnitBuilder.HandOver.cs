@@ -208,7 +208,8 @@ namespace Parsek
             bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT && !TripTiming.KnowsItsStations(mission);
             bool timedBy106 = TimingRulesMatter(unit);
             if (!RanBefore(mission, unit, fromUT) || !(rulesOf107Too || timedBy106)
-                || IsSavedClock(mission, unit))
+                // A path changed since 1.0.7 may leave on the very clock a route saved with 1.0.6.
+                || (!since107 && IsSavedClock(mission, unit)))
                 return true;
             // The loop as 1.0.6 had it, with the run of 1.0.5 it was finishing itself if that one is still in the air.
             bool BuildAsOf106(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)

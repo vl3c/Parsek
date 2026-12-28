@@ -23,7 +23,8 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            KeepsFarBurns = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106 && !mission.IsRouteOwned;
+            MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106;
+            KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -80,24 +81,24 @@ namespace Parsek
         internal readonly bool FollowsTimingOf106;
 
         /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
-        /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no
-        /// date to change from.</summary>
+        /// Off for the launches of 1.0.6, and for a supply route still
+        /// (todo ROUTES-KEEP-RULES-OF-1-0-6).</summary>
         internal readonly bool KeepsFarBurns;
 
         /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round
         /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>), and one that only passes a moon at that
-        /// moon (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Off as <see cref="KeepsFarBurns"/> is.</summary>
+        /// moon (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Off for the launches of 1.0.6.</summary>
         internal readonly bool MeetsMoonsBesideTheGround;
 
         /// <summary>A landing on another planet turns too when a probe recorded against an earlier recording of the ship, or a
         /// stage whose predicted path leaves the planet after the flight, comes down with it
-        /// (<see cref="Reaim.OrbitArrivalTurn.LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>). Off as
-        /// <see cref="KeepsFarBurns"/> is.</summary>
+        /// (<see cref="Reaim.OrbitArrivalTurn.LandingEligibilityInputs.FollowsAnchorsThroughSplits"/>). Off for the
+        /// launches of 1.0.6.</summary>
         internal readonly bool LandsWithItsProbes;
 
         /// <summary>On a landing on another planet past a moon of it, what the ship lets go after that moon goes along on its new coast
-        /// (<see cref="MoonBends.Rider"/>), so the ship has the whole way to the ground to come back to its recorded path. Off as
-        /// <see cref="KeepsFarBurns"/> is: the ship is back on that path before it lets anything go.</summary>
+        /// (<see cref="MoonBends.Rider"/>), so the ship has the whole way to the ground to come back to its recorded path. Off for the
+        /// launches of 1.0.6: the ship is back on that path before it lets anything go.</summary>
         internal readonly bool RidesPastMoons;
 
         /// <summary>A loop whose interval nobody set sends its next ship when the last one has ended. Off, it sends one
