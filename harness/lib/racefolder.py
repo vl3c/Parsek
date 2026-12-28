@@ -282,7 +282,7 @@ STANDING = _allowed(STANDING=_allowed(
                                  SHIP=_allowed("recordingId startUT endUT drawnUntilUT"),
                                  # Told launch by launch: which part of a shared flight when, and its turn.
                                  WAY=_allowed("", SHIP=_allowed(
-                                     "recordingId part", BESIDE=_allowed("recordingId orbit clock from comes leaves then at"))),
+                                     "recordingId part", BESIDE=_allowed("recordingId orbit clock from comes leaves then at along"))),
                                  # The numbers of a station's parts that a docked ship's recording has too.
                                  HIDES=_allowed("recordingId parts"),
                                  LAUNCH=_allowed("ut turn way orbit tilt hurry"))),

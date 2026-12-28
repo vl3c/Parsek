@@ -446,6 +446,17 @@ namespace Parsek.Tests.LoopRules
             s.Orbit = o;
         }
 
+        /// <summary>The orbit of a station that shook a little while it was loaded.</summary>
+        internal void ShakeStation(uint pid, double share, double eccentricity, double inclination)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.semiMajorAxis *= 1.0 + share;
+            o.eccentricity += eccentricity;
+            o.inclination += inclination;
+            s.Orbit = o;
+        }
+
         /// <summary>A base so many metres north of where it stood.</summary>
         internal void MoveBase(uint pid, double metersNorth)
         {

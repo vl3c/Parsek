@@ -123,6 +123,29 @@ namespace Parsek.Tests
             Assert.Equal(loops, rows.Count);
         }
 
+        /// <summary>Another way in along the station's orbit is another loop. One that moved with a shake of the station is not, also
+        /// where it has one row more: 0.1 degrees seen from 9 km are 16 m.</summary>
+        [Theory]
+        [InlineData(0.0, 1)]
+        [InlineData(12.0, 1)]
+        [InlineData(500.0, 2)]
+        public void AShipLedInAnotherWay_IsAnotherLoop(double meters, int loops)
+        {
+            Func<StandingLoop, double, StandingLoop> led = (loop, by) =>
+            {
+                var beside = new StandingLoopBeside();
+                beside.Along.Add(new StandingLoopPlace { RecordedUT = 200, Y = -9000 + by, RotationW = 1f });
+                if (by > 0.0)
+                    beside.Along.Add(new StandingLoopPlace { RecordedUT = 250, Y = -4550 + 0.5 * by, RotationW = 1f });
+                beside.Along.Add(new StandingLoopPlace { RecordedUT = 300, Y = -100, RotationW = 1f });
+                loop.LoopWays[0].Ships[0].Besides.Add(beside);
+                return loop;
+            };
+            Share(40000, led(Plan(40000), 0.0));
+            Share(50001, led(Plan(50001), meters));
+            Assert.Equal(loops, rows.Count);
+        }
+
         /// <summary>The hurries of two shares are compared by where they have the ship, not one by one.</summary>
         [Fact]
         public void AHairOfAHurryBeforeARealOne_IsNoOtherLoop()

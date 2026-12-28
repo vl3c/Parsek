@@ -424,6 +424,45 @@ namespace Parsek.Tests
             Assert.Equal(why, Assert.Single(read.LoopsPassedOver));
         }
 
+        private static Action<ConfigNode> LedAlong(bool withPlaces, params string[] rows) => loops =>
+        {
+            WithAStation()(loops);
+            ConfigNode beside = loops.GetNode("LOOP").GetNode("WAY").GetNodes("SHIP")[0].GetNode("BESIDE");
+            beside.RemoveValues("then");
+            beside.RemoveValues("comes");
+            if (!withPlaces)
+                beside.RemoveValues("at");
+            foreach (string row in rows)
+                beside.AddValue("along", row);
+        };
+
+        /// <summary>A ship that is led in along its station's orbit, with the places beside it where it is near, or without any.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AShipLedInAlongTheOrbitOfItsStation_IsReadAndWritten(bool withPlaces)
+        {
+            Standing read = Read(With(LedAlong(withPlaces, "20 812.5 -90000000.25 3", "110.75 5 -40 0.25")));
+            Assert.Empty(read.LoopsPassedOver);
+            StandingLoopBeside beside = Read(StandingCodec.Write(read, 1)).Loops.Single().LoopWays[0].Ships[0].Besides.Single();
+            Assert.Equal(withPlaces ? 2 : 0, beside.Places.Count);
+            Assert.Equal(new[] { (20.0, 812.5, -90000000.25, 3.0), (110.75, 5.0, -40.0, 0.25) }, beside.Along.Select(p => (p.RecordedUT, p.X, p.Y, p.Z)));
+        }
+
+        [Theory]
+        [InlineData("bad-value:along", "20 1 2 3")] // one place is no way
+        [InlineData("bad-value:along", "20 1 2 3", "20 1 2 3")]
+        [InlineData("bad-value:along", "20 1 2 3", "30 1 2")]
+        [InlineData("bad-value:along", "20 1 2 3", "30 1 2 1E+19")]
+        [InlineData("bad-number:along", "20 1 2 3", "30 NaN 2 3")]
+        [InlineData("missing:at")]
+        public void AWrongWayAlongTheOrbit_CostsThatLoopAlone(string why, params string[] rows)
+        {
+            Standing read = Read(With(LedAlong(false, rows), Listed("90000")));
+            Assert.Equal(why, Assert.Single(read.LoopsPassedOver));
+            Assert.Single(read.Loops);
+        }
+
         /// <summary>A ship with no place beside the station stays on its own path: it must say how that path moves, and that the
         /// ship does not come over.</summary>
         [Theory]

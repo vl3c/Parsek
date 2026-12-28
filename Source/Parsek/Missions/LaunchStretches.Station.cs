@@ -15,7 +15,6 @@ namespace Parsek
     internal sealed partial class LaunchStretchReader
     {
         internal const string Base = "station-on-the-ground";
-        internal const string AlongItsOrbit = "led-along-the-station's-orbit";
         internal const string StaysLong = "stays-long-at-its-station";
         internal const string PlaceUnknown = "no-place-beside-the-station";
 
@@ -33,18 +32,12 @@ namespace Parsek
             internal LaunchSide AtStation;
             internal List<List<TrajectoryPoint>> Frames;
             internal Func<double, PlaceBeside?> At;
+            /// <summary>The way in along the station's orbit; null for none.</summary>
+            internal List<TrajectoryPoint> Along;
         }
 
         private readonly Dictionary<(int, string), ReadSide> sides = new Dictionary<(int, string), ReadSide>();
         private readonly Dictionary<string, StationLeaveStretch> turnedLeaves = new Dictionary<string, StationLeaveStretch>(StringComparer.Ordinal);
-
-        private static string WhyNoStationIsSaid(in GhostPlaybackLogic.LoopUnit unit)
-        {
-            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.FramesAlongOrbit)
-                    return AlongItsOrbit;
-            return null;
-        }
 
         // ------------------------------------------------------------------ on the way to the dock, and docked
 
@@ -139,8 +132,11 @@ namespace Parsek
             }
             else if (plan.IsReanchored)
             {
-                read.Frames.Add(plan.ReanchoredFrames);
-                read.At = date => PlaceAt(LoopStationAnchor.TryInterpolateRelativeOffset(plan.ReanchoredFrames, date, out Vector3d offset, out Quaternion rotation), date, offset, rotation);
+                List<TrajectoryPoint> beside = plan.FramesAlongOrbit ? plan.BesideFrames : plan.ReanchoredFrames;
+                read.Along = plan.FramesAlongOrbit ? plan.ReanchoredFrames : null;
+                if (beside != null)
+                    read.Frames.Add(beside);
+                read.At = date => PlaceOn(beside, date);
             }
             else
             {
@@ -152,6 +148,9 @@ namespace Parsek
             sides[key] = read;
             return side;
         }
+
+        private static PlaceBeside? PlaceOn(List<TrajectoryPoint> frames, double date)
+            => PlaceAt(LoopStationAnchor.TryInterpolateRelativeOffset(frames, date, out Vector3d offset, out Quaternion rotation), date, offset, rotation);
 
         private static PlaceBeside? PlaceAt(bool known, double date, Vector3d offset, Quaternion rotation)
             => known ? new PlaceBeside { RecordedUT = date, Offset = offset, Rotation = rotation } : (PlaceBeside?)null;
@@ -328,13 +327,18 @@ namespace Parsek
         {
             foreach (KeyValuePair<(int, string), ReadSide> of in sides)
             {
-                if (of.Key.Item1 != index || of.Value.Frames.Count == 0 || !stretches.Exists(s => s.AtStation != null && (s.AtStation == of.Value.AtStation || s.AtStation.From == of.Value.AtStation)))
+                if (of.Key.Item1 != index || (of.Value.Frames.Count == 0 && of.Value.Along == null) || !stretches.Exists(s => s.AtStation != null && (s.AtStation == of.Value.AtStation || s.AtStation.From == of.Value.AtStation)))
                     continue;
                 var dates = new List<double>();
                 foreach (List<TrajectoryPoint> frames in of.Value.Frames)
                     foreach (TrajectoryPoint sample in frames ?? new List<TrajectoryPoint>())
                         dates.Add(sample.ut);
                 dates.Sort();
+                List<TrajectoryPoint> along = of.Value.Along;
+                if (along != null && !LaunchSide.TryThin(along.ConvertAll(sample => sample.ut), date => PlaceOn(along, date), of.Value.AtStation.Along, LaunchSide.SameAlongPerMeter))
+                    Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
+                if (of.Value.Frames.Count == 0)
+                    continue;
                 if (!LaunchSide.TryThin(dates, of.Value.At, of.Value.AtStation.Places))
                     Refuse(default(ShownAt), PlaceUnknown, rows[index], rows[index].StartUT);
             }

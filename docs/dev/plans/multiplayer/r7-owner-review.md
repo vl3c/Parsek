@@ -598,7 +598,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   further on, a launch stays docked for 31 minutes, and the rival's ship vanished for the whole stay: its copy has a limit of samples of its own. Both limits are one now
   (`LoopStationAnchor.MostBesideSamples`), asked for each launch: a lap docked, up to 1,300 km over Kerbin. Such a copy takes 60 ms once (mono, in the tests).
 - *How exact:* three launches, 50 dates: 0.4 m at most, at the dock within 0.1 m of where the ship was beside its station; the same with the first station moved by 0.6 and 20 degrees, and by 60 for a loop.
-- *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`. *Lanes:* RACE-50 (green 2026-12-27) and RACE-51 (not flown), both routes that start at a station.
+- *Proof:* `LoopRules/LaunchListTests` (partials `.Station`, `.Routes`), `LoopRules/LaunchStretchesTests`. *Lanes:* RACE-50 (green 2026-12-27) and RACE-51 (green 2026-12-28), both routes that start at a station.
 
 **As built, bases on the ground and docks on the way** (2026-12-27; pull request 7; design 6.1, 7.7)
 
@@ -613,7 +613,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   `beside-another-ship` 2, `tour` 2, and `gilly-base-pol-station`, whose made-up burn from Gilly has an orbit that no reader takes (`trajectory-bad-orbit`).
 - *How exact:* three launches, 50 dates: 0.9 m at most, but 1.9 m for two landers that leave a station low over Duna, where the samples are 2 s apart.
 - *Open:* a base that is driven away while its owner plays does not take back launches already told, before the loops are planned again.
-- *Lane, not flown:* `RACE-51-rivals-base-route`: a made-up route from a station down to a base and back, the base 314 m from the launch pad the player's ship stands on. The cell of RACE-46 watches the ship come
+- *Lane, green 2026-12-28:* `RACE-51-rivals-base-route`: a made-up route from a station down to a base and back, the base 314 m from the launch pad the player's ship stands on. The cell of RACE-46 watches the ship come
   down, dock and stay; it goes on now where one recording of a launch follows another.
 - *Proof:* `LoopRules/LaunchListTests` (`AShipThatLeavesABaseThatWasMoved_IsNotTold`, `AShipBesideABaseThatWasTurned_IsToldWhereTheBaseHasIt`, `WhileDockedOnItsWay_TheShipIsDrawnWithoutTheStation`, `ToldRoutes`),
   `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`.
@@ -649,13 +649,28 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Proof:* `StationHurryTests`, `StandingLoopLaunchesTests` (`AShipThatHurries_...`, `AWrongHurry_...`), `LoopLaunchesTests` (`ALaunchThatHurriesOtherwise_...`), `RivalListedLaunchTests` (`AShipThatHurries_...`),
   `LoopRules/LaunchListTests`, `LoopRules/LaunchStretchesTests`. No lane shows such a launch yet.
 
+**As built, ships led in along their station's orbit** (2026-12-28; pull request 10, #3934; design 6.1, 7.7)
+
+- *What was missing:* where a launch comes to a station of another planet or its moon, the own game leads the ship in along the station's own orbit (`FramesAlongOrbit`, `StationApproachGuide`): it keeps how far it was
+  ahead or behind along the orbit, so that it does not cut through the planet. Such a loop or route was left out (`led-along-the-station's-orbit`): four loops and six routes.
+- *Now* a `BESIDE` has that way: `along = <recorded date> <away from the planet> <forward> <out of the plane>`, metres, thinned to within a metre near the station and to a millionth of the distance farther away
+  (`LaunchSide.SameAlongPerMeter`). The places in the station's axes (`at`) begin where the lead ends. The ship may still be on an orbit of its own there; that orbit is told too, for its attitude.
+- *Drawn* by the own game's code: `BesideStation.Way` is the same `LoopStationApproachFrame`, placed with the station's orbit of that launch.
+- *Told now:* 71 of the 76 loops and 159 of the 167 routes. Left out: two tours, two that fly beside another ship, two turns at one tilted body, one bad orbit, `refly-autopilot`, a base on the ground.
+- *How exact:* three launches, 50 dates: within 1.5 m. `duna-two-stations-recorded` as a route waits in space for 30 days round Kerbin; there the ship is up to 5.5 km off, between two of its 7,200 samples (1.4 km with twice
+  as many). Nobody is near it there, so the limit stays.
+- *The same loop:* the way in is read off the orbit the station is on at the time, and that is never quite the same again once the station was loaded. So a share compares it by place, within 0.1 degrees as seen from the
+  ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
+- *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
+  No lane shows such a ship yet.
+
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 
 - *What was seen:* a rival's ship was gone for some frames wherever one of its recordings ends and the next begins. On a route that is at every landing, dock and undock.
 - *Now* `RivalSeams` tells the rival engine what the player's own lane tells its own: a piece of one craft takes over the ghost as it stands, and at a dock, an undock or an EVA the ending ghost is drawn on until
   the next ones are built. It reads the chain and the branch points of the shared tree file, so nothing in the files is new and flights shared before gain by it too.
   A loop has no place for the recording of two docked ships; it is looked through, so a ship leaves its station without a gap as well.
-- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `TheShipGoesOn_*` in `Race46/49/50/51LaneLogTests` over the folders of those lanes. *Lane, not flown:* RACE-51 counts every frame without the ship.
+- *Proof:* `RivalSeamsTests` (the same answers as `SeamCarry.BuildLinks` over one list of recordings), `TheShipGoesOn_*` in `Race46/49/50/51LaneLogTests` over the folders of those lanes. *Lane:* RACE-51 counts every frame without the ship: none in 2,271 (green 2026-12-28).
 
 ## 5. Two copies in place of a second person
 

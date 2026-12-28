@@ -169,9 +169,6 @@ namespace Parsek
         {
             if (mission.IncludedForeignDockLinkIds.Count > 0)
                 return OtherMission;
-            string station = WhyNoStationIsSaid(unit);
-            if (station != null)
-                return station;
             if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
                 return FinishesEarlier;
             if (unit.Ships != null || unit.Parted.Count > 0)
@@ -529,8 +526,8 @@ namespace Parsek
             }
             LaunchSide leaves = look.AtStation;
             LookAtItsApproach(index, ut, at, ref look);
-            // A place on the way to or from a station is known by samples.
-            if (look.AtStation != null && (look.On.HasValue || !IsComingFrom(index, at, leaves, look.AtStation)))
+            // A place on the way to or from a station is known by samples. One that is led in may still be on its orbit, which is told then.
+            if (look.AtStation != null && ((look.On.HasValue && unit.StationApproachOf(index)?.FramesAlongOrbit != true) || !IsComingFrom(index, at, leaves, look.AtStation)))
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
                 LookWhereItIsAimed(index, ut, at, ref look);
@@ -778,7 +775,7 @@ namespace Parsek
                 InSpace = part.How == Going.InSpace, TurnDegrees = part.How == Going.WithTheGround ? part.From.TurnDegrees - (part.From.UT - part.FromUT) * part.From.DegreesPerSecond : part.From.TurnDegrees,
                 // It hangs where one orbit goes over into the next, and a date there is read on either: which one is said.
                 Body = part.From.Body, Tilt = part.From.Tilt,
-                Orbit = part.From.OnItsOwn || part.How == Going.InSpace ? part.From.On : null, AtStation = part.From.AtStation,
+                Orbit = part.From.OnItsOwn || part.How == Going.InSpace || part.From.AtStation != null ? part.From.On : null, AtStation = part.From.AtStation,
             };
             int last = stretches.Count - 1;
             if (last >= 0 && GoesOn(stretches[last], next))
