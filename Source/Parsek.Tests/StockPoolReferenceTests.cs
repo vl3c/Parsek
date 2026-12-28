@@ -413,6 +413,24 @@ namespace Parsek.Tests
             Assert.Equal(0.0, Adjusted(StockPool.Science), 6);
         }
 
+        // A node a mod opened without taking science (todo MOD-FREE-TECH-UNLOCK-CHARGED). Booked at
+        // its price (90 with 20 in the pool) it wrote 0 and left a debt of 50; booked free it moves
+        // nothing.
+        [Theory]
+        [InlineData(90f, 0.0, -50.0)]
+        [InlineData(0f, 20.0, 20.0)]
+        public void B5_UnlockStockTookNoScienceFor_OnlyAFreeRowLeavesThePoolAlone(
+            float bookedCost, double pool, double running)
+        {
+            ledger.Add(ScienceSeed(20));
+            PatchScience(0, 20);
+
+            ledger.Add(new GameAction { ActionId = "t", UT = 10, Type = GameActionType.ScienceSpending, Cost = bookedCost });
+            double written = PatchScience(10, live: 20);
+            Assert.Equal(pool, PatchScience(11, live: written), 6);
+            Assert.Equal(running, science.GetRunningScience(), 6);
+        }
+
         // ------------------------------------------------------------------
         // N1: an ordinary Discard's kept awards are stock-applied
         // ------------------------------------------------------------------
