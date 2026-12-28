@@ -869,6 +869,13 @@ namespace Parsek.TestCommands
             if (m == null) { detail = "no module at " + idx.ToString(Ic); return PartParityStateRules.ActionMissing; }
             try
             {
+                if (eventName.EndsWith("()", StringComparison.Ordinal))
+                {
+                    var method = m.GetType().GetMethod(eventName.Substring(0, eventName.Length - 2), Type.EmptyTypes);
+                    if (method == null) { detail = "no method " + eventName; return PartParityStateRules.ActionMissing; }
+                    method.Invoke(m, null);
+                    return PartParityStateRules.ActionInvoked;
+                }
                 BaseEvent e = m.Events[eventName];
                 if (e == null) { detail = "no KSPEvent " + eventName; return PartParityStateRules.ActionMissing; }
                 if (!run.EventVisible.HasValue) run.EventVisible = e.guiActive && e.active;

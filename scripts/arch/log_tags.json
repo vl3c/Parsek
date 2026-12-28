@@ -1363,14 +1363,14 @@
    "levels": {
     "ERROR": 10,
     "INFO": 107,
-    "VERBOSE": 30,
+    "VERBOSE": 31,
     "WARN": 42
    },
    "modules": {
     "Controllers": 175,
-    "Patches": 14
+    "Patches": 15
    },
-   "sites": 189
+   "sites": 190
   },
   "FarWatchFence": {
    "levels": {
@@ -1540,6 +1540,17 @@
     "InGameTests": 2
    },
    "sites": 2
+  },
+  "FrozenCrew": {
+   "levels": {
+    "INFO": 3,
+    "VERBOSE": 1,
+    "WARN": 7
+   },
+   "modules": {
+    "Crew": 11
+   },
+   "sites": 11
   },
   "Funds": {
    "levels": {
@@ -1909,15 +1920,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 281,
+    "VERBOSE": 289,
     "WARN": 27
    },
    "modules": {
-    "Ghost": 312,
+    "Ghost": 320,
     "Patches": 1,
     "Recording": 2
    },
-   "sites": 315
+   "sites": 323
   },
   "GhostWarpFx": {
    "levels": {
@@ -3390,7 +3401,7 @@
    "levels": {
     "ERROR": 4,
     "INFO": 76,
-    "VERBOSE": 166,
+    "VERBOSE": 167,
     "WARN": 34,
     "mixed": 9
    },
@@ -3398,9 +3409,9 @@
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 265
+    "Recording": 266
    },
-   "sites": 289
+   "sites": 290
   },
   "Recording": {
    "levels": {
@@ -3754,15 +3765,15 @@
    "levels": {
     "ERROR": 4,
     "INFO": 191,
-    "VERBOSE": 197,
+    "VERBOSE": 198,
     "WARN": 83
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 470
+    "Logistics": 471
    },
-   "sites": 475
+   "sites": 476
   },
   "RouteEventLog": {
    "levels": {
@@ -4043,17 +4054,17 @@
    "helperSites": 2,
    "levels": {
     "ERROR": 14,
-    "INFO": 69,
+    "INFO": 71,
     "VERBOSE": 91,
-    "WARN": 54
+    "WARN": 55
    },
    "modules": {
-    "Controllers": 177,
+    "Controllers": 180,
     "Core": 18,
     "Ghost": 8,
     "Recording": 25
    },
-   "sites": 228
+   "sites": 231
   },
   "SplashFx": {
    "levels": {
@@ -4406,16 +4417,16 @@
    "helperSites": 12,
    "levels": {
     "ERROR": 12,
-    "INFO": 562,
+    "INFO": 568,
     "VERBOSE": 237,
     "WARN": 192,
     "mixed": 7
    },
    "modules": {
-    "InGameTests": 1009,
+    "InGameTests": 1015,
     "TestCommands": 1
    },
-   "sites": 1010
+   "sites": 1016
   },
   "TestSub": {
    "levels": {
@@ -4732,7 +4743,7 @@
  "totals": {
   "forwarders": 88,
   "nonLiteralSites": 255,
-  "sites": 13694,
-  "tags": 403
+  "sites": 13725,
+  "tags": 404
  }
 }

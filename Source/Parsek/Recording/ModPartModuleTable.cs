@@ -123,15 +123,16 @@ namespace Parsek
         /// <summary>Deploy rows: the module plays the clip on every animation of the model that holds it
         /// (one per shape the part can have), not on the first.</summary>
         internal bool everyAnimation;
-        /// <summary>Start-marked rows: the module plays its clip first and sets the flag after a wait, for
-        /// good, so a running clip is the on state too.</summary>
+        /// <summary>Start-marked rows: the module plays its clip first, for good, and sets the flag after a
+        /// wait or never, so a clip once seen running is the on state too.</summary>
         internal bool clipStartsState;
         /// <summary>The objects not shown while broken, and not until the first deploy or shroud
         /// jettison (<see cref="DeployableGhostInfo.stowedObjects"/>).</summary>
         internal string[] hiddenObjects;
 
         /// <summary>Deploy rows: the module's own button (KSPEvent) that deploys the part, which the
-        /// part ghost parity sweep presses (its family <c>mod-deploy</c>). Read by nothing else; null
+        /// part ghost parity sweep presses (its family <c>mod-deploy</c>); a name ending in "()" is a method of
+        /// a module without a button. Read by nothing else; null
         /// leaves the module out of the deployed and motion sweeps (exclusion <c>no-press</c>).</summary>
         internal string pressEvent;
         /// <summary>Parity sweep only: the modules whose button <see cref="pressEvent"/> is when the row's
@@ -291,6 +292,8 @@ namespace Parsek
         internal string[] clipNames;
         /// <summary>True when the far end is "the second engine mode runs" rather than "an engine runs".</summary>
         internal bool secondMode;
+        /// <summary>The module plays the clip on every animation of the model that holds it, not on the first.</summary>
+        internal bool everyAnimation;
     }
 
     /// <summary>What moves a <see cref="ModClipRow"/>'s clip.</summary>
@@ -389,6 +392,11 @@ namespace Parsek
         /// <summary>The engine shroud and nozzle extension module of Nertea's mods and Bluedog.</summary>
         internal const string DeployableEngineModuleName = "ModuleDeployableEngine";
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
+        /// <summary>KerBalloons' balloon. Its names stand here, not on KerBalloonModule: the table must stay
+        /// free of a reference to what reads it (the dependency knot gate).</summary>
+        internal const string KerBalloonModuleName = "ModuleKerBalloon";
+        internal const string KerBalloonInflatedField = "isInflated";
+        internal const string KerBalloonTransformField = "CFGballoonObject";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
         internal const string FirespitterWingModuleName = "FSwing";
@@ -581,6 +589,27 @@ namespace Parsek
                 clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
                 startMarked = true, ownClip = true,
             },
+            // The Raidernick packs' copy of it (BDAnimationModules): the same code under another name.
+            new ModPartModuleRow
+            {
+                moduleName = "BDFSanimateGeneric", family = ModPartStateFamily.Deploy, stateField = "reverseAnimation",
+                clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
+                startMarked = true, ownClip = true, pressEvent = "toggleEvent",
+            },
+            // Decouplers that play a clip as they let go, or first the clip and then let go. An anchored
+            // one plays it only in the second case, and only that sets animationComplete.
+            AnimatedDecouplerRow("BDAnimatedDec", "isDecoupled"),
+            AnimatedDecouplerRow("BDAnimDecAnchor", "animationComplete"),
+            AnimatedDecouplerRow("ModuleAnimatedDecoupler", "isDecoupled"),
+            AnimatedDecouplerRow("ModuleAnimatedAnchoredDecoupler", "animationComplete"),
+            // StagedAnimation (the arms and hold-downs of Modular Launch Pads): one clip, played when the part
+            // is staged. The module never sets hasPlayed, so a launch tower loaded again stands at rest.
+            new ModPartModuleRow
+            {
+                moduleName = "ModuleStagedAnimation", family = ModPartStateFamily.Deploy, stateField = "hasPlayed",
+                clipField = "animationName", layerField = "layer", startMarked = true, ownClip = true,
+                clipStartsState = true, pressEvent = "PlayStagedAnim()",
+            },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
             // Impact! (kerbal-impact). Only its large spectrometer names a clip; the flag flips at the press.
@@ -753,6 +782,18 @@ namespace Parsek
                     FlexoTubeAxis("targetXRotFrame", "lastXRotFrame", "RotateXAxis", partner: 2),
                 },
             },
+            // KerBalloons. Its size and its tilt follow the air and the ground below, so the state is all.
+            new ModPartModuleRow
+            {
+                moduleName = KerBalloonModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Balloon, targetField = KerBalloonInflatedField,
+                        transformField = KerBalloonTransformField,
+                    },
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -784,6 +825,7 @@ namespace Parsek
 
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
+        internal const string AnimatedEngineModuleName = "AnimatedEngine";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
         internal const string FirespitterPropellerModuleName = "FSplanePropellerSpinner";
         internal const string FirespitterTweakModuleName = "FSpropellerTweak";
@@ -808,6 +850,14 @@ namespace Parsek
             {
                 moduleName = MultiStateEngineModuleName, clipNames = new[] { "OpenJet", "ReverseThrust" },
                 secondMode = true,
+            },
+            // BDAnimationModules. The engine lights once the clip has run WaitForAnimation of its way; the
+            // events are the engine's, so the ghost's clip starts with the flame. It plays every animation of
+            // that name: the IUS nozzle's bars have one, its bell another (Raidernick's ius_top).
+            new ModEngineClipRow
+            {
+                moduleName = AnimatedEngineModuleName, clipField = "EngineAnimationName", clipNames = new string[0],
+                everyAnimation = true,
             },
         };
 
@@ -923,6 +973,13 @@ namespace Parsek
             moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "deployState",
             onValue = "EXTENDING|EXTENDED", offValue = "RETRACTED",
             clipField = "animationName", speedField = "animSpeed", startMarked = true, ownClip = true,
+        };
+
+        private static ModPartModuleRow AnimatedDecouplerRow(string moduleName, string stateField) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = stateField,
+            clipField = "animationName", layerField = "layer", startMarked = true, ownClip = true,
+            clipStartsState = true, pressEvent = "Decouple",
         };
 
         private static ModPartModuleRow InflatableRow(string moduleName, string clip, float retractSpeed,

@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram` and `modded-background`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-background` and `modded-cryo`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -574,6 +574,24 @@ Kerbal Foundries needs KSPWheel 0.16.14.33 and Textures Unlimited 1.6.4.30, pinn
 older copies its zip bundles, so any other profile whose mods run on KSPWheel can take the `kspwheel`
 pin alone. Zips 0.28 GB, 0.37 GB unpacked with Firespitter. `test_provlib.PartPackProfileTests` asserts every other
 key equal to modded-restock's. kRPC port base 50400. Lanes PP-66 to PP-69 and PP-77.
+Since 2026-12-28 (todo STERLING-AND-SMALL-PACKS) it also takes Asteroid Recycling Technologies, Malemute
+Rover, USI Nuclear Rockets and USI Sounding Rockets (all 112.0.1) and Animated Decouplers 1.5.0, 0.14 GB
+of zips more.
+
+`modded-sterling.toml` (2026-12-28, todo STERLING-AND-SMALL-PACKS) is `modded-compat` plus Sterling
+Systems 0.7 with the Community Resource Pack 112.0.1 and SystemHeat it needs, Modular Launch Pads 2.9.1,
+Fuel Tanks Plus 2.2.1.1, Munar Industries 0.9.7.1, the part folder of Rational Resources 3.9 and Knes
+1.9.9, each pinned. Sterling Systems comes as nine zips that share one GameData folder, so each pin owns
+its own subfolders of it. The `modularlaunchpads` pin also owns StagedAnimation and CommunityCategoryKit,
+which its zip bundles. It has ReStock, whose converters its lanes check too, and Waterfall, which Knes
+needs. Zips 0.48 GB. `test_provlib.ModdedSterlingProfileTests` asserts every other key equal to
+modded-compat's. kRPC port base 50460. Lanes PP-78 to PP-81.
+
+`modded-raidernick.toml` (2026-12-28, same todo) is `modded-restock` plus the seven Raidernick packs
+(Soviet Rockets 3.11, US Rockets 1.5.0, Soviet Spacecraft 1.8.9, Salyut Stations 3.8, Skylab 1.8.7,
+Soviet Probes 3.5, US Probes 0.88) with BDAnimationModules 0.6.7.1 and Textures Unlimited, which CKAN
+asks for with six of them, and FASA 7.2.7, each pinned. Zips 0.69 GB. `test_provlib.PartPackProfileTests`
+asserts every other key equal to modded-restock's. kRPC port base 50480. Lanes PP-82 to PP-85.
 
 `modded-terrain.toml` (2026-12-28, todo BURSTPQS-SUPPORT) is `stock-minimal` plus BurstPQS 1.0.36 and what
 it needs: KSPBurst 1.7.4.15, the Burst compiler 1.7.4, Kopernicus 257 and KSPTextureLoader 1.0.47, each
@@ -620,6 +638,13 @@ Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compile
 `modded-terrain`, each pinned: the install for mods that change ships while the player is away.
 `test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
 base 50620. Lane PP-130.
+
+`modded-cryo.toml` (2026-12-28, todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is `stock-minimal` plus three
+pinned mods: DeepFreeze Updated 1.33.0.3, the Background Resources 0.18.0.0 it needs (out of the TAC Life
+Support zip) and USI Life Support 112.0.1, whose pin brings USITools and the Community Resource Pack. It is
+a profile of its own because USI Life Support makes every crew need supplies and changes stock parts.
+`test_provlib.ModdedCryoProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50700. Lane FRZ-1.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1045,7 +1070,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-cryo 50700) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

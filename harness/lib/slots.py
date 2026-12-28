@@ -54,11 +54,14 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-usi": 50400,
     "stock-nofixes": 50420,
     "modded-minor-planets": 50440,
+    "modded-sterling": 50460,
+    "modded-raidernick": 50480,
     "modded-terrain": 50500,
     "modded-strategia": 50520,
     "modded-range": 50560,
     "modded-ferram": 50580,
     "modded-background": 50620,
+    "modded-cryo": 50700,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

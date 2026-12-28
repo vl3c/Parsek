@@ -565,7 +565,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Extracts crew names from a vessel snapshot ConfigNode.
+        /// Extracts crew names from a vessel snapshot ConfigNode: the seated kerbals, then the
+        /// ones frozen aboard (<see cref="FrozenCrewSnapshot"/>), who are crew like the rest.
         /// </summary>
         internal static List<string> ExtractCrewFromSnapshot(ConfigNode snapshot)
         {
@@ -580,6 +581,7 @@ namespace Parsek
                         crew.Add(name);
                 }
             }
+            crew.AddRange(FrozenCrewSnapshot.Names(snapshot));
             return crew;
         }
 
