@@ -152,8 +152,14 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **What Strategia pays or takes for one thing, a crew's return included, counts once after a
+  rewind,** and a strategy's upgrade is booked at its lower price.
+- **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
+  strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
+  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 
 ## 1.0.6
 

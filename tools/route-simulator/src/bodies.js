@@ -16,15 +16,49 @@ const O = {}, // name: { n, par, mu, R, atm, a, T, l0, ... }
   GR = []; // the same, one list for each planet
 let SYS = "";
 const STOCK = "stock",
-  SYSTEMS = { [STOCK]: "Stock", opm: "With Outer Planets Mod" }; // the keys are those of bodies.json and of the page address
+  SYSTEMS = { [STOCK]: "Stock", opm: "Outer Planets", x25: "2.5x", jnsq: "JNSQ" }, // the keys are those of bodies.json and of the page address
+  OTHER = ["x25", "jnsq"], // in these no body is stock's: the others keep the stock bodies and add their own
+  larger = () => OTHER.includes(SYS);
+// How many times as fast as in stock a ship goes round Kerbin, low down. The limits of the rules that are speeds grow with it (owner, 2026-12-28).
+let GROW = 1,
+  HY = KY; // a year of Kerbin, s: what the rules count long waits in. The page writes all times in days and years of the stock game.
 // A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
 // dock the same way. It is not in NAMES, so no list of planets offers it.
 const DOT = "Sun station",
   DOT_AT = { par: "Sun", gm: 1e3, R: 1, air: 0, top: 0, a: 17.2e9, e: 0, inc: 0, lan: 0, start: 180 / Math.PI, soi: 1e3, rot: null, low: 0, mid: 0, the: 1, col: "var(--s2)" };
+const mu = (b) => b.gm || b.g * 9.80665 * b.R ** 2; // the game's own number for 1 g
+// the bodies of a system as bodies.json has them
+function bodiesOf(name) {
+  const B = BODIES[name];
+  return B.grow ? grown(B.grow) : OTHER.includes(name) ? B : { ...BODIES.stock, ...B };
+}
+// Stock's bodies made larger the way the mods do it. A body that turns once for every lap still does. Kerbin's day is the one from noon to noon.
+function grown(k) {
+  const up5 = (h) => Math.ceil(h / 5) * 5,
+    year = TAU * Math.sqrt((BODIES.stock.Kerbin.a * k.orbit) ** 3 / (BODIES.stock.Sun.gm * k.size ** 2)),
+    noon = KD * k.day;
+  return Object.fromEntries(
+    Object.entries(BODIES.stock).map(([n, b]) => [
+      n,
+      {
+        ...b,
+        gm: mu(b) * k.size ** 2,
+        R: b.R * k.size,
+        air: b.air * k.air,
+        ...(b.top ? { top: b.top * k.land } : {}),
+        ...(b.par ? { a: b.a * k.orbit } : {}),
+        soi: b.soi * k.orbit,
+        rot: n == "Kerbin" ? (noon * year) / (year + noon) : b.rot && b.rot * k.day,
+        low: up5(b.low * (b.air ? k.air : k.land)),
+        mid: b.mid * k.size,
+      },
+    ]),
+  );
+}
 function useSystem(name) {
   if (name == SYS) return;
-  const D = { ...BODIES.stock, ...(name == STOCK ? {} : BODIES[name]), [DOT]: DOT_AT },
-    mu = (b) => b.gm || b.g * 9.80665 * b.R ** 2; // the game's own number for 1 g
+  const B = bodiesOf(name),
+    D = { ...B, [DOT]: { ...DOT_AT, a: DOT_AT.a * (B.Kerbin.a / BODIES.stock.Kerbin.a) } };
   for (const n in O) delete O[n];
   for (const [n, b] of Object.entries(D)) {
     const p = b.par && mu(D[b.par]),
@@ -59,6 +93,10 @@ function useSystem(name) {
   NAMES.splice(0, Infinity, ...from(root));
   GR.splice(0, Infinity, [root], ...NAMES.filter((n) => O[n].par == root).map(from));
   SYS = name;
+  const fast = (b) => Math.sqrt(mu(b) / b.R),
+    by = fast(B.Kerbin) / fast(BODIES.stock.Kerbin);
+  GROW = by > 1.05 ? by : 1; // a home of nearly the same size is the same
+  HY = larger() ? O.Kerbin.T : KY;
 }
 // How the ground turns, seen in the plane of the body's orbit. T0: seconds for one turn. w: radians per second; less than 0 where the body
 // runs round its planet backwards (Thatmo): the page draws every orbit forwards, so its ground turns the other way.
@@ -79,9 +117,7 @@ const SAME = 2e-3,
   STILL = 1e-6,
   // the ground of a planet that turns this nearly with its moon always has the moon at the same place in its sky: waiting for a
   // better one makes no sense (Duna and Ike; Plock and Karen, which move 5 degrees a year)
-  CREEP = 1e-3,
-  // the longest a route waits for its start to come back under the way to a moon before it circles instead
-  LONG = KY;
+  CREEP = 1e-3;
 // A flight that is turned as a whole round the axis of the planet, to where its moon is now, keeps its height above the
 // planet's equator and its distance from the planet. A tilted or stretched orbit moves the moon away from there. Where that
 // can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change

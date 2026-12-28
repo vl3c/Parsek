@@ -324,8 +324,15 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
 - **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
   share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as
   moved (off by 2 m/s, or by 2% of its speed). The 2% for circling and for the sideways move to a tilted station has no limit in m/s.
+- **G9. Limits that are speeds grow with the home planet** (12-28 14:30, card, "Yes, one rule for all three"). Round a larger planet every speed is
+  higher, so 100 m/s buys less there. Three limits are taken so many times as large as a low orbit round the home planet is faster than one round
+  stock's Kerbin: the 100 m/s for aiming (G5, G8), the 700 m/s from which a burn between planets is kept (section 13) and the 1,000 m/s by which the speeds of
+  a clean launch may differ ("Rare alignments", line 4). In JNSQ that is 1.63 times (163, 1,143 and 1,633 m/s), with stock's planets 2.5 times larger 1.58
+  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps and the 2 m/s from
+  which a station counts as moved stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
+  larger", "JNSQ"); NOT BUILT in the game yet, where the three are still stock's numbers.
 
-The simulator flies G1 to G7. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
+The simulator flies G1 to G7, and G9 for aiming. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
 shown: the shares of G8, tilted and stretched stations in whole routes, and the tanks of a destination.
 
 Checked by a script that lists kinds of trip (start, end, bodies, orbits on the way, loop or route), not flights: all 27,198 have an
@@ -886,6 +893,8 @@ from the general rule: a moon of a moon (Tal) is put in place after the outer on
 not keep one side to its planet, so a direct landing there turns its way in; two moons on one orbit (Polta and Priax) always fit (G2); a planet
 that turns almost with its moon (Plock and Karen, 5 degrees apart in a year) would not be waited for, the way in is turned; 24 ships at once to Neidon and 52 to
 Plock would be too many, so every 2nd and every 3rd window is flown (G6). Eeloo is a moon of Sarnus there, so the 30 years count as in G3. Examples 59 to 71. No such route was flown in the game.
+
+**Larger planets** (12-28, G9). JNSQ and a system 2.5 times larger follow the same rules; only the three speeds of G9 grow. Examples 75 to 85. None was flown in the game.
 
 Open before this check and still so, in their own sections: how far a ship may be moved sideways to a tilted station (2), a rest shorter than one lap of
 Station A (9), and what the 2% is measured on.
