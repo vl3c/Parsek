@@ -319,7 +319,7 @@ namespace Parsek
                 $"Re-Fly save scrub applied: rp={rp.RewindPointId} slot={selectedSlotIndex} " +
                 $"vesselsBefore={result.VesselCountBefore} kept={result.VesselsKept} " +
                 $"preserved={result.VesselsPreserved} " +
-                $"removed={result.VesselsRemoved} crewFreed={result.CrewFreed} activeVessel={result.SelectedActiveIndex} " +
+                $"removed={result.VesselsRemoved} activeVessel={result.SelectedActiveIndex} crewFreed={result.CrewFreed} " +
                 $"throttleResets={result.ThrottleResets} orbitsRepaired={result.OrbitsRepaired} " +
                 $"sidecarEpochsRefreshed={result.SidecarEpochsRefreshed} " +
                 $"sidecarEpochRefreshSkipped={result.SidecarEpochRefreshSkipped} " +
