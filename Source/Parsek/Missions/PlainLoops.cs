@@ -126,7 +126,7 @@ namespace Parsek
                 return Waits;
             if (mission.IncludedForeignDockLinkIds.Count > 0)
                 return OtherMission;
-            if (unit.StationApproach != null || unit.StationsAsRecorded?.Length > 0 || unit.LeavesOutBases)
+            if (unit.StationApproach != null || FliesToOneAsRecorded(unit) || unit.LeavesOutBases)
                 return FliesToAStation;
             if (unit.EarlierRun != null && nowUT < unit.EarlierRun.UntilUT)
                 return FinishesEarlier;
@@ -139,6 +139,15 @@ namespace Parsek
                 return Trimmed;
             return GhostPlaybackLogic.UnitMemberOverlaps(unit) || !(unit.CadenceSeconds > 0.0)
                 || unit.RenderSpanEndUT - unit.SpanStartUT > unit.CadenceSeconds + LoopTiming.BoundaryEpsilon ? Overlaps : null;
+        }
+
+        // The ships of the flight itself are always as recorded, and are no stations.
+        private static bool FliesToOneAsRecorded(in GhostPlaybackLogic.LoopUnit unit)
+        {
+            if (unit.StationsAsRecorded == null)
+                return false;
+            HashSet<uint> own = unit.OwnShips?.Pids();
+            return Array.Exists(unit.StationsAsRecorded, pid => own?.Contains(pid) != true);
         }
 
         /// <summary>The bodies and orbits of what is shown.</summary>
