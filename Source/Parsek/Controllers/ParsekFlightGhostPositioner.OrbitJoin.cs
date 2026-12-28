@@ -61,7 +61,7 @@ namespace Parsek
                 return true;
             }
             request.PointsMoved = anchorCount > 0 && Rendering.RenderSessionState.HasAnchors(request.Rec.RecordingId);
-            if (!OrbitPointJoin.TryBuild(segment, request, CoastBridgePlayback.LiveBodies, out join))
+            if (!OrbitPointJoin.TryBuild(segment, request, OrbitPointJoin.DrawingBodies, out join))
             {
                 ParsekLog.VerboseRateLimited("Playback", "orbit-join-no-body|" + (segment.bodyName ?? "(none)"),
                     "Orbit not joined to its points yet: body " + (segment.bodyName ?? "(none)") + " not known", 30.0);
