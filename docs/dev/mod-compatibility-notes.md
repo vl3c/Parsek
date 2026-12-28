@@ -653,13 +653,19 @@ A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by i
 **Status:** read from the source only, nothing built.
 
 ## Station Science - labs and long experiments
-Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
+Version 2.6.2.1 (CKAN MOARStationScience, linuxgurugamer/StationScience, GPL-3; needs ModuleManager and SpaceTuxLibrary). Parts and results read 2026-12-23; the whole source, the contracts, visits and routes read 2026-12-28. The GitHub download carries the source's files, and its DLL decompiles to the same code as a build of the source. No network access, no file writes, no Harmony patches. SpaceTuxLibrary was not read.
 
+- What it does. The Research Lab makes Eurekas, the Cyclotron Kuarqs and the Zoology Bay Bioproducts (from Kibbal). They fill an experiment pod over hours or days; a full pod gives its result.
 - Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already. With SystemHeat installed the mod's own patch replaces the module that switches them on three labs (Research Lab, Cyclotron, Zoology Bay) and they stay dark in the game too.
-- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`).
-- Rewind. The mod keeps the experience its labs gained in its own save data (`StnSciScenario`), which a rewind takes back to the rewind point like any mod's.
+- Progress. How full a pod is and when it was finished are saved with the ship (resources, `StationExperiment.launched` / `completed`, the converter's `lastUpdateTime`). A rewind takes them back with the ship, a station put back at a recording's end gets them from its snapshot, and stock catches the labs up when the ship loads. A Parsek time jump is no working time for a lab (`ConverterJumpPolicy`). Replays run no part modules, so they make and pay nothing.
+- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`). The mod adds no science behind stock's back.
+- Contracts. "Do this experiment in orbit of X and bring the pod home" (`StnSciContract`) is paid by stock's contract system, so the timeline has it. The first one per experiment and planet pays 30 times the funds. After a rewind that first-time offer can come twice: todo STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE.
+- Experience. The labs' experience (`StnSciScenario.xp`, half of each finished contract's value) decides how hard and well paid the next offers are. A rewind takes it back, and a contract the timeline completes again does not add it (Parsek files it without `OnCompleted`), so offers stay smaller for a while. Accepted limit ("Any mod with its own saved state").
+- Visits. A lab switches its own lights when it starts or stops working and each time its ship loads. Parsek records that as a part unfolding, so a look at a station with a working lab is probably kept as a flight: todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION.
+- Supply routes. Kibbal is ordinary cargo. Eurekas, Kuarqs and Bioproducts cannot be pumped (transfer NONE), and pods cannot be stored as cargo, so a route brings no pods and no results; the player flies those. A run that also takes a pod with Bioproducts or half its Eurekas away from the station makes no route (`FlowDoesNotClose`: the ship leaves with something it neither launched nor loaded). Fly the Kibbal run without a pod.
+- The mod's own faults, by reading: the lights switch by themselves only with the game in English, and its fix that lets stock station contracts accept its labs is probably gone after the loading screen (`StnSciContractsUpdater`).
 
-**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23). Contracts, visits and routes read, not flown; two gaps open in the todo.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
