@@ -270,6 +270,34 @@ namespace Parsek
             return rows.Count;
         }
 
+        /// <summary>Pure: the amount a query of a mod moves, in its one input currency; the first
+        /// that is not 0.</summary>
+        internal static double QueryDelta(StrategyConversionQuery query)
+        {
+            if (query.InputFunds != 0.0) return query.InputFunds;
+            if (query.InputScience != 0.0) return query.InputScience;
+            return query.InputReputation;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="query"/> with a funds cost cut to what the player had. Bureaucracy
+        /// charges its month's debts whether or not the player can pay, and stock stops the total
+        /// at 0: the part beyond it was never paid, so it is no cost of the timeline.
+        /// <paramref name="fundsBeforeClamp"/> is stock's total with the whole cost off. Nothing is
+        /// cut with stock's negative currency setting on.
+        /// </summary>
+        internal static StrategyConversionQuery CapFundsCost(
+            StrategyConversionQuery query, double fundsBeforeClamp, bool allowNegativeCurrency)
+        {
+            if (allowNegativeCurrency || !(query.InputFunds < 0.0) || !(fundsBeforeClamp < 0.0))
+                return query;
+            double charged = query.InputFunds;
+            query.InputFunds = Math.Min(0.0, charged - fundsBeforeClamp);
+            ParsekLog.Info(Tag, $"Mod cost of {(-charged).ToString("R", IC)} funds is more than the player had: "
+                + $"{(-query.InputFunds).ToString("R", IC)} was paid and is filed");
+            return query;
+        }
+
         /// <summary>
         /// Files one reputation change inside a supported mod's <see cref="ModMoneyScope"/>, up or
         /// down, at the amount stock applied: after stock's curve and with any strategy's share in

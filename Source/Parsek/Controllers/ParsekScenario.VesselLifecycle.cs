@@ -219,6 +219,23 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// A mod recovered and paid for a dropped stage without firing stock's recovery event
+        /// (Mission Controller 3): handled as that event, which StageRecovery fires itself.
+        /// </summary>
+        internal static void OnStageRecoveredByMod(ProtoVessel stage, string modName)
+        {
+            ParsekScenario scenario = Instance;
+            if (stage == null || object.ReferenceEquals(null, scenario))
+            {
+                ParsekLog.Warn("Scenario", $"{modName} paid for a stage, but " +
+                    (stage == null ? "it has no vessel data" : "no scenario is loaded") + " - not recorded as recovered");
+                return;
+            }
+            ParsekLog.Info("Scenario", $"{modName} recovered stage '{stage.vesselName}' pid={stage.persistentId}");
+            scenario.OnVesselRecovered(stage, false);
+        }
+
         /// <param name="quick">Stock's quick flag (<c>VesselRecovery.OnVesselRecovered</c>): false on
         /// every player route (Tracking Station, VesselRetrieval, KSC marker), true only from
         /// <c>ProtoVessel.Clean</c>. It does not name the recovery route.</param>

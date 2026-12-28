@@ -1382,7 +1382,7 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one method of a supported mod that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"

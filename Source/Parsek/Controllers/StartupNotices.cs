@@ -56,6 +56,7 @@ namespace Parsek
             (new[] { "ResourceScan" }, "resource scan recording"),
             (new[] { "ResearchBodies" }, "ResearchBodies planet discoveries"),
             (new[] { "Strategia" }, "Strategia payments"),
+            (new[] { "PayingMod", "StateFunding", "Bureaucracy", "MissionController" }, "payments of State Funding, Bureaucracy and Mission Controller"),
             (new[] { "KerbalKonstructs" }, "Kerbal Konstructs launch site prices and repairs"),
             (new[] { "DMagic" }, "DMagic asteroid science corrections"),
             (new[] { "KerbinInstitute" }, "Kerbin Environmental Institute science"),

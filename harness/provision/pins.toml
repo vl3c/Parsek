@@ -775,6 +775,57 @@ downloadUrl = "https://github.com/sarbian/CustomBarnKit/releases/download/1.1.23
 sha256 = "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b"
 gamedataFolders = ["CustomBarnKit"]
 
+[statefundingcontinued]
+# State Funding Continued 0.6.19.1 (linuxgurugamer), MIT (todo CALENDAR-MODS-MONEY). Source read before
+# the pin; hash equal to CKAN's recorded digest. 268049 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.19.1"
+downloadUrl = "https://github.com/linuxgurugamer/StateFundingContinued/releases/download/0.6.19.1/StateFunding-1.12.5-0.6.19.1.zip"
+sha256 = "a0ed39fe6fb4e4b1fdfc8cbde922f8de7fe974e21012d32f2a279f772317901e"
+gamedataFolders = ["StateFunding"]
+
+[bureaucracy]
+# Bureaucracy 1.8.14 (R-T-B), MIT (todo CALENDAR-MODS-MONEY). Source read before the pin; hash equal to
+# CKAN's recorded digest. 52554 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.14"
+downloadUrl = "https://github.com/R-T-B/Bureaucracy/releases/download/1.8.14/Bureaucracy.zip"
+sha256 = "82ebcb602be455900e7acd8701ec0533927b3e451a8536964acd605fd8a9bcda"
+gamedataFolders = ["Bureaucracy"]
+
+[missioncontroller]
+# Mission Controller 3, version 3.4.1 (Malkuth74, 2026-12-10), GPL-3.0 (todo CALENDAR-MODS-MONEY). Source
+# read at the tag before the pin; hash equal to CKAN's recorded digest. 20309862 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.1"
+downloadUrl = "https://github.com/malkuth1974/MissionController2/releases/download/v3.4.1/Missioncontroller-3.4.1.zip"
+sha256 = "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f"
+gamedataFolders = ["Missioncontroller"]
+
+[flighttracker]
+# FlightTracker 3.0.0.3 (severedsolo), MIT: Bureaucracy needs it for the bonus of a returning crew.
+# Source read before the pin; hash equal to CKAN's recorded digest. 8166 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.0.0.3"
+downloadUrl = "https://github.com/severedsolo/FlightTracker/releases/download/3.0.0.3/FlightTracker.zip"
+sha256 = "0e1c9dc23eaee5b8fc11d142e7d1a18be76a65a6dc65bbfb332a8cd703dc09ae"
+gamedataFolders = ["FlightTracker"]
+
+[kerbalchangelog]
+# KerbalChangelog 1.4.2 (HebaruSan), MIT: Bureaucracy's CKAN-declared dependency, a window in the main
+# menu. Source read before the pin (it reads configs and writes its own settings file, no network);
+# hash equal to CKAN's recorded digest. 18078 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.2"
+downloadUrl = "https://github.com/HebaruSan/KerbalChangelog/releases/download/v1.4.2/KerbalChangelog.zip"
+sha256 = "1b657e1618fc732ab607db03a8ab2769ef9ce63b31f2d75a4234f732e5b48b26"
+gamedataFolders = ["KerbalChangelog"]
+
 [ksptextureloader]
 # KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
 # 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.

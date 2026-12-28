@@ -230,6 +230,24 @@ Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namesp
 
 **Status:** Supported (owner go 2026-12-28). Lanes SGA-1 and SGA-2 on `modded-strategia` are green (2026-12-28) with ReStrategia: monthly payment, level change, slot and exclusions across a rewind. The other payments have unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`, `StrategiaStrategiesTests`); the original Strategia was not flown.
 
+## State Funding, Bureaucracy and Mission Controller 3 (money on a calendar of their own)
+Read from their source 2026-12-28 (todo CALENDAR-MODS-MONEY): State Funding Continued 0.6.19.1 (linuxgurugamer, MIT), Bureaucracy 1.8.14 (R-T-B, MIT; needs FlightTracker, CustomBarnKit, KerbalChangelog) and Mission Controller 3 at tag v3.4.1 (malkuth1974, GPL-3.0; needs SpaceTuxLibrary, ToolbarController, ClickThroughBlocker). Their dates go back with a rewind, so they pay the same period again. One table names every paying method (`PayingMods.Methods`, `Patches/PayingModPatches.cs`; rule: design 3.15 step 9). A further mod that pays by date (Civilian Population, Space Age, KSPCasher, CareerManager, Play Your Way) needs rows in it, after a reading of its source.
+
+- **State Funding** pays or charges a review at the end of each budget period, at the Space Center only; the number of the period tells two apart. A review counts the player's ships. No replay is among them, because a replay is a map vessel only in flight and in the Tracking Station.
+- **Bureaucracy** pays its budget in every scene, named by its due time, and takes wages, facility costs, training, a fee for a refused hire and a quarter of the reputation for a dead kerbal. Its science held for the laboratory is named by the science subject. At every load it tries the coming budget out on the real funds, and its first budget takes the starting funds and pays them back; neither is filed.
+- **Bureaucracy's crew.** It retires a kerbal by marking them dead. One a flight on the timeline still needs is kept until the timeline lets them go (`BureaucracyRetirementPatch`, the predicate of the dismissal block). A crew status Parsek sets itself costs no reputation. Parsek never marks a kerbal dead itself, so a replayed crash costs nothing.
+- **Mission Controller 3** has its own stage recovery and fires no recovery event. A stage it pays for ends recovered, as with StageRecovery, and its fee for a lost stage is a cost counted once per launch. The revert fee and the seat bonus of its station contracts are named too. What it pays while the player leaves a flight is not recorded: stock saves before that moment, so the game does not keep it either. Its contracts are stock contracts (design 3.15 step 8), and its searches for a satellite, debris or a rover leave replays out.
+
+Limits:
+
+- Bureaucracy's "use it or lose it" (off by default) sets the funds to 0 before a budget; that part has no name and can be taken twice. So can money of a save from before this support.
+- Bureaucracy's reputation decay (off by default) comes with each budget and is counted once with it.
+- The mods' own progress (training under way, science in the laboratory, State Funding's investments) goes back with the rewind and is not returned at its date.
+- Mission Controller's payment for a stage that no recording holds stays without a name, as with StageRecovery.
+- A period that earned money on one timeline and cost money on the other counts both, once each.
+
+**Status:** Unit tests (`PayingModTests`). Lane FMP-1 on `modded-funding`: never flown. It does not fly Mission Controller's stage recovery, revert fee and seat bonus, or Bureaucracy's training, retirement and penalties.
+
 ## Contract Configurator
 Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.
 
@@ -941,6 +959,8 @@ StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWil
 Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStageRecoveryLoaded`, no reference). With it loaded, a FLIGHT recovery of a vessel this flight's tree records in the background is noted, and the deferred destruction check that follows ends that recording Recovered at the recovery UT (crew recovered, no predicted fall, no spawn, no Re-Fly offer). StageRecovery empties the stage's crew before it fires the event, so the recovered crew are read from the recording's end snapshot, else its start snapshot (`StageRecoveryCompat.ResolveRecoveredCrew`). The commit pairs StageRecovery's own payment with that ending as the stage's recovery row, so the stage is paid once. Without the mod nothing is noted and the deletion path is unchanged (todo ABANDONED-STAGE-STAGERECOVERY-DOUBLE-PAY).
 
 Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
+
+Mission Controller 3's own stage recovery ends a stage the same way, through its own hook (section on State Funding, Bureaucracy and Mission Controller 3).
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
 

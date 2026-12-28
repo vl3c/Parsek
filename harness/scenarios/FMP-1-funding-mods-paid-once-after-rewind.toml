@@ -1,0 +1,186 @@
+schema = 1
+id = "FMP-1-funding-mods-paid-once-after-rewind"
+# =====================================================================================
+# FMP-1: STATE FUNDING, BUREAUCRACY AND MISSION CONTROLLER 3 ACROSS A REWIND INTO THE MIDDLE OF
+# THREE BUDGET PERIODS (todo CALENDAR-MODS-MONEY; design-game-actions 3.15).
+#
+# THE HOST. `career-pad-craft-funding-mods` on `modded-funding` (stock-minimal plus the three mods and
+# what they need): State Funding's government already chosen, and a budget period of nine minutes for
+# State Funding and for Bureaucracy, so both pay at 540, 1080 and 1620.
+#
+# THE MODS (source read, todo): Bureaucracy pays in every flying and Space Center scene, from its own
+# timer. State Funding looks at the clock only at the Space Center, once in 500 frames (8 s at 60 fps):
+# a period that ended in flight is paid after the return, and one review pays for the last period
+# only, so no stay away from the Space Center may cross two ends. Bureaucracy's first budget takes the
+# funds and pays them back; every load it tries its budget out on the real funds.
+#
+# PLAN (UTs are the plan):
+#   boot       Space Center, the pad Flea recovered; Bureaucracy's first budget files nothing.
+#   period 1   540: both pay.
+#   mission A  launched at 960, a probe set into orbit at 1058, recorded 1060 to 1190 at 1x (an orbit
+#              recorded on rails would be cut at the commit), committed. Period 2 ends at 1080, in flight:
+#              Bureaucracy pays there, State Funding after the return, about 1200.
+#   period 3   1620: both pay. The save before the rewind is at 1900.
+#   rewind     to A's launch, 1045: period 1 lies behind, 2 and 3 lie ahead.
+#   again      the Tracking Station while period 2 ends: A's replay is a vessel on the map when
+#              Bureaucracy pays; then the Space Center, where State Funding reviews while A's replay is
+#              still in orbit, 85 s earlier than the first time and without A among the ships.
+#              Period 3 as before.
+#   end        1900: the same funds, science and reputation as before the rewind.
+#
+# FIRST THINGS TO READ if the first flight reds:
+#   - `Money scope resolved on` fewer than 11 methods, or `was not found`: a DLL is not its source.
+#   - `REJECTED warp-locked`: a mod's window took the controls. Mission Controller shows what is
+#     new at the first Space Center visit, KerbalChangelog in the main menu; both are drawn windows
+#     that hold no lock by their source, but ClickThroughBlocker locks under the mouse.
+#   - No `State Funding: review` before `fmp1-period-one`: the mod did not take the data in the save
+#     (its log says `StateFundingScenario default init`).
+#   - Funds higher at the end: the second run of a period earned more than the first. That is the
+#     rule (the better timeline counts), so compare `Counted once` amounts before calling it a fault.
+#
+# NOT COVERED: Mission Controller's stage recovery, revert fee and seat bonus (unit tests only); the
+# lane proves that its hooks find their methods and that it runs beside Parsek.
+#
+# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "State Funding, Bureaucracy and Mission Controller 3 across a rewind (todo CALENDAR-MODS-MONEY): in a career with nine-minute budget periods both budget mods pay three periods, a probe is recorded in orbit across the end of the second one, and after a Rewind-to-Launch into the middle the second and the third period are paid again, the second while the probe's replay is in orbit: each period counts once and the pools end where the rewind began."
+instanceProfile = "modded-funding"
+tags = ["FMP-1", "career", "ledger", "rewind", "rewind-to-launch", "mod-compat", "tracking-station",
+        "ground-truth", "ingame-batch", "editor"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft-funding-mods"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
+  # ---- period 1, then at least 500 frames for State Funding ----
+  { cmd = "WarpToUT",       args = { ut = "530", maxRate = "50" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "900", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "fmp1-period-one" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "960", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # ---- mission A: a probe in orbit, recorded over the end of period 2 ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  # The ship settles first: a teleport inside the post-load physics hold gives it a NaN orbit (RWL-1).
+  { cmd = "WarpToUT",       args = { ut = "980", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "1055", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "750000" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "1060", maxRate = "1" },                         expect = "OK", budget = 240 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1190", maxRate = "1" },                         expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop and discard it.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1500", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "fmp1-period-two" },                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "1900", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fmp1-before-rewind" },                    expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "fmp1-01-before-rewind" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "fmp1-before-rewind" },                       expect = "OK" },
+  # ---- back to A's launch: period 1 is behind, 2 and 3 are ahead ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "fmp1-rewound" },                             expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1090", maxRate = "1" },                         expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "fmp1-replay-in-orbit" },                  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "fmp1-budget-beside-replay" },                expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1150", maxRate = "1" },                         expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "fmp1-review-beside-replay" },                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "1900", maxRate = "10" },                        expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "fmp1-crossed" },                          expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "fmp1-02-crossed" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "fmp1-crossed" },                             expect = "OK" },
+  # ---- the check: an unrecorded launch, the save, the ground truth ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1960", maxRate = "10" },                        expect = "OK", budget = 120 },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["funds", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D9  = ["rewind-to-launch"]
+D14 = ["career", "scene-ksc", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The one orbit recording; the check launch is unrecorded.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # Every hook finds its method in the three released DLLs.
+  "\\[PayingMods\\] Money scope resolved on 11 method\\(s\\)",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on StateFunding\\.Review",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on Bureaucracy\\.BudgetStats",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on Bureaucracy\\.CrewManager",
+  "\\[PayingMods\\] Resolved 3 of 3 method\\(s\\) on MissionControllerEC\\.StageRecoveryEngine",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on MissionControllerEC\\.StageRecoveryEngine",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on MissionControllerEC\\.MCEContracts\\.MCE_Constellation_Contract",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on MissionControllerEC\\.MCEContracts\\.MCE_DebrisSalvage_Contract",
+  "\\[PayingMods\\] Resolved 1 of 1 method\\(s\\) on MissionControllerEC\\.MCEContracts\\.RoverContractsDrive",
+  # Each period is a payment of its own, the first time.
+  "\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=Bureaucracy: budget \\[due 540\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=fmp1-period-one ut=",
+  "\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=State Funding: review \\[period 1\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=fmp1-period-one ut=",
+  "MISSIONMARK label=fmp1-period-one ut=(?:(?!MISSIONMARK label=fmp1-period-two )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=Bureaucracy: budget \\[due 1080\\] ut=",
+  "MISSIONMARK label=fmp1-period-one ut=(?:(?!MISSIONMARK label=fmp1-period-two )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=State Funding: review \\[period 2\\] ut=",
+  "MISSIONMARK label=fmp1-period-two ut=(?:(?!MISSIONMARK label=fmp1-before-rewind )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=Bureaucracy: budget \\[due 1620\\] ut=",
+  "MISSIONMARK label=fmp1-period-two ut=(?:(?!MISSIONMARK label=fmp1-before-rewind )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=State Funding: review \\[period 3\\] ut=",
+  "MISSIONMARK label=fmp1-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=fmp1-rewound ut=10[3-6][0-9]\\.",
+  # Period 2 again, first Bureaucracy with the replay on the map, then State Funding.
+  "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-budget-beside-replay )[\\s\\S])*?Created ghost vessel 'Ghost: Settings Probe' ghostPid=[1-9](?:(?!MISSIONMARK label=fmp1-budget-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=Bureaucracy: budget \\[due 1080\\] ut=",
+  "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Bureaucracy: budget \\[due 1080\\] currency=funds ",
+  "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=State Funding: review \\[period 2\\] ut=",
+  "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 2\\] currency=funds ",
+  # Period 3 again.
+  "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Bureaucracy: budget \\[due 1620\\] currency=funds ",
+  "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 3\\] currency=funds ",
+  # The pools end where the rewind began (SGA-1's row).
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+?)(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=fmp1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=fmp1-crossed ut=",
+  # Never flown: the split of the three cells is read from the first flight.
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "result: hardFailures=[1-9]",
+  "\\[PayingMods\\] These methods were not found",
+  "\\[PayingMods\\] [^\\r\\n]* was not found - ",
+  "State Funding's review has no period number",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  # Bureaucracy's first budget (due 0) books the starting funds and is no payment.
+  "Live-only (?:income|loss) filed: [^\\r\\n]*reason=Bureaucracy: budget \\[due (?!540\\]|1080\\]|1620\\])",
+  # Period 1 lies before the rewind point.
+  "MISSIONMARK label=fmp1-rewound ut=[\\s\\S]*Live-only (?:income|loss) filed: [^\\r\\n]*(?:\\[due 540\\]|\\[period 1\\])",
+]
+
+[runtime]
+# LoadGame 300 + marker Recover 60 + warps 120 x 9 + 240 x 5 + 300 + two editor launches 600 +
+# StartRecording 180 + CommitTree 120 + exit 120 + rewind 300 + Tracking Station 240 + three SaveGame
+# 360 + RunTests 540, plus short steps.
+budgetSeconds = 5400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

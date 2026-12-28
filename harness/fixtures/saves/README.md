@@ -1074,6 +1074,18 @@ drift-gated by `harness/tools/build_career_pad_craft_purchase.py` (`--check`) an
 `harness/lib/test_career_pad_craft_purchase.py`; no `AddOns` copy (seam-only lanes). Host of
 `RW-23-strategy-part-purchase-rebuy` and `RW-24-strategy-slot-needed-after-rewind`.
 
+## career-pad-craft-funding-mods (GAME Mode = CAREER, 1 VESSEL, derived from career-pad-craft)
+
+`career-pad-craft`'s `persistent.sfs` with two nodes added and nothing changed (State Funding's
+difficulty settings and its scenario data, the answer to its government window), the source's
+`persistent.loadmeta` byte for byte, and Bureaucracy's `BureaucracySettings.cfg`. Both mods get a
+budget period of nine minutes (they pay at UT 540, 1080 and 1620), so a replay in orbit can be under
+way when one ends. Bureaucracy's own data is left out on purpose: its first budget is then the one of
+a career that gets the mod. Built and drift-gated by
+`harness/tools/build_career_pad_craft_funding_mods.py` (`--check`) and
+`harness/lib/test_career_pad_craft_funding_mods.py`; no `AddOns` copy (seam-only lane). Host of
+`FMP-1-funding-mods-paid-once-after-rewind`.
+
 ## career-gs1-two-stage-pad (GAME Mode = CAREER, 1 VESSEL, derived from fresh-career + gs1-two-stage-pad)
 
 `career-pad-craft`'s recipe with a different donor: `harness/tools/build_career_gs1_two_stage_pad.py`
