@@ -967,6 +967,12 @@ class CompareToolTests(unittest.TestCase):
         self.assertNotIn("PARSEK_GHOST_COMPARE_DRY", asked[0][1])
         self.assertNotIn("PARSEK_GHOST_COMPARE_ROUTE", asked[0][1])
 
+    def test_a_save_that_holds_only_what_the_run_changed_is_refused(self):
+        with open(self.path(slimrun.MANIFEST_NAME), "w", encoding="utf-8") as f:
+            f.write("{}")
+        with self.assertRaises(SystemExit):
+            self.main("--save", self.dir.name, run=lambda *a, **k: self.fail("the C# side was asked"))
+
     def test_a_dry_flight_can_be_a_supply_route(self):
         env = tool.export_environment("save", "0123", "s", "o", dry=2, route=True)
         self.assertEqual(("2", "1"), (env["PARSEK_GHOST_COMPARE_DRY"], env["PARSEK_GHOST_COMPARE_ROUTE"]))

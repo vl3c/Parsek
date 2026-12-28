@@ -69,6 +69,9 @@ namespace Parsek
         internal static readonly string[] ExpectedVesselModules =
             { "FlightIntegrator", "AxisGroupsModule", "SuspensionLoadBalancer" };
 
+        /// <summary>Vessel modules a mod adds to every ship, harmless on the drone (it has no tanks).</summary>
+        internal static readonly string[] AllowedModVesselModules = { BackgroundResourceBridge.ModuleName };
+
         // ------------------------------------------------------------------ identity
 
         /// <summary>True when <paramref name="v"/> is the drone (pid AND guid).</summary>
@@ -232,7 +235,8 @@ namespace Parsek
             foreach (string m in ExpectedStockPartModules)
                 if (!part.Contains(m)) problems.Add("missing-part-module=" + m);
             foreach (string m in vessel)
-                if (Array.IndexOf(ExpectedVesselModules, m) < 0) problems.Add("unexpected-vessel-module=" + m);
+                if (Array.IndexOf(ExpectedVesselModules, m) < 0 && Array.IndexOf(AllowedModVesselModules, m) < 0)
+                    problems.Add("unexpected-vessel-module=" + m);
             foreach (string m in ExpectedVesselModules)
                 if (!vessel.Contains(m)) problems.Add("missing-vessel-module=" + m);
             return problems;

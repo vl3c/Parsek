@@ -663,11 +663,11 @@ namespace Parsek
             double distMeters = state.lastDistance;
             if ((double.IsNaN(distMeters) || distMeters <= 0)
                 && state.ghost != null
-                && FlightGlobals.ActiveVessel != null)
+                && BorrowedFocus.FlownVessel() != null)
             {
                 distMeters = Vector3d.Distance(
                     state.ghost.transform.position,
-                    FlightGlobals.ActiveVessel.transform.position);
+                    BorrowedFocus.FlownVessel().transform.position);
             }
 
             return distMeters;
@@ -683,7 +683,7 @@ namespace Parsek
                 ? (GetWatchTarget(state.cameraPivot) ?? state.ghost?.transform)
                 : null;
             Transform actualTarget = FlightCamera.fetch != null ? FlightCamera.fetch.Target : null;
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             double distMeters = ResolveWatchDistanceMeters(state);
             string ghostBody = state?.lastInterpolatedBodyName ?? "null";
             string activeBody = activeVessel?.mainBody?.name ?? "null";
@@ -727,7 +727,7 @@ namespace Parsek
             GhostPlaybackState state;
             bool hasGhost = ghostStates.TryGetValue(index, out state) && state != null && state.ghost != null;
             string ghostBody = hasGhost ? (state.lastInterpolatedBodyName ?? "null") : "null";
-            string activeBodyName = FlightGlobals.ActiveVessel?.mainBody?.name;
+            string activeBodyName = BorrowedFocus.FlownVessel()?.mainBody?.name;
             string activeBody = activeBodyName ?? "null";
             double distMeters = hasGhost ? ResolveWatchDistanceMeters(state) : double.NaN;
             bool sameBody = hasGhost
@@ -998,7 +998,7 @@ namespace Parsek
         /// </summary>
         internal bool IsGhostOnSameBody(int index)
         {
-            string activeBodyName = FlightGlobals.ActiveVessel?.mainBody?.name;
+            string activeBodyName = BorrowedFocus.FlownVessel()?.mainBody?.name;
 
             var ghostStates = host.Engine.ghostStates;
             GhostPlaybackState state;
@@ -2065,7 +2065,7 @@ namespace Parsek
             if (!switching)
             {
                 DisarmPostExitCameraProbe();
-                savedCameraVessel = FlightGlobals.ActiveVessel;
+                savedCameraVessel = BorrowedFocus.FlownVessel();
                 savedCameraDistance = ReadShipZoom(FlightCamera.fetch, savedCameraVessel, "watch-entry");
                 // Internal convention: store pitch/hdg in degrees (see TryCaptureCurrentFlightCameraState).
                 savedCameraPitch = FlightCamera.fetch.camPitch * Mathf.Rad2Deg;
@@ -2216,13 +2216,13 @@ namespace Parsek
             // Distance guard: KSP rendering breaks when camera is far from the active vessel
             // (FloatingOrigin, terrain, atmosphere, skybox are all anchored to active vessel).
             // Refuse new watch entry if the ghost is at or beyond the entry cutoff.
-            if (!farWatchEntryBypass && FlightGlobals.ActiveVessel != null)
+            if (!farWatchEntryBypass && BorrowedFocus.FlownVessel() != null)
             {
                 double distMeters = gs.lastDistance;
                 if (distMeters <= 0 && gs.ghost != null)
                 {
                     distMeters = Vector3d.Distance(
-                        gs.ghost.transform.position, FlightGlobals.ActiveVessel.transform.position);
+                        gs.ghost.transform.position, BorrowedFocus.FlownVessel().transform.position);
                 }
                 if (!IsWithinWatchEntryRange(distMeters))
                 {
@@ -4625,6 +4625,13 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>The watched ship's throttle, 0 to 1, or null while it is not on screen.</summary>
+        internal float? WatchedShipThrottle()
+        {
+            GhostPlaybackState state = ResolveWatchedStateReadOnly();
+            return state != null ? WatchCabinView.ReadThrottle(state) : (float?)null;
+        }
+
         private GhostPlaybackState ResolveWatchedStateReadOnly()
         {
             if (watchedRecordingIndex < 0 || host == null || host.Engine == null)
@@ -5484,7 +5491,7 @@ namespace Parsek
             // If the active vessel is destroyed while watching, exit watch mode.
             // Skip camera restore because ActiveVessel is the dying vessel -- KSP will
             // assign a new active vessel and handle the camera itself.
-            if (v == FlightGlobals.ActiveVessel)
+            if (v == BorrowedFocus.FlownVessel())
             {
                 ParsekLog.Warn("CameraFollow",
                     $"Active vessel destroyed while watching ghost #{watchedRecordingIndex} \u2014 skipping camera restore (dying vessel), KSP will reassign");
