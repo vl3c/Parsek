@@ -435,8 +435,8 @@ rivals' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15
 a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
 1. *Your rival stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
-   moon or another planet for as many launches as his game listed. Corrected 2026-12-28: up to 12 for a moon (about a month of Mun trips), but as built only 2 of each ship between
-   planets (about 4 years of Duna trips, not the 25 said here first; "How many ahead" below). Not taken: only up to his own date; one year past it.
+   moon or another planet for as many launches as his game listed. Up to 12 for a moon (about a month of Mun trips) and, since 2026-12-28, up to 12 of each ship between planets (about 25 years of Duna
+   trips; until then 2, "How many ahead" below). Not taken: only up to his own date; one year past it.
 2. *A rival's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
    once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
 3. *Ten loops of each rival are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a rival hides his loops too. If it is too much, the lines

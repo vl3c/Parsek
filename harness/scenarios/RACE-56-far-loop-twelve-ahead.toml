@@ -62,7 +62,11 @@ gating = true
 
 [expectations.logContracts]
 required = [
-  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=12 ahead=12 [\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  # Each of the three ships that are under way at once has its own twelve, read at the Space Center.
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=1[23] ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=1[23] ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=1[23] ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "loop shared: tree=6ec68e87b782476f970a71df8c8b4685 by its launches ships=\\d+ number=2\\s",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
