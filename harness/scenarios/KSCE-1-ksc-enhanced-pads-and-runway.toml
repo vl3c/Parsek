@@ -3,10 +3,11 @@ id = "KSCE-1-ksc-enhanced-pads-and-runway"
 # =====================================================================================
 # KSCE-1: THE LAUNCH PADS AND THE RUNWAY KSC ENHANCED PUTS BESIDE THE STOCK ONES ARE PLACES OF
 # THEIR OWN. Todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY (owner request 2026-12-28).
-# FIRST FLIGHT 2026-12-28 (`2026-12-28_1400`, PASS attempt 1). It proved the put-away, the hidden
-# replays and the four sites, but not the name rule: recording started at the rollout, when
-# `landedAt` still holds the site the launch wrote. The runway recording now starts 8 s later and
-# the line of the rule is required.
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1423` PASS attempt 1, the name rule's line included. The
+# first flight (`2026-12-28_1400`, PASS) could not show that rule: it recorded from the rollout,
+# when `landedAt` still holds the site the launch wrote. The runway recording starts 8 s later now.
+# The rewind lands inside the hopper's recording, so that flight is history then: its ship stays
+# on Launch Pad 2 (flight recorder design, the rewind's strip scope), on a stock pad too.
 #
 # THE GAP. KSC Enhanced's pads and runway are Kerbal Konstructs copies of the stock buildings, and a
 # copy keeps the stock building's ground name: a plane standing on "KSC Runway 2" reads
