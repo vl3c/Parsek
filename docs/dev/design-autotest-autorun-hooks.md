@@ -529,6 +529,29 @@ ERS/ELS grep-gate decision (required call): H5's walker reads
   either - it is pure by construction. This keeps the gate meaningful: the only
   raw read is in a test-surface file that is already trusted.
 
+### Ghost samples (`PARSEK_GHOST_SAMPLES`)
+
+What the flight scene really did with the ghosts of a mission, for the offline comparison of a loop with its
+rewatch, its recording or the calculated flight (`harness/tools/compare_ghost_samples.py`). Value: `all`, or
+recording tree ids separated by commas; unset, the sampler does not exist. A lane sets it with
+`[runtime] ghostSamples`. Read only: `GhostSampler` (Unity half) runs last in `ParsekFlight.LateUpdate`, after
+every ghost was placed and the camera moved, and appends to `<KSP root>/parsek-ghost-samples.jsonl`.
+`GhostSampleLog` (pure) decides what is written. It says nothing the traces already say about WHY a ghost is
+hidden; it adds what no log line has: place, recorded time, launch number and mesh of one ghost in one frame.
+
+A ghost is written every 0.5 real seconds, and at once when it first appears, its mesh is switched on or off,
+its body changes, it jumps (over 100 m beside where its last two frames say it should be) and when it is gone.
+At most 400 of those extra lines are written for one ghost, and the file ends at 64 MB with a `full` line. An
+exception stops the sampler with one warning, never the flight. One JSON object per line, `k` says which:
+
+| `k` | Content |
+| --- | --- |
+| `meta` | per flight scene: format `v`, `follow`, `save`, `step` |
+| `body` | per flight scene, every body as the game holds it: radius, `mu`, day, `turn0`, orbit (with a planet pack the calculation needs the game's own numbers) |
+| `tree` | a followed mission, again when it changes: its `Mission` node and, for a supply route, its route node, as saved |
+| `f` | a frame: real and game time, `warp`, `rails`, `map`, `far` (far watch state), `rewatch`, the watched recording, camera distance and target, and where the scene is (`sbody`, `slat`, `slon`, `salt`: the ship in it, or the drone of a far watch). `all` = 1: every followed ghost in the scene is written on this frame, so one that is not there was not there |
+| `g` | a ghost on frame `n`: `id`, `rec` (the recording, when the row is a further ship), `tree`, `c` launch, `rut` recorded time drawn, `body`, and only while its mesh is on `lat`, `lon`, `alt`, `org` (a mesh that is off is not moved with the scene, so it has no place; metres from the floating origin: Unity's float grid there is `org * 2^-23`), `built`, `on`, `parts` drawn of `of`, `rend`, `seen`, `hid`, map icon and line, nearest real vessel, `why` it was written |
+
 ## Edge Cases
 
 Each: scenario -> expected behavior -> v1 or deferred.

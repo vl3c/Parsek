@@ -278,6 +278,15 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>Gives every body the spin the game's own update gives it (<c>CelestialBody.CBUpdate</c>). The flight scene draws a
+        /// burn bent by its recorded velocities, up to 46 m beside the straight line between two points of a flown one, and reads
+        /// the spin for it (<see cref="CoastArc"/>). Without this call a burn stays straight, as the map draws it.</summary>
+        internal void SpinBodies()
+        {
+            foreach (CelestialBody b in bodies.Values.Where(b => b.rotates && b.rotationPeriod != 0.0))
+                b.angularVelocity = Vector3d.down * (Math.PI * 2.0 / b.rotationPeriod);
+        }
+
         // CelestialBody.position's setter also moves the body's Unity transform, which there is none of here.
         private static readonly Action<CelestialBody, Vector3d> SetPosition = PositionSetter();
 
