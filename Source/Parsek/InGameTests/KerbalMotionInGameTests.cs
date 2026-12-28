@@ -22,11 +22,12 @@ namespace Parsek.InGameTests
         private const double Settled = 2.0;
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
-        private static List<Part> Suits()
+        // Not by the prefab's own partInfo: stock's plain female suit carries the vintage suit's name there.
+        private static List<AvailablePart> Suits()
         {
-            List<Part> suits = PartLoader.LoadedPartsList
+            List<AvailablePart> suits = PartLoader.LoadedPartsList
                 .Where(p => p?.partPrefab != null && p.partPrefab.FindModuleImplementing<KerbalEVA>() != null)
-                .Select(p => p.partPrefab).ToList();
+                .ToList();
             if (suits.Count == 0) InGameAssert.Skip("no loaded part carries KerbalEVA");
             return suits;
         }
@@ -35,20 +36,21 @@ namespace Parsek.InGameTests
             => ((EvaMotion[])Enum.GetValues(typeof(EvaMotion))).Where(KerbalMotionClips.Knows).ToList();
 
         /// <summary>A recording that does each motion for <see cref="Spacing"/> seconds, in turn.</summary>
-        private static Recording Doing(Part suit, double t0, IList<EvaMotion> motions)
+        private static Recording Doing(AvailablePart suit, double t0, IList<EvaMotion> motions)
         {
-            Recording rec = ModPartModuleGhostTests.Fixture(suit, t0);
+            Recording rec = ModPartModuleGhostTests.Fixture(suit.name, t0);
             rec.ExplicitEndUT = t0 + Spacing * motions.Count;
             for (int i = 0; i < motions.Count; i++)
                 ModPartModuleGhostTests.AddEvent(rec, t0 + Spacing * i, PartEventType.EvaMotionChanged, (float)(int)motions[i]);
             return rec;
         }
 
-        private static GhostKerbalRig RigOf(GhostPlaybackState state, Part suit)
+        private static GhostKerbalRig RigOf(GhostPlaybackState state, AvailablePart suit)
         {
             if (!state.ghost.activeSelf) state.ghost.SetActive(true);
             GhostKerbalRig rig = state.ghost.GetComponentInChildren<GhostKerbalRig>(true);
             InGameAssert.IsNotNull(rig, suit.name + ": the ghost has no kerbal rig");
+            InGameAssert.IsTrue(rig.prefab.part == suit.partPrefab, suit.name + ": the ghost wears another suit");
             return rig;
         }
 
@@ -87,7 +89,7 @@ namespace Parsek.InGameTests
         {
             double t0 = Planetarium.GetUniversalTime();
             List<EvaMotion> motions = Motions();
-            foreach (Part suit in Suits())
+            foreach (AvailablePart suit in Suits())
             {
                 int compared = 0;
                 double worst = 0.0;
@@ -100,11 +102,12 @@ namespace Parsek.InGameTests
                         Transform stock = RigOf(reference, suit).transform;
                         Dictionary<string, Transform> bones = ByPath(rig.transform);
                         // Pieces stock moves by script, not by clip.
-                        var scripted = new HashSet<string>(suit.GetComponentsInChildren<TrackRigObject>(true).Select(t => t.name));
+                        var scripted = new HashSet<string>(suit.partPrefab.GetComponentsInChildren<TrackRigObject>(true).Select(t => t.name));
                         List<KeyValuePair<Transform, Transform>> pairs = ByPath(stock)
                             .Where(b => bones.ContainsKey(b.Key) && !scripted.Contains(b.Value.name))
                             .Select(b => new KeyValuePair<Transform, Transform>(bones[b.Key], b.Value)).ToList();
                         List<Quaternion> tPose = pairs.Select(p => p.Key.localRotation).ToList();
+                        List<Vector3> tPlace = pairs.Select(p => p.Key.localPosition).ToList();
                         AnimationClip rest = StockClip(rig, KerbalClip.idle, out _);
                         var samples = new List<KerbalClipSample>();
 
@@ -123,6 +126,12 @@ namespace Parsek.InGameTests
                             if (samples.Count != 1 || samples[0].layer != KerbalClipLayer.Motion) continue;
                             AnimationClip clip = StockClip(rig, samples[0].clip, out bool wholeBody);
                             if (clip == null || !wholeBody) continue;
+                            // Stock's clips leave the bones they have no curve for alone.
+                            for (int i = 0; i < pairs.Count; i++)
+                            {
+                                pairs[i].Value.localPosition = tPlace[i];
+                                pairs[i].Value.localRotation = tPose[i];
+                            }
                             rest.SampleAnimation(stock.gameObject, (float)((ut - t0) % rest.length));
                             clip.SampleAnimation(stock.gameObject, samples[0].seconds);
                             foreach (var pair in pairs)
@@ -140,39 +149,59 @@ namespace Parsek.InGameTests
             }
         }
 
+        /// <summary>The bone a piece hangs on in the end: a lamp follows the head's collider, which follows the helmet bone.</summary>
+        private static Transform BoneOf(TrackRigObject track)
+        {
+            Transform target = track.target;
+            for (int i = 0; i < 8 && target != null; i++)
+            {
+                TrackRigObject next = target.GetComponent<TrackRigObject>();
+                if (next == null || next.target == null) break;
+                target = next.target;
+            }
+            return target;
+        }
+
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "The pieces stock moves along with a kerbal's bones (helmet lamp, packs, flag patch) stay at their bone while he bends")]
+            Description = "The pieces stock moves along with a kerbal's bones (helmet lamp, packs, flag patch) stay at their bone, turned with it, while he bends, climbs and lies down")]
         public void PiecesOnTheSuitStayAtTheirBones()
         {
             double t0 = Planetarium.GetUniversalTime();
-            var motions = new List<EvaMotion> { EvaMotion.Golf, EvaMotion.LadderUp };
-            foreach (Part suit in Suits())
+            var motions = new List<EvaMotion> { EvaMotion.Idle, EvaMotion.Golf, EvaMotion.LadderUp, EvaMotion.GetUpFaceDown };
+            foreach (AvailablePart suit in Suits())
             {
-                int checkedPieces = 0;
+                var held = new Dictionary<string, Vector3>();
                 Recording rec = Doing(suit, t0, motions);
                 ModPartModuleGhostTests.WithGhost(rec, state =>
                 {
                     GhostKerbalRig rig = RigOf(state, suit);
                     for (int m = 0; m < motions.Count; m++)
                     {
-                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + Settled);
-                        foreach (TrackRigObject track in suit.GetComponentsInChildren<TrackRigObject>(true))
+                        GhostKerbalAnimator.Apply(state, rec, t0 + Spacing * m + (m == 3 ? 0.2 : Settled));
+                        foreach (TrackRigObject track in suit.partPrefab.GetComponentsInChildren<TrackRigObject>(true))
                         {
-                            Transform piece = GhostKerbalRig.FindBelow(rig.transform, track.name);
-                            Transform bone = track.target != null ? GhostKerbalRig.FindBelow(rig.transform, track.target.name) : null;
-                            if (piece == null || bone == null) continue;
+                            Transform end = BoneOf(track);
+                            Transform piece = rig.DrawnFor(track.transform);
+                            Transform bone = track.target != null ? rig.DrawnFor(track.target) : null;
+                            Transform endBone = end != null ? rig.DrawnFor(end) : null;
+                            if (piece == null || bone == null || endBone == null) continue;
                             float stockDistance = track.keepInitialOffset
                                 ? Vector3.Distance(track.transform.position, track.target.position) : 0f;
                             float distance = Vector3.Distance(piece.position, bone.position);
                             InGameAssert.IsTrue(Mathf.Abs(distance - stockDistance) < 0.02f,
                                 $"{suit.name} {motions[m]}: {track.name} is {distance.ToString("F3", Ic)} m from {track.target.name}, " +
                                 $"stock {stockDistance.ToString("F3", Ic)} m");
-                            checkedPieces++;
+                            string key = track.name + ">" + end.name;
+                            Vector3 seen = Quaternion.Inverse(endBone.rotation) * (piece.position - endBone.position);
+                            if (!held.TryGetValue(key, out Vector3 first)) held.Add(key, seen);
+                            else
+                                InGameAssert.IsTrue((seen - first).magnitude < 0.02f,
+                                    $"{suit.name} {motions[m]}: {track.name} moved {(seen - first).magnitude.ToString("F3", Ic)} m on {end.name}");
                         }
                     }
                 });
-                ParsekLog.Info(Tag, $"suit pieces: part={suit.name} checked={checkedPieces}");
-                InGameAssert.IsTrue(checkedPieces > 0, suit.name + ": no piece followed a bone");
+                ParsekLog.Info(Tag, $"suit pieces: part={suit.name} checked={string.Join(",", held.Keys.ToArray())}");
+                InGameAssert.IsTrue(held.Count > 0, suit.name + ": no piece followed a bone");
             }
         }
 
@@ -184,7 +213,7 @@ namespace Parsek.InGameTests
         public void ToolsAreInHandWhileTheyAreUsed()
         {
             double t0 = Planetarium.GetUniversalTime();
-            Part suit = Suits()[0];
+            AvailablePart suit = Suits()[0];
             var motions = new List<EvaMotion>
             {
                 EvaMotion.Idle, EvaMotion.Golf, EvaMotion.Idle, EvaMotion.Banana, EvaMotion.Idle, EvaMotion.Wingnut,
@@ -235,9 +264,9 @@ namespace Parsek.InGameTests
         public void AnOlderFlightsKerbalWalks()
         {
             double t0 = Planetarium.GetUniversalTime();
-            Part suit = Suits()[0];
+            AvailablePart suit = Suits()[0];
             CelestialBody body = Planetarium.fetch.Home;
-            Recording rec = ModPartModuleGhostTests.Fixture(suit, t0);
+            Recording rec = ModPartModuleGhostTests.Fixture(suit.name, t0);
             var frames = new List<TrajectoryPoint>();
             for (int i = 0; i <= 200; i++)
                 frames.Add(new TrajectoryPoint
@@ -275,15 +304,17 @@ namespace Parsek.InGameTests
             });
         }
 
-        private const int Tile = 200;
+        private const int Tile = 256;
         private const int MotionsPerRow = 5;
+        /// <summary>Up from the vessel the test runs on, which would stand in the picture.</summary>
+        private const float SheetHeight = 60f;
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Draws every motion to Screenshots/kerbal-motions.png, from the front and, a moment later, from the side")]
         public IEnumerator EveryMotionIsDrawnToASheet()
         {
             double t0 = Planetarium.GetUniversalTime();
-            Part suit = Suits()[0];
+            AvailablePart suit = Suits()[0];
             List<EvaMotion> motions = Motions();
             Recording rec = Doing(suit, t0, motions);
             GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_KerbalSheet");
@@ -294,6 +325,8 @@ namespace Parsek.InGameTests
             {
                 var state = new GhostPlaybackState { ghost = build.root, vesselName = rec.VesselName };
                 GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, build);
+                Transform vessel = FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.transform : null;
+                if (vessel != null) build.root.transform.position = vessel.position + vessel.up * SheetHeight;
                 GhostKerbalRig rig = RigOf(state, suit);
                 PartParityAabb box = PartParityAabb.FromMinMax(new[] { -0.75, -0.75, -0.75 }, new[] { 0.75, 0.75, 0.75 });
                 for (int m = 0; m < motions.Count; m++)

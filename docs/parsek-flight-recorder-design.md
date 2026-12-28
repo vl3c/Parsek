@@ -1102,7 +1102,9 @@ their kerbals move too, by a movement worked out while they play.
   controls while it is out.
 - **How.** The kerbal's ghost part carries a Unity `Animation` with his own suit's clips on the copied bones
   (`GhostKerbalRig`). It never runs by itself: `GhostKerbalAnimator` samples one pose for each drawn frame. Helmet
-  lamp, packs and flag patch follow their bones as stock's `TrackRigObject` moves them. Beyond 1000 m, where he is a pixel
+  lamp, packs, folded parachute, jetpack flames and flag patch follow their bones as stock's `TrackRigObject` moves them, one that follows
+  another piece after that piece. When other clips come in, every bone first goes back to the model's own pose, because a clip
+  leaves the bones it does not know where they are. Beyond 1000 m, where he is a pixel
   or two high, he keeps his last pose.
 - **Tools.** `GhostKerbalProps` copies the meshes, never the scripts or colliders, of stock's golf club and
   ball, frozen banana, wingnut, rock hammer and welding gun, the first time each is needed. What stock hands to the physics

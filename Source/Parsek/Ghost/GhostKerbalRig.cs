@@ -24,6 +24,14 @@ namespace Parsek
             public Vector3 offset;
         }
 
+        /// <summary>A bone and its place in the model as built, before any clip moved it.</summary>
+        private struct BuiltPose
+        {
+            public Transform bone;
+            public Vector3 position, scale;
+            public Quaternion rotation;
+        }
+
         internal uint partPid;
         internal KerbalEVA prefab;
         /// <summary>The EVA experiment's place among the kerbal's modules, which an experiment event names; -1 with none.</summary>
@@ -38,8 +46,10 @@ namespace Parsek
         private readonly Dictionary<int, AnimationState> states = new Dictionary<int, AnimationState>();
         private readonly List<Follower> followers = new List<Follower>();
         private Dictionary<Transform, Transform> ghostOf;
-        private readonly List<AnimationState> shown = new List<AnimationState>();
+        private readonly List<BuiltPose> built = new List<BuiltPose>();
+        private List<AnimationState> shown = new List<AnimationState>(), shownBefore = new List<AnimationState>();
 
+        private const string BodyRoot = "globalMove01";
         private const string EvaScienceId = "evaScience";
 
         /// <summary>
@@ -75,15 +85,17 @@ namespace Parsek
             rig.gunHand = kerbal.handNodes != null && kerbal.handNodes.Length > 1 && kerbal.handNodes[1] != null
                 ? cloneBone(kerbal.handNodes[1].transform) : null;
             rig.ReadFollowers(partPrefab.transform, cloneBone);
+            rig.ReadBuiltPose(ghostPart);
 
             // Added last: an Animation binds a clip to the bones that exist when the clip first plays.
             rig.player = ghostPart.gameObject.AddComponent<Animation>();
             rig.player.playAutomatically = false;
             rig.player.cullingType = AnimationCullingType.AlwaysAnimate;
             rig.resting = rig.AddState(rest, "rest", 0);
-            ParsekLog.VerboseRateLimited(Tag, "rig-" + pid,
+            ParsekLog.VerboseRateLimited(Tag, "rig-" + partPrefab.name + pid,
                 $"Kerbal rig built: part='{partPrefab.name}' pid={pid} clips={found}/{(int)KerbalClip.Count - 1} " +
-                $"followers={rig.followers.Count} evaScienceModule={rig.evaScienceModule}", 60.0);
+                $"bones={rig.built.Count} followers={string.Join(",", rig.followers.ConvertAll(f => f.piece.name + ">" + f.bone.name).ToArray())} " +
+                $"evaScienceModule={rig.evaScienceModule}", 60.0);
             return rig;
         }
 
@@ -95,6 +107,10 @@ namespace Parsek
 
         internal static KerbalProp FindProp(KerbalEVA kerbal, string propName)
             => kerbal.kerbalObjects != null ? kerbal.kerbalObjects.Find(p => p.name == propName) : null;
+
+        /// <summary>The ghost's copy of one of the suit's own transforms; null for one it does not draw.</summary>
+        internal Transform DrawnFor(Transform ofPrefab)
+            => ghostOf.TryGetValue(ofPrefab, out Transform drawn) ? drawn : null;
 
         internal static Transform FindBelow(Transform root, string childName)
         {
@@ -125,12 +141,24 @@ namespace Parsek
         private void ReadFollowers(Transform prefabRoot, Func<Transform, Transform> cloneBone)
         {
             Quaternion toRoot = Quaternion.Inverse(prefabRoot.rotation);
+            var waiting = new Dictionary<Transform, TrackRigObject>();
             foreach (TrackRigObject track in prefabRoot.GetComponentsInChildren<TrackRigObject>(true))
-            {
-                if (track.target == null || !ghostOf.TryGetValue(track.transform, out Transform piece) || piece == null)
-                    continue;
-                Transform bone = cloneBone(track.target);
-                if (bone == null || bone.IsChildOf(piece)) continue;
+                if (track.target != null) waiting[track.transform] = track;
+            foreach (Transform moved in new List<Transform>(waiting.Keys))
+                if (ghostOf.TryGetValue(moved, out Transform drawn) && drawn != null)
+                    Follow(moved, waiting, toRoot, cloneBone);
+        }
+
+        // A piece can follow another piece (the lamp follows the head's collider, which follows the
+        // helmet bone): the one it follows is taken in, and moved, before it.
+        private void Follow(
+            Transform moved, Dictionary<Transform, TrackRigObject> waiting, Quaternion toRoot, Func<Transform, Transform> cloneBone)
+        {
+            if (!waiting.TryGetValue(moved, out TrackRigObject track)) return;
+            waiting.Remove(moved);
+            Transform piece = cloneBone(moved), bone = cloneBone(track.target);
+            Follow(track.target, waiting, toRoot, cloneBone);
+            if (piece != null && bone != null && !bone.IsChildOf(piece))
                 followers.Add(new Follower
                 {
                     piece = piece,
@@ -139,7 +167,41 @@ namespace Parsek
                     turn = Quaternion.Inverse(track.target.rotation) * track.transform.rotation,
                     offset = toRoot * (track.transform.position - track.target.position),
                 });
+        }
+
+        // Without the pieces that follow a bone, which Pose puts in place, and what hangs on them.
+        private void ReadBuiltPose(Transform ghostPart)
+        {
+            Transform body = FindBelow(ghostPart, BodyRoot);
+            if (body == null) return;
+            foreach (Transform bone in body.GetComponentsInChildren<Transform>(true))
+                if (bone != body && !followers.Exists(f => bone.IsChildOf(f.piece)))
+                    built.Add(new BuiltPose
+                    {
+                        bone = bone, position = bone.localPosition, rotation = bone.localRotation, scale = bone.localScale,
+                    });
+        }
+
+        // A clip leaves the bones it has no curve for where the clip before it put them, so a pose would
+        // hang on what was shown before it (a rewind, a skipped frame).
+        private void BackToBuiltPose()
+        {
+            for (int i = 0; i < built.Count; i++)
+            {
+                BuiltPose b = built[i];
+                if (b.bone == null) continue;
+                b.bone.localPosition = b.position;
+                b.bone.localRotation = b.rotation;
+                b.bone.localScale = b.scale;
             }
+        }
+
+        private bool ShowsTheSameClips()
+        {
+            if (shown.Count != shownBefore.Count) return false;
+            for (int i = 0; i < shown.Count; i++)
+                if (shown[i] != shownBefore[i]) return false;
+            return true;
         }
 
         private AnimationState AddState(AnimationClip clip, string stateName, int layer)
@@ -189,6 +251,9 @@ namespace Parsek
         /// pose under it, which holds every bone the other clips leave alone.</summary>
         internal void Pose(List<KerbalClipSample> samples, double restSeconds)
         {
+            List<AnimationState> before = shownBefore;
+            shownBefore = shown;
+            shown = before;
             shown.Clear();
             Show(resting, 1f, (float)(restSeconds - Math.Floor(restSeconds / resting.length) * resting.length));
             for (int i = 0; i < samples.Count; i++)
@@ -199,6 +264,7 @@ namespace Parsek
                 bool twice = shown.Contains(state);
                 Show(state, twice ? Mathf.Min(1f, state.weight + samples[i].weight) : samples[i].weight, samples[i].seconds);
             }
+            if (!ShowsTheSameClips()) BackToBuiltPose();
             player.Sample();
             // Off again, so Unity spends nothing on the kerbal between two frames.
             for (int i = 0; i < shown.Count; i++) shown[i].enabled = false;
