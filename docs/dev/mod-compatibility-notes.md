@@ -723,12 +723,15 @@ Read from their public source after the owner's question; none of them was flown
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
 
-## Crew Manifest - moves crew past the kerbal holds
-Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
+## DeepFreeze - frozen kerbals
+DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
 
-It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right, unless the ship undocked or dropped something while a kerbal was frozen.
+- A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
+- Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
+- It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
 
-**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
+**Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
 
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
@@ -747,6 +750,13 @@ Parsek detects the mod by loaded assembly name only (`StageRecoveryCompat.IsStag
 Log lines: `[StageRecoveryCompat] StageRecovery recovered background vessel '<name>' pid=<pid> ... noted for its destruction check`, `Stage recovered by StageRecovery: rec=<id> ... terminal <old> -> Recovered`, and `recovery note not applied: ... reason=<why>` when the destruction check does not use a note.
 
 **Status:** Read from StageRecovery's source (github.com/linuxgurugamer/StageRecovery e271e44, 2026-03-30: `StageRecovery.VesselDestroyEvent`, `RecoveryItem.Process` / `FireEvent`); xUnit-proven (`StageRecoveryCompatTests`). Not flown: StageRecovery is not in a harness profile (owner rule: mod-only fixes get unit tests). Not covered: a stage already committed with a confirmed Destroyed ending that StageRecovery recovers in a later flight, and other recovery mods (FMRS). Two stages recovered in the same frame (symmetric radial boosters) both pair the latest unnamed payment at commit, so per-stage attribution can be wrong; the totals stay right (a leak adjustment covers any difference).
+
+## Crew Manifest - moves crew past the kerbal holds
+Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of the active ship and edits the crew roster, in flight only. It saves nothing in the game save and touches only the active ship's parts, so replays are left alone. A kerbal it moves during a flight is recorded in the new seat.
+
+It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
+
+**Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.
