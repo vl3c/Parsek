@@ -11,7 +11,7 @@ instanceDir = "automation/modded-procedural"   # created by CLONE
 # WHAT THEY NEED. ROUtils (Procedural Parts and Procedural Fairings) and, for ROUtils,
 # SerializationFix: both pinned. KSPCommunityFixes, Harmony and ModuleManager: the dev install's.
 #
-# NO TWEAKSCALE, NO TEXTURES UNLIMITED (its recolours are not drawn on ghosts) and no
+# NO TWEAKSCALE, NO TEXTURES UNLIMITED (its paint on these parts is not drawn on ghosts) and no
 # RealFuels.
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-planes.

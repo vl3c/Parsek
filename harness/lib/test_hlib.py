@@ -11615,6 +11615,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-76-firefly-ghost-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (Firefly's flames and smoke on 1 and 4 ghosts, todo FIREFLY-ON-GHOSTS); it lifts the frame cap and wants the PC quiet. LIVE-PROVEN 2026-12-25 (run 2026-12-25_0245)",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
+        "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
+        "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -23332,6 +23334,64 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
                          "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
                 self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
+
+
+class PartParityPaintLanesShapeTests(unittest.TestCase):
+    """PP-142 and PP-143 (todo TEXTURES-UNLIMITED-SUPPORT): painted ReStock parts standing still and
+    at work, report-only."""
+
+    LANES = {
+        "PP-142-part-parity-paint-stowed.toml": {
+            "pp142": ({"skins": "painted"}, 3),
+            "pp142v": ({"filter": "Panel*", "skins": "all"}, 1),
+            "pp142d": ({"filter": "mk*", "skins": "default"}, 1)},
+        "PP-143-part-parity-paint-moving.toml": {
+            "pp143st": ({"states": "all", "skins": "painted"}, 3),
+            "pp143fx": ({"fx": "all", "skins": "painted"}, 4)},
+    }
+    LOUD = "1,0,1,0.5,0,1;0,1,0,0.5,0,1;0,0,1,0.5,0,1"  # PartParityPaintRules.Colours
+
+    def test_each_lane_sweeps_its_selections_and_forbids_a_failed_paint(self):
+        made = "[Parsek][VERBOSE][GhostVisual] GhostPaint made part='%s' pid=3 look=%s meshes=%d ms=1.5 kept=4"
+        by_set = "tu;set0=Restock_mk2LanderCabinHatches_%s[%s];set1=Restock_mk2LanderCabinCore_%s[%s]"
+        painted = made % ("mk2LanderCabin.v2", by_set % ("Paint", self.LOUD, "Paint", self.LOUD), 5)
+        panel = made % ("Panel1", "tu;variant=White;variantSet0=Stock_Default_Panels_White[]", 1)
+        for name, labels in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-paint", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                contracts = spec["expectations"]["logContracts"]
+                for label, (selection, runs) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    self.assertEqual({"label": label, "op": "reset"}, mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        args = dict(step["args"])
+                        self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                        self.assertEqual(dict(selection, label=label, op="run", controls="true"), args)
+                    line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                            "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                            "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    matched = [p for p in contracts["required"] if re.search(p, line)]
+                    self.assertEqual(1, len(matched), label)
+                    self.assertIsNone(re.search(matched[0], line.replace("done=true", "done=false")))
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                failed = ("[Parsek][WARN][GhostVisual] GhostPaint failed part='mk1pod.v2' pid=1 look=tu;set0=X[]: "
+                          "MissingMethodException: x; the ghost keeps the default look")
+                self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
+                hits = lambda text: sum(bool(re.search(p, text)) for p in contracts["required"])
+                self.assertEqual(1, hits(painted))
+                # The look the part comes with, and a paint that reached no mesh, prove nothing.
+                self.assertEqual(0, hits(painted.replace("_Paint", "_Default")))
+                self.assertEqual(0, hits(painted.replace("meshes=5", "meshes=0")))
+                self.assertEqual(1 if "pp142v" in labels else 0, hits(panel))
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):

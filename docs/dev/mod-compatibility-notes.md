@@ -861,7 +861,7 @@ The KSPWheel rules serve every part that carries a `KSPWheelBase`, of any mod. T
 - A belt moves the texture of its own copy of the tread's material.
 - Cost. 25 wheel parts driven, 23 of them with moving pieces: 2.3 microseconds per part and frame on average, 4.9 at most (`KF-TrackLong`), beside 2.0 and 6.0 for KSP's own 16 wheels and legs (PP-67, 2026-12-25). The landing gears take 3.7 to 4.6, a stock retractable gear up to 1.5, a stock rover wheel 2.0 to 6.0.
 
-Known gaps. Bumps are not seen (no spring motion between resting and hanging), nor dust, the repulsors' effects, the auxiliary power unit's smoke, Textures Unlimited recolours, or a KSPWheel slider moved in flight. A float only partly pumped up is drawn full, at full speed. Replays at the Space Center drive no wheels, as with stock wheels. The turning head of Karbonite's detection array is the model's own animation, which no module drives; it stands still.
+Known gaps. Bumps are not seen (no spring motion between resting and hanging), nor dust, the repulsors' effects, the auxiliary power unit's smoke, or a KSPWheel slider moved in flight. A float only partly pumped up is drawn full, at full speed. Replays at the Space Center drive no wheels, as with stock wheels. The turning head of Karbonite's detection array is the model's own animation, which no module drives; it stands still.
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
 
@@ -1323,6 +1323,24 @@ GHOST-INDICATORLIGHTS-LED-NOT-MODELLED). `GhostVisualBuilder.AppendIndicatorLamp
 - The colours are the mod's defaults; a player's own in its config file are not read.
 - In the VAB a part held by the mouse shows the green placeholder: stock's highlight overwrites the
   mod's colour. That is not Parsek's.
+
+## Textures Unlimited - skins and paint on ghosts
+Todo TEXTURES-UNLIMITED-SUPPORT, version 1.6.4.30 (KSPModStewards), read 2026-12-28 from its source. By itself the mod changes nothing; packs such as ReStock Recolour and Kerbal Foundries give parts texture sets, some of them paintable in three colours.
+
+**Where the look is.** On the part, so also in the recording's snapshot:
+
+| Module | Set | Colours |
+| --- | --- | --- |
+| `KSPTextureSwitch` | the saved `currentTextureSet`; without saved data the one the part loads with | `persistentData`, one `r,g,b,specular,metallic,detail` per zone |
+| `TUPartVariant` | the set (`textureSet`, `textureSet<n>` or `modelShader`) in the EXTRA_INFO of the SELECTED stock variant, never the saved name | `persistentData`, only while the saved `variantName` is that variant |
+
+**How a ghost gets it** (`TexturesUnlimitedPaint`, `GhostPaintStore`). The mod's own `TextureSet.enable` runs by reflection on a throwaway copy of the part's transforms: names, on / off states and materials, no mesh and no script. The new materials are kept per look (part, sets, colours, variant) and shared by every ghost with it, so a painted ghost costs nothing per frame. Past 500 looks a ghost owns its materials and frees them with itself. A look that throws logs `GhostPaint failed part='..'`, is not tried again and leaves the default look.
+
+**Order, as on a live part.** The mod paints in `OnLoad`, so the paint goes on first; B9PartSwitch, which starts in `OnStart`, then finds the painted material's textures. Stock's variant module takes hold of the part's materials when it wakes up, before the paint, so a variant's TEXTURE rules no longer reach a mesh whose material the mod replaced (sets of mode `create`); the ghost skips them there too. Lamps, heat glow, colour changers and reentry come after, each on its own copy.
+
+Known gaps. Procedural Parts, stock fairing panels and B9 Procedural Wings with a set, and parachute canopies, show the default colours. Paint changed in flight (Lazy Painter) shows as it was saved with the recording. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look.
+
+**Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). The picture sweeps PP-142 and PP-143 (`skins=painted`, install `modded-paint`) are written and not flown yet.
 
 ## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 

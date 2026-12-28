@@ -1222,6 +1222,18 @@ downloadUrl = "https://github.com/KSPModStewards/TexturesUnlimited/releases/down
 sha256 = "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726"
 gamedataFolders = ["000_TexturesUnlimited"]
 
+[restockrecolour]
+# ReStock Recolour 1.00.005 (likeproblem), for ReStock and ReStock+ with Textures Unlimited: a plain
+# and a paintable texture set for most of their parts. Configs and pictures, no plugin; every config
+# read. CC-BY-NC-SA-4.0, never committed here; the digest is also CKAN's. 19752482 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.00.005"
+downloadUrl = "https://github.com/likeproblem/RestockRecolour/releases/download/1.00.005/RestockRecolour_v1.00.005.zip"
+sha256 = "ef28e90eb24fad20fe10d46c7befc1368e0d4298a09761a5fe75c089b05a673d"
+gamedataRoot = "Restock Recolour (TURD)/GameData"
+gamedataFolders = ["TURD/TU_Restock"]
+
 # ---------------------------------------------------------------------------
 # Minor planets of modded-minor-planets (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY).
 # ---------------------------------------------------------------------------

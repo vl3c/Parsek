@@ -1,0 +1,101 @@
+schema = 1
+id = "PP-142-part-parity-paint-stowed"
+tier = "operator"
+# PART GHOST PARITY OF PAINTED PARTS (todo TEXTURES-UNLIMITED-SUPPORT).
+# Textures Unlimited with ReStock Recolour on the modded-paint install
+# (harness/provision/profiles/modded-paint.toml): ReStock's parts in a skin and colours a player
+# chose, standing still.
+#
+# THREE LABELS. `pp142` (`skins=painted`) is every part the mod can paint, on its paintable
+# texture set in magenta, green and blue (`PartParityPaintRules`), which no pack uses, so a ghost
+# in the default look cannot pass. `pp142v` is every variant of the Making History panels, whose
+# skin follows the stock variant (`TUPartVariant`). `pp142d` is the pods in the look they come with.
+#
+# WHAT THE LOG PROVES. `GhostPaint made` with the painted set and colours: the mod's own code
+# painted the look on a throwaway copy. `GhostPaint failed` anywhere fails the lane.
+#
+# GATES. The instrument gates gate; the part verdicts are REPORT-ONLY
+# (`[expectations.partParity] gating = false`).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-33's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-28).
+description = "Todo TEXTURES-UNLIMITED-SUPPORT: part ghost parity of painted parts on modded-paint (Textures Unlimited, ReStock Recolour): every paintable part in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO over three PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-paint"
+tags = ["part-parity", "ghost-visual", "modded-paint", "PP-142"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Every paintable part, painted: three time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp142", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp142", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp142", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp142", op = "run", skins = "painted", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The panels, whose skin follows the stock variant.
+  { cmd = "PartParitySweep", args = { label = "pp142v", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp142v", op = "run", filter = "Panel*", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The pods in the look they come with.
+  { cmd = "PartParitySweep", args = { label = "pp142d", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp142d", op = "run", filter = "mk*", skins = "default", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp142 op=run ok=true label=pp142 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp142 elapsed=[0-9.]+s label=pp142 done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp142v op=run ok=true label=pp142v done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp142v elapsed=[0-9.]+s label=pp142v done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp142d op=run ok=true label=pp142d done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp142d elapsed=[0-9.]+s label=pp142d done=true ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] GhostPaint made part='[^']+' pid=[0-9]+ look=tu;set0=[^ ]+_Paint\\[1,0,1,[^ ]+\\][^ ]* meshes=[1-9][0-9]* ms=",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] GhostPaint made part='[^']+' pid=[0-9]+ look=tu;variant=[^ ]+;variantSet0=[^ ]+ meshes=[1-9][0-9]* ms=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "GhostPaint failed part=",
+]
+
+[runtime]
+# LoadGame 300, the warp 120, three resets of 120 s and five run steps of 540 s come to 3480 s;
+# the rest is the boot.
+budgetSeconds = 3660
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

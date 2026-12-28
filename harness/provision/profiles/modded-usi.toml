@@ -13,8 +13,8 @@ instanceDir = "automation/modded-usi"   # created by CLONE
 # them), KSPWheel and Textures Unlimited (Kerbal Foundries): all pinned. ModuleManager: the dev
 # install's.
 #
-# TEXTURES UNLIMITED is here because Kerbal Foundries needs it. Its recolours are not drawn on
-# ghosts, so the lanes photograph the look a new part has.
+# TEXTURES UNLIMITED is here because Kerbal Foundries needs it. Its lanes photograph the
+# look a new part has; painted parts are modded-paint's (PP-142, PP-143).
 #
 # EVERY other key is modded-restock's, byte for byte in meaning, as on modded-planes.
 # test_provlib.PartPackProfileTests asserts it key for key.

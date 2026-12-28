@@ -148,6 +148,12 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   is a part's default, so a ghost built from the plain prefab cannot match. The shape's fields are
   written into the authored MODULE nodes and read back from the live modules (`real`) and the
   snapshot; `ghost` is the label when the builder used a hidden copy (`GhostAppliedSkin.proceduralShape`).
+- **A part Textures Unlimited paints** (`KSPTextureSwitch`, `TUPartVariant`): one case, `paint=loud`,
+  selected ONLY by `skins=painted`, with `states=` / `fx=` / `motion=` as for `skins=scaled`
+  (`PartParityPaintRules`). Every texture switch stands on the last set its config lists, in packs the
+  paintable one, and a variant-driven part on its last variant that names a set, all in magenta, green
+  and blue: colours no pack uses, so a ghost in the default look cannot match. `ghost` is the look's key
+  (`GhostAppliedSkin.paint`).
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

@@ -737,6 +737,8 @@ Done:
   replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
+- **Skins and paint** - the texture sets and colours of Textures Unlimited show on replays, as with
+  ReStock Recolour (1.0.7). Still to come: fairing panels, procedural parts, paint changed in flight.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
@@ -781,7 +783,7 @@ Done:
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-background`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-background`, `modded-paint`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
@@ -793,7 +795,7 @@ Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of
 (section 8 of the part list below), and ships built away from the space center with
 Extraplanetary Launchpads, Simple Construction or USI Konstruction.
 
-Later, no date: the other building and colony mods, other planet packs and star systems, Textures Unlimited,
+Later, no date: the other building and colony mods, other planet packs and star systems,
 interstellar engines.
 
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.

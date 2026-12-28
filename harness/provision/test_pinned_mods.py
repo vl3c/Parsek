@@ -506,7 +506,10 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-usi.toml"}, holders)
+        # modded-paint takes Textures Unlimited alone.
+        self.assertEqual({"modded-usi.toml", "modded-paint.toml"}, holders)
+        paint = {o.get("pin") for o in _load("profiles/modded-paint.toml")["optionalMods"]}
+        self.assertEqual({"texturesunlimited"}, paint & set(want))
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
