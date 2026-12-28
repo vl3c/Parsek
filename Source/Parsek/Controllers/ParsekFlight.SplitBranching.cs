@@ -67,11 +67,14 @@ namespace Parsek
             int partCount = v.parts != null ? v.parts.Count : 0;
             int commandParts = 0;
             int rockParts = 0;
+            int shotParts = 0;
             for (int i = 0; i < partCount; i++)
             {
                 Part p = v.parts[i];
                 if (p == null) continue;
-                if (p.FindModuleImplementing<ModuleCommand>() != null) commandParts++;
+                // A gun's shot carries a command module but nothing that steers it: no Re-Fly slot.
+                if (ParsekFlightSplitBrancher.IsShotPart(p)) shotParts++;
+                else if (p.FindModuleImplementing<ModuleCommand>() != null) commandParts++;
                 if (IsRockPart(p)) rockParts++;
             }
 
@@ -83,6 +86,7 @@ namespace Parsek
                 $"type={v.vesselType} parts={partCount.ToString(CultureInfo.InvariantCulture)} " +
                 $"command={commandParts.ToString(CultureInfo.InvariantCulture)} " +
                 $"rock={rockParts.ToString(CultureInfo.InvariantCulture)} " +
+                $"shot={shotParts.ToString(CultureInfo.InvariantCulture)} " +
                 $"controllable={controllable} reason={reason}";
             if (!controllable && (v.vesselType == VesselType.SpaceObject || rockParts > 0))
                 ParsekLog.Info("Rewind", line + " (asteroid / comet: no Re-Fly slot)");
