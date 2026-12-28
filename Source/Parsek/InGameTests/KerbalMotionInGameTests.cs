@@ -299,6 +299,69 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "The helmet lamp of every suit is read off the kerbal and lights on the replay from the moment it was switched on to the moment it was switched off, with stock's own light")]
+        public void TheHelmetLampLightsWhenItDid()
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            foreach (AvailablePart suit in Suits())
+            {
+                KerbalEVA kerbal = suit.partPrefab.FindModuleImplementing<KerbalEVA>();
+                Light stock = kerbal.headLamp.GetComponentsInChildren<Light>(true).First();
+                var read = new List<PartEvent>();
+                var lightsOn = new HashSet<uint>();
+                bool was = kerbal.lampOn;
+                try
+                {
+                    foreach (bool on in new[] { false, true, true, false })
+                    {
+                        kerbal.lampOn = on;
+                        PartStatePoller.PollKerbalLamp(suit.partPrefab, lightsOn, t0, read, Tag);
+                    }
+                }
+                finally
+                {
+                    kerbal.lampOn = was;
+                }
+                InGameAssert.IsTrue(read.Count == 2, suit.name + ": " + read.Count + " lamp changes read, not 2");
+
+                Recording rec = Doing(suit, t0, new[] { EvaMotion.Idle });
+                ModPartModuleGhostTests.AddEvent(rec, t0 + 10.0, read[0].eventType);
+                ModPartModuleGhostTests.AddEvent(rec, t0 + 20.0, read[1].eventType);
+                ModPartModuleGhostTests.WithGhost(rec, state =>
+                {
+                    GhostKerbalRig rig = RigOf(state, suit);
+                    Transform lamp = rig.DrawnFor(kerbal.headLamp.transform);
+                    Light light = lamp != null ? lamp.GetComponentInChildren<Light>(true) : null;
+                    InGameAssert.IsNotNull(light, suit.name + ": the ghost's lamp has no light");
+                    InGameAssert.IsTrue(light.type == stock.type && light.range == stock.range && light.intensity == stock.intensity
+                        && light.spotAngle == stock.spotAngle && light.color == stock.color, suit.name + ": not stock's light");
+                    foreach (var at in new[] { (5.0, false), (15.0, true), (25.0, false) })
+                    {
+                        ModPartModuleGhostTests.Play(rec, state, t0 + at.Item1);
+                        InGameAssert.IsTrue(light.isActiveAndEnabled == at.Item2 && lamp.gameObject.activeSelf == at.Item2,
+                            $"{suit.name}: at {at.Item1.ToString("F0", Ic)} s light={light.isActiveAndEnabled} lamp={lamp.gameObject.activeSelf}");
+                    }
+                });
+                // An older flight: no change recorded, only the lamp as the snapshot saved it, by the field's own saved name.
+                var saved = new ConfigNode("MODULE");
+                kerbal.lampOn = true;
+                try { kerbal.Fields.Save(saved); }
+                finally { kerbal.lampOn = was; }
+                Recording old = ModPartModuleGhostTests.Fixture(suit.name, t0,
+                    ("KerbalEVA", nameof(KerbalEVA.lampOn), saved.GetValue(nameof(KerbalEVA.lampOn))));
+                ModPartModuleGhostTests.WithGhost(old, state =>
+                {
+                    GhostKerbalRig rig = RigOf(state, suit);
+                    Light light = rig.DrawnFor(kerbal.headLamp.transform).GetComponentInChildren<Light>(true);
+                    ModPartModuleGhostTests.Play(old, state, t0 + 5.0);
+                    InGameAssert.IsTrue(light.isActiveAndEnabled, suit.name + ": a lamp saved as lit is dark on the replay");
+                });
+                ParsekLog.Info(Tag, $"helmet lamp: part={suit.name} range={stock.range.ToString("F0", Ic)} " +
+                    $"intensity={stock.intensity.ToString("F1", Ic)}");
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "A recording without movement changes, as every one made before them, still walks: the movement is worked out from its samples")]
         public void AnOlderFlightsKerbalWalks()
         {

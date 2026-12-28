@@ -404,6 +404,15 @@ namespace Parsek
                 }
             }
 
+            KerbalEVA kerbal = hasModuleLight ? null : p.FindModuleImplementing<KerbalEVA>();
+            if (kerbal != null)
+            {
+                if (!kerbal.lampOn) return;
+                sets.lightsOn.Add(p.persistentId);
+                ParsekLog.Verbose(logTag, $"Seeded already-on helmet lamp: '{p.partInfo?.name}' pid={p.persistentId}");
+                return;
+            }
+
             // ColorChanger-based cabin lights (only if no ModuleLight to avoid double-counting)
             if (seedColorChangerLights && !hasModuleLight)
             {

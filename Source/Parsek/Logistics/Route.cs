@@ -792,6 +792,16 @@ namespace Parsek.Logistics
         internal double TrueWindowsFromUT = double.NaN;
 
         /// <summary>
+        /// The UT the timing rules of 1.0.7 hold from (<c>Mission.LoopRules107FromUT</c> of the backing mission): a run under
+        /// way there is finished as it left, every launch after it goes by them. The loop anchor on a route made, started or
+        /// restarted since; the loaded clock on one whose save has no such date, or one ahead of the clock
+        /// (<c>RouteLoadReconcile.RulesOf107From</c>). Kept once that run is over: a flight past several planets works its
+        /// earlier launches out again from it. NaN on a route saved by 1.0.6 with several ships: it flies by the rules of 1.0.6
+        /// until it is started again (todo ROUTES-KEEP-RULES-OF-1-0-6). Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        internal double LoopRules107FromUT = double.NaN;
+
+        /// <summary>
         /// The UT from which the further ships of a flight between planets leave
         /// (docs/dev/done/plans/plan-ships-at-every-window.md): set, the cursors count the launches of all its
         /// ships, and <see cref="BackingCadenceSeconds"/> is the whole flight's. The loop anchor on a route
@@ -933,6 +943,15 @@ namespace Parsek.Logistics
         /// <summary>True when the save itself says that the cursors count today's launches: 1.0.5 wrote neither the
         /// flag nor a counted launch, and a run finished on its earlier clock writes neither.</summary>
         internal bool CountsTodaysLaunches => RunsTodaysTiming || CountsLaunchChain || HasCountedLaunch;
+
+        /// <summary>Moves the start the launches count from. The rules of 1.0.7 go with it unless a run from before them
+        /// is still counted from the earlier start; a route without a date keeps none, or its ship under way would jump.</summary>
+        internal void MoveLoopAnchor(double ut)
+        {
+            if (LoopRules107FromUT <= LoopAnchorUT || LoopRules107FromUT < ut)
+                LoopRules107FromUT = ut;
+            LoopAnchorUT = ut;
+        }
 
         /// <summary>Puts the route on today's launch timing for good: no earlier run is left to finish.</summary>
         internal void SettleOnTodaysTiming()
