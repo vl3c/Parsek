@@ -793,7 +793,7 @@ Ferram's `RealChuteLite.cfg` renames every part's `ModuleParachute` to its own `
 - Ghosts. Names, clips and speeds come from the prefab's module, a clip taking `1 / speed` seconds whatever its length. The canopy points where RealChute's does (`FollowDragDirection`, `invertCanopy` false = RealChute's `reverseOrientation`), with no tilt, rescale or texture of its own; the wobble is not drawn, as with stock.
 - kRPC 0.5.4 knows `ModuleParachute` and `RealChuteModule` only, so a test mission sees no chute on this install: its lanes press the button by the seam.
 
-**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramChuteTests`). Harness install `modded-ferram`: lanes FERR-2 (`2026-12-28_1635`) and PP-88 (`2026-12-28_1627`) live-proven, FERR-1 to be flown again with longer waits.
+**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramChuteTests`). Harness install `modded-ferram`: lanes FERR-1 (`2026-12-28_1652`), FERR-2 (`2026-12-28_1635`) and PP-88 (`2026-12-28_1627`) live-proven.
 
 ## Ferram Aerospace Research - flaps, spoilers, steering and cargo bays
 Ferram's configs give the stock control surfaces, and any mod part that ships such a config, its own `FARControllableSurface` in the place of `ModuleControlSurface` (propeller and rotor blades keep the stock module). It is a control surface, a flap (three steps) or a spoiler (out with the brakes) as the player sets it. Read by reflection, no reference to the mod.

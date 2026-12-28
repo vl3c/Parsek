@@ -16,25 +16,26 @@ id = "FERR-1-ferram-recorded-drop"
 # button=chute` presses the module's own "Deploy Chute". The press only arms the chute; Ferram opens
 # it once the pressure is over 0.04 atm (under about 19 km) and fully 1000 m above the ground.
 #
-# THE TIMES, after the booster lights, measured by the first flight: the top at 22.7 km after +75
-# (RCH-1 on this craft without Ferram: 15 km, +55), half open at 17.5 km after +109, fully open 1 km
-# up after +280, down at 9.7 m/s by +369 (worked out: that flight ended at +290, 770 m up). So: the
-# press at +50, the ground by +385, the rewatch to +295, past the full opening.
+# THE TIMES, after the booster lights, from two flights: the top at 22.7 km after +75 (RCH-1 on this
+# craft without Ferram: 15 km, +55), half open at 17.5 km after +109, fully open 1 km up from +280
+# to +287, over 8 s, down at 9.2 m/s by +380. So: the press at +50, the ground by +405, the rewatch
+# to +315, past the end of the full opening.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) waits are
 # explicit UTs. (3) no dwell but the margin above. (4)/(5) no burn to time, no coast. (6) retry
 # `none`. (7) one recording, two when the commit cuts the hop at its landing (MRW-25). (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py check owed.
 #
-# STATUS: first flight 2026-12-28 (`2026-12-28_1637`) PARSEK-FAIL on the waits: they were worked out
-# for a faster fall, so the rewatch was left at +180, 100 s before the full opening it is to show.
-# The recorder's two events and the half open ghost were right. The waits are the measured ones now;
-# flight owed.
+# LIVE-PROVEN 2026-12-28 (run `2026-12-28_1652`, PASS, 486 s): both events recorded, down in the
+# water with the pilot aboard, and the rewatch ghost opened half and then full. That flight had +385
+# and +295, 5 s after the touchdown and 1 s before the end of the full opening; both are 20 s later
+# since. The first flight (`2026-12-28_1637`) was PARSEK-FAIL: its waits, worked out for a faster
+# fall, left the rewatch 100 s before the full opening.
 # =====================================================================================
 tier = "operator"
 description = "A Ferram chute in a recorded flight (todo FERRAM-CHUTES-AND-FLAPS): the Jumping Flea's pad hop on modded-ferram, whose Mk16 is a RealChuteFAR; the recorder writes its semi and full events as canopy 0, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
 instanceProfile = "modded-ferram"
-tags = ["FERR-1", "ferram", "rewatch", "ghost-visual", "parachute", "modded-ferram"]
+tags = ["FERR-1", "ferram", "rewatch", "ghost-visual", "parachute", "modded-ferram", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"
@@ -54,12 +55,12 @@ steps = [
   { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, label = "ig", expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${ig.ut+50}", maxRate = "1" },               expect = "OK", budget = 240 },
   { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },      expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${ig.ut+385}", maxRate = "1" },              expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+405}", maxRate = "1" },              expect = "OK", budget = 540 },
   { cmd = "MissionMark",       args = { label = "ferr1-down" },                            expect = "OK" },
   # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
   { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
   { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",          args = { ut = "${ig.ut+295}" },                             expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",          args = { ut = "${ig.ut+315}" },                             expect = "OK", budget = 540 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
