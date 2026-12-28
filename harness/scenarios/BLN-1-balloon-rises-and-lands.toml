@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # BLN-1: A KERBALLOONS BALLOON FILLS, LIFTS A PROBE, IS LET OUT AND THE PROBE LANDS UNDER ITS
 # PARACHUTES; THE REPLAY SHOWS THE SAME BALLOON, IN A MISSION REWATCH AND AT THE SPACE CENTER.
-# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28, NEVER FLOWN.
+# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28; its first
+# flight (`2026-12-28_1804`, 456 s) met everything but the let-out share, see THE BATCH.
 #
 # THE HOST. `fresh-sandbox` with the craft `Balloon Probe` (committed there, this lane is its only
 # user): an OKTO2, a battery with two radial parachutes, the mod's smallest Kerbin balloon on top.
@@ -12,13 +13,16 @@ tier = "operator"
 # craft goes through the VAB; launched any other way its module throws at the start.
 #
 # THE FLIGHT, from the inflate press (T): the balloon fills in 4 s and the probe leaves the pad at
-# about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). The in-game batch runs
-# in the climb, beside the full balloon. T+40 the parachutes, T+48 the balloon is let out at about
+# about 0.9 of the lift, then climbs at the mod's 5 m/s (its speed limiter). T+40 the parachutes, T+48 the balloon is let out at about
 # 150 to 200 m (2 s to empty), then down in 60 to 80 s
 # at the 2.5 m/s two of these parachutes give 0.26 t (scaled from GS-1's 4.3 m/s for six on 2.3 t).
 #
+# THE BATCH flies last, on a second ship that is not recorded: it ends by loading the flight again,
+# and the mod does not save how full a balloon is, so a balloon let out after a load vanishes at once
+# (recorded as a plain 2) in place of emptying over 2 s. Beside the recorded flight it would hide that.
+#
 # WHAT IS GATED. The two recorded states (1, then 2 and the share it was let out from, about 1);
-# the batch, which holds the ghost of the flown ship against the real balloon (shown parts, place,
+# the batch, which holds a ghost of the second ship against the real balloon (shown parts, place,
 # tilt, size); in the rewatch and at the Space Center the replay's balloon out, full, aimed up and gone.
 #
 # GUESSES (read a first red against these): the UTs of the climb; the size, 1.02 at the pad's
@@ -33,7 +37,7 @@ tier = "operator"
 # burns, no coasts. 6 retry "none". 7 count window. 8 tier operator (modded install). 9
 # flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
-description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 150 m and the probe lands under two parachutes. The KerBalloonGhost batch holds the ghost against the real balloon in the climb; a Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go. Flies on modded-parts only."
+description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 150 m and the probe lands under two parachutes. A Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go; then the KerBalloonGhost batch holds a ghost against the real balloon of a second, unrecorded launch. Flies on modded-parts only."
 instanceProfile = "modded-parts"
 tags = ["BLN-1", "kerballoons", "part-events", "mod-pose", "rewatch", "far-watch", "ksc-ghost", "rewind-to-launch",
         "editor-route", "modded-parts", "ingame-batch", "kerbin", "sandbox"]
@@ -60,7 +64,6 @@ steps = [
   { cmd = "MissionMark", args = { label = "bln1-inflate" }, label = "inf",       expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${inf.ut+14}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "bln1-live-climb" },             expect = "OK" },
-  { cmd = "RunTests",   args = { category = "KerBalloonGhost" },                 expect = "OK", budget = 180 },
   { cmd = "WarpToUT",   args = { ut = "${inf.ut+40}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "PartAction", args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${inf.ut+48}", maxRate = "1" },           expect = "OK", budget = 60 },
@@ -92,6 +95,15 @@ steps = [
   { cmd = "MissionMark", args = { label = "bln1-rewound" },                      expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${out.ut+8}", maxRate = "1" },            expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "bln1-ksc-done" },                     expect = "OK" },
+  # ---- the batch beside a full balloon, on a second ship that is not recorded ----
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Balloon Probe" },    expect = "OK", budget = 180 },
+  { cmd = "LaunchFromEditor",                                                    expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "bln1-second" }, label = "st2",        expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${st2.ut+5}", maxRate = "1" },            expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "deploy", part = "universalBalloonHP" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "bln1-second-inflate" }, label = "inf2", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${inf2.ut+14}", maxRate = "1" },          expect = "OK", budget = 60 },
+  { cmd = "RunTests",   args = { category = "KerBalloonGhost" },                 expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit",                                                        expect = "OK" },
 ]
 
@@ -133,9 +145,9 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 300 + editor 180 + launch 180 + recording 180 + warps 900 + batch 180 + commit 120 + exit 120
+# LoadGame 300 + editor 360 + launch 360 + recording 180 + warps 1020 + batch 180 + commit 120 + exit 120
 # + rewatch 840 + rewind 300, plus short steps.
-budgetSeconds = 3660
+budgetSeconds = 4140
 
 [retry]
 policy = "none"
