@@ -290,6 +290,19 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything", after the current bug fixes; OPEN]
+
+What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What to build, smallest first:
+
+- **Ids of a caught booster.** Carry the old to new part ids into `LHZHookProbe.receiverId`, `LHZNetController.hookRopePairs` and `animatedExtraHookIds`, and the flight id map into `sourceRootFlightId`, beside `RemapDockRecordUids` in `VesselSpawner.RegenerateVesselIdentity`.
+- **Longer tanks.** A builder like `GhostAdjustableFairing`: `segments` from the snapshot, segment length and the three transforms from the part's config, half of the length below and half above.
+- **Zhuque-3 cluster.** Name the pushed Waterfall controller of each engine mode, as `PulseEnginePlan` does. The "MangoTech Remade" plume of the cluster and the single TQ-12A also needs Waterfall's `VELOCITYCONTROLLER` in `WaterfallPlumePlan`.
+- **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
+- **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
+- Needs a test install with B9PartSwitch, Waterfall and RealChute, built from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
+
+---
+
 ## FERRAM-CHUTES-AND-FLAPS: with Ferram Aerospace Research, parachutes, flaps and spoilers do not move on a replay, and a dropped stage under its parachutes is taken for a crash [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; OPEN, needs the owner's go]
 
 - Ferram Aerospace Research Continued 0.17.0.13. Its configs rename every `ModuleParachute` to `RealChuteFAR` (the EVA kerbal's `ModuleEvaChute` stays) and replace `ModuleControlSurface` with `FARControllableSurface`. Parsek reads `ModuleParachute`, `RealChuteModule`, `ModuleControlSurface` and `ModuleAeroSurface`, so it records none of the two. The stock air brake keeps its module.
