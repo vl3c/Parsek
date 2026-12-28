@@ -174,7 +174,15 @@ namespace Parsek
                     "hold(s) end at a VesselTerminated row (not a recovery)");
             }
 
-            int takenOutClosures = CollectTakenOutClosures(crewRows, takenOutByRecording, recoveryClosures);
+            int takenOutClosures = 0;
+            if (takenOutByRecording.Count > 0)
+            {
+                ParsekScenario scenario = ParsekScenario.Instance;
+                takenOutClosures = CollectTakenOutClosures(crewRows, takenOutByRecording,
+                    EffectiveState.ComputeSupersededRecordingIdsByRelation(recordings,
+                        ReferenceEquals(scenario, null) ? null : scenario.RecordingSupersedes),
+                    recoveryClosures);
+            }
             if (takenOutClosures > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -660,22 +668,29 @@ namespace Parsek
         /// Crew side of a kerbal a crew mod took out of his ship alive
         /// (<see cref="Recording.CrewTakenOutAlive"/>): for every
         /// <see cref="GameActionType.KerbalAssignment"/> row of a recording that carries the entry
-        /// and does not say he is aboard or dead, adds a closure owned by that recording at its
-        /// EndUT, flagged <see cref="RecoveryClosure.IsTakenOut"/>. It ends that row's open hold and
-        /// those of the earlier parts of the same flight, which no
-        /// <see cref="GameActionType.KerbalRecovered"/> row ever will.
-        /// <see cref="RecoveryClosesHold"/> scopes it like a recovery. The rows are the effective
-        /// ones: a flight a Re-Fly replaced has none and closes nothing. Returns the closures
-        /// added. Pure.
+        /// and does not say he is aboard or dead, adds up to two closures flagged
+        /// <see cref="RecoveryClosure.IsTakenOut"/>.
+        /// <para>One at the recording's EndUT for that recording's own open hold alone
+        /// (<see cref="RecoveryClosure.OwnHoldOnly"/>).</para>
+        /// <para>One at the UT he left, for the open holds of the earlier parts of the same flight,
+        /// which no <see cref="GameActionType.KerbalRecovered"/> row ever ends;
+        /// <see cref="RecoveryClosesHold"/> scopes it like a recovery. Never at the EndUT: he may be
+        /// aboard another ship of the mission by then. An entry at the recording's start is the copy a
+        /// cut leaves on the later half (<see cref="CrewTakenOutList.SplitAtUT"/>) and adds none: the
+        /// earlier half carries the real time. A recording in
+        /// <paramref name="supersededRecordingIds"/> adds none either: a flight a Re-Fly replaced can
+        /// have a crew row again after a load, and he did not leave the new flight.</para>
+        /// Returns the kerbals freed. Pure.
         /// </summary>
         internal static int CollectTakenOutClosures(
             IReadOnlyList<GameAction> actions,
             IReadOnlyDictionary<string, Recording> takenOutByRecording,
+            ICollection<string> supersededRecordingIds,
             Dictionary<string, List<RecoveryClosure>> into)
         {
             if (actions == null || into == null || takenOutByRecording == null || takenOutByRecording.Count == 0)
                 return 0;
-            int added = 0;
+            int freed = 0;
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < actions.Count; i++)
             {
@@ -685,9 +700,9 @@ namespace Parsek
                         && a.KerbalEndStateField != KerbalEndState.Recovered)) continue;
                 if (string.IsNullOrEmpty(a.KerbalName) || string.IsNullOrEmpty(a.RecordingId)) continue;
                 Recording rec;
-                if (!takenOutByRecording.TryGetValue(a.RecordingId, out rec)
-                    || !CrewTakenOutList.Contains(rec.CrewTakenOutAlive, a.KerbalName)
-                    || !seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
+                if (!takenOutByRecording.TryGetValue(a.RecordingId, out rec)) continue;
+                int at = CrewTakenOutList.IndexOf(rec.CrewTakenOutAlive, a.KerbalName);
+                if (at < 0 || !seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
 
                 List<RecoveryClosure> list;
                 if (!into.TryGetValue(a.KerbalName, out list))
@@ -700,10 +715,22 @@ namespace Parsek
                     OwnerRecordingId = a.RecordingId,
                     RecoveryUT = rec.EndUT,
                     IsTakenOut = true,
+                    OwnHoldOnly = true,
                 });
-                added++;
+                freed++;
+
+                double leftUT = rec.CrewTakenOutAlive[at].UT;
+                if (leftUT <= rec.StartUT
+                    || (supersededRecordingIds != null && supersededRecordingIds.Contains(a.RecordingId)))
+                    continue;
+                list.Add(new RecoveryClosure
+                {
+                    OwnerRecordingId = a.RecordingId,
+                    RecoveryUT = leftUT,
+                    IsTakenOut = true,
+                });
             }
-            return added;
+            return freed;
         }
 
         /// <summary>
@@ -829,7 +856,7 @@ namespace Parsek
             for (int i = 0; i < closures.Count; i++)
             {
                 var c = closures[i];
-                if (c.IsKscRetirement || c.IsTermination) continue;
+                if (c.IsKscRetirement || c.IsTermination || c.IsTakenOut) continue;
                 string ownerTreeId = null;
                 bool ownerKnown = treeIdByRecordingId != null
                     && treeIdByRecordingId.TryGetValue(c.OwnerRecordingId ?? "", out ownerTreeId);
@@ -908,6 +935,9 @@ namespace Parsek
                 var c = closures[i];
                 RecordingMeta ownerMeta;
                 if (!recordingMeta.TryGetValue(c.OwnerRecordingId, out ownerMeta))
+                    continue;
+                if (c.OwnHoldOnly
+                    && !string.Equals(c.OwnerRecordingId, recordingId, StringComparison.Ordinal))
                     continue;
                 // A predicted touchdown is measured from its predicted descent start, the
                 // same end the recovery row writer picked its owner by.

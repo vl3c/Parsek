@@ -159,7 +159,7 @@ namespace Parsek.Tests
 
         /// <summary>The merge tail: split the origin at the rewind point, supersede the
         /// TIP with the re-fly, tombstone the retire set, end the session.</summary>
-        private static string MergeReFly(out ParsekScenario scenario)
+        private static string MergeReFly(out ParsekScenario scenario, params string[] laterPieces)
         {
             var marker = new ReFlySessionMarker
             {
@@ -184,7 +184,12 @@ namespace Parsek.Tests
             {
                 RelationId = "rsr_rw7", OldRecordingId = tipId, NewRecordingId = "rec_fork", UT = RewindUT,
             });
-            SupersedeCommit.CommitTombstones(marker, new List<string> { tipId },
+            foreach (string id in laterPieces)
+                scenario.RecordingSupersedes.Add(new RecordingSupersedeRelation
+                {
+                    RelationId = "rsr_" + id, OldRecordingId = id, NewRecordingId = "rec_fork", UT = RewindUT,
+                });
+            SupersedeCommit.CommitTombstones(marker, new List<string>(laterPieces) { tipId },
                 "rec_fork", RewindUT, "2026-10-28T00:00:00Z", scenario);
             scenario.ActiveReFlySessionMarker = null;
             EffectiveState.ResetCachesForTesting();
@@ -259,28 +264,53 @@ namespace Parsek.Tests
         }
 
         // catches: the replaced flight's note that a crew mod took him out of the ship freeing him
-        // from the new flight, which ended earlier with him aboard.
-        [Fact]
-        public void ReplacedFlightTookHimOut_TheReFlyThatKeptHimAboardHoldsHim()
+        // from the new flight, which ended earlier with him aboard. A flight the optimizer had cut
+        // gets a fresh Recovered row for its replaced middle on every load.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReplacedFlightTookHimOut_TheReFlyThatKeptHimAboardHoldsHim(bool cut)
         {
             UseRespawnOn();
             var tree = InstallOriginalFlight(TerminalState.Destroyed, KerbalEndState.Dead);
             Recording origin = tree.Recordings["rec_pod"];
             origin.CrewTakenOutAlive = new List<CrewTakenOut> { new CrewTakenOut { UT = 45.0, Kerbal = Jeb } };
+            if (cut)
+            {
+                origin.Points.Insert(origin.Points.Count - 1, PointAt(48.0));
+                List<TrajectoryPoint> frames = origin.TrackSections[0].frames;
+                frames.Insert(frames.Count - 1, PointAt(48.0));
+                Recording late = RecordingOptimizer.SplitAtUT(origin, 48.0);
+                late.RecordingId = "rec_late";
+                late.TreeId = "tree_g";
+                late.MergeState = MergeState.Immutable;
+                origin.ChainId = late.ChainId = "chain";
+                origin.ChainIndex = 0;
+                late.ChainIndex = 1;
+                late.CrewEndStates = null;
+                late.CrewEndStatesResolved = false;
+                tree.AddOrReplaceRecording(late);
+                RecordingStore.AddCommittedInternal(late);
+            }
             origin.CrewEndStates = null;
             origin.CrewEndStatesResolved = false;
             Migrate();
-            Assert.Equal(KerbalEndState.Unknown, CrewRows("rec_pod").Single().KerbalEndStateField);
+            Assert.Equal(cut ? KerbalEndState.Recovered : KerbalEndState.Unknown,
+                CrewRows("rec_pod").Single().KerbalEndStateField);
             tree.AddOrReplaceRecording(Flight("rec_fork", "tree_g", new[] { RewindUT, 38.0, 42.0 },
                 TerminalState.Landed, KerbalEndState.Aboard));
             RecordingStore.AddCommittedInternal(tree.Recordings["rec_fork"]);
             Migrate();
             ParsekScenario scenario;
-            MergeReFly(out scenario);
+            string tipId = MergeReFly(out scenario, cut ? new[] { "rec_late" } : new string[0]);
 
             foreach (string phase in new[] { "in session", "after a reload", "after two" })
             {
-                if (phase != "in session") Migrate();
+                if (phase != "in session")
+                {
+                    Migrate();
+                    if (cut) Assert.NotEmpty(CrewRows(tipId));
+                }
                 Assert.True(double.IsPositiveInfinity(WalkJeb(500.0).ReservedUntilUT), "freed " + phase);
             }
         }

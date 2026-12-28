@@ -245,6 +245,31 @@ namespace Parsek.Tests
             Assert.True(Walk(first, second).IsReservedAt(Bill, 301));
         }
 
+        // catches: leaving one ship freeing him from another ship of the same mission he boarded
+        // after that, which ended no later than the first.
+        [Theory]
+        [InlineData(500, false)]
+        [InlineData(400, false)]
+        [InlineData(280, true)]
+        public void AnotherShipOfTheMissionHeBoardedLater_KeepsHim(double otherEnd, bool cut)
+        {
+            Recording left = Flight("left", new[] { Jeb, Bill }, new[] { Jeb }, TerminalState.Landed, 100, 500);
+            left.CrewTakenOutAlive = new List<CrewTakenOut> { Out(150, Bill) };
+            Recording boarded = Flight("boarded", new[] { Bill }, new[] { Bill }, TerminalState.Landed, 200, otherEnd);
+            if (!cut)
+            {
+                Assert.True(Walk(left, boarded).IsReservedAt(Bill, 501));
+                return;
+            }
+            // The later half of a cut flight carries a copy of the entry, dated at the cut.
+            Recording half = Flight("half", new[] { Jeb, Bill }, new[] { Jeb }, TerminalState.Landed, 300, 500);
+            half.CrewTakenOutAlive = new List<CrewTakenOut> { Out(300, Bill) };
+            Recording start = Flight("start", new[] { Jeb, Bill }, null, null, 100, 300);
+            start.CrewTakenOutAlive = new List<CrewTakenOut> { Out(150, Bill) };
+            Assert.True(Walk(start, half, boarded).IsReservedAt(Bill, 501));
+            Assert.False(Walk(start, half).IsReservedAt(Bill, 501));
+        }
+
         private static KerbalsModule Walk(params Recording[] recordings)
         {
             RecordingStore.ResetForTesting();

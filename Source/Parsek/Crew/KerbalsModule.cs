@@ -195,6 +195,8 @@ namespace Parsek
             public bool IsKscRetirement;
             public bool IsTermination;
             public bool IsTakenOut;
+            /// <summary>Ends the hold of <see cref="OwnerRecordingId"/> alone, never another recording's.</summary>
+            public bool OwnHoldOnly;
         }
 
         /// <summary>
