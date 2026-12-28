@@ -93,7 +93,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## ~~HAYSTACK-LIST-SKIPS-THE-RULES~~: the ship list of the mod Haystack has its own Go and Terminate buttons, which skip Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit tests, lane PP-132 flown once, not green yet; mod support, low]
+## ~~HAYSTACK-LIST-SKIPS-THE-RULES~~: the ship list of the mod Haystack has its own Go and Terminate buttons, which skip Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit tests, lane PP-132 green (2026-12-28_2315); mod support, low]
 
 - Haystack Continued 0.5.7.7 lists `FlightGlobals.Vessels` in flight, at the Space Center and in the Tracking Station. Go called `FlightGlobals.SetActiveVessel` or `FlightDriver.StartAndFocusVessel` with no Re-Fly check, no merge / discard step and no segment on the ship flown to. Terminate worked in every scene, also on a ship a later flight needs and on another ship in a Re-Fly. The list showed the replays the Tracking Station hides (a loop between two runs), and the camera of a far watch.
 - A ship terminated in flight while the flight recorded it in the background kept its recording open: the mod's `DestroyImmediate` fires no `onVesselWillDestroy`, so the ship could come back when the flight was saved.

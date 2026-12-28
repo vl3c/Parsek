@@ -3,7 +3,9 @@ id = "PP-132-haystack-go-and-terminate"
 # =====================================================================================
 # PP-132: HAYSTACK'S LIST, GO AND TERMINATE FOLLOW PARSEK'S RULES.
 # AUTHORED 2026-12-28 (todo HAYSTACK-LIST-SKIPS-THE-RULES; docs/dev/mod-compatibility-notes.md
-# "Haystack Continued"). FLOWN ONCE, NOT GREEN YET (2026-12-28_2233: all cells passed, the tally pattern was wrong).
+# "Haystack Continued").
+# LIVE-PROVEN 2026-12-28 (2026-12-28_2315 PASS at 32237356; the first flight, _2233, was red by the lane's
+# own tally pattern with all four cells passed).
 #
 # THE HOST. KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, crewed, 93 x 106 km, and `Kerbal X
 # Probe`, pid 2614652043, 16 m beside it), two real ships in physics range. The install is
@@ -28,9 +30,9 @@ id = "PP-132-haystack-go-and-terminate"
 # Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, flown once, not green yet (todo HAYSTACK-LIST-SKIPS-THE-RULES). On eva2-lko-crewed with Haystack Continued: its Go flies a ship from the Space Center and switches in flight by the stock switch rules and is refused in a Re-Fly; its Terminate ends a ship recorded in the background as the Tracking Station does; its list leaves out the replays the Tracking Station leaves out."
+description = "LIVE-PROVEN 2026-12-28 (run 2026-12-28_2315 PASS; todo HAYSTACK-LIST-SKIPS-THE-RULES). On eva2-lko-crewed with Haystack Continued: its Go flies a ship from the Space Center and switches in flight by the stock switch rules and is refused in a Re-Fly; its Terminate ends a ship recorded in the background as the Tracking Station does; its list leaves out the replays the Tracking Station leaves out."
 instanceProfile = "modded-parts"
-tags = ["PP-132", "haystack", "modded-parts", "vessel-switch", "terminate", "ingame-batch", "kerbin", "sandbox"]
+tags = ["PP-132", "haystack", "modded-parts", "vessel-switch", "terminate", "ingame-batch", "flown", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

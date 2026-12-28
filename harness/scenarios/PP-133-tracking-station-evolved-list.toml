@@ -2,7 +2,9 @@ schema = 1
 id = "PP-133-tracking-station-evolved-list"
 # =====================================================================================
 # PP-133: TRACKING STATION EVOLVED'S LIST SHOWS REPLAYS AND SHIPS AS STOCK'S DOES.
-# AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved"). FLOWN ONCE, NOT GREEN YET (2026-12-28_2248: the cell clicked while the mod rebuilt its list).
+# AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved").
+# LIVE-PROVEN 2026-12-28 (2026-12-28_2318 PASS at 32237356: one list rebuild and one blank frame in the 1239
+# frames of a loop run; the first flight, _2248, was red by the cell, which clicked during a rebuild).
 #
 # WHY. The mod hides stock's list and draws its own from stock's rows. Parsek has no code for it:
 # a replay's row, its absence outside a loop's run, its popup, and the holds on Fly and Terminate
@@ -24,9 +26,9 @@ id = "PP-133-tracking-station-evolved-list"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, flown once, not green yet. On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
+description = "LIVE-PROVEN 2026-12-28 (run 2026-12-28_2318 PASS). On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
 instanceProfile = "modded-parts"
-tags = ["PP-133", "tracking-station-evolved", "modded-parts", "tracking-station", "terminate", "tracking-station-fly", "ingame-batch", "kerbin", "sandbox"]
+tags = ["PP-133", "tracking-station-evolved", "modded-parts", "tracking-station", "terminate", "tracking-station-fly", "ingame-batch", "flown", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

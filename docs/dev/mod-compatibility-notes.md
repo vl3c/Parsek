@@ -1118,18 +1118,18 @@ Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, 
 
 **Log** (tag `Haystack`): `Haystack found: version= rule=`, `Haystack Go targetPid= route= modSwitches= intentArmed=`, `Haystack Go scene= targetPid= decision=`, `Haystack Terminate confirmed targetPid= scene= refusal= runs=`, `Haystack list: rows= keptOut=`.
 
-**Status:** xUnit-proven (`HaystackPatchesTests`, `TerminatedInFlightTests`), in-game cells `HaystackSpaceCenter` (1) and `Haystack` (3), which skip without the mod; lane PP-132 on `modded-parts`, flown once 2026-12-28: all four cells passed, the lane was red by its own tally pattern; corrected, not flown again yet.
+**Status:** xUnit-proven (`HaystackPatchesTests`, `TerminatedInFlightTests`), in-game cells `HaystackSpaceCenter` (1) and `Haystack` (3), which skip without the mod; lane PP-132 on `modded-parts`, green 2026-12-28 (2026-12-28_2315).
 
 ## Tracking Station Evolved - its own list in the Tracking Station
 Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
 
 **Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, its popup, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
 
-**The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
+**The two frames of a rebuild (the mod's own, with or without Parsek).** Stock destroys its old rows at once and the mod makes its new ones two frames later. In between the mod's rows are blank and a click on one does nothing, with no error. Parsek has the list rebuilt only when a replay enters or leaves it: measured, once in a loop run of 20 s, with one blank frame in 1239. Leaving the Tracking Station inside those two frames logs one `NullReferenceException` from the mod's `WidgetListReset`, whose list is gone; the scene is closing and the next visit makes a new list, so nothing follows from it.
 
 **Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
 
-**Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, flown once 2026-12-28, red by the cell itself (it clicked inside those two frames); corrected, not flown again yet.
+**Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
