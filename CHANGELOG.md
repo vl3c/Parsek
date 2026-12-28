@@ -14,6 +14,8 @@ Not released yet.
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
+  off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
   rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **Supply routes accept docks made with its latching arm ends and berthing rings.**
