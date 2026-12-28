@@ -267,3 +267,18 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules are not replayed | In work |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Probably nothing: pictures to compare | To check |
 | RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
+
+## 10. JadeOfMaar's other packs, read 2026-12-28
+
+Asked by the owner with Mk2 Lobes ("check what other parts JadeOfMaar has that we should support") and
+Moldavite Machines. His answer the same day, on a card: the first row, "All four, plus the rim
+colours". Nothing else here has a go. Verdict per pack: compatibility notes, "JadeOfMaar's
+part packs". In order of use:
+
+| Mods | CKAN downloads | Work |
+| --- | --- | --- |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945 |
+| Rational Resources | 0.10M | Its parts: section 9. Small: the intake air fault (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO), which supported mods meet too |
+| Psi Wedge | 0.02M | Later: its two Wild Blue plugins have to be read first |
+| Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older |
+| Impulse Party with Blueshift | not looked up | Advised against: a warp drive |

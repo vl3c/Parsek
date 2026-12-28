@@ -33,6 +33,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO: a supply route counts the air in a ship's intakes as cargo when a mod adds IntakeAtm [FOUND 2026-12-28 by reading Rational Resources; the rule proven with a throwaway unit test, not seen in the game; supply routes with mods, small; OPEN]
+
+- What should happen: air in the intakes is never cargo (`docs/parsek-logistics-supply-routes-design.md`, "EC and IntakeAir deltas -> ignored").
+- What happens: only the name `IntakeAir` is left out (`ResourceTransferability.IsAlwaysIgnored`). Community Resource Pack has a second one, `IntakeAtm`, with the same weight and transfer mode, and `IntakeLqd` for sea water. Mk2 Expansion and Near Future Aeronautics (both supported) and Rational Resources give every intake in the game a tank of `IntakeAtm`, stock intakes too; Karbonite, Freight Transport Technologies and KARE do so on parts of their own.
+- What the player can meet: a ship that undocks from an orbital depot with empty intakes and lands with an intake at a base in an atmosphere. Stock empties an intake in vacuum and fills it in air (`ModuleResourceIntake.FixedUpdate`, decompiled). The run then ends with air it did not start with, and the route can be refused as cargo gained with no recorded source, or because its amounts do not add up.
+- Proven on main b17da599. `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept` with `IntakeAtm` in place of `IntakeAir` fails: the air stays in the gains. A delivery window of 50 LiquidFuel with 3 units of the air drained from the ship and gained by the base: with `IntakeAir` the delivery is the fuel alone and `ComputeFlowClosure` closes, with `IntakeAtm` the 3 units are delivered cargo and the flow does not close. `AnalyzeRecording_IntakeAirDrift_StillEligible` passes with either name, so its twin proves nothing.
+- Fix idea: `IntakeAtm` and `IntakeLqd` join `IntakeAir` by name. Not by "what an intake gathers", since a mod's water intake can fill a tank the player delivers, and not by the rule for mod energies of PR 3945 (weightless and not transferable), which these two do not meet. That PR moves the rule to `EnergyResources`, so build it after it merges. Tests: the two cases above.
+
+---
+
 ## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
 
 - Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.

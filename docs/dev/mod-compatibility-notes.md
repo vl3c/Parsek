@@ -752,6 +752,25 @@ Read from their public source after the owner's question; none of them was flown
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
 
+## JadeOfMaar's part packs (read on 2026-12-28)
+Read from the public repositories of github.com/JadeOfMaar after the owner's question on Mk2 Lobes and Moldavite Machines. All are config and model packs; only Kipard Skylon brings a plugin. The downloads of Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, Psi Wedge, KARE, Measurizer, Plume Party and Kipard Skylon were listed: no other program file in them. Nothing is copied and nothing was flown yet. The owner said yes the same day to Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party (part plan section 10). The author's Sterling Systems, KARE and Rational Resources Parts have work of their own (part plan section 9).
+
+| Pack (version, KSP) | Parts | What replays show, by reading |
+| --- | --- | --- |
+| Mk2 Lobes 0.9.6 (1.12.5) | 16: Mk2 fuselage halves, a strutjet, two VTOL engines | Everything: stock modules and B9PartSwitch shapes. The strutjet's intake follows the engine mode, a clip like the ones Parsek already drives. Waterfall plumes only with Stock Waterfall Effects |
+| Moldavite Machines 1.5.1 (1.12.5) | 14: greenhouses, algae farms, bioreactors, supply tanks for life support mods | The parts, sizes, rim shapes, capsule colours and the lights. The two grey rim colours are a B9PartSwitch `COLOR`, drawn once PR 3945 merges; until then they show as the default. Supplies and kerbal timers belong to the life support mod and its known rewind limit |
+| Tea Kettle RCS 1.4 (1.12.5) | 2 thruster blocks | Everything: stock RCS, its nozzle glow, Waterfall plumes |
+| Impulse Party 0.6.1 (1.12.5) | 18, and 10 warp nacelle parts that stay hidden without Blueshift | Without Blueshift everything: engines, glows, opening shields, scoops. The pulse of a running power core comes with the colour clips of PR 3945. With Blueshift see below |
+| Measurizer 1.1 (1.12.2) | 8 rulers and compasses for the editor | Everything: stock animations with a slider and B9PartSwitch shapes |
+| Psi Wedge 0.9.6 (1.12.5) | 27 wedges for Universal Storage 2 racks | The shapes, bays, panels and lamps. It needs the plugins Wild Blue Tools and Wild Blue Core, whose code was not read; its undersea experiments run on them |
+| Plume Party 0.6.2 | particle plumes for other packs and stock engines | Everything: stock `MODEL_MULTI_PARTICLE` and `PREFAB_PARTICLE` effects |
+
+- **Older packs**, last changed 2018 to 2022 for KSP 1.11 or older: Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party. Their own parts use stock modules, B9PartSwitch and (Deep Sky Core) `ModuleB9AnimateIntake`, all of which Parsek follows; Thor Tech's propellers turn with Firespitter or a Wild Blue module, also followed. Not checked on KSP 1.12.5. Kipard Skylon's zip holds B9AnimationModules 1.6.0; take that plugin's own 1.7.0 release instead. B9 HX Reconfig and Endurance Reconfig only change other packs.
+- **Blueshift** (Wild Blue's warp drive, optional for Impulse Party) moves the ship with `Vessel.SetPosition` instead of thrust (`WBIWarpEngine`). That is the kind of drive Parsek does not follow, as with the other warp drives; its coils and generator effects (`WBIAnimatedTexture`, `WBIModuleGeneratorFX`) are not drawn either. Not supported.
+- **Rational Resources** 3.9 changes where resources are found and adds converters by config; mining and refining stay stock's modules. With Community Resource Pack it gives every intake in the game a second gas, `IntakeAtm`, which a supply route takes for cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). KARE does it to its own intakes, and Mk2 Expansion and Near Future Aeronautics, both supported, to every intake.
+- **Looks from Shabby and Resurfaced.** Mk2 Lobes, Moldavite Machines, KARE and Rational Resources Parts carry materials for them, used only when Resurfaced is installed.
+- **Space center packs** (KSC Extended, KSC Harbor, KSC NKC, Kosmodrome) hold Kerbal Konstructs sites only. KSC Extended is the site pack the launch site plan names for measuring.
+
 ## DeepFreeze - frozen kerbals
 DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
 
