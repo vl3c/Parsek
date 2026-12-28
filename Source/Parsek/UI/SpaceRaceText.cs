@@ -50,7 +50,7 @@ namespace Parsek
                 case "SurfaceEVA": return "Step out or plant a flag.";
                 case "Docking": return "Dock in orbit.";
                 case LadderAchievements.Anomaly: return "Find an anomaly on this world.";
-                case LadderAchievements.AtHome: return "Come back from space and land at your own space center.";
+                case LadderAchievements.AtHome: return "Come back from space and land on the grounds of your own space center, beside the launch pad.";
                 case LadderAchievements.OnRunway: return "Come back from space and land on your own runway.";
                 case LadderAchievements.OnPad: return "Come back from space and land on your own launch pad.";
                 case LadderAchievements.AllMoons: return "Land on every moon of this planet.";

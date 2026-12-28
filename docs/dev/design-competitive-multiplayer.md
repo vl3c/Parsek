@@ -2797,7 +2797,7 @@ change any of them until the release.
 | Row | Points | Reached when |
 |---|---|---|
 | An anomaly on a world: Kerbin 5, Mun 17, Minmus 19, Eve, Duna and Ike 28, Gilly and Dres 32, Moho 36, Laythe, Vall, Tylo, Bop and Pol 40, Eeloo 47 | 472 | the player finds the first anomaly there, whichever it is |
-| "Space center landing", "Runway landing", "Launch pad landing", at the own space center | 5 each | stock counts it: a landing there from flight, by a ship that has been in space |
+| "Space center landing", "Runway landing", "Launch pad landing", at the own space center | 5 each | stock counts it: a landing there from flight, by a ship that has been in space. "Space center" is the grounds, such as beside the pad |
 | Landed on both moons of Kerbin | 35 | the later of the two landings |
 | Landed on all five moons of Jool | 74 | the last of the five |
 | Flags on 5, 10 and all 14 worlds | 21, 30, 36 | the flag that makes the number; Kerbin does not count |
@@ -2814,7 +2814,9 @@ change any of them until the release.
   Woomerang and four more to be discovered) and count for nothing here.
 - **No anomaly at the door.** Of the monoliths on Kerbin that are always in one place, the one two kilometres north of stock's launch pad does not count: only the
   player who has stock's own space center would have it there. No other stands within 10 km of any of the four.
-- **One landing can bring two of the three.** Stock looks for the word `KSC`, `Runway` or `LaunchPad` in the name of what the ship stands on, and the pad's name holds two of them.
+- **The three landings are three places.** Stock looks for the word `KSC`, `Runway` or `LaunchPad` in the name of what the ship stands on.
+  The grounds are named `KSC`, the first-level runway `Runway` and the first-level pad `LaunchPad` (flown, RACE-54 of 2026-12-28: they
+  did not bring the space center landing). The second-level runway is `KSC_Runway_...`, so a landing there brings two.
 - **An anomaly stands in the same place for everybody,** the green monoliths too, whose places stock draws anew for every save. Create and
   Join draw them from the game's own id, so the flag beside one leads the others to it.
 - **A set is as good as its parts.** Only landings and flags that score by themselves count toward the moons and the flags, so one made with

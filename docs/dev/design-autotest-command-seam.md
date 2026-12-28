@@ -879,7 +879,7 @@ the updates below record how each verb arrived.
 > the player scope; single-phase; no implemented-verb count change).
 
 > Update (CheatTeleport, 2026-12-28): one ADDITIVE op, `op=position-direct body= at= [alt=]` (stock's Set Position to the pad, the
-> runway or a named surface object, outside the player scope; single-phase; no implemented-verb count change).
+> runway, the grounds beside the pad or a named surface object, outside the player scope; single-phase; no implemented-verb count change).
 
 > Update (CleanVessel, 2026-12-02): one ADDITIVE verb, `CleanVessel pid= guid=`, taking the
 > table to **72 implemented / 4 reserved** (Rewatch took it to 71). Stock's own auto-clean of a
@@ -6422,7 +6422,8 @@ the lane knows. Refused `cheatteleport-angle-arg-invalid` when one is no such nu
 
 **op=position-direct** (additive, 2026-12-28, multiplayer R7-15, lane RACE-54). Grammar `cmd=CheatTeleport op=position-direct body=<body name> at=<place>
 [alt=<metres>]`: stock's own `FlightGlobals.SetVesselPosition`, the call of the Set Position page, outside the player scope like `orbit-direct`. `at=pad` and `at=runway` are the
-launch points of the game's own space center, moved or not; any other `at=` is the name of an object stock puts on that body's surface (`Monolith01`, case-sensitive).
+launch points of the game's own space center, moved or not, and `at=grounds` is its level ground nearest to the pad, with the ship near enough for the ground to be loaded (`SpaceCenterGrounds`, which
+logs the ground's tags); any other `at=` is the name of an object stock puts on that body's surface (`Monolith01`, case-sensitive).
 `alt=` (0 when absent, at most 1000000) is the height of the ship's lowest part over that point, standing on its tail; below 1000 m stock's ease-in lets it down at a tenth of its weight.
 Refused `cheatteleport-body-arg-missing`, `-at-arg-missing`, `-alt-arg-invalid` (deterministic), `-place-not-found`, `-body-not-found`, `-no-active-vessel`. SINGLE-PHASE: logs `cheatteleport
 position: stock SetVesselPosition ran outside the player scope vessel= body= at= alt= lat= lon= ut=` (Info) and answers OK with the payload `op body at alt vessel lat lon ut`. The ship is

@@ -185,6 +185,7 @@ namespace Parsek.Tests
         [InlineData("Kerbin", "pad", null, null, 0.0)]
         [InlineData(" Kerbin ", " Monolith01 ", "60.5", null, 60.5)]
         [InlineData("Kerbin", "runway", "1000000", null, 1000000.0)]
+        [InlineData("Kerbin", "grounds", null, null, 0.0)]
         [InlineData(null, "pad", null, "cheatteleport-body-arg-missing", 0.0)]
         [InlineData("Kerbin", " ", null, "cheatteleport-at-arg-missing", 0.0)]
         [InlineData("Kerbin", "pad", "", "cheatteleport-alt-arg-invalid", 0.0)]

@@ -1372,7 +1372,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     same call OUTSIDE the player scope (another mod's direct call): stock moves the active
     #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
     #     vessel= from= to= ut=`; confirm=1 refused.
-    #     op=position-direct at=pad|runway|<surface object> [alt=<m>] (multiplayer R7-15): stock's
+    #     op=position-direct at=pad|runway|grounds|<surface object> [alt=<m>] (multiplayer R7-15): stock's
     #     Set Position call, also outside the scope; single-phase OK `op= body= at= alt= vessel= lat= lon= ut=`.
     "CheatTeleport",
     # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:

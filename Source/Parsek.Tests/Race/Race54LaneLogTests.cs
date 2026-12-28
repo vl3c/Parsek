@@ -70,11 +70,11 @@ namespace Parsek.Tests.Race
             MoveTo("pad", 75000, "race54-b-in-space", "ReachedSpace");
             MoveTo("Monolith01", 60, "race54-b-at-anomaly", "POIKerbinMonolith01");
             MoveTo("runway", 0, "race54-b-on-runway", "RunwayLanding");
-            // The pad's name holds both words.
-            MoveTo("pad", 0, "race54-b-back-on-pad", "KSCLanding", "LaunchPadLanding");
+            MoveTo("pad", 0, "race54-b-back-on-pad", "LaunchPadLanding");
+            MoveTo("grounds", 0, "race54-b-on-grounds", "KSCLanding");
             Recording flight = Fly();
             Commit(flight);
-            BookMilestones(flight.RecordingId, "ReachedSpace", "POIKerbinMonolith01", "RunwayLanding", "KSCLanding", "LaunchPadLanding");
+            BookMilestones(flight.RecordingId, "ReachedSpace", "POIKerbinMonolith01", "RunwayLanding", "LaunchPadLanding", "KSCLanding");
             Begin();
             Sync();
             ListHandles(ListHandlesKind.Board);

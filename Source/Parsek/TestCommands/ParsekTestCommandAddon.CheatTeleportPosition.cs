@@ -16,12 +16,12 @@ namespace Parsek.TestCommands
             string detail = "op=" + TestCommandCheatTeleportPosition.Op + " body=" + bodyArg + " at=" + atArg + " alt=" + altArg;
             Vessel active = FlightGlobals.ActiveVessel;
             CelestialBody world = null;
-            Transform place = null;
+            var place = default(Vector3d);
             if (reason == null && active == null)
                 reason = TestCommandCheatTeleport.NoActiveVesselReason;
             if (reason == null && FindBodyIndexForCheatTeleport(body, out world) < 0)
                 reason = TestCommandCheatTeleport.BodyNotFoundReason;
-            if (reason == null && (place = FindPlaceForCheatTeleport(world, at)) == null)
+            if (reason == null && !FindPlaceForCheatTeleport(world, at, out place))
                 reason = TestCommandCheatTeleport.PlaceNotFoundReason;
             if (reason != null)
             {
@@ -30,7 +30,7 @@ namespace Parsek.TestCommands
             }
 
             double latitude, longitude, altitude;
-            world.GetLatLonAlt(place.position, out latitude, out longitude, out altitude);
+            world.GetLatLonAlt(place, out latitude, out longitude, out altitude);
             double ground = world.pqsController.GetSurfaceHeight(world.GetRelSurfaceNVector(latitude, longitude)) - world.Radius;
             string vesselName = active.vesselName;
             // An inclination of 0 lays a rocket on its side: 90 stands it on its tail.
@@ -42,24 +42,38 @@ namespace Parsek.TestCommands
             SetExecResult("OK", TestCommandCheatTeleportPosition.BuildOkPayload(vesselName, body, at, alt, latitude, longitude, ut), null);
         }
 
-        private static Transform FindPlaceForCheatTeleport(CelestialBody world, string at)
+        private static bool FindPlaceForCheatTeleport(CelestialBody world, string at, out Vector3d place)
         {
+            place = default(Vector3d);
             if (world.pqsController == null)
-                return null;
-            bool onPad = at == TestCommandCheatTeleportPosition.PadPlace;
-            if (onPad || at == TestCommandCheatTeleportPosition.RunwayPlace)
+                return false;
+            bool onGrounds = at == TestCommandCheatTeleportPosition.GroundsPlace, onRunway = at == TestCommandCheatTeleportPosition.RunwayPlace;
+            if (onGrounds || onRunway || at == TestCommandCheatTeleportPosition.PadPlace)
             {
                 PSystemSetup.SpaceCenterFacility facility = !world.isHomeWorld ? null
-                    : PSystemSetup.Instance.SpaceCenterFacilityLaunchSites.Find(f => f.facilityName == (onPad ? "LaunchPad" : "Runway"));
-                return facility == null || facility.spawnPoints == null || facility.spawnPoints.Length == 0 ? null
-                    : facility.spawnPoints[0].GetSpawnPointTransform();
+                    : PSystemSetup.Instance.SpaceCenterFacilityLaunchSites.Find(f => f.facilityName == (onRunway ? "Runway" : "LaunchPad"));
+                if (facility == null || facility.spawnPoints == null || facility.spawnPoints.Length == 0)
+                    return false;
+                place = facility.spawnPoints[0].GetSpawnPointTransform().position;
+                if (!onGrounds)
+                    return true;
+                double latitude, longitude, altitude;
+                string seen;
+                world.GetLatLonAlt(place, out latitude, out longitude, out altitude);
+                bool found = SpaceCenterGrounds.TryFind(world, latitude, longitude, altitude, out latitude, out longitude, out altitude, out seen);
+                ParsekLog.Info(Tag, "cheatteleport position: " + seen);
+                if (found)
+                    place = world.GetWorldSurfacePosition(latitude, longitude, altitude);
+                return found;
             }
             foreach (PQSSurfaceObject thing in world.pqsController.GetComponentsInChildren<PQSSurfaceObject>(true))
             {
-                if (thing.gameObject.name == at)
-                    return thing.transform;
+                if (thing.gameObject.name != at)
+                    continue;
+                place = thing.transform.position;
+                return true;
             }
-            return null;
+            return false;
         }
 
         /// <summary>How far the vessel's lowest point is below its own, standing on its tail.</summary>

@@ -3008,12 +3008,15 @@ Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `S
 
 ---
 
-## MP-EXTRA-MILESTONES: achievements as extra entries of the scoring table [BUILT 2026-12-28, unit tests green; OPEN: lane RACE-54 not flown; multiplayer R7-15, design 7.9 "Extra entries"]
+## MP-EXTRA-MILESTONES: achievements as extra entries of the scoring table [BUILT 2026-12-28, unit tests green; OPEN: lane RACE-54 to be flown green; multiplayer R7-15, design 7.9 "Extra entries"]
 
 What: 23 rows, 683 points, beside the 93 rows, which are unchanged: the first anomaly on each of 15 worlds, landings at the own space center, runway and pad,
 all moons of Kerbin and of Jool, flags on 5, 10 and 14 worlds (`RaceCore/LadderAchievements.cs`, `RaceSets.cs`). A new game's green monoliths stand where the race id puts them, the same for every player.
 
-Owed, all by RACE-54's first flight: the landings at a moved space center, the green monolith of Kerbin in one place in two saves, no other anomaly within 10 km of a pad (Kerbin's
+First flight (2026-12-28_1940): the anomaly and the landings on the runway and the pad complete at a moved space center; they do not bring the space center landing, which stock gives for the
+grounds alone at the first level. The hover says so now and the lane lands there too.
+
+Checked by RACE-54: the landings at a moved space center, the green monolith of Kerbin in one place in two saves, no other anomaly within 10 km of a pad (Kerbin's
 `Monolith00`, about 2.1 km from stock's pad, is left out for that), and one anomaly and the landings read in the other player's save. Not to be flown: the sets and the other worlds' anomalies.
 
 Gates: `LadderAchievementsTests`, `LadderStandard1Tests`, `RaceRankingTests`, `Race54LaneLogTests`, harness `test_raceboard`.

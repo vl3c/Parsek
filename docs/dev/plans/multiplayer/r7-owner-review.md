@@ -294,7 +294,7 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-15 Achievements as extra entries of the scoring table
 
-- **Status:** ruled by the owner on 2026-12-28 (design section 0), built the same day; the lane RACE-54 has not flown. In before the first release with multiplayer:
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), built the same day; the lane RACE-54 has flown once, red on one of the three landings (see "First flight"). In before the first release with multiplayer:
   until then `standard-1` can take rows, afterwards a new table needs a new id beside it.
 - **What the player gets:** the 23 rows of design 7.9 "Extra entries", in all three tabs and in the messages, like every other row.
 - **What is there already** (read in the code, not flown): stock's progress nodes `POI<world><name>`, `KSCLanding`,
@@ -333,9 +333,11 @@ Owner: "we need notification messages in the color of the player when they do so
   - *Green monoliths:* `RaceIds.GameSeed` from the race id, set by `ParsekRaceSetup`'s `Mark`.
   - *Left out while building:* Kerbin's `Monolith00`, about 2.1 km from stock's launch pad and stock counts an anomaly from up to 2,250 m: a gift for the player at site 0. The place is from published
     lists of the anomalies, not from the game's files; the lane's cell `NoAnomalyBesideASpaceCenter` measures every other one against all four pads.
-  - *Test tooling:* `CheatTeleport op=position-direct`, stock's own Set Position to the pad, the runway or a named object of the surface.
+  - *Test tooling:* `CheatTeleport op=position-direct`, stock's own Set Position to the pad, the runway, the grounds beside the pad or a named object of the surface.
   - *Proof:* `LadderStandard1Tests`, `LadderAchievementsTests`, `RaceRankingTests`, `Race54LaneLogTests`, `test_raceboard`; the in-game cell `LadderMembersExistInStock` (RACE-9) checks the ids and the
     points against stock's own tree. Lane `RACE-54-extra-entries` settles the four points above, except the monolith on the Mun: from the Space Center the game shows only where that one will be drawn.
+  - *First flight* (2026-12-28_1940): the anomaly, the runway and the pad of a moved space center complete and reach the board. The pad and the runway did not bring `KSCLanding`: at the first level
+    their names are plain `LaunchPad` and `Runway`, and `KSC` is the name of the grounds. The entry stays stock's; its hover says the grounds, and the lane lands there too.
   - *Flown by nobody:* the sets, the anomalies of other worlds, a landing here that scores (the lane teleports, so its dates bring 0 points).
 
 ### R7-11 A multiplayer save opens only with Parsek

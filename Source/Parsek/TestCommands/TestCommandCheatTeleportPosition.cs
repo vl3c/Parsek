@@ -9,7 +9,8 @@ namespace Parsek.TestCommands
     /// <c>FlightGlobals.SetVesselPosition</c>, made outside the player scope as <c>op=orbit-direct</c>'s is, so stock moves the active vessel
     /// on the timeline and the recorder sees it.
     /// <para><b>Grammar.</b> <c>cmd=CheatTeleport op=position-direct body=&lt;body name&gt; at=&lt;place&gt; [alt=&lt;m&gt;]</c>, in FLIGHT.
-    /// <c>at=pad</c> and <c>at=runway</c> are the launch points of the game's own space center, wherever it stands; any other
+    /// <c>at=pad</c> and <c>at=runway</c> are the launch points of the game's own space center, wherever it stands,
+    /// and <c>at=grounds</c> is its level ground nearest to the pad, which the ship has to be near (<see cref="SpaceCenterGrounds"/>); any other
     /// <c>at=</c> is the name of an object that stock puts on the body's surface (<c>Monolith01</c>), case-sensitive.
     /// <c>alt=</c>, 0 when absent, is how far above that point the vessel's lowest part comes, standing on its tail. Below
     /// <see cref="EaseBelowMeters"/> stock's ease-in lets it down at a tenth of its weight; above, it falls.</para>
@@ -23,6 +24,7 @@ namespace Parsek.TestCommands
         internal const string AltKey = "alt";
         internal const string PadPlace = "pad";
         internal const string RunwayPlace = "runway";
+        internal const string GroundsPlace = "grounds";
 
         internal const double MaxAltMeters = 1000000.0;
         internal const double EaseBelowMeters = 1000.0;
