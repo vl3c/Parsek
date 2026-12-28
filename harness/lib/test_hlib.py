@@ -5897,6 +5897,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # pad host and on the parked Kerbin orbit. Wholly batch-disabled (H21's shape).
         "LGT-1-ghost-lighting-night": ("GhostLighting", 1),
         "LGT-2-ghost-lighting-orbit-shadow": ("GhostLighting", 1),
+        # Easy Vessel Switch's clicks (todo EASY-VESSEL-SWITCH-SKIPS-GATES): two FLIGHT
+        # cells, each takes a part off the flown probe and one switches vessels, so both
+        # are isolated-only and the ordinary ceiling is zero. A two-cell pass by
+        # construction (no run-time skip on this host), so it is pinned whole.
+        "EVS-1-easy-vessel-switch-clicks": ("EasyVesselSwitch", 2),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -5926,6 +5931,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # synthetic drill tree, two metadata-only recordings (they write no `.prec` at
     # inject; the produced-save count is measured by the reading run).
     INJECTED_SUBJECT_IDS = {"HV-1-harvest-route-analysis": ("drill-harvest-route", 2)}
+
+    # Isolated members that boot an EMPTY template and commit their subject in their own
+    # steps before the batch: id -> the recordings those steps commit. EVS-1 records one
+    # flight to watch, commits it and rewinds to its launch.
+    COMMITTED_SUBJECT_IDS = {"EVS-1-easy-vessel-switch-clicks": 1}
 
     PARTLY_BATCH_DISABLED_IDS = {"R7a-rewind-session-absent",
                                  # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
@@ -7250,6 +7260,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # GhostLighting's one cell flies a landed OR an orbiting host (it warps either into
         # the planet's shadow) and needs only a real craft to snapshot and render.
         "GhostLighting": "loaded-vessel",
+        # Both EasyVesselSwitch cells take a part off the flown craft for a second ship, so
+        # they need a real craft; the watch cell's ghost comes from the lane's own steps.
+        "EasyVesselSwitch": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -7586,6 +7599,20 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
                                          "%s injects a %d-recording subject; a wider "
                                          "band would accept a leaked tree"
                                          % (sid, subject_recordings))
+                    continue
+                if not staged and sid in self.COMMITTED_SUBJECT_IDS:
+                    # An EMPTY template plus the flight the lane's own steps commit before
+                    # the batch: exactly those recordings, so a leaked tree or a failed
+                    # baseline revert still reds.
+                    committed = self.COMMITTED_SUBJECT_IDS[sid]
+                    self.assertEqual("none", fixture.get("injectedRecordings"), sid)
+                    cmds = [(st or {}).get("cmd") for st in
+                            (spec.get("driver", {}) or {}).get("steps", []) or []]
+                    self.assertEqual(
+                        committed, cmds[:cmds.index("RunTests")].count("CommitTree"),
+                        "%s: the CommitTree steps before the batch must be the "
+                        "recordings it declares" % sid)
+                    self.assertEqual({"min": committed, "max": committed}, count, sid)
                     continue
                 if not staged:
                     self.assertEqual("none", fixture.get("injectedRecordings"), sid)
