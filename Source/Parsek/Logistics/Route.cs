@@ -792,7 +792,8 @@ namespace Parsek.Logistics
         /// way there is finished as it left, every launch after it goes by them. The loop anchor on a route made, started or
         /// restarted since; the loaded clock on one whose save has no such date, or one ahead of the clock
         /// (<c>RouteLoadReconcile.RulesOf107From</c>). Kept once that run is over: a flight past several planets works its
-        /// earlier launches out again from it. Sparse in the codec (omitted when NaN; additive key).
+        /// earlier launches out again from it. NaN on a route saved by 1.0.6 with several ships: it flies by the rules of 1.0.6
+        /// until it is started again (todo ROUTES-KEEP-RULES-OF-1-0-6). Sparse in the codec (omitted when NaN; additive key).
         /// </summary>
         internal double LoopRules107FromUT = double.NaN;
 
@@ -940,10 +941,10 @@ namespace Parsek.Logistics
         internal bool CountsTodaysLaunches => RunsTodaysTiming || CountsLaunchChain || HasCountedLaunch;
 
         /// <summary>Moves the start the launches count from. The rules of 1.0.7 go with it unless a run from before them
-        /// is still counted from the earlier start.</summary>
+        /// is still counted from the earlier start; a route without a date keeps none, or its ship under way would jump.</summary>
         internal void MoveLoopAnchor(double ut)
         {
-            if (!(LoopRules107FromUT > LoopAnchorUT) || LoopRules107FromUT < ut)
+            if (LoopRules107FromUT <= LoopAnchorUT || LoopRules107FromUT < ut)
                 LoopRules107FromUT = ut;
             LoopAnchorUT = ut;
         }

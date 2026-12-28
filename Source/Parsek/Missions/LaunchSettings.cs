@@ -23,7 +23,8 @@ namespace Parsek
             TimesLoneStation = !route;
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
-            MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106;
+            TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106
+                && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
@@ -84,6 +85,12 @@ namespace Parsek
         /// Off for the launches of 1.0.6, and for a supply route still
         /// (todo ROUTES-KEEP-RULES-OF-1-0-6).</summary>
         internal readonly bool KeepsFarBurns;
+
+        /// <summary>A landing on another planet past a moon of it turns, with the orbits round the moon. Off for the launches of
+        /// 1.0.6, and, as the three below, for a supply route without a date of its own
+        /// (<see cref="Mission.LoopRules107FromUT"/>): one saved by 1.0.6 with several ships, which flies as it did until it is
+        /// started again (todo ROUTES-KEEP-RULES-OF-1-0-6).</summary>
+        internal readonly bool TurnsPastMoons;
 
         /// <summary>A flight past other planets that touches the ground of one of them is aimed at the moon there that comes round
         /// with that ground (Ike at Duna, <see cref="Reaim.TourPlan.MoonBesideTheGround"/>), and one that only passes a moon at that

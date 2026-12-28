@@ -28,6 +28,11 @@ namespace Parsek.Tests.LoopRules
             Reset();
             world = LoopWorld.Stock();
             RouteOrchestrator.FreezeCatchUpClockForTesting();
+            Arm();
+        }
+
+        private void Arm()
+        {
             MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
             RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
             RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
@@ -166,23 +171,17 @@ namespace Parsek.Tests.LoopRules
             Assert.True(nextUT >= endUT, nextUT.ToString("F0", IC));
         }
 
-        // KNOWN GAP (todo ROUTES-KEEP-RULES-OF-1-0-6): a route with several ships saves the clock of them all, which matches no loop
-        // of one ship, so its ships under way at the update go onto the new path at once.
-        // catches: a dock of either ship lost or paid twice at the update; the gap closed without this test turned round.
+        // Its ships can not end their runs on the old path yet (todo ROUTES-KEEP-RULES-OF-1-0-6), so the whole route keeps to it.
+        // catches: the ships of such a route on the new path at the update; a dock of either lost or paid twice; such a route on
+        // the old path for good, though it was started again.
         [Fact]
-        public void ARouteWithTwoShipsUnderWay_IsPaidOnceForEach_ThoughTheyChangePath_KnownGap()
+        public void ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain()
         {
             // The docks of three flights' time, by a route saved by 1.0.6 and loaded with two ships under way, or by one left alone.
             List<double> Docks(bool update)
             {
                 Reset();
-                MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
-                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
-                RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
-                    { ActualDebited = new Dictionary<string, double> { { "LiquidFuel", 10.0 } }, OriginVesselPid = 77u };
-                RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, e, cycleId, stop, bump) =>
-                    RouteEventLog.Add(new RouteEvent
-                        { Type = RouteEventType.RouteCargoDelivered, UT = ut, RouteId = r.Id, RouteCycleId = cycleId, RouteStopIndex = stop });
+                Arm();
                 Route route = Over(Duna3);
                 RouteStore.AddRoute(route);
                 RouteOrchestrator.SetClockRate(1000.0);
@@ -201,18 +200,24 @@ namespace Parsek.Tests.LoopRules
                 Fly(secondUT + 1e6);
                 if (update)
                 {
-                    Assert.True(double.IsNaN(route.LoopRules107FromUT), "the save names the rules of 1.0.7");
-                    var node = new ConfigNode("PARSEK");
-                    RouteStore.SaveRoutesTo(node);
-                    RouteStore.LoadRoutesFrom(node);
-                    RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, clock);
-                    route = RouteStore.CommittedRoutes.Single();
+                    Assert.True(double.IsNaN(route.LoopRules107FromUT) && !double.IsNaN(route.ShipsFromUT), "no save of 1.0.6 with several ships");
+                    route = Load(Saved(), clock);
+                    Assert.True(double.IsNaN(route.LoopRules107FromUT));
                     unit = RouteOrchestrator.ResolveLoopUnit(route, clock).Value;
                     Assert.Null(unit.EarlierRun);
-                    Assert.True(unit.ReaimPlan.Value.LandingTurnEligible);
+                    Assert.Equal(2, unit.Ships.Count);
+                    for (int ship = 0; ship < 2; ship++)
+                        Assert.False(unit.Ships[ship].ReaimPlan.Value.LandingTurnEligible, "ship " + ship + " is on another path");
                 }
                 Fly(firstUT + 3.0 * (firstEndUT - firstUT));
-                return Delivered();
+                List<double> docks = Delivered();
+                if (update)
+                {
+                    RouteOrchestrator.RestartLoopObservation(route, clock);
+                    Assert.Equal(clock, route.LoopRules107FromUT);
+                    Assert.True(RouteOrchestrator.ResolveLoopUnit(route, clock).Value.ReaimPlan.Value.LandingTurnEligible);
+                }
+                return docks;
             }
 
             List<double> alone = Docks(false), updated = Docks(true);
@@ -340,6 +345,29 @@ namespace Parsek.Tests.LoopRules
         public void TheDate_IsTheSaves_OrTheLoadedClock(double anchorUT, double savedUT, double clockUT, double expected)
             => Assert.Equal(expected, RouteLoadReconcile.RulesOf107From(
                 new Route { LoopAnchorUT = anchorUT, LoopRules107FromUT = savedUT }, clockUT));
+
+        // catches: a route of 1.0.6 with several ships that gets a date at the load; one of 1.0.7 with several that loses its own.
+        [Theory]
+        [InlineData(double.NaN, double.NaN)]
+        [InlineData(100.0, 100.0)]
+        [InlineData(300.0, 300.0)]
+        public void WithSeveralShips_OnlyADateItHasIsKept(double savedUT, double expected)
+            => Assert.Equal(expected, RouteLoadReconcile.RulesOf107From(
+                new Route { LoopAnchorUT = 100.0, LoopRules107FromUT = savedUT, ShipsFromUT = 200.0 }, 500.0));
+
+        // catches: a changed interval that puts the ship under way of a route without a date on another path.
+        [Theory]
+        [InlineData(double.NaN, double.NaN)]
+        [InlineData(100.0, 300.0)]
+        [InlineData(200.0, 300.0)]
+        [InlineData(400.0, 400.0)]
+        public void AMovedAnchor_TakesTheDateAlong_ExceptOneAheadOfIt_AndGivesNone(double fromUT, double expected)
+        {
+            var route = new Route { LoopAnchorUT = 100.0, LoopRules107FromUT = fromUT };
+            route.MoveLoopAnchor(300.0);
+            Assert.Equal(300.0, route.LoopAnchorUT);
+            Assert.Equal(expected, route.LoopRules107FromUT);
+        }
 
         // catches: a flight past several planets whose old launches meet Ike at the update, or whose new ones do not; launches
         // counted anew, so that a dock is paid twice or not at all.
