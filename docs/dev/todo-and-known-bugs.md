@@ -183,7 +183,7 @@ The mod moves unloaded ships along a path once per real second. What went wrong 
 - **A visit that only gave a drive order was dropped as "nothing changed".** An order given, changed or cancelled keeps the visit now.
 - **A rover put back after a rewind with an order stood still until the next scene change.** It gets the mod's controller at once.
 - Checked, nothing to do: after a rewind or a Re-Fly the mod's own state is in the loaded save; a time jump lets the drive go on, as a ship in orbit flies on.
-- **Open, part of the route code and not of this entry:** a route finds a landed depot at the place it had when the route was made, so a depot sent on a drive is not found. The user is told so (README, `mod-compatibility-notes.md`).
+- A supply route waits while its depot is away on a drive (ROUTE-SERVES-A-BASE-DRIVEN-AWAY, merged the same day).
 
 ---
 
