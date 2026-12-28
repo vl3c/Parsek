@@ -377,7 +377,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - A rival who stops playing (known limit, 2026-12-28): his loops round one planet fly on and on. Loops to moons, loops between planets and
-  supply routes show the launches his last sync told, up to 12 ahead of each ship (12 to Duna are about 25 years), 5 or more as a rule: fewer where the game needs over 0.1 s for each, or still searches for the launches of a tour. Then none leaves until
+  supply routes show the launches his last sync told, up to 12 ahead of each ship (12 to Duna are about 25 years), 5 or more as a rule: fewer where the game needs over 0.15 s for each, or still searches for the launches of a tour. Then none leaves until
   he syncs again; a ship under way ends its flight. A route that was waiting or paused at that sync sends none (7.7).
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
   decide the end date when they create the game" (7.10).

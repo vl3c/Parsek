@@ -27,8 +27,9 @@ namespace Parsek
         /// <summary>In place of it: a launch between planets takes a test long. Null in the game.</summary>
         internal static int? BetweenPlanetsForTesting;
         /// <summary>Two launches one after the other that took longer than this are hard to find. One alone may be the first that this
-        /// run of KSP works out, or a pause of the game.</summary>
-        internal const double LongMs = 100.0;
+        /// run of KSP works out, or a pause of the game. Well over the 0.1 s that a tour of Jool's moons takes for each of its own (RACE-56):
+        /// at that number chance would say how many launches are told.</summary>
+        internal const double LongMs = 150.0;
         /// <summary>In place of <see cref="LongMs"/>: how many launches a test finds must not hang on the machine. Null in the game.</summary>
         internal static double? LongMsForTesting;
         private const string Tag = "RaceExport";
