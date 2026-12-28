@@ -1853,7 +1853,7 @@ namespace Parsek.TestCommands
             {
                 if (recs == null) continue;
                 foreach (var r in recs)
-                    if (r != null && r.Rendered) { wc.Shared.Encapsulate(PartParityFramingRule.BoundsOf(r)); grown = true; }
+                    if (PartParityFramingRule.GhostFrames(r)) { wc.Shared.Encapsulate(PartParityFramingRule.BoundsOf(r)); grown = true; }
             }
             if (grown) wc.OrthoSize = PartParityCaptureMath.OrthoSize(wc.Shared.Extents());
             int mask = wc.CullingMask;

@@ -553,7 +553,9 @@ colour metric, T, grid), per view `width` / `height`, the raw `realOnlyPx` / `gh
 `structure` the renderer counts plus `meshDiffers` (kind, mesh, vertex count) and
 `renderedDiffers` (a renderer both sides have that draws on one side only: the P0 shroud
 finding). Diff entries are objects keyed by part path (`#k` for the k-th further renderer of a
-shared path); missing / extra entries carry `mesh` and `rendered`.
+shared path); missing / extra entries carry `mesh` and `rendered`, and they and the
+`renderedDiffers` entries carry `nonVisual` (why the renderer shows nothing). An effect mesh (`fx`, a Waterfall
+plume) never makes the framing box larger than an unpaired mesh may, also when both sides have it.
 
 The `skin` block (3.2) has the same six keys under every skin kind; a B9 case names
 `ModuleB9PartSwitch`, its `moduleID` and the subtype in `requested` / `real` / `snapshot` /
@@ -3947,7 +3949,10 @@ lane, 45 of 2716 cases did not red (PP-2 11, PP-3 13, PP-4 21). It now covers `s
 - A ghost renderer that exists but is disabled, a ghost that was not built and a state the ghost did
   not play were invisible on the noisy cases. `renderedDiffers` (groups `hidden` and `drawn`),
   `ghost-not-built*` and `state-not-*` red now whatever the verdict, and a noisy case whose IoU falls
-  under half its band's low end reds too.
+  under half its band's low end reds too. Since 2026-12-28 a `renderedDiffers` entry with a
+  `nonVisual` reason is left out, except a plume mesh the ghost draws and the real part does not:
+  an engine that is off keeps its Waterfall plume mesh switched on and invisible, the ghost
+  switches it off.
 
 Known to pass still (re-review): a state case whose ghost stays stowed while its read-back claims
 `applied` and no flag is raised, where the picture cannot tell: 9 of 134 PP-3 and 18 of 179 PP-4

@@ -106,6 +106,11 @@ namespace Parsek.TestCommands
     /// Waterfall plume meshes, invisible at zero throttle) that blew a 2 m part's box to
     /// 10 m (P0, Appendix B finding 2). The shared box is the union of the ghost box and
     /// the real box; one box frames both sides, nothing re-centred.</para>
+    ///
+    /// <para>An effect mesh (<see cref="IsEffectMesh"/>, a Waterfall plume) is judged as an
+    /// unpaired one even when the ghost has it too, and never joins the reference or the ghost
+    /// box: a stock engine that is off keeps its plume meshes switched on and invisible, and
+    /// since ghosts carry the same meshes the pair would frame a 2 m engine by a 30 m plume.</para>
     /// </summary>
     internal static class PartParityFramingRule
     {
@@ -124,6 +129,14 @@ namespace Parsek.TestCommands
         internal static PartParityAabb BoundsOf(PartParityRendererRecord r)
             => r == null ? new PartParityAabb() : PartParityAabb.FromMinMax(r.BoundsMin, r.BoundsMax);
 
+        /// <summary>A renderer drawn with a Waterfall shader (a runtime plume or glow mesh).</summary>
+        internal static bool IsEffectMesh(PartParityRendererRecord r)
+            => r != null && PartParityStructure.NonVisualReason(r.Shaders) == PartParityStructure.NonVisualFx;
+
+        /// <summary>True when a ghost renderer frames its case: rendered, and no effect mesh.</summary>
+        internal static bool GhostFrames(PartParityRendererRecord r)
+            => r != null && r.Rendered && !IsEffectMesh(r);
+
         internal static PartParityFramingDecision Decide(
             IList<PartParityRendererRecord> real, IList<PartParityRendererRecord> ghost)
         {
@@ -136,12 +149,12 @@ namespace Parsek.TestCommands
             foreach (var kv in PartParityStructure.Keyed(real))
             {
                 if (!kv.Value.Rendered) continue;
-                if (missing.Contains(kv.Key)) unpaired.Add(kv);
+                if (missing.Contains(kv.Key) || IsEffectMesh(kv.Value)) unpaired.Add(kv);
                 else d.PairedReal.Encapsulate(BoundsOf(kv.Value));
             }
             if (ghost != null)
                 foreach (var g in ghost)
-                    if (g != null && g.Rendered) d.Ghost.Encapsulate(BoundsOf(g));
+                    if (GhostFrames(g)) d.Ghost.Encapsulate(BoundsOf(g));
 
             PartParityAabb reference = !d.PairedReal.IsEmpty ? d.PairedReal : d.Ghost;
             PartParityAabb limit = reference.IsEmpty ? null : Grow(reference, UnpairedReachFactor);

@@ -239,6 +239,8 @@ namespace Parsek.Tests
                 ((Dictionary<string, object>)((List<object>)structure["transformDiffers"])[0]).Keys.OrderBy(k => k));
             Assert.Equal(PartParityJson.FieldDiffKeys.OrderBy(k => k),
                 ((Dictionary<string, object>)((List<object>)structure["materialDiffers"])[0]).Keys.OrderBy(k => k));
+            Assert.Equal(PartParityJson.RenderedDiffKeys.OrderBy(k => k),
+                ((Dictionary<string, object>)((List<object>)structure["renderedDiffers"])[0]).Keys.OrderBy(k => k));
             AssertKeysInOrder(PartParityJson.SetupKeys, (Dictionary<string, object>)root["setup"], json);
         }
 

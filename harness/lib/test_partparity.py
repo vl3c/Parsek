@@ -939,6 +939,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                            ("AtlasKeys", pp.ATLAS_KEYS), ("ViewKeys", pp.VIEW_KEYS),
                            ("StructureKeys", pp.STRUCTURE_KEYS),
                            ("RendererRefKeys", pp.RENDERER_REF_KEYS),
+                           ("RenderedDiffKeys", pp.RENDERED_DIFF_KEYS),
                            ("TransformDiffKeys", pp.TRANSFORM_DIFF_KEYS),
                            ("SetupKeys", pp.SETUP_KEYS), ("ManifestKeys", pp.MANIFEST_KEYS),
                            ("ControlKeys", pp.CONTROL_KEYS),

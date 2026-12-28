@@ -48,6 +48,29 @@ namespace Parsek.Tests
             Assert.False(d.GhostOutsideReal);
         }
 
+        [Theory]
+        [InlineData(false)] // the engine is off: the ghost hides its plume mesh
+        [InlineData(true)]  // both sides draw it
+        public void PlumeMeshBothSidesHave_DoesNotFrame(bool ghostDrawsIt)
+        {
+            var real = new List<PartParityRendererRecord>
+            {
+                Rec("model/engine", V(-0.6, -1, -0.6), V(0.6, 1, 0.6)),
+                Rec("model/plume", V(-5, -30, -5), V(5, 0, 5), mesh: "plume"),
+            };
+            var ghost = new List<PartParityRendererRecord>
+            {
+                Rec("model/engine", V(-0.6, -1, -0.6), V(0.6, 1, 0.6)),
+                Rec("model/plume", V(-5, -30, -5), V(5, 0, 5), rendered: ghostDrawsIt, mesh: "plume"),
+            };
+            real[1].Shaders = ghost[1].Shaders = new[] { "Waterfall/Additive Directional" };
+            PartParityFramingDecision d = PartParityFramingRule.Decide(real, ghost);
+            Assert.Equal(V(-0.6, -1, -0.6), d.Shared.Min);
+            Assert.Equal(V(0.6, 1, 0.6), d.Shared.Max);
+            Assert.Equal("model/plume", Assert.Single(d.Dropped).Key);
+            Assert.False(d.GhostOutsideReal);
+        }
+
         [Fact]
         public void NearUnpairedRealRenderer_IsKept()
         {

@@ -317,7 +317,21 @@ namespace Parsek.Tests
             Assert.Equal("model/shroud", r.Key);
             Assert.Equal("false", r.Real);
             Assert.Equal("true", r.Ghost);
+            Assert.Null(r.NonVisual);
             Assert.Empty(d.MissingOnGhost);
+        }
+
+        [Fact]
+        public void PlumeMeshOnOneSideOnly_IsARenderedDiffThatSaysFx()
+        {
+            // An engine that is off: stock keeps the Waterfall plume mesh switched on (it draws
+            // nothing), the ghost switches it off.
+            var real = new List<PartParityRendererRecord> { Rec("model/plume", rendered: true) };
+            var ghost = new List<PartParityRendererRecord> { Rec("model/plume", rendered: false) };
+            real[0].Shaders = ghost[0].Shaders = new[] { "Waterfall/Additive Directional" };
+            var r = Assert.Single(PartParityStructure.Diff(real, ghost).RenderedDiffers);
+            Assert.Equal("true", r.Real);
+            Assert.Equal(PartParityStructure.NonVisualFx, r.NonVisual);
         }
     }
 }
