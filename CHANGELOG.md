@@ -166,6 +166,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract

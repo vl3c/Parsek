@@ -160,6 +160,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
+# the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -170,7 +172,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-terrain",
-                                      "modded-strategia", "modded-background")
+                                      "modded-strategia", "modded-ferram",
+                                      "modded-background")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
