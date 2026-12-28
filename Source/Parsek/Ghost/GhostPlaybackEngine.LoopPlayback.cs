@@ -1516,14 +1516,22 @@ namespace Parsek
             // recorded launch, it is placed as the recording is (RenderInRangeGhost's twin is
             // PositionFromOrbit's not-found exit).
             IPlaybackTrajectory source = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, loopUT);
+            bool usedBodyFixed = PositionLoopFrom(index, traj, source, state, loopUT, suppressFx, callsite);
             if (!ReferenceEquals(source, traj))
-            {
-                bool launchUsedBodyFixed = PositionLoopAtPlaybackUT(
-                    index, source, state, loopUT, suppressFx, callsite);
                 GhostPlaybackLogic.LogRecordedLaunchDraw(source, state, loopUT);
-                return launchUsedBodyFixed;
-            }
+            return usedBodyFixed;
+        }
 
+        // flown: the launch itself. traj: what it is drawn from at this UT, itself or the recording it borrows.
+        private bool PositionLoopFrom(
+            int index,
+            IPlaybackTrajectory flown,
+            IPlaybackTrajectory traj,
+            GhostPlaybackState state,
+            double loopUT,
+            bool suppressFx,
+            string callsite)
+        {
             // Parent-anchored gate is ParentAnchorRecordingId != null ALONE (shared with the
             // non-loop path via IsParentAnchoredBodyFixedPrimaryCandidate). Both genuine debris and
             // controlled-decoupled children (the continuing upper stage of a staged rocket, etc.)
@@ -1618,7 +1626,8 @@ namespace Parsek
                     5.0);
                 positioner.PositionFromOrbit(index, traj, state, loopUT);
             }
-            else if (parentAnchored || !TryPositionBesideLeftStation(index, traj, state, loopUT, suppressFx))
+            else if ((parentAnchored || !TryPositionBesideLeftStation(index, traj, state, loopUT, suppressFx))
+                && !TryPositionAcrossShortHole(index, flown, state, loopUT))
             {
                 positioner.PositionLoop(index, traj, state, loopUT, suppressFx);
             }
