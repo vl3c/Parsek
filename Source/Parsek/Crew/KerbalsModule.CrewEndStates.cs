@@ -753,9 +753,9 @@ namespace Parsek
         /// walk ends that hold with the recording (<see cref="CollectTakenOutClosures"/>). Not
         /// Recovered: a recovery is something the flight earned and would seal its Re-Fly. The end
         /// snapshot has the last word when it still names him in a ship that is there: he is aboard.
-        /// A crew that came home with the ship keeps its answer. A mod whose kerbal
-        /// stays with the ship without a seat (a frozen one) is decided here too, never in
-        /// <see cref="InferCrewEndState"/>. Pure.
+        /// A crew that came home with the ship keeps its answer. A kerbal who stays with the ship
+        /// without a seat (a frozen one) is no case here: the end crew names him
+        /// (<see cref="FrozenCrewSnapshot"/>). Pure.
         /// </summary>
         internal static KerbalEndState ApplyTakenOutAlive(
             string crewName,
