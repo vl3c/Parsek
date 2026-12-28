@@ -171,9 +171,11 @@ Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namesp
 
 - Works by construction: switching a strategy on and off is captured, and every multiplier goes through stock's currency query like a stock strategy's.
 - A program (`ContractEffect`) is a Contract Configurator contract the mod accepts on its own: next section.
-- Not handled yet: money the mod pays directly under `TransactionReasons.Strategies`, the I / II / III levels of one strategy and strategies that exclude each other, the mod's own number of strategy slots, and what an effect remembers in its saved node.
+- Money the mod pays directly under `TransactionReasons.Strategies` is counted once after a rewind (`Patches/StrategiaPatches.cs`, design 3.15 step 9): Massive Launches' bonus for a heavy ship in orbit, To Boldly Go's rewards for a new biome or planet, Local Research's extra science, Media Circus' reputation for kerbals coming home and for a building that falls, Free Ice Cream's monthly cost and reputation, the penalty of a cancelled program.
+- A price its effects change is on the ledger as what was paid: the upgrade of a strategy to its next level, a cheaper or dearer hire, tech node, repair or launch. The extra reputation Media Circus takes when a kerbal dies is in the death's own row.
+- Not handled yet: the I / II / III levels of one strategy and strategies that exclude each other, the mod's own number of strategy slots, and what an effect remembers in its saved node.
 
-**Status:** Support is being built (owner go 2026-12-28). Not flown.
+**Status:** Support is being built (owner go 2026-12-28). Unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`). Not flown.
 
 ## Contract Configurator
 Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.

@@ -280,6 +280,64 @@ namespace Parsek.Patches
         }
     }
 
+    /// <summary>
+    /// A strategy's setup cost: <c>Strategy.Activate</c> charges funds, reputation and science
+    /// itself, reason <c>StrategySetup</c> (decompiled), so what another effect takes off it
+    /// (Strategia: the price of the level already running) follows the activation row.
+    /// </summary>
+    [HarmonyPatch(typeof(Strategies.Strategy), nameof(Strategies.Strategy.Activate))]
+    internal static class StrategySetupConversionCauseScopePatch
+    {
+        static void Prefix(Strategies.Strategy __instance, out int __state)
+        {
+            string key = null;
+            try { key = __instance != null && __instance.Config != null ? __instance.Config.Name : null; }
+            catch (Exception) { key = null; }
+            __state = ConversionCauseScopePatchSupport.Open("StrategySetupConversionCauseScopePatch.Prefix",
+                GameActionType.StrategyActivate, key, TransactionReasons.StrategySetup.ToString());
+        }
+
+        static Exception Finalizer(Exception __exception, int __state)
+        {
+            return ConversionCauseScopePatchSupport.Close(__exception, __state);
+        }
+    }
+
+    /// <summary>A hire's charge: <c>Funding.onCrewHired</c> (private, stock's own listener),
+    /// reason <c>CrewRecruited</c>, keyed by the kerbal's name like the hire row.</summary>
+    [HarmonyPatch(typeof(Funding), "onCrewHired", typeof(ProtoCrewMember), typeof(int))]
+    internal static class CrewHireConversionCauseScopePatch
+    {
+        static void Prefix(ProtoCrewMember __0, out int __state)
+        {
+            __state = ConversionCauseScopePatchSupport.Open("CrewHireConversionCauseScopePatch.Prefix",
+                GameActionType.KerbalHire, __0 != null ? __0.name : null, TransactionReasons.CrewRecruited.ToString());
+        }
+
+        static Exception Finalizer(Exception __exception, int __state)
+        {
+            return ConversionCauseScopePatchSupport.Close(__exception, __state);
+        }
+    }
+
+    /// <summary>A tech node's science: <c>RDTech.ResearchTech</c>, reason
+    /// <c>RnDTechResearch</c>, keyed by the node id like the research row.</summary>
+    [HarmonyPatch(typeof(RDTech), nameof(RDTech.ResearchTech))]
+    internal static class TechResearchConversionCauseScopePatch
+    {
+        static void Prefix(RDTech __instance, out int __state)
+        {
+            __state = ConversionCauseScopePatchSupport.Open("TechResearchConversionCauseScopePatch.Prefix",
+                GameActionType.ScienceSpending, __instance != null ? __instance.techID : null,
+                TransactionReasons.RnDTechResearch.ToString());
+        }
+
+        static Exception Finalizer(Exception __exception, int __state)
+        {
+            return ConversionCauseScopePatchSupport.Close(__exception, __state);
+        }
+    }
+
     /// <summary>Target resolution shared by the contract scopes (and the tests).</summary>
     internal static class ConversionCauseScopeTargets
     {

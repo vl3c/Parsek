@@ -8,7 +8,8 @@ namespace Parsek
     /// under <c>None</c> and takes its research bills under <c>Progression</c>. The ledger cannot
     /// file either by its reason, so a Harmony prefix opens this scope around the mod's own
     /// method and the recorder files every currency query inside it as live-only rows under the
-    /// scope's reason (<c>LiveOnlyIncome.CaptureModQuery</c>).
+    /// scope's reason (<c>LiveOnlyIncome.CaptureModQuery</c>), and every reputation change at the
+    /// amount stock applied (<c>LiveOnlyIncome.CaptureModReputation</c>).
     ///
     /// <para>The reason names the mod and what the money is for ("ResearchBodies: Duna"), so a
     /// repeat after a rewind meets the row it repeats: income and costs are each counted once
@@ -25,6 +26,10 @@ namespace Parsek
         /// <summary>Ends the reason of a refund of earlier costs under the same reason.</summary>
         internal const string RefundSuffix = " (refund)";
 
+        // Between a reason and its subject: what the money was for, when only the ledger needs it.
+        private const string SubjectOpen = " [";
+        private const string SubjectClose = "]";
+
         private const int MaxDepth = 8;
         private static readonly string[] reasons = new string[MaxDepth];
         private static int depth;
@@ -37,6 +42,24 @@ namespace Parsek
         internal static string BuildReason(string mod, string subject, bool refund)
         {
             return mod + ": " + subject + (refund ? RefundSuffix : "");
+        }
+
+        /// <summary>Pure: <paramref name="reason"/> with the subject that keeps two payments
+        /// apart (a ship's id, a biome). The player is shown the reason without it
+        /// (<see cref="DisplayReason"/>). An empty subject changes nothing.</summary>
+        internal static string WithSubject(string reason, string subject)
+        {
+            return string.IsNullOrEmpty(reason) || string.IsNullOrEmpty(subject)
+                ? reason : reason + SubjectOpen + subject + SubjectClose;
+        }
+
+        /// <summary>Pure: a filed reason as the player reads it, without its subject.</summary>
+        internal static string DisplayReason(string reason)
+        {
+            if (reason == null || !reason.EndsWith(SubjectClose, System.StringComparison.Ordinal))
+                return reason;
+            int open = reason.IndexOf(SubjectOpen, System.StringComparison.Ordinal);
+            return open > 0 ? reason.Substring(0, open) : reason;
         }
 
         /// <summary>

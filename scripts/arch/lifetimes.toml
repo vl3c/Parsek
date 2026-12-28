@@ -1371,7 +1371,13 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies or Strategia method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.Patches.StrategiaCompat"
+reason = "Strategia's money scopes; ModMoneyScope holds the open one"
+[type.fields]
+plainReasons = "process: weak table keyed by live strategy effects; a load builds new effects"
 
 [[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"

@@ -333,5 +333,95 @@ namespace Parsek.Tests
             Assert.Equal("Income (ResearchBodies: Duna) +150 sci",
                 GameActionDisplay.FormatLiveOnlyIncome(Row(StockPool.Science, 100, 5, 150)));
         }
+
+        // catches: a ship's id shown to the player, or two ships' bonuses sharing one reason.
+        [Fact]
+        public void Subject_KeepsPaymentsApart_AndIsNotShown()
+        {
+            string reason = ModMoneyScope.BuildReason("Strategia", "Massive Launches", false);
+            string a = ModMoneyScope.WithSubject(reason, "ship 1");
+            Assert.NotEqual(a, ModMoneyScope.WithSubject(reason, "ship 2"));
+            Assert.Equal(reason, ModMoneyScope.WithSubject(reason, null));
+            Assert.Equal(reason, ModMoneyScope.DisplayReason(a));
+            Assert.Equal(Duna, ModMoneyScope.DisplayReason(Duna));
+            Assert.Null(ModMoneyScope.DisplayReason(null));
+            Assert.Equal("Income (Strategia: Massive Launches) +40000",
+                GameActionDisplay.FormatLiveOnlyIncome(Row(StockPool.Funds, 100, 5, 40000, a)));
+        }
+
+        // ------------------------------------------------------------------
+        // Reputation (Strategia's Media Circus and Free Ice Cream)
+        // ------------------------------------------------------------------
+
+        private const string IceCream = "Strategia: Free Ice Cream";
+
+        // catches: a mod's reputation dropped, filed under stock's reason, or curved again.
+        [Fact]
+        public void CaptureModReputation_FilesWhatStockApplied()
+        {
+            Assert.True(LiveOnlyIncome.CaptureModReputation(2.4, 100.0, IceCream));
+            Assert.True(LiveOnlyIncome.CaptureModReputation(-7.0, 101.0, IceCream));
+            Assert.False(LiveOnlyIncome.CaptureModReputation(0.0, 102.0, IceCream));
+            List<GameAction> rows = Ledger.Actions.Where(a => a.IncomeReason == IceCream).ToList();
+            Assert.Equal(2, rows.Count);
+            Assert.Equal(ReputationSource.LiveOnly, rows[0].RepSource);
+            Assert.Equal(2.4f, rows[0].NominalRep);
+            Assert.Equal(ReputationPenaltySource.LiveOnly, rows[1].RepPenaltySource);
+            Assert.Equal(7f, rows[1].NominalPenalty);
+            Assert.True(LiveOnlyIncome.IsModReputationLoss(rows[1]));
+            Assert.False(LiveOnlyIncome.IsModCostRow(rows[1]));
+        }
+
+        // catches: a repeated tick or a repeated take-back paid twice, or a gain and a loss of
+        // one strategy cancelling each other.
+        [Fact]
+        public void Reputation_GainAndLoss_AreEachCountedOnce()
+        {
+            GameAction repeatGain = Row(StockPool.Reputation, 60, 12, 2.4, IceCream);
+            GameAction keptGain = Row(StockPool.Reputation, 100, 5, 2.4, IceCream);
+            GameAction repeatLoss = Row(StockPool.Reputation, 70, 13, -2.4, IceCream);
+            GameAction keptLoss = Row(StockPool.Reputation, 110, 6, -4.8, IceCream);
+            List<LiveOnlyAbsorbDecision> d = Decide(Breaks((10, 50)), repeatGain, keptGain, repeatLoss, keptLoss);
+            Assert.Equal(2, d.Count);
+            Assert.Same(keptGain, d[0].Row);
+            Assert.Equal(0.0, d[0].Credited, 4);
+            Assert.Same(keptLoss, d[1].Row);
+            Assert.Equal(2.4, d[1].Credited, 4);
+        }
+
+        // catches: the walk running a stored reputation change through stock's curve, leaving the
+        // absorbed part in, or curving the take-back.
+        [Fact]
+        public void Reputation_Walk_LeavesOutTheAbsorbedPart_AndTakesBackWhatStockApplied()
+        {
+            var gain = Row(StockPool.Reputation, 60, 12, 20, IceCream);
+            var loss = Row(StockPool.Reputation, 70, 13, -30, IceCream);
+            var seed = new GameAction { UT = 0, Type = GameActionType.ReputationInitial, InitialReputation = 400f };
+            var rep = new ReputationModule();
+            gain.LiveOnlyAbsorbed = 15f;
+            gain.TakeBackRep = 15f;
+            loss.LiveOnlyAbsorbed = 30f;
+            loss.TakeBackRep = -30f;
+            rep.Reset();
+            rep.ProcessAction(seed);
+            rep.ProcessAction(gain);
+            Assert.Equal(405.0, (double)rep.GetRunningRep(), 3);
+            rep.ProcessAction(loss);
+            Assert.Equal(405.0, (double)rep.GetRunningRep(), 3);
+            Assert.Equal(15.0, rep.GetTakeBackDeltas()[gain.ActionId], 3);
+            Assert.Equal(-30.0, rep.GetTakeBackDeltas()[loss.ActionId], 3);
+        }
+
+        // catches: the take-back of a repeated reputation loss stamped with the wrong sign.
+        [Fact]
+        public void ApplyAbsorb_RepeatedReputationLoss_IsGivenBack()
+        {
+            GameAction kept = Row(StockPool.Reputation, 60, 5, -50, IceCream);
+            GameAction repeat = Row(StockPool.Reputation, 70, 12, -50, IceCream);
+            LiveOnlyIncome.ApplyAbsorb(
+                RecalculationEngine.SortActions(new List<GameAction> { kept, repeat }), Breaks((10, 50)), 1);
+            Assert.Equal(50f, repeat.LiveOnlyAbsorbed);
+            Assert.Equal(-50f, repeat.TakeBackRep);
+        }
     }
 }
