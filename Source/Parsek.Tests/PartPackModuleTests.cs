@@ -235,6 +235,8 @@ namespace Parsek.Tests
         [InlineData("FloaterModule", "isDeployed=True|buoyancyPercentageWhenDeployed=100", "On")]
         [InlineData("LifeBoat", "isDeployed=False|isUnsealed=False", "Off")]
         [InlineData("USIAnimation", "isDeployed=True|partialDeployCostPaid=0", "On")]
+        [InlineData("Spectrometer", "deployed=True", "On")]
+        [InlineData("Spectrometer", "deployed=False", "Off")]
         [InlineData("KSPWheelBase", "persistentState=DEPLOYING", "On")]
         [InlineData("KSPWheelBase", "persistentState=RETRACTED", "Off")]
         [InlineData("KSPWheelBase", "persistentState=BROKEN", "On")]

@@ -582,6 +582,13 @@ namespace Parsek
             },
             FirespitterEngineRow(FirespitterEngineModuleName),
             FirespitterEngineRow(FirespitterRotorModuleName),
+            // Impact! (kerbal-impact). Only its large spectrometer names a clip; the flag flips at the press.
+            new ModPartModuleRow
+            {
+                moduleName = "Spectrometer", family = ModPartStateFamily.Deploy, stateField = "deployed",
+                clipField = "animationName", speedField = "customAnimationSpeed",
+                startMarked = true, ownClip = true, pressEvent = "DeployEvent",
+            },
             // USITools (USI Exploration Pack, Karbonite). isDeployed flips at the press. An airbag
             // empties four times slower than it fills. A float's clip is played to its buoyancy
             // slider at its pump's speed; the ghost plays it whole at full speed.

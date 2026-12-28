@@ -1027,6 +1027,44 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// A kerbal's helmet lamp: the suit's own lights copied onto the ghost's lamp object, dark until
+        /// <see cref="GhostPlaybackLogic.SetLightState"/> switches it. Stock: <c>KerbalEVA.headLamp.SetActive(lampOn)</c>
+        /// at start and at each toggle. Null for a part that is no kerbal, or a suit without a lamp.
+        /// </summary>
+        private static LightGhostInfo BuildKerbalLampInfo(
+            Part prefab, uint persistentId, string partName, System.Func<Transform, Transform> cloneBone)
+        {
+            KerbalEVA kerbal = prefab.FindModuleImplementing<KerbalEVA>();
+            Transform lamp = kerbal != null && kerbal.headLamp != null ? cloneBone(kerbal.headLamp.transform) : null;
+            if (lamp == null) return null;
+
+            var info = new LightGhostInfo
+            {
+                partPersistentId = persistentId,
+                lights = new List<Light>(),
+                kerbalLamp = lamp.gameObject,
+            };
+            foreach (Light source in kerbal.headLamp.GetComponentsInChildren<Light>(true))
+            {
+                Light light = cloneBone(source.transform).gameObject.AddComponent<Light>();
+                light.type = source.type;
+                light.color = source.color;
+                light.intensity = source.intensity;
+                light.range = source.range;
+                light.spotAngle = source.spotAngle;
+                light.cullingMask = source.cullingMask;
+                light.shadows = LightShadows.None;
+                light.renderMode = source.renderMode;
+                light.enabled = false;
+                info.lights.Add(light);
+            }
+            info.kerbalLamp.SetActive(false);
+            ParsekLog.VerboseRateLimited("GhostVisual", "kerbal-lamp-" + partName,
+                $"  Helmet lamp '{partName}' pid={persistentId}: {info.lights.Count} light(s) on '{lamp.name}'", 60.0);
+            return info;
+        }
+
         internal const string ReStockEnhancedLightModule = "ModuleRestockEnhancedLight";
 
         /// <summary>

@@ -54,10 +54,14 @@ Not released yet.
   as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
+- **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
+  the real ship is back. (RENAMED-DRILL-STOPS-AFTER-A-REPLAY)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
+- **A recovery keeps its place on the timeline when a mod charges money for it** in the same moment,
+  as ScrapYard can. (MOD-CHARGE-HIDES-THE-RECOVERY)
 - **Ghost explosions in flight follow the Ghost audio setting,** and 0% mutes them. They were as
   loud as real ones. (GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -90,6 +94,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
   tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
+- **A replayed kerbal's helmet lamp gives light,** switched on and off when it was. In older flights
+  it stays as it was at the start. (KERBAL-HELMET-LAMP-DARK-ON-REPLAYS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
@@ -158,6 +164,8 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
+  unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
