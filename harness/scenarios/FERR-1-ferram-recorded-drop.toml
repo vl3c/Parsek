@@ -9,7 +9,7 @@ id = "FERR-1-ferram-recorded-drop"
 #      Aerospace Research turned from ModuleParachute into its RealChuteFAR, as canopy 0.
 #   2. After the commit the rewatch ghost opens the same canopy: `RealChute canopy deploy`, logged
 #      after the drone was adopted, so the line is the replay's.
-# PP-85 photographs the opened ghost canopies; FERR-2 reads the chutes of a dropped stage.
+# PP-88 photographs the opened ghost canopies; FERR-2 reads the chutes of a dropped stage.
 #
 # THE SHAPE is RCH-1's, flown by seam steps as in MRW-25: kRPC 0.5.4 knows ModuleParachute and
 # RealChuteModule only (Parachute.Is), so no mission can see a Ferram chute, and `PartAction

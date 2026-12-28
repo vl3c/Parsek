@@ -264,7 +264,7 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
 
 
 class ModdedFerramProfileTests(unittest.TestCase):
-    """modded-ferram (todo FERRAM-CHUTES-AND-FLAPS, lanes FERR-1, FERR-2, PP-85) is
+    """modded-ferram (todo FERRAM-CHUTES-AND-FLAPS, lanes FERR-1, FERR-2, PP-88) is
     modded-restock plus EXACTLY Ferram's pin and the two it needs, appended after
     modded-restock's own optional mods, and never beside RealChute."""
 

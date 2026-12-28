@@ -2242,7 +2242,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-ferram` (modded-restock
-  plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2 and PP-85 only); inside that, spec file order. A test pins that every
+  plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2 and PP-88 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

@@ -83,7 +83,7 @@ reason = "Ferram's CKAN-declared dependency (TweakScale-Redist), pinned in pins.
 name = "FerramAerospaceResearch"
 required = true
 pin = "ferram"
-reason = "Owner go 2026-12-28 (todo FERRAM-CHUTES-AND-FLAPS): Ferram Aerospace Research 0.17.0.13, pinned in pins.toml; lanes FERR-1, FERR-2 and PP-85."
+reason = "Owner go 2026-12-28 (todo FERRAM-CHUTES-AND-FLAPS): Ferram Aerospace Research 0.17.0.13, pinned in pins.toml; lanes FERR-1, FERR-2 and PP-88."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

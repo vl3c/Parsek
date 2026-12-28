@@ -156,7 +156,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
-# the lanes FERR-1, FERR-2 and PP-85 (todo FERRAM-CHUTES-AND-FLAPS).
+# the lanes FERR-1, FERR-2 and PP-88 (todo FERRAM-CHUTES-AND-FLAPS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
