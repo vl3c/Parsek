@@ -10,4 +10,4 @@ its old path until it is started again (todo ROUTES-KEEP-RULES-OF-1-0-6): unit t
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-146-route-of-1-0-6-under-way-past-ike | operator by the calibration discipline (stock-minimal; tag `flown`) | **LIVE-PROVEN 2026-12-28: `2026-12-28_1520` PASS**, first attempt, d41176ec2e. A supply route of 1.0.6 to a Duna base past Ike: the run under way ends as it left, the next flies by the rules of 1.0.7, each paid once | D10 delivery, resource-cargo, dispatch-cadence; D14 kerbin, duna, sandbox, scene-ksc, warp-rails |
+| FFL-146-route-of-1-0-6-under-way-past-ike | operator by the calibration discipline (stock-minimal; tag `flown`) | **LIVE-PROVEN 2026-12-28: `2026-12-28_1657` PASS** on b855fce602 (before that `_1520`, d41176ec2e), each at the first attempt. A supply route of 1.0.6 to a Duna base past Ike: the run under way ends as it left, the next flies by the rules of 1.0.7, each paid once | D10 delivery, resource-cargo, dispatch-cadence; D14 kerbin, duna, sandbox, scene-ksc, warp-rails |
