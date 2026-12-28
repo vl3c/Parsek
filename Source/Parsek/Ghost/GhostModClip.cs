@@ -252,6 +252,7 @@ namespace Parsek
             List<ModClipGhostInfo> clips = ModClipsOf(state);
             int moved = 0;
             bool snap = IsAtTrajectoryStart(evt, trajectoryStartUT);
+            if (extended) ReleaseFoldedPoses(state, evt, snap);
             for (int i = 0; clips != null && i < clips.Count; i++)
                 if (clips[i].partPersistentId == evt.partPersistentId
                     && SetModClipDeployed(clips[i], extended, evt.ut, snap)) moved++;

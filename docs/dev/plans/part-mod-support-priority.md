@@ -264,6 +264,7 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 
 | Mod | CKAN downloads | What a player sees wrong today | State |
 | --- | --- | --- | --- |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | In work (owner's go 2026-12-28): all but the hitch in a first PR (todo FELINE-ROVER-PARTS), the hitch in a second (todo FELINE-ROVER-HITCH) |
 | Sterling Systems | 0.60M, all its packages counted together | Nearly all parts replay already; its heat resource can count as supply route cargo, some glows do not change, and four solar dishes turn but do not tilt | In work |
 | ReStock, already supported | 1.96M | Its two ore converters do not open on replays | In work |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs do not move at launch | In work |

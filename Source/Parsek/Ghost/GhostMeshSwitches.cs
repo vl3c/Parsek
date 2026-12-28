@@ -64,7 +64,8 @@ namespace Parsek
     /// Pure rules for the mesh and texture switch modules that are not B9PartSwitch: Firespitter's
     /// (Firespitter 7.17, also in Airplane Plus and SpaceY), Interstellar Fuel Switch's (3.30.0),
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
-    /// Storage 2's shapes, solar cells and details (4.0.4) and HabTech2's roll-out array mounts (1.1.0),
+    /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0) and the
+    /// objects Feline Utility Rovers never shows in flight (1.3.6; its switches are <see cref="ModPoseRow"/>s),
     /// from their decompiled <c>OnStart</c>. Each leaves the part
     /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
     /// the prefab, applies the snapshot's choice itself. The module lists come from the part config,
@@ -90,10 +91,14 @@ namespace Parsek
         internal const string HabTechUpgrades = "ModuleHabTechSolarPanel";
         internal const string HabTechItem = "ModuleHabTechItem";
 
+        internal const string KerbetrotterMeshHide = "ModuleKerbetrotterMeshHide";
+        internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
+
         internal static readonly string[] ModuleNames =
         {
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
             BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
+            KerbetrotterMeshHide, KerbetrotterEditorMesh,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -151,6 +156,13 @@ namespace Parsek
                 case UsAdvancedScience:
                     AddShown(plan, name, config.GetValue("greebleTransform"),
                         IsTrue(saved?.GetValue("greeblesActive") ?? config.GetValue("greeblesActive") ?? "True"), false);
+                    break;
+                case KerbetrotterMeshHide:
+                case KerbetrotterEditorMesh:
+                    // The second is the editor's direction arrow.
+                    bool inFlight = name == KerbetrotterEditorMesh && IsTrue(config.GetValue("availableInFlight") ?? "True");
+                    foreach (string target in (config.GetValue("transformNames") ?? string.Empty).Split(','))
+                        AddShown(plan, name, target, inFlight, true);
                     break;
                 case FsTextureSwitch2:
                     AddListedTextures(plan, name, config, saved, SemicolonOnly);

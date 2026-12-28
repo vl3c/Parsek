@@ -273,11 +273,27 @@ namespace Parsek
                 ModSpinGhostInfo spin = spins[i];
                 if (!spin.followsEngine || spin.partPersistentId != evt.partPersistentId) continue;
                 bool anyRuns = UpdateEngineRunMask(ref spin.engineRunMask, evt.moduleIndex, running);
+                if (spin.propeller != null && spin.propeller.motion.followsPower)
+                {
+                    // The other engine of a pair that stopped says nothing of the running one's power.
+                    if (running || !anyRuns)
+                        SetRotorShare(spin, anyRuns ? spin.propeller.motion.ShareAtPower(evt.value) : 0.0,
+                            evt.ut, evt.ut > trajectoryStartUT);
+                    continue;
+                }
                 // A propeller's run-up shows, so only an engine running from the start is at speed at once.
                 SetModSpinning(spin, anyRuns, evt.ut, ramped: spin.propeller != null && evt.ut > trajectoryStartUT);
                 if (running || !anyRuns)
                     SetPropBlur(spin, running && evt.value >= ModPartModuleTable.PropBlurPower);
             }
+        }
+
+        /// <summary>Pure over the info: a rotor whose speed follows the engine's power.</summary>
+        internal static void SetRotorShare(ModSpinGhostInfo spin, double share, double ut, bool ramped)
+        {
+            if (spin.propeller.motion.target == share) return;
+            spin.spinning = share > 0.0;
+            spin.propeller.motion.SetShare(share, ut, ramped);
         }
 
         /// <summary>

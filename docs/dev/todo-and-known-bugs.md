@@ -21,6 +21,23 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## FELINE-ROVER-PARTS: Feline Utility Rovers' own switches, rotors and docking port are wrong on replays [owner's go 2026-12-28; ghosts and recorder, medium; BUILT 2026-12-28, unit tests, lanes PP-124 and PP-125 not flown yet]
+
+- What a replay showed: covers, tank labels, wheel and lamp mounts always in the part's first choice, both choices of a switch at once, the editor's arrow on the hover engines, rotors and the boat's propeller standing still, the bay docking port at the height it was modelled.
+- Fix: the choices are read from the snapshot, and a change an engineer makes in flight is recorded with the existing event `ModulePoseSet`. The rotors turn at the recorded power of their engine. What each module does and what the ghost does: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
+- An engineer's change counts as something the player did (the existing rule for every change to a part's shape, `SwitchSegmentNoOpClassifier`): a switch to that ship that did only this is kept.
+- Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
+- Left: fly the two lanes, then the README.
+
+---
+
+## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; OPEN, a second PR after PR 3977]
+
+- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) turns its two joints with the trailer; the ship is one vessel, so the trailer's parts stand rigid behind the rover on a replay and the bellows stay straight. The bend is saved as `rotation1` and `rotation2`.
+- Build it on the moving-part code of the Infernal Robotics packs (PR 3977), which carries attached parts along with a joint. The README says until then that a trailer hitch stays stiff.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.

@@ -695,6 +695,31 @@ namespace Parsek
                     },
                 },
             },
+            // Kerbetrotter's switches (Feline Utility Rovers 1.3.6): set in the editor, and in flight by an
+            // engineer beside the part.
+            ChoiceRow(KerbetrotterMeshToggle, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "transformsVisible", transformField = "transformNames",
+                oneGroup = true,
+            }),
+            ChoiceRow(KerbetrotterMeshSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterMultiLight, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "numModel", transformField = "transforms",
+            }),
+            ChoiceRow(KerbetrotterResourceSwitch, new ModPoseRow
+            {
+                kind = ModPoseKind.Label, targetField = "selectedSetupID", transformField = "resourceConfiguration",
+                groupField = "setupGroup",
+            }),
+            ChoiceRow(KerbetrotterDockingHeight, new ModPoseRow
+            {
+                kind = ModPoseKind.Clip, targetField = "dockPosition", transformField = "animationName",
+                foldedField = "defaultposition", rateField = "animSpeed",
+            }),
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -723,6 +748,16 @@ namespace Parsek
                 { "Benjee10.MMSEV.baseTurbineHelicalSmall", Rotor(400f) },
                 { "Benjee10.MMSEV.baseTurbineHelicalTiny", Rotor(600f) },
             };
+
+        internal const string KerbetrotterMeshToggle = "ModuleKerbetrotterMeshToggle";
+        internal const string KerbetrotterMeshSwitch = "ModuleKerbetrotterMeshSwitch";
+        internal const string KerbetrotterMultiLight = "ModuleKerbetrotterMultiLight";
+        internal const string KerbetrotterResourceSwitch = "ModuleKerbetrotterResourceSwitch";
+        internal const string KerbetrotterDockingHeight = "ModuleKerbetrotterDockingAdjustment";
+        /// <summary>Moves a label's texture to the place of the chosen contents (<see cref="ModPoseKind.Label"/>).</summary>
+        internal const string KerbetrotterTextureShift = "ModuleKerbetrotterTextureShift";
+        /// <summary>Turns a hover engine's rotors or a boat's propeller with the engine's power.</summary>
+        internal const string KerbetrotterRotor = "ModuleKerbetrotterEngineAnimation";
 
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
@@ -770,6 +805,9 @@ namespace Parsek
         {
             new ModSpinBodyRow { transformName = "pivot", degreesPerSecond = rate, acceleration = rate * 0.7f },
         };
+
+        private static ModPartModuleRow ChoiceRow(string moduleName, ModPoseRow pose)
+            => new ModPartModuleRow { moduleName = moduleName, family = ModPartStateFamily.Pose, poses = new[] { pose } };
 
         private static ModPartModuleRow UniversalStorageScienceRow(string moduleName, ModClipRow[] clips)
             => new ModPartModuleRow
@@ -983,7 +1021,8 @@ namespace Parsek
                         row.poses[i].axisField, row.poses[i].fromField, row.poses[i].toField, row.poses[i].turnsFlag,
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
-                        row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag);
+                        row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
+                        row.poses[i].groupField, row.poses[i].foldedField);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;

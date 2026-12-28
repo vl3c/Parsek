@@ -511,6 +511,25 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Feline Utility Rovers - switches, rotors and the bay docking port
+Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.6 release, which agree. Nothing of the mod is committed here (CC-BY-NC). Pin: `harness/provision/pins.toml`.
+
+| Module (assembly `KerbetrotterTools`) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleKerbetrotterMeshToggle` (covers, plaques) | `transformsVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `ModuleKerbetrotterMeshSwitch` (bay mounts, canister and leg bases), `ModuleKerbetrotterMultiLight` (the lamp looks of bumper, front, rear tank, drill and airlock) | `numModel`: ModulePoseSet with the number | only the chosen one of the listed objects |
+| `ModuleKerbetrotterResourceSwitch` with `ModuleKerbetrotterTextureShift` (tank and freight labels) | `selectedSetupID`: ModulePoseSet with a number made of its text (`ModPartPoses.TextCode`) | the label's texture at the config's offset for these contents |
+| `ModuleKerbetrotterDockingAdjustment` (the bay docking port's height) | `dockPosition`: ModulePoseSet with the height | the `animationName` clip at that height, at the module's rate; at `defaultposition` until the port is first taken out |
+| `ModuleKerbetrotterEngineAnimation` (hover rotors, boat propeller) | nothing beside the engine | turns at the engine's recorded power, with the module's run-up time |
+| `ModuleKerbetrotterMeshHide`, `ModuleKerbetrotterEditorMesh` | nothing | the objects are left out (`GhostMeshSwitches`) |
+
+- All the switches can be changed in flight by an engineer on EVA beside the part. Such a change counts as something the player did, by the existing rule for every change to a part's shape (`SwitchSegmentNoOpClassifier`).
+- The rotor module's `speedCurve` and `rotationAxis` are private fields. Unity does not copy them from the part's prefab to the part in flight, so the real rotor goes straight with the throttle, about its own Z. An in-game cell checks that on a real engine.
+- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering; the hitch and the bellowed joint stay straight (todo FELINE-ROVER-HITCH).
+- No outside look, or the look of stock modules: the intake, converter and harvester switches, the engine control and the nuclear storage.
+
+**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (5, FLIGHT) and the lanes PP-124 and PP-125 are not flown yet.
+
 ## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
 Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
 
