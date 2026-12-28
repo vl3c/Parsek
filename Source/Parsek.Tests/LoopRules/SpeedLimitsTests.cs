@@ -287,6 +287,41 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a loop that forgets, at its second update, the launches it counts from its first, or aims the ship that is up anew.
+        [Theory]
+        [InlineData("jnsq:kerbin-two-stations", 0.3)]
+        [InlineData("2.5x:kerbin-tilted-orbit-landing", 0.3)]
+        [InlineData("2.5x:kerbin-station-minmus-station-ground-and-back", 0.3)]
+        [InlineData("2.5x:kerbin-ground-station", 0.3)]
+        [InlineData("jnsq:kerbin-mun-landing", 0.3)]
+        [InlineData("2.5x:mun-station-kerbin-landing", 0.3)]
+        [InlineData("jnsq:kerbin-ground-station-tilted", 0.3)]
+        public void ALoopUpdatedTwice_KeepsItsLaunches(string name, double flights)
+        {
+            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
+            {
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name);
+                double lasts = l.Tree.Recordings.Values.Max(r => r.EndUT) - l.Tree.Recordings.Values.Min(r => r.StartUT);
+                l = l.Loop(m =>
+                {
+                    m.LoopTimeUnit = LoopTimeUnit.Sec;
+                    m.LoopIntervalSeconds = Math.Round(flights * lasts);
+                });
+                l.Mission.LoopRules107FromUT = l.Mission.LoopTrueWindowsFromUT = l.NowUT + 60.0 * Situations.YearSeconds;
+                double firstUT = LaunchTable.First(l.Build().Unit.At(l.NowUT), 2)[1].UT + 0.1 * lasts;
+                l.Mission.LoopTrueWindowsFromUT = firstUT;
+                l = l.Reload(firstUT);
+                double secondUT = LaunchesFrom(l.Unit, firstUT, 9)[8] + 0.1 * lasts;
+                l = l.Reload(secondUT);
+                List<double> due = LaunchesFrom(l.Unit, secondUT, 5);
+                l.Mission.LoopRules107FromUT = secondUT;
+                l = l.Reload(secondUT);
+                Assert.All(LaunchesFrom(l.Unit, secondUT, 5).Zip(due, (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                Assert.True(l.Unit.At(secondUT).Limits.AreStock);
+            }
+        }
+
         // catches: several ships that are taken over by their numbers, on a loop that leaves out its first laps from the update on, and
         // aimed anew on their way down.
         [Fact]

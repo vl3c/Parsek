@@ -142,7 +142,17 @@ namespace Parsek
             // Other limits may move the launches of a loop its stations time too.
             bool sameLaunches = (byStations && unit.Limits.AreStock) || SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT);
             if (sameLaunches && (!byStations || (SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true)))
-                return KeepsTheLaunches(mission, Build, before.At(fromUT), before, fromUT, ref unit, ref memberArray);
+            {
+                // Asked again as it was above: a loop updated twice also counts its launches from its first update.
+                bool BuildOnItsClock(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
+                {
+                    bool stockLimits = timing.StockLimits;
+                    bool BuildSo(in UnitTiming with, out GhostPlaybackLogic.LoopUnit one, out int[] rows)
+                        => Build(stockLimits ? with.WithStockLimits() : with, out one, out rows);
+                    return TryBuildOnItsClock(mission, BuildSo, out built, out members);
+                }
+                return KeepsTheLaunches(mission, BuildOnItsClock, before.At(fromUT), before, fromUT, ref unit, ref memberArray);
+            }
             // Today's timing may send several at once too, on other days: those under way fly to their end first all the same.
             if (GhostPlaybackLogic.OverlapsItself(before.At(fromUT)))
             {
@@ -475,7 +485,7 @@ namespace Parsek
                     untilUT = kept ? last.Finishing.UntilUT
                         : Math.Min(Math.Min(untilUT, way.DocksUT), GhostPlaybackLogic.NextLoopLaunchUT(unit, nowUT));
                     now.Finishing = MarkStations(
-                        new GhostPlaybackLogic.EarlierLoopRun(left.Unit, untilUT, untilUT), mission, source, left.Stations, StationWithinReachMeters);
+                        new GhostPlaybackLogic.EarlierLoopRun(left.Unit.At(nowUT), untilUT, untilUT), mission, source, left.Stations, StationWithinReachMeters);
                     if (!kept)
                         ParsekLog.Info("Mission",
                             $"MissionLoopUnit: mission='{mission.Name}' a station moved while its ship is on its way: the ship launched at " +

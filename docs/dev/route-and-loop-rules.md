@@ -333,8 +333,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   higher, so 100 m/s buys less there. Three limits are taken so many times as large as a low orbit round the home planet is faster than one round
   stock's Kerbin: the 100 m/s for aiming (G5, G8), the 700 m/s from which a burn between planets is kept (section 13) and the 1,000 m/s by which the speeds of
   a clean launch may differ ("Rare alignments", line 4). In JNSQ that is 1.63 times (163, 1,143 and 1,633 m/s), with stock's planets 2.5 times larger 1.58
-  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps and the 2 m/s from
-  which a station counts as moved stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
+  times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps, the 2 m/s from
+  which a station counts as moved and the 100 m/s that tell flying beside a station round the Sun from passing it stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
   larger", "JNSQ") and in the game (`SpeedLimits`). A loop that ran before the update flies the run under way with stock's numbers and has
   the grown ones from its next launch; no launch is skipped for it. One whose copies follow each other faster than one flight lasts shows them all on one
   path, so it keeps stock's numbers until it is switched on again. A supply route does as a loop: the ship under way ends its run as it left, the next one has

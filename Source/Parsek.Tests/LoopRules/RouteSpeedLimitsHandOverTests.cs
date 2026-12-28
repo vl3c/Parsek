@@ -136,11 +136,17 @@ namespace Parsek.Tests.LoopRules
                 List<double> launches = old.Take(2).ToList();
                 while (launches.Count < 5)
                     launches.Add(GhostPlaybackLogic.NextLoopLaunchUT(unit, Math.Max(loadUT, launches[launches.Count - 1] + 1.0)));
-                Fly(w, loadUT, launches[4], (launches[4] - loadUT) / 80.0);
-                for (int stop = 0; stop < l.Route.Stops.Count; stop++)
-                    Assert.Equal(new[] { 1, 1, 1, 1 }, PaidBetween(launches, stop));
                 // The stations' orbits are told anew at the load: round the Sun that alone moves a ghost by a metre.
                 Assert.InRange(SpeedLimitsTests.MostMoved(l, uts, was), 0.0, 5.0);
+                // Saved and loaded again while that ship is still up.
+                double againUT = uts[20], step = (launches[4] - loadUT) / 80.0;
+                Fly(w, loadUT, againUT, step);
+                l = l.Reload(againUT);
+                Assert.Equal(launches[2], GhostPlaybackLogic.NextLoopLaunchUT(l.Unit, againUT), 1);
+                Assert.InRange(SpeedLimitsTests.MostMoved(l, uts.Skip(21).ToList(), was.Skip(21).ToList()), 0.0, 5.0);
+                Fly(w, againUT, launches[4], step);
+                for (int stop = 0; stop < l.Route.Stops.Count; stop++)
+                    Assert.Equal(new[] { 1, 1, 1, 1 }, PaidBetween(launches, stop));
             }
         }
     }
