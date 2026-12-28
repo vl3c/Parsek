@@ -360,14 +360,10 @@ namespace Parsek.Tests
             Assert.Equal(first, LapIn(UnitTiming.Earlier(), false));
             Assert.Equal(first, LapIn(default(UnitTiming), true));
 
-            // Between planets one that already ran at the update keeps them until it is switched on again.
-            bool Keeps() => MissionLoopUnitBuilder.KeepsItsLaps(new LaunchPlanRequest { Mission = mission, Settings = LaunchSettings.For(mission) });
-            Assert.False(Keeps());
+            // One that already ran at the update counts them so from its next launch on.
             mission.LoopAnchorUT = 1000.0;
             mission.LoopRules107FromUT = 5000.0;
-            Assert.True(Keeps());
-            mission.LoopAnchorUT = 5000.0;
-            Assert.False(Keeps());
+            Assert.InRange(Math.Abs(LapIn(default(UnitTiming), false) - t), 0.0, 1e-6);
         }
 
         [Fact]

@@ -60,7 +60,7 @@ namespace Parsek
                 if (decline == null)
                 {
                     cuts = ReaimLoiterCompressor.ComputeCuts(
-                        transferSegments, request.Bodies.GravParameter, lapsAsFlown: !KeepsItsLaps(request));
+                        transferSegments, request.Bodies.GravParameter, lapsAsFlown: request.Settings.CountsLapsAsFlown);
                     if (climb != null)
                         LeaveOutTheStay(cuts, climb);
                     if (GhostPlaybackLogic.TotalCutLength(cuts) >= request.Span)

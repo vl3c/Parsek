@@ -273,32 +273,64 @@ namespace Parsek
             before.Ships = PlannedShips(loop.Value, out before.Windows, out before.Stride);
             double fromUT = plan.Mission.LoopRules107FromUT;
             double lastUT = LastLaunchOfTheRecordedFlight(plan.Clock.EarlierRun, fromUT);
-            var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
-            int next = 1, dropped = 0;
+            string Fly(int ship, int row, out GhostPlaybackLogic.LoopUnit flying)
+                => TryBuildShip(before, ship, row, null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
+                    transitedBodyRotationMode, forceFaithful, supersedes, out flying, out _);
+            var underWay = new List<(int Ship, int Row, double UntilUT, GhostPlaybackLogic.LoopUnit Unit)>();
             for (int ship = 1; ship < before.Ships; ship++)
             {
-                // Where all of today's ships have a run already it is worked out on the last one's rows, to be counted.
-                int row = Math.Min(next, plan.Ships - 1);
-                if (TryBuildShip(before, ship, row, null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
-                        transitedBodyRotationMode, forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit flying, out _) != null)
+                int row = Math.Min(ship, plan.Ships - 1);
+                if (Fly(ship, row, out GhostPlaybackLogic.LoopUnit flying) != null)
                     continue;
-                bool underWay = TryGetRunUnderWay(flying, fromUT, out double launchUT, out double untilUT);
+                bool flies = TryGetRunUnderWay(flying, fromUT, out double launchUT, out double untilUT);
                 if (launchUT <= fromUT)
                     lastUT = double.IsNaN(lastUT) ? launchUT : Math.Max(lastUT, launchUT);
-                if (!underWay)
-                    continue;
-                if (next < plan.Ships)
-                    runs[next++] = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, untilUT);
-                else
-                    dropped++;
+                if (flies)
+                    underWay.Add((ship, row, untilUT, flying));
             }
-            plan.LeaveFromUT = LaunchesFrom(fromUT, lastUT, 0.5 * plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds);
+            double window = plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds;
+            plan.LeaveFromUT = LaunchesFrom(fromUT, lastUT, 0.5 * window);
+
+            // Each run goes to the ship whose own window comes soonest after it: given out in any other order, a ship still
+            // finishes a run at its window, and nothing leaves at that one.
+            underWay.Sort((a, b) => a.UntilUT.CompareTo(b.UntilUT));
+            int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, (plan.LeaveFromUT - plan.Clock.PhaseAnchorUT) / window);
+            int dropped = Math.Max(0, underWay.Count - ships.Length), finishing = 0;
+            var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
+            for (int i = dropped; i < underWay.Count; i++)
+            {
+                (int ship, int row, double untilUT, GhostPlaybackLogic.LoopUnit flying) = underWay[i];
+                int to = ships[ships.Length - underWay.Count + i];
+                if (to != row && Fly(ship, to, out flying) != null)
+                {
+                    dropped++;
+                    continue;
+                }
+                runs[to] = new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, untilUT);
+                finishing++;
+            }
             if (!SuppressLogging)
-                ParsekLog.InfoRateLimited("Reaim", "ships-of-106|" + plan.Mission.Id + "|" + next + "|" + dropped,
+                ParsekLog.InfoRateLimited("Reaim", "ships-of-106|" + plan.Mission.Id + "|" + finishing + "|" + dropped,
                     $"MissionLoopUnit: mission='{plan.Mission.Name}' further ships finish their runs: shipsBefore={before.Ships} " +
-                    $"finishing={next - 1} withoutAShip={dropped} from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"finishing={finishing} withoutAShip={dropped} from={fromUT.ToString("F1", CultureInfo.InvariantCulture)} " +
                     $"newLaunchesFrom={plan.LeaveFromUT.ToString("F1", CultureInfo.InvariantCulture)}", 60.0);
             return runs;
+        }
+
+        /// <summary>The further ships of a flight in the order their own next windows come, from
+        /// <paramref name="fromWindow"/> windows after the first one of the recorded flight on. Pure.</summary>
+        internal static int[] ShipsByNextWindow(int ships, int stride, int windows, double fromWindow)
+        {
+            var order = new int[Math.Max(0, ships - 1)];
+            var next = new double[order.Length];
+            for (int i = 0; i < order.Length; i++)
+            {
+                order[i] = i + 1;
+                double own = (double)(i + 1) * stride;
+                next[i] = own + Math.Ceiling((fromWindow - own) / windows) * windows;
+            }
+            Array.Sort(next, order);
+            return order;
         }
 
         // One further ship, on the rows of ship `row`, after the run it finishes first; the reason it cannot fly, null when it can.

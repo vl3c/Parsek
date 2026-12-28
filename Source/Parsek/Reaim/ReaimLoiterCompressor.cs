@@ -61,6 +61,8 @@ namespace Parsek.Reaim
             public double PeriodSeconds;
             public long WholeRevs;
             public string BodyName;
+            /// <summary>Its laps are not counted by its first orbit (<see cref="CountAsFlown"/>).</summary>
+            public bool CountedAsFlown;
         }
 
         /// <summary>
@@ -144,8 +146,8 @@ namespace Parsek.Reaim
                     // integer number of periods (the seam-exactness requirement of section 2.1). A real
                     // partial revolution (remainder >> 1e-6 rev) is unaffected.
                     long wholeRevs = (long)Math.Floor(dur / tRep + 1e-6);
-                    if (lapsAsFlown && wholeRevs >= 2)
-                        CountAsFlown(segs, i, j, bodyMu(body), ref tRep, ref wholeRevs);
+                    bool countedAsFlown = lapsAsFlown && wholeRevs >= 2
+                        && CountAsFlown(segs, i, j, bodyMu(body), ref tRep, ref wholeRevs);
                     if (wholeRevs >= 1)
                     {
                         runs.Add(new LoiterRun
@@ -155,6 +157,7 @@ namespace Parsek.Reaim
                             PeriodSeconds = tRep,
                             WholeRevs = wholeRevs,
                             BodyName = body,
+                            CountedAsFlown = countedAsFlown,
                         });
                     }
                 }
@@ -172,22 +175,23 @@ namespace Parsek.Reaim
         /// laps but the last were really flown, divided by their number.
         /// A launch may leave out any number of laps, all with this one length, so it is taken only where it is right within
         /// <see cref="KeptLapMissMeters"/> between any two places of the run. Where the orbit really changed on the way no one
-        /// length is, and the first orbit's stays; so it does where it is right itself. Pure.
+        /// length is, and the first orbit's stays; so it does where it is right itself. False when it stays. Pure.
         /// </summary>
-        private static void CountAsFlown(
+        private static bool CountAsFlown(
             IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, ref double lapSeconds, ref long wholeRevs)
         {
             double missSeconds = KeptLapMissMeters * lapSeconds / (2.0 * Math.PI * segs[first].semiMajorAxis);
             if (!(Math.Abs(SecondsOfLaps(segs, first, last, mu, wholeRevs - 1) - (wholeRevs - 1) * lapSeconds) > missSeconds))
-                return;
+                return false;
             long flown = (long)Math.Floor(LapsFlown(segs, first, last, mu) + 1e-6);
             if (flown < 2)
-                return;
+                return false;
             double lap = SecondsOfLaps(segs, first, last, mu, flown - 1) / (flown - 1);
             if (WorstMissSeconds(segs, first, last, mu, lap) > missSeconds)
-                return;
+                return false;
             lapSeconds = lap;
             wholeRevs = flown;
+            return true;
         }
 
         // How far the run is ahead of laps of one length at most, less how far behind: the most that a stretch of whole laps
@@ -249,11 +253,16 @@ namespace Parsek.Reaim
             double sameOrbitRelThreshold = DefaultSameOrbitRelThreshold,
             bool lapsAsFlown = false)
         {
+            return CutsOf(DetectRuns(
+                segs, bodyMu, aStepRelThreshold, contiguityEpsilonSeconds, sameOrbitRelThreshold, lapsAsFlown), keepRevs);
+        }
+
+        /// <summary>The cuts of <see cref="ComputeCuts"/> for runs detected already. Pure.</summary>
+        internal static List<GhostPlaybackLogic.LoopCut> CutsOf(List<LoiterRun> runs, int keepRevs = DefaultKeepRevs)
+        {
             var cuts = new List<GhostPlaybackLogic.LoopCut>();
-            if (segs == null || segs.Count == 0 || bodyMu == null || keepRevs < 0)
+            if (keepRevs < 0)
                 return cuts;
-            List<LoiterRun> runs = DetectRuns(
-                segs, bodyMu, aStepRelThreshold, contiguityEpsilonSeconds, sameOrbitRelThreshold, lapsAsFlown);
             for (int r = 0; r < runs.Count; r++)
             {
                 if (runs[r].WholeRevs > keepRevs)

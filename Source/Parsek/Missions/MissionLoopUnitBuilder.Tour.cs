@@ -48,7 +48,7 @@ namespace Parsek
                 => MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
                     of.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null,
                     keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown);
-            MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, !KeepsItsLaps(request), out string reason);
+            MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, out string reason);
             if (tour == null)
                 return reason;
             if ((tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)

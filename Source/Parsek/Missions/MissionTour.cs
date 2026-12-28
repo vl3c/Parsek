@@ -31,7 +31,7 @@ namespace Parsek
         internal bool MeetsAMoonOnlyPassed { get; private set; }
 
         /// <summary>True for a flight whose launches 1.0.6 worked out otherwise.</summary>
-        internal bool ChangedSince106 => Plan.FarBurns.Count > 0 || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed;
+        internal bool ChangedSince106 => Plan.FarBurns.Count > 0 || Plan.CountsLapsAnew || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed;
         /// <summary>The bodies it was read against, for its search.</summary>
         internal TourBodyMemo Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>

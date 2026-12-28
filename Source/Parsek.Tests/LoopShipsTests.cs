@@ -58,6 +58,16 @@ namespace Parsek.Tests
             Assert.Equal(stride, every);
         }
 
+        // catches: a ship that is still on its way when its own window comes: nothing leaves at that one.
+        [Theory]
+        [InlineData(4, 1, 4, 0.5, new[] { 1, 2, 3 })]
+        [InlineData(4, 1, 4, 2.3, new[] { 3, 1, 2 })] // windows 3, 5 and 6; the recorded flight takes 4
+        [InlineData(4, 1, 4, 7.0, new[] { 3, 1, 2 })] // a window at that very time is not over
+        [InlineData(3, 2, 6, 2.5, new[] { 2, 1 })]
+        [InlineData(1, 1, 1, 5.0, new int[0])]
+        public void ShipsByNextWindow_StartWithTheOneThatLeavesFirst(int ships, int stride, int windows, double fromWindow, int[] order)
+            => Assert.Equal(order, MissionLoopUnitBuilder.ShipsByNextWindow(ships, stride, windows, fromWindow));
+
         // The clock keeps its last answer for the other members of the unit: a setting it reads but does not
         // compare would hand one ship another ship's time.
         [Fact]

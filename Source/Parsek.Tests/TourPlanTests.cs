@@ -318,6 +318,8 @@ namespace Parsek.Tests
                 out string reason, alone: (from, until, standing) => true, lapsAsFlown: asFlown);
 
             Assert.Null(reason);
+            // What tells a loop that ran before that it finishes the run under way by the laps it left with.
+            Assert.Equal(asFlown, plan.CountsLapsAnew);
             double lap = ReaimLoiterCompressor.OrbitalPeriod(asFlown ? 400000.0 : 400000.5, bodies.Find("Duna").Mu);
             Assert.InRange(plan.Arcs[1].Stay.LapSeconds - lap, -1e-4, 1e-4);
             double home = ReaimLoiterCompressor.OrbitalPeriod(asFlown ? 700000.0 : 700000.5, mu);

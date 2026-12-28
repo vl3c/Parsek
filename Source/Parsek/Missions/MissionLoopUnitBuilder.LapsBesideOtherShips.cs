@@ -9,7 +9,7 @@ namespace Parsek
         /// <summary>
         /// The waiting laps in <paramref name="orbits"/>, flown by the ship of row <paramref name="ownIndex"/>,
         /// that every other drawn ship lets a launch leave out or add. <paramref name="lapsAreSaved"/>: the launches
-        /// on record were counted in laps of the first orbit, and still are (<see cref="KeepsItsLaps"/>). Pure apart from the log.
+        /// on record were counted in laps of the first orbit, and still are. Pure apart from the log.
         /// </summary>
         internal static List<ReaimLoiterCompressor.LoiterRun> LapsEveryShipLetsChange(
             in LaunchPlanRequest request, int ownIndex, IReadOnlyList<OrbitSegment> orbits,
@@ -28,12 +28,6 @@ namespace Parsek
                     $"MissionLoopUnit: mission='{request.Mission.Name}' {string.Join(", ", notes)}", 60.0);
             return free;
         }
-
-        // A loop between planets that ran before the rules of 1.0.7 counts its laps as it did until it is switched on again:
-        // its further ships are counted from the recorded flight's launches, and a hand-over for a lap that is a hair longer
-        // would lose those in the air.
-        internal static bool KeepsItsLaps(in LaunchPlanRequest request)
-            => !request.Settings.CountsLapsAsFlown || request.Mission.LoopRules107FromUT > request.Mission.LoopAnchorUT;
 
         /// <summary>
         /// The one question every place that changes a launch's clock asks: what the other drawn ships do while
