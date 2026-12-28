@@ -741,7 +741,7 @@ Done:
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
 - **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
-  is let out or bursts (unit tests only so far).
+  is let out or bursts.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   or Ferram Aerospace Research chutes counts as landed.
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

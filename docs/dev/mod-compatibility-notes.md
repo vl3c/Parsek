@@ -949,7 +949,7 @@ Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated,
 
 Known gaps. A balloon still filling at the start of a recording or at a split stands full at once. A fill in physics warp is drawn at the normal pace. The mod's sounds are not on replays.
 
-**Status:** xUnit-proven (`KerBalloonTests`). In-game cells `KerBalloonGhost` (3, FLIGHT, skip without the mod) on the `modded-parts` install, lane BLN-1: 3 of 3 passed 2026-12-28, the lane itself flies again (todo KERBALLOONS-SUPPORT). The parts beside their ghosts: lane PP-105, green 2026-12-28.
+**Status:** xUnit-proven (`KerBalloonTests`). In-game cells `KerBalloonGhost` (3, FLIGHT, skip without the mod) on the `modded-parts` install, lane BLN-1; the parts beside their ghosts, lane PP-105. Both green 2026-12-28.
 
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.

@@ -4,9 +4,9 @@ tier = "operator"
 # =====================================================================================
 # BLN-1: A KERBALLOONS BALLOON FILLS, LIFTS A PROBE, IS LET OUT AND THE PROBE LANDS UNDER ITS
 # PARACHUTES; THE REPLAY SHOWS THE SAME BALLOON, IN A MISSION REWATCH AND AT THE SPACE CENTER.
-# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). AUTHORED 2026-12-28. Its first
-# flight (`2026-12-28_1804`, 456 s) met everything but the let-out share, see THE BATCH; its second
-# (`2026-12-28_1846`, 479 s) everything but the landing: the recording stopped 19 m above the pad.
+# Todo KERBALLOONS-SUPPORT (owner go 2026-12-28). LIVE-PROVEN 2026-12-28
+# (`2026-12-28_2259`, 432 s, third flight). The first (`2026-12-28_1804`) had the batch before the
+# let-out, see THE BATCH; the second (`2026-12-28_1846`) stopped the recording 19 m above the pad.
 #
 # THE HOST. `fresh-sandbox` with the craft `Balloon Probe` (committed there, this lane is its only
 # user): an OKTO2, a battery with two radial parachutes, the mod's smallest Kerbin balloon on top.
@@ -26,8 +26,7 @@ tier = "operator"
 # the batch, which holds a ghost of the second ship against the real balloon (shown parts, place,
 # tilt, size); in the rewatch and at the Space Center the replay's balloon out, full, aimed up and gone.
 #
-# GUESSES (read a red against these): the landing time above; the recording count,
-# since the split rules may cut at the liftoff and the landing.
+# READ A RED against the landing time above first.
 #
 # NOT COVERED: a burst (it takes an hour's climb to 5 kPa; the batch shows one on a built ghost),
 # repacking by a kerbal, and the other planets' colours (B9PartSwitch looks, PP-105).
@@ -37,10 +36,10 @@ tier = "operator"
 # burns, no coasts. 6 retry "none". 7 count window. 8 tier operator (modded install). 9
 # flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
-description = "KerBalloons (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 135 m and the probe lands under two parachutes. A Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go; then the KerBalloonGhost batch holds a ghost against the real balloon of a second, unrecorded launch. Flies on modded-parts only."
+description = "LIVE-PROVEN 2026-12-28 (todo KERBALLOONS-SUPPORT): on fresh-sandbox a probe under the mod's smallest KerBalloons balloon is launched from the VAB, the balloon is inflated and lifts it off the pad, is let out at about 135 m and the probe lands under two parachutes. A Mission Rewatch and the Space Center after a rewind show the balloon fill, stand full and go; then the KerBalloonGhost batch holds a ghost against the real balloon of a second, unrecorded launch. Flies on modded-parts only."
 instanceProfile = "modded-parts"
 tags = ["BLN-1", "kerballoons", "part-events", "mod-pose", "rewatch", "far-watch", "ksc-ghost", "rewind-to-launch",
-        "editor-route", "modded-parts", "ingame-batch", "kerbin", "sandbox"]
+        "editor-route", "modded-parts", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
