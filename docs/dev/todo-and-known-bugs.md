@@ -2162,7 +2162,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", steps 1 (skins and paint) and 2 (parts built on the spot, fairing panels) BUILT 2026-12-28, wait for the flights of PP-142, PP-143 and PP-157; step 3 OPEN; mods, ghosts, recorder, medium]
+## TEXTURES-UNLIMITED-SUPPORT: replays show the skins and paint of Textures Unlimited [owner go 2026-12-28 "Yes, plus paint changed in flight", steps 1 (skins and paint), 2 (parts built on the spot, fairing panels) and 3 (paint changed in flight) BUILT 2026-12-28, wait for the flights of PP-142, PP-143, PP-157 and PP-158; mods, ghosts, recorder, medium]
 
 - Before step 1 a replay showed the default look of a part whose texture set or colours the player picked. Only replays: real ships kept their paint.
 - Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint.
@@ -2170,7 +2170,8 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Kerbal Foundries' wheels carry the same modules, so their skins show too. Its picture sweep PP-66 was flown before; fly it again with step 2.
 - **Step 2, built.** Procedural Parts, B9 Procedural Wings, decouplers with a Decoupler Shroud and Kerbal Foundries' mirrored wheels load their paint on the hidden copy their replay is made from; stock fairing panels get a painted material where the mod paints the real ones. Lane PP-157. Its first flight tells whether the stock fairings start their panels before their variant (line `GhostPaint made ... fairing=`); if not, real panels are never painted in flight.
 - Left out of step 2: the canopies of parachutes, which are copied from the part's own model and keep the default look. No pack read paints one so far as known; look again if a player reports it.
-- **Step 3, open.** Paint changed in flight. Part event 56 is reserved for it (coordinator, 2026-12-28); Technicolor's paint may need the same event, so it must say which mod's paint it holds.
+- **Step 3, built.** Paint changed in flight: part event 56 (`PartRepainted`), one for each finished repaint, holding which mod's paint it is and the values that mod saves. Recorder design 4.17. Tests `PartRepaintTests`; lane PP-158 (a launch painted on the pad while recorded, its rewatch, and repainted ghosts against ghosts built in the paint). Technicolor paints in the editor only, so it needs no event.
+- Left out of step 3: a stock variant changed in flight that shows other meshes (only the materials follow), and a shroud drawn on another part's ghost. No painter read does the first.
 
 ---
 

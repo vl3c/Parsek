@@ -1359,11 +1359,13 @@ Todo TEXTURES-UNLIMITED-SUPPORT, version 1.6.4.30 (KSPModStewards), read 2026-12
 
 **Stock fairing panels** (`TexturesUnlimitedPaint.ForFairing`). A `TUPartVariant` with `stockFairing` writes the first MATERIAL of its set on the panels, cones included. In flight the mod does so only when the stock variant is applied, so only on a part whose `ModuleProceduralFairing` stands before its `ModulePartVariants`; on the others the live panels stay plain, and so do the replay's. One painted copy of the panel material is kept per look. Only the TURD pack uses this, and not with ReStock.
 
-Known gaps. Parachute canopies show the default colours, and so does a part built on the spot whose set follows a stock variant (`TUPartVariant`; no pack read does that). On such a part a stock variant's TEXTURE rule would also go over the paint; no part read has both. Paint changed in flight (Lazy Painter) shows as it was saved with the recording. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look, and a set of mode `update` (every pack read uses `create`) goes on before the variant's own TEXTURE rules, on a live part after them.
+**Paint changed in flight** (Lazy Painter, or a set a pack lets the player switch in flight). Lazy Painter paints through this mod's own `enableTextureSet` and `setSectionColors`, which write the set and colours into the fields above, so the recorder reads those fields and knows no painter. One event for each finished repaint; how it is recorded and shown: `docs/parsek-flight-recorder-design.md` 4.17. New recordings only. Lazy Painter itself is not on a test install (its release is on SpaceDock alone); lane PP-158 calls the same methods.
+
+Known gaps. Parachute canopies show the default colours, and so does a part built on the spot whose set follows a stock variant (`TUPartVariant`; no pack read does that). On such a part a stock variant's TEXTURE rule would also go over the paint; no part read has both. On a part with `TUPartVariant`, a variant that names no set shows the part's plain look, and a set of mode `update` (every pack read uses `create`) goes on before the variant's own TEXTURE rules, on a live part after them.
 
 A switch that lists a set the install does not have stops with an error in the mod before it paints, so the part keeps its plain look, live and on the ghost. ReStock Recolour does that on two pylons, and names no existing set for the Making History panels, unless the TURD pack is installed too.
 
-**Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). The picture sweeps PP-142, PP-143 and PP-157 (`skins=painted`, install `modded-paint`) are written and not flown yet.
+**Status:** xUnit-proven (`TexturesUnlimitedPaintTests`: which set and colours, the look's key). The picture sweeps PP-142, PP-143 and PP-157 (`skins=painted`, install `modded-paint`) are written and not flown yet. In flight: xUnit (`PartRepaintTests`), in-game categories `RepaintGhost` and `RepaintRecording` and a rewatch in lane PP-158, not flown yet.
 
 ## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 

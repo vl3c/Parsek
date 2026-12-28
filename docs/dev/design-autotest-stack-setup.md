@@ -623,7 +623,7 @@ leaves to the TURD pack, and puts a gold set on two stock fairings. For lane PP-
 `modded-procedural`'s shaping mods and Decoupler Shroud, whose own paintable sets only show beside Textures
 Unlimited.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base 50740.
-Lanes PP-142, PP-143 and PP-157.
+Lanes PP-142, PP-143, PP-157 and PP-158.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder

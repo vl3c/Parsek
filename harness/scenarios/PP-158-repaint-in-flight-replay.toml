@@ -1,0 +1,109 @@
+schema = 1
+id = "PP-158-repaint-in-flight-replay"
+# =====================================================================================
+# PP-158: A SHIP PAINTED WHILE IT IS RECORDED, AND ITS REPLAY.
+# AUTHORED 2026-12-28, NEVER FLOWN (branch `claude/project-thread-cvvk61`, todo
+# TEXTURES-UNLIMITED-SUPPORT, step 3; docs/dev/mod-compatibility-notes.md "Textures Unlimited").
+#
+# THE HOST. KER-3's launch: `b1-pad-craft` (the Jumping Flea on the pad), whose capsule, booster and
+# chute ReStock Recolour can paint.
+#
+# THE ACTS.
+#   1. Recorded from UT 30. The category RepaintRecording paints every paintable part twice through the
+#      mod's own methods, first as a player drags a colour slider (21 colours, ending in magenta), then
+#      in one step to yellow, and asserts one event for each. Lazy Painter paints through the same
+#      methods. A picture of the ship, then its booster lit.
+#   2. The Mission Rewatch: a picture on the pad before the repaint and one after it, which must show
+#      the ship of the first picture, and one in the climb.
+#   3. Back on the pad from a save made there, the category RepaintGhost: up to three parts of each kind
+#      that puts materials of its own on a ghost (engines, lamps, flags, heat, canopies, variants),
+#      repainted by the event, against a ghost built in that paint, material by material, and against
+#      the built one after a restart.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: KER-3's host and launch,
+# on another install. 2 explicit-UT WarpToUT, in the rewatch keyed on the captured start. 3 dwells: 1x on
+# the pad, for the batch and the two pictures. 4/5 no burn to time, no coast. 6 retry "none". 7 exact
+# batch counts. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no
+# focus.
+# =====================================================================================
+tier = "operator"
+description = "Todo TEXTURES-UNLIMITED-SUPPORT, step 3: a Jumping Flea painted twice on the pad with Textures Unlimited while it is recorded (one event for each finished repaint), its Mission Rewatch before and after the repaint, and repainted ghosts against ghosts built in the paint, material by material."
+instanceProfile = "modded-paint"
+tags = ["ghost-visual", "modded-paint", "PP-158", "rewatch", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind  = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # LOAD-BEARING: `GhostPaint repainted` is Verbose.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "pp158-pad" },                              expect = "OK", budget = 120 },
+  # ---- recorded, and painted on the pad ----
+  { cmd = "WarpToUT",          args = { ut = "30", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "pp158-real-before" },                     expect = "OK" },
+  { cmd = "RunTests",          args = { category = "RepaintRecording" },                   expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp158-real-after" },                      expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "80", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "100", maxRate = "1" },                       expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the replay ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "pp158-countdown" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT-1}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp158-replay-before" },                   expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+44}", maxRate = "1" },          expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp158-replay-after" },                    expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+60}", maxRate = "1" },          expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp158-replay-climb" },                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "pp158-done" },                            expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  # ---- repainted ghosts against ghosts built in the paint ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "pp158-pad" },         expect = "OK", budget = 300 },
+  { cmd = "RunTests",          args = { category = "RepaintGhost" },                       expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two one-cell categories in one boot, one before and one after the rewatch; one pattern requires both batch lines whole and in order"
+required = [
+  # The counts run over the whole boot, so the second line holds the first batch's cell too.
+  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RepaintRecording scene=FLIGHT.*?MISSIONMARK label=pp158-countdown .*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RepaintGhost scene=FLIGHT",
+  # The capsule, magenta-and-blue at the end of the slider, then yellow.
+  "(?s)Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=TexturesUnlimited\\|KSPTextureSwitch 0 currentTextureSet=[^|\\r\\n]+\\|KSPTextureSwitch 0 persistentData=1,0,1,[^\\r\\n]*.*?Part event: PartRepainted 'mk1pod\\.v2' pid=[0-9]+ ut=[0-9.]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,",
+  # The replay puts both on, in the same order.
+  "(?s)MISSIONMARK label=pp158-countdown .*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0,1,.*?GhostPaint repainted part='mk1pod\\.v2' pid=[0-9]+ meshes=[1-9][0-9]* ownMaterials=[0-9]+ paint=[^\\r\\n]*persistentData=1,0\\.9,0,.*?MISSIONMARK label=pp158-done ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] Repaint cell: parts=[1-9][0-9]* repainted=[1-9][0-9]* problems=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "GhostPaint not repainted part=",
+  "GhostPaint failed part=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

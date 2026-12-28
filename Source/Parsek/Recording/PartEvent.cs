@@ -186,7 +186,13 @@ namespace Parsek
         /// far into it he already was (<see cref="EvaMotionElapsed"/>; 0 for a change that was seen). One
         /// event per change, never sampled poses: the ghost plays the game's own clip from the event's UT.
         /// </summary>
-        EvaMotionChanged = 53
+        EvaMotionChanged = 53,
+        /// <summary>
+        /// A part was painted in flight. <c>partName</c> holds the paint (<see cref="PartPaint"/>: which mod's,
+        /// and the values it saves on the part), not the part's name. One event per finished repaint, dated at
+        /// its last change (<see cref="PartPaintPoll"/>).
+        /// </summary>
+        PartRepainted = 56
     }
 
     /// <summary>

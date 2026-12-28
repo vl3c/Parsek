@@ -11618,6 +11618,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
         "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-28, never flown",
+        "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. AUTHORED 2026-12-28, never flown",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -23408,6 +23409,34 @@ class PartParityPaintLanesShapeTests(unittest.TestCase):
                 self.assertEqual(0, hits(painted.replace("_Paint", "_Default")))
                 self.assertEqual(0, hits(painted.replace("meshes=5", "meshes=0")))
                 self.assertEqual(1 if "pp142v" in labels else 0, hits(panel))
+
+
+class RepaintInFlightLaneTests(unittest.TestCase):
+    """PP-158 (todo TEXTURES-UNLIMITED-SUPPORT, step 3): the log patterns against the lines the code writes."""
+
+    def test_the_patterns_read_two_repaints_recorded_and_replayed(self):
+        spec = load_spec("PP-158-repaint-in-flight-replay.toml")
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        contracts = spec["expectations"]["logContracts"]
+        paint = ("TexturesUnlimited|KSPTextureSwitch 0 currentTextureSet=Restock_mk1pod_v2_Paint"
+                 "|KSPTextureSwitch 0 persistentData=%s;%s;%s")
+        magenta, yellow = (paint % ((c,) * 3) for c in ("1,0,1,0.5,0,1", "1,0.9,0,0.5,0,1"))
+        event = "[Parsek][INFO][Recorder] Part event: PartRepainted 'mk1pod.v2' pid=7 ut=36.52 paint=%s"
+        shown = ("[Parsek][VERBOSE][GhostVisual] GhostPaint repainted part='mk1pod.v2' pid=7 meshes=3 "
+                 "ownMaterials=1 paint=%s")
+        batch = "BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
+        lines = [event % magenta, event % yellow, batch % (1, 1, "RepaintRecording"),
+                 "MISSIONMARK label=pp158-countdown ut=1", shown % magenta, shown % yellow,
+                 "MISSIONMARK label=pp158-done ut=2",
+                 "[Parsek][INFO][TestRunner] Repaint cell: parts=24 repainted=24 problems=0",
+                 batch % (2, 2, "RepaintGhost")]
+        met = lambda text: [bool(re.search(p, text)) for p in contracts["required"]]
+        self.assertEqual([True] * 4, met("\n".join(lines)))
+        # A replay that misses the second paint.
+        self.assertEqual([True, True, False, True], met("\n".join(lines[:5] + lines[6:])))
+        self.assertFalse(any(re.search(p, "\n".join(lines)) for p in contracts["forbidden"]))
 
 
 class PartParityNerteaLanesShapeTests(unittest.TestCase):

@@ -216,7 +216,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # BPQ-2 only), modded-strategia (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only)
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
 # PP-88 and PP-90 only), modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
-# and modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 / PP-157 only) are last.
+# and modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
+# PP-157 / PP-158 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",

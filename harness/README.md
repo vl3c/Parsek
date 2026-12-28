@@ -2248,7 +2248,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes SGA-1 / SGA-2 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
   operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-background` (stock-minimal plus Background Resource
   Processing, operator lane PP-130 only), then `modded-paint` (modded-restock plus Textures Unlimited and ReStock
-  Recolour, operator lanes PP-142 / PP-143 / PP-157 only); inside that, spec file order. A test pins that every
+  Recolour, operator lanes PP-142 / PP-143 / PP-157 / PP-158 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

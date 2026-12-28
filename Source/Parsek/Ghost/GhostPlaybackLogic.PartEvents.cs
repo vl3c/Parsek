@@ -96,6 +96,7 @@ namespace Parsek
                 RestartNozzleGlows(state);
                 RestartModPartMotion(state);
                 RestoreDeployClipHolds(state);
+                RestoreBuiltPaint(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
@@ -464,6 +465,10 @@ namespace Parsek
                 case PartEventType.EvaMotionChanged:
                     tally.Record(evt.eventType, GhostPartEventSurface.Eva, evt.partPersistentId,
                         GhostPartEventOutcome.DeferredToDriver);
+                    break;
+                case PartEventType.PartRepainted:
+                    tally.Record(evt.eventType, GhostPartEventSurface.Paint, evt.partPersistentId,
+                        ApplyRepaintEvent(state, evt));
                     break;
                 case PartEventType.ThermalAnimationHot:
                     tally.Record(

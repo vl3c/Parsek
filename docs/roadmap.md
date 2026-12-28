@@ -738,7 +738,7 @@ Done:
   ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Skins and paint** - the texture sets and colours of Textures Unlimited show on replays, as with
-  ReStock Recolour (1.0.7). Still to come: paint changed in flight.
+  ReStock Recolour, and paint changed in flight changes on them too (1.0.7).
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
   nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).

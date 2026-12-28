@@ -349,7 +349,7 @@ class PartPackProfileTests(unittest.TestCase):
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-paint
-    (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143 and PP-157) are each modded-restock plus EXACTLY
+    (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 

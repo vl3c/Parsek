@@ -429,7 +429,7 @@ namespace Parsek.Tests
             {
                 PartEventType.RCSNozzles, PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped,
                 PartEventType.ModuleClipPlayed, PartEventType.ModulePoseSet,
-                PartEventType.EvaMotionChanged,
+                PartEventType.EvaMotionChanged, PartEventType.PartRepainted,
             };
 
         /// <summary>
@@ -472,10 +472,11 @@ namespace Parsek.Tests
             foreach (PartEventType type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
-                PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged,
+                PartEventType.ModulePoseSet, PartEventType.EvaMotionChanged, PartEventType.PartRepainted,
             })
             {
                 string surface = type == PartEventType.EvaMotionChanged ? "eva"
+                    : type == PartEventType.PartRepainted ? "paint"
                     : type == PartEventType.ModulePoseSet ? "module-pose"
                     : type == PartEventType.ModuleClipPlayed ? "module-clip" : "module-spin";
                 var state = new GhostPlaybackState

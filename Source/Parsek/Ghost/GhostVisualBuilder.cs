@@ -1109,7 +1109,7 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null)
+            List<GhostPulseEngine> pulseEngines = null, bool withFairingPanels = false)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1509,6 +1509,8 @@ namespace Parsek
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
             {
+                if (withFairingPanels)
+                    fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
                 SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
                 return added;
             }

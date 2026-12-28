@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, what a kerbal does on EVA (Section 4.16), and paint changed in flight (Section 4.17).
 
 ```
 PartEvent
@@ -322,7 +322,7 @@ PartEvent
                       GearDeployed, GearRetracted, ParachuteDeployed, ParachuteCut,
                       CargoBayOpened, CargoBayClosed, FairingJettisoned, RCSActivated,
                       RCSStopped, Decoupled, Destroyed, Docked, Undocked, ... and more)
-  partName:         string
+  partName:         string; for PartRepainted the paint, not the name (Section 4.17)
   value:            float — event-specific (e.g., throttle percentage)
   moduleIndex:      int — which module on the part (for multi-module parts)
 ```
@@ -1130,6 +1130,37 @@ their kerbals move too, by a movement worked out while they play.
 - **Log** (tag `GhostKerbal`): `Kerbal rig built:`, `Kerbal prop built:`, `Kerbal motions: rec= pid= source=recorded|worked-out
   spans=` and `Kerbal motion shown: rec= pid= motion= ut= clips= source=`; the recorder writes `Part event:
   EvaMotionChanged '<part>' pid= motion= ut= elapsed= state=`. In-game category `KerbalMotions`, lane EVA-27.
+
+### 4.17 Paint Changed in Flight
+
+**Owner decision, 2026-12-28:** "Yes, plus paint changed in flight" (Textures Unlimited).
+
+**For the player.** A replay shows each part in the paint it had at that moment of the flight: before the
+repaint the old one, after it the new one, on a loop, a jump back and a rewind too. This holds for flights
+recorded from 1.0.7 on; an older one shows the paint saved with it.
+
+- **What is recorded.** One part event `PartRepainted` for each finished repaint of a part, dated at its last
+  change. A repaint is finished when nothing changed for one second, so dragging a colour slider gives one
+  event, and painting back within that second none. No event when nothing changed. Both recorders share
+  `PartPaintPoll`; a ship without a paint module costs one null check a frame.
+- **What the event holds.** `partName` holds the paint as text (`PartPaint`), not the part's name: which mod's
+  paint it is, and the values that mod saves on the part's modules (`TexturesUnlimited|KSPTextureSwitch 0
+  currentTextureSet=...|KSPTextureSwitch 0 persistentData=...`). Another mod's paint is one more row in
+  `PartPaint.Rows`. Additive, no format bump: a build that does not know the event leaves it out.
+- **No event at the start.** The start snapshot holds the paint. A recorder that starts later in a recording
+  compares the part with what the recording shows (its last repaint, else the snapshot) and writes the
+  difference, so a repaint made on rails or before a switch is not lost, only dated at the first look.
+- **What the ghost does** (`GhostRepaint.cs`). The part's meshes are built once more from its snapshot with the
+  paint of the event written in, through the same rules as the ghost itself, only for their materials. A mesh
+  with a shared material takes the new one; one with a copy of its own (glow, lamp, flag) keeps it and takes
+  over only what the paint changed on it. Each look is made once per ghost.
+- **The event is for the eyes only.** It does not make a ship a ghost and has no row in the Log. It does keep a
+  visit to a ship: the player changed something. A cut of a recording repeats the last paint at its start.
+- **Not shown.** A stock variant picked in flight that shows other meshes (only its materials follow); a shroud
+  drawn on another part's ghost.
+- **Log:** the recorder writes `Part event: PartRepainted '<part>' pid= ut= paint=`, the ghost `GhostPaint
+  repainted part= pid= meshes= ownMaterials= paint=`, or `GhostPaint not repainted part=` with the reason.
+  In-game categories `RepaintGhost` and `RepaintRecording`, lane PP-158.
 
 ---
 

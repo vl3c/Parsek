@@ -166,7 +166,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
-# parity lanes PP-142, PP-143 and PP-157 (todo TEXTURES-UNLIMITED-SUPPORT).
+# parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",

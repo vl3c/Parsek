@@ -878,6 +878,7 @@ namespace Parsek
             CheckConverterState(v);
             CheckWheelDamageState(v);
             CheckEvaState(v);
+            CheckPaint(v);
         }
     }
 }

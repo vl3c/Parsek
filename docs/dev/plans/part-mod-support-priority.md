@@ -317,8 +317,8 @@ the mods' files and Parsek's code; nothing was flown. Each PR that finishes one 
 
 ## 10. Textures Unlimited (rank 11), picked 2026-12-28
 
-Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". Steps 1 and 2 are built and
-not flown yet (lanes PP-142, PP-143 and PP-157). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
+Owner, 2026-12-28, on a decision card: "Yes, plus paint changed in flight". All three steps are built
+and not flown yet (lanes PP-142, PP-143, PP-157 and PP-158). Read from the source of Textures Unlimited 1.6.4.30 (KSPModStewards).
 todo TEXTURES-UNLIMITED-SUPPORT.
 
 **Rule: a replay shows the skin and the paint the ship had at that moment of the flight.** A
@@ -343,12 +343,12 @@ spawns keeps its paint.
    Wings, Decoupler Shroud and mirrored wheels: the mod's own module loads the paint on the hidden copy the
    replay is made from. Stock fairing panels: a painted material, where the mod paints the real ones.
    Compatibility notes, same section.
-3. **Paint changed in flight (small to medium).** The Lazy Painter mod can repaint a flying ship, and a
+3. **Paint changed in flight (built 2026-12-28).** The Lazy Painter mod can repaint a flying ship, and a
    pack may let a set be switched in flight (`canChangeInFlight`; no config read so far does). The
    recorder stores one event per finished repaint of a part, never a sample per frame, and the
-   replay swaps to that look at that time, forwards and backwards. New recordings only. Read Lazy
-   Painter's source again, and settle the event's shape, before building. It is part event 56, and its data
-   names the mod whose paint it is, because Technicolor's may use it too.
+   replay swaps to that look at that time, forwards and backwards. New recordings only. The event
+   (`PartRepainted`, 56) names the mod whose paint it is; another painter that saves its paint in fields of
+   its module is one more row in `PartPaint.Rows`. Recorder design 4.17.
 
 ## 11. JadeOfMaar's other packs, read 2026-12-28
 

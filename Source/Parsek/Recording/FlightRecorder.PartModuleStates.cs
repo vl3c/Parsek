@@ -483,7 +483,9 @@ namespace Parsek
                         if (recordedEvents[i].partPersistentId != pid) continue;
                         if (recordedEvents[i].eventType == PartEventType.Destroyed)
                             destroyed = true;
-                        if (name == null && !string.IsNullOrEmpty(recordedEvents[i].partName))
+                        // A repaint's name field holds the paint.
+                        if (name == null && recordedEvents[i].eventType != PartEventType.PartRepainted
+                            && !string.IsNullOrEmpty(recordedEvents[i].partName))
                             name = recordedEvents[i].partName;
                     }
                 }
@@ -1564,6 +1566,28 @@ namespace Parsek
                 clipLevels = modClipLevels,
                 poseTargets = modPoseTargets,
             }, Planetarium.GetUniversalTime(), ActivePollSink);
+        }
+
+        private void CheckPaint(Vessel v)
+        {
+            if (paintPoll.HasParts)
+                paintPoll.Poll(v, Planetarium.GetUniversalTime(), ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
+        /// <summary>The recording ends (at <paramref name="stopUT"/>) or goes to the background (NaN, now): a
+        /// repaint still settling is written.</summary>
+        private void FinishPaint(double stopUT)
+        {
+            if (!paintPoll.HasParts) return;
+            paintPoll.Finish(FindVesselByPid(RecordingVesselId),
+                double.IsNaN(stopUT) ? ReadUniversalTimeForHeldPart() : stopUT, ActiveTreeRecording(), PartEvents, "Recorder");
+        }
+
+        private Recording ActiveTreeRecording()
+        {
+            string id = ActiveTree?.ActiveRecordingId;
+            return id != null && ActiveTree.Recordings != null
+                && ActiveTree.Recordings.TryGetValue(id, out Recording rec) ? rec : null;
         }
 
         internal void WritePendingModPoses()

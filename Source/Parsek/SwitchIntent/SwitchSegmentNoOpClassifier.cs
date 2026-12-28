@@ -650,6 +650,12 @@ namespace Parsek
                 case PartEventType.EvaRagdollEnded:
                     passive.Ragdoll++;
                     return false;
+                // At the segment's start it is what changed before the segment (PartPaintPoll writes the
+                // difference to the recording once); later the player painted.
+                case PartEventType.PartRepainted:
+                    if (owner == null || evt.ut > owner.StartUT + PartPaintPoll.PollSeconds) return true;
+                    passive.StateSeeds++;
+                    return false;
                 // What the kerbal's body does. Walking shows as surface motion, a flag and an
                 // experiment as events of their own; standing and fidgeting change nothing.
                 case PartEventType.EvaMotionChanged:
