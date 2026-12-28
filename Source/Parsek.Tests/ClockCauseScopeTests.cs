@@ -437,6 +437,40 @@ namespace Parsek.Tests
             Assert.True(string.IsNullOrEmpty(row.RecordingId));
         }
 
+        // catches: every node of every body writing two lines for one ship's change (about 270 with the stock planets).
+        [Fact]
+        public void ProgressHandlersThatFileNothing_WriteNoLine()
+        {
+            InFlightWithALiveRecorder();
+            GameStateRecorder.LiveFlightVesselProviderForTesting = pid => pid == 1001u;
+            for (int i = 0; i < 135; i++)
+            {
+                Assert.True(ProgressVesselScope.TryEnter(2002u, "Fly-By", false, "CelestialBodyOrbit"));
+                Assert.True(GameStateRecorder.InClockCauseScope);
+                ProgressVesselScope.Exit(true);
+            }
+            Assert.False(GameStateRecorder.InClockCauseScope);
+            Assert.DoesNotContain(logLines, l => l.Contains("Clock-caused transition"));
+        }
+
+        // catches: a scope inside another writing the end of one that never began in the log, or leaving one open.
+        [Fact]
+        public void ProgressScopeInsideAnother_IsWrittenOnlyWhereSomethingWasFiled()
+        {
+            InFlightWithALiveRecorder();
+            GameStateRecorder.LiveFlightVesselProviderForTesting = pid => pid == 1001u;
+            Assert.True(ProgressVesselScope.TryEnter(2002u, "Outer", false, "CelestialBodyOrbit"));
+            Assert.True(ProgressVesselScope.TryEnter(2003u, "Inner", false, "CelestialBodyEscape"));
+            GameStateRecorder.RegisterPendingMilestoneEvent("Eeloo/Escape", 700.0);
+            GameStateRecorder.RegisterPendingMilestoneEvent("Eeloo/Flyby", 700.0);
+            ProgressVesselScope.Exit(true);
+            Assert.True(GameStateRecorder.InClockCauseScope);
+            ProgressVesselScope.Exit(true);
+            Assert.False(GameStateRecorder.InClockCauseScope);
+            Assert.Contains("'Inner'", Assert.Single(logLines, l => l.Contains("Clock-caused transition begins")));
+            Assert.Single(logLines, l => l.Contains("Clock-caused transition ends"));
+        }
+
         // catches (the mirror): the flight's own ship, or a background member of its tree,
         // losing its milestone's tag; and a loaded neighbour, which the flight can act on.
         [Theory]
