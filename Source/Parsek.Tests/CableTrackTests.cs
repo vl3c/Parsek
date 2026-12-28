@@ -212,8 +212,8 @@ namespace Parsek.Tests
             var other = new Recording { RecordingId = "o", TreeId = "u", RecordedVesselGuid = Guid2 };
             var secondShip = new Recording { RecordingId = ShipRowId.Of("s", 1), TreeId = "t", RecordedVesselGuid = Guid1 };
 
-            Assert.Equal(2, GhostCables.FarEndRank(near, 100.0, ship, 100.0, Guid1));
-            Assert.Equal(1, GhostCables.FarEndRank(near, 100.0, docked, 100.0, Guid1));
+            Assert.Equal(3, GhostCables.FarEndRank(near, 100.0, ship, 100.0, Guid1));
+            Assert.Equal(2, GhostCables.FarEndRank(near, 100.0, docked, 100.0, Guid1));
             Assert.Equal(0, GhostCables.FarEndRank(near, 100.0, other, 100.0, Guid1));
             Assert.Equal(0, GhostCables.FarEndRank(near, 100.0, ship, 160.0, Guid1));
             Assert.Equal(0, GhostCables.FarEndRank(near, 100.0, secondShip, 100.0, Guid1));

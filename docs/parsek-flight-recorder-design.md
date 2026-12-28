@@ -1153,13 +1153,14 @@ picture: it pulls nothing and nothing can be clipped to it. Flights recorded bef
 - **Clipping on and letting go is an act** of the player and keeps a visit; a cable that only paid out, or is said
   again, is not (`CableTrack.IsRestatement`), so an idle visit on a line stays idle.
 - **Finding the far end** (`GhostCables.FarEndRank`): among the ghosts in play at the same moment (1 s) and of the same ship
-  number of a looped flight (`ShipRowId.ShipOf`), the ship of the recorded launch, else another
-  ship of the same flight that has the part; then among the loaded real ships by launch guid and part id
-  (`SpawnIdentityMap` for one Parsek put back). With none there, nothing is drawn.
+  number of a looped flight (`ShipRowId.ShipOf`), the ship of the recorded launch (the near ship
+  itself, when the cable was strung between two of its own parts), else another ship of the same flight that has
+  the part; then among the loaded real ships by launch guid and part id (`SpawnIdentityMap` for one Parsek put
+  back); last the near ship when its launch guid is another one. With none there, nothing is drawn.
 - **Drawing.** Once a frame, after every ghost has its final place (`ParsekFlight.OnCameraPreCull`). The curve
   is a pure function of the two ends, the length and the time (`CableShape`), so a loop, a jump and a rewound
   watch show the same one; on the ground it lies on the terrain (12 rays down along it). `KspTethersLook` takes
-  material and thickness from the mod, plain white when the mod is gone. Nothing farther than 600 m from the camera is drawn.
+  material and thickness from the mod, plain white when the mod is gone. Nothing farther than 600 m from the flight camera is drawn.
 - **Not shown.** The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
   and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
   ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.

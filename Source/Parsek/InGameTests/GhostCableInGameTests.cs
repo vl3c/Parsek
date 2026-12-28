@@ -23,6 +23,8 @@ namespace Parsek.InGameTests
         private const float HeightMeters = 60f;
         private const float ApartMeters = 6f;
         private const int Tile = 512;
+        private const uint FarPart = 200000u;
+        private static readonly string FarGuid = Guid.NewGuid().ToString("N");
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
         private static List<GameObject> CablesInScene()
@@ -35,7 +37,8 @@ namespace Parsek.InGameTests
             {
                 mod = CableTrack.KspTethers, line = line, length = length, hangs = hangs, isNew = true,
                 near = new CableEnd { partPid = 100000u, pos = new Vector3(0.3f, 0f, 0f), normal = Vector3.right },
-                far = new CableEnd { partPid = 100000u, pos = new Vector3(-0.3f, 0f, 0f), normal = Vector3.left },
+                farShipPid = FarPart, farShipGuid = FarGuid,
+                far = new CableEnd { partPid = FarPart, pos = new Vector3(-0.3f, 0f, 0f), normal = Vector3.left },
             };
             return new SegmentEvent { ut = ut, type = SegmentEventType.CableHeld, details = CableTrack.Format(state) };
         }
@@ -48,6 +51,11 @@ namespace Parsek.InGameTests
             double t0 = Planetarium.GetUniversalTime();
             Recording near = ModPartModuleGhostTests.Fixture(PartName, t0), far = ModPartModuleGhostTests.Fixture(PartName, t0);
             near.TreeId = far.TreeId = "parsektest-cables";
+            near.RecordedVesselGuid = Guid.NewGuid().ToString("N");
+            far.RecordedVesselGuid = FarGuid;
+            far.VesselPersistentId = FarPart;
+            foreach (ConfigNode snapshot in new[] { far.GhostVisualSnapshot, far.VesselSnapshot })
+                snapshot.GetNode("PART").SetValue("persistentId", FarPart.ToString(Ic));
             // Floating with slack, taut, hanging.
             near.SegmentEvents.Add(Held(t0 + 10.0, true, 8f, false));
             near.SegmentEvents.Add(Held(t0 + 20.0, true, 5.4f, false));
@@ -75,7 +83,8 @@ namespace Parsek.InGameTests
                 var more = new Dictionary<int, List<GhostPlaybackState>>();
                 var rows = new List<Recording> { near, far };
                 int before = CablesInScene().Count;
-                int frame = 0;
+                // As far into a game as a real one: an undrawn cable must not be built again each frame.
+                int frame = 100000;
                 int DrawAt(double ut, double farUT)
                 {
                     stateA.drawnUT = ut;
@@ -107,6 +116,10 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.AreEqual(0, DrawAt(t0 + 41.0, t0 + 41.0), "still drawn after it was let go");
                 InGameAssert.AreEqual(0, DrawAt(t0 + 15.0, t0 + 100.0), "drawn to a ship at another moment of the flight");
+                int built = cables.CountForTesting;
+                b.root.SetActive(false);
+                InGameAssert.AreEqual(0, DrawAt(t0 + 15.0, t0 + 15.0), "drawn to a ship that is gone");
+                InGameAssert.IsTrue(built == 1 && cables.CountForTesting == 1, "an undrawn cable keeps its one object: " + built);
             }
             finally
             {

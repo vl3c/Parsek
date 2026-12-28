@@ -29,25 +29,28 @@ namespace Parsek.InGameTests
                 while (step.MoveNext()) yield return step.Current;
                 step = ctx.StartRecordingAndWait();
                 while (step.MoveNext()) yield return step.Current;
+                // The recorder's first look says what hung already; the cable comes after it.
+                step = Wait(1f);
+                while (step.MoveNext()) yield return step.Current;
                 int branches = ctx.Tree.BranchPoints.Count;
 
                 int mark = ctx.CapturedCount;
                 object cable = AddTetherCable(ctx.ActiveVessel.rootPart, partner.rootPart, 12f);
-                step = WaitUntil(() => ctx.FindFrom(mark, l => l.Contains("Cable: CableHeld") && l.Contains("kind=cable;len=12;")
-                    && l.Contains(";farShip=" + partner.persistentId.ToString(IC) + ":") && l.Contains(";new=1")), 5f, "the cable in the recording");
+                step = WaitForLine(ctx, mark, l => l.Contains("Cable: CableHeld") && l.Contains("kind=cable;len=12;")
+                    && l.Contains(";farShip=" + partner.persistentId.ToString(IC) + ":") && l.Contains(";new=1"), "the cable in the recording");
                 while (step.MoveNext()) yield return step.Current;
 
                 mark = ctx.CapturedCount;
                 cable.GetType().GetField("LengthLimit", AnyMember).SetValue(cable, 9f);
                 cable.GetType().GetField("RopeLength", AnyMember).SetValue(cable, 9f);
-                step = WaitUntil(() => ctx.FindFrom(mark, l => l.Contains("Cable: CableHeld") && l.Contains("kind=cable;len=9;")
-                    && !l.Contains(";new=1")), 5f, "the shorter cable in the recording");
+                step = WaitForLine(ctx, mark, l => l.Contains("Cable: CableHeld") && l.Contains("kind=cable;len=9;")
+                    && !l.Contains(";new=1"), "the shorter cable in the recording");
                 while (step.MoveNext()) yield return step.Current;
 
                 mark = ctx.CapturedCount;
                 object scenario = TetherScenarioNow();
                 scenario.GetType().GetMethod("ReleaseCable", AnyMember).Invoke(scenario, new[] { cable, false });
-                step = WaitUntil(() => ctx.FindFrom(mark, l => l.Contains("Cable: CableReleased")), 5f, "the release in the recording");
+                step = WaitForLine(ctx, mark, l => l.Contains("Cable: CableReleased"), "the release in the recording");
                 while (step.MoveNext()) yield return step.Current;
 
                 InGameAssert.IsTrue(ctx.Flight.IsRecording && ctx.Tree.BranchPoints.Count == branches, "a cable is no dock and no split");
@@ -57,6 +60,13 @@ namespace Parsek.InGameTests
             {
                 ctx.Teardown();
             }
+        }
+
+        private static IEnumerator WaitForLine(CellContext ctx, int mark, Predicate<string> line, string what)
+        {
+            IEnumerator wait = WaitUntil(() => ctx.FindFrom(mark, line), 5f, what);
+            while (wait.MoveNext()) yield return wait.Current;
+            InGameAssert.IsTrue(ctx.FindFrom(mark, line), "missing: " + what);
         }
 
         private const BindingFlags AnyMember = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;

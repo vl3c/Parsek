@@ -1684,7 +1684,7 @@ namespace Parsek
             }
             if (action != GhostCameraPreCullAction.RunAndConsume)
             {
-                DrawGhostCables(camera, frame);
+                DrawGhostCables(frame);
                 watchMode.PlaceMountedCameraForPicture(camera);
                 return;
             }
@@ -1693,13 +1693,15 @@ namespace Parsek
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
             ghostPosEntries.Clear();
-            DrawGhostCables(camera, frame);
+            DrawGhostCables(frame);
             watchMode.PlaceMountedCameraForPicture(camera);
         }
 
         /// <summary>Once a frame, with the ghosts where this frame's picture shows them.</summary>
-        private void DrawGhostCables(Camera camera, int frame)
+        private void DrawGhostCables(int frame)
         {
+            // Not the camera being culled: the first one is a sky camera, which stands near the scene's origin.
+            Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
             if (engine != null && frame == ghostLateUpdateReapplyFrame)
                 ghostCables.Draw(engine.ghostStates, engine.overlapGhosts, PlaybackRows.All, camera, frame);
         }

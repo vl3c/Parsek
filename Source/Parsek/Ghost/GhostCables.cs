@@ -38,7 +38,8 @@ namespace Parsek
             internal GameObject farGhost;
             internal Vessel farShip;
             internal float searchedAt = float.NegativeInfinity;
-            internal int frame;
+            /// <summary>The frame it was last drawn in, and the one its ghost last had it hanging in.</summary>
+            internal int frame, hungFrame;
             internal bool logged;
         }
 
@@ -51,6 +52,7 @@ namespace Parsek
         private Dictionary<int, List<GhostPlaybackState>> moreGhosts;
         private int lastFrame = -1;
         private int failures;
+        internal int CountForTesting => drawn.Count;
         private readonly Func<GameObject, uint, Transform> findPart;
 
         /// <param name="findPart">Finds a part of a ghost by its recorded persistentId; null when it has none.</param>
@@ -79,7 +81,8 @@ namespace Parsek
                 {
                     if (drawn[i].frame == frame) continue;
                     drawn[i].mesh.Hide();
-                    if (drawn[i].nearGhost != null && frame - drawn[i].frame < 600) continue;
+                    // One that hangs undrawn (no far end, too far away) keeps its place, and with it the time of its search.
+                    if (frame == drawn[i].hungFrame || (drawn[i].nearGhost != null && frame - drawn[i].hungFrame < 600)) continue;
                     drawn[i].mesh.Destroy();
                     drawn.RemoveAt(i);
                 }
@@ -125,6 +128,7 @@ namespace Parsek
             GhostPlaybackState state, CableSample sample, Camera camera, int frame)
         {
             Drawn d = Find(state, sample.key);
+            d.hungFrame = frame;
             CableState cable = sample.state;
             if (d.nearGhost != state.ghost)
             {
@@ -233,7 +237,7 @@ namespace Parsek
             foreach (KeyValuePair<int, List<GhostPlaybackState>> kv in moreGhosts)
                 for (int i = 0; kv.Value != null && i < kv.Value.Count; i++)
                     TryGhost(rows, index, kv.Key, near, kv.Value[i], cable, d, ref best);
-            if (best > 0 || TryRealShip(cable, d))
+            if (best > 1 || TryRealShip(cable, d) || best == 1)
             {
                 // Found: a loss of it is searched for at once.
                 d.searchedAt = float.NegativeInfinity;
@@ -249,6 +253,8 @@ namespace Parsek
         {
             if (!IsShown(state) || index < 0 || index >= rows.Count) return;
             int rank = FarEndRank(rows[nearIndex], near.drawnUT, rows[index], state.drawnUT, cable.farShipGuid);
+            // The near ship itself, under another launch guid than recorded: only when no other ship has the part.
+            if (rank == 2 && ReferenceEquals(state, near)) rank = 1;
             if (rank <= best) return;
             TakeEnd(state.ghost, cable.far, out Transform part, out Transform bone);
             if (!Stands(part)) return;
@@ -261,15 +267,15 @@ namespace Parsek
 
         /// <summary>
         /// How well a ghost fits as the far ship of a cable, before its parts are looked at: 0 not at all,
-        /// 2 the ship of that launch, 1 another ship of the same flight (the ship's guid changes when two
+        /// 3 the ship of that launch, 2 another ship of the same flight (the ship's guid changes when two
         /// dock). Both must play the same moment, on the same ship number of a looped flight. Pure.
         /// </summary>
         internal static int FarEndRank(Recording near, double nearUT, Recording far, double farUT, string farShipGuid)
         {
             if (near == null || far == null || !(Math.Abs(nearUT - farUT) <= SameMomentSeconds)) return 0;
             if (ShipRowId.ShipOf(near.RecordingId) != ShipRowId.ShipOf(far.RecordingId)) return 0;
-            if (VesselLaunchIdentity.GuidsPositivelySameIdentity(far.RecordedVesselGuid, farShipGuid)) return 2;
-            return !string.IsNullOrEmpty(near.TreeId) && near.TreeId == far.TreeId ? 1 : 0;
+            if (VesselLaunchIdentity.GuidsPositivelySameIdentity(far.RecordedVesselGuid, farShipGuid)) return 3;
+            return !string.IsNullOrEmpty(near.TreeId) && near.TreeId == far.TreeId ? 2 : 0;
         }
 
         /// <summary>The far ship may be a real one: a station that was there before the flight, or one Parsek put back.</summary>
@@ -284,6 +290,7 @@ namespace Parsek
                         VesselLaunchIdentity.LaunchGuidToText(ship.id), cable.farShipGuid)) continue;
                 Part part = PartOf(ship, cable.far.partPid);
                 if (part == null) continue;
+                d.far = null;
                 d.farShip = ship;
                 d.farPart = part.transform;
                 d.farBone = cable.far.backpack ? GhostKerbalRig.FindBelow(part.transform, BackpackBone) : null;
