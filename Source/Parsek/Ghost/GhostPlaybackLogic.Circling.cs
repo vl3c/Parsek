@@ -152,7 +152,8 @@ namespace Parsek
 
         /// <summary>
         /// Where the recording has the vessel at <paramref name="ut"/>, in the stored element frame:
-        /// its orbit where it stood on one, else its body-fixed samples (a Relative section's shadow).
+        /// its orbit where it stood on one or flies on along it (<see cref="OrbitAcrossShortHole"/>), else its
+        /// body-fixed samples (a Relative section's shadow).
         /// <paramref name="gapSeconds"/> is the time between the two samples read, 0 on an orbit. Pure.
         /// </summary>
         private static bool TryRecordedPlaceAt(
@@ -170,7 +171,9 @@ namespace Parsek
                 samples = sections[index].bodyFixedFrames;
             else if (index >= 0 && sections[index].frames != null && sections[index].frames.Count > 0)
                 samples = sections[index].frames;
-            if (TryFindFlownOrbitAt(traj, ut, out OrbitSegment flown))
+            // A wait can stand where the orbit ends, and the recording go on a moment later.
+            if (TryFindFlownOrbitAt(traj, ut, out OrbitSegment flown)
+                || OrbitAcrossShortHole.TryFind(traj, ut, out flown, out _, out _))
             {
                 if (!string.Equals(flown.bodyName, bodyName, StringComparison.Ordinal)
                     || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
@@ -289,6 +292,9 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
             int s = StationLeaveBlend.DrawnSectionAt(sections, loopUT);
+            // The predicted orbit after the last section starts with a fade from its last sample, which takes the turn it was drawn with.
+            if (s < 0 && sections?.Count > 0 && loopUT >= sections[sections.Count - 1].endUT)
+                s = sections.Count - 1;
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
                 && (tour ? !unit.MeetsTheStationOf(sections[s].anchorRecordingId)
