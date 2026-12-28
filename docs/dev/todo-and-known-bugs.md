@@ -1008,6 +1008,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## LOOP-BIG-BURN-ARCS-MEET-1-KM-APART: where a looped flight makes a big burn round the Sun, one launch in four steps 0.9 km [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, cosmetic; OPEN]
+
+- `kerbin-past-eve-burn-duna-station`, launch 3: 864.4 m where the two aimed arcs meet at the burn, 0 m on the other launches; loops and routes alike. The path solver stops there. Too small to see on the map, far from any planet.
+
+---
+
 ## LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; OPEN, a change of its own]
 
 - Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
@@ -1037,7 +1043,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.
 - Fix: a burn of 700 m/s or more anywhere else on an arc splits it into two aimed arcs that meet where the launch chooses (`TourKeptBurn`; design `plans/plan-slingshot-missions.md`, "A big burn far from any planet"). As strong as flown, the difference counted in the 1,000 m/s; its engines are lit and the ship turned for it. A loop under way at the update ends its run on the old times. The tour's log line says `farBurn=`, and `farBurnLeftOut=` with the reason.
 - `LoopCheck` could not see this fault (A2 judged cuts only) and now asks for every big burn round the Sun. Tests: `FarBurnTests`, rows `kerbin-past-eve-burn-moho` and `-duna`.
-- Supply routes make the burn too since 2026-12-28 (ROUTES-KEEP-RULES-OF-1-0-6). Open: two big burns between the same two planets: only the stronger is kept. Where the two aimed arcs meet at the burn a launch can be 0.9 km off round the Sun (`kerbin-past-eve-burn-duna-station`, one launch of four; the path solver stops there), too small to see on the map. The owner's missions 41 and 48 were not at hand.
+- Supply routes make the burn too since 2026-12-28 (ROUTES-KEEP-RULES-OF-1-0-6). Open: two big burns between the same two planets: only the stronger is kept. One launch 0.9 km off at the burn: LOOP-BIG-BURN-ARCS-MEET-1-KM-APART. The owner's missions 41 and 48 were not at hand.
 
 ---
 

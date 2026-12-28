@@ -187,8 +187,19 @@ namespace Parsek
                     continue;
 
                     string Fly(ShipPlan of, int ship, long? atWindow, GhostPlaybackLogic.EarlierLoopRun finishes, out GhostPlaybackLogic.LoopUnit flying, out long number)
-                        => TryBuildShip(of, ship, ship, finishes, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
-                            forceFaithful, supersedes, out flying, out number, atWindow: atWindow);
+                    {
+                        try
+                        {
+                            return TryBuildShip(of, ship, ship, finishes, trees, all, indexById, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode,
+                                forceFaithful, supersedes, out flying, out number, atWindow: atWindow);
+                        }
+                        catch (Exception ex)
+                        {
+                            flying = default;
+                            number = 0;
+                            return ex.GetType().Name + " " + ex.Message;
+                        }
+                    }
                 }
                 var units = new List<GhostPlaybackLogic.LoopUnit> { plan.Recorded };
                 GhostPlaybackLogic.EarlierLoopRun[] runs = RunsOf106(

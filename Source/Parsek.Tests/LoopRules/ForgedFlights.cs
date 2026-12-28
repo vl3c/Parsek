@@ -230,7 +230,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-past-ike-duna-ground-and-back", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna"), Down("Kerbin")));
             Add("kerbin-past-ike-duna-base", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna")));
             // Half a year at the first base: a run of 2.2e7 s with a launch window every 1.96e7 s, so two ships are under way at once.
-            Add("kerbin-past-ike-two-duna-bases", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna", waitSeconds: 1.6e7), Stop.AtBase("Second Duna Base", "Duna", 10.0, 30.0)));
+            Add("kerbin-past-ike-two-duna-bases", "long-wait", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna", waitSeconds: 1.6e7), Stop.AtBase("Second Duna Base", "Duna", 10.0, 30.0)));
             Add("duna-past-mun-kerbin-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Mun", 20e3), Down("Kerbin")));
             Add("duna-past-minmus-kerbin-landing", "planet-to-planet", () => S(Down("Duna"), Stop.FlyBy("Minmus", 20e3), Down("Kerbin")));
             Add("duna-past-minmus-mun-kerbin-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Minmus", 20e3), Stop.Orbit("Kerbin", 500e3, 2), Stop.FlyBy("Mun", 20e3), Down("Kerbin")));

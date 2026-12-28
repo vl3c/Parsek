@@ -79,10 +79,14 @@ namespace Parsek
                 return flightBefore;
             }
 
-            double fromUT = plan.Mission.LoopRules107FromUT, window = plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds;
-            long windowsLater = (long)Math.Round((WindowStartUT(plan.Clock) - WindowStartUT(first106)) / window);
+            double fromUT = plan.Mission.LoopRules107FromUT, windowSeconds = plan.Clock.ReaimSchedule.Value.SynodicPeriodSeconds;
+            long windowsLater = (long)Math.Round((WindowStartUT(plan.Clock) - WindowStartUT(first106)) / windowSeconds);
             string FlyToday(long number, GhostPlaybackLogic.EarlierLoopRun finishes, out GhostPlaybackLogic.LoopUnit flying)
-                => Fly(plan, (int)(number % plan.Ships), number * plan.Stride - windowsLater, finishes, out flying, out _);
+            {
+                // Its ship's place among the windows of one round, not `number * Stride`: the last ship may leave a shorter step.
+                long window = number / plan.Ships * plan.Windows + number % plan.Ships * plan.Stride;
+                return Fly(plan, (int)(number % plan.Ships), window - windowsLater, finishes, out flying, out _);
+            }
 
             if (!first106.OfFlight(flightBefore).Launches.TryGetActive(fromUT, out long last))
                 last = -1L;
