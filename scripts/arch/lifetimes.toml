@@ -99,7 +99,6 @@ default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
 [type.fields]
 BodiesForTesting = "test-hook"
-BridgeBodiesForTesting = "test-hook"
 shown = "scene: filled anew by LoopTails.Show in every frame before anything is drawn"
 
 [[type]]
@@ -107,6 +106,17 @@ name = "Parsek.DrawnTail"
 reason = "names the list of orbits of such a view"
 [type.fields]
 ByOrbits = "process: weak keys, an entry lives as long as its list"
+
+[[type]]
+name = "Parsek.EvaMotionPoll"
+default = "process"
+reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
+
+[[type]]
+name = "Parsek.GhostKerbalAnimator"
+reason = "moves the kerbals of a ghost"
+[type.fields]
+samples = "scoped: the clips of one kerbal's pose; KerbalPoseResolver.Resolve empties it before filling it, and nothing reads it after that kerbal"
 
 [[type]]
 name = "Parsek.RecordingStore"
@@ -1371,7 +1381,7 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies or Kerbal Konstructs method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"
@@ -1382,6 +1392,22 @@ reason = "the depth one draw of the mod's site window opened at, closed by the p
 name = "Parsek.AddedBuildings"
 default = "process"
 reason = "the installed mod's name lookup, set once when its patches are applied"
+
+[[type]]
+name = "Parsek.CrewRecoveryScope"
+default = "scoped"
+reason = "open while stock recovers one ship and pays for its crew, closed by the patches' Finalizers"
+
+[[type]]
+name = "Parsek.StrategyStockCallScope"
+default = "scoped"
+reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
+
+[[type]]
+name = "Parsek.Patches.StrategiaCompat"
+reason = "Strategia's money scopes; ModMoneyScope holds the open one"
+[type.fields]
+plainReasons = "process: weak table keyed by live strategy effects; a load builds new effects"
 
 [[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"

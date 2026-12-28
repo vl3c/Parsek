@@ -450,7 +450,8 @@ namespace Parsek
                 worldPos,
                 rotation.ghostRot,
                 sectionIndex,
-                recording?.RecordingId);
+                recording?.RecordingId,
+                attitudeIsGuessed: !TrajectoryMath.HasOrbitalFrameRotation(segment) && !TrajectoryMath.IsSpinning(segment));
             return true;
         }
 
