@@ -1,7 +1,7 @@
 schema = 1
 id = "PP-134-orbit-decay-mod-leaves-replays-alone"
 tier = "operator"
-description = "FLOWN ONCE, two wrong log lines corrected since, green flight owed (todo ORBIT-DECAY-MODS-MOVE-REPLAYS): with Space Weather and Atmospheric Orbital Decay running, the map marker of a looping replay at 100 km goes with its scene on each scene change and never doubles, only Parsek can remove a marker, and an hour of the mod's decay leaves its orbit alone while the same call lowers it once it is not named a replay."
+description = "FLOWN GREEN 2026-12-28 (todo ORBIT-DECAY-MODS-MOVE-REPLAYS): with Space Weather and Atmospheric Orbital Decay running, the map marker of a looping replay at 100 km goes with its scene on each scene change and never doubles, only Parsek can remove a marker, and an hour of the mod's decay leaves its orbit alone while the same call lowers it once it is not named a replay."
 instanceProfile = "modded-terrain"
 tags = ["ingame-batch", "ghost-map-presence", "tracking-station", "map-view", "modded-terrain", "flown"]
 

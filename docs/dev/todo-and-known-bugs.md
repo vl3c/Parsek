@@ -288,11 +288,11 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 ---
 
-## ORBIT-DECAY-MODS-MOVE-REPLAYS: mods that lower orbits lower replays on the map too, and remove them [FILED 2026-12-28 by reading, owner go the same day ("yes to all, each one separate"); mod support, small; BUILT 2026-12-28, unit tests, the flight waits]
+## ~~ORBIT-DECAY-MODS-MOVE-REPLAYS: mods that lower orbits lower replays on the map too, and remove them~~ [FILED 2026-12-28 by reading, owner go the same day ("yes to all, each one separate"); mod support, small; DONE 2026-12-28, lane PP-134 green]
 
 - Space Weather and Atmospheric Orbital Decay and Orbital Decay - Next take every orbiting vessel for a ship, so a replay's marker sank and the first of them removed it. What each mod does: `mod-compatibility-notes.md`, "Orbit decay and station keeping mods".
 - **Fix:** `OrbitModFence.Gates` answers "not a ship" for markers and the far watch camera in each mod's own check, and `GhostVesselDiePatch` refuses any `Vessel.Die()` on them that is not Parsek's.
-- **Left:** a green flight of lane PP-134 (its first, `2026-12-28_2247`, was red on one wrongly named log line; Space Weather and Atmospheric Orbital Decay 3.1.0, compared with its source and pinned in `modded-terrain`): the in-game category `OrbitMods`, with a control that lowers the same marker once it is not named a replay, and scene changes with no marker left over.
+- Proven by lane PP-134 with Space Weather and Atmospheric Orbital Decay 3.1.0 (`2026-12-28_2322`). The hooks for Orbital Keeper and Orbital Decay - Next are not flown.
 
 ---
 
