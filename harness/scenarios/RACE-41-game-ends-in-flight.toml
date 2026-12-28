@@ -3,7 +3,8 @@ id = "RACE-41-game-ends-in-flight"
 tier = "operator"
 # =====================================================================================
 # THE GAME'S END DATE PASSES WHILE I FLY (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md section 6, gap 6;
-# design docs/dev/design-competitive-multiplayer.md 9.5, 9.6). LIVE-PROVEN 2026-12-27.
+# design docs/dev/design-competitive-multiplayer.md 9.5, 9.6). LIVE-PROVEN 2026-12-27, with the messages of the end
+# date 2026-12-28 (run 2026-12-28_2148).
 #
 # WHAT IT PROVES. The game ends five minutes after the harness stages it. Ana looks at the folder and launches
 # before that, is on her pad while the end passes, then reaches the orbit and commits:
