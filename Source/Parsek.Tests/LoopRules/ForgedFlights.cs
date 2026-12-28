@@ -220,6 +220,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-past-eve-burn-duna", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.BurnOnTheWay("Sun", 840.0, 0.4), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-duna-airbrake-ike", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.AirBrake("Duna", 15e3, 2000e3), Low("Ike", 30e3, 2)));
             Add("kerbin-past-ike-duna-landing", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna")));
+            Add("kerbin-past-ike-duna-ground-and-back", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna"), Down("Kerbin")));
             Add("kerbin-past-ike-duna-base", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna")));
             Add("duna-past-mun-kerbin-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Mun", 20e3), Down("Kerbin")));
             Add("duna-past-minmus-kerbin-landing", "planet-to-planet", () => S(Down("Duna"), Stop.FlyBy("Minmus", 20e3), Down("Kerbin")));
