@@ -53,9 +53,6 @@ namespace Parsek
             {
                 if (!BuildOnce(timing, out built, out members))
                     return false;
-                // A loop read as 1.0.6 had it keeps the launches it had.
-                if (!timing.IsOf106 && !LaunchSettings.For(mission).ShipsFollowTheFirst && WindowBeforeIsAnotherShips(built, timing.EarlierRun))
-                    return true;
                 WindowPaths paths = built.PathClock != null ? built.ReaimSchedule?.Paths : null;
                 if (paths == null || !paths.WindowBeforeIsOpen())
                     return true;
@@ -84,7 +81,10 @@ namespace Parsek
             }
             if (isLoop && FinishesItsRun(mission, unit, committed, bodyInfo as IStationGeometrySource, out UnitTiming finishing))
             {
-                if (!Build(finishing, out unit, out memberArray))
+                // The window before its own next one is another ship's of the same flight.
+                bool ok = WindowsPerLaunch(unit) > 1
+                    ? BuildOnce(finishing, out unit, out memberArray) : Build(finishing, out unit, out memberArray);
+                if (!ok)
                     return false;
                 // The next change of its stations is judged by the launches the player sees, not by the first build's.
                 StationLaunchCommitment.KeepDrawnUnit(mission.Id, unit);
@@ -496,19 +496,6 @@ namespace Parsek
             bool turned = left.Launches.TurnsItsPathAt(nowUT);
             return turned == unit.Launches.TurnsItsPathAt(nowUT)
                 && (!turned || TurnedAfterDock.LeavesAlike(was, now, way.LeftUT, way.FromUT, SameWayRadians));
-        }
-
-        // Whether the window before the first one of `unit` comes before the own next one of a ship whose last launch was on the
-        // clock of `earlier`: another ship of the same flight, free for it in time, flies that one. With no launch before it there
-        // is no other ship yet.
-        private static bool WindowBeforeIsAnotherShips(in GhostPlaybackLogic.LoopUnit unit, GhostPlaybackLogic.EarlierLoopRun earlier)
-        {
-            int windows = WindowsPerLaunch(unit);
-            if (windows <= 1 || earlier == null)
-                return false;
-            TryGetRunUnderWay(earlier.Unit, earlier.UntilUT - SameLaunchSeconds, out double launchUT, out _);
-            double window = unit.CadenceSeconds / windows;
-            return WindowStartUT(unit) - window < WindowOfLaunchUT(earlier.Unit, launchUT) + (windows - 0.5) * window;
         }
 
         // The window of the launch of `was` at launchUT, whose own path may have left days before or after it.
