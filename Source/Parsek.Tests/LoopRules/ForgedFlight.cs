@@ -50,7 +50,7 @@ namespace Parsek.Tests.LoopRules
 
         internal void AddStationsTo(LoopWorld world)
         {
-            foreach (ForgedStation s in Stations)
+            foreach (ForgedStation s in Stations.Where(s => !s.Gone))
                 if (s.OnGround) world.AddBase(s.Pid, s.LaunchGuid, s.Name, s.Body, s.Lat, s.Lon, s.Alt);
                 else world.AddStation(s.Pid, s.LaunchGuid, s.Name, s.Orbit);
         }

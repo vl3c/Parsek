@@ -552,7 +552,8 @@ namespace Parsek
                     // in a SEPARATE member is the documented follow-up (plan B1: gather across
                     // VesselLaunchIdentity.RecordingsShareLaunch members, the M4b pattern).
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
-                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
+                        ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter,
+                            lapsAsFlown: request.Settings.CountsLapsAsFlown);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
                         WithTheStaysOwn(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.
