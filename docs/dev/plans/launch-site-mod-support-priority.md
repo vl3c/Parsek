@@ -3,7 +3,7 @@
 Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
 started on the owner's word 2026-12-22 ("ok, start work on them"), are built and flew green that day
 (lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
-are not started. Sections 2 to 7 are the analysis as it stood before that work.
+are not started and wait for the owner's word. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
 where it was readable; nothing was flown when this was written. Working copy of the same list:
 https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
@@ -20,6 +20,9 @@ https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
   line says storing ships in a hangar is not supported.
 - VesselMover: not supported ("it breaks Parsek and also multiplayer probably"). Later, maybe
   detect it and turn it off or show a message.
+- Only mods whose source is public (2026-12-28): Parsek does not support, download or test a mod that
+  comes only as a closed download. The rule and what was checked: `docs/dev/plans/part-mod-support-priority.md`
+  section 1. On this list no public source was found for Kerbin Side Remastered and Real Launch Sites.
 - Multiplayer (Space Race): moving the KSC is not allowed; extending the KSC or replacing it with
   something nicer is fine if it is done for all players.
 
@@ -67,7 +70,7 @@ totals (section 6).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | Kerbal Konstructs launch sites, with site packs (KerbinSide Remastered, KSC Extended, KSC++, Water Launch Sites) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
+| 1 | Kerbal Konstructs launch sites, with site packs (KSC Extended, KSC++, Water Launch Sites; Kerbin Side Remastered: no public source found, so not supported) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
 | 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | BUILT 2026-12-22 (section 9; lane KSW-1 green). Before: ships parked on the moved pad came back as real vessels, and the put-away circle sat on empty ground where the KSC used to be | Small |
 | 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | Never flown. A ship built at a base is not linked to the base, so a rewind to before the build may let the same parts be built twice; an orbital build couples the new ship to the station | Medium |
 | 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two ships into one through docking ports; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
@@ -138,10 +141,11 @@ totals (section 6).
 | Stock base building (EVA construction, inventories, Breaking Ground deployables) | stock | Supported: recorded on flights; any base vessel can be a route stop. |
 | VesselMover (move or spawn a ship anywhere) | 0.25M + 0.04M (Continued + original) | Not supported (owner, 2026-12-16): its moves and free spawns break Parsek's timeline, and probably multiplayer too. Later: detect it and turn it off, or show a message. A README line until then. |
 | HyperEdit | almost none on CKAN | A cheat; same answer as VesselMover. |
-| Kerbal Planetary Base Systems | 0.95M | On the part mod list (rank 7), with the depot work. |
-| Modular Launch Pads | 0.48M | Part mod (launch towers and clamps); belongs on the part mod list, expected to work. |
-| Kerbal Construction Time | 0.23M (+0.58M with RP-1) | Note only: a career mod that changes when ships launch and keeps its build queue in its own save data; goes with the career mod tests (todo T43). With RP-1 it is out, as on the part mod list. |
-| Real Launch Sites, Launch Sites Appended | 0.03M / 0.02M | Site packs for Kerbal Konstructs or KSC Switcher; covered by ranks 1 and 2. |
+| Kerbal Planetary Base Systems | 0.95M | Supported since 2026-12-22 (part mod list, rank 7). |
+| Modular Launch Pads | 0.48M | Part mod (launch towers and clamps), on the part mod list, section 9. In work since 2026-12-28: its swing arms do not move on replays yet. |
+| Kerbal Construction Time | 0.23M (+0.58M with RP-1) | Note only: a career mod that changes when ships launch and keeps its build queue in its own save data; not tried. With RP-1 it is out, as on the part mod list. |
+| Launch Sites Appended | 0.02M | Site pack for Kerbal Konstructs; covered by rank 1. |
+| Real Launch Sites | 0.03M | Site pack for Kerbal Konstructs. No public source found, so not supported (rule of 2026-12-28, section 1). |
 
 ## 6. Overlap with the other lists
 
@@ -157,7 +161,7 @@ totals (section 6).
 ## 7. Suggested first step when this resumes
 
 The two small fixes (every registered site for the put-away and pad rules, the KSC position from
-the game) plus one test install with Kerbal Konstructs, KerbinSide Remastered and Simple
+the game) plus one test install with Kerbal Konstructs, a site pack with public source and Simple
 Construction, flying three lanes: a launch from a mod pad parked back on it, a route from a mod
 site, and a build at a base followed by a rewind. One small code PR and one PC turn. Each mod then
 lands as: the fixes, the mod pinned on a test install (`harness/provision/pins.toml`), and a row in
