@@ -76,7 +76,7 @@ namespace Parsek.InGameTests
             return string.IsNullOrEmpty(name) ? null : c.Prefab.FindModelTransform(name);
         }
 
-        /// <summary>Where the real module puts its transform for a target (Firespitter 7.17, decompiled).</summary>
+        /// <summary>Where the real module puts its transform for a target (Firespitter 7.17, decompiled; Ferram, from its source).</summary>
         private static (Vector3 pos, Quaternion rot) Expected(PoseCase c, float target)
         {
             switch (c.Row.moduleName + "." + c.Row.poses[c.Slot].targetField)
@@ -103,6 +103,17 @@ namespace Parsek.InGameTests
                 }
                 case "FSVTOLrotator.targetAngle":
                     return (Named(c, "targetPartObject").localPosition, Quaternion.Euler(-target, 0f, 0f));
+                case "FARControllableSurface.AoAdesiredFlap":
+                {
+                    // Ferram Aerospace Research 0.17, DeflectionAnimation.
+                    Transform surface = Named(c, "transformName");
+                    ModPartMember.TryReadFloat(c.Module, "ctrlSurfFrac", out float share);
+                    float angle = target * share * Mathf.Deg2Rad;
+                    var normal = new Vector3(0f, Mathf.Sin(angle), Mathf.Cos(angle));
+                    bool flip = Vector3.Dot(surface.right, c.Prefab.transform.right) <= 0f;
+                    return (surface.localPosition, surface.localRotation * (flip
+                        ? Quaternion.FromToRotation(normal, Vector3.forward) : Quaternion.FromToRotation(Vector3.forward, normal)));
+                }
                 default:
                     InGameAssert.Fail(c.What + ": no formula in this test for " + c.Row.moduleName);
                     return default((Vector3, Quaternion));
@@ -171,7 +182,7 @@ namespace Parsek.InGameTests
                     }
                     At(99.0, 0f);
                     Play(rec, state, t0 + 100.0);
-                    Play(rec, state, t0 + 100.2);
+                    Play(rec, state, t0 + 100.0 + first * 0.5 / p.unitsPerSecond);
                     if (problem == null && (Distance(p.transform, Expected(c, 0f)) < 0.5f
                         || Distance(p.transform, Expected(c, first)) < 0.5f)) problem = "it does not run there, it jumps or waits";
                     At(199.0, first);

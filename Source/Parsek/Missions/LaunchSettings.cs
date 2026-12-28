@@ -26,7 +26,8 @@ namespace Parsek
             TurnsPastMoons = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106
                 && !(mission.IsRouteOwned && double.IsNaN(mission.LoopRules107FromUT));
             KeepsFarBurns = !timing.IsOf106 && !mission.IsRouteOwned;
-            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
+            UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = CountsLapsAsFlown = !route && !timing.EarlierRules && !timing.IsOf106;
+            FinishesOneShip = UntouchedFliesOneShip && timing.FinishesOneShip;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
             StartsOver = timing.StartsOver;
@@ -112,6 +113,10 @@ namespace Parsek
         /// every 10 s or up to 20 at once, as before 1.0.7. A route's owner always sets the interval.</summary>
         internal readonly bool UntouchedFliesOneShip;
 
+        /// <summary>The launches of a tour finish the run of the one ship it sent at a time before 1.0.7
+        /// (<see cref="UnitTiming.FinishingOneShip"/>).</summary>
+        internal readonly bool FinishesOneShip;
+
         /// <summary>A ship or a kerbal that came with the flight is no station its launches wait for
         /// (<see cref="OwnShips"/>). Off for a route, which names its stations by its stops, and before 1.0.7.</summary>
         internal readonly bool LeavesOutOwnShips;
@@ -123,6 +128,11 @@ namespace Parsek
         /// <summary>A landed vessel left alone, on record with its place alone, is known to stand there. Off for a route and
         /// before 1.0.7: it counts as one that flies on beside the ship.</summary>
         internal readonly bool KnowsLoneStands;
+
+        /// <summary>The laps a launch may leave out are counted on the orbits they were flown on, not on the first one alone
+        /// (<see cref="Parsek.Reaim.ReaimLoiterCompressor.DetectRuns"/>). Off for a route and before 1.0.7: their launches and
+        /// the ship under way are worked out again from the laps they left with.</summary>
+        internal readonly bool CountsLapsAsFlown;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
         internal readonly bool ReservesLandingRoom;

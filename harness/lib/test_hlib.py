@@ -5902,6 +5902,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # pad host and on the parked Kerbin orbit. Wholly batch-disabled (H21's shape).
         "LGT-1-ghost-lighting-night": ("GhostLighting", 1),
         "LGT-2-ghost-lighting-orbit-shadow": ("GhostLighting", 1),
+        # Easy Vessel Switch's clicks (todo EASY-VESSEL-SWITCH-SKIPS-GATES): two FLIGHT
+        # cells, each takes a part off the flown probe and one switches vessels, so both
+        # are isolated-only and the ordinary ceiling is zero. A two-cell pass by
+        # construction (no run-time skip on this host), so it is pinned whole.
+        "EVS-1-easy-vessel-switch-clicks": ("EasyVesselSwitch", 2),
     }
 
     # Members whose category is only PARTLY batch-disabled, i.e. the ordinary path
@@ -5931,6 +5936,11 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # synthetic drill tree, two metadata-only recordings (they write no `.prec` at
     # inject; the produced-save count is measured by the reading run).
     INJECTED_SUBJECT_IDS = {"HV-1-harvest-route-analysis": ("drill-harvest-route", 2)}
+
+    # Isolated members that boot an EMPTY template and commit their subject in their own
+    # steps before the batch: id -> the recordings those steps commit. EVS-1 records one
+    # flight to watch, commits it and rewinds to its launch.
+    COMMITTED_SUBJECT_IDS = {"EVS-1-easy-vessel-switch-clicks": 1}
 
     PARTLY_BATCH_DISABLED_IDS = {"R7a-rewind-session-absent",
                                  # OSC-1: ordinary 2 of the 4 OrbitSpawnClearance
@@ -7255,6 +7265,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # GhostLighting's one cell flies a landed OR an orbiting host (it warps either into
         # the planet's shadow) and needs only a real craft to snapshot and render.
         "GhostLighting": "loaded-vessel",
+        # Both EasyVesselSwitch cells take a part off the flown craft for a second ship, so
+        # they need a real craft; the watch cell's ghost comes from the lane's own steps.
+        "EasyVesselSwitch": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -7591,6 +7604,20 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
                                          "%s injects a %d-recording subject; a wider "
                                          "band would accept a leaked tree"
                                          % (sid, subject_recordings))
+                    continue
+                if not staged and sid in self.COMMITTED_SUBJECT_IDS:
+                    # An EMPTY template plus the flight the lane's own steps commit before
+                    # the batch: exactly those recordings, so a leaked tree or a failed
+                    # baseline revert still reds.
+                    committed = self.COMMITTED_SUBJECT_IDS[sid]
+                    self.assertEqual("none", fixture.get("injectedRecordings"), sid)
+                    cmds = [(st or {}).get("cmd") for st in
+                            (spec.get("driver", {}) or {}).get("steps", []) or []]
+                    self.assertEqual(
+                        committed, cmds[:cmds.index("RunTests")].count("CommitTree"),
+                        "%s: the CommitTree steps before the batch must be the "
+                        "recordings it declares" % sid)
+                    self.assertEqual({"min": committed, "max": committed}, count, sid)
                     continue
                 if not staged:
                     self.assertEqual("none", fixture.get("injectedRecordings"), sid)
@@ -8245,7 +8272,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
         "SOI-4-clock-jump-other-ships": ("SPACECENTER", {
             "ClockJumpCrewLoss": 1,
-            "ClockJumpOtherShips": 6,
+            "ClockJumpOtherShips": 8,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
@@ -11621,6 +11648,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-56-part-parity-nertea-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-14's shape on modded-nertea (todo NERTEA-PARTS-2): the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust photographed live through their motion beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. Green 2026-12-25",
         "PP-48-part-parity-kas-ir-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
         "PP-47-part-parity-kas-ir-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-REPLAY): the parts of KAS, Station Science and Infernal Robotics Next in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalRobotics and KasLinks in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN",
+        "PP-100-part-parity-canadarm-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): the parts of IR-Canadarm stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-28",
+        "PP-101-part-parity-canadarm-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): the parts of IR-Canadarm in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the InfernalArms in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-28 on its second flight",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air, real against ghost from the b1-pad-craft pad host over one label, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); flown once INVALID on its dust half, dropped 2026-12-24; owed: a green flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -19393,7 +19422,8 @@ class PartActionSourceSyncTests(unittest.TestCase):
                   "RadiatorOffToken", "ActivateToken", "ExplodeToken", "ChuteToken",
                   "RunTestToken", "TransferToken", "ServoMaxToken", "ServoMinToken",
                   "RotorOnToken", "RotorOffToken", "RotorBrakeToken", "BreakPanelToken",
-                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken")
+                  "BreakWheelToken", "TakeDataToken", "CollectAllToken", "TakeAllToken",
+                  "JettisonToken")
         self.assertEqual(len(consts), len(hlib.PARTACTION_BUTTON_VALUES))
         for token, const in zip(hlib.PARTACTION_BUTTON_VALUES, consts):
             self.assertIn('internal const string %s = "%s";' % (const, token), text)
@@ -22776,7 +22806,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92 (todo PART-MOD-SUPPORT-PRIORITY): nine groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100 and PP-101 (todo PART-MOD-SUPPORT-PRIORITY): ten groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22790,12 +22820,13 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
         "hullcam": "HullCameraVDS",
+        "canadarm": "IRCanadarm",
         "impact": "Impact",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
-               "hullcam": (51, 52), "impact": (91, 92)}
+               "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = set()
 
@@ -22844,9 +22875,12 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
                     "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader",
-                    "IRConnectionSystem", "DockingFunctions", "Trajectories", "CameraTools",
+                    "IRConnectionSystem", "DockingFunctions", "IRKinematics", "Trajectories", "CameraTools",
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
-                    "KerbalEngineer"}
+                    "KerbalEngineer",
+                    "EasyVesselSwitch",
+                    # A decal alone in space explodes; the PartOverlays cells put them on a tank.
+                    "Shabby", "ConformalDecals"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 
@@ -24227,7 +24261,11 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         self.assertIn("if (settle || untilDocked)", text)
         self.assertIn("internal const double MaxDockSpeed = %.1f;" % hlib.DRIVEVESSEL_MAX_DOCK_SPEED,
                       text)
-        self.assertIn("parsed <= 0.0 || parsed > MaxDockSpeed", text)
+        self.assertIn("internal const double MaxDriveSpeed = %.1f;"
+                      % hlib.DRIVEVESSEL_MAX_DRIVE_SPEED, text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDockSpeed, out cap)", text)
+        self.assertIn("ParseMaxSpeed(maxSpeedRaw, MaxDriveSpeed, out maxSpeed)", text)
+        self.assertIn("parsed <= 0.0 || parsed > most", text)
         self.assertIn("internal const double MaxSettleBelow = %.1f;"
                       % hlib.DRIVEVESSEL_MAX_SETTLE_BELOW, text)
         self.assertIn("parsed <= 0.0 || parsed > MaxSettleBelow", text)
@@ -24252,7 +24290,7 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
         applier = self._source("TestCommands", "ParsekTestCommandAddon.DriveVessel.cs")
         self.assertIn("v.OnFlyByWire += DriveVesselFlyByWire;", applier)
         self.assertIn("v.OnFlyByWire -= DriveVesselFlyByWire;", applier)
-        self.assertIn("s.wheelThrottle = driveThrottle;", applier)
+        self.assertIn("s.wheelThrottle = TestCommandDriveVessel.ResolveDriveThrottle(driveThrottle,", applier)
         # The dock drive ends on stock's own couple of one of the vessel's Ready ports, and
         # every exit path unhooks it.
         self.assertIn("GameEvents.onPartCouple.Add(OnDriveVesselPartCouple);", applier)
@@ -24326,9 +24364,18 @@ class DriveVesselSourceSyncTests(unittest.TestCase):
                              "maxSpeed": bad})
                 self.assertEqual(1, len(errs), errs)
                 self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
-        errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "0.2"})
-        self.assertEqual(1, len(errs), errs)
-        self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
+        # A plain drive takes a cap of its own range; a settle and a crash drive take none.
+        self.assertEqual([], v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": "6"}))
+        for bad in ("0", "10.5", "nan"):
+            with self.subTest(driveMaxSpeed=bad):
+                errs = v(0, {"wheelThrottle": "0.5", "seconds": "30", "maxSpeed": bad})
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-invalid", errs[0])
+        for args in ({"settleBelow": "0.05"}, {"wheelThrottle": "1", "untilCrash": "true"}):
+            with self.subTest(args=args):
+                errs = v(0, dict(args, seconds="30", maxSpeed="6"))
+                self.assertEqual(1, len(errs), errs)
+                self.assertIn("drivevessel-maxspeed-arg-unexpected", errs[0])
         # Crash mode: untilCrash=true (the STRING), never with settle or dock.
         self.assertEqual([], v(0, {"wheelThrottle": "1", "seconds": "25", "untilCrash": "true"}))
         for bad in ("True", "1", True, "yes"):

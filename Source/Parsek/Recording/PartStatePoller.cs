@@ -110,8 +110,9 @@ namespace Parsek
 
         /// <summary>
         /// The first module of <paramref name="p"/> whose <c>moduleName</c> is RealChute's
-        /// <c>RealChuteModule</c>, or null. Matched by name: Parsek does not reference RealChute,
-        /// and a stock install has no such module, so this is a string compare per module.
+        /// <c>RealChuteModule</c> or Ferram's <c>RealChuteFAR</c> (read as one canopy,
+        /// <see cref="FerramChuteRead"/>), or null. Matched by name: Parsek references neither mod,
+        /// and a stock install has no such module, so this is two string compares per module.
         /// </summary>
         internal static PartModule FindRealChuteModule(Part p)
         {
@@ -119,8 +120,7 @@ namespace Parsek
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
-                if (module != null && string.Equals(module.moduleName,
-                        ParachuteProtoModuleRead.RealChuteModuleName, StringComparison.Ordinal))
+                if (module != null && ParachuteProtoModuleRead.IsCanopyModuleName(module.moduleName))
                     return module;
             }
             return null;
@@ -1281,7 +1281,8 @@ namespace Parsek
                     hasMovingSignal, movingSignal, positionValue, deadband, ut,
                     activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
                     roboticMotionWindows, sampleIntervalSeconds,
-                    out string movingSource, out _);
+                    out string movingSource, out _,
+                    FlightRecorder.TurnsWithoutEnd(module, moduleName));
 
                 if (loggedRoboticModuleKeys.Add(key))
                 {

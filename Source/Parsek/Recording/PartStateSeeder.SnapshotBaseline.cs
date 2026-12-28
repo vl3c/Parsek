@@ -282,6 +282,11 @@ namespace Parsek
                         if (baseline.realChuteCanopyStates == null)
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(module);
                         continue;
+                    case FerramChuteRead.ModuleName:
+                        if (baseline.realChuteCanopyStates == null)
+                            baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
+                                FerramChuteRead.BuildSavedNode(module, null));
+                        continue;
                     case ModPartModuleTable.StockLightModuleName:
                     case ModPartModuleTable.EvaLightModuleName:
                         hasModuleLight = true;

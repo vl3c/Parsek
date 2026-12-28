@@ -227,6 +227,28 @@ downloadUrl = "https://github.com/ChrisViral/RealChute/releases/download/v1.4.10
 sha256 = "8204d2f98e2e73a9f525b4b613f211be9e329cb4a89d0259557859f1f0292070"
 gamedataFolders = ["RealChute"]
 
+[ferram]
+# Ferram Aerospace Research Continued 0.17.0.13 (KSPModStewards; ferram4, dkavolis and others),
+# GPL-3.0, source read at the tag (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS). URL and digest are
+# CKAN's; the download of 2026-12-28 hashed to it. The zip also bundles KSPBurst,
+# ModularFlightIntegrator and ModuleManager, all left out. 2871592 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.17.0.13"
+downloadUrl = "https://github.com/KSPModStewards/Ferram-Aerospace-Research/releases/download/v0.17.0.13_testing/FAR_0.17.0.13_testing.zip"
+sha256 = "fc353995f27f745522999349d9f47c17fd864cf2c670d46e749d74bc8220e345"
+gamedataFolders = ["FerramAerospaceResearch"]
+
+[scaleredist]
+# 999_Scale_Redist.dll alone, off the zip of the tweakscale_rescaled pin: the assembly Ferram's
+# plugin references, without TweakScale itself.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.3.2.1"
+downloadUrl = "https://github.com/JonnyOThan/TweakScale/releases/download/3.3.2.1/TweakScale-3.3.2.1.zip"
+sha256 = "669199d6ec88eab5335ee96fc0066c6ac035edc332e079c627c636078847d38d"
+gamedataFolders = ["999_Scale_Redist.dll"]
+
 [outerplanetsmod]
 # Outer Planets Mod 2.2.12 (Poodmund), the planet pack the owner asked Parsek to support
 # first (2026-12-21, todo PLANET-MOD-SUPPORT-PRIORITY): Sarnus, Urlum, Neidon and Plock with
@@ -869,6 +891,19 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[easyvesselswitch]
+# Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
+# the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;
+# it does nothing until a key is held, except ease the camera over after a switch (0.3 s). The
+# checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/EasyVesselSwitch/ only. 161675 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.3"
+downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/EasyVesselSwitch_v2.3.zip"
+sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
+gamedataFolders = ["EasyVesselSwitch"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
@@ -906,6 +941,27 @@ version = "1.0.11"
 downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/v1.0.11/DockingFunctions_v1.0.11.zip"
 sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
 gamedataFolders = ["DockingFunctions"]
+
+[ircanadarm]
+# IR-Canadarm 1.0.3: the robot arms of the Shuttle and the station, with their latching ends and
+# grapple fixtures (todo INFERNAL-ROBOTICS-CONNECTION-PACKS). Parts only; its licence is
+# restricted, so none of its files is ever committed. 1480726 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.3"
+downloadUrl = "https://github.com/meirumeiru/IR-Canadarm/releases/download/v1.0.3/IR-Canadarm_v1.0.3.zip"
+sha256 = "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69"
+gamedataFolders = ["IRCanadarm"]
+
+[irkinematics]
+# IR-Kinematics 1.0.307: a window that moves a whole arm to a point through the servos' own
+# interface. No parts. 128441 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.307"
+downloadUrl = "https://github.com/meirumeiru/IR-Kinematics/releases/download/v1.0.307/IR-Kinematics_v1.0.307.zip"
+sha256 = "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e"
+gamedataFolders = ["IRKinematics"]
 
 # ---------------------------------------------------------------------------
 # Procedural part mods of modded-procedural (2026-12-23, todo PROCEDURAL-PART-SUPPORT). Each
@@ -960,6 +1016,17 @@ version = "1.0.1"
 downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
 sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
 gamedataFolders = ["000_SerializationFix"]
+
+[decouplershroud]
+# Decoupler Shroud 0.9.2 (linuxgurugamer): a shroud on every decoupler, and a decoupler of any
+# diameter (todo DECOUPLER-SHROUD-SUPPORT). MIT. Its DLL was compared with one built from the
+# source of the release, 2026-12-28. Needs SpaceTuxLibrary, pinned above. 1048171 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.2"
+downloadUrl = "https://github.com/linuxgurugamer/DecouplerShroud/releases/download/0.9.2/DecouplerShroud-1.12.5-0.9.2.zip"
+sha256 = "7208cd744b9f9d38f8685190ebcf839aaa2b6dca67730b010d7c8025b014c699"
+gamedataFolders = ["DecouplerShroud"]
 
 # ---------------------------------------------------------------------------
 # Part packs of modded-b9aero (2026-12-24, todo B9-SXT-VEN-PARTS): B9 Aerospace, SXT Continued,
@@ -1221,7 +1288,7 @@ sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
 [kspburst]
-# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite). It shares its folder with the compiler
+# KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite), for BurstPQS and Ferram. It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.
 mode = "release"
 kind = "gamedata-mod"
@@ -1241,6 +1308,19 @@ version = "1.7.4.11"
 downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7.4.11/KSPBurst_Compiler_1.7.4.11.zip"
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
+
+[backgroundresourceprocessing]
+# Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while
+# the player is away; the added mod of modded-background (2026-12-28, todo
+# BACKGROUND-RESOURCE-PROCESSING). MIT, source read at the tag and the release's DLLs compared with
+# it; the digest is also CKAN's. It needs ModuleManager 4.2.3, Harmony 2 and KSPBurst 1.7.4.11 or
+# newer. 660660 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.3.4"
+downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/releases/download/v0.3.4/BackgroundResourceProcessing.zip"
+sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
+gamedataFolders = ["BackgroundResourceProcessing"]
 
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
@@ -1342,3 +1422,25 @@ version = "1.6.4.1"
 downloadUrl = "https://github.com/linuxgurugamer/EngineLightRelit/releases/download/1.6.4.1/EngineLightRelit-1.12.0-1.6.4.1.zip"
 sha256 = "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88"
 gamedataFolders = ["EngineLightRelit"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
+# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[conformaldecals]
+# Conformal Decals 0.4.2 (Andrew Cassidy, code Apache-2.0): flags, texts and signs drawn on the part
+# they hang on (GhostDecal). Checksum from CKAN; the folder inside the zip is the one the mod's
+# packing script makes. 20075206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releases/download/0.4.2/ConformalDecals-0.4.2.zip"
+sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
+gamedataFolders = ["ConformalDecals"]
+gamedataRoot = "ConformalDecals-0.4.2/GameData"

@@ -91,9 +91,13 @@ Downloads are CKAN lifetime totals (section 6).
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
-| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
+| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. ConnectionSystem, Canadarm and Kinematics: built and flown green 2026-12-28 (lanes PP-100, PP-101). The legacy version is not covered (owner, 2026-12-28) | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Medium to large for Textures Unlimited; picked by the owner 2026-12-28, not started (section 10) |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
+
+Not ranked, asked for by the owner on 2026-12-28: Decoupler Shroud (todo DECOUPLER-SHROUD-SUPPORT). Built
+the way of row 12: replays draw the shroud and the mod's own decoupler in the size the player gave
+them. Lanes PP-93 and PP-94.
 
 Not ranked, in work since the owner's go of 2026-12-28, not supported yet: the career mods Contract
 Configurator (contracts across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown)
@@ -157,7 +161,9 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
    resource scan rule of 2026-10-06 applied to maps; he confirmed it on 2026-12-23.
 10. Infernal Robotics Next. Built and flown green 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
     recorded by the stock robotics poll (`PartStatePoller.PollRobotics`) and turn or slide on the
-    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`).
+    ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`). Its packs
+    (ConnectionSystem, Canadarm, Kinematics; owner go 2026-12-28) are todo
+    INFERNAL-ROBOTICS-CONNECTION-PACKS: walking arms, rotor mode and docks by their own ports.
 11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not
     modelled (`PartParityCaseAuthoring.TextureSwitchModules`, `skin-not-modelled:b9`). One
     adapter per switcher reads the chosen skin from the recording and applies it. B9 texture
@@ -243,7 +249,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | KIU Pack | not added up (seven packages, 29k to 40k each) | READ 2026-12-28 (compatibility notes, "KIU Pack"). No clash found; longer tanks, one engine cluster, a launch tower and the booster net need work (todo KIU-PACK-SUPPORT; owner's go 2026-12-28 for all of it, after the current bug fixes) |
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
-| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own, so none of them moves on a replay, and a dropped stage under its parachutes is taken for a crash (todo FERRAM-CHUTES-AND-FLAPS) |
+| Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own. Owner go 2026-12-28: parachutes, the descent of dropped stages, flaps, spoilers and cargo bays built 2026-12-28 (install `modded-ferram`, lanes FERR-1, FERR-2, PP-88, PP-90; todo FERRAM-CHUTES-AND-FLAPS) |
 | The rest of Umbra Space Industries: Konstruction, MKS, Life Support, Alcubierre warp drive | 0.34M to 0.58M | READ 2026-12-28 (compatibility notes, "Umbra Space Industries"). Konstruction and the missing MKS motions: owner go 2026-12-28, after the current bug fixes; the warp drive advised against |
 | Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS; owner's go 2026-12-28 for all three marks, after the current bug fixes) |
 | RealPlume | 1.10M | In work, a job of its own (section 9) |
@@ -252,7 +258,13 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
-(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
+(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green). In a far watch and a
+Mission Rewatch it shows the ship on screen since 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA, lanes KER-2
+and KER-3).
+
+Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
+reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
+install `modded-parts`, lane EVS-1).
 
 ### Far Future Technologies (Nertea)
 
@@ -289,7 +301,7 @@ per row:
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
 | Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
-| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Background Resource Processing is done (lane PP-130) |
 
 ## 9. In work since 2026-12-28
 
