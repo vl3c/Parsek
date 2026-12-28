@@ -240,10 +240,11 @@ namespace Parsek.Tests
                 && l.Contains("reason=UnlockTech with no science charge"));
         }
 
-        // catches: an ordinary research read as free, also when the charge is the first science
-        // change the recorder sees (old value NaN).
+        // catches: an ordinary research read as free, also when a strategy paid the whole price
+        // (value unchanged) or the charge is the first science change the recorder sees (NaN).
         [Theory]
         [InlineData(100.0)]
+        [InlineData(10.0)]
         [InlineData(double.NaN)]
         public void Research_AfterStocksCharge_IsFiledAtItsPrice(double scienceBefore)
         {
@@ -270,6 +271,20 @@ namespace Parsek.Tests
             recorder.NoteTechCharge(reason, before, after, ut);
             recorder.CaptureTechResearch(GiftTech, 90f, null, 5000.0, 10.0);
             Assert.Equal(0f, Assert.Single(TechRows()).Cost);
+        }
+
+        // catches: the science handler no longer noting the charge, which would file every
+        // ordinary research as free (the cells here call NoteTechCharge themselves).
+        [Fact]
+        public void ScienceHandler_NotesTheCharge_BeforeAnyReturn()
+        {
+            string source = SourceScanText.StripCSharpComments(
+                TooltipEchoBudgetTests.ReadParsekSource("GameActions/GameStateRecorder.cs"));
+            int start = source.IndexOf("private void OnScienceChanged(", StringComparison.Ordinal);
+            Assert.True(start >= 0);
+            int note = source.IndexOf("NoteTechCharge(reason.ToString(), oldScience, newScience", start, StringComparison.Ordinal);
+            int firstReturn = source.IndexOf("return;", start, StringComparison.Ordinal);
+            Assert.True(note > start && note < firstReturn);
         }
 
         [Fact]

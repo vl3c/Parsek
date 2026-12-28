@@ -767,13 +767,15 @@ namespace Parsek
         /// takes the science first (<c>AddScience(-scienceCost, RnDTechResearch)</c>, which fires
         /// OnScienceChanged) and only then calls <c>UnlockTech</c>, which fires
         /// OnTechnologyResearched (KSP 1.12.5, decompiled), so the charge is always seen before
-        /// its tech event. An unknown old value (NaN, the recorder's first change) counts as one.
+        /// its tech event. An unknown old value (NaN, the recorder's first change) counts as one, and
+        /// so does an unchanged one: a strategy may pay the whole price, and its share is a row of
+        /// its own.
         /// </summary>
         internal void NoteTechCharge(string reasonKey, double oldScience, double newScience, double ut)
         {
             if (!string.Equals(reasonKey, LedgerOrchestrator.TechResearchScienceReasonKey, StringComparison.Ordinal))
                 return;
-            if (newScience >= oldScience)
+            if (newScience > oldScience)
                 return;
             untakenTechChargeUt = ut;
         }
