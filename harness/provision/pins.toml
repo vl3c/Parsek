@@ -916,6 +916,20 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[kerballoons]
+# KerBalloons Continued 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT): balloons that lift a ship
+# through the air of Kerbin, Duna, Eve and Laythe, parachutes and service bays (todo KERBALLOONS-SUPPORT,
+# owner go 2026-12-28). It needs ModuleManager, B9PartSwitch, ToolbarControl, ClickThroughBlocker and
+# SpaceTuxLibrary (dev install). Its source was read whole and the DLL decompiles to it; the checksum is
+# also CKAN's. It keeps its balloon table under its own PluginData and writes nothing there.
+# Zip layout confirmed at the download of 2026-12-28: GameData/KerBalloons/. 2157732 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.0.1"
+downloadUrl = "https://github.com/linuxgurugamer/KerballoonsReinflated/releases/download/0.6.0.1/KerBalloons-1.12.0-0.6.0.1.zip"
+sha256 = "9c669aaa824b78deae9b16d19735d8fffa8e05d971be0bda892fa90f7bdf6f0c"
+gamedataFolders = ["KerBalloons"]
+
 [easyvesselswitch]
 # Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
 # the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;

@@ -22821,7 +22821,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): eleven groups of the pinned part mods on
+    """PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105 and PP-124 to PP-126 (todo PART-MOD-SUPPORT-PRIORITY): twelve groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22835,17 +22835,20 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "scansat": "SCANsat",
         "kas-ir": "KAS,StationScience,MagicSmokeIndustries",
         "hullcam": "HullCameraVDS",
+        "kerballoons": "KerBalloons",
         "canadarm": "IRCanadarm",
         "impact": "Impact",
         "flexible-docking": "FlexoDocking",
         "feline": "KerbetrotterLtd",
     }
     # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans;
+    # of KerBalloons only two plain service bays, and BLN-1 flies the balloon.
     # Flexible Docking's tubes have one skin, and a state case shows the stowed reference.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47),
                "hullcam": (51, 52), "canadarm": (100, 101), "impact": (91, 92),
-               "flexible-docking": (None, 126), "feline": (124, 125)}
+               "flexible-docking": (None, 126), "kerballoons": (105, None),
+               "feline": (124, 125)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
     UNFLOWN: set = {124, 125}
 

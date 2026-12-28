@@ -29,6 +29,9 @@ namespace Parsek
         public Quaternion fromRotation, toRotation;
         public bool slideTurns;
         public double unitsPerSecond = 1.0;
+        /// <summary>A KerBalloons balloon, posed by <see cref="GhostPlaybackLogic.UpdateKerBalloons"/>; null
+        /// for every other pose.</summary>
+        public KerBalloonGhost balloon;
         /// <summary>The rate on the way to the rest; NaN when it is the same.</summary>
         public double backUnitsPerSecond = double.NaN;
 
@@ -102,6 +105,11 @@ namespace Parsek
         /// <summary>Pure: sends a pose to a target, from where it stands or at once.</summary>
         internal static void SendModPose(ModPoseGhostInfo p, double target, double ut, bool snap)
         {
+            if (p.balloon != null)
+            {
+                SendKerBalloon(p, target, ut, snap);
+                return;
+            }
             p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
             p.segmentStartUT = ut;
             p.segmentRate = double.NaN;
@@ -173,7 +181,8 @@ namespace Parsek
                 for (int n = 0; baseline.modPoseTargets != null && n < baseline.modPoseTargets.Count; n++)
                     if (baseline.modPoseTargets[n].Key == p.ordinal) saved = baseline.modPoseTargets[n].Value;
                 SetModPoseSpawn(p, saved);
-                if (MayWriteModPose(state, p)) WriteModPose(p, p.spawnTarget);
+                if (p.balloon != null) DriveKerBalloon(state, p, KerBalloonFillAt(p, 0.0));
+                else if (MayWriteModPose(state, p)) WriteModPose(p, p.spawnTarget);
                 applied++;
             }
             return applied;
@@ -217,7 +226,7 @@ namespace Parsek
             p.held = evt.value;
             p.refolded = false;
             if (p.folded) return GhostPartEventOutcome.Applied;
-            if (p.target == evt.value) return GhostPartEventOutcome.AlreadyInState;
+            if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
             // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
@@ -231,6 +240,11 @@ namespace Parsek
             int moved = 0;
             for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
             {
+                if (synth.modPoses[i].balloon != null)
+                {
+                    if (DriveKerBalloon(state, synth.modPoses[i], KerBalloonFillAt(synth.modPoses[i], currentUT))) moved++;
+                    continue;
+                }
                 double value = ModPoseValueAt(synth.modPoses[i], currentUT);
                 // The deploy clip writes the whole of a transform a held clip shares with it.
                 if (!MayWriteModPose(state, synth.modPoses[i])
@@ -251,6 +265,12 @@ namespace Parsek
             {
                 if (!MayWriteModPose(state, synth.modPoses[i])
                     || synth.modPoses[i].writtenValue == synth.modPoses[i].spawnTarget) continue;
+                if (synth.modPoses[i].balloon != null)
+                {
+                    SendKerBalloon(synth.modPoses[i], synth.modPoses[i].spawnTarget, 0.0, snap: true);
+                    if (DriveKerBalloon(state, synth.modPoses[i], KerBalloonFillAt(synth.modPoses[i], 0.0))) restored++;
+                    continue;
+                }
                 WriteModPose(synth.modPoses[i], synth.modPoses[i].spawnTarget);
                 restored++;
             }

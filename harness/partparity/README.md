@@ -68,6 +68,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | no |
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
+| PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
 | PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | no |
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | no |

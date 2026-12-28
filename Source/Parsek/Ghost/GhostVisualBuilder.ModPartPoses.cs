@@ -33,8 +33,10 @@ namespace Parsek
                     ModPoseRow pose = row.poses[i];
                     if (!ModPartPoses.HasPose(pose, module)) continue;
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
-                    ModPoseGhostInfo info = pose.IsChoice
-                        ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out string missing)
+                    ModPoseGhostInfo info = pose.kind == ModPoseKind.Balloon
+                        ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out string missing)
+                        : pose.IsChoice
+                        ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out missing)
                         : BindModPose(pose, module, saved, left, prefab.transform, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {

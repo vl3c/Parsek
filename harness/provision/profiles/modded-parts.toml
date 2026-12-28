@@ -20,6 +20,7 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
 # Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
 # Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE),
+# KerBalloons Continued (2026-12-28, todo KERBALLOONS-SUPPORT)
 # and Feline Utility Rovers (2026-12-28, todo FELINE-ROVER-PARTS).
 # The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-124 to PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
@@ -299,6 +300,12 @@ name = "FlexibleDocking"
 required = true
 pin = "flexibledocking"
 reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
+
+[[optionalMods]]
+name = "KerBalloons"
+required = true
+pin = "kerballoons"
+reason = "Owner go 2026-12-28 (todo KERBALLOONS-SUPPORT): KerBalloons Continued 0.6.0.1, its balloons on replays; lane BLN-1."
 
 [[optionalMods]]
 name = "FelineUtilityRovers"

@@ -729,9 +729,8 @@ namespace Parsek
                 for (int c = 0; e.clips != null && c < e.clips.Count; c++)
                     Append(PollClip(e.clips[c], e.module, e.part.persistentId, partName, sets, ut), e, sink);
                 for (int n = 0; e.poses != null && n < e.poses.Count; n++)
-                    Append(ModPartPoses.CheckTarget(
-                        e.poses[n], ModPartPoses.Read(e.poses[n], e.module),
-                        e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
+                    Append(ModPartPoses.PollTarget(
+                        e.poses[n], e.module, e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
             }
         }
 
