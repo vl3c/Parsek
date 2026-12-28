@@ -27,6 +27,10 @@ namespace Parsek
         /// craft's is about 0.995.</summary>
         internal const double MinBelowParabola = 1e-9;
         internal const double MinAboveParabola = 1e-6;
+        /// <summary>A fast pass of a very light moon has an axis under a metre on a path kilometres wide (mu / v^2: 0.7 m at 340 m/s
+        /// from Gilly), so an open orbit is measured by its periapsis distance too, as
+        /// <see cref="TrajectoryMath.HasUsableOrbitSegmentElements"/> does. Below this axis none is taken: no ship is that fast.</summary>
+        internal const double MinOpenAxisMeters = 1e-6;
         /// <summary>For the mean anomaly in radians (of an open orbit, over its eccentricity) and the other
         /// angles in degrees.</summary>
         internal const double MaxAngle = 1e6;
@@ -44,7 +48,8 @@ namespace Parsek
             double a = segment.semiMajorAxis;
             // Written so that a value that is not a number fails.
             bool closed = e >= 0.0 && e <= 1.0 - MinBelowParabola && a >= TrajectoryMath.MinUsableOrbitSemiMajorAxisMeters;
-            bool open = e >= 1.0 + MinAboveParabola && a <= -TrajectoryMath.MinUsableOrbitSemiMajorAxisMeters;
+            bool open = e >= 1.0 + MinAboveParabola && (a <= -TrajectoryMath.MinUsableOrbitSemiMajorAxisMeters
+                || (a <= -MinOpenAxisMeters && a * (1.0 - e) >= TrajectoryMath.MinUsableOrbitSemiMajorAxisMeters));
             if (!(closed || open)
                 || !IsAngle(segment.inclination) || !IsAngle(segment.longitudeOfAscendingNode)
                 || !IsAngle(segment.argumentOfPeriapsis))

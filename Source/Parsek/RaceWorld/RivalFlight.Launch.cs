@@ -131,11 +131,30 @@ namespace Parsek
             }
         }
 
+        // The turns that count for a part: the first of each body, or those with its number.
+        private static List<StandingLoopTilt> TiltsOf(StandingLoopLaunch launch, in StandingLoopPart part)
+        {
+            if (part.Tilt == 0)
+                return launch.Tilts;
+            var of = new List<StandingLoopTilt>();
+            for (int i = 0; i < launch.Tilts.Count; i++)
+            {
+                int before = 0;
+                for (int k = 0; k < i; k++)
+                    before += launch.Tilts[k].BodyName == launch.Tilts[i].BodyName ? 1 : 0;
+                if (before == part.Tilt)
+                    of.Add(launch.Tilts[i]);
+            }
+            return of;
+        }
+
         internal static TrajectoryMath.AxisTurn? TiltAt(List<StandingLoopTilt> tilts, string bodyName)
         {
             for (int i = 0; tilts != null && i < tilts.Count; i++)
                 if (tilts[i].BodyName == bodyName)
                 {
+                    if (tilts[i].Degrees == 0.0)
+                        return null;
                     double latitude = tilts[i].AxisLatitude * (Math.PI / 180.0), longitude = tilts[i].AxisLongitude * (Math.PI / 180.0), wide = Math.Cos(latitude);
                     return TrajectoryMath.AxisTurn.About(new Vector3d(wide * Math.Cos(longitude), wide * Math.Sin(longitude), Math.Sin(latitude)), tilts[i].Degrees);
                 }
@@ -160,7 +179,7 @@ namespace Parsek
                 hurries = null;
             return new Turned
             {
-                Hurries = hurries, Clock = clock, ClockBy = clockBy, By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, Tilts = part.Orbit >= 0 && part.Beside == 0 ? null : launch.Tilts, FromUT = Math.Max(from, notBefore),
+                Hurries = hurries, Clock = clock, ClockBy = clockBy, By = from - part.RecordedUT, Turn = launch.TurnDegrees + part.TurnDegrees, Tilts = part.Orbit >= 0 && part.Beside == 0 ? null : TiltsOf(launch, part), FromUT = Math.Max(from, notBefore),
                 UntilUT = Math.Max(until, notBefore), RecordedFrom = part.RecordedUT,
                 RecordedUntil = part.Stands ? part.RecordedUT : part.RecordedUT + part.Seconds,
             };

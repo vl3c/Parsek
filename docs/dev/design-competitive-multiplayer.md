@@ -370,7 +370,7 @@ section below still describes today's build, it names the ruling. The tasks are 
 - "multiplayer saves should only be able to be opened with Parsek" (8, case 22, R7-11).
 - A rival's loops and supply routes: "ghosts and map icons + trajectories should be rendered for these also". This
   replaces "a rival flight plays once, at its date" (7.7, 15.5, R7-12). Loops round one planet, to its moons and
-  to planets are built 2026-12-27, and those that dock with a station round Kerbin; supply routes 2026-12-27 too; other stations come later.
+  to planets are built 2026-12-27, supply routes and all stations and bases to 2026-12-28, tours past several planets last.
 - Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
@@ -379,6 +379,15 @@ section below still describes today's build, it names the ruling. The tasks are 
   auto-flights system with 2, 3, 4 players which will basically be scripted flights :)". So the games of two, three and
   four players are flown by the harness on one PC before a second person is asked for (`plans/multiplayer/r7-owner-review.md`
   section 5).
+
+**2026-12-28**, after a look at the Achievements mod, from which only the idea is taken ("preferably we can take some ideas
+from it instead of adding it as a dependency"):
+
+- Achievements of our own, such as an anomaly found, back on the pad from space, flags on many worlds, all moons of a planet:
+  "with points, but there are extra entries in the scoring table, don't change the scoring system we already have" (7.9, R7-15;
+  not built).
+- An anomaly is never named: "don't mention what the anomaly is - just mention that a player found an anomaly on a planet; if
+  other players are curious they can go investigate where the flags are" (7.9, R7-15).
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
@@ -665,7 +674,7 @@ saves/<save>/Parsek/Race/
 | Committed, effective recordings, as copies made for sharing: trajectory, part events, ghost snapshot, flag events (with who planted the flag) | Funds, science, reputation and every ledger row except the milestone dates below. The save's own trajectory file holds the first three at every point, so it is never shared as it is: the copy has them set to zero (6.3) |
 | Tree topology (so debris and stages replay with their parent) | Contracts, strategies, tech, part purchases |
 | Vessel and mission names; one that is a kerbal's name goes out as "Kerbal on EVA", and a rescue contract's ship without the kerbal ("Kerbal's Shipwreck"); a name the player typed goes out as typed | The roster, crew assignments, kerbal stats, and kerbal names anywhere but on a flag |
-| Milestone table: ladder milestone id, game date reached, the recording that reached it | Vessel snapshots used for spawning (rivals never spawn) |
+| Milestone table: stock milestone id (every once-ever one, on the ladder or not), game date reached, the recording that reached it | Vessel snapshots used for spawning (rivals never spawn) |
 | Leftovers: which flights left a vessel in the world, from when until when | Rewind points, quicksaves, unmerged flights, an open Re-Fly session |
 | Look, display name, site slot | A route's cargo, its stock and money, and why it waits |
 | The loops the player flies (7.7): which recordings, and from when until when. Of a plain one the first launch and the time between launches; of one to a moon or round the Sun its next 12 launches and its newest 40 past ones, each with its date, its turn and the orbits it is aimed on | Every other loop, which shows its flight once; the exporter logs why |
@@ -972,8 +981,11 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               longitude of an axis, degrees) is how what was
                               recorded at that body is turned into the orbit of a
                               station there before it is turned about the body's
-                              own axis; one for each body at most, and the launch's own
-                              orbits have it already. A WAY is written once for all
+                              own axis; the launch's own orbits have it already. A
+                              flight that is at a body twice may have several there:
+                              a part takes the first, or the one its seventh word
+                              names (from 1; the sixth is 0 then where it is beside no
+                              station), and 0 degrees are no turn. A WAY is written once for all
                               launches that fly alike; a part is seconds after the
                               launch, the recorded date, its length, degrees beside
                               the launch's turn, and "-" for the recording, "stands"
@@ -2429,7 +2441,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
     A ship that starts at a station leaves the rival's station in the same way. At a base on the ground it flies its own path; once
     the base was moved, no launch that starts there is told. While it is docked on its way, only the ship is drawn (`HIDES`, 6.1), since the station stands there by itself. Docked for more than about a quarter of an hour, it has samples for the
     minutes round the date that is shown only, written again as the clock goes on, and is on the station's own orbit before and after them and with a clock too fast to see the difference (`RivalFlight.Stay.cs`). A launch that flies beside a station,
-    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. A ship that is led in along the orbit of its station (at Duna and Ike) is told so: how far it is ahead or behind, above and beside, along that orbit.
+    not docked, for longer than a lap up to 1,300 km over Kerbin is left out. A ship that comes to its station a little early or late flies its way there faster or slower and comes back to its clock after the dock, as its owner sees it. A ship that is led in along the orbit of its station (at Duna and Ike) is told so: how far it is ahead or behind, above and beside, along that orbit. A tour past several planets, or out and home again, is told launch by launch like a flight to one planet.
+    Left out is a ship that waits on an orbit while it is on the way from one station over to the next.
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
@@ -2774,6 +2787,38 @@ docking 5. A docking counts in orbit only; stock's own node also takes one on th
 The table is written in `LadderStandard1` (93 rows, 4560 points), so a mod that changes what stock pays changes no board.
 It keeps the id `standard-1`: no player has a game with the points of before. From the release on, a change of points is a
 new id beside the old table.
+
+**Extra entries: achievements** (owner, 2026-12-28: "with points, but there are extra entries in the scoring table, don't
+change the scoring system we already have"; R7-15, not built). The 93 rows above keep their points, and the places, the proof
+and the marks of 7.8 hold for the new rows as for every other. 23 rows, 683 points, so a full table is 116 rows and 5243 points.
+The owner chose the kinds; the exact rows and points below were filled in from his rule that points follow stock, and he can
+change any of them until the release.
+
+| Row | Points | Reached when |
+|---|---|---|
+| An anomaly on a world: Kerbin 5, Mun 17, Minmus 19, Eve, Duna and Ike 28, Gilly and Dres 32, Moho 36, Laythe, Vall, Tylo, Bop and Pol 40, Eeloo 47 | 472 | the player finds the first anomaly there, whichever it is |
+| Landing back at the own space center, on the own runway, on the own launch pad | 5 each | stock counts it: a landing there from flight, by a ship that has been in space |
+| Landed on both moons of Kerbin | 35 | the later of the two landings |
+| Landed on all five moons of Jool | 74 | the last of the five |
+| Flags on 5, 10 and all 14 worlds | 21, 30, 36 | the flag that makes the number; Kerbin does not count |
+
+- **Points.** An anomaly is worth what stock's formula gives for a point of interest at that world, one point per 1,000 funds as
+  above. Stock gives a free technology in place of funds for the green monoliths; the row is worth the same. The three landings bring
+  no funds in stock and get what it pays for a stunt at Kerbin. Stock has nothing like the last two kinds: all moons is worth one more
+  landing on the dearest of them, and the flags one more flag at Duna, at a moon of Jool and at Eeloo.
+- **An anomaly keeps its secret.** The window, its hovers and the messages say "Mun anomaly" and "Ana: Mun anomaly, day 31 (1st)", to every
+  player, never which one it was or where. Who is curious looks for the finder's flag or watches the flight. One row for a world, so
+  a second anomaly there brings nothing and nothing tells whether two players found the same. The shared file
+  holds stock's own id (`POIMunUFO`), as for every milestone, and no screen shows it.
+- **Launch sites are no anomalies.** Seven of stock's points of interest are launch sites (the island and desert airfields,
+  Woomerang and four more to be discovered) and count for nothing here.
+- **An anomaly stands in the same place for everybody,** the green monoliths too, whose places stock draws anew for every save. Create and
+  Join draw them from the game's own id, so the flag beside one leads the others to it.
+- **A set is as good as its parts.** Only landings and flags that score by themselves count toward the moons and the flags, so one made with
+  a cheat, or not proved, does not complete a set. A landing here is a landing or a splashdown, as in the table above.
+- **Left out:** buzzing the tower, because stock looks for it at the place of its own space center, where only one of the four
+  players lives; what the others cannot see, such as funds, reputation, contracts and technology (4.3); and what needs new data in
+  the shared files, such as a single stage to orbit or a landing at a pole.
 
 A docking's proof is a key of its own in the standing, `inOrbit` on its milestone (6.1): the docked ship starts a new
 piece of the recording at that second, and the exporter writes the key when that piece began in orbit. The piece of two ships that docked while the player flew a third one has no start

@@ -95,7 +95,7 @@ namespace Parsek
             if (aimed == null || !aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
                 return;
             // The way there is as far from the station as it was from the recorded one with both turned alike.
-            if (!IsSameTilt(look.Tilt, aimed.Tilt))
+            if (!LaunchStretch.IsSameTilt(look.Tilt, aimed.Tilt))
             {
                 look = Refuse(look, Tilted, rows[index], at);
                 return;
@@ -249,19 +249,17 @@ namespace Parsek
             look.On = coast.HasValue && look.Tilt.HasValue ? look.Tilt.Value.Turn(coast.Value) : coast;
         }
 
-        // The flight's own ships are told by their recordings, and a station that one of them flies to by its plan. Any other may
-        // be a vessel of the game that nobody asked about.
-        private bool IsBesideAKnownShip(in TrackSection section)
+        // The flight's own ships are told by their recordings. Beside a vessel that a section names by its number alone a ship is
+        // drawn on its own samples (ForeignAnchorSection), and beside the real one only where a plan leads it there, which is told
+        // apart. A recording looped beside a live vessel is neither.
+        private bool IsBesideAKnownShip(in TrackSection section, Recording rec)
         {
             if (Stations == null)
                 return false;
             string anchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
             if (!string.IsNullOrEmpty(anchor))
                 return tree != null && tree.Recordings.ContainsKey(anchor);
-            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
-                if (plan.StationPid == section.anchorVesselId)
-                    return true;
-            return false;
+            return ForeignAnchorSection.IsForeignAnchored(section, rec.LoopAnchorVesselId);
         }
 
         /// <summary>

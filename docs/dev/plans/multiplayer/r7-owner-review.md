@@ -292,6 +292,39 @@ Owner: "we need notification messages in the color of the player when they do so
   - *Parked ships* open from 80 km and are drawn from 50 km (design 7.7). That was decided on 2026-12-23 (a84f56900), only the design was not changed then.
   - *The index* names the pull requests of R7-06 to R7-13.
 
+### R7-15 Achievements as extra entries of the scoring table
+
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After R7-12 and before the first release with multiplayer:
+  until then `standard-1` can take rows, afterwards a new table needs a new id beside it.
+- **What the player gets:** the 23 rows of design 7.9 "Extra entries", in all three tabs and in the messages, like every other row.
+- **What is there already** (read in the code, not flown): stock's progress nodes `POI<world><name>`, `KSCLanding`,
+  `RunwayLanding` and `LaunchPadLanding` are once-ever nodes, the recorder takes every one of them (`GameStateRecorder`), and
+  the exporter writes every once-ever row, on the ladder or not (`RaceExportSource.Milestones`). A row takes several stock ids, whichever
+  came first (`LadderMilestone.StockIds`). So the anomalies and the three landings need no new key in the shared files.
+- **To build:**
+  1. The rows in `LadderStandard1`: one for the anomalies of each world with all of its ids except the seven launch sites, and the three
+     landings. `RaceLadder.BodyOf` finds no world in `POIMunUFO`, so the row has to say it, for the grouping of the tabs.
+  2. `MilestoneWords`: "Mun anomaly", "Back at the space center", "Back on the runway", "Back on the launch pad". A test that no id of an
+     anomaly and no name of one comes out of the words, the hovers or the messages.
+  3. The sets (moons, flags) are a second kind of row: worked out in `RaceBoard` from the entries that score, with the date and the
+     flight of the entry that completes the set. The flags read `FlagPlant` alone, because the row "EVA or flag" also takes a walk.
+     Under "no retakes" a set follows the date that completes it.
+  4. One place for the green monoliths in every player's game (read in the decompiled game, not flown). Stock puts each with
+     `PQSCity.Randomize`, which draws from `Game.Seed` and the names of the monolith and its world alone, and takes the first spot on dry land
+     at least 4 km from the space center. The seed is a public number that `Game` draws once for a new save and writes into it.
+     `ParsekRaceSetup`'s `Mark` runs for Create and Join before the first save is written: there the seed is set to a stable hash of the race id
+     (not `GetHashCode`, and never -1, which means "draw one"). It needs no key in any file, and saves that exist keep their monoliths. Stock
+     reads the seed for two more things: which free technology a monolith gives and which anomalies KerbNet shows on a day. Both are then alike
+     for everybody too. Only a spot within 4 km of one player's own space center would send that player's monolith on Kerbin elsewhere.
+  5. The golden table of `LadderStandard1Tests` (116 rows, 5243 points) with `StockPays` for `POINTOFINTEREST` and `STUNT`, the
+     window pictures and the user guide.
+- **To settle by a flight before the rows are trusted:**
+  1. No fixture holds a row of these nodes. One anomaly and one landing on the runway, read in the shared file.
+  2. The three landings at a space center that is not stock's: `landedAt` follows the buildings there, but only a ship
+     set down on the pad and the grounds was tried (`RaceSitesInGameTests.Science`).
+  3. Two saves of one game have their green monoliths at the same latitude and longitude, on Kerbin and on the Mun.
+  4. No player may get an anomaly for nothing at their own space center: the distance from the four sites to the nearest one.
+
 ### R7-11 A multiplayer save opens only with Parsek
 
 Owner: "multiplayer saves should only be able to be opened with Parsek".
@@ -463,7 +496,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   loop: the old row ends there and a new one begins. Too many rows for a standing cost the launches that have left first. A row has 52 at most:
   rewinds over less than it holds would leave ever more ahead of the clock, and a reader takes 100.
 - *When they are read:* 12 launches take 9 to 80 ms in all, one at most 7 ms (25 ms for the very first, on mono in the tests). `Missions/LaunchList.cs` reads them one by one, for 5 ms at each
-  look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing is searched for: the loops whose launches are (`tour`) are refused before one is
+  look of the exchange, once a second; until it is through, nothing is said of that loop and its row stays. Nothing was searched for: the loops whose launches are (`tour`) were refused then (told since "As built, the last shapes") before one was
   asked for, and a launch that took over 100 ms is the last until the next one has left. The row then has fewer ahead.
 - *One launch that cannot be said* is left out alone (`launch left out:`), and the loop only when none can. The rest is refused as in "As built, the reader".
 - *An older build* drops the row by its kind and shows the flight once.
@@ -572,9 +605,9 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 
 - *What was missing:* a launch to a station round another body is turned into that station's orbit first, about an axis that is not the body's pole, and then about the pole. Only the second
   turn was in the file, so such a launch was left out (`tilted-turn`): three of four ships to a station round the Mun, nearly all to Minmus, Duna and Jool.
-- *Now* a `LAUNCH` says that first turn, once for each body: `tilt = Minmus -2.22 -59.77 10.58` (latitude and longitude of the axis, degrees). It is said in space at the date of the launch, so it is the
+- *Now* a `LAUNCH` says that first turn, once for each body (since pull request 11 as often as the launch needs): `tilt = Minmus -2.22 -59.77 10.58` (latitude and longitude of the axis, degrees). It is said in space at the date of the launch, so it is the
   same for every part at that body. The reader (`LaunchStretches.cs`, `TryReadTilt`) takes it from the launch's own trajectory; orbits of the launch are told turned already.
-  `tilted-turn` is still the reason where a ship stands on the ground of a body that is turned so, or where one launch has two turns at one body.
+  `tilted-turn` is still the reason where a ship stands on the ground of a body that is turned so (and was, until pull request 11, where one launch has two turns at one body).
 - *Drawn:* `RivalFlight.Launch.cs` turns samples and recorded orbits by it before the pole turn, `RivalFlight.Beside.cs` the way to the station.
 - *Told now:* 75 of the 167 routes that the 76 committed flights (20) and the forged ones (147) offer, 23 of them by this. Left out: `starts-at-a-station` 41, `station-on-the-ground` 30, `hides-parts` 13,
   `led-along-the-station's-orbit` 6, `tour` 2. Of the 76 loops 49: `minmus-duna`, `minmus-kpark-duna` and `minmus-station` are new.
@@ -663,6 +696,31 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
   ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
 - *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
   No lane shows such a ship yet.
+
+**As built, the last shapes** (2026-12-28; pull request 11; design 6.1, 7.7)
+
+- *What was missing:* what the parts before had left out: loops and routes past other planets, or out and home again (a tour), whose launches are searched for one by one; two turns at one tilted
+  body in one launch; two routes with a ship beside another ship, and one with an orbit that no reader took.
+- *Tours:* the reader asks the launch itself for the path it draws (`ILaunchPath.Beside`, `LaunchStretches.OfTheWindow`), for the ship and for what it drops. A tour that goes round Kerbin before it leaves is told on
+  the orbit it flies there (`ReadCircling`): that orbit is turned already.
+- *While a launch is searched for:* each start of KSP finds the launches of a tour anew, for seconds. Until the search is past the clock the list counts as not read (`LaunchList.IsSearchedFor`), so the row
+  the others have stays as it is; the other loops are read meanwhile.
+- *Two turns at one body:* a `LAUNCH` may have several `tilt` lines for one body, and a part names the one it takes with a seventh word. The first needs no word, so rows as before read as before.
+- *Beside another ship:* where a recording names the ship beside it by its number in the game alone, the own game draws the ship on its own samples (`ForeignAnchorSection`), so it is told, whether that other
+  ship is still there or not (`IsBesideAKnownShip`).
+- *A station that is gone or was moved:* `WithItsStationMovedOrGone_AFriendSeesTheLoopGoOn_AsItsOwnerDoes` flies the loops with their station lost, and 60 degrees further along its orbit. A loop goes on without it, and
+  a friend sees it as its owner does. Over to a station that far away the ship crosses hundreds of km in 20 s; there a friend's copy is up to 180 m beside it, 0.03% of the way, and within 2 cm once it is there.
+- *The orbit:* a fast pass of a very light moon has an axis of less than a metre on a path of kilometres. The own game measures such a path by its lowest point, and `StockOrbitLimits` does the same now, down
+  to a thousandth of a millimetre; stock's solver ends there within a few steps (`AFastPassOfALightMoon_IsSolvedInAFewSteps`).
+- *Told now:* 73 of the 76 loops and 167 of the 168 routes (one more than the parts before counted). Left out: `station-stay-recorded` as a route, `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c`
+  (`station-on-the-ground`) and `interbody-route` (`waits-between-two-bodies`).
+- *The one route left:* its ship waits for its station while it is on the way over to it from the one it left. The own game draws it round an orbit then and part of the way over at once, up to 10 km beside that orbit.
+  Told as that orbit alone, the ship would jump by as much when the wait begins, so it stays out (`beside-another-ship`).
+- *How exact:* three launches, 50 dates: the tours within a millimetre, the route home by the first station within 4 cm.
+- *An orbit that is only turned:* a turn about the pole gives an orbit other last digits, and which ones hangs on the angle and the machine. Up to 1e-9 degrees of tilt and lowest point are rounding, so the launch is
+  told on the recorded orbit with a turn at every angle (`LaunchStretchReader.TryRecordedTurned`); held to the digit, the same launch was told now that way and now on an orbit of its own.
+- *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
+- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna (green, run 2026-12-28_1700); no lane shows two turns.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 

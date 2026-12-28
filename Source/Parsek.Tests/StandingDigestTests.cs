@@ -161,7 +161,7 @@ namespace Parsek.Tests
             Assert.Equal("BodyName AxisLatitude AxisLongitude Degrees", fields(typeof(StandingLoopTilt)));
             Assert.Equal("Ships", fields(typeof(StandingLoopWay)));
             Assert.Equal("RecordingId Parts Besides", fields(typeof(StandingLoopWayShip)));
-            Assert.Equal("AfterSeconds RecordedUT Seconds TurnDegrees Stands InSpace Orbit Beside", fields(typeof(StandingLoopPart)));
+            Assert.Equal("AfterSeconds RecordedUT Seconds TurnDegrees Stands InSpace Orbit Beside Tilt", fields(typeof(StandingLoopPart)));
             // The flight that left the station there and where the ship is beside it: no name of a station.
             Assert.Equal("RecordingId Orbit ByShipsClock From ComesFromUT ComesUntilUT LeavesFromUT LeavesUntilUT Then ThenX ThenY ThenZ Places Along", fields(typeof(StandingLoopBeside)));
             Assert.Equal("RecordedUT X Y Z RotationX RotationY RotationZ RotationW", fields(typeof(StandingLoopPlace)));
