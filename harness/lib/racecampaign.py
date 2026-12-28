@@ -42,7 +42,7 @@ SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "har
 PLAYER_KEYS = ("name", "id", "slot")
 JOIN_LOOK_KEY = "joinLook"
 LANE_KEYS = ("id", "player", "from", "flies", "day", "second", "folder", "takes", "gate", "status",
-             "look", "countSlack", "armStructure")
+             "look", "countSlack", "armStructure", "scienceLeft", "recoverScience")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
@@ -50,6 +50,10 @@ END_FAR_OFF = "2099-12-31T00:00:00Z"
 GATE_SYNCED = "synced"
 GATE_SHARED = "shared"
 GATES = (GATE_SYNCED, GATE_SHARED)
+RECOVER_FLOOR = "recoverMinScienceGain"
+# What a lane covers, by the mode its harvest must find.
+MODE_COVERS = {"CAREER": (["career"], ["campaign"]),
+               "SCIENCE_SANDBOX": (["science-mode"], ["campaign", "science-game"])}
 
 KERBIN_DAY_SECONDS = 21600
 SHORT_ID_LENGTH = 8          # RaceIds.ShortLength
@@ -113,6 +117,8 @@ class Lane:
     count_slack: int = 0
     flies: bool = True           # False: the turn only exchanges and looks at the board
     arm_structure: bool = False  # the structure facets gate, not only report
+    science_left: float = None   # after the node, where the flights before earn other than the stage's own save holds
+    recover_science: float = None   # the least the recovery must pay, where the stage's own floor would take a repeat for a first
 
     @property
     def short(self) -> str:
@@ -202,6 +208,8 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
     keys(obj, SCHEDULE_KEYS, "schedule")
     if obj.get("schema") != SCHEDULE_SCHEMA:
         problems.append("schema must be %d" % SCHEDULE_SCHEMA)
+    if (obj.get("harvest") or {}).get("expectMode", "CAREER") not in MODE_COVERS:
+        problems.append("harvest.expectMode is one of %s" % ", ".join(MODE_COVERS))
     for key in ("name", "description", "startFolder", "overlay"):
         if not isinstance(obj.get(key), str) or not obj.get(key):
             problems.append("%s is required" % key)
@@ -282,13 +290,25 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
                     second, tuple(folders), tuple(takes), str(row.get("gate")),
                     str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
-                    row.get("countSlack", 0), flies, row.get("armStructure", False))
+                    row.get("countSlack", 0), flies, row.get("armStructure", False), row.get("scienceLeft"),
+                    row.get("recoverScience"))
         if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
             problems.append("%s: countSlack is a number of recordings, and goes with the first "
                             "flight" % where)
         if lane.arm_structure not in (True, False) or (lane.arm_structure and lane.unflown):
             problems.append("%s: armStructure is true or false, and needs two flights read "
                             "without a mismatch" % where)
+        if lane.science_left is not None and (lane.unflown or not isinstance(lane.science_left, float)
+                                              or sum(1 for sid in lane.sources
+                                                     for p in spec_patterns(specs_by_id.get(sid) or {}, "required")
+                                                     if SCIENCE_LEFT_RE.search(p)) != 1):
+            problems.append("%s: scienceLeft is a number with a point, read in the lane's first flight, and "
+                            "needs a stage that pins the science left once" % where)
+        floor = ((specs_by_id.get(lane.sources[-1]) or {}).get("driver", {}).get("missionParams", {}).get(RECOVER_FLOOR)
+                 if lane.sources else None)
+        if lane.recover_science is not None and (not isinstance(lane.recover_science, float) or floor is None
+                                                 or lane.recover_science <= floor):
+            problems.append("%s: recoverScience is a number with a point above the stage's own %s" % (where, RECOVER_FLOOR))
         if not lane.status:
             problems.append("%s: status is required" % where)
         had = lanes_before(lanes, lane)
@@ -644,6 +664,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     if lane.unflown:
         required = [SCIENCE_LEFT_RE.sub("[0-9.]+", BATCH_SPLIT_RE.sub(
             "passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)) for p in required]
+    elif lane.science_left is not None:
+        required = [SCIENCE_LEFT_RE.sub(lambda _: re.escape(repr(lane.science_left)) + "(?![0-9])", p) for p in required]
     if lane.player.slot:
         required = [p.replace(DRY_LANDING, ANY_LANDING) for p in required]
     forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]
@@ -663,17 +685,22 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
         else {"kind": "seam"}
     driver["steps"] = lane_steps(schedule, lane, specs_by_id)
     if lane.flies:
-        driver["missionParams"] = flight["driver"]["missionParams"]
+        driver["missionParams"] = dict(flight["driver"]["missionParams"])
+        if lane.recover_science is not None:
+            driver["missionParams"][RECOVER_FLOOR] = lane.recover_science
     budget = (flight["runtime"]["budgetSeconds"] if lane.flies else LOOK_BUDGET) + sum(
         s.get("budget", 0) for s in driver["steps"] if s not in spec_steps(flight))
     tags = ["race", lane.short, "campaign"] + [
         t for t in flight.get("tags", []) if t not in ("campaign", "flown", "pending-flight")
         and t[:3] != "CS-" and lane.flies]
     what = ("%s flown in a race on day %d, between two exchanges with the shared folder that show "
-            "who holds which first" % (" and ".join(lane.sources), lane.day)) if lane.flies \
+            "%s" % (" and ".join(lane.sources), lane.day,
+                    "who holds which first" if view.synced or view.shared
+                    else "that nobody has a first")) if lane.flies \
         else "one last exchange with the shared folder, without a flight, that shows who holds " \
              "which first" + (", after the end date" if schedule.ends else "")
     scenes = ["scene-ksc"] + (["scene-editor", "scene-flight"] if lane.flies else [])
+    modes, covers = MODE_COVERS[schedule.harvest.get("expectMode", "CAREER")]
     race_fixture: Dict[str, Any] = {
         "sharedFolder": hlib.RACE_SHARED_HANDOVER if lane.folders else schedule.start_folder}
     overlay: Dict[str, Any] = {"from": schedule.overlay, "slot": lane.player.slot}
@@ -699,16 +726,19 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "raceOverlay": overlay,
         },
         "driver": driver,
-        "dimensionsCovered": {"D14": ["career"] + scenes,
-                              "D19": ["campaign"]},
+        "dimensionsCovered": {"D14": modes + scenes, "D19": covers},
         "expectations": {
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
             "recordings": {**flight["expectations"]["recordings"], "count": dict(count)},
-            "race": {"gating": True, "structure": structure_block(schedule, lane),
+            # Alone in the race there is no rival's id to look for in the save, and a scan that looks
+            # for nothing reads INVALID when it is armed.
+            "race": {"gating": len(schedule.players_with(lane)) > 1,
+                     "structure": structure_block(schedule, lane),
                      # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
                      # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
                      "board": {"gating": True, "readings": readings,
-                               **({"final": True} if schedule.ends and not lane.flies else {})}},
+                               **({"final": True} if schedule.ends and not lane.flies else {}),
+                               **({} if view.synced or view.shared else {"empty": True})}},
             "logContracts": {"required": required, "forbidden": forbidden},
         },
         "runtime": {"budgetSeconds": budget},
