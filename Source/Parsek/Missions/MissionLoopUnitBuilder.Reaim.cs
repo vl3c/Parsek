@@ -1371,6 +1371,8 @@ namespace Parsek
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                                 inputs.TurnsPastMoons = turnsPastMoons;
+                                inputs.FollowsAnchorsThroughSplits = turnsPastMoons;
+                                inputs.StagesMayLeaveFromUT = turnsPastMoons ? spanEndUT : (double?)null;
                                 return inputs;
                             }
                             double arrivalShift = FirstArrivalShiftSeconds(launch, plan.RecordedArrivalUT, spanStartUT);

@@ -9,7 +9,8 @@ namespace Parsek.Tests.LoopRules
     /// A flight past planets that passes a moon and touches the ground of its planet, where the moon goes round with that ground
     /// (Ike at Duna): the days suit the ground, the coasts to and from the moon make up for the rest
     /// (<see cref="Reaim.TourPlan.MoonBesideTheGround"/>). And one that only passes such a moon, whose stretched orbit the turn of
-    /// the way alone does not make up for (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). Rules file: no step at a moon.
+    /// the way alone does not make up for (<see cref="Reaim.TourPlan.MoonOnlyPassed"/>). And one that passes the Mun after a launch
+    /// with no orbit to wait in (<see cref="Reaim.TourPlan.MoonPastTheLaunchSite"/>). Rules file: no step at a moon.
     /// </summary>
     [Collection("Sequential")]
     public class MoonBesideTheGroundTests : IDisposable
@@ -41,6 +42,8 @@ namespace Parsek.Tests.LoopRules
                 case "past-eve-and-ike": return new[] { Pad, Stop.FlyBy("Eve", 120e3), Stop.FlyBy("Ike", 20e3), Stop.Ground("Duna") };
                 case "only-past-ike":
                 case "past-ike-to-dres": return new[] { Pad, Stop.FlyBy("Ike", 20e3), Stop.Orbit("Dres", 50e3) };
+                // The lowest point of the orbit before the burn is in the air: no orbit to go on in.
+                case "past-the-mun-out-of-the-air": return new[] { Pad, Stop.Orbit("Kerbin", 59e3, 0.7, inc: 12), Stop.FlyBy("Mun", 20e3), Stop.Orbit("Duna", 80e3, 2) };
                 default: return new[] { Pad, Stop.FlyBy("Eve", 120e3), Stop.FlyBy("Ike", 60e3), Stop.Ground("Duna") };
             }
         }
@@ -107,11 +110,27 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.Launches.Count == 3 && audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 200.0, audit.Table());
         }
 
+        // catches: a launch on the day of its site that comes to the Mun's edge up to 7 degrees of its lap off; one whose time moved to
+        // meet it, or that no longer starts over its site.
+        [Fact]
+        public void ALaunchWithNoOrbitToWaitIn_MeetsTheMunAndLeavesWhenItDid()
+        {
+            LoopFlight l = Loop("past-the-mun-out-of-the-air", 1e5);
+            AuditResult audit = RuleAudit.Run(l, 3);
+            Assert.Contains(log, x => x.Contains(" tour=") && x.Contains("moonPastTheLaunchSite=aimed "));
+            Assert.True(audit.Launches.Count == 3 && audit.WorstEdgeFraction < 0.001 && audit.WorstJump < 200.0, audit.Table());
+
+            List<double> now = LaunchTable.First(l.Unit, 3).ConvertAll(x => x.UT);
+            l.Mission.LoopRules107FromUT = l.NowUT + 40.0 * Situations.YearSeconds;
+            Assert.Equal(LaunchTable.First(l.Build().Unit, 3).ConvertAll(x => x.UT), now);
+        }
+
         // catches: a loop that ran at the update and whose launches of then are flown on the new coasts; one that stays on the old
         // ones after them; a case in which the old launches met the moon too, which would prove nothing above.
         [Theory]
         [InlineData("past-ike-and-back")]
         [InlineData("only-past-ike")]
+        [InlineData("past-the-mun-out-of-the-air")]
         public void ALoopThatRan_FinishesItsRunAsItWas(string name)
         {
             LoopFlight l = Loop(name, 1e5);

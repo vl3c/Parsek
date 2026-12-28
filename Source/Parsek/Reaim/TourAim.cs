@@ -691,7 +691,7 @@ namespace Parsek.Reaim
         internal bool ReachesItsMoons(TourAim aim)
         {
             for (int i = 0; i < Plan.Pieces.Count; i++)
-                if (Plan.MoonAims[i] != null && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
+                if (Plan.MoonAims[i] != null && Plan.MoonAims[i].LimitsTheLaunch && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
                     return false;
             return true;
         }
