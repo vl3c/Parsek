@@ -26,7 +26,7 @@ namespace Parsek.Tests.LoopRules
         {
             this.output = output;
             Reset();
-            LaunchList.LongMsForTesting = double.PositiveInfinity;
+            LaunchList.MsForTesting = () => 0.0;
             LaunchList.BetweenPlanetsForTesting = FewBetweenPlanets;
             world = LoopWorld.Stock();
         }
@@ -39,7 +39,7 @@ namespace Parsek.Tests.LoopRules
 
         private static void Reset()
         {
-            LaunchList.LongMsForTesting = null;
+            LaunchList.MsForTesting = null;
             LaunchList.BetweenPlanetsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
@@ -299,12 +299,90 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(read + 1, Reads());
         }
 
-        // catches: a list that ends at its first launch, which takes long once in every run of KSP, and one that goes on searching.
+        // How many launches were read, each of which takes as long as the test says.
+        private int asked;
+
+        private void Take(Func<int, double> ms)
+        {
+            asked = 0;
+            LaunchList.BetweenPlanetsForTesting = null;
+            LaunchList.MsForTesting = () => ms(asked++);
+        }
+
+        private int Ahead(StandingLoop row) => LoopLaunches.Ahead(row, flight.NowUT);
+
+        // catches: a friend on a slow PC who tells two launches where others tell twelve, a stop at every look there, and a loop
+        // that is told late or again and again.
+        [Fact]
+        public void SlowLaunches_AreToldTwoFirst_AndThenAllTwelve_OneInFiveLooks()
+        {
+            Take(n => 200.0);
+            Fly("duna-direct-recorded");
+            // Until it is told nothing more is read.
+            for (int looks = 0; looks < 30; looks++)
+                source.LoopsToken(null);
+            Assert.Equal(2, asked);
+            Share(flight.NowUT);
+            Assert.Equal((2, 2), (rows.Single().Launches.Count, asked));
+            string first = StandingCodec.LoopsText(rows), token = source.LoopsToken(rows);
+            var readAt = new List<int>();
+            for (int look = 0, before = asked; source.Loops().NotRead.Count > 0; look++, before = asked)
+            {
+                Assert.True(look < 100, "it never ends");
+                string now = source.LoopsToken(rows);
+                if (asked > before)
+                    readAt.Add(look);
+                if (source.Loops().NotRead.Count > 0)
+                    Assert.Equal(token, now);
+            }
+            Assert.All(readAt.Zip(readAt.Skip(1), (a, b) => b - a), gap => Assert.Equal(LaunchList.LooksForALongOne, gap));
+            Assert.NotEqual(token, source.LoopsToken(rows));
+            Assert.Equal(first, StandingCodec.LoopsText(rows));
+            List<double> two = rows.Single().Launches.Select(l => l.UT).ToList();
+            int read = asked;
+            Share(flight.NowUT);
+            Assert.InRange(Ahead(rows.Single()), 11, 12);
+            Assert.Equal(two, rows.Single().Launches.Take(2).Select(l => l.UT));
+            token = source.LoopsToken(rows);
+            for (int looks = 0; looks < 30; looks++)
+                Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Equal(read, asked);
+        }
+
+        // catches: a visit to the Space Center that tells nothing because it ends before every ship has its twelve.
+        [Fact]
+        public void SlowShips_GetTheirTwelve_OneAfterTheOther_AlsoInTheNextScene()
+        {
+            Take(n => 200.0);
+            Fly("jool-tour-recorded");
+            Share(flight.NowUT);
+            Assert.Equal(new[] { 2, 2, 2 }, rows.Select(r => r.Launches.Count));
+            Share(flight.NowUT);
+            Assert.Equal(1, rows.Count(r => Ahead(r) >= 11));
+            source = Source();
+            Share(flight.NowUT);
+            Assert.Equal(2, rows.Count(r => Ahead(r) >= 11));
+            Share(flight.NowUT);
+            Assert.Equal(3, rows.Count(r => Ahead(r) >= 11));
+        }
+
+        // catches: a list cut short by the first launch, which takes long once in every run of KSP, or by one slow launch here and there.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void OneSlowLaunch_CutsNoListShort(int kind)
+        {
+            Take(n => kind == 0 ? (n == 0 ? 400.0 : 90.0) : (n % 2 == 0 ? 200.0 : 100.0));
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            Assert.InRange(Ahead(rows.Single()), 11, 12);
+        }
+
+        // catches: a game that stops for half a second again and again.
         [Fact]
         public void LaunchesThatAreHardToFind_AreReadTwoAtATime()
         {
-            LaunchList.BetweenPlanetsForTesting = null;
-            LaunchList.LongMsForTesting = 0.0;
+            Take(n => 600.0);
             Fly("duna-direct-recorded");
             Share(flight.NowUT);
             Assert.Equal(2, rows.Single().Launches.Count);

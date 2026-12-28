@@ -68,10 +68,10 @@ gating = true
 [expectations.logContracts]
 required = [
   # Each of the three ships that are under way at once has its own twelve, read at the Space Center.
-  # Fewer only where launches took over 150 ms: two such in a row end the list.
-  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ (?:ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+|ahead=\\d+ last=\\d+ ms=[0-9.]+ longestMs=(?:1[5-9]|[2-9]\\d|\\d{3})\\d[0-9.]*)\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
-  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ (?:ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+|ahead=\\d+ last=\\d+ ms=[0-9.]+ longestMs=(?:1[5-9]|[2-9]\\d|\\d{3})\\d[0-9.]*) ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
-  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ (?:ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+|ahead=\\d+ last=\\d+ ms=[0-9.]+ longestMs=(?:1[5-9]|[2-9]\\d|\\d{3})\\d[0-9.]*) ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  # Red where this PC needs over 150 ms for one after the other: such a list is told with two first and takes a minute for each ship.
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
+  "MISSIONMARK label=race56-looped ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=\\d+ ahead=12 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-read ut=",
   "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",
   "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=1\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",
   "MISSIONMARK label=race56-shared ut=[\\s\\S]*?loop launches read: tree=6ec68e87b782476f970a71df8c8b4685 launches=[23] ahead=2 last=\\d+ ms=[0-9.]+ longestMs=[0-9.]+ ship=2\\s[\\s\\S]*?MISSIONMARK label=race56-end ut=",

@@ -51,7 +51,7 @@ namespace Parsek.Tests.Race
         {
             string root = Path.Combine(Path.GetTempPath(), "parsek-flown-loop-" + Guid.NewGuid().ToString("N"));
             Reset();
-            LaunchList.LongMsForTesting = double.PositiveInfinity;
+            LaunchList.MsForTesting = () => 0.0;
             // The folders are committed: twelve launches a ship would make them six times as large.
             LaunchList.BetweenPlanetsForTesting = 2;
             using (LoopWorld world = LoopWorld.Stock())
@@ -149,7 +149,7 @@ namespace Parsek.Tests.Race
 
         private static void Reset()
         {
-            LaunchList.LongMsForTesting = null;
+            LaunchList.MsForTesting = null;
             LaunchList.BetweenPlanetsForTesting = null;
             LoopTails.Show(null);
             LoopTails.Forget();
