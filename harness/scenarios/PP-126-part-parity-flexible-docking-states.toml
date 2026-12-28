@@ -1,0 +1,96 @@
+schema = 1
+id = "PP-126-part-parity-flexible-docking-states"
+tier = "operator"
+# FLEXIBLE DOCKING'S TUBE ON REPLAYS (todo FLEXIBLE-DOCKING-TUBE). The three tubes of
+# Flexible Docking 8.0.1.1, pressed out beside their Parsek ghosts, then the FlexoTube batch:
+# a real tube goes out, docks bent to a port beside it, undocks and goes in, and the ghosts of
+# that recording, started with the tube in, out and docked, stand as it does; the docked ship
+# put back has its tube bent as it was.
+#
+# PP-47's host, install and steps with one mod in the `source=` filter. No stowed lane: the
+# parts have one skin, and each state case photographs the stowed reference too.
+# Three parts with one state each, so the first run step is expected to finish the sweep; the
+# other two answer at once and are kept so a slow machine resumes instead of reading INVALID.
+#
+# GATES. The instrument gates gate, the part verdicts are REPORT-ONLY. The in-game cells gate:
+# they skip without the mod, and the PASSED pins below turn a skip red.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) PP-47's host. (2) One explicit-UT WarpToUT on
+# rails. (3) The dwells are the module's own: the clip, four seconds of standing at each stop.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`. (7) Recording count pinned at 0.
+# (8) Tier: operator. (9) flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-28): the split of each batch is regexed, the totals are exact.
+description = "AUTHORED 2026-12-28, NEVER FLOWN (todo FLEXIBLE-DOCKING-TUBE): part ghost parity of Flexible Docking on modded-parts: its three docking tubes out beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then a real tube that docks bent, undocks and goes in beside the ghosts of its own recording, and the docked ship put back with its tube as it was."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-126"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Clear the label directory so no earlier run's files mix in.
+  { cmd = "PartParitySweep", args = { label = "pp126", op = "reset" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp126", op = "run", source = "FlexoDocking", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp126", op = "run", source = "FlexoDocking", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp126", op = "run", source = "FlexoDocking", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # A real tube beside the ghosts of its own recording.
+  { cmd = "RunTests",   args = { category = "FlexoTube" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp126 op=run ok=true label=pp126 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp126 elapsed=[0-9.]+s label=pp126 done=(true|false) ",
+  # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FlexoTube scene=FLIGHT",
+  # A cell skips without its mod; this install carries it, so each must pass.
+  "PASSED: FlexoTubeGhostTests\\.EveryNamedMemberAndClipExists ",
+  "PASSED: FlexoTubeGhostTests\\.ABentTubeAndItsGhostsMatch ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
+# (2160 s), the in-game batch 540, plus the slower boot of the modded install.
+budgetSeconds = 2950
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

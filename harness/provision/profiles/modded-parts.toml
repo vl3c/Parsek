@@ -15,8 +15,9 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Trajectories (2026-12-24, todo TRAJECTORIES-OFF-IN-WATCH; no parts, off until switched on),
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
-# its readouts are IMGUI, which the pictures hide).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
+# its readouts are IMGUI, which the pictures hide),
+# and Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52 and PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -252,6 +253,12 @@ name = "KerbalEngineer"
 required = true
 pin = "kerbalengineer"
 reason = "Todo KER-SWITCH-TO-TARGET-SKIPS-GATES 2026-12-25: Kerbal Engineer Redux 1.1.9.5, its Switch to Target button; lane KER-1."
+
+[[optionalMods]]
+name = "FlexibleDocking"
+required = true
+pin = "flexibledocking"
+reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

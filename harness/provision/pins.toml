@@ -820,6 +820,19 @@ downloadUrl = "https://github.com/linuxgurugamer/HullcamVDSContinued/releases/do
 sha256 = "0b2ff0a51113c04db6a97e13581ad270dd4881ed230cc135341340631a3cdfa0"
 gamedataFolders = ["HullCameraVDS"]
 
+[flexibledocking]
+# Flexible Docking 8.0.1.1 (DMagic, now linuxgurugamer, MIT): docking tubes that bend to the other
+# port (todo FLEXIBLE-DOCKING-TUBE). It needs ModuleManager (dev install).
+# OWED before the first provision: the release page could not be opened where this was written, so
+# the file name is the one the mod's own buildRelease.bat gives and the checksum is a stand-in
+# that no file matches. Fill both from the download, after its DLL is compared with the source.
+mode = "release"
+kind = "gamedata-mod"
+version = "8.0.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/KSP_Flexible_Docking/releases/download/8.0.1.1/FlexoDocking-8.0.1.1.zip"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+gamedataFolders = ["FlexoDocking"]
+
 [trajectories]
 # Trajectories 2.4.5.6 (linuxgurugamer, GPLv3): the path prediction mod the owner plays with
 # (todo TRAJECTORIES-OFF-IN-WATCH). It needs ToolbarControl, ClickThroughBlocker and ModuleManager

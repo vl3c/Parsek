@@ -171,6 +171,9 @@ and Strategia, whose version kept up for KSP 1.12.5 is ReStrategia.
     retired). Built 2026-12-23 the first way, on a hidden copy of the
     part, for all three mods (todo PROCEDURAL-PART-SUPPORT).
 
+Picked outside the ranks (owner, 2026-12-28): Flexible Docking. Its tubes go out, bend and come back
+on replays and count as docking ports for routes (todo FLEXIBLE-DOCKING-TUBE).
+
 ## 5. Left out or only noted
 
 | Mod | CKAN downloads | Decision |
