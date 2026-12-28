@@ -54,7 +54,12 @@ namespace Parsek
                     int bodyIndex;
                     IList<Contract> finished = FinishedContracts();
                     if (finished == null || !TryReadStationExperiment(contract, out experiment, out bodyIndex))
+                    {
+                        ParsekLog.VerboseRateLimited(ContractTwinRule.Tag, "station-goal-unreadable",
+                            $"{ContractGoalKey.StationExperimentType}: no goal key, " +
+                            (finished == null ? "no contract system" : "its experiment or body is unreadable"));
                         return null;
+                    }
                     return ContractGoalKey.ForStationExperiment(experiment, bodyIndex,
                         AnyCompletedStationExperiment(finished, contract, experiment, bodyIndex));
                 }

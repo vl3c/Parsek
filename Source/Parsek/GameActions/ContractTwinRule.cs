@@ -21,8 +21,9 @@ namespace Parsek
     /// and the Breaking Ground science contracts;</item>
     /// <item>the goal key (<see cref="ContractGoalKey"/>), for the types whose ContractID is
     /// seeded by the guid but whose goal stock itself offers only once per career: the
-    /// exploration contract (its progress milestones), the Significant plant flag (its body)
-    /// and the comet sample (its comet). Compared only within one contract type; a shared
+    /// exploration contract (its progress milestones), the Significant plant flag (its body),
+    /// the comet sample (its comet) and Station Science's first contract for an experiment and
+    /// a body (the bonus comes once). Compared only within one contract type; a shared
     /// token is a match.</item>
     /// </list>
     /// <para>Repeatable types (tourism, rescue, satellite, station, base, ISRU, ARM, survey,
