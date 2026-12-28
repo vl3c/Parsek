@@ -18,16 +18,26 @@ namespace Parsek
                 case "SurfaceEVA": return "Surface walk";
                 case "ReturnFromOrbit": return "Home from orbit";
                 case "ReturnFromSurface": return "Home from surface";
-                default: return step;
+                case LadderAchievements.AtHome: return "Space center landing";
+                case LadderAchievements.OnRunway: return "Runway landing";
+                case LadderAchievements.OnPad: return "Launch pad landing";
+                case LadderAchievements.AllMoons: return "All moons";
+                default: return step.StartsWith(LadderAchievements.Flags, StringComparison.Ordinal)
+                    ? "Flags on " + step.Substring(LadderAchievements.Flags.Length) + " worlds" : step;
             }
         }
 
-        /// <summary>Away from a heading: <c>Mun landing</c>, <c>Home from Mun orbit</c>, and of the home world <c>Kerbin orbit</c>, <c>Docking</c>.</summary>
+        /// <summary>
+        /// Away from a heading: <c>Mun landing</c>, <c>Home from Mun orbit</c>, and of the home world <c>Kerbin orbit</c>, <c>Docking</c>.
+        /// An anomaly is <c>Mun anomaly</c>, whichever it was: the others may go and look (owner, 2026-12-28).
+        /// </summary>
         internal static string WithWorld(string milestoneId)
         {
             string step = Step(milestoneId), world = RaceLadder.BodyOf(milestoneId);
             const string home = "Home from ";
-            if (world == null || (world == KerbinName && step != "Orbit"))
+            if (StepOf(milestoneId) == LadderAchievements.AllMoons)
+                return step + " of " + world;
+            if (world == null || (world == KerbinName && step != "Orbit" && step != LadderAchievements.Anomaly))
                 return step;
             return step.StartsWith(home, StringComparison.Ordinal) ? home + world + " " + step.Substring(home.Length)
                 : world + " " + char.ToLowerInvariant(step[0]) + step.Substring(1);

@@ -143,8 +143,8 @@ namespace Parsek
                 // A date the player knows of cannot be beaten in such a game, wherever the own clock stands.
                 List<RaceDateView> ahead = rivals.FindAll(d => view.NoRetakes || d.Entry.Reached.UT <= nowUT);
                 RaceDateView mine = row.Cells[own].Date;
-                // Stock gives a milestone once, so also one that does not score is not flown again.
-                if (mine == null)
+                // Stock gives a milestone once, so also one that does not score is not flown again. A set is no next step: its parts are.
+                if (mine == null && (rivals.Count > 0 || !row.Row.LadderRow.IsSet))
                 {
                     var gain = new RaceGain
                     {

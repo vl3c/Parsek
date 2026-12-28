@@ -1379,6 +1379,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     same call OUTSIDE the player scope (another mod's direct call): stock moves the active
     #     vessel on the timeline and the recorder sees it; single-phase OK `op= body= sma=
     #     vessel= from= to= ut=`; confirm=1 refused.
+    #     op=position-direct at=pad|runway|grounds|<surface object> [alt=<m>] (multiplayer R7-15): stock's
+    #     Set Position call, also outside the scope; single-phase OK `op= body= at= alt= vessel= lat= lon= ut=`.
     "CheatTeleport",
     # ADDITIVE (74 -> 75 implemented, reserved unchanged at 4), todo PARSEK-MENUS-KEY:
     #   MenusKey op=press key=<KeyCode: A-Z, Alpha0-Alpha9, F1-F12> | op=bind
@@ -6991,7 +6993,7 @@ CLEANVESSEL_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # CheatTeleport: mirrored from TestCommands/TestCommandCheatTeleport.cs
-# (CheatTeleportSourceSyncTests). `op=orbit|orbit-direct`, `body=` and `sma=` REQUIRED;
+# (CheatTeleportSourceSyncTests). `op=` and `body=` REQUIRED, and `sma=` for `op=orbit|orbit-direct`;
 # `confirm=` 0 or 1 (`orbit-direct`: 0 only, it opens no dialog).
 CHEATTELEPORT_VERB = "CheatTeleport"
 CHEATTELEPORT_OP_KEY = "op"
@@ -7001,14 +7003,21 @@ CHEATTELEPORT_CONFIRM_KEY = "confirm"
 CHEATTELEPORT_AXISUT_KEY = "axisUT"
 CHEATTELEPORT_INC_KEY = "inc"
 CHEATTELEPORT_LAN_KEY = "lan"
-CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct")
+CHEATTELEPORT_OPS: Tuple[str, ...] = ("orbit", "orbit-direct", "position-direct")
 CHEATTELEPORT_DIRECT_OP = "orbit-direct"
 CHEATTELEPORT_ARG_KEYS: Tuple[str, ...] = ("op", "body", "sma", "confirm", "axisUT", "inc", "lan")
+# op=position-direct has keys of its own (TestCommandCheatTeleportPosition.cs).
+CHEATTELEPORT_POSITION_OP = "position-direct"
+CHEATTELEPORT_AT_KEY = "at"
+CHEATTELEPORT_ALT_KEY = "alt"
+CHEATTELEPORT_MAX_ALT = 1000000.0
+CHEATTELEPORT_POSITION_ARG_KEYS: Tuple[str, ...] = ("op", "body", "at", "alt")
 CHEATTELEPORT_REASONS: Tuple[str, ...] = (
     "cheatteleport-op-arg-missing", "cheatteleport-op-arg-invalid",
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
+    "cheatteleport-at-arg-missing", "cheatteleport-alt-arg-invalid", "cheatteleport-place-not-found",
     "cheatteleport-no-active-vessel", "cheatteleport-body-not-found",
     "cheatteleport-sma-below-surface", "cheatteleport-refused",
     "cheatteleport-not-intercepted",
@@ -7542,9 +7551,28 @@ def validate_cheat_teleport_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``CheatTeleport`` step: ``op=orbit|orbit-direct``, a
     non-blank ``body=`` and a positive finite ``sma=`` REQUIRED, ``confirm=`` 0 or 1 when present
     (``orbit-direct``: 0 only), a finite ``axisUT=``, an ``inc=`` of 0 to 180 and a finite
-    ``lan=`` with ``orbit-direct`` alone, and no other key."""
+    ``lan=`` with ``orbit-direct`` alone, and no other key. ``op=position-direct``: ``body=`` and
+    ``at=`` REQUIRED, ``alt=`` from 0 to 1000000, and no other key."""
     errors: List[str] = []
     op = step_args.get(CHEATTELEPORT_OP_KEY)
+    if op == CHEATTELEPORT_POSITION_OP:
+        for key in (CHEATTELEPORT_BODY_KEY, CHEATTELEPORT_AT_KEY):
+            if str(step_args.get(key) or "").strip() == "":
+                errors.append("driver.steps[%d].args.%s: %s op=%s REQUIRES it; the seam answers REJECTED "
+                              "cheatteleport-%s-arg-missing" % (index, key, CHEATTELEPORT_VERB, op, key))
+        alt = step_args.get(CHEATTELEPORT_ALT_KEY, "0")
+        try:
+            fits = "${" in str(alt) or 0.0 <= float(str(alt)) <= CHEATTELEPORT_MAX_ALT
+        except ValueError:
+            fits = False
+        if not fits:
+            errors.append("driver.steps[%d].args.%s: %r is not a height from 0 to %d m; the seam answers REJECTED "
+                          "cheatteleport-alt-arg-invalid" % (index, CHEATTELEPORT_ALT_KEY, alt, CHEATTELEPORT_MAX_ALT))
+        extra = sorted(str(k) for k in step_args if k not in CHEATTELEPORT_POSITION_ARG_KEYS)
+        if extra:
+            errors.append("driver.steps[%d].args: %s op=%s reads only %s, so %s would be silently ignored" % (
+                index, CHEATTELEPORT_VERB, op, ", ".join(CHEATTELEPORT_POSITION_ARG_KEYS), ", ".join(extra)))
+        return errors
     if op is None or str(op) == "":
         errors.append("driver.steps[%d].args.%s: %s REQUIRES it; the seam answers REJECTED "
                       "cheatteleport-op-arg-missing" % (index, CHEATTELEPORT_OP_KEY, CHEATTELEPORT_VERB))
@@ -17863,6 +17891,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "cheatteleport-confirm-arg-invalid": "driver-arg",
     "cheatteleport-axisut-arg-invalid": "driver-arg",
     "cheatteleport-angle-arg-invalid": "driver-arg",
+    "cheatteleport-at-arg-missing": "driver-arg",
+    "cheatteleport-alt-arg-invalid": "driver-arg",
+    "cheatteleport-place-not-found": "driver-gate",
     "cheatteleport-no-active-vessel": "driver-gate",
     "cheatteleport-body-not-found": "driver-gate",
     "cheatteleport-sma-below-surface": "driver-gate",
@@ -18977,6 +19008,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "cheatteleport-body-arg-missing", "cheatteleport-sma-arg-missing",
     "cheatteleport-sma-arg-invalid", "cheatteleport-confirm-arg-invalid",
     "cheatteleport-axisut-arg-invalid", "cheatteleport-angle-arg-invalid",
+    "cheatteleport-at-arg-missing", "cheatteleport-alt-arg-invalid",
     "menuskey-op-arg-missing", "menuskey-op-arg-invalid",
     "menuskey-key-arg-missing", "menuskey-key-arg-invalid",
     "menuskey-primary-arg-missing", "menuskey-primary-arg-invalid",

@@ -11573,6 +11573,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-49-friends-mun-station.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `friend-mun-station-loop`: a friend's looped ship comes over to the friend's station round the Mun in the plane of its orbit, docks near the player's own ship, watched by the in-game cell RaceRivalDock, and is gone when the launch is over (multiplayer R7-12). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1622)",
         "RACE-50-rivals-long-stay.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-long-stay`: a rival's supply route between three stations on tilted orbits, the player's own ship flying along with them: the ship leaves the first, docks with the second, stays with it for 34 minutes, watched by the in-game cell RaceRivalDock twice, and leaves (multiplayer R7-12). LIVE-PROVEN 2026-12-27 (run 2026-12-27_1959, 501 s)",
         "RACE-51-rivals-base-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-base-route`: a rival's supply route from a station to a base beside the player's launch pad and back, watched by the in-game cell RaceRivalDock twice (multiplayer R7-12). LIVE-PROVEN 2026-12-28",
+        "RACE-54-extra-entries.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the scoring table's extra entries, an anomaly and three landings at the second player's own space center, read on both boards (multiplayer R7-15). AUTHORED 2026-12-28, GREEN 2026-12-28_2138",
         "RACE-53-rivals-tour-route.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `rival-tour-route`: a rival's supply route past Eve to a station at Duna, each orbit of the launch by size and node, over warps and jumps until its run is over at the station (multiplayer R7-12). AUTHORED 2026-12-28",
         "RACE-28-older-saves-refused.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: with a flight on the pad its own quicksave may be loaded and a Space Center save is turned back, and after the merge a save without that flight is (multiplayer R1-29). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). LIVE-PROVEN on its first flight, 2026-12-24_0323",
@@ -20708,7 +20709,12 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string AxisUtKey = "%s";' % hlib.CHEATTELEPORT_AXISUT_KEY, text)
         self.assertIn('internal const string IncKey = "%s";' % hlib.CHEATTELEPORT_INC_KEY, text)
         self.assertIn('internal const string LanKey = "%s";' % hlib.CHEATTELEPORT_LAN_KEY, text)
-        self.assertEqual(("orbit", "orbit-direct"), hlib.CHEATTELEPORT_OPS)
+        self.assertEqual(("orbit", "orbit-direct", "position-direct"), hlib.CHEATTELEPORT_OPS)
+        position = self._source("TestCommands", "TestCommandCheatTeleportPosition.cs")
+        self.assertIn('internal const string Op = "%s";' % hlib.CHEATTELEPORT_POSITION_OP, position)
+        self.assertIn('internal const string AtKey = "%s";' % hlib.CHEATTELEPORT_AT_KEY, position)
+        self.assertIn('internal const string AltKey = "%s";' % hlib.CHEATTELEPORT_ALT_KEY, position)
+        self.assertIn("internal const double MaxAltMeters = %.1f;" % hlib.CHEATTELEPORT_MAX_ALT, position)
         self.assertIn('internal const string DirectOrbitOp = "%s";' % hlib.CHEATTELEPORT_DIRECT_OP, text)
         self.assertEqual((hlib.CHEATTELEPORT_OP_KEY, hlib.CHEATTELEPORT_BODY_KEY,
                           hlib.CHEATTELEPORT_SMA_KEY, hlib.CHEATTELEPORT_CONFIRM_KEY, hlib.CHEATTELEPORT_AXISUT_KEY,
@@ -20785,6 +20791,15 @@ class CheatTeleportSourceSyncTests(unittest.TestCase):
             with self.subTest(op=op, key=key, angle=bad):
                 self.assertIn("cheatteleport-angle-arg-invalid",
                               v(0, {"op": op, "body": "Mun", "sma": "300000", key: bad})[0])
+        self.assertEqual([], v(0, {"op": "position-direct", "body": "Kerbin", "at": "runway"}))
+        self.assertEqual([], v(0, {"op": "position-direct", "body": "Kerbin", "at": "Monolith00", "alt": "60"}))
+        self.assertIn("cheatteleport-at-arg-missing", v(0, {"op": "position-direct", "body": "Kerbin"})[0])
+        self.assertIn("cheatteleport-body-arg-missing", v(0, {"op": "position-direct", "at": "pad"})[0])
+        for bad in ("-1", "high", "nan", "1000001"):
+            with self.subTest(alt=bad):
+                self.assertIn("cheatteleport-alt-arg-invalid",
+                              v(0, {"op": "position-direct", "body": "Kerbin", "at": "pad", "alt": bad})[0])
+        self.assertIn("silently ignored", v(0, {"op": "position-direct", "body": "Kerbin", "at": "pad", "sma": "1"})[0])
         errs = v(0, {"op": "orbit", "body": "Kerbin", "sma": "1", "ecc": "0.1"})
         self.assertEqual(1, len(errs), errs)
         self.assertIn("silently ignored", errs[0])
@@ -34974,7 +34989,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                          "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
                          "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
-                         "RACE-53-rivals-tour-route.toml", "RACE-57-two-stages.toml",
+                         "RACE-53-rivals-tour-route.toml", "RACE-54-extra-entries.toml",
+                         "RACE-57-two-stages.toml",
                          "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
@@ -35274,6 +35290,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-50-rivals-long-stay.toml": 1,
                             "RACE-51-rivals-base-route.toml": 1,
                             "RACE-53-rivals-tour-route.toml": 1,
+                            "RACE-54-extra-entries.toml": 2,
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
@@ -35625,6 +35642,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-30 to RACE-32, both halves of each: first flown 2026-12-27; RACE-30 and RACE-32 green.
     # RACE-43 (R7-12): first flown and green 2026-12-27. RACE-44, RACE-45: authored that day, never flown.
     # RACE-46 to RACE-48 (R7-12): authored 2026-12-27, never flown.
+    # RACE-54 (R7-15): authored 2026-12-28, GREEN 2026-12-28_2138.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-36-beside-a-friends-station.toml",
                              "RACE-37-beside-a-friends-lander.toml",
@@ -35635,7 +35653,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RACE-46-friends-station-dock.toml", "RACE-47-friends-supply-route.toml",
                              "RACE-48-friends-duna-loop.toml", "RACE-49-friends-mun-station.toml",
                              "RACE-50-rivals-long-stay.toml", "RACE-51-rivals-base-route.toml",
-                             "RACE-53-rivals-tour-route.toml", "RACE-57-two-stages.toml",
+                             "RACE-53-rivals-tour-route.toml", "RACE-54-extra-entries.toml",
+                             "RACE-57-two-stages.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",

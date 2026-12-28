@@ -82,12 +82,13 @@ namespace Parsek.Tests.LoopRules
                 .Select(e => (e.ut, e.partPersistentId)));
         }
 
-        // A loop with the burn whose second launch, by the rules of 1.0.6, is under way as the save loads.
-        private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT)
+        // A loop with the burn whose last launch by the rules of 1.0.6, the first or the one asked for, is under way as the save loads.
+        // To search for a launch takes 1 to 3 s, so each test asks for few.
+        private LoopFlight LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT, int launches = 1)
         {
             LoopFlight l = Loop(PastEveToMoho, m => m.LoopRules107FromUT = LaterUT);
-            old = LaunchTable.First(l.Unit, 2);
-            loadUT = old[1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            old = LaunchTable.First(l.Unit, launches);
+            loadUT = old[launches - 1].UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
             Assert.True(loadUT < LaterUT);
             Assert.Contains(log, x => x.Contains("farBurn=") && x.Contains("asOf106Until="));
             l.Mission.LoopRules107FromUT = loadUT;
@@ -100,17 +101,17 @@ namespace Parsek.Tests.LoopRules
         public void ALoopThatRan_FinishesItsRun_OnEveryRebuild()
         {
             LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
-            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 3);
-            Assert.Equal(old.Select(x => x.UT), now.Take(2).Select(x => x.UT));
+            List<LaunchTable.Launch> now = LaunchTable.First(l.Unit, 2);
+            Assert.Equal(old.Select(x => x.UT), now.Take(1).Select(x => x.UT));
             Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, loadUT, out double leftUT, out double endUT));
-            Assert.Equal(old[1].UT, leftUT, 3);
-            Assert.True(now[2].UT >= endUT);
+            Assert.Equal(old[0].UT, leftUT, 3);
+            Assert.True(now[1].UT >= endUT);
 
             Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
             l.Build();
             Assert.True(l.Unit.RelaunchSchedule.HandsOverItself);
             Assert.Null(l.Unit.EarlierRun);
-            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 3).Select(x => x.UT));
+            Assert.Equal(now.Select(x => x.UT), LaunchTable.First(l.Unit, 2).Select(x => x.UT));
         }
 
         // catches: another load that changes a launch.
@@ -119,19 +120,24 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out double loadUT);
             MissionLoopUnitBuilder.ForgetToursForTesting();
-            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 2).Select(x => x.UT));
+            Assert.Equal(old.Select(x => x.UT), LaunchTable.First(l.Reload(loadUT + 60.0).Unit, 1).Select(x => x.UT));
         }
 
         // catches: a launch after the update that still leaves the burn out; the check itself, which has to say of a launch
         // without the burn that it lacks it.
-        [Fact]
-        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn()
+        [Theory]
+        [InlineData(1, 2)]
+        [InlineData(2, 1)]
+        public void ALoopThatRan_MakesTheBurnFromItsNextLaunchOn(int launchesBefore, int launchesAfter)
         {
-            LoopCheckReport report = LoopCheck.Run(LoopThatRan(out _, out _), 4);
-            Assert.Contains("is not made", ToldOf(report, 1));
-            Assert.Contains("is not made", ToldOf(report, 2));
-            Assert.Equal("", ToldOf(report, 3));
-            Assert.Equal("", ToldOf(report, 4));
+            LoopFlight l = LoopThatRan(out List<LaunchTable.Launch> old, out _, launchesBefore);
+            LoopCheckReport report = LoopCheck.Run(l, launchesBefore + launchesAfter);
+            for (int launch = 0; launch < launchesBefore; launch++)
+                Assert.Equal(old[launch].UT, report.Launches.Single(x => x.Launch == launch + 1).LaunchUT, 3);
+            for (int launch = 1; launch <= launchesBefore; launch++)
+                Assert.Contains("is not made", ToldOf(report, launch));
+            for (int launch = launchesBefore + 1; launch <= launchesBefore + launchesAfter; launch++)
+                Assert.Equal("", ToldOf(report, launch));
         }
 
         // catches: old launches on a loop switched on today; a burn that changes no launch, on which the tests above say nothing.

@@ -199,6 +199,32 @@ class OracleTests(unittest.TestCase):
         res = self.judge(log, (), block(readings=("shared",)))
         self.assertEqual((rb.STATUS_PASS, 1), (res.status, res.judged))
 
+    def test_what_stock_pays_nothing_for_counts_from_the_line_that_announces_it(self):
+        def announced(milestone, ut):
+            return reached(milestone, ut)[:1]
+
+        log = "\n".join([gate(ANA)] + announced("RunwayLanding", 5 * DAY) + announced("POIMunRandolith", 9 * DAY)
+                        + reached("POIMunUFO", 8 * DAY)
+                        + board({"Kerbin/RunwayLanding": (ANA, 5), "Mun/Anomaly": (ANA, 17)})
+                        + mark("shared", 9 * DAY + 5000)) + "\n"
+        res = self.judge(log, (), block(readings=("shared",)))
+        self.assertEqual((rb.STATUS_PASS, (), ()), (res.status, res.mismatches, res.errors))
+        self.assertEqual([5 * DAY, 9 * DAY, 8 * DAY], [a["ut"] for a in res.to_dict()["awards"]])
+
+    def test_a_set_counts_from_its_last_part_and_goes_to_the_earlier_player(self):
+        # Ana lands on Minmus last, on day 30; Bob, who had the Mun first, on day 40.
+        ana = [rb.Award(ANA, "Mun/Splashdown", 20.0 * DAY), rb.Award(ANA, "Minmus/Landing", 30.0 * DAY)]
+        bob = [rb.Award(BOB, "Mun/Landing", 5.0 * DAY), rb.Award(BOB, "Minmus/Landing", 40.0 * DAY)]
+        moons = "Kerbin/AllMoons"
+        self.assertNotIn(moons, rb.expected_holders(ana[:1] + bob[:1]))
+        self.assertEqual((ANA,), rb.expected_holders(ana + bob)[moons])
+        self.assertEqual((BOB,), rb.expected_holders(ana[:1] + bob)[moons])
+        # A second flag on one world is no second world, and a walk is no flag.
+        worlds = ("Mun", "Minmus", "Duna", "Ike")
+        flags = [rb.Award(ANA, w + "/FlagPlant", 9.0 * DAY) for w in worlds]
+        self.assertNotIn("Kerbin/Flags5", rb.expected_holders(flags + [rb.Award(ANA, "Eve/SurfaceEVA", 9.0 * DAY)]))
+        self.assertIn("Kerbin/Flags5", rb.expected_holders(flags + [rb.Award(ANA, "Eve/FlagPlant", 9.0 * DAY)]))
+
     def test_what_the_log_leaves_unsure_is_an_error_not_a_wrong_board(self):
         good = bobs_turn()
         for what, log, handed, says in (
@@ -348,7 +374,7 @@ class FinalBoardTests(unittest.TestCase):
     def test_a_level_score_has_two_winners(self):
         two = [rb.Award(BOB, "Mun/Flyby", 9.0), rb.Award(ANA, "Minmus/Flyby", 9.0)]
         level = {row: rb.LadderRow((row,), 5) for row in ("Mun/Flyby", "Minmus/Flyby")}
-        with mock.patch.object(rb, "_ROW_OF", level):
+        with mock.patch.object(rb, "_ROW_OF", level), mock.patch.object(rb, "_ROW_NAMED", level):
             self.assertEqual((ANA, BOB), rb.expected_winners(two))
         self.assertEqual((), rb.expected_winners([]))
 
@@ -463,10 +489,12 @@ class SourceSyncTests(unittest.TestCase):
             return fh.read()
 
     def test_the_ladder_is_the_games(self):
+        extra = self._extra_entries()
         text = self._source("RaceCore", "LadderStandard1.cs")
         build, add_body = text.split("private static void AddBody", 1)
         rows = [((name,), int(points)) for points, name in re.findall(
             r'(?:new LadderMilestone|LadderMilestone\.InOrbitOnly)\((\d+), "([^"]+)"\)', build)]
+        steady = [(row.ids, row.points) for row in rb.LADDER if row.row_id not in extra]
         steps, asked = [], None
         for line in add_body.splitlines():
             condition = re.search(r"if \((\w+) > 0\)", line)
@@ -485,9 +513,39 @@ class SourceSyncTests(unittest.TestCase):
             for points, (_, may_miss, names) in zip(map(int, numbers.split(", ")), steps):
                 if points or not may_miss:
                     rows.append((tuple(body + n for n in names), points))
-        self.assertEqual(rows, [(row.ids, row.points) for row in rb.LADDER])
+        self.assertEqual(rows, steady)
         self.assertEqual((93, 4560), (len(rows), sum(p for _, p in rows)))
+        self.assertEqual(extra, {row.row_id: (row.points, row.ids, row.parts, row.needed)
+                                 for row in rb.LADDER if row.row_id in extra})
+        self.assertEqual((116, 5243), (len(rb.LADDER), sum(row.points for row in rb.LADDER)))
+        # Behind the steps of their world, in both.
+        self.assertIn('rows.AddRange(LadderAchievements.Of("Kerbin"));\n            AddBody(', build)
+        self.assertRegex(add_body, r"rows\.AddRange\(LadderAchievements\.Of\(body\)\);\s*\}")
         self.assertIn('LadderStandard1 = "%s"' % rb.LADDER_ID, self._source("RaceCore", "RaceFormat.cs"))
+
+    def _extra_entries(self):
+        """LadderAchievements.cs as {row id: (points, ids, parts, parts needed)}."""
+        text = self._source("RaceCore", "LadderAchievements.cs")
+        text = "\n".join(line.split("//")[0] for line in text.splitlines())
+        names = dict(re.findall(r'(\w+) = "(\w+)"', text))
+        lists = {name: tuple(re.findall(r'"(\w+)"', found)) for name, found in
+                 re.findall(r"(\w+) =\s*\{([^}]*)\}", text)}
+        rows = {}
+        for home, points, found in re.findall(r'(?<!LadderMilestone )Find\((Home|"\w+"), (\d+), ([^)]*)\)', text):
+            world = names["Home"] if home == "Home" else home.strip('"')
+            rows[world + "/" + names["Anomaly"]] = (
+                int(points), tuple("POI%s%s" % (world, n) for n in re.findall(r'"(\w+)"', found)), (), 0)
+        for step, points, stock_id in re.findall(r'Named\(Home \+ "/" \+ (\w+), (\d+), "(\w+)"\)', text):
+            rows["%s/%s" % (names["Home"], names[step])] = (int(points), (stock_id,), (), 0)
+        for world, points, moons in re.findall(r'Set\((Home \+ "/"|"Jool/") \+ AllMoons, (\d+), (\w+)\.Length', text):
+            world = "Jool" if "Jool" in world else names["Home"]
+            rows["%s/%s" % (world, names["AllMoons"])] = (
+                int(points), (), tuple((m + "/Landing", m + "/Splashdown") for m in lists[moons]), len(lists[moons]))
+        for worlds, points in re.findall(r"return FlagsOn\((\d+), (\d+)\)", text):
+            rows["%s/%s%s" % (names["Home"], names["Flags"], worlds)] = (
+                int(points), (), tuple((w + "/FlagPlant",) for w in lists["FlagWorlds"]), int(worlds))
+        self.assertEqual((23, 683), (len(rows), sum(points for points, *_ in rows.values())))
+        return rows
 
     def test_the_lines_of_the_board(self):
         text = self._source("TestCommands", "TestCommandListHandlesBoard.cs")

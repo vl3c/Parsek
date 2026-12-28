@@ -154,6 +154,25 @@ namespace Parsek.Tests.Race
             Assert.InRange(timeline.Rows.Sum(r => r.Lines * 20 + 2), 100, 430);
         }
 
+        /// <summary>The table's rows are 20 px high; the title, the tabs, the end line, the players and the frame take less than 200 px.</summary>
+        [Fact]
+        public void TheWordsOfThePicturesOfTheTable_AreInView()
+        {
+            int seen = 0;
+            foreach (GuiMockState state in GuiMockCatalogue.All.Where(s => s.Id.StartsWith("spacerace.board.", StringComparison.Ordinal)))
+            {
+                SpaceRaceView view = state.Build().SpaceRace.View;
+                string[] inView = view.Lines.Take((state.RectH - 200) / 20).Where(l => l.Cells != null).SelectMany(l => l.Cells)
+                    .Where(c => c.Date != null).Select(c => SpaceRaceText.DateWord(c.Date.Entry)).ToArray();
+                foreach (string word in GuiMockWitness.DateWordsOf(view, state.Covers))
+                {
+                    Assert.True(inView.Contains(word), state.Id + " shows '" + word + "' below the window");
+                    seen++;
+                }
+            }
+            Assert.True(seen >= 4);
+        }
+
         /// <summary>catches: a one-letter mark that comes back into a text of the window.</summary>
         [Fact]
         public void NoTextOfTheWindowEndsInASingleSign()

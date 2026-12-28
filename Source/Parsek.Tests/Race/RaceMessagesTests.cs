@@ -149,7 +149,7 @@ namespace Parsek.Tests.Race
         [InlineData(5, true, "Bogdan: 5 milestones while you were away, all taken from you")]
         public void MoreThanTwo_BecomeOneMessage_ForEachPlayer(int changed, bool away, string said)
         {
-            string[] firsts = { "Mun/Orbit", Landing, "Mun/ReturnFromSurface", "Minmus/Orbit", "Minmus/Landing" };
+            string[] firsts = { "Mun/Orbit", Landing, "Mun/ReturnFromSurface", "Minmus/Orbit", "Minmus/Flyby" };
             var world = new BoardFixture();
             world.Of(Bogdan).Look.Look = 1;
             foreach (string first in firsts)

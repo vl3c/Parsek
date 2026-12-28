@@ -254,6 +254,15 @@ namespace Parsek.Tests.Race
         [InlineData("Mun/Landing", "Mun landing")]
         [InlineData("Mun/SurfaceEVA", "Mun surface walk")]
         [InlineData("Mun/ReturnFromSurface", "Home from Mun surface")]
+        [InlineData("Mun/Anomaly", "Mun anomaly")]
+        [InlineData("Kerbin/Anomaly", "Kerbin anomaly")]
+        [InlineData("Kerbin/KSCLanding", "Space center landing")]
+        [InlineData("Kerbin/RunwayLanding", "Runway landing")]
+        [InlineData("Kerbin/LaunchPadLanding", "Launch pad landing")]
+        [InlineData("Kerbin/AllMoons", "All moons of Kerbin")]
+        [InlineData("Jool/AllMoons", "All moons of Jool")]
+        [InlineData("Kerbin/Flags5", "Flags on 5 worlds")]
+        [InlineData("Kerbin/Flags14", "Flags on 14 worlds")]
         public void AwayFromItsHeading_AMilestoneNamesItsWorld(string id, string says)
         {
             Assert.Equal(says, MilestoneWords.WithWorld(id));

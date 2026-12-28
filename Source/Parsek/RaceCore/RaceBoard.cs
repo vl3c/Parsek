@@ -155,7 +155,8 @@ namespace Parsek
             {
                 List<BoardEntry> entries = board.Enter(player, ladder);
                 CheckClaims(players[player], entries, race.TestGame);
-                NoteBodies(entries, knownBodies);
+                board.NoteBodies(player, knownBodies);
+                RaceSets.Enter(board.Rows, player, ladder);
             }
             if (race.NoRetakes)
                 NoRetakes.Apply(players, board.Rows);
@@ -293,14 +294,16 @@ namespace Parsek
             return first;
         }
 
-        private static void NoteBodies(List<BoardEntry> entries, ICollection<string> knownBodies)
+        private void NoteBodies(int player, ICollection<string> knownBodies)
         {
             if (knownBodies == null)
                 return;
-            foreach (BoardEntry entry in entries)
+            foreach (BoardRow row in Rows)
             {
-                string body = RaceLadder.BodyOf(entry.Reached.MilestoneId);
-                if (body != null && !knownBodies.Contains(body))
+                string body = RaceLadder.BodyOf(row.LadderRow.Id);
+                if (body == null || knownBodies.Contains(body))
+                    continue;
+                foreach (BoardEntry entry in row.Cells[player].Entries)
                     entry.Marks |= ClaimStatus.CannotWatchHere;
             }
         }
