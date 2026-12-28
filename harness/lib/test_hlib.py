@@ -23132,7 +23132,8 @@ class PartParityKaxLaneShapeTests(unittest.TestCase):
             lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
                          "elapsed=301.4s label=%s done=true next=29" % (label, label))
         lines += [
-            head + "fx cases: fx=all contexts=air install=120 (plume=120) planned=22",
+            head + "fx cases: fx=all contexts=air install=120 (plume=120) planned=20 "
+                   "excluded=1 (fx-engine-cannot-start=1)",
             head + "case kaxturboprop--default--burn-full--air--0c14133b: held in the air at "
                    "lat=-0.09000 lon=-74.53000 alt=1600m (fell 1.00m before the hold",
             "[Parsek][INFO][TestCommands] cheatteleport direct: stock SetShipOrbit ran outside the "
@@ -23147,6 +23148,8 @@ class PartParityKaxLaneShapeTests(unittest.TestCase):
             self.assertEqual(1, sum(bool(re.search(pin, line)) for line in lines), pin)
         self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
         self.assertNotRegex(lines[0].replace("controls=ok", "controls=bad"), required[0])
+        # A part that no longer starts, or a jump jet that is swept again, reds the lane.
+        self.assertNotRegex(lines[0].replace("setupFaults=0", "setupFaults=2"), required[0])
 
 
 class FireflyLanesShapeTests(unittest.TestCase):

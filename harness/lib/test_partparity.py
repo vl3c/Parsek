@@ -2673,6 +2673,30 @@ class NoiseCapTests(unittest.TestCase):
                                                  renderedDiffers=[{"key": key}]))
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
 
+    def test_the_aircraft_expansion_propellers_spin_too(self):
+        # PP-127 2026-12-28. Every propeller and rotor of the mod, by a renderer that spins.
+        parts = sorted(p for p in pp.SPIN_TRANSFORMS if p.startswith("kax"))
+        self.assertEqual(11, len(parts))
+        self.assertNotIn("kaxjumpjet", parts)
+        for part, key, still in (
+                ("KAXkueyEngine", "model/KH1Kuey/Collective/geo_rotorBlur", "model/KH1Kuey/geo_engineBase"),
+                ("KAXkueyTailRotor", "model/kueyTailRotor/geo_rotorBlur",
+                 "model/kueyTailRotor/tailRotor_grp/geo_rotorHead"),
+                ("KAXradialprop", "model/D25Radial/geo_propBlur", "model/D25Radial/geo_body"),
+                ("KAXsportprop", "model/A7AeroSport/Prop/blade1", "model/A7AeroSport/geo_sportCowling"),
+                ("KAXVintagePropelatorS", "model/crankcase/Disk", "model/crankcase/BarrelCylH")):
+            with self.subTest(part):
+                spin = {"key": key, "positionDeltaM": 0.0, "rotationDeltaDeg": 60.0,
+                        "scaleDeltaPct": 0.0}
+                cv = pp.judge_case(self._scanner(part=part, entries=[spin]))
+                self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+                self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+                # A still piece that turned, or a blade one side does not draw, stays a fail.
+                for kw in ({"entries": [spin, dict(spin, key=still)]},
+                           {"entries": [spin], "renderedDiffers": [{"key": key}]}):
+                    self.assertEqual(pp.VERDICT_FAIL,
+                                     pp.judge_case(self._scanner(part=part, **kw)).verdict)
+
     # -- lights stock does not show (PARTPARITY-STOCK-INVISIBLE-LIGHT-READBACK) --
 
     def _lit(self, family="cabin-light", event="no-info", start="no-info", ghost=None,

@@ -13,13 +13,14 @@ tier = "operator"
 # The orbit starts at mean anomaly 0, which is the lit side of Kerbin in this fixture's first days,
 # and stays lit for over 700 s.
 #   pp127    every air-breathing engine burning full and low, held over the KSC showcase band:
-#            plume, smoke, and the propeller disc at speed.
+#            plume, smoke, and the propeller disc at speed. Not the jump jet: stock cannot start
+#            it in KSP 1.12.5, so the sweep leaves it out (`fx-engine-cannot-start`, pinned).
 #   pp127st  every part stowed, in every sweep skin.
 #   pp127fx  what works without air: the electric propeller and the jump jet's heat glow.
 # The closing PartPacks batch runs every propeller up and down and paints both radial engines in
 # their saved colours, which no sweep skin does. It comes last because a batch reloads the flight.
 #
-# SIZING. 11 air-breathing engines at two throttles, 22 air cases, and four controls in waves of
+# SIZING. 10 air-breathing engines at two throttles, 20 air cases, and four controls in waves of
 # four (PP-77: 598 s for 39 cases); a big propeller's run-up makes a wave longer. Then 16 parts stowed at
 # under a second each and a handful of effect cases. A run step stops itself after its `maxSeconds`
 # and the next one resumes; a last step that answers `done=false` reads INVALID(parity-incomplete):
@@ -30,7 +31,8 @@ tier = "operator"
 # baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log pins,
 # per label: the run-step line with `crashed=0` and `controls=ok`, and the applier's OK line; then
 # the two `fx cases:` lines, the turboprop held in the air, the jump to orbit and the batch's
-# counts; and no `[Parsek][ERROR]`.
+# counts; and no `[Parsek][ERROR]`. A turning propeller stands at another angle than its ghost; the
+# judge leaves that angle alone (`SPIN_TRANSFORMS`) and still fails a missing blade or disc.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one flight for the whole mod, on
 # PP-5's host. (2) No game-time wait. (3) The time box is the measurement. (4)/(5) No burns, no
@@ -38,8 +40,11 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN. The case counts were read from the mod's configs.
-description = "AUTHORED 2026-12-28, never flown (todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers, rotors and jump jet burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN ONCE, 2026-12-28 (run `2026-12-28_1857`, PASS, 441 s): 16 of 16 stowed parts alike; of 22
+# air cases the propellers differed by their angle alone, three vintage propellers carried a second
+# smoke emitter on the ghost, and the jump jet did not start. All three are handled since, NOT FLOWN
+# again yet.
+description = "FLOWN ONCE 2026-12-28, its findings fixed, second flight owed (todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers and rotors burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-planes"
 tags = ["part-parity", "ghost-visual", "modded-planes", "PP-127"]
 
@@ -96,17 +101,17 @@ gating = false
 required = [
   # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
   # then the seam applier's OK line for a run step.
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127 op=run ok=true label=pp127 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127 op=run ok=true label=pp127 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp127 elapsed=[0-9.]+s label=pp127 done=(true|false) ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127st op=run ok=true label=pp127st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127st op=run ok=true label=pp127st done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp127st elapsed=[0-9.]+s label=pp127st done=(true|false) ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127fx op=run ok=true label=pp127fx done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp127fx op=run ok=true label=pp127fx done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp127fx elapsed=[0-9.]+s label=pp127fx done=(true|false) ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=air install=[1-9][0-9]* \\(",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=air install=[1-9][0-9]* \\(.*fx-engine-cannot-start=[1-9]",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case kaxturboprop--\\S+: held in the air at lat=\\S+ lon=\\S+ alt=1600m ",
   "cheatteleport direct: stock SetShipOrbit ran outside the player scope vessel=.* from=Kerbin to=Kerbin bodyIndex=[0-9]+ sma=750000 ut=",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
-  "BATCH_COMPLETE v1 total=8 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=8 passed=4 failed=0 skipped=4 category=PartPacks scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
