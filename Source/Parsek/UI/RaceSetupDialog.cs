@@ -515,7 +515,7 @@ namespace Parsek
                 PictureBox(() => !multiplayerPicked, art.Career,
                     "Your own space program.\n\nNext you pick the type of game: sandbox, science or career."),
                 PictureBox(() => multiplayerPicked, art.Multiplayer,
-                    "Race your rivals in the same solar system.\n\nEveryone plays in their own time and sees what the others flew."),
+                    "Compete with your rivals in the same solar system.\n\nEveryone plays in their own time and sees what the others flew."),
                 BottomRow(Button(CancelText, RaceSetupAct.Cancel),
                     new DialogGUIButton("Next", () => Press(multiplayerPicked ? RaceSetupAct.Multiplayer : RaceSetupAct.Singleplayer),
                         ButtonWidth, -1f, false)),

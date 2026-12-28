@@ -143,7 +143,11 @@ namespace Parsek
                 if (!rival.IsNew || unseated.Contains(rival.PlayerId))
                     continue;
                 rival.IsNew = false;
-                result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
+                // After the end only the final results are announced (design 7.10); the board shows the player.
+                if (KeepRule.IsAfterEnd(ports.Clock.UtcNow, self.EndRealTime))
+                    Info("joined after the end, not announced: player=" + rival.PlayerId);
+                else
+                    result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
             }
             if (own != null && seated.Contains(own))
                 NoteClashes(seated, own, result);

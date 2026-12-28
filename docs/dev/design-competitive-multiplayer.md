@@ -1741,7 +1741,7 @@ player count to set. Join works at any time while a seat is free: an hour after 
 created or two months in. Sharing the folder is the invitation. Nothing changes in anyone
 else's save when somebody joins: their site's buildings were already standing in every game,
 so the newcomer only adds a column to the board, ghosts to the sky and one on-screen message
-at the next sync ("Dan joined the game"). What a late joiner gets:
+at the next sync ("Dan joined the game"; none after the end date, Q-16). What a late joiner gets:
 
 - A fresh save at day 1, like everyone. Game dates stay comparable because every save starts
   at day 1; the newcomer is behind only in real time.
@@ -2042,9 +2042,8 @@ same for everyone. Three things differ and are accepted:
 - *Height* (the owner's ruling above).
 - *The neighbourhood.* The stock KSC has a shore, water and an island airfield close by; the
   other sites have whatever lies around them. Early science flights to nearby biomes are
-  therefore not identical. What is near each site is listed (open question 13.C.2), and the
-  window shows it. The biomes in that list come from the game's own biome function (spike
-  S2), not from the terrain survey's biome data, which the survey itself calls unreliable.
+  therefore not identical. The Space Race window shows each player's space center and its height;
+  a list of the biomes near it was meant here and is not built (todo MP-SITE-BIOMES).
 - *The time of day and the Mun.* When a race starts it is morning at one site and night at
   another, and the Mun comes overhead up to three hours apart. Dates are compared to the
   second, so this can decide the first direct Mun and Minmus flights; the owner accepted

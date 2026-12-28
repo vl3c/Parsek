@@ -1561,6 +1561,20 @@ namespace Parsek.Tests
             Assert.Equal(2, messages.Count);
         }
 
+        [Theory]
+        [InlineData("2026-12-24T00:00:00Z", true)]
+        [InlineData("2026-12-23T00:00:00Z", false)]
+        public void SomebodyNewAfterTheEnd_IsNotAnnounced(string end, bool told)
+        {
+            race.EndsAt(end);
+            Joined(null);
+            Poll();
+            WriteShared();
+            Poll();
+            Assert.Equal(told ? new[] { "Ana joined the game", "Bo joined the game" } : new string[0], messages.Where(m => m.EndsWith(" joined the game")));
+            Assert.Equal(!told, logLines.Any(l => l.Contains("[INFO][RaceSync] joined after the end, not announced: player=" + Ana)));
+        }
+
         /// <summary>His first import takes more than a game: the index is there by the second one, and still nobody is new.</summary>
         [Fact]
         public void ANewcomer_IsToldOfNobody_AlsoInHisSecondGame()

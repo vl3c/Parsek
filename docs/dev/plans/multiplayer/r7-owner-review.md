@@ -90,7 +90,7 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   they need no exception. The key is `allowTeleportTest` in `race.cfg` and in the race mark, written only as False; the seam's
   create step takes `teleport=on|off`. The creator's choice holds in a test game too. What was switched off stays off after the
   player leaves the game. Tests: `RaceCheatBlockTests`, `RaceFacts` cell `CheatsStayOffInARaceOnly`, lanes RACE-10, RACE-19,
-  RACE-20 (none flown yet).
+  RACE-20 (green 2026-12-27_0623, _0634 and 2026-12-26_2305).
 
 ### R7-04 The points follow stock's own payments
 
@@ -143,7 +143,7 @@ Owner: "Count the fly-by and warn" on the card. The warning about cheats is R7-0
     were. No committed career has a ladder fly-by without a flight; the case is built by hand in the tests.
   - A save from before this build has no such facts, and its fly-bys stay as they were.
   - Not covered: a second body met on one coast (Kerbin to the Sun to Duna with no flight in between).
-  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, not flown yet. The board oracle dates a fly-by by
+  - Lane `RACE-33-flyby-outside-flight` with the mission `b5_mun_coast`, green `2026-12-27_0005`. The board oracle dates a fly-by by
     the crossing too, and one with nobody flying by the date the game shares, so that a near tie is judged by the same
     two dates; the oracle does not check that date.
   - After the review (2026-12-26): a Re-Fly does not show the date of the flight it replaced by being flown then
@@ -696,7 +696,7 @@ person's part, as far as that goes: three new pairs of lanes, flown by the paral
 | Conflict copies, broken and newer files of the other | lane | RACE-2, from a fixture; the names real programs give: people |
 | KSP killed while it shares or takes in | simulator only | T-02's cut writes. A pair could do it, once the harness can kill one half on purpose |
 | Three or four players in one game, each at their own space center, with a winner at the end date | new game | RACE-34 and RACE-35, below: scripted flights, the players taking turns |
-| Weeks of flights, hundreds of files | lane, not flown | RACE-38: thirty flights of three rivals taken in at one look, over a hundred files, from a made-up folder |
+| Weeks of flights, hundreds of files | lane, green `2026-12-27_0212` | RACE-38: thirty flights of three rivals taken in at one look, over a hundred files, from a made-up folder |
 | OneDrive, Dropbox, Google Drive, Syncthing: waiting times, online-only files, files held open | people | step S8 |
 | A folder shared for viewing only, a paused or full sync program | people | S8; the game cannot tell |
 | Two clocks, two operating systems, a network drive whose PC sleeps | people | the owner list of `test-and-harness.md` section 1 |
@@ -915,7 +915,7 @@ The readings are written in the head of each lane. For V's eye are the pictures 
 ### As built (2026-12-27)
 
 - Patterns: `Race36LaneLogTests` to `Race41LaneLogTests` play the steps on the disk with the game's own exchange, import, board
-  and readback code; each kind of defect named there turns its lane red. None of the six has flown.
+  and readback code; each kind of defect named there turns its lane red. All six are green (2026-12-27 `_0206`, `_0210`, `_0212`, `_0316`, `_0218`, `_1316`).
 - New in the harness and the seam: the in-game cell `RaceRivalBeside`, `fromShip` in `ListHandles kind=rivals`, `axisUT` in
   `CheatTeleport op=orbit-direct`, a control by its place in `UiAction op=setup`, `endDate = "now+<seconds>"`. Three race
   folders and two overlays. Nothing in the game changed for a player.
