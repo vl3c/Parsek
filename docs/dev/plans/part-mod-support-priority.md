@@ -251,7 +251,9 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 
 Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
-(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
+(todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green). In a far watch and a
+Mission Rewatch it shows the ship on screen since 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA, lanes KER-2
+and KER-3).
 
 Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
