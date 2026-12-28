@@ -1,0 +1,97 @@
+schema = 1
+id = "PP-85-part-parity-raidernick-fx"
+tier = "operator"
+# PART GHOST PARITY OF THE RAIDERNICK PACKS AND FASA, EFFECTS (todo STERLING-AND-SMALL-
+# PACKS). The seven packs (Soviet Rockets, US Rockets, Soviet Spacecraft, Salyut Stations,
+# Skylab, Soviet Probes, US Probes) and FASA: every part with its plume, puffs, glow or lamp
+# on a held test stand beside its Parsek ghost in LKO on the modded-raidernick install
+# (harness/provision/profiles/modded-raidernick.toml).
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The part and
+# case counts below were read from the configs, not from a sweep, so compare the manifest's
+# case list with the packs on the first flight.
+#
+# SIZING. About 170 engines and thrusters, a few cases each at 3 to 10 s. A run step stops
+# itself after its `maxSeconds` and the next one resumes where it stopped; a step after the
+# sweep is done answers at once. If the last step of a label answers `done=false` the run
+# reads INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one lane per kind of sweep
+# and install. (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time
+# box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a
+# retry's `op=reset` would clear the files a reading run keeps. (7) Recording count pinned
+# at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
+# flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, NEVER FLOWN.
+description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-raidernick"
+tags = ["part-parity", "ghost-visual", "modded-raidernick", "PP-85"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp85", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp85 op=run ok=true label=pp85 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp85 elapsed=[0-9.]+s label=pp85 done=(true|false) ",
+  # The step planned an orbit run of its kind.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 3240 s; the rest is the slower boot of the modded install.
+budgetSeconds = 3480
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

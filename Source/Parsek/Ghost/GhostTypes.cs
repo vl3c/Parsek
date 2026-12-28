@@ -734,6 +734,9 @@ namespace Parsek
         public float alignmentOffsetDegrees;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
+        /// <summary>The second pivot of a mod's two-way tracker, tilted by the target's height; null on
+        /// every other part.</summary>
+        public SunPitchGhostInfo pitch;
         /// <summary>Current slewed angle in degrees about <see cref="axisLocal"/> from neutral.</summary>
         public float currentAngleDegrees;
         public bool hasAimed;
@@ -841,6 +844,8 @@ namespace Parsek
         /// than applied once by an event, so it shares the same per-frame walk.
         /// </summary>
         public List<ConverterLoopGhostInfo> converterLoops;
+        /// <summary>ReStock's converters, which unfold, run and fold by their own module.</summary>
+        public List<ConverterClipGhostInfo> converterClips;
         /// <summary>Parts a mod's own module turns: centrifuges and propellers.</summary>
         public List<ModSpinGhostInfo> modSpins;
         /// <summary>The mod modules' clips beside their deploy clip.</summary>
@@ -857,6 +862,7 @@ namespace Parsek
             && (controlSurfaces == null || controlSurfaces.Count == 0)
             && (sunTrackers == null || sunTrackers.Count == 0)
             && (converterLoops == null || converterLoops.Count == 0)
+            && (converterClips == null || converterClips.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
@@ -906,6 +912,10 @@ namespace Parsek
     {
         public uint partPersistentId;
         public List<ConverterLoopTransformState> transforms;
+        /// <summary>The colours the running clip animates, on the loop's phase; null with none.</summary>
+        public ModClipGhostInfo colorClip;
+        /// <summary>Which ModuleAnimationGroup of the part this is.</summary>
+        public int groupOrdinal;
         /// <summary>The running clip's own length, clamped by ClampDeployableClipSeconds.</summary>
         public float clipLengthSeconds = 3f;
         /// <summary>

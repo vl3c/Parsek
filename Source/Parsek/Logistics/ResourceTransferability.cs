@@ -8,8 +8,8 @@ namespace Parsek.Logistics
     ///
     /// Any resource with a <see cref="PartResourceDefinition"/> in
     /// <see cref="PartResourceLibrary"/> is routable, modded resources
-    /// included. ElectricCharge and IntakeAir stay
-    /// excluded as environmental noise. An undefined resource name in a
+    /// included. ElectricCharge, IntakeAir and a mod's other energies
+    /// (<see cref="EnergyResources"/>) stay excluded as environmental noise. An undefined resource name in a
     /// recorded snapshot (its defining mod was uninstalled) is excluded
     /// from ADMISSION-direction outputs (the delivery manifest, and through
     /// it the route's CostManifest) and logged - but it
@@ -45,6 +45,7 @@ namespace Parsek.Logistics
         internal static void ResetForTesting()
         {
             DefinitionLookupOverrideForTesting = null;
+            EnergyResources.LookupOverrideForTesting = null;
             nullLibraryFallbackLogged = false;
         }
 
@@ -57,12 +58,13 @@ namespace Parsek.Logistics
         /// rule 7 ("after EC/IntakeAir filtering") and section 6 ("EC-only
         /// delivery ... remains excluded") filter them out of BOTH the pickup
         /// gate and the delivery manifest, matching
-        /// <c>VesselSnapshotOps.ExtractResourceManifest</c>. These two are the
-        /// only always-ignored resources the design names.
+        /// <c>VesselSnapshotOps.ExtractResourceManifest</c>. A mod's own energy
+        /// is the same thing under another name, except that the manifests do
+        /// carry it (capture stays permissive), so every check asks here.
         /// </summary>
         internal static bool IsAlwaysIgnored(string name)
         {
-            return name == "ElectricCharge" || name == "IntakeAir";
+            return EnergyResources.IsNeverCargo(name);
         }
 
         /// <summary>

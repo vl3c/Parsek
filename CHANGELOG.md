@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
+  doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
+  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
+  (STERLING-AND-SMALL-PACKS)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a

@@ -357,10 +357,14 @@ namespace Parsek.Tests
         [InlineData("selectedObject=1", "", "a,b,d", "a,b>d")]
         public void AFirespitterMeshSwitch_ShowsOneGroup(string config, string saved, string model, string expected)
         {
-            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
-                Part(Node("MODULE", "name=FSmeshSwitch|objects=a, b;c;d|" + config)),
-                Part(Node("MODULE", "name=FSmeshSwitch|" + saved)));
-            Assert.Equal(expected, Groups(Assert.Single(plan.Meshes), model));
+            // BDAnimationModules ships the same code under its own name.
+            foreach (string module in new[] { "FSmeshSwitch", "BDFSmeshSwitch" })
+            {
+                GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
+                    Part(Node("MODULE", $"name={module}|objects=a, b;c;d|{config}")),
+                    Part(Node("MODULE", $"name={module}|{saved}")));
+                Assert.Equal(expected, Groups(Assert.Single(plan.Meshes), model));
+            }
         }
 
         [Theory]
@@ -451,11 +455,13 @@ namespace Parsek.Tests
                     Part(Node("MODULE", $"name={module.GetValue("name")}|selectedTexture={selected}")))
                 .Textures.Select(t => $"{t.ObjectName}:{t.ShaderProperty}={t.TexturePath}{(t.IsNormalMap ? "(n)" : "")}").ToArray();
 
-        [Fact]
-        public void AFirespitterTextureList_PaintsEveryObject()
+        [Theory]
+        [InlineData("FStextureSwitch2")]
+        [InlineData("BDFStextureSwitch2")]
+        public void AFirespitterTextureList_PaintsEveryObject(string name)
         {
             ConfigNode module = Node("MODULE",
-                "name=FStextureSwitch2|textureRootFolder=Pack/|objectNames=hull;tail|textureNames=red;sub\\blue|mapNames=n1;n2");
+                $"name={name}|textureRootFolder=Pack/|objectNames=hull;tail|textureNames=red;sub\\blue|mapNames=n1;n2");
             Assert.Equal(new[]
             {
                 "hull:_MainTex=Pack/sub/blue", "hull:_BumpMap=Pack/n2(n)", "tail:_MainTex=Pack/sub/blue", "tail:_BumpMap=Pack/n2(n)",

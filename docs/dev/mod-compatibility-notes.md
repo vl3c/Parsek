@@ -618,6 +618,39 @@ Known gaps. Bumps are not seen (no spring motion between resting and hanging), n
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
 
+## Sterling Systems, Modular Launch Pads, the Raidernick packs and smaller part packs
+Todo STERLING-AND-SMALL-PACKS, installs `modded-sterling` and `modded-raidernick`, and four packs more in `modded-usi`. Read 2026-12-28 from the packs' part configs and models and from the public source of every plugin they ship or need: Sterling Systems 0.7 (JadeOfMaar), StagedAnimation 2.0 (KSP-RO), BDAnimationModules 0.6.7.1 (Raidernick), Animated Decouplers 1.5.0 (Starwaster).
+
+| Mod module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleStagedAnimation` (Modular Launch Pads' swing arms, umbilicals and hold-downs) | on from the moment its clip runs; the mod never sets its own `hasPlayed` | the clip, from the staging |
+| `ModuleAnimateGenericExtra` (StagedAnimation) | as stock's `ModuleAnimateGeneric`, whose code and saved keys it has | as stock's |
+| `BDFSanimateGeneric` (Raidernick's doors and booms) | deployed, at the press; it is Firespitter's `FSanimateGeneric` under another name | the clip |
+| `BDAnimatedDec`, `BDAnimDecAnchor`, `ModuleAnimatedDecoupler`, `ModuleAnimatedAnchoredDecoupler` | open from the moment the clip runs, which can be before the part lets go | the clip, from its own start |
+| `AnimatedEngine` (four Raidernick engines) | nothing of its own, the engine's events | the clip, from the ignition |
+| `BDFSmeshSwitch`, `BDFStextureSwitch2` | nothing | the saved shape and paint, by the rules of Firespitter's modules (`GhostMeshSwitches`) |
+| `ModuleDualAxisSolarPanel`, `ModuleDualAxisDeployableRadiator` (Sterling Systems) | deployed, as stock's panel | turns as stock's, then tilts the second pivot to the sun's height within the part's own limits (`GhostSunPitch`) |
+| a stock deployable whose clip only changes colours (Sterling Systems' 34 fixed antennas) | deployed, as stock's | the dish lights up and goes dark |
+| `ModuleAnimationGroup` whose running clip changes colours (Sterling Systems' fuel cells, excavators) | converter on and off, as stock's | the glow pulses at the clip's own pace |
+
+ReStock's converters (`ModuleRestockISRUAnimation`) are in the ReStock section below.
+
+- Heat, stored charge and the like (ThermalPower, StoredCharge, WasteHeat of the Community Resource Pack) are never supply route cargo, as electricity is not. The rule is by weight and transfer mode, not by name: `docs/parsek-logistics-supply-routes-design.md` 19.4, the transferability rule.
+- Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, FASA, Asteroid Recycling Technologies, Malemute Rover, USI Nuclear Rockets and USI Sounding Rockets needed no code of their own beyond Animated Decouplers. HabTech Robotics 1.0.1 is the same plugin, byte for byte, that HabTech2's zip bundles, so lanes PP-62 to PP-65 cover it.
+
+Known gaps:
+
+- A launch tower that is loaded again after its arms swung stands with the arms at rest, in the game and on the replay alike: the mod does not save that they moved.
+- Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
+- Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
+- The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
+- Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, the colour bands of RealBattery, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
+- `AnimatedEngine` lights its engine only once the clip has come part of the way; on the replay the clip starts with the flame.
+- A part repainted in flight keeps the paint it was launched with, as with Firespitter.
+- Two module names in Sterling's 0.7 configs are in no plugin of that release, so those parts do nothing in the game either: `ModuleAnimateActiveSecondary` (three parts), and `ModuleDualAxisDeployableRadiator` (one radiator), whose source is public already and which Parsek reads once a release brings it.
+
+**Status:** xUnit-proven (`ConverterClipAndSunTiltTests`, `PartPackModuleTests`, `StationPackModuleTests`, `ResourceTransferabilityTests`). In-game cells `SterlingParts` (7) and `RaidernickParts` (4) and lanes PP-78 to PP-85 are authored 2026-12-28 and not flown yet; PP-66 to PP-69 are owed again for the four packs added to `modded-usi`.
+
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
 
@@ -803,6 +836,13 @@ from the decompiled Waterfall 0.11:
   `ModuleColorChanger.Update` (`KSPCommunityFixes`), once per process.
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
+- Ore converters (todo STERLING-AND-SMALL-PACKS): ReStock moves both by its own
+  `ModuleRestockISRUAnimation`, which unfolds the part when a converter starts, runs a loop, and folds it
+  when the last one stops, first ending the loop's turn where the part says so. Converter on and off was
+  always recorded, so flights recorded before 1.0.7 show it too. The pose is a closed form of the time
+  and the last two edges (`GhostConverterClips.ConverterClipAt`). Not shown: ReStock also folds a
+  converter while the ship has no electricity, which nothing records, and the heat glow of
+  `ModuleRestockHeatEffects`, which begins at 798 K.
 
 ## IndicatorLights lamps on ghosts
 

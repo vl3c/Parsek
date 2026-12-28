@@ -37,7 +37,11 @@ tier = "operator"
 # LIVE-PROVEN 2026-12-25 (run 2026-12-25_1324, PASS, 1,148 s): 114 cases in three run steps
 # (394, 379 and 286 s), 87 pass, 1 warn, 26 setup faults (12 engines that burn intake air or
 # water, at two throttles each, and the RCS of two parts; todo USI-FOUNDRIES-PARTS).
-description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+#
+# SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
+# Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
+# `source=`. The flight with them is owed: it has a fourth run step for them.
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every working part's visual effects beside its Parsek ghosts on a held test stand in LKO, over four resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-69"]
 
@@ -60,6 +64,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp69", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp69", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
@@ -94,9 +99,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, the reset 120, 3 run steps) come to 2160 s;
+# The step budgets (LoadGame 300, the warp 120, the reset 120, 4 run steps) come to 2700 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 2340
+budgetSeconds = 2880
 
 [retry]
 policy = "none"

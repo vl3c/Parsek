@@ -268,7 +268,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-nertea takes SystemHeat alone, which Far Future Technologies needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml"}, holders)
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-sterling.toml"}, holders)
         self.assertEqual(["systemheat"], [
             o["pin"] for o in _load("profiles/modded-nertea.toml")["optionalMods"] if o.get("pin") in want])
 
@@ -465,7 +465,88 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-usi.toml"}, holders)
+        # modded-raidernick holds one of them, Textures Unlimited.
+        self.assertEqual({"modded-usi.toml", "modded-raidernick.toml"}, holders)
+
+    def test_the_sterling_and_small_pack_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-28, each hashing to CKAN's recorded digest.
+        want = {
+            "sterlingcore": ("0.7", "a4b150d8253a02b62b718fe727ed5d4ab95cfde35d4732d99e357f5403b99038",
+                ["SterlingSystems/Agency"]),
+            "sterlingcommunication": ("0.7", "dc7e5ff54d75678780e676aefa7ce2da700ae909ed88341a9732b3f16b20e0dc",
+                ["SterlingSystems/Communication"]),
+            "sterlingelectrics": ("0.7", "fdca2d92807fd46037e8a5c8a0bba4fa1ac3d614ba89e1b3a48402e57bc9a1a5",
+                ["SterlingSystems/Electrics",
+                 "SterlingSystems/ElectricsFuelCell",
+                 "SterlingSystems/ElectricsPhotoVoltaic"]),
+            "sterlingengines": ("0.7", "f286e3691319510d62e08afd913b8980792a2f950a6e84da18a56e8b54a9fe4e",
+                ["SterlingSystems/Engines",
+                 "SterlingSystems/EnginesAntimatter",
+                 "SterlingSystems/EnginesFission",
+                 "SterlingSystems/EnginesFusion",
+                 "SterlingSystems/EnginesThermalNozzle"]),
+            "sterlingstructural": ("0.7", "779e9da210f9313ca21f0c1264814e03b6e96912f0a90ff3878d4ad23169f854",
+                ["SterlingSystems/Structural"]),
+            "sterlingtankage": ("0.7", "9192ba16e98010ad6db7c9f32220d16d2d62782f2570fdf71a66e46d9b51a823",
+                ["SterlingSystems/Tankage"]),
+            "sterlingthermals": ("0.7", "d78ae202fa18505dcc04e55ea79d31340b91df986db2be6cf0af832d6c9aae82",
+                ["SterlingSystems/Thermals",
+                 "SterlingSystems/ThermalsExotic",
+                 "SterlingSystems/ThermalsPower"]),
+            "sterlingutilities": ("0.7", "56ccb2e4efb9e90f7466523cced5be60048a9842f5bdcc3c489aaf5bbed6ccfd",
+                ["SterlingSystems/Utilities", "SterlingSystems/UtilitiesConstruction"]),
+            "sterlingworldpower": ("0.7", "df00a0ed669c8cd7158c868979d2bb7f3ac7f9bf4f86722c75b3c9823f72fb24",
+                ["SterlingSystems/WorldPower"]),
+            "communityresourcepack": ("112.0.1", "e6c264137c391bd96b2cdd996b163ec4d7f200eccee0b2555edaf8bae19db2ed",
+                ["CommunityResourcePack"]),
+            "modularlaunchpads": ("2.9.1", "ff7931a094437a661432ed4fc4998462b7157caa0c289e3086176247fc18a958",
+                ["ModularLaunchPads", "StagedAnimation", "CommunityCategoryKit"]),
+            "fueltanksplus": ("2.2.1.1", "7281d5f2d50af4b7c6caa53738ce6c695891a2b5e7f7629610abc69fe74c7aa7",
+                ["FuelTanksPlus"]),
+            "munarindustries": ("0.9.7.1", "71b41d1fecf08c7eb8e99b760471dd90e262dc209629fd7acece6b697c0de09f",
+                ["MunarIndustries"]),
+            "rationalresourcesparts": ("3.9", "edcc1fc28be81896274fada9ff8c14937d16fce3cf38341b78a52ae9b4367d5a",
+                ["RationalResourcesParts"]),
+            "knes": ("1.9.9", "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe",
+                ["Knes"]),
+            "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
+                ["BahaSP"]),
+            "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",
+                ["RN_Soviet_Rockets"]),
+            "rnusrockets": ("1.5.0", "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0",
+                ["RN_US_Rockets"]),
+            "rnsovietspacecraft": ("1.8.9", "4ac9a376122ce243a4d821a1240dff8dd67f1ff205a2a63de4ccdbbaa3e0486d",
+                ["RN_Soyuz"]),
+            "rnsalyutstations": ("3.8", "35086234951855d639979a61a6b7bea3ced33ec5a563d1cbed791299f5032b50",
+                ["RN_Salyut"]),
+            "rnskylab": ("1.8.7", "ee853477752093610f0b1d699fecf024db78e463c2fbf2756b89313f6912010f",
+                ["RN_Skylab"]),
+            "rnsovietprobes": ("3.5", "d1d6d3e3e74c78000ac7dc082292c0570b699a414bdac43271657bb52b902fcb",
+                ["RN_Soviet_Probes"]),
+            "rnusprobes": ("0.88", "a964aecb118d8d83f549e11c3de3a113aaa1c0a1e60ffdcaef610c72028b71d4",
+                ["RN_US_Probes"]),
+            "fasa": ("7.2.7", "47474881ca5b643bc4495416f1be37ccf97cfb983eba05e39e3d4096380ac52c",
+                ["FASA"]),
+            "asteroidrecycling": ("112.0.1", "b1afe43f1ce36fcbf55819e64797238cafba903e31eecc0fdca037b373de42c8",
+                ["UmbraSpaceIndustries/ART"]),
+            "malemuterover": ("112.0.1", "ceb12e352b646b7bf9445fa9d2c17b5bfd0078426f519af085a0c4c73c0d96df",
+                ["UmbraSpaceIndustries/Malemute"]),
+            "usinuclearrockets": ("112.0.1", "56fcf81aa8a64f9553a60560b395745fb7c832495fbd99d812c51d9212f74090",
+                ["UmbraSpaceIndustries/NuclearRockets"]),
+            "soundingrockets": ("112.0.1", "7dc0e9cdf2df9fed0d157520c23241b122c9f5215ce2e86f56d0f05da01447c0",
+                ["UmbraSpaceIndustries/SoundingRockets"]),
+            "animateddecouplers": ("1.5.0", "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493",
+                ["AnimatedDecouplers"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertTrue(pin["downloadUrl"].startswith("https://github.com/"), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-sterling.toml", "modded-raidernick.toml", "modded-usi.toml"}, holders)
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.

@@ -146,7 +146,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
-# USI-FOUNDRIES-PARTS).
+# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
+# modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
+# Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
+# PP-81; modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -161,7 +165,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets")
+                                      "modded-minor-planets", "modded-sterling",
+                                      "modded-raidernick")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

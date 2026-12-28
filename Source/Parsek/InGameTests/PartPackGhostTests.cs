@@ -150,6 +150,41 @@ namespace Parsek.InGameTests
             return problem;
         }
 
+        /// <summary>The first field or button Parsek reads that a module of the part has not got; null for none.</summary>
+        internal static string RowFieldProblem(Part prefab, List<string> modules)
+        {
+            foreach (PartModule module in prefab.Modules)
+            {
+                if (module == null || !modules.Contains(module.moduleName)) continue;
+                ModPartModuleRow row = ModPartModuleTable.RowsOf(module.moduleName)[0];
+                var fields = new List<string>
+                {
+                    row.stateField, row.clipField, row.speedField, row.layerField, row.limitField, row.spinField,
+                    row.brokenField, row.breakObjectField,
+                };
+                foreach (ModClipRow clip in row.clips ?? new ModClipRow[0])
+                    fields.AddRange(new[] { clip.clipField, clip.speedField, clip.flagField, clip.flagPercentField, clip.levelField });
+                if (module.moduleName == ModPartModuleTable.WindTurbineModuleName) fields.Add("rotationPivotName");
+                string missing = MissingField(module, fields);
+                if (missing != null) return missing;
+                string press = row.pressEvent;
+                if (press == null) continue;
+                bool there = press.EndsWith("()", StringComparison.Ordinal)
+                    ? module.GetType().GetMethod(press.Substring(0, press.Length - 2), Type.EmptyTypes) != null
+                    : module.Events[press] != null;
+                if (!there) return $"{module.moduleName} has no button {press}";
+            }
+            return null;
+        }
+
+        internal static string MissingField(PartModule module, IEnumerable<string> fields)
+        {
+            foreach (string field in fields)
+                if (field != null && ModPartMember.Resolve(module, field) == null)
+                    return $"{module.moduleName} has no {field}";
+            return null;
+        }
+
         /// <summary>Whether the part's first clip module only plays its clip once, which is its slot 0.</summary>
         private static bool PlaysOnce(Part prefab)
         {
@@ -307,7 +342,7 @@ namespace Parsek.InGameTests
                 return problem + ", nor with another subtype";
             });
 
-        private static string NozzleProblem(Part prefab, params (string module, string key, string value)[] saved)
+        internal static string NozzleProblem(Part prefab, params (string module, string key, string value)[] saved)
         {
             double t0 = Planetarium.GetUniversalTime();
             Recording rec = Fixture(prefab, t0, saved);
@@ -386,27 +421,29 @@ namespace Parsek.InGameTests
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every mesh switch shows the saved choice and hides the others, and every texture switch paints it")]
         public void EverySwitchShowsTheSavedChoice()
-            => OnEveryPart("switches", GhostMeshSwitches.ModuleNames, prefab =>
+            => OnEveryPart("switches", GhostMeshSwitches.ModuleNames, SavedChoiceProblem);
+
+        internal static string SavedChoiceProblem(Part prefab)
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            for (int choice = 0; choice < 2; choice++)
             {
-                double t0 = Planetarium.GetUniversalTime();
-                for (int choice = 0; choice < 2; choice++)
+                var saved = new List<(string, string, string)>();
+                foreach (string name in ModPartModulePoll.ModuleNames(prefab))
                 {
-                    var saved = new List<(string, string, string)>();
-                    foreach (string name in ModPartModulePoll.ModuleNames(prefab))
-                    {
-                        if (Array.IndexOf(GhostMeshSwitches.ModuleNames, name) < 0) continue;
-                        bool side = name == GhostMeshSwitches.BdbSymmetricalPart;
-                        string key = side ? "isSideA" : name == GhostMeshSwitches.TundraSoot ? "selectedIndex" : name.Contains("esh") ? "selectedObject" : "selectedTexture";
-                        saved.Add((name, key, side ? (choice == 0 ? "True" : "False") : choice.ToString(CultureInfo.InvariantCulture)));
-                    }
-                    Recording rec = Fixture(prefab, t0, saved.ToArray());
-                    string problem = null;
-                    WithGhost(rec, state => problem = SwitchProblem(
-                        GhostMeshSwitches.Resolve(prefab.partInfo.partConfig, rec.GhostVisualSnapshot.GetNode("PART")), state));
-                    if (problem != null) return $"choice {choice}: {problem}";
+                    if (Array.IndexOf(GhostMeshSwitches.ModuleNames, name) < 0) continue;
+                    bool side = name == GhostMeshSwitches.BdbSymmetricalPart;
+                    string key = side ? "isSideA" : name == GhostMeshSwitches.TundraSoot ? "selectedIndex" : name.Contains("esh") ? "selectedObject" : "selectedTexture";
+                    saved.Add((name, key, side ? (choice == 0 ? "True" : "False") : choice.ToString(CultureInfo.InvariantCulture)));
                 }
-                return null;
-            });
+                Recording rec = Fixture(prefab, t0, saved.ToArray());
+                string problem = null;
+                WithGhost(rec, state => problem = SwitchProblem(
+                    GhostMeshSwitches.Resolve(prefab.partInfo.partConfig, rec.GhostVisualSnapshot.GetNode("PART")), state));
+                if (problem != null) return $"choice {choice}: {problem}";
+            }
+            return null;
+        }
 
         internal static string SwitchProblem(GhostSwitchPlan plan, GhostPlaybackState state)
         {
