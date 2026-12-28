@@ -29,7 +29,7 @@ tier = "operator"
 # flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 6 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 7 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-81"]
 
@@ -58,6 +58,7 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp81", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # Modular Launch Pads.
   { cmd = "PartParitySweep", args = { label = "pp81pad", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -94,7 +95,7 @@ forbidden = [
 
 [runtime]
 # The step budgets come to 3900 s; the rest is the slower boot of the modded install.
-budgetSeconds = 4140
+budgetSeconds = 4680
 
 [retry]
 policy = "none"

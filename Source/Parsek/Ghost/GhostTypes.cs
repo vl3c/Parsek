@@ -558,6 +558,9 @@ namespace Parsek
         /// writing its pose; NaN while the clip still holds it, as it does after a load.
         /// </summary>
         public double poseReleasedUT = double.NaN;
+        /// <summary>Nothing enables the clip until its one motion (<see cref="ModPartModuleRow.clipStartsState"/>),
+        /// so a loaded craft does not hold its pose.</summary>
+        public bool notHeldOnLoad;
         /// <summary>Per transform: true when a sibling clip has it too, so the shared write poses it. Null when none.</summary>
         public bool[] sharedTransforms;
     }

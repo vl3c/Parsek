@@ -434,6 +434,7 @@ namespace Parsek
                     List<DeployableGhostInfo> clips = kvp.Value.clips;
                     for (int c = 0; c < clips.Count; c++)
                         ClearDeployableTransition(clips[c]);
+                    RestDeployClipHolds(clips);
                 }
             }
             state?.activeDeployableTransitions?.Clear();
@@ -651,6 +652,9 @@ namespace Parsek
                 if (precondition != GhostPartEventOutcome.Applied) return precondition;
             }
 
+            // The craft is being put into the state it was saved in: its clips' holds are a loaded one's.
+            bool atRest = immediate;
+
             // S6: ANY extend/retract opinion on a panel currently rendered broken un-hides it
             // first. The recorder emits DeployableRetracted on a repair precisely so this fires,
             // and putting it here rather than only in the Retracted arm means a recording whose
@@ -683,6 +687,7 @@ namespace Parsek
                 info.transitionDurationSeconds = double.NaN;
                 info.transitionEventUT = double.NaN;
                 info.currentDeployed = deployed;
+                if (atRest) RestDeployClipHolds(info.clips);
                 bool snapped = ApplyDeployableFraction(info, target);
                 if (snapped)
                     state.activeDeployableTransitions?.Remove(info);
@@ -705,6 +710,8 @@ namespace Parsek
                 // shows that end now.
                 if (surfaceReposed)
                     ApplyDeployableFraction(info, target);
+                if (info.clips != null)
+                    ReplayEndedDeployClipMotion(state, info, evt.ut);
                 // Historically `return info.transforms.Count > 0`, preserved exactly: a
                 // pose-carrying info already at the target counts as APPLIED (the ghost
                 // is in the state the event asks for), and a pose-less one is a
@@ -732,6 +739,8 @@ namespace Parsek
             info.transitionStartFraction = startFraction;
             info.transitionTargetFraction = target;
             info.currentDeployed = deployed;
+            if (info.clips != null)
+                ReleaseSameLayerClips(state, info, evt.ut, evt.ut);
 
             if (state.activeDeployableTransitions == null)
                 state.activeDeployableTransitions = new List<DeployableGhostInfo>();

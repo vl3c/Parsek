@@ -125,7 +125,9 @@ namespace Parsek.InGameTests
                         problem = $"no clip on the ghost for module {module.moduleIndex}";
                         return;
                     }
-                    Play(rec, state, t0 + 99.0);
+                    // Well before the event: one that marks the end of its motion plays the motion before it,
+                    // and a hinge that is keyed in a way the game does not play is done long before the end.
+                    Play(rec, state, t0 + 1.0);
                     Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
                     // Some clips end where they began, one of them within a second (Tundra's
                     // Falcon 9 interstage, the turn of Bluedog's Viking scan platform).

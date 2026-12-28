@@ -309,7 +309,7 @@ SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on sto
 
 Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change, also when a part carries several such modules.
 
-Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
+Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. The clip of a one-shot module (StagedAnimation, the animated decouplers) is held by nothing until it is played, because those modules only set its layer and time in OnStart; one played before the recording left its pose on the part and had stopped the other clips of its layer. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
 
 Propellers. `WBIPropSpinner` turns `rotorTransformName` about `rotorRotationAxis` (default 0,0,1, the rotor's own frame) at `rotorRPM` * 60 degrees per second. `mirrorRotation` and `reverseThrust` are saved per part and each turn it round. `standardBladesName` is a comma list (propfan and turboprop name eight blades each). The disc shows from `minThrustRotorBlur` percent of maximum thrust, 30 on every Near Future part, and turns itself at `blurredRotorRPM` * 60. Parsek's 30% reads the recorded throttle, so the switch can come slightly earlier or later than live.
 
@@ -635,10 +635,10 @@ Todo STERLING-AND-SMALL-PACKS, installs `modded-sterling` and `modded-raidernick
 
 | Mod module | Recorded as | On the ghost |
 | --- | --- | --- |
-| `ModuleStagedAnimation` (Modular Launch Pads' swing arms, umbilicals and hold-downs) | on from the moment its clip runs; the mod never sets its own `hasPlayed` | the clip, from the staging |
+| `ModuleStagedAnimation` (Modular Launch Pads' swing arms, umbilicals and hold-downs) | on from the moment its clip runs; the mod never sets its own `hasPlayed` | the clip, from the staging. Nothing holds it before: the mod only sets the clip's layer and time when the craft loads, so an arm that a button of the part moves too stands where the button put it (`DeployableGhostInfo.notHeldOnLoad`) |
 | `ModuleAnimateGenericExtra` (StagedAnimation) | as stock's `ModuleAnimateGeneric`, whose code and saved keys it has | as stock's |
 | `BDFSanimateGeneric` (Raidernick's doors and booms) | deployed, at the press; it is Firespitter's `FSanimateGeneric` under another name | the clip |
-| `BDAnimatedDec`, `BDAnimDecAnchor`, `ModuleAnimatedDecoupler`, `ModuleAnimatedAnchoredDecoupler` | open from the moment the clip runs, which can be before the part lets go | the clip, from its own start |
+| `BDAnimatedDec`, `BDAnimDecAnchor`, `ModuleAnimatedDecoupler`, `ModuleAnimatedAnchoredDecoupler` | open from the moment the clip runs, which can be before the part lets go | the clip, from its own start; until then as the row above |
 | `AnimatedEngine` (four Raidernick engines) | nothing of its own, the engine's events | the clip, from the ignition |
 | `BDFSmeshSwitch`, `BDFStextureSwitch2` | nothing | the saved shape and paint, by the rules of Firespitter's modules (`GhostMeshSwitches`) |
 | `ModuleDualAxisSolarPanel`, `ModuleDualAxisDeployableRadiator` (Sterling Systems) | deployed, as stock's panel | turns as stock's, then tilts the second pivot to the sun's height within the part's own limits (`GhostSunPitch`) |
@@ -656,13 +656,15 @@ Known gaps:
 - Some Modular Launch Pads parts have thousands of B9PartSwitch looks (about 3600 choices in all). The rule for them is the one every B9 part uses; the lanes photograph the base look only.
 - Sterling Systems' thermal fans tilt only when Kerbal Actuators is installed (`WBIRotationController`); the tilt is not recorded.
 - The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
-- Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, the colour bands of RealBattery, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
+- Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
+- The Light action group switches a lamp and the glow of a colour changer on one part together, in the recording and on the replay; Knes' `.Knes.mrk` parts have both, and pressing only one of them in the game shows only that one there.
+- One swing arm of Modular Launch Pads (the umbilical arm with two clips on one animation layer) starts its replayed swing up to 0.3 m from the real arm's start and ends in the same place: two resting clips of one layer blend in the game, and the replay shows the later one.
 - `AnimatedEngine` lights its engine only once the clip has come part of the way; on the replay the clip starts with the flame.
 - Raidernick's Venera 1 (`rn_venera1`) has a stock solar panel beside a `BDFSanimateGeneric` of its own. The stock panel owns the part's deploy events, so the second clip is not recorded.
 - A part repainted in flight keeps the paint it was launched with, as with Firespitter.
 - Two module names in Sterling's 0.7 configs are in no plugin of that release, so those parts do nothing in the game either: `ModuleAnimateActiveSecondary` (three parts), and `ModuleDualAxisDeployableRadiator` (one radiator), whose source is public already and which Parsek reads once a release brings it.
 
-**Status:** xUnit-proven (`ConverterClipAndSunTiltTests`, `PartPackModuleTests`, `StationPackModuleTests`, `ResourceTransferabilityTests`). In-game cells `SterlingParts` (7) and `RaidernickParts` (4) and lanes PP-78 to PP-85 are authored 2026-12-28 and not flown yet; PP-66 to PP-69 are owed again for the four packs added to `modded-usi`.
+**Status:** xUnit-proven (`ConverterClipAndSunTiltTests`, `PartPackModuleTests`, `StationPackModuleTests`, `ResourceTransferabilityTests`). PP-79 and PP-83 (parts deployed) were flown 2026-12-28: `RaidernickParts` 4 of 4 and `SterlingParts` 6 of 7. They showed five faults, all fixed the same day: staged launch pad arms covered the pose of the part's own buttons, fuel cells and heaters wrote their glow on a copy nothing showed, battery bands kept the default colour, a shroud modelled at a hundredth of its size (FASA) was drawn 100 times too large, and a motion marked at its start did not stop the other clip of its layer. PP-78 to PP-85 with the fixes are owed. PP-66 to PP-68 were flown again 2026-12-28 for the four packs added to `modded-usi` and show nothing new; PP-69 is owed.
 
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
@@ -901,15 +903,16 @@ ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/Gh
 value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
 (position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
 lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
-subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTURE` go on the first
+subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT`, `COLOR` and `TEXTURE` go on the first
 material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
 it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
 belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and most `MODULE` rules; the parity sweep flags a subtype carrying either
+the part config and the snapshot. A colour is read as B9 writes it, `#RGB` to `#RRGGBBAA` or three to four
+numbers from 0 to 1 (Sterling Systems' battery bands, SimpleRepaint's paints). Not modelled: a colour
+given by name and most `MODULE` rules; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
 (`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`),
 `ModuleDeployableEngine` (`moduleActive`) and `ModuleWaterfallFX`, whose plume the ghost draws; a rule on an engine, a gimbal, a converter and the like that

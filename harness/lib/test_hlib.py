@@ -23023,8 +23023,8 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
     INSTALLS = {
         "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
-                     ((3, 1), (3, 1), (3, 2), (4, 2)), ("SterlingParts", 7)),
-        "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (3,), (5,)), ("RaidernickParts", 4)),
+                     ((3, 2), (3, 4), (4, 5), (4, 3)), ("SterlingParts", 7)),
+        "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (5,)), ("RaidernickParts", 4)),
     }
 
     def test_each_lane_sweeps_its_packs_in_resumable_steps(self):

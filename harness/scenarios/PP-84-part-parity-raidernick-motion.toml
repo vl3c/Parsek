@@ -28,7 +28,7 @@ tier = "operator"
 # flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every transforming part pressed and photographed through its motion beside its Parsek ghost in LKO, over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of the seven Raidernick packs and FASA on modded-raidernick: every transforming part pressed and photographed through its motion beside its Parsek ghost in LKO, over 4 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-raidernick"
 tags = ["part-parity", "ghost-visual", "modded-raidernick", "PP-84"]
 
@@ -51,6 +51,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp84", op = "reset", motion = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp84", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp84", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp84", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp84", op = "run", source = "RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,RN_US_Probes,FASA", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
@@ -86,7 +87,7 @@ forbidden = [
 
 [runtime]
 # The step budgets come to 2160 s; the rest is the slower boot of the modded install.
-budgetSeconds = 2400
+budgetSeconds = 2940
 
 [retry]
 policy = "none"

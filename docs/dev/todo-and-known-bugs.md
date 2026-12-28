@@ -21,11 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays [BUILT 2026-12-28 on the owner's go of that day; flights owed; mods, ghosts, logistics, medium]
+## STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays [BUILT 2026-12-28 on the owner's go of that day; first two flights read and their faults fixed, flights owed; mods, ghosts, logistics, medium]
 
 - What was wrong, read from the mods' public source and part files: launch pad arms, Raidernick's doors, decouplers and engine clips stood still; the packs' own paint and shape switches showed the default; ReStock's two ore converters stayed closed; Sterling's antennas and fuel cells kept one glow and its two-way panels did not tilt; heat and stored charge counted as supply route cargo and could make a route refused.
 - Fix: rows of `ModPartModuleTable` for the modules that hold one clip, `GhostConverterClips` (ReStock), `GhostSunPitch` (two-way panels), colour clips of stock deployables and of a running `ModuleAnimationGroup`, Raidernick's switches in `GhostMeshSwitches`, and `EnergyResources` (weightless and not transferable is never cargo). Nothing new is recorded for ReStock and the switches, so old recordings show them too. Full table and gaps: compatibility notes, "Sterling Systems, Modular Launch Pads, the Raidernick packs and smaller part packs".
-- Owed: the first flights of PP-78 to PP-85 (installs `modded-sterling`, `modded-raidernick`) and PP-66 to PP-69 again (four packs more in `modded-usi`).
+- First flights, 2026-12-28: PP-83 (Raidernick, deployed) finished, `RaidernickParts` 4 of 4; PP-79 (Sterling, deployed) stopped with 151 of 335 launch pad cases done and `SterlingParts` 6 of 7. Faults of the replay they showed, fixed: (1) a one-shot module's clip (`ModuleStagedAnimation`, animated decouplers) counted as held from the load on and covered the pose the part's own buttons gave the arm, about 57 pictures; (2) a motion marked at its start did not release the other clips of its layer; (3) fuel cells and heaters whose deploy clip and running clip colour one material wrote on two copies of it, 10 parts; (4) a B9 `MATERIAL` `COLOR` was not read, so battery bands kept the default; (5) a shroud whose model is scaled to 0.01 was taken for a collapsed one and drawn at scale 1. Faults of the test, fixed: a 50 s clip had 45 s, one cell read its "before" pose while the arm already moved, the launch pad sweep had one step.
+- Seen and left: `.Knes.mrk` pod, cargo and rescue parts (lamp and colour changer switched together, compatibility notes), seam lines of `x.knes.mrk.sm` parts (two faces in one plane, different in every picture), the Viking 5 engine without its skin (the test finds no shroud to compare, its pictures match), one facet of a Skylab cover in a slightly different shade.
+- `modded-usi` with its four packs more, 2026-12-28 on the build before the fixes: PP-66 295 of 299 cases match, PP-67 84 of 88, PP-68 none fail, 4 warn. No new fault. The four of PP-66 (both repulsors' glow, the head of `KA.DetectionArray.01`, a rod of `KA.SolarCollector`), Karbonite's generator and the Otter's ballast tank are the ones known since 2026-12-25 (USI-FOUNDRIES-PARTS, archived); the picture of the deployed `KA.Scanner.01` caught its turning dish at another angle (in motion it runs 0.05 s behind the real one); `HA.Jaw`'s pictures match, the test only finds no pose to compare for a group without a deploy clip.
+- Owed: PP-78 to PP-85 with these fixes and the longer step lists, PP-69, and PP-67 again (the dim vents of Karbonite's generator are the glow fault fixed here).
 
 ---
 
@@ -1026,7 +1029,7 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 - The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost.
 - One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for.
-- Karbonite's generator keeps its red lamp and dim vents while it runs; expected fixed with GHOST-STOWED-LAMP-LENS-LIT (2026-12-27), to be seen in PP-67.
+- Karbonite's generator: its lamps match since GHOST-STOWED-LAMP-LENS-LIT (run 2026-12-28_1513); its vents stayed dim while it runs, because the running clip had a copy of their material of its own. Fixed with STERLING-AND-SMALL-PACKS, to be seen in PP-67.
 - Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
 
 Full history: `done/todo-and-known-bugs-v14.md`.
