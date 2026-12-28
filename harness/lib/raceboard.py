@@ -40,7 +40,8 @@ a wrong board. The dates are the measured ones, good to a tenth of a second, so 
 are told apart from two seconds on; closer than that either may hold the row, or both.
 
 Statuses: ``PASS``, ``FAIL`` (the board differs), ``VACUOUS`` (nobody had reached anything at
-any reading) and ``ERROR`` (the log does not say enough). ASCII only; stdlib only.
+any reading) and ``ERROR`` (the log does not say enough). With ``empty = true``, for flights that
+reach no row, a board nobody is on is the ``PASS``, and a row anybody reached the ``FAIL``. ASCII only; stdlib only.
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ BOARD_BLOCK = "board"
 GATING_KEY = "gating"
 READINGS_KEY = "readings"
 FINAL_KEY = "final"
+EMPTY_KEY = "empty"
 ROW_NAME = "raceBoardOracle"
 FLAG_BOARD = "race_board_mismatch"
 
@@ -449,11 +451,13 @@ def validate(block: Any, prefix: str, steps: Sequence[Any]) -> List[str]:
     ``MissionMark`` step with a ``ListHandles kind=board`` step since the mark before it."""
     if not isinstance(block, dict):
         return ["%s must be a table" % prefix]
-    known = (GATING_KEY, READINGS_KEY, FINAL_KEY)
+    known = (GATING_KEY, READINGS_KEY, FINAL_KEY, EMPTY_KEY)
     errors = ["%s: unknown key %r (known: %s)" % (prefix, k, ", ".join(known))
               for k in sorted(map(str, block)) if k not in known]
     errors += ["%s.%s must be true or false, got %r" % (prefix, key, block[key])
-               for key in (GATING_KEY, FINAL_KEY) if not isinstance(block.get(key, False), bool)]
+               for key in (GATING_KEY, FINAL_KEY, EMPTY_KEY) if not isinstance(block.get(key, False), bool)]
+    if block.get(FINAL_KEY) is True and block.get(EMPTY_KEY) is True:
+        errors.append("%s: a final board has winners, so it is not empty" % prefix)
     labels = block.get(READINGS_KEY)
     if not isinstance(labels, list) or not labels or not all(isinstance(x, str) for x in labels) \
             or len(set(labels)) != len(labels):
@@ -519,8 +523,13 @@ def board_oracle(race_block: Any, log_text: str, handed: Any) -> BoardResult:
     awards, readings, errors = read_log(log_text, before, labels)
     mismatches: List[str] = []
     judged = 0
+    empty = block.get(EMPTY_KEY) is True
     for label in labels:
         if label in readings:
+            reached = sorted(expected_holders(readings[label].known))
+            if empty and reached:
+                mismatches.append("%s: %s reached in a game declared to reach nothing"
+                                  % (label, ", ".join(reached)))
             wrong, unsure = check_reading(readings[label])
             if block.get(FINAL_KEY) is True:
                 more = check_final(readings[label])
@@ -530,7 +539,7 @@ def board_oracle(race_block: Any, log_text: str, handed: Any) -> BoardResult:
             judged += len(expected_holders(readings[label].known))
     # What the log leaves unsure is unsure on both sides, so it is not a wrong board.
     status = STATUS_ERROR if errors else STATUS_FAIL if mismatches \
-        else STATUS_PASS if judged else STATUS_VACUOUS
+        else STATUS_PASS if judged or empty else STATUS_VACUOUS
     return BoardResult(status, gating, tuple(l for l in labels if l in readings), judged,
                        tuple(mismatches), tuple(errors), awards, before)
 
