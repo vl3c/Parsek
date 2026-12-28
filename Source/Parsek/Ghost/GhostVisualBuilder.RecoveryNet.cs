@@ -17,7 +17,8 @@ namespace Parsek
 
         internal sealed class Hook
         {
-            internal ModClipGhostInfo clip;
+            /// <summary>Folds the hook to a clip position, 1 = out.</summary>
+            internal Action<double> fold;
             internal Transform hinge;
             /// <summary>Where the cable lies, in the hinge's own axes.</summary>
             internal Vector3 mouth;
@@ -45,8 +46,7 @@ namespace Parsek
         {
             float seconds = (float)position * ModPartModuleTable.RecoveryNetSeconds;
             for (int i = 0; i < hooks.Count; i++)
-                GhostPlaybackLogic.WriteModClip(
-                    hooks[i].clip, Mathf.Lerp(1f, hooks[i].foldedAt, GhostRecoveryNet.FoldAt(seconds)));
+                hooks[i].fold(Mathf.Lerp(1f, hooks[i].foldedAt, GhostRecoveryNet.FoldAt(seconds)));
             // Parts and ship are children of one root, so the ship's up is its turn in that root.
             Vector3 down = ship.localRotation * Vector3.down * GhostRecoveryNet.SinkAt(seconds, plan.Sink);
             for (int i = 0; i < caught.Count; i++)
@@ -217,7 +217,7 @@ namespace Parsek
                 part.InverseTransformPoint(tip.position) + GhostRecoveryNet.MouthOffset);
             return new RecoveryNetGhost.Hook
             {
-                clip = clip, hinge = hinge.t, mouth = hinge.t.InverseTransformPoint(mouth), cable = cable,
+                fold = at => GhostPlaybackLogic.WriteModClip(clip, at), hinge = hinge.t, mouth = hinge.t.InverseTransformPoint(mouth), cable = cable,
                 foldedAt = foldedAt.Value,
             };
         }

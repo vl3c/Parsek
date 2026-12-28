@@ -620,7 +620,7 @@ release with the longer tanks, the CZ-10B and the booster net, so its pin is Git
 commit 7466cc9; should GitHub ever pack that archive anew, the digest no longer matches and the
 provision stops, and the copy in the shared artifact cache still serves. Zip 1.18 GB, 2.0 GB unpacked.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50780. Lanes PP-144 to PP-146.
+50780. Lanes PP-144 to PP-146 and PP-156.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder

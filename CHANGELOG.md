@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **KIU Pack replays show longer tanks at their length and all engine flames,** and a booster caught
-  in the net can be let go after Parsek puts its ship back. (KIU-PACK-SUPPORT)
+- **KIU Pack on replays:** longer tanks, all engine flames, the moving launch tower and a booster in
+  the net; one on a ship Parsek put back can be let go. (KIU-PACK-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and

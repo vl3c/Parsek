@@ -23289,6 +23289,41 @@ class PartParityKiuLanesShapeTests(unittest.TestCase):
                 self.assertFalse(any(re.search(p, l) for p in contracts["required"] for l in unfinished))
 
 
+class KiuTowerAndNetLaneShapeTests(unittest.TestCase):
+    """PP-156 (todo KIU-PACK-SUPPORT): one in-game batch of two cells on modded-kiu."""
+
+    LINES = [
+        "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KiuPack scene=FLIGHT",
+        "[Parsek][VERBOSE][GhostVisual]     Extensible mast 'KCLV.CZ-10B.Launch.Erector' pid=3051: "
+        "segments=15 rise=6.50 sections=3",
+        "[Parsek][VERBOSE][GhostVisual]     Recovery net 'KIU.LHZ': plane=66.5 rails=-2.80,2.80,-2.80,2.80 "
+        "carriages=8 hooks=4 caughtParts=5",
+        "[Parsek][VERBOSE][Spawner] Regenerated vessel identity: pid=1, 6 part(s) regenerated, "
+        "0 old PID(s) cleaned from registry scienceDataRemapped=0 netRecoveryRemapped=9 x",
+        "[Parsek][INFO][TestRunner] KIU Pack tower replayed, released: real=210 ghost=210 worst=0.001 m misses=0",
+        "[Parsek][INFO][TestRunner] KIU Pack catch as saved: cables worst=0.012 m elapsed=2.60 s",
+        "[Parsek][INFO][TestRunner] KIU Pack: a put-back booster was let go, parts=5",
+    ]
+
+    def test_the_lane_runs_the_batch_and_records_nothing(self):
+        spec = load_spec("PP-156-kiu-tower-and-net.toml")
+        self.assertEqual("modded-kiu", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([{"category": "KiuPack"}],
+                         [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "RunTests"])
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+
+    def test_every_pin_matches_one_line_of_a_good_run(self):
+        contracts = load_spec("PP-156-kiu-tower-and-net.toml")["expectations"]["logContracts"]
+        self.assertEqual(len(self.LINES), len(contracts["required"]))
+        for line in self.LINES:
+            self.assertEqual(1, sum(bool(re.search(p, line)) for p in contracts["required"]), line)
+            self.assertFalse(any(re.search(p, line) for p in contracts["forbidden"]), line)
+
+
 class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
     """PP-70 and PP-71 (todo FIRESPITTER-WINGS): the parts Firespitter moves by code, in motion and
     at their end poses, report-only. Both also require one flap and one air brake case that reached

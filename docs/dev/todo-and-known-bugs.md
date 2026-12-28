@@ -374,15 +374,15 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; first part BUILT 2026-12-28, not flown yet; launch tower and catch OPEN]
+## KIU-PACK-SUPPORT: with KIU Pack, longer tanks, one engine cluster, a launch tower and a caught booster look wrong on a replay, and a caught booster may not come off the net again [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; owner go 2026-12-28 "Everything"; BUILT 2026-12-28 in two parts, not flown yet]
 
 What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". Smallest first:
 
-- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. Unit tests only; to be flown with the catch below.
+- ~~**Ids of a caught booster.**~~ Built: `VesselSnapshotOps.RemapNetRecoveryIds`, beside `RemapDockRecordUids`. To be flown with the catch below.
 - ~~**Longer tanks.**~~ Built: `GhostConfigurableTank`. Lane PP-144.
 - ~~**Zhuque-3 cluster, and plumes that follow the speed.**~~ Built: `EngineModeClusterPlan` and the `Speed` input of `WaterfallPlumePlan`. Lane PP-146, which flies in orbit, so how a plume changes with the speed on the way up has unit tests only.
-- **CZ-10B launch tower.** Record its arms, back and hold clamps, and draw `heightSegments`.
-- **The look of a catch.** The sunk booster, the folded hooks, the cables and the mast height.
+- ~~**CZ-10B launch tower.**~~ Built: five clip rows (`ModPartModuleTable`) for its arms, back and hold clamps, `GhostExtensibleMast` for its height. Lane PP-156.
+- ~~**The look of a catch.**~~ Built: `GhostRecoveryNet` and `RecoveryNetGhost` for the sunk booster, the folded hooks and the cables, `GhostExtensibleMast` for the mast. Lane PP-156, which also lets the booster go. Not recorded: how the cables follow a booster before the catch.
 - Test install `modded-kiu`, from the GitHub copy (the CKAN versions of July lack the net, the CZ-10B and the longer tanks).
 
 ---

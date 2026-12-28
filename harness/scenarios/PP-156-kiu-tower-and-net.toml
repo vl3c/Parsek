@@ -1,0 +1,81 @@
+schema = 1
+id = "PP-156-kiu-tower-and-net"
+tier = "operator"
+# THE KIU PACK'S LAUNCH TOWER AND A CAUGHT BOOSTER (todo KIU-PACK-SUPPORT) on the modded-kiu
+# install. Both pose themselves by code in the pack's plugins, so each stands beside its ghost with
+# the pack's own module as the yardstick. The part parity sweep can show neither: it leaves a
+# launch clamp out, and hangs no booster in a net.
+#
+# THE TWO CELLS (`KiuPackGhostTests`).
+#   * THE TOWER: a real tower 7.5 m taller than the shortest, 900 m off, where a ship is loaded and
+#     still on rails (off rails a launch clamp holds on to the ground). Six states from locked to
+#     released, then the same launch replayed by recorded events.
+#   * THE CATCH: a real recovery ship with four hooks and a tank in its net, spawned by Parsek with
+#     new ids. The pack's own "replay" button sinks the booster; three moments of it are compared,
+#     every mesh and every point of the four cables. Then "release": the booster must come off.
+#
+# HOST: PP-144's. FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: no lane has these
+# two parts. (2) No game-time wait but the 1900 s warp into the light. (3) Dwells of a few seconds.
+# (4)/(5) No burns, no coasts. (6) Retry none: the cells are deterministic. (7) Recording count 0.
+# (8) Tier: operator, a mod install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, NOT FLOWN YET.
+description = "The KIU Pack's launch tower and a booster in the recovery ship's net on modded-kiu (todo KIU-PACK-SUPPORT): a real tower through its launch and a real catch through its sinking, every mesh and cable beside the ghost's, and a booster on a ship Parsek spawned is let go."
+instanceProfile = "modded-kiu"
+tags = ["mod-support", "ghost-visual", "modded-kiu", "PP-156"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "KiuPack" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KiuPack scene=FLIGHT",
+  # The tower's height and the net's were built on the ghost, not only cloned.
+  "Extensible mast 'KCLV\\.CZ-10B\\.Launch\\.Erector' pid=[0-9]+: segments=15 rise=6\\.50 sections=3",
+  "Recovery net '[^']+': plane=66\\.5 rails=[-0-9.,]+ carriages=[1-9][0-9]* hooks=4 caughtParts=5",
+  # The spawn carried the net's ids over.
+  " netRecoveryRemapped=[1-9][0-9]*",
+  "\\[TestRunner\\] KIU Pack tower replayed, released: real=[1-9][0-9]* ghost=[1-9][0-9]* worst=[0-9.]+ m misses=0",
+  "\\[TestRunner\\] KIU Pack catch as saved: cables worst=[0-9.]+ m elapsed=2\\.60 s",
+  "\\[TestRunner\\] KIU Pack: a put-back booster was let go, parts=5",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "KIU Pack [0-9.]+ has another shape",
+  "Mod part module (?:CZ10BLaunchErector|LHZNetController) on ",
+]
+
+[runtime]
+# LoadGame 300, the warp 120, the batch 420, and the slower boot of the modded install.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

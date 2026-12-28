@@ -165,7 +165,7 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
 # modded-kiu is modded-restock plus the KIU Pack, RealChute and the dev install's Waterfall, the
-# host of the part parity lanes PP-144 to PP-146 (todo KIU-PACK-SUPPORT).
+# host of the part parity lanes PP-144 to PP-146 and of PP-156 (todo KIU-PACK-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
