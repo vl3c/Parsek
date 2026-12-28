@@ -3421,10 +3421,29 @@ What: the window shows the real time left. After the end it opens on the final b
 winners above it, and `Now` shows the present one. "The game has ended: Ana wins" is said once per
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message, nor does a player who is new then (2026-12-28).
+A real hour before the end, and when it passes, one message each, in every scene and in a flight (owner, 2026-12-28;
+`RaceEndNotices`, branch `mp/end-messages`, lane RACE-41).
 
 Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57).
 
-Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
+Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
+
+---
+
+## MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won [OPEN, waits for the stages; multiplayer, design 7.10]
+
+Found by reading on 2026-12-28, not reproduced in the game.
+
+- What happens: a game has ended. A PC whose clock is then set back to before the end stamps its next share before the end. Everybody's
+  board takes that share, with all that was flown since, as the player's last one before the end (`KeepRule.LastBeforeEnd`: the highest
+  share number stamped before the end), so the winner can change for good.
+- It needs no bad will: when a clock that ran fast is set right, `RaceSync.Export` shares again by itself to correct its stamp.
+- Why it waits: extending a finished game (the stages) will close a stage by naming each player's counted share, which takes away most of
+  this. Whether the rest is worth a change is decided after that (coordinator, 2026-12-28).
+- The rule worked out on paper, its limits and the tests to write are in the handoff `multiplayer-stages`, section "A PC clock set back must
+  not change a finished stage".
+- For that change: the Space Race window counts down by `DateTime.UtcNow` (`SpaceRaceWindowUI.cs`, `SpaceRaceWindowUI.Tabs.cs`), the messages
+  of `RaceEndNotices` by `RaceClock`: the same clock in a player's game, apart only by the offset a test sets. Change both together.
 
 ---
 

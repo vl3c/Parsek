@@ -27,6 +27,7 @@ namespace Parsek.Tests.Race
                 Scene(flight: true);
                 Mark("race41-flying");
                 RaceClock.AheadForTesting = TimeSpan.FromSeconds(121);
+                Step();
                 Typed("TestCommands", TestCommands.TestCommandCheatTeleport.FormatDirectLine("Jumping Flea", "Kerbin", "Kerbin", 1, 700000, 260));
                 Mark("race41-in-orbit");
                 Typed("GameStateRecorder", "Game state: MilestoneAchieved 'Kerbin/Orbit' (awaiting reward enrichment)");
@@ -57,6 +58,10 @@ namespace Parsek.Tests.Race
         [InlineData("the end is not noticed", ".*Final board: [^\n]*\n", "")]
         [InlineData("another one wins", "winners=p_2{32}", "winners=p_1")]
         [InlineData("she is not told", ".* has ended: [^\n]*\n", "")]
+        [InlineData("nobody warns her of the end", ".*Message posted: This game ends in [^\n]*\n", "")]
+        [InlineData("she is warned in every scene", "(.*Message posted: This game ends in [^\n]*\n)", "$1$1")]
+        [InlineData("the end passes in the flight unsaid", ".*Message posted: Time is up[^\n]*\n", "")]
+        [InlineData("it is said only when she is back", "(.*Message posted: Time is up[^\n]*\n)([\\s\\S]*?label=race41-in-orbit[^\n]*\n)", "$2$1")]
         [InlineData("she is told at every visit", "(.* has ended: [^\n]*\n)", "$1$1")]
         [InlineData("he is accused", "(MISSIONMARK label=race41-after)", "[RaceSync] rival's standing withdrawn: player=p_2\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string from, string to)
