@@ -354,7 +354,7 @@ namespace Parsek
             Matrix4x4 toPart = part.worldToLocalMatrix;
             foreach (MeshFilter mf in part.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null) continue;
+                if (mf.sharedMesh == null || GhostVisualBuilder.IsDecouplerShroud(mf.transform)) continue;
                 Bounds b = mf.sharedMesh.bounds;
                 Matrix4x4 m = toPart * mf.transform.localToWorldMatrix;
                 for (int c = 0; c < 8; c++)
@@ -390,7 +390,10 @@ namespace Parsek
                     partNodes[i].GetValue("name") ?? partNodes[i].GetValue("part"));
                 float partScale = GhostPartScale.ResolveFactor(partNodes[i]);
                 if (partScale != 1f) partScales[pid] = partScale;
-                if (ProceduralPartShape.KindOf(partNodes[i]) != ProceduralPartKind.None) proceduralParts.Add(pid);
+                // Decoupler Shroud's module is on every decoupler; only the mod's own one has another size.
+                ProceduralPartKind kind = ProceduralPartShape.KindOf(partNodes[i]);
+                if (kind != ProceduralPartKind.None && (kind != ProceduralPartKind.DecouplerShroud
+                    || ProceduralPartShape.IsSizedDecoupler(partNodes[i]))) proceduralParts.Add(pid);
             }
             return names;
         }
