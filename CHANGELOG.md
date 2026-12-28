@@ -60,6 +60,8 @@ Not released yet.
   kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
   with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
+- **Ship Manifest and TRP-Hire are supported:** their hires are on your timeline, and they leave
+  kerbals and money a later flight needs alone. (CREW-MODS-SKIP-THE-KERBAL-RULES)
 - **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
   camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.

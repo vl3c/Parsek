@@ -334,7 +334,7 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 ---
 
-## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; OPEN]
+## CREW-MODS-SKIP-THE-KERBAL-RULES: Ship Manifest and TRP-Hire get past Parsek's rules for kerbals; Crew R&R does not [FOUND 2026-12-28 by reading the mods' source, not seen in the game; mod support, low; owner go 2026-12-28, in a pull request of its own after CREW-MANIFEST-SKIPS-THE-KERBAL-RULES; BUILT 2026-12-28, lanes CRM-2 and CRM-3 not flown yet]
 
 **Ship Manifest 6.0.8.0** (github.com/PapaJoesSoup/ShipManifest). Its roster and transfer windows call `Part.AddCrewmember` / `RemoveCrewmember` themselves, as Crew Manifest does, and it has the same gaps:
 
@@ -352,7 +352,14 @@ Built 2026-12-28, the mod's own methods (unit tests; lane CRM-1 on `modded-parts
 
 **Crew R&R 1.1.11.5** (github.com/linuxgurugamer/CrewRandR) needs nothing. It empties and fills the crew dialog itself, held kerbals included, but hands the plan to `RefreshCrewLists`, where `CrewAutoAssignPatch` swaps held kerbals for their stand-ins. A resting kerbal has the status 9001 while the crew dialog is open only; a stand-in who rests cannot be placed then, so his seat is left empty. Rest times are in the mod's own save node and go back with a rewind.
 
-Direction, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
+**Built (2026-12-28).** The scope of Crew Manifest (`CrewModScopePatch`) also stands on eight Ship Manifest methods and on TRP-Hire's `kHire`, each found by name.
+
+- Ship Manifest (`ShipManifestPatches.cs`): Add and both transfer starts are refused for a held kerbal, the one a full part would give back included. Fill passes over held kerbals. The roster editor refuses a new name or profession for a kerbal of the timeline. Hire asks the hire block and the reserved money check. The mod's own later steps of a transfer it was allowed to start are left alone.
+- TRP-Hire (`TrpHirePatch.cs`): refused when a later cost needs the money, with the price from the mod's own `costMath`. The price is one cost row, "TRP-Hire: hiring", and each kerbal gets a hire row at 0. This replaces point 3's shared sum: the money has one row, so nothing can count twice.
+- A made kerbal's row, for both mods, is the free hire row Crew Manifest's kerbals get.
+- Both mods are pinned in `modded-parts`, not `modded-compat`: no other lane of that install opens the Astronaut Complex.
+
+Direction it was built from, one place for these mods, Crew Manifest and FreeIva: a scope like `ModMoneyScope`, opened by a prefix (found by name) on each mod method that touches the crew and closed by its finalizer. Inside a scope, and only there:
 
 1. `KerbalRoster.GetNextAvailableKerbal` passes over held and lost kerbals.
 2. `ProtoCrewMember.ChangeName`, the type and `KerbalRoster.SetExperienceTrait` (the trait itself is a plain field) refuse a change to a kerbal `KerbalsModule.ShouldBlockDismissal` protects.

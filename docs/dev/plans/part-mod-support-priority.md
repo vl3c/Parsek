@@ -290,7 +290,7 @@ per row:
 | Kerbal Aircraft Expansion | Only Firespitter modules: one test flight |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
-| Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
+| Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens. Built 2026-12-28 (lanes CRM-2, CRM-3); Crew R&R needs nothing |
 | Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
 | BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Background Resource Processing is done (lane PP-130) |
 

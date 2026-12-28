@@ -1159,13 +1159,13 @@ It does not use the stock crew transfer, so Parsek stands on the mod's own metho
 ## Ship Manifest, TRP-Hire, Crew R&R - crew mods
 Nothing read in the three touches replays.
 
-- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
-- **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): supported like Crew Manifest above: its Add, Fill, transfers and roster editor refuse or pass over a held kerbal, and a kerbal it makes gets a free hire row. Its Hire keeps off reserved money. A kerbal it takes out of a ship in orbit is free from then on. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **TRP-Hire 0.6.11.1** (linuxgurugamer): supported: its Hire keeps off reserved money, its price is one row on the timeline under its name, and each kerbal has a hire row, so after a rewind both come back on their date.
 - **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
 
-What to build is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
+What was built is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
 
-**Status:** read from the public source, not flown. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
+**Status:** read from the public source; lanes CRM-2 (Ship Manifest) and CRM-3 (the hires of both mods) are written, not flown yet. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.

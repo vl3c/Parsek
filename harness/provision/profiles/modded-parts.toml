@@ -279,6 +279,18 @@ required = true
 pin = "freeiva"
 reason = "Named by the owner 2026-12-28: FreeIva 0.2.20.2, a seat in another part against the kerbal holds; lane CRM-1."
 
+[[optionalMods]]
+name = "ShipManifest"
+required = true
+pin = "shipmanifest"
+reason = "Owner request 2026-12-28: Ship Manifest 6.0.8.0, its crew windows against the kerbal holds; lanes CRM-2 / CRM-3."
+
+[[optionalMods]]
+name = "TRP-Hire"
+required = true
+pin = "trphire"
+reason = "Owner request 2026-12-28: TRP-Hire 0.6.11.1, its hires and their price; lane CRM-3. No other lane of this install opens the Astronaut Complex."
+
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]
 PHYSICS_FRAME_DT_LIMIT = "0.03"

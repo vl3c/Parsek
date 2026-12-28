@@ -927,6 +927,28 @@ downloadUrl = "https://github.com/FirstPersonKSP/FreeIva/releases/download/0.2.2
 sha256 = "d5c2efb437dd2c05095d34adb6df33485d6dce15a66b79f2d012fb8af3133f73"
 gamedataFolders = ["FreeIva"]
 
+[shipmanifest]
+# Ship Manifest 6.0.8.0 (PapaJoesSoup, CC-BY-NC-SA-4.0): moves, fills, edits and hires crew and pumps
+# resources (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no other mod and has no parts. The
+# checksum is also CKAN's. 728720 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.0.8.0"
+downloadUrl = "https://github.com/PapaJoesSoup/ShipManifest/releases/download/6.0.8.0/ShipManifest-6.0.8.0_20230428190356.zip"
+sha256 = "298f9a141d0d1bb51d07c2238a8f998cd831e3177f3ef415281a8da9367d0173"
+gamedataFolders = ["ShipManifest"]
+
+[trphire]
+# TRP-Hire 0.6.11.1 (linuxgurugamer/PHS, MIT): replaces the applicant list of the Astronaut Complex
+# with a hire of up to 20 kerbals at one price (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no
+# other mod and has no parts. The checksum is also CKAN's. 34482 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.11.1"
+downloadUrl = "https://github.com/linuxgurugamer/PHS/releases/download/0.6.11.1/TRP-Hire-1.12.5-0.6.11.1.zip"
+sha256 = "333076b22cbd23baeb3e2bf1dc1c68efb8bd46852306051e66209d0a8b7601f2"
+gamedataFolders = ["TRP-Hire"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

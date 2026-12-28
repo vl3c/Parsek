@@ -10,8 +10,9 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Crew Manifest and FreeIva against the kerbals the timeline holds (todo
-    /// CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL). The stand-ins carry
+    /// Crew Manifest, FreeIva, Ship Manifest and TRP-Hire against the kerbals the timeline holds
+    /// (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL,
+    /// CREW-MODS-SKIP-THE-KERBAL-RULES). The stand-ins carry
     /// the signatures of the versions read; the live calls are the lane's.
     /// </summary>
     [Collection("Sequential")]
@@ -78,6 +79,36 @@ namespace Parsek.Tests
             internal static void MoveKerbalToSeat(ProtoCrewMember crewMember, InternalSeat newSeat) { }
         }
 
+        private class ShipManifestShape
+        {
+            internal static void FillCrew(Part part) { }
+            internal static void DumpCrew(Part part) { }
+            internal void FillCrew() { }
+            internal void EmptyCrew() { }
+            internal static void RemoveCrewMember(ProtoCrewMember pKerbal, Part part) { }
+            internal static void AddCrewMember(ProtoCrewMember pKerbal, Part part, InternalSeat seat = null) { }
+            internal void CrewTransferStopAction() { }
+            internal void CrewTransferAbort() { }
+            internal void CrewTransferBegin(ProtoCrewMember crewMember, Part fromPart, Part toPart) { }
+            internal void CrewTransfersBegin(List<ProtoCrewMember> crewMembers, List<Part> fromParts, List<Part> toParts) { }
+            internal static void HireKerbal(ProtoCrewMember kerbal) { }
+        }
+
+        private class ShipManifestEditorShape
+        {
+            public ProtoCrewMember Kerbal { get; set; }
+            public bool IsNew { get; set; }
+            public string Name;
+            public string Trait;
+            public string SubmitChanges() => string.Empty;
+        }
+
+        private class TrpHireShape
+        {
+            private void kHire() { }
+            private int costMath() => 25000;
+        }
+
         private class OtherShape
         {
             private void AddCrew(Part part, ProtoCrewMember kerbal) { }
@@ -105,7 +136,7 @@ namespace Parsek.Tests
             Assert.Equal(typeof(Part), move.GetParameters()[0].ParameterType);
             Assert.Equal(typeof(ProtoCrewMember), move.GetParameters()[2].ParameterType);
             Assert.Equal("SubmitChanges", CrewModCompat.CrewManifestEdit.Resolve(typeof(EditorShape)).Name);
-            Assert.True(new CrewModEditPatch.EditorFields(typeof(EditorShape)).CanRead);
+            Assert.True(new CrewModEditPatch.EditorFields(typeof(EditorShape), "Type", "type").CanRead);
         }
 
         // catches: FreeIva's method found in one of its two places only (the release has it on the
@@ -126,8 +157,8 @@ namespace Parsek.Tests
             var missing = new List<string>();
             Assert.Empty(CrewModCompat.Resolve(new[] { CrewModCompat.CrewManifestAdd }, name => typeof(OtherShape), missing));
             Assert.Equal("CrewManifest.ManifestController.AddCrew", Assert.Single(missing));
-            Assert.False(new CrewModEditPatch.EditorFields(typeof(OtherShape)).CanRead);
-            Assert.False(new CrewModEditPatch.EditorFields(null).CanRead);
+            Assert.False(new CrewModEditPatch.EditorFields(typeof(OtherShape), "Type", "type").CanRead);
+            Assert.False(new CrewModEditPatch.EditorFields(null, "Type", "type").CanRead);
             Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(name => typeof(OtherShape)));
             Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(name => null));
         }
@@ -203,7 +234,7 @@ namespace Parsek.Tests
         public void AnEdit_KeepsTheNameAndTypeOfAKerbalOnTheTimeline(string name, string newName,
             ProtoCrewMember.KerbalType newType, bool isNew, bool refused)
         {
-            string why = CrewModCompat.DescribeEditRefusal(name, newName, ProtoCrewMember.KerbalType.Crew, newType,
+            string why = CrewModCompat.DescribeEditRefusal(name, newName, "Crew", newType.ToString(), "type",
                 isNew, n => n == Jeb);
             Assert.Equal(refused, why != null);
             if (refused) Assert.Contains(Jeb, why);
@@ -212,12 +243,79 @@ namespace Parsek.Tests
         [Fact]
         public void TheEditorIsRead_AsTheModKeepsIt()
         {
-            var fields = new CrewModEditPatch.EditorFields(typeof(EditorShape));
+            var fields = new CrewModEditPatch.EditorFields(typeof(EditorShape), "Type", "type");
             var edit = new EditorShape { Kerbal = Kerbal(Jeb), Name = "Jeb II", Type = ProtoCrewMember.KerbalType.Crew };
             Assert.NotNull(fields.DescribeRefusal(edit, n => true));
             Assert.Null(fields.DescribeRefusal(edit, n => false));
             edit.IsNew = true;
             Assert.Null(fields.DescribeRefusal(edit, n => true));
+        }
+
+        [Fact]
+        public void ShipManifestAndTrpHire_ResolveOnTheirShapes()
+        {
+            var missing = new List<string>();
+            Func<string, Type> types = name => name == CrewModCompat.ShipManifestEditorTypeName
+                ? typeof(ShipManifestEditorShape)
+                : name == CrewModCompat.TrpHireTypeName ? typeof(TrpHireShape) : typeof(ShipManifestShape);
+            Assert.Equal(CrewModCompat.ShipManifestScopes.Length,
+                CrewModCompat.Resolve(CrewModCompat.ShipManifestScopes, types, missing).Distinct().Count());
+            Assert.Equal(5, CrewModCompat.Resolve(new[] { CrewModCompat.ShipManifestAdd, CrewModCompat.ShipManifestMove,
+                CrewModCompat.ShipManifestMoveMany, CrewModCompat.ShipManifestHire, CrewModCompat.ShipManifestEdit },
+                types, missing).Count);
+            Assert.Single(CrewModCompat.Resolve(CrewModCompat.TrpHireScopes, types, missing));
+            Assert.Empty(missing);
+            // The two halves of a transfer that call its Add.
+            Assert.Equal(new[] { "CrewTransferStopAction", "CrewTransferAbort" },
+                CrewModCompat.ShipManifestScopes.Where(m => m.Moves).Select(m => m.Name).ToArray());
+        }
+
+        // catches: a profession changed in Ship Manifest's editor going through because only the type
+        // is compared.
+        [Fact]
+        public void ShipManifestsEditor_KeepsTheNameAndProfession()
+        {
+            var fields = new CrewModEditPatch.EditorFields(typeof(ShipManifestEditorShape), "Trait", "profession");
+            Assert.True(fields.CanRead);
+            ProtoCrewMember jeb = Kerbal(Jeb);
+            jeb.trait = "Pilot";
+            var edit = new ShipManifestEditorShape { Kerbal = jeb, Name = Jeb, Trait = "Pilot" };
+            Assert.Null(fields.DescribeRefusal(edit, n => true));
+            edit.Trait = "Engineer";
+            Assert.Contains("profession", fields.DescribeRefusal(edit, n => true));
+            Assert.Null(fields.DescribeRefusal(edit, n => false));
+        }
+
+        [Fact]
+        public void ATransferOfSelectedKerbals_ChecksEachAgainstThePartHeSitsIn()
+        {
+            ProtoCrewMember jeb = Kerbal(Jeb), bill = Kerbal(Bill), gone = Kerbal("Gone Kerman");
+            var aboard = new Dictionary<string, ProtoCrewMember[]> { ["pod"] = new[] { jeb }, ["lab"] = new[] { bill } };
+            List<KeyValuePair<ProtoCrewMember, string>> movers = ShipManifestRules.Movers(
+                new[] { jeb, bill, gone, null }, new[] { "pod", "lab", null }, (part, k) => aboard[part].Contains(k));
+            Assert.Equal(new[] { "pod", "lab" }, movers.Select(m => m.Value).ToArray());
+            Assert.Equal(new[] { jeb, bill }, movers.Select(m => m.Key).ToArray());
+        }
+
+        // The price of a TRP-Hire press: one cost row under the mod's name, kept after a rewind and
+        // never matched with another press.
+        [Fact]
+        public void TrpHiresPrice_IsOneCostRow_AndTwoHiresNeverCountAsOne()
+        {
+            Assert.Equal(25000.0, TrpHirePatch.CostOf(new TrpHireShape()));
+            Assert.Equal(0.0, TrpHirePatch.CostOf(new OtherShape()));
+            Assert.Contains(logLines, l => l.Contains("[ModCrew]") && l.Contains("costMath"));
+
+            string reason = TrpHirePatch.BuildReason(150.25);
+            Assert.NotEqual(reason, TrpHirePatch.BuildReason(151.0));
+            Assert.Equal("TRP-Hire: hiring", ModMoneyScope.DisplayReason(reason));
+            Assert.Equal(1, LiveOnlyIncome.CaptureModQuery(
+                new StrategyConversionQuery { InputFunds = -50000f, Reason = "CrewRecruited" }, 150.25, reason));
+            GameAction row = Assert.Single(Ledger.Actions, a => a.Type == GameActionType.FundsSpending);
+            Assert.True(LiveOnlyIncome.IsModCostRow(row));
+            Assert.Equal(50000f, row.FundsSpent);
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(row, LoadKind.PlainRewind, 100, null));
+            Assert.Equal("Loss (TRP-Hire: hiring) -50000", GameActionDisplay.GetDescription(row, Game.Modes.CAREER));
         }
 
         // A kerbal only a hire row names: renamed, flown and rewound he would come back twice.
