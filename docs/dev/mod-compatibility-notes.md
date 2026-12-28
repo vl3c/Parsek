@@ -674,20 +674,38 @@ Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026
 
 **Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, live-proven `2026-12-25_0137`.
 
-## Kerbal Engineer Redux - the "Switch to Target" button
-Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
+## Kerbal Engineer Redux - the "Switch to Target" button and the readouts in a watch
+Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
 
-**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
+**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera; see "The readouts in a watch" below.
 
 **The one path that skipped the switch rules.** The button of its Target Selector calls `FlightEngineerCore.SwitchToVessel(target, activeVessel)`, which stores the request in three private statics. The next `FlightEngineerCore.Update` gives the target ship the old ship as its target and calls `FlightGlobals.SetActiveVessel`.
 
 **What Parsek does.** `KerbalEngineerSwitchPatch` reads the request at the start of that `Update` and gives it the rules of the alarm dialog's Jump: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent. When Parsek refuses or switches by itself, the request is dropped. The ship left becomes the target either way, as the mod does it, except the camera of a far watch.
 
-**When the mod changes.** The three statics and `Update` are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+**The readouts in a watch** (`KerbalEngineerWatchPatches.cs`). In a near watch the active vessel is the player's own ship and the mod shows it, as stock's instruments do. In a far watch and a Mission Rewatch the mod shows the watched ship, or "--":
 
-**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`.
+| Readouts | Shown | Where from |
+|---|---|---|
+| Orbital, Rendezvous, position, biome, Mach, pressures, attitude, gravity, impact point | the watched ship's | the camera drone, which flies the ship's path |
+| Altitude, height, vertical and horizontal speed and their accelerations, situation, name | the watched ship's | lent to the drone's `Vessel` fields for the length of the mod's `Update`, `FixedUpdate` and `SectionModule.Draw` (`LentVesselFields`): the drone stays 20 m over the ground and never lands |
+| Throttle | the watched ship's | the replay's engines, as the cabin view's lever |
+| G-force, terminal velocity, atmospheric efficiency, every Thermal readout and every other Vessel readout (delta-v, thrust, mass, charge, intake air, RCS, suicide burn) | "--" | need the real ship's parts or forces, which a recording has not got |
+| Body, clocks, separators, readouts of another mod | as ever | |
 
-**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
+- A Vessel readout of a later version that is not on the list of path readouts shows "--".
+- While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
+- Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
+- In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
+- In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
+
+**Other things looked at, 2026-12-28.** Replays stand in the target list as on the stock map. In a Rewatch a real ship cannot be made the target or the focus from the mod's list either (`RewatchTargetBlockPatch`, `RewatchMapFocusPatch`). The mod sets no key by default in flight. In a Re-Fly it reads the ship flown.
+
+**When the mod changes.** Every member is found by name at load. If one of the button's is gone: one warning, no patch, and the button skips the rules as before. If one of the readouts' is gone: one warning, and all of their patches stay off.
+
+**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`, `readouts show the watched ship rec= vessel=`, `readouts blank: the camera follows no ship`, `readouts back on the ship flown`, `watched ship lent: alt= height= vertical= horizontal= onSurface= water=` (verbose), `career access of the watched ship rec= shown= engineerCounts=`, `Tracking Station reference dropped`.
+
+**Status:** the button: xUnit (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch`, lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`. The readouts: xUnit (`KerbalEngineerWatchTests`), in-game cell `KerbalEngineerWatch` (lane KER-2, far watch) and lane KER-3 (Mission Rewatch), not flown yet; the career rule and the Tracking Station reference by unit test and reading only.
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.

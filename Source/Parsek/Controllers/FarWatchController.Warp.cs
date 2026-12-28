@@ -37,6 +37,32 @@ namespace Parsek
         /// <summary>The watched ghost's body name from the last follow tick, or null (the overlay's "near" body).</summary>
         internal string WatchedGhostBodyName => followGhost && ghostWarpValid && ghostWarpBody != null ? ghostWarpBody.bodyName : null;
 
+        /// <summary>The recording the drone follows, or null.</summary>
+        internal Recording WatchedRecording => followGhost && ghostIndex >= 0 && ghostIndex < PlaybackRows.All.Count
+            ? PlaybackRows.All[ghostIndex] : null;
+
+        /// <summary>
+        /// What the watched ship itself does, for a mod that reads the active vessel, which here is
+        /// the drone (<see cref="Patches.KerbalEngineerWatch"/>). The drone follows the ship but is
+        /// held above the ground and never lands. False while the drone follows no ship.
+        /// </summary>
+        internal bool TryReadWatchedShip(out WatchedShipReadings readings)
+        {
+            readings = default(WatchedShipReadings);
+            if (!OwnsWarp || !followGhost || !ghostWarpValid)
+                return false;
+            readings.RecordingId = ghostRecordingId;
+            readings.ShipName = ghostShipName;
+            readings.Altitude = ghostAltitude;
+            readings.HeightAboveSurface = ghostHeight;
+            readings.VerticalSpeed = ghostVUp;
+            readings.HorizontalSpeed = Math.Sqrt(Math.Max(0.0, ghostSrfSpeedSq - ghostVUp * ghostVUp));
+            readings.OnSurface = ghostLanded || WatchedShipReadings.IsOnSurface(
+                ghostEnvironment, ghostWarpBody != null && ghostWarpBody.atmosphere, ghostHeight, ghostVUp);
+            readings.OverWater = ghostOverWater;
+            return true;
+        }
+
         /// <summary>True while the drone holds focus for a running watch (the warp patches' gate).</summary>
         internal bool OwnsWarp => state == FarWatchState.Following || state == FarWatchState.HandoverOut;
 
@@ -48,7 +74,8 @@ namespace Parsek
         {
             double alt = body.GetAltitude(world);
             double terrain = SafeTerrain(body, body.GetLatitude(world), body.GetLongitude(world));
-            if (body.ocean && terrain < 0.0)
+            ghostOverWater = body.ocean && terrain < 0.0;
+            if (ghostOverWater)
                 terrain = 0.0;
             Vector3d up = r.normalized;
             double g = body.gravParameter / Math.Max(1.0, r.sqrMagnitude);

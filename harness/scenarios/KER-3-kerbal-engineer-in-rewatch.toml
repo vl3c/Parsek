@@ -1,0 +1,106 @@
+schema = 1
+id = "KER-3-kerbal-engineer-in-rewatch"
+# =====================================================================================
+# KER-3: KERBAL ENGINEER IN A MISSION REWATCH, FROM THE PAD INTO THE CLIMB.
+# AUTHORED 2026-12-28 (branch `claude/project-thread-v4xnn9`, todo KER-NUMBERS-OF-THE-CAMERA;
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux"). NOT FLOWN YET.
+#
+# WHY BESIDE KER-2. A rewatch starts with the ship on the pad, 20 m under the camera drone, which
+# itself never lands: the mod must read "Landed" and the ship's height, then the climb.
+# The rewatch runs through the same patches as the far watch, but no batch reads the mod inside one
+# (the mod cell would leave the visit), so the log line of the values lent and the pictures speak.
+#
+# THE HOST. CAM-2's launch, step for step: `b1-pad-craft` (the Jumping Flea on the pad), recorded
+# from UT 30 for 40 s with its booster lit, committed by the exit to the Space Center.
+#
+# THE ACTS.
+#   0. KerbalEngineerPanelsOn puts the mod's VESSEL section on screen with 17 readouts.
+#   1. The rewatch: a picture in the countdown (Landed) and one 15 s into the climb.
+#   2. Back on the pad from a save made there, KerbalEngineerPanelsBack gives the install's own
+#      section back: the mod keeps its sections in a settings file, and other lanes fly this install.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: CAM-2's host and
+# launch; that lane moves the camera with another mod. 2 explicit-UT WarpToUT, in the rewatch
+# keyed on the captured start. 3 dwells: 1x from the countdown to 15 s after the start. 4/5 no
+# burn, no coast. 6 retry "none". 7 exact batch counts. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET (todo KER-NUMBERS-OF-THE-CAMERA). A recorded Jumping Flea launch with Kerbal Engineer Redux, then its Mission Rewatch: the mod shows the watched ship landed on the pad in the countdown and climbing after it, with '--' for what needs the real ship."
+instanceProfile = "modded-parts"
+tags = ["KER-3", "kerbal-engineer", "modded-parts", "far-watch", "rewatch", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind  = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # LOAD-BEARING: `watched ship lent` is Verbose.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "ker3-pad" },                               expect = "OK", budget = 120 },
+  { cmd = "RunTests",          args = { category = "KerbalEngineerPanelsOn" },             expect = "OK", budget = 120 },
+  # ---- the launch: a rewatch counts down from 10 s before the start ----
+  { cmd = "WarpToUT",          args = { ut = "30", maxRate = "1" },                        expect = "OK", budget = 60 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" }, expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "70", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the rewatch ----
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 420 },
+  { cmd = "MissionMark",       args = { label = "ker3-countdown" },                        expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT-1}", maxRate = "1" },           expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "ker3-pad" },                              expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "ker3-liftoff" },                          expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+15}", maxRate = "1" },          expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "ker3-climb" },                            expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "ker3-done" },                             expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                                     expect = "OK", budget = 420 },
+  # ---- the install's own section back ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "ker3-pad" },          expect = "OK", budget = 300 },
+  { cmd = "RunTests",          args = { category = "KerbalEngineerPanelsBack" },           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two one-cell categories in one boot, one before and one after the rewatch; one pattern requires both batch lines whole and in order"
+required = [
+  "\\[KerbalEngineer\\] Kerbal Engineer found: version=",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # The counts run over the whole boot, so the second line holds the first batch's cell too.
+  "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalEngineerPanelsOn scene=FLIGHT.*?MISSIONMARK label=ker3-countdown .*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KerbalEngineerPanelsBack scene=FLIGHT",
+  "\\[KerbalEngineer\\] readouts show the watched ship rec=[^\\r\\n]* vessel='",
+  # On the pad: landed, under 15 m from the terrain to the root, still.
+  "(?s)MISSIONMARK label=ker3-countdown .*?\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{2}\\.[0-9] height=-?[0-9]{1,2}\\.[0-9] vertical=-?0\\.[0-9] horizontal=0\\.[0-9] onSurface=True water=False.*?MISSIONMARK label=ker3-liftoff ",
+  # In the climb: off the ground, over 100 m up and rising.
+  "(?s)MISSIONMARK label=ker3-liftoff .*?\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{3,}\\.[0-9] height=[0-9]{3,}\\.[0-9] vertical=[0-9]{2,}\\.[0-9] horizontal=[0-9.]+ onSurface=False water=(?:True|False).*?MISSIONMARK label=ker3-done ",
+  "(?s)MISSIONMARK label=ker3-done .*?\\[KerbalEngineer\\] readouts back on the ship flown",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Kerbal Engineer has another shape than the version read",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

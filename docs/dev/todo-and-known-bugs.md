@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## KER-NUMBERS-OF-THE-CAMERA: in a far watch and a Mission Rewatch Kerbal Engineer shows the numbers of Parsek's camera, not of the ship on screen [FOUND 2026-12-24 with KER-SWITCH-TO-TARGET-SKIPS-GATES, read from the mod's source; mod support; owner go 2026-12-28 ("has to be well supported and not conflicting"); FIXED 2026-12-28 with unit tests, lanes KER-2 and KER-3 owed their first flight]
+
+- The mod reads the active vessel, which there is the camera drone. The drone flies the watched ship's path, so the orbit, place, speed, air and attitude numbers were already the ship's. Wrong were the name ("Parsek Camera Drone"), the situation (the drone never lands), height and vertical speed near the ground (the drone keeps 20 m above it) and everything read from parts: delta-v, thrust, mass, charge, heat, G-force. In a career whose access comes from an Engineer or an Engineer part, the panels were gone.
+- Fix (`KerbalEngineerWatchPatches.cs`): the ship's altitude, height, speeds, situation and name are lent to the drone's fields while the mod computes or draws, and given back at once; a number that needs the real ship reads "--", the mod's own text for a number it cannot give; the throttle is the ship's; the career rule is asked of the watched ship. A near watch is unchanged: there the player's own ship is active.
+- Second look for conflicts, same day, by reading: the target list shows replays as the stock map does; picking a real ship as target or in focus is refused in a Rewatch by the rules on stock's own calls; the mod has no keys set by default; in a Re-Fly it reads the real ship. One fault found and fixed: in the Tracking Station the mod kept showing the orbit of a replay that was gone.
+- Tests: `KerbalEngineerWatchTests`; in-game cell `KerbalEngineerWatch` (lane KER-2), pictures and log in a rewatch (lane KER-3).
+- Left as it is: G-force, delta-v and thrust stay "--". The recording has no masses or forces, and a G-force worked out from the path jumps at every sample.
+
+---
+
 ## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.

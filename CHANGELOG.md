@@ -134,6 +134,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 
 ## 1.0.6
 

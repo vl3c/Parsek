@@ -263,7 +263,7 @@ namespace Parsek
         }
 
         // The strongest engine a throttle controls; a solid rocket burns whatever the lever says.
-        private static float ReadThrottle(GhostPlaybackState state)
+        internal static float ReadThrottle(GhostPlaybackState state)
         {
             float throttle = 0f;
             if (state.engineInfos != null)

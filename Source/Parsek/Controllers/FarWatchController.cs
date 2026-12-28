@@ -191,6 +191,9 @@ namespace Parsek
         private bool ghostWarpValid;
         private CelestialBody ghostWarpBody;
         private bool ghostLanded;
+        private bool ghostOverWater;
+        private SegmentEnvironment? ghostEnvironment;
+        private string ghostShipName;
         private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
         private bool ghostHasConic;
         private FarWatchConic ghostConic;
@@ -1534,7 +1537,8 @@ namespace Parsek
             // body (the first write hops the drone there); getMainBody only when the recording
             // names no body this game has.
             CelestialBody mainBody = FlightGlobals.getMainBody(world);
-            string recordingBody = ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT);
+            IPlaybackTrajectory trajectory = host.PlaybackTrajectoryForFarWatch(index, rec);
+            string recordingBody = ResolveRecordingBodyName(trajectory, playbackUT);
             CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
                 ? null : FlightGlobals.GetBodyByName(recordingBody);
             FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
@@ -1645,6 +1649,8 @@ namespace Parsek
             prevBody = body;
             Vector3d vSrf = vObt - rfrm;
             UpdateGhostWarpState(body, world, r, vObt, vSrf, ut);
+            ghostShipName = rec.VesselName;
+            ghostEnvironment = WatchedShipReadings.EnvironmentAt(trajectory != null ? trajectory.TrackSections : null, playbackUT);
 
             // Hand back for distance (8.4): the ghost came within 150 km of the ship on its body.
             // A ghost at another body never hands back for distance (its near watch needs the body).
