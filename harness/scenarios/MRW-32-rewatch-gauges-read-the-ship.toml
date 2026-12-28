@@ -3,7 +3,7 @@ id = "MRW-32-rewatch-gauges-read-the-ship"
 # =====================================================================================
 # MRW-32: STOCK'S OWN GAUGES IN A MISSION REWATCH, FROM THE PAD INTO THE CLIMB.
 # AUTHORED 2026-12-28 (todo WATCH-ALTIMETER-READS-THE-CAMERA; docs/dev/design-far-watch.md 12.1).
-# Never flown.
+# LIVE-PROVEN the same day: `2026-12-28_2237` PASS at the first attempt, 157 s.
 #
 # WHY BESIDE KER-3. That lane found the fault in its pad picture: the altimeter stood at 84 m, the
 # camera drone's height, held 20 m over the terrain, with the ship at 74.6 m. Its log line is what
@@ -21,10 +21,10 @@ id = "MRW-32-rewatch-gauges-read-the-ship"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: CAM-2's host and
 # launch. 2 explicit-UT WarpToUT, in the rewatch keyed on the captured start. 3 dwells: 1x from the
 # countdown to 15 s after the start. 4/5 no burn, no coast. 6 retry "none". 7 no batch. 8 tier
-# operator until flown. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# operator. 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (todo WATCH-ALTIMETER-READS-THE-CAMERA). A recorded Jumping Flea launch, then its Mission Rewatch: stock's altimeter, vertical speed and navball speed show the watched ship on the pad in the countdown and in the climb, not the camera held 20 m over the ground."
+description = "LIVE-PROVEN 2026-12-28 (todo WATCH-ALTIMETER-READS-THE-CAMERA). A recorded Jumping Flea launch, then its Mission Rewatch: stock's altimeter, vertical speed and navball speed show the watched ship on the pad in the countdown and in the climb, not the camera held 20 m over the ground."
 instanceProfile = "stock-minimal"
 tags = ["MRW-32", "far-watch", "rewatch", "stock-minimal", "kerbin", "sandbox"]
 
