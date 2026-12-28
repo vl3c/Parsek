@@ -4341,7 +4341,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # fixture bug; the pin is whole and the id has left INTERIM_PIN_IDS.
         # 2026-11-07: a sixth cell (wheel damage mesh swap), unflown while PC flights are paused.
         # 2026-12-20: a seventh (the jetpack puff burst on a same-frame start and stop), unflown.
-        "H37-part-event-fidelity":   ("PartEventFidelity", 7, "FLIGHT"),
+        # 2026-12-28: an eighth (a lamp that loses its light module is recorded as off), flown green.
+        "H37-part-event-fidelity":   ("PartEventFidelity", 8, "FLIGHT"),
         # PHASE-4 WAVE 1 (2026-08-29), thirteen lanes from the roster audit. They are
         # NOT a homogeneous block and the table should not be read as one: four boot
         # outside FLIGHT (two TRACKSTATION, two SPACECENTER), four inject the corpus,
@@ -15814,6 +15815,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-30-probe-carrier-rewatched",
         # A tug's mission through its dock with a station held back: the save comes back as it was.
         "MRW-31-rewatch-a-mission-that-docks",
+        # A visit that watches a kerbal walk, plant a flag and play golf: the save comes back as it was.
+        "EVA-27-kerbals-move-in-replays",
         "RFF-1-c1-one-cycle",
         "RFF-2-c1-three-cycles",
         "RFF-3-c1-rewind-to-launch",
@@ -19360,6 +19363,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertIn('internal const string PidKey = "%s";' % hlib.PARTACTION_PID_KEY, text)
         self.assertIn('internal const string ConverterKey = "%s";' % hlib.PARTACTION_CONVERTER_KEY,
                       text)
+        self.assertIn('internal const string ExperimentKey = "%s";' % hlib.PARTACTION_EXPERIMENT_KEY,
+                      text)
+        self.assertIn("if (experimentId != null && kind != PartActionKind.Experiment)", text)
+        self.assertEqual(("experiment",), hlib.PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT)
         # The inspect-only snapshot args: keys, the true/false parse, inspect alone.
         self.assertIn('internal const string ExpectSnapshotKey = "%s";'
                       % hlib.PARTACTION_EXPECT_SNAPSHOT_KEY, text)
@@ -19530,12 +19537,14 @@ class PartActionSourceSyncTests(unittest.TestCase):
         for reason in ("partaction-button-arg-missing", "partaction-button-arg-invalid",
                        "partaction-part-arg-missing", "partaction-pid-arg-invalid",
                        "partaction-converter-arg-unexpected", "partaction-all-arg-invalid",
+                       "partaction-experiment-arg-unexpected",
                        "partaction-all-arg-unexpected", "partaction-expect-snapshot-arg-invalid",
                        "partaction-snapshot-arg-unexpected", "partaction-expect-snapshot-needs-rec",
                        "partaction-rec-arg-invalid", "partaction-tolerance-arg-invalid"):
             self.assertIn(reason, hlib.DETERMINISTIC_SEAM_ERROR_REASONS)
         for reason in ("partaction-vessel-not-found", "partaction-event-unavailable",
                        "partaction-no-active-vessel", "partaction-converter-not-found",
+                       "partaction-experiment-not-found",
                        "partaction-experiment-no-data", "partaction-radiator-not-found",
                        "partaction-engine-not-found",
                        "partaction-unknown-recording", "partaction-lab-not-active-vessel",
@@ -19558,6 +19567,10 @@ class PartActionSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"button": "undock", "pid": "${spawn.pid}"}))
         self.assertEqual([], v(0, {"button": "decouple", "part": "Decoupler.1"}))
         self.assertEqual([], v(0, {"button": "controlfrom", "part": "probeCoreOcto2.v2", "pid": "7"}))
+        self.assertEqual([], v(0, {"button": "experiment", "part": "kerbalEVA",
+                                   "experiment": "evaScience"}))
+        self.assertIn("partaction-experiment-arg-unexpected",
+                      v(0, {"button": "deploy", "part": "x", "experiment": "evaScience"})[0])
         self.assertIn("partaction-button-arg-missing", v(0, {})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "Undock"})[0])
         self.assertIn("partaction-button-arg-invalid", v(0, {"button": "stage"})[0])
