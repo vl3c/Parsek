@@ -48,7 +48,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 - Seen: PP-4 (`2026-12-28_1124`) had 105 unaccepted fails, all `rendered-differs ... real=true ghost=false` on a Waterfall plume mesh of an engine that is off, and 23 drifts, all the outline from below. The pictures look the same.
 - Cause: since PR 3487 ghosts carry the Waterfall plume meshes too. Stock leaves the mesh switched on and invisible at zero throttle, the ghost switches it off. The pair counted as a hidden renderer, and it framed a 3 m engine by a 32 m plume. PP-4 had last flown on 2026-12-11, before that PR.
-- Fix: a rendered difference carries the reason a renderer shows nothing (`nonVisual`), and the judge leaves those out, except a plume the ghost draws and the real part does not. A plume mesh frames as it did before the PR.
+- Fix: a rendered difference carries the reason a renderer shows nothing (`nonVisual`), and the judge leaves those out, except a plume the ghost draws and the real part does not. A plume the ghost switches off frames as it did before the PR; one the ghost draws (a lit lamp's flare) frames as before.
 - Left: fly PP-4 and PP-2 on modded-compat with this build.
 
 ---

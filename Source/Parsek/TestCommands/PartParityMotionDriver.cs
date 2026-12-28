@@ -987,7 +987,7 @@ namespace Parsek.TestCommands
                 PoseTarget(framing.State, pid, m);
                 int grown = 0;
                 foreach (PartParityRendererRecord r in PartParityCaseCapture.Records(partT, shown, wc.GhostLayers, null))
-                    if (PartParityFramingRule.GhostFrames(r)) { wc.Shared.Encapsulate(PartParityFramingRule.BoundsOf(r)); grown++; }
+                    if (r != null && r.Rendered) { wc.Shared.Encapsulate(PartParityFramingRule.BoundsOf(r)); grown++; }
                 wc.Shared = PartParityMotionPlan.Grow(wc.Shared, PartParityMotionRules.FramingGrowFraction);
                 wc.OrthoSize = PartParityCaptureMath.OrthoSize(wc.Shared.Extents());
                 int mask = wc.CullingMask;

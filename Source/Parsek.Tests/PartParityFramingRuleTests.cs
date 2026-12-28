@@ -49,9 +49,9 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(false)] // the engine is off: the ghost hides its plume mesh
-        [InlineData(true)]  // both sides draw it
-        public void PlumeMeshBothSidesHave_DoesNotFrame(bool ghostDrawsIt)
+        [InlineData(false, 0.6)] // the engine is off: the ghost switches its plume mesh off
+        [InlineData(true, 5.0)]  // both sides draw it (a running engine, a lit lamp's flare)
+        public void EffectMeshBothSidesHave_FramesOnlyWhenTheGhostDrawsIt(bool ghostDrawsIt, double halfWidth)
         {
             var real = new List<PartParityRendererRecord>
             {
@@ -65,10 +65,29 @@ namespace Parsek.Tests
             };
             real[1].Shaders = ghost[1].Shaders = new[] { "Waterfall/Additive Directional" };
             PartParityFramingDecision d = PartParityFramingRule.Decide(real, ghost);
-            Assert.Equal(V(-0.6, -1, -0.6), d.Shared.Min);
-            Assert.Equal(V(0.6, 1, 0.6), d.Shared.Max);
-            Assert.Equal("model/plume", Assert.Single(d.Dropped).Key);
+            Assert.Equal(halfWidth, d.Shared.Max[0]);
+            Assert.Equal(ghostDrawsIt ? 0 : 1, d.Dropped.Count);
             Assert.False(d.GhostOutsideReal);
+        }
+
+        [Fact]
+        public void EffectMeshOnlyTheGhostDraws_StillFrames()
+        {
+            // The accepted lamp case (spotlight2 dark, lit): the ghost shows a flare the real lamp lacks.
+            var real = new List<PartParityRendererRecord>
+            {
+                Rec("model/lamp", V(-0.2, -0.2, -0.2), V(0.2, 0.2, 0.2)),
+                Rec("model/flare", V(-0.6, -0.6, -0.6), V(0.6, 0.6, 0.6), rendered: false, mesh: "flare"),
+            };
+            var ghost = new List<PartParityRendererRecord>
+            {
+                Rec("model/lamp", V(-0.2, -0.2, -0.2), V(0.2, 0.2, 0.2)),
+                Rec("model/flare", V(-0.6, -0.6, -0.6), V(0.6, 0.6, 0.6), mesh: "flare"),
+            };
+            real[1].Shaders = ghost[1].Shaders = new[] { "Waterfall/Additive Directional" };
+            PartParityFramingDecision d = PartParityFramingRule.Decide(real, ghost);
+            Assert.Equal(0.6, d.Shared.Max[0]);
+            Assert.True(d.GhostOutsideReal);
         }
 
         [Fact]

@@ -554,8 +554,8 @@ colour metric, T, grid), per view `width` / `height`, the raw `realOnlyPx` / `gh
 `renderedDiffers` (a renderer both sides have that draws on one side only: the P0 shroud
 finding). Diff entries are objects keyed by part path (`#k` for the k-th further renderer of a
 shared path); missing / extra entries carry `mesh` and `rendered`, and they and the
-`renderedDiffers` entries carry `nonVisual` (why the renderer shows nothing). An effect mesh (`fx`, a Waterfall
-plume) never makes the framing box larger than an unpaired mesh may, also when both sides have it.
+`renderedDiffers` entries carry `nonVisual` (why the renderer shows nothing). An effect mesh (`fx`,
+a Waterfall plume) the real part draws and the ghost switches off frames as an unpaired one.
 
 The `skin` block (3.2) has the same six keys under every skin kind; a B9 case names
 `ModuleB9PartSwitch`, its `moduleID` and the subtype in `requested` / `real` / `snapshot` /
