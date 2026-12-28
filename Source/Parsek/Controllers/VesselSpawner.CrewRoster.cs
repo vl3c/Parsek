@@ -507,8 +507,17 @@ namespace Parsek
                 return 0;
             }
 
-            // Remove duplicates from snapshot parts (same pattern as RemoveSpecificCrewFromSnapshot)
             int removedCount = 0;
+            foreach (string name in FrozenCrewSnapshot.Drop(snapshot, duplicates.Contains))
+            {
+                removedCount++;
+                existingCrew.TryGetValue(name, out string frozenHolder);
+                ParsekLog.Warn("Spawner",
+                    $"Crew dedup: '{name}', frozen aboard the recorded ship, is already aboard " +
+                    $"{frozenHolder ?? "(unknown vessel)"} - not frozen again");
+            }
+
+            // Remove duplicates from snapshot parts (same pattern as RemoveSpecificCrewFromSnapshot)
             foreach (ConfigNode partNode in snapshot.GetNodes("PART"))
             {
                 var names = partNode.GetValues("crew");
@@ -559,6 +568,7 @@ namespace Parsek
             var existing = new Dictionary<string, string>();
             if (FlightGlobals.Vessels == null) return existing;
 
+            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
             for (int v = 0; v < FlightGlobals.Vessels.Count; v++)
             {
                 Vessel vessel = FlightGlobals.Vessels[v];
@@ -571,8 +581,52 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(crew[c].name) && !existing.ContainsKey(crew[c].name))
                         existing[crew[c].name] = holder;
                 }
+                if (frozen == null)
+                    continue;
+                foreach (string name in frozen.Aboard(vessel))
+                    if (!existing.ContainsKey(name))
+                        existing[name] = holder + ", frozen";
             }
             return existing;
+        }
+
+        /// <summary>
+        /// Takes out of a spawn copy whoever is frozen aboard another ship right now, before the
+        /// passes below read a kerbal frozen in a cryo tank, who is Missing, as one to bring back.
+        /// </summary>
+        private static void RemoveCrewFrozenElsewhere(ConfigNode spawnNode)
+        {
+            if (FrozenCrewReader.AnyModLoaded)
+                RemoveDuplicateCrewFromSnapshot(spawnNode);
+        }
+
+        /// <summary>
+        /// Puts the kerbals frozen aboard a spawn copy through the passes its seated crew just went
+        /// through: whoever is dead, left the ship on EVA or is aboard another one is taken off its
+        /// list, a missing one is made, a reserved one is released.
+        /// <see cref="FrozenCrewKeeper.Restore"/> freezes the rest again once the ship is there.
+        /// </summary>
+        private static void PrepareFrozenCrew(
+            ConfigNode spawnNode, HashSet<string> excludeCrew, List<string> rescuedNames)
+        {
+            if (!FrozenCrewSnapshot.HasCapture(spawnNode))
+                return;
+            var seats = new ConfigNode("VESSEL");
+            ConfigNode seat = seats.AddNode("PART");
+            foreach (string name in FrozenCrewSnapshot.Names(spawnNode))
+                seat.AddValue("crew", name);
+            RescueReservedMissingCrewInSnapshot(seats, rescuedNames);
+            RemoveDeadCrewFromSnapshot(seats);
+            if (excludeCrew != null && excludeCrew.Count > 0)
+                VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(seats, excludeCrew);
+            EnsureCrewExistInRoster(seats);
+            CrewReservationManager.UnreserveCrewInSnapshot(seats);
+            var aboard = new HashSet<string>(CrewReservationManager.ExtractCrewFromSnapshot(seats));
+            List<string> left = FrozenCrewSnapshot.Drop(spawnNode, name => !aboard.Contains(name));
+            if (left.Count > 0)
+                ParsekLog.Info("Spawner",
+                    $"Spawn prep: not frozen aboard any more: {string.Join(", ", left.ToArray())}");
+            FrozenCrewSnapshot.WriteCryoTanks(spawnNode);
         }
 
         /// <summary>

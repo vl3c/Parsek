@@ -146,6 +146,7 @@ namespace Parsek
                         $"in PART[{p.ToString(CultureInfo.InvariantCulture)}] and takes it ({contextForLog ?? "no-context"})");
                 }
             }
+            seated += FrozenCrewSnapshot.RenameKerbals(snapshot, name => TakeStandInOf(seatsToGive, name));
             CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
             snapshot.RemoveNodes(SeatedStandInNodeName);
             return seated;
@@ -445,6 +446,9 @@ namespace Parsek
                 }
             }
 
+            rewritten += FrozenCrewSnapshot.RenameKerbals(snapshot, ResolveOriginal,
+                (standIn, owner) => RecordSeatedStandIn(snapshot, owner, standIn));
+
             // The captured crew inventories are keyed by the seat's name, so they follow
             // the same reverse map: the seat (and what its occupant carried) belongs to
             // the original kerbal. Not counted in the return value (crew entries only).
@@ -685,6 +689,14 @@ namespace Parsek
                     if (!result.ContainsKey(crew[i]))
                         result[crew[i]] = pid;
                 }
+            }
+            foreach (KeyValuePair<string, uint> frozen in FrozenCrewSnapshot.NamesWithPartPids(snapshot))
+            {
+                var name = new List<string> { frozen.Key };
+                if (replacements != null)
+                    ReverseMapCrewNames(name, replacements, null);
+                if (!result.ContainsKey(name[0]))
+                    result[name[0]] = frozen.Value;
             }
             return result;
         }

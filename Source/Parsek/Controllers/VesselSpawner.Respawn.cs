@@ -97,6 +97,7 @@ namespace Parsek
                 // the new vessel's persistentId is known. Only RESERVED
                 // rescues are collected — unreserved rescues have no stand-in
                 // lifecycle for the marker to suppress.
+                RemoveCrewFrozenElsewhere(spawnNode);
                 var rescuedNames = new List<string>();
                 RescueReservedMissingCrewInSnapshot(spawnNode, rescuedNames);
 
@@ -116,6 +117,7 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                PrepareFrozenCrew(spawnNode, excludeCrew, rescuedNames);
                 if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "RespawnVessel"))
                     return 0;
 
@@ -180,6 +182,7 @@ namespace Parsek
 
                 AssignSpawnedCrew(spawnNode, "RespawnVessel");
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "RespawnVessel");
+                FrozenCrewKeeper.Restore(spawnNode, pv.vesselRef.id, pv.vesselRef.vesselName, "RespawnVessel");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
@@ -361,6 +364,7 @@ namespace Parsek
             int seatOccupantsRemapped = VesselSnapshotOps.RemapSeatOccupantUids(spawnNode, uidMap);
             // Science data names its holding part by flightID (an aborted send returns there).
             int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
+            int frozenCrewRemapped = FrozenCrewSnapshot.RemapPartUids(spawnNode, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -369,7 +373,7 @@ namespace Parsek
                 $"{oldPartPids.Count} old PID(s) cleaned from registry" +
                 (roboticsPatched > 0 ? $", {roboticsPatched} robotics ref(s) patched" : "") +
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
-                $" scienceDataRemapped={scienceDataRemapped}" +
+                $" scienceDataRemapped={scienceDataRemapped} frozenCrewRemapped={frozenCrewRemapped}" +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +

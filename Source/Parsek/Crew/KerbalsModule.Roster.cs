@@ -1885,7 +1885,9 @@ namespace Parsek
             {
                 if (pcm.name == name) return pcm;
             }
-            return null;
+            // Not of the crew while DeepFreeze has him frozen, and still the kerbal of that name.
+            ProtoCrewMember other = roster[name];
+            return other != null && FrozenCrewReader.LooksFrozen(other.type, other.rosterStatus) ? other : null;
         }
     }
 }
