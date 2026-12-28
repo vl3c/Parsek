@@ -178,7 +178,7 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions BUILT 2026-12-28, lane PP-148 not flown yet; the shipyard link OPEN]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions BUILT 2026-12-28, lane PP-148 not flown yet; the shipyard link BUILT 2026-12-28, lanes PP-149 and PP-150 not flown yet]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
@@ -186,8 +186,9 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 - ~~MKS: the Tundra habitation ring does not spin (`secondaryAnimationName` of `USIAnimation`) and `USIAnimatedFuelTank` does not inflate.~~ Built.
 - Flights recorded before show an arm, a frame and the tank as they were when the recording began; the ring turns on them too.
 - Not in the go: MKS colony and WOLF payments can be earned again after a rewind (small to medium, on the model of `ModMoneyScope`). Left as limits, large: its hire panel skips `KerbalRoster.HireApplicant`, its logistics follow the mod's own save, WOLF takes ships and crews out of the game.
-- Shipyard builds: a ship built at a base is linked to it, once for Konstruction, Extraplanetary Launchpads and Simple Construction, by the owner's ruling of 2026-12-16 (its own new flight, the base joins as a claimed member; `plans/launch-site-mod-support-priority.md`, rank 3). Medium. Without it a rewind can let the same parts be spent twice.
-- Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR.
+- ~~Shipyard builds: a ship built at a base is not linked to it, so a rewind lets the same parts be spent twice.~~ Built once for Konstruction and Extraplanetary Launchpads, by the owner's ruling of 2026-12-16: the ship is its own new flight from the build, the base joins it as a claimed member. Rules, code and limits: `docs/parsek-flight-recorder-design.md` 4.12. Simple Construction has no public code and stays out.
+- Extraplanetary Launchpads, not flown: pads and survey sites on the ground.
+- Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR (built).
 
 ---
 
@@ -2043,12 +2044,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; ships built at a base (rank 3 and USI Konstruction): owner go 2026-12-28, not started; the rest waits for the owner; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; ships built at a base (rank 3 and USI Konstruction) BUILT 2026-12-28, lanes PP-149 and PP-150 not flown yet; the rest waits for the owner; mods, launch sites, logistics, medium]
 
-- The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
+- The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
 - KSC Enhanced (owner request 2026-12-28), on every Kerbal Konstructs site and copied building. Fix: a start names the site the ship was launched to or stands on, before the stock name a copied pad or runway writes; the price and refund of a site are filed under its name instead of as a cheat, and the extra money for a recovery near an open site has its own row; a destroyed copied building is named by its site, and reopening the site or the mod's "repair all" files the repair, so it is not knocked down again. Limits, the mod's own: a ship on a copied pad can count as standing on the stock pad.
 - Not measured: a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
-- Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 

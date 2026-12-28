@@ -332,7 +332,7 @@ class PartPackProfileTests(unittest.TestCase):
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
-                       "konstruction", "mks"],
+                       "konstruction", "mks", "extraplanetarylaunchpads"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {

@@ -1,0 +1,84 @@
+schema = 1
+id = "PP-149-konstruction-shipyard"
+# =====================================================================================
+# PP-149: A SHIP BUILT IN ORBIT BY KONSTRUCTION IS LINKED TO THE BASE THAT BUILT IT.
+# AUTHORED 2026-12-28 (todo USI-KONSTRUCTION-AND-MKS; docs/dev/mod-compatibility-notes.md
+# "Umbra Space Industries"). NEVER FLOWN.
+#
+# THE HOST. PP-147's save and install, `modded-usi`, with the one-part
+# `Settings Probe` in its VAB folder (shared-ships.toml): the ship the base builds.
+#
+# THE ACT is the in-game category KonstructionShipyard, two cells. The build is the mod's own: its
+# craft-browser callback and the method its build button calls. The mod then asks for the focus on a
+# ship that is not loaded, so stock reloads the flight scene, and each cell goes on in the new one:
+#   1. an idle base builds: the ship's recording starts by itself and the base joins its tree;
+#   2. the base is being recorded: the ship's recording starts in that tree, no second link.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: PP-147 and
+# PP-148 share the host but keep recording after a switch off, which this act needs on.
+# 2/3 no warp and no dwell outside the cells. 4/5 no burns, no coasts. 6 retry "none". 7 exact
+# total. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-28, NEVER FLOWN (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction, a base in orbit builds a ship at its orbital shipyard, once idle and once while it is recorded: the ship's recording starts at the build and its tree holds the base."
+instanceProfile = "modded-usi"
+tags = ["PP-149", "konstruction", "shipyard", "modded-usi", "recording", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # Only the new ship may start a recording by itself, through the watch after a switch.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "KonstructionShipyard" }, expect = "OK", budget = 600 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: the recordings the cells make are dropped at their end.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # Never flown: the total is exact, the split is not pinned until the first green flight.
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KonstructionShipyard scene=FLIGHT",
+  # Each cell must pass, so a skip is red.
+  "PASSED: ShipyardBuildInGameTests\\.AShipBuiltByAnIdleBaseIsLinkedToIt ",
+  "PASSED: ShipyardBuildInGameTests\\.AShipBuiltByARecordedBaseJoinsItsTree ",
+  "\\[Parsek\\]\\[INFO\\]\\[Shipyard\\] Ship built: shipPid=[0-9]+ [^\\r\\n]*mod=Konstruction ",
+  "\\[Parsek\\]\\[INFO\\]\\[Shipyard\\] Base linked to its ship: rec=",
+  "\\[Parsek\\]\\[INFO\\]\\[Shipyard\\] Base not linked: this flight already records the base ",
+  "ShipyardBuild checked, an idle base: linked=True base recorded=True ",
+  "ShipyardBuild checked, a recorded base: linked=False base recorded=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The mod is there, but not as the patches know it.
+  "\\[Shipyard\\] [^\\r\\n]* is not the known one",
+  "\\[Shipyard\\] [^\\r\\n]* was not found: no link",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

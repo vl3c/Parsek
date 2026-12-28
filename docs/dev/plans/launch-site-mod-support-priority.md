@@ -73,7 +73,7 @@ totals (section 6).
 | --- | --- | --- | --- | --- |
 | 1 | Kerbal Konstructs launch sites, with site packs (KSC Extended, KSC++, Water Launch Sites; Kerbin Side Remastered: no public source found, so not supported) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
 | 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | BUILT 2026-12-22 (section 9; lane KSW-1 green). Before: ships parked on the moved pad came back as real vessels, and the put-away circle sat on empty ground where the KSC used to be | Small |
-| 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | Owner go 2026-12-28 for the link, together with Konstruction's shipyards. Never flown. A ship built at a base is not linked to the base, so a rewind to before the build may let the same parts be built twice; an orbital build couples the new ship to the station | Medium |
+| 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | The link of a built ship to its base BUILT 2026-12-28 for Extraplanetary Launchpads and Konstruction's orbital shipyards (lanes PP-149, PP-150, not flown yet; recorder design 4.12). Simple Construction: no code in its public repository, so not supported (rule of 2026-12-28). Before: a rewind to before the build let the same parts be built twice | Medium |
 | 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | MKS and Konstruction READ 2026-12-28, owner go the same day (section 4). Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two docked ships into one, and by reading the replay then loses one half; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
 | 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
 | 6 | Ground Construction (kits assembled by kerbals at a base) | 0.33M | Never flown; listed as outdated for 1.12.4 and later | Medium; only if it is maintained |
@@ -99,7 +99,8 @@ totals (section 6).
    design already studied how KSC Switcher moves the KSC (`docs/dev/design-competitive-multiplayer.md`
    section 12, `docs/dev/plans/multiplayer/r2-sites.md` 3.3) and refuses a race on such an install;
    nothing here changes that.
-3. Extraplanetary Launchpads and Simple Construction. The builder (EL `Source/BuildControl.cs`,
+3. BUILT 2026-12-28 (recorder design 4.12); what was planned:
+   Extraplanetary Launchpads and Simple Construction. The builder (EL `Source/BuildControl.cs`,
    which Simple Construction ships as its `Launchpad.dll`) assembles the ship with
    `ShipConstruction.AssembleForLaunch`, makes it the active vessel with
    `FlightGlobals.ForceSetActiveVessel` and sets it LANDED; Parsek probably starts a new flight when

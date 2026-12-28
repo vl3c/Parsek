@@ -396,7 +396,7 @@ namespace Parsek
                     ProfileEventKind kind = bp.Type == BranchPointType.GroundPartPlaced
                         ? ProfileEventKind.PartPlaced : ProfileEventKind.InventoryTransfer;
                     foreach (Recording c in controlled)
-                        line.Anchors.Add(Anchor(kind, bp, c.RecordingId, NameOf(req, c)));
+                        line.Anchors.Add(Anchor(kind, bp, c.RecordingId, NameOf(req, c), bp.SplitCause));
                     return lastStage;
             }
             if (bp.Type == BranchPointType.Breakup && controlled.Count > 0)

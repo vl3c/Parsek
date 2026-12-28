@@ -797,6 +797,7 @@ namespace Parsek
                 case "CRASH": return "Crashed";
                 case "OVERHEAT": return "Overheated";
                 case "STRUCTURAL_FAILURE": return "Broke up";
+                case BranchPoint.ShipyardSplitCause: return "Built a ship";
             }
             switch (t)
             {

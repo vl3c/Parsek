@@ -172,7 +172,9 @@ namespace Parsek
                 case ProfileEventKind.Eva: return EvaLabel(e, name, calendar);
                 case ProfileEventKind.Board: return Named("Boarded: ", name, "Boarded");
                 case ProfileEventKind.PartPlaced: return Named("Part placed: ", name, "Part placed");
-                case ProfileEventKind.InventoryTransfer: return "Inventory transfer";
+                case ProfileEventKind.InventoryTransfer:
+                    return e.Anchor?.Cause == BranchPoint.ShipyardSplitCause
+                        ? Named(BuiltBare + ": ", name, BuiltBare) : "Inventory transfer";
                 case ProfileEventKind.ParachutesDeployed: return "Parachutes deployed";
                 case ProfileEventKind.Touchdown: return "Touchdown";
                 case ProfileEventKind.Splashdown: return "Splashdown";
@@ -223,6 +225,9 @@ namespace Parsek
             if (e.Anchor == null || !e.Anchor.Collapsed || double.IsNaN(e.Anchor.EndUT)) return head;
             return head + " (" + Duration(e.Anchor.EndUT - e.UT, calendar) + "), boarded";
         }
+
+        /// <summary>A ship's build at a base, in the Log, the Missions tab and the Profile alike.</summary>
+        internal const string BuiltBare = "Built at base";
 
         private static string Named(string head, string name, string bare)
             => string.IsNullOrEmpty(name) ? bare : head + name;

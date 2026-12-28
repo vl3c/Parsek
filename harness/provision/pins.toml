@@ -1190,6 +1190,21 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/MKS/releases/download/v11
 sha256 = "ae27a4e88873cc9e8c3b31eb1bed9a4317b669841acfdfd3f3db214bacbd00dd"
 gamedataFolders = ["UmbraSpaceIndustries/MKS", "UmbraSpaceIndustries/Karibou", "UmbraSpaceIndustries/WOLF"]
 
+[extraplanetarylaunchpads]
+# Extraplanetary Launchpads 6.99.3 (taniwha), GPL-3.0: ships built at docks, pads and survey sites
+# (todo USI-KONSTRUCTION-AND-MKS). Its finished zip is on SpaceDock alone, which the owner does not
+# want sessions to download from, so this one is our own build from the public source at the tag in
+# downloadUrl: the plugin compiled unchanged, the icons drawn from the repository's svg files, and
+# only the parts whose models are in it. seedOnly: the URL is the source, never the pinned zip; seed
+# the cache from the folder that holds ExtraplanetaryLaunchpads-6.99.3-from-source.zip. 7105253 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.99.3"
+seedOnly = true
+downloadUrl = "https://github.com/taniwha/ExtraplanetaryLaunchpads/archive/refs/tags/v6.99.3.zip"
+sha256 = "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea"
+gamedataFolders = ["ExtraplanetaryLaunchpads"]
+
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
 # repulsors. CC-BY-NC-SA-4.0. The KSPWheel and Textures Unlimited copies its zip bundles stay in

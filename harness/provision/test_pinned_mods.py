@@ -493,6 +493,14 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-usi.toml"}, holders)
 
+    def test_extraplanetary_launchpads_is_our_own_build_and_never_downloaded(self):
+        # Built 2026-12-28 from the public source at the tag the URL names; the URL is not that zip.
+        pin = self.pins["extraplanetarylaunchpads"]
+        self.assertEqual(("6.99.3", "114cf452c03ca08f9c40d7a748e5fa7c1addffbdc18189fd42830238ad6208ea",
+                          ["ExtraplanetaryLaunchpads"], True),
+                         (pin["version"], pin["sha256"], pin["gamedataFolders"], pin["seedOnly"]))
+        self.assertTrue(pin["downloadUrl"].startswith("https://github.com/taniwha/"))
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {
@@ -523,10 +531,10 @@ class PinnedModArtifactTests(unittest.TestCase):
 
     def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
         seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
-        self.assertEqual({"kscenhanced", "stockalikestructures", "ordinarykonstruction",
-                          "tundraspacecenter"}, seeded)
+        packs = {"kscenhanced", "stockalikestructures", "ordinarykonstruction", "tundraspacecenter"}
+        self.assertEqual(packs | {"extraplanetarylaunchpads"}, seeded)
         self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
-        self.assertEqual(seeded, {a.comp for a in provlib.pinned_mod_artifacts(
+        self.assertEqual(packs, {a.comp for a in provlib.pinned_mod_artifacts(
             self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})
 
     def test_the_hidden_planet_pins_carry_ckans_digests(self):

@@ -134,6 +134,10 @@ namespace Parsek
             StationsLeft.Forget();
             storesReset++;
 
+            // Ships a base built that have no recording yet.
+            ShipyardBuilds.Forget();
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")

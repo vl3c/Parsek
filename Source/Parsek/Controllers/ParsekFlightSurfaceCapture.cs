@@ -686,9 +686,38 @@ namespace Parsek
             AdoptForeignCargoPartner(activeRec, changed, change);
         }
 
-        void AdoptForeignCargoPartner(Recording kerbalRec, Vessel v, SegmentEvent transfer)
+        /// <summary>
+        /// The recording that just started flies a ship a base built (<see cref="ShipyardBuilds"/>):
+        /// the base joins the tree as its member. A base the tree already records needs no link.
+        /// </summary>
+        internal void LinkShipyardOfStartedShip(Vessel ship)
+        {
+            ShipyardBuild build = ShipyardBuilds.Of(ship);
+            if (build == null) return;
+            ShipyardBuilds.Remove(build);
+            Vessel yard = FlightRecorder.FindVesselByPid(build.YardPid);
+            string yardGuid = AnchorDetector.TryReadLiveVesselGuid(yard);
+            Recording shipRec = TryGetActiveTreeRecording(host.activeTree);
+            string skip = shipRec == null ? "no recording of the ship"
+                : yard == null || GhostMapPresence.IsGhostOrDroneVessel(yard.persistentId)
+                    || VesselLaunchIdentity.GuidsConclusivelyDiffer(yardGuid, build.YardGuid) ? "the base is gone"
+                : ForeignInventoryTransfer.ResolveMembership(host.activeTree, build.YardPid)
+                    != ForeignInventoryMembership.None ? "this flight already records the base" : null;
+            if (skip != null)
+            {
+                ParsekLog.Info(ShipyardBuilds.Tag, "Base not linked: " + skip + " " + ShipyardBuilds.Describe(build));
+                return;
+            }
+            AdoptForeignCargoPartner(shipRec, yard,
+                ShipyardBuilds.BuildEvent(build, Planetarium.GetUniversalTime()), BranchPoint.ShipyardSplitCause);
+            ParsekLog.Info(ShipyardBuilds.Tag, "Base linked to its ship: rec=" + shipRec.RecordingId + " "
+                + ShipyardBuilds.Describe(build));
+        }
+
+        void AdoptForeignCargoPartner(Recording kerbalRec, Vessel v, SegmentEvent transfer, string splitCause = null)
         {
             var (bp, member) = BuildAdoptedForeignMember(kerbalRec, v, transfer.ut);
+            bp.SplitCause = splitCause;
 
             ForeignInventoryTransfer.AttachMember(host.activeTree, kerbalRec, bp, member, transfer);
 

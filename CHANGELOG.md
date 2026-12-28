@@ -14,6 +14,8 @@ Not released yet.
   did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
 - **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
+  Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in

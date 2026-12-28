@@ -4205,7 +4205,9 @@ namespace Parsek
             OrbitChange,
             // An undock or decouple of the watched vessel (owner ruling 2026-11-18): the
             // recording starts and the separated vessel gets its own child recording.
-            StructuralSplit
+            StructuralSplit,
+            // The watched ship was just built by a base: its flight starts at the build.
+            ShipyardBuild
         }
 
         internal enum PostSwitchAutoRecordSuppressionReason
