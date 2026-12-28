@@ -245,6 +245,15 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
+
+---
+
 ## ~~PART-PICTURES-OFF-ENGINE-PLUMES: the modded part picture lanes red on every Waterfall engine that is off~~ [FOUND 2026-12-28 by PP-4 on main e18ebcd85b; test side, small; FIXED 2026-12-28, PR 3937, flown green]
 
 - Seen: PP-4 (`2026-12-28_1124`) had 105 unaccepted fails, all `rendered-differs ... real=true ghost=false` on a Waterfall plume mesh of an engine that is off, and 23 drifts, all the outline from below. The pictures look the same.
