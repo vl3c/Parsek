@@ -862,6 +862,94 @@ namespace Parsek.InGameTests
         }
 
         // ──────────────────────────────────────────────────────────────────────
+        //  A lamp whose light module is taken off the part in flight
+        // ──────────────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// A failed lamp of Dang It! goes dark and loses its ModuleLight in the same call. The
+        /// recorder's own poll over a real one-lamp vessel must write the LightOff that no module
+        /// can be read for any more, and write it once.
+        /// </summary>
+        [InGameTest(Category = "PartEventFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A lit lamp that loses its light module in flight (a Dang It! failure) is recorded as switched off, once")]
+        public IEnumerator LampThatLosesItsModuleIsRecordedAsOff()
+        {
+            AvailablePart lampInfo = null;
+            foreach (string name in DiscoverParts(prefab =>
+                prefab.FindModuleImplementing<ModuleLight>() != null
+                && prefab.FindModuleImplementing<ModuleColorChanger>() == null
+                && prefab.FindModuleImplementing<ModuleCommand>() == null))
+            {
+                lampInfo = PartLoader.getPartInfoByName(name);
+                break;
+            }
+            Vessel anchor = FlightGlobals.ActiveVessel;
+            if (lampInfo == null || anchor == null || anchor.mainBody == null)
+            {
+                InGameAssert.Skip("needs a part with a ModuleLight and an active vessel to spawn it above");
+                yield break;
+            }
+
+            Vessel real = null;
+            uint pid = 0;
+            try
+            {
+                ConfigNode node = ProtoVessel.CreateVesselNode("parsektest-lamp", VesselType.Probe,
+                    new Orbit(0, 0, anchor.mainBody.Radius + 100000.0, 0, 0, 0, 0, anchor.mainBody), 0,
+                    new[]
+                    {
+                        GhostCoOrbitalRig.AuthorPartNode(lampInfo, GhostCoOrbitalRig.UniqueFlightIds(1)[0], 0,
+                            Vector3.zero, null, null, null),
+                    });
+                pid = GhostCoOrbitalRig.SpawnInAir(node, anchor.mainBody, anchor.latitude, anchor.longitude,
+                    anchor.altitude + LampSpawnMetersAbove, 0.0, "lamp", "InGameTest");
+                InGameAssert.IsTrue(pid != 0, "the lamp could not be spawned");
+                IEnumerator live = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, "lamp", v => real = v);
+                while (live.MoveNext()) yield return live.Current;
+                InGameAssert.IsNotNull(real, "the lamp never loaded");
+
+                Part part = real.rootPart;
+                ModuleLight lamp = part.FindModuleImplementing<ModuleLight>();
+                InGameAssert.IsNotNull(lamp, "the spawned lamp has its light module");
+                var sink = new TestCommands.PartParityPollSink();
+                var lightsOn = new HashSet<uint>();
+                var blinking = new HashSet<uint>();
+                var rates = new Dictionary<uint, float>();
+                var buffer = new List<PartEvent>();
+                System.Action poll = () => PartStatePoller.PollLights(real, lightsOn, blinking, rates, buffer,
+                    Planetarium.GetUniversalTime(), sink);
+
+                // No frame passes between switching and polling: with no battery aboard, stock turns
+                // the lamp off by itself on its next update.
+                lamp.LightsOn();
+                poll();
+                poll();
+                InGameAssert.AreEqual(1, sink.Events.Count, "a lit lamp writes one event");
+                InGameAssert.AreEqual(PartEventType.LightOn, sink.Events[0].eventType, "the lamp is recorded as on");
+
+                lamp.LightsOff();
+                part.Modules.Remove(lamp);
+                InGameAssert.IsTrue(part.FindModuleImplementing<ModuleLight>() == null,
+                    "the part still answers with the removed module, so this cell tests nothing");
+                poll();
+                poll();
+                InGameAssert.AreEqual(2, sink.Events.Count, "the lost lamp writes one more event");
+                InGameAssert.AreEqual(PartEventType.LightOff, sink.Events[1].eventType, "the lost lamp is recorded as off");
+                InGameAssert.AreEqual(part.persistentId, sink.Events[1].partPersistentId, "the event names the lamp");
+
+                ParsekLog.Info("InGameTest", "lamp without its module recorded as off on '" + lampInfo.name + "'");
+            }
+            finally
+            {
+                // Also a lamp that spawned and never went live.
+                if (real == null && pid != 0) real = FlightRecorder.FindVesselByPid(pid);
+                if (real != null && real.state != Vessel.State.DEAD) real.Die();
+            }
+        }
+
+        private const double LampSpawnMetersAbove = 150.0;
+
+        // ──────────────────────────────────────────────────────────────────────
         //  Fixture helpers (shape lifted from PlaybackFidelityInGameTests)
         // ──────────────────────────────────────────────────────────────────────
 
