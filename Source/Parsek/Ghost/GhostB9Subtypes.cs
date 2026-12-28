@@ -213,7 +213,8 @@ namespace Parsek
         internal static readonly string[] ModelledModules =
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
-            WaterfallLightFxPlan.ModuleName,
+            WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
+            GhostDecalPlan.TextModuleName,
         };
 
         /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>

@@ -37,6 +37,13 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator (146 s wall). (9) flight_efficiency.py check owed.
 #
+# DECALS (2026-12-28). The install also carries Conformal Decals 0.4.2, whose parts no sweep can
+# photograph: a decal alone in space explodes. The closing PartOverlays batch puts them on a tank in
+# this lane's orbit, compares the real ones with their ghost (a sheet in Screenshots/), drops a
+# stage with decals on it, and measures the frame with 200 of them. This is the shortest parity
+# lane of the install with no batch of its own. Flown green 2026-12-28 (`2026-12-28_1934`,
+# PASS attempt 1, 170 s): every decal in place, 200 of them cost 0.6 ms a frame.
+#
 # FLOWN GREEN 2026-12-24 (`2026-12-24_1303`, PASS attempt 1, 146 s wall): 23 cases, 23 pass.
 description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH): part ghost parity of HullcamVDS Continued 0.2.2.6 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
@@ -65,6 +72,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp51", op = "run", source = "HullCameraVDS", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp51", op = "run", source = "HullCameraVDS", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp51", op = "run", source = "HullCameraVDS", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Flags, texts and signs on a tank.
+  { cmd = "RunTests",   args = { category = "PartOverlays" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -88,6 +97,14 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp51 op=run ok=true label=pp51 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp51 elapsed=[0-9.]+s label=pp51 done=(true|false) ",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=PartOverlays scene=FLIGHT",
+  "PASSED: DecalPartGhostTests\\.TheGhostOfARealTankWearsItsDecals ",
+  "PASSED: DecalPartGhostTests\\.ADecalGoesWithThePartItIsOn ",
+  "PASSED: DecalPartGhostTests\\.EveryDecalHasAPictureForAGhost ",
+  "PASSED: DecalPartGhostTests\\.ManyDecalsStayCheap ",
+  # The real tank and its ghost, photographed from three sides.
+  "\\[Parsek\\]\\[INFO\\]\\[DecalParts\\] decal picture [a-z-]+: realPx=[1-9][0-9]{3,} ghostPx=[1-9][0-9]{3,} ",
+  "\\[Parsek\\]\\[INFO\\]\\[DecalParts\\] many decals: ghosts=5 drawn=[1-9][0-9]* ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -95,8 +112,8 @@ forbidden = [
 
 [runtime]
 # The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
-# (2160 s), plus the slower boot of the modded install.
-budgetSeconds = 2400
+# (2160 s), the in-game batch 300, plus the slower boot of the modded install.
+budgetSeconds = 2700
 
 [retry]
 policy = "none"

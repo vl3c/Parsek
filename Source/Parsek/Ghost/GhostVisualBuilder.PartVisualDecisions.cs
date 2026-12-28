@@ -383,45 +383,13 @@ namespace Parsek
         internal static JettisonSpawnHideReason ResolveJettisonSpawnHideReason(
             bool ignoreNodes, string bottomNodeName, ConfigNode partNode, ConfigNode snapshotModule)
         {
-            if (!ignoreNodes && IsAttachNodeEmptyInSnapshot(partNode, bottomNodeName))
+            if (!ignoreNodes && VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, bottomNodeName))
                 return JettisonSpawnHideReason.BottomNodeEmpty;
             if (ReadSnapshotBool(snapshotModule, "isJettisoned"))
                 return JettisonSpawnHideReason.Jettisoned;
             if (ReadSnapshotBool(snapshotModule, "shroudHideOverride"))
                 return JettisonSpawnHideReason.HideOverride;
             return JettisonSpawnHideReason.None;
-        }
-
-        /// <summary>
-        /// Pure: true only when the snapshot has an "attN = nodeId, index" row for the node and
-        /// its index is negative (stock writes -1 for an empty node).
-        /// </summary>
-        internal static bool IsAttachNodeEmptyInSnapshot(ConfigNode partNode, string nodeId)
-        {
-            int idx;
-            return TryReadAttachNodeIndexInSnapshot(partNode, nodeId, out idx) && idx < 0;
-        }
-
-        /// <summary>
-        /// Pure: the snapshot PART index on the "attN = nodeId, index" row (negative when the
-        /// node is empty). False when the part has no such row or its index does not parse.
-        /// </summary>
-        internal static bool TryReadAttachNodeIndexInSnapshot(ConfigNode partNode, string nodeId, out int index)
-        {
-            index = -1;
-            if (partNode == null || string.IsNullOrEmpty(nodeId)) return false;
-            string[] rows = partNode.GetValues("attN");
-            if (rows == null) return false;
-            for (int i = 0; i < rows.Length; i++)
-            {
-                if (string.IsNullOrEmpty(rows[i])) continue;
-                string[] fields = rows[i].Split(',');
-                if (fields.Length < 2) continue;
-                if (!string.Equals(fields[0].Trim(), nodeId, System.StringComparison.Ordinal)) continue;
-                return int.TryParse(fields[1].Trim(), System.Globalization.NumberStyles.Integer,
-                    System.Globalization.CultureInfo.InvariantCulture, out index);
-            }
-            return false;
         }
 
         /// <summary>
@@ -441,7 +409,7 @@ namespace Parsek
             if (!isFairing || !decoupleEnabled) return -1;
             if (hideReason != JettisonSpawnHideReason.None) return -1;
             int index;
-            if (!TryReadAttachNodeIndexInSnapshot(partNode, bottomNodeName, out index)) return -1;
+            if (!VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(partNode, bottomNodeName, out index)) return -1;
             return index >= 0 ? index : -1;
         }
 

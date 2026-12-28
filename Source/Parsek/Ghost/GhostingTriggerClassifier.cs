@@ -78,6 +78,8 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
+                case PartEventType.DockedEndSwitched:
                 case PartEventType.ParachuteSemiDeployed:
                 case PartEventType.ParachuteRepacked:
                 case PartEventType.DeployableBroken:
@@ -217,6 +219,37 @@ namespace Parsek
                 message: $"HasGhostingTriggerEvents: rec={rec.RecordingId} found={result} (scanned {partCount} part events, {segCount} segment events)");
 
             return result;
+        }
+
+        /// <summary>
+        /// The chain walker's check, whether a recording claims its vessel: as
+        /// <see cref="HasGhostingTriggerEvents"/>, but a mod part's lights that are an animation clip
+        /// (<see cref="LightOnlyClips"/>) are lights, which claim nothing (design 12.6). Asked afresh
+        /// on every walk; it changes no recording. The optimizer keeps asking the other one, which
+        /// counts such a clip as the deploy it is recorded as: with this answer it would join or cut
+        /// rows that are already committed.
+        /// </summary>
+        internal static bool ChangesTheVessel(Recording rec)
+        {
+            if (!HasGhostingTriggerEvents(rec))
+                return false;
+
+            if (rec.SegmentEvents != null)
+                for (int i = 0; i < rec.SegmentEvents.Count; i++)
+                    if (IsGhostingSegmentEvent(rec.SegmentEvents[i].type))
+                        return true;
+
+            if (rec.PartEvents != null)
+                for (int i = 0; i < rec.PartEvents.Count; i++)
+                    if (IsGhostingTrigger(rec.PartEvents[i].eventType)
+                        && !LightOnlyClips.IsLightEvent(rec.PartEvents[i], rec))
+                        return true;
+
+            ParsekLog.VerboseOnChange("ChainWalker",
+                identity: $"lights-only|{rec.RecordingId}",
+                stateKey: "lights-only",
+                message: $"ChangesTheVessel: rec={rec.RecordingId} only switched lights that are an animation clip - claims nothing");
+            return false;
         }
     }
 }

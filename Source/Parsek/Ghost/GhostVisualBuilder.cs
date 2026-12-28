@@ -270,7 +270,7 @@ namespace Parsek
                         if (persistentId != 0 && parseSnapshotBaselines)
                         {
                             ResolvePrefabCargoBayPairing(
-                                ap.partPrefab,
+                                ap.partPrefab, partNode,
                                 out float? cargoClosedPosition,
                                 out int cargoDeployModuleIndex,
                                 out bool cargoAllowDeployLimit,
@@ -373,6 +373,8 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
+            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
+                pid => FindGhostPartTransform(build.root, pid));
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
@@ -413,7 +415,7 @@ namespace Parsek
         /// <see cref="ResolvePrefabCargoAnimateGeneric"/>).
         /// </summary>
         private static void ResolvePrefabCargoBayPairing(
-            Part prefab, out float? closedPosition, out int deployModuleIndex,
+            Part prefab, ConfigNode partNode, out float? closedPosition, out int deployModuleIndex,
             out bool allowDeployLimit, out bool revClampPercent)
         {
             closedPosition = null;
@@ -425,11 +427,11 @@ namespace Parsek
 
             try
             {
-                ModuleCargoBay cargo = prefab.FindModuleImplementing<ModuleCargoBay>();
+                RecordedCargoBay cargo = ResolveRecordedCargoBay(prefab, partNode);
                 if (cargo == null)
                     return;
                 closedPosition = cargo.closedPosition;
-                deployModuleIndex = cargo.DeployModuleIndex;
+                deployModuleIndex = cargo.deployModuleIndex;
                 ModuleAnimateGeneric anim = ResolvePrefabCargoAnimateGeneric(prefab, cargo);
                 if (anim != null)
                 {
@@ -457,11 +459,11 @@ namespace Parsek
         /// pairing and the ghost's pose sampling.
         /// </summary>
         private static ModuleAnimateGeneric ResolvePrefabCargoAnimateGeneric(
-            Part prefab, ModuleCargoBay cargoBay)
+            Part prefab, RecordedCargoBay cargoBay)
         {
             if (prefab == null || cargoBay == null)
                 return null;
-            int deployIdx = cargoBay.DeployModuleIndex;
+            int deployIdx = cargoBay.deployModuleIndex;
             ModuleAnimateGeneric animModule = (deployIdx >= 0 && deployIdx < prefab.Modules.Count)
                 ? prefab.Modules[deployIdx] as ModuleAnimateGeneric
                 : null;
@@ -1130,6 +1132,8 @@ namespace Parsek
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
             bool proceduralShape = !ReferenceEquals(prefab, stockPrefab);
+            bool dropSwitchedOff = proceduralShape
+                && ProceduralPartShape.KindOf(partNode) != ProceduralPartKind.DecouplerShroud;
             Transform modelRoot = FindModelRoot(prefab);
 
             // Dump full hierarchy for engine parts to diagnose missing nozzle/shroud meshes.
@@ -1223,6 +1227,11 @@ namespace Parsek
             Quaternion localRot;
             if (TryParseQuaternion(GetPartRotationRaw(partNode), out localRot))
                 partRoot.transform.localRotation = localRot;
+
+            // A decal part's model is the paper it shows in the editor: in flight the decal is drawn on the
+            // part below, which is built by the end of the ghost (GhostDecal.AttachAll).
+            if (GhostDecal.TryMark(partRoot, prefab, partNode, partName, persistentId))
+                return true;
 
             bool added = false;
 
@@ -1352,7 +1361,7 @@ namespace Parsek
                     continue;
                 }
                 if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames)
-                    || (proceduralShape && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
+                    || (dropSwitchedOff && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
                 {
                     damagedSkipped++;
                     continue;
@@ -1524,8 +1533,9 @@ namespace Parsek
             bool hasAnimationGroupDeploy = TryGetAnimationGroupDeployAnimation(
                 prefab, out animationGroupDeployAnimName);
             string standaloneAnimateGenericAnimName;
+            RecordedCargoBay cargoBay = ResolveRecordedCargoBay(prefab, partNode);
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
-                prefab, out standaloneAnimateGenericAnimName);
+                prefab, cargoBay != null, out standaloneAnimateGenericAnimName);
             // The recorder writes no event for it where a mod's own deploy module plays its clip.
             if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
             {
@@ -1570,7 +1580,7 @@ namespace Parsek
             bool needsFullHierarchy =
                 prefab.FindModuleImplementing<ModuleDeployablePart>() != null ||
                 prefab.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null ||
-                prefab.FindModuleImplementing<ModuleCargoBay>() != null ||
+                cargoBay != null ||
                 AnimatedModulesNeedFullModelHierarchy(
                     hasRetractableLadder,
                     hasAnimationGroupDeploy,
@@ -1604,7 +1614,7 @@ namespace Parsek
                 modelRoot, modelNode.transform, cloneMap,
                 hasRetractableLadder, ladderAnimName, ladderAnimRootName,
                 hasAnimationGroupDeploy, animationGroupDeployAnimName,
-                hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
+                cargoBay, hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
                 hasAeroSurfaceDeploy, aeroSurfaceConfig,
                 hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
@@ -1740,13 +1750,16 @@ namespace Parsek
 
             // After the last material was put on.
             SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
-            // Last too: a kerbal's canopy and jetpack flames, cloned above, move with his body.
-            GhostKerbalRig.Attach(prefab, persistentId, partRoot.transform, cloneMap, bone =>
+            System.Func<Transform, Transform> cloneBone = bone =>
             {
                 bool viaPartRoot = false;
                 return ResolveGhostBone(bone, modelRoot, modelNode.transform, partRoot.transform, prefab,
                     cloneMap, ref viaPartRoot);
-            });
+            };
+            if (lightInfo == null)
+                lightInfo = BuildKerbalLampInfo(prefab, persistentId, partName, cloneBone);
+            // Last too: a kerbal's canopy and jetpack flames, cloned above, move with his body.
+            GhostKerbalRig.Attach(prefab, persistentId, partRoot.transform, cloneMap, cloneBone);
             return true;
         }
 

@@ -848,7 +848,10 @@ was moved off the orbit this route was recorded to - deliveries resume when it i
 different speed - deliveries resume when it is back on its recorded orbit"), "station orbits
 another body", "station not in a stable orbit" and "station gone" ("destination station is gone
 - the route cannot deliver without it"); a detail whose cause does not parse (another build's
-word) keeps the generic "station off its recorded orbit". The route also posts one screen
+word) keeps the generic "station off its recorded orbit". A base on the ground that was driven away
+(class `LeftItsPlace`, logistics design 7.2) reads "base moved from its place" and says "<base> was
+moved away from its place on this route. Put it back within 100 m of it to resume deliveries.", then
+"<base> is back in its place.". The route also posts one screen
 message at its transition into the hold and one out of it, at most one per route every 10 real
 seconds (a transition inside that window is logged as suppressed and never posted later)
 (`StationLoopCancel.ObserveRouteHold`, called by the route tick right after the unit resolves

@@ -28,9 +28,12 @@ namespace Parsek
         /// (<see cref="SnapshotBackupCost"/>): the stock backup, the stock save into the node,
         /// and each Parsek pass after it, plus the collections that ran inside the call. The
         /// timing reads <c>Stopwatch</c> timestamps only, so the returned node is the same one
-        /// the untimed overload returns.
+        /// the untimed overload returns. <paramref name="recordBackground"/> false leaves out the
+        /// state Background Resource Processing keeps for an unloaded ship (a solve over all its
+        /// tanks and converters), for the frequent safety copies.
         /// </summary>
-        internal static ConfigNode TryBackupSnapshot(Vessel vessel, out SnapshotBackupCost cost)
+        internal static ConfigNode TryBackupSnapshot(Vessel vessel, out SnapshotBackupCost cost,
+            bool recordBackground = true)
         {
             cost = default(SnapshotBackupCost);
             if (vessel == null) return null;
@@ -46,6 +49,8 @@ namespace Parsek
                 // its protoVessel with an empty one (VesselUnloadState). Its protoVessel is
                 // current, stock built it at the top of the unload.
                 bool midUnload = VesselUnloadState.IsMidUnload(vessel);
+                if (recordBackground && !midUnload)
+                    BackgroundResourceBridge.RecordLoadedState(vessel);
                 ProtoVessel pv = midUnload ? vessel.protoVessel : vessel.BackupVessel();
                 cost.backupMs = LapMs(ref mark, ticksPerSecond);
                 if (pv == null) return null;
@@ -58,6 +63,7 @@ namespace Parsek
                 }
                 ConfigNode node = new ConfigNode("VESSEL");
                 pv.Save(node);
+                BackgroundResourceBridge.StripUnrecordedState(node, vessel, midUnload);
                 cost.saveMs = LapMs(ref mark, ticksPerSecond);
                 // One context string for both passes that log with it (built once, not per pass).
                 string logContext =
@@ -76,6 +82,8 @@ namespace Parsek
                 CrewInventorySnapshot.CaptureFromLiveVessel(vessel, node);
                 // The crew's open flight log is on the roster too; its keys keep the live names.
                 CrewFlightLogSnapshot.CaptureFromLiveVessel(vessel, node);
+                // Kerbals a mod froze sit in no seat; note who is frozen in which part.
+                FrozenCrewReader.Capture(node, logContext);
                 cost.crewInventoryMs = LapMs(ref mark, ticksPerSecond);
                 // Live PART/crew= reflects whichever kerbal is physically seated, which
                 // after a SwapReservedCrewInFlight pass is a stand-in. Persisting the
