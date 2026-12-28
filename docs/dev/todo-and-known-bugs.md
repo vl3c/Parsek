@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+
+- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
+- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
+- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
+
+---
+
 ## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
 
 - `harness/tools/compare_ghost_samples.py` judges the runs of a route against the calculated flight: launch, places, the dock at the end of the run, a run the route kept at home. Tried on one route with one stop (`minmus-station-recorded`): calculated samples of three runs, and two flown runs up to 3 s before their docks.
