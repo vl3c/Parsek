@@ -219,7 +219,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # and SGA-2 only),
 # modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
-# PP-88 and PP-90 only) and modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
+# PP-88 and PP-90 only),
+# modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
+# and modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
 # are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
@@ -232,7 +234,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-minor-planets", "modded-sterling",
                                            "modded-raidernick", "modded-terrain",
                                       "modded-strategia", "modded-range", "modded-ferram",
-                                           "modded-background")
+                                           "modded-background", "modded-cryo")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

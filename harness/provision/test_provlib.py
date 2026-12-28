@@ -784,6 +784,27 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), mb.get(key), key)
 
 
+class ModdedCryoProfileTests(unittest.TestCase):
+    """modded-cryo (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is stock-minimal plus EXACTLY the two
+    mods that freeze kerbals and what they need."""
+
+    def test_it_adds_exactly_the_mods_and_their_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-cryo.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mc = loaded
+        self.assertEqual([("USILifeSupport", "usilifesupport"),
+                          ("BackgroundResources", "backgroundresources"), ("DeepFreeze", "deepfreeze")],
+                         [(o["name"], o.get("pin")) for o in mc["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mc["optionalMods"]))
+        self.assertEqual("modded-cryo", mc["name"])
+        self.assertEqual("automation/modded-cryo", mc["instanceDir"])
+        for key in set(sm) | set(mc):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mc.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus
