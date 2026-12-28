@@ -675,7 +675,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Two turns at one body:* a `LAUNCH` may have several `tilt` lines for one body, and a part names the one it takes with a seventh word. The first needs no word, so rows as before read as before.
 - *Beside another ship:* where a recording names the ship beside it by its number in the game alone, the own game draws the ship on its own samples (`ForeignAnchorSection`), so it is told, whether that other
   ship is still there or not (`IsBesideAKnownShip`).
-- *A station that is gone or was moved:* `ALoopWhoseStationIsGoneOrMoved_IsSeenAsItsOwnerSeesIt` flies the loops with their station lost, and 60 degrees further along its orbit. A loop goes on without it, and
+- *A station that is gone or was moved:* `WithItsStationMovedOrGone_AFriendSeesTheLoopGoOn_AsItsOwnerDoes` flies the loops with their station lost, and 60 degrees further along its orbit. A loop goes on without it, and
   a friend sees it as its owner does. Over to a station that far away the ship crosses hundreds of km in 20 s; there a friend's copy is up to 180 m beside it, 0.03% of the way, and within 2 cm once it is there.
 - *The orbit:* a fast pass of a very light moon has an axis of less than a metre on a path of kilometres. The own game measures such a path by its lowest point, and `StockOrbitLimits` does the same now, down
   to a thousandth of a millimetre; stock's solver ends there within a few steps (`AFastPassOfALightMoon_IsSolvedInAFewSteps`).

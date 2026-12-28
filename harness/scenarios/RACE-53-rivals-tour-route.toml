@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S SUPPLY ROUTE PAST EVE TO A STATION AT DUNA FLIES IN THIS PLAYER'S GAME
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, the last shapes"; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-28, not flown yet.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-28, flown once (red by two patterns of its own, mended); the second flight is owed.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-tour-route`). Her route flies from her pad past Eve to her station round
 # Duna. Her game plans each launch anew, so her standing tells one launch, with every orbit of it as that launch flies it:
