@@ -307,7 +307,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, not flown yet: unit tests only, no lane flies such a burn; FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
+## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, not flown yet: lane FFL-142 flies such a burn; FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
 
 - Mission 41 leaves out a burn of 1122 m/s round the Sun (recorded 33679171.9), mission 48 one of 840 m/s (112277541.9). The aimed arc takes the place of both arcs and of the burn between them. The rule: "The burn stays, once, between the same two arcs" (rules file section 13, 2026-12-24). A small correction may go, as in mission 55.
 - Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.
