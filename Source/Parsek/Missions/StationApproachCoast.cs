@@ -389,7 +389,11 @@ namespace Parsek
             }
 
             /// <summary>The approach among what aims a launch; null for none.</summary>
-            internal static AimedApproach Of(IAimedLaunch aim) => aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
+            internal static AimedApproach Of(IAimedLaunch aim)
+            {
+                aim = WayDownCoast.OnTheWay(aim);
+                return aim as AimedApproach ?? (aim as AfterAMoon)?.Then;
+            }
 
             /// <summary>How what was recorded on the way is turned into the station's orbit first; null for nothing.</summary>
             internal TrajectoryMath.AxisTurn? Tilt => tilt;

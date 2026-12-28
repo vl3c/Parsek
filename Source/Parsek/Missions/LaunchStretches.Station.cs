@@ -109,6 +109,33 @@ namespace Parsek
             look.On = coast;
         }
 
+        /// <summary>After a wait in a tilted or stretched orbit the ship begins its way down beside the recorded one. What is flown
+        /// before the coast that takes that up moves along with it: as beside a station that nobody sees, on the orbit it waited in.</summary>
+        private void LookOnItsWayDown(int index, double ut, double at, ref ShownAt look)
+        {
+            Recording rec = rows[index];
+            if (refusal != null || look.On.HasValue || !GhostPlaybackLogic.TryGetAimedLaunch(unit, ut, GhostPlaybackLogic.PrimaryCopyCycle, out IAimedLaunch aim, out _, out _)
+                || !WayDownCoast.TryTellMove(aim, ShipRowId.Recorded(rec.RecordingId), at, out OrbitSegment now, out OrbitSegment then, out bool isSpread))
+                return;
+            if (isSpread || look.AtStation != null || look.Tilt.HasValue)
+            {
+                look = Refuse(look, isSpread ? SpreadsTheStep : look.AtStation != null ? BesideAnother : Tilted, rec, at);
+                return;
+            }
+            (int, string) key = (index, "down");
+            if (!sides.TryGetValue(key, out ReadSide read))
+            {
+                now.epoch += ut - at;
+                now.longitudeOfAscendingNode += look.TurnDegrees;
+                LaunchSide side = MakeSide(0u, null, rec, at, now);
+                side.StationThen = then;
+                side.ComesFromUT = then.endUT + 1.0;
+                side.ComesUntilUT = then.endUT + 2.0;
+                sides[key] = read = new ReadSide { AtStation = side, Frames = new List<List<TrajectoryPoint>>() };
+            }
+            look.AtStation = read.AtStation;
+        }
+
         private LaunchSide SideOf(int index, LoopStationApproachPlan plan, double at)
         {
             (int, string) key = (index, "dock");

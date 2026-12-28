@@ -101,6 +101,7 @@ namespace Parsek
         internal const string BetweenBodies = "waits-between-two-bodies";
         internal const string HurriesAndWaits = "hurries-while-it-waits";
         internal const string HurriesTooMuch = "hurries-too-much";
+        internal const string SpreadsTheStep = "takes-the-step-up-on-its-samples";
         internal const string TooManyParts = "too-many-parts";
 
         /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
@@ -535,6 +536,7 @@ namespace Parsek
             {
                 LookWhereItLeaves(index, ut, at, ref look);
                 LookWhereItIsAimed(index, ut, at, ref look);
+                LookOnItsWayDown(index, ut, at, ref look);
             }
             // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)

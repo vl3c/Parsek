@@ -243,6 +243,22 @@ namespace Parsek
             return launch.IsMoved ? launch : onTheWay;
         }
 
+        /// <summary>What a launch is aimed by before its way down; <paramref name="aim"/> itself for one without.</summary>
+        internal static IAimedLaunch OnTheWay(IAimedLaunch aim) => aim is WayDown down ? down.First : aim;
+
+        /// <summary>
+        /// How a sample of recorded time <paramref name="ut"/> is moved by the way down of a launch, before the turn of the
+        /// launch: from the orbit the ship waited in as it was recorded (<paramref name="then"/>) to the same orbit as the ship
+        /// comes from it now (<paramref name="now"/>). False for one that stays, or that lies on the coast, which the orbits of the
+        /// launch have. <paramref name="isSpread"/>: it is moved by less and less of that up to the air. Pure.
+        /// </summary>
+        internal static bool TryTellMove(IAimedLaunch aim, string recordingId, double ut, out OrbitSegment now, out OrbitSegment then, out bool isSpread)
+        {
+            now = then = default(OrbitSegment);
+            isSpread = false;
+            return aim is WayDown down && down.TryTellMove(recordingId, ut, out now, out then, out isSpread);
+        }
+
         private sealed class WayDown : IAimedLaunch
         {
             private sealed class Drawn
@@ -264,6 +280,19 @@ namespace Parsek
             private readonly Dictionary<string, Drawn> drawn = new Dictionary<string, Drawn>(StringComparer.Ordinal);
 
             internal bool IsMoved { get; }
+
+            internal IAimedLaunch First => first;
+
+            internal bool TryTellMove(string recordingId, double ut, out OrbitSegment now, out OrbitSegment then, out bool isSpread)
+            {
+                now = then = default(OrbitSegment);
+                isSpread = owner.coast == null;
+                if (!IsMoved || recordingId == null || !owner.rows.Contains(recordingId) || !(ut >= owner.WaitUT) || !(ut < (aimed?.startUT ?? owner.endUT)))
+                    return false;
+                now = BallisticExtrapolator.CreateSegmentStoredFrame(ship, owner.BodyName, owner.WaitUT, owner.EndUT);
+                then = BallisticExtrapolator.CreateSegmentStoredFrame(owner.last, owner.BodyName, owner.WaitUT, owner.EndUT);
+                return true;
+            }
 
             internal WayDown(WayDownCoast owner, double offset, double wait, double turned, IAimedLaunch first)
             {
