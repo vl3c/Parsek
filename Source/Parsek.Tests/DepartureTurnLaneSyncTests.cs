@@ -56,10 +56,10 @@ namespace Parsek.Tests
 
         // The loop as a lane switches it on. earlierRules: the clock a loop from before 1.0.6 had. bodies: none is a
         // table of the bodies without their orbits, on which every window keeps its even step; the game's own
-        // (LoopWorld) is what a lane flies.
+        // (LoopWorld) is what a lane flies. rules107FromUT: when a loop from before 1.0.7 was loaded in it.
         internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer,
             Action<Recording> edit = null, bool earlierRules = false, double timedFromUT = double.NaN,
-            IBodyInfo bodies = null)
+            IBodyInfo bodies = null, double rules107FromUT = double.NaN)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -80,6 +80,7 @@ namespace Parsek.Tests
                 mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = Math.Max(1.0, loopAnchorUT);
                 if (!double.IsNaN(timedFromUT))
                     mission.LoopTrueWindowsFromUT = timedFromUT;
+                mission.LoopRules107FromUT = rules107FromUT;
                 bodies = bodies ?? new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
                 GhostPlaybackLogic.LoopUnit unit;
                 if ((earlierRules

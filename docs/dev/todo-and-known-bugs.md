@@ -318,17 +318,26 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, high; OPEN]
+## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, flown green 2026-12-28: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
 
 - Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
-- Cause: `OrbitArrivalTurn` refuses to turn such a way in (log: `landing turn not eligible reason=moon-pass`), so the flight keeps the older look, whose arc round the Sun ends at the centre of the planet. 43 also misses Ike by 4.8 of its spheres, a known gap of `SituationMatrixTests` (`duna3-landing-stock`).
+- Cause, confirmed: `OrbitArrivalTurn.DecideLandingEligibilityCore` (`Reaim/OrbitArrivalTurn.Landing.cs`) refused every landing with something recorded at a moon of the target after the arrival (`moon-pass`), so the arc round the Sun was solved to the centre of the planet and drawn up to there. On `duna3-landing-stock` 320 km under the ground and Ike missed by 5.65 of its spheres; the same at Kerbin past the Mun or Minmus (600 km under the ground).
+- Fix: such a landing turns like any other, with the orbits round the moon in the turn. Its place on the ground comes first. Ike turns with Duna's ground, so it is then nearly in place, and small burns to and from it (at most 102 and 172 m/s on the two committed flights) take up the rest. The Mun, Minmus and Gilly are in place for a few turns only, so the ship arrives up to one lap of the moon later on one that has both (`Reaim/PassedMoonClock.cs`, `Missions/MissionLoopUnitBuilder.PassedMoon.cs`). The laps cut between the moon and the landing are whole days of the planet (`DestinationLoiterTrim`), so up to 10 laps stay. Of all committed fixtures only `duna3-landing-stock` and `duna-one-recorded` change. A loop that already runs finishes its run as it was (`Mission.LoopRules107FromUT`); a supply route takes the new times at the update.
+- Left, by design of the build: a launch on which the moon and the landing place never fit within a lap of the moon, a flight past two or more moons, and one past a moon of a moon are turned for the landing place alone. The landing is exact and nothing goes through the planet, but the ship steps to the moon and back at the edge of its space (made-up flight past Minmus and the Mun: 37 and 10 of their spaces, as before).
+- Looked at with it: the other way round. A flight out of an orbit round Duna past Ike (`duna-orbit-past-ike-kerbin-landing`) never went through the planet; Ike is up to 0.13 of its space off there, as in FLYBY-SEAM-CENSUS-MISSES-JUMPS. Not changed.
+- A loop that already runs finishes its run as it was, also one switched on in 1.0.5 whose run is still in the air after both updates (`TryBuildOnItsClock` asks for the loop as 1.0.6 had it, with the run it was finishing itself; the same hole was in the laps left out before a landing). Tests: `PastAMoonLandingTests.ARunOf105_*`.
+- The further ships of a loop between planets do so too: each ends the run it had in 1.0.6, and the launches after the update count from the last one any ship made (`MissionLoopUnitBuilder.Ships.cs`, `RunsOf106`). Of 37 fixtures only `duna3-landing-stock` has such ships. Not kept: the runs of ships left over where today's loop sends fewer than 1.0.6 did; none of the fixtures has one. Tests: `PastAMoonLandingTests.TheSecondShipOfALoopOf106_FliesToItsEnd`, `AfterTwoUpdates_NoLaunchIsFlownByTwoShips`.
+- Flown green 2026-12-28: V3S (`2026-12-28_0043`) and V24W (`2026-12-28_0051`; it has no wait beside Duna left, so its hold clause has nothing to read).
 
 ---
 
-## LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium; OPEN]
+## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, flown green 2026-12-28: lane FFL-142 (`2026-12-28_0037`); FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
 
 - Mission 41 leaves out a burn of 1122 m/s round the Sun (recorded 33679171.9), mission 48 one of 840 m/s (112277541.9). The aimed arc takes the place of both arcs and of the burn between them. The rule: "The burn stays, once, between the same two arcs" (rules file section 13, 2026-12-24). A small correction may go, as in mission 55.
-- Cause: `TourBurns.CountBeforeABigBurn` keeps a burn over 700 m/s only within 10 degrees of the planet's way past its edge.
+- Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.
+- Fix: a burn of 700 m/s or more anywhere else on an arc splits it into two aimed arcs that meet where the launch chooses (`TourKeptBurn`; design `plans/plan-slingshot-missions.md`, "A big burn far from any planet"). As strong as flown, the difference counted in the 1,000 m/s; its engines are lit and the ship turned for it. A loop under way at the update ends its run on the old times. The tour's log line says `farBurn=`, and `farBurnLeftOut=` with the reason.
+- `LoopCheck` could not see this fault (A2 judged cuts only) and now asks for every big burn round the Sun. Tests: `FarBurnTests`, rows `kerbin-past-eve-burn-moho` and `-duna`.
+- Open: a supply route still leaves the burn out (`LaunchSettings.KeepsFarBurns`), because its deliveries are counted by launches it has no date to change from. Two big burns between the same two planets: only the stronger is kept. The owner's missions 41 and 48 were not at hand.
 
 ---
 
@@ -587,7 +596,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, RF-31 not green yet: the game came back in `2026-12-28_0011`, one number of the lane was wrong [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, flown green 2026-12-28: RF-31 [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
 - What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
 - Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
@@ -595,7 +604,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Found by RF-31 (`2026-12-27_2337`): the failure recalculated the career in the world it was about to drop, which booked the ships launched since the separation as a loss of funds. That recalculation now runs only when the kept game cannot be put back.
 - Left as it was: a Restart of a running Re-Fly keeps no such file, because its running game belongs to the attempt it cancels. If that Restart fails after its load, the player stays at the separation (or, without a ship, goes to the Space Center there).
 - Cost: one more save of the game at each Re-Fly, beside a scene load.
-- Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only).
+- Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only); green in `2026-12-28_0029`.
 
 ---
 

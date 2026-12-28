@@ -1283,7 +1283,8 @@ namespace Parsek
         /// unit's shift clocks (todo REAIM-MAP-LEG-TURN-LEFTOVERS): null for a window that did not turn,
         /// and null altogether on every other unit. A landing waits its turn out on the clock instead, but one
         /// on a moon of the target waits the moon's way round, which is no part of the target's day: the samples
-        /// of a body only orbited take the turn there too (a body touched takes none, <see cref="LoopTurnBack"/>).
+        /// of a body only orbited take the turn there too (a body touched takes none, <see cref="LoopTurnBack"/>). So do
+        /// those of a moon that a landing on the target passes.
         /// </summary>
         private static Func<long, LaunchSideTurn> ArrivalOrbitTurnOf(
             IReadOnlyList<Recording> committed, int transferMemberIndex,
@@ -1291,7 +1292,8 @@ namespace Parsek
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, IBodyInfo bodyInfo)
         {
             if (!reaimPlan.HasValue
-                || (!reaimPlan.Value.OrbitArrivalTurnEligible && !reaimPlan.Value.ArrivesOffTheGround))
+                || (!reaimPlan.Value.OrbitArrivalTurnEligible && !reaimPlan.Value.ArrivesOffTheGround
+                    && reaimPlan.Value.PassedMoons == null))
                 return null;
             var decisionOf = WindowDecisionOf(
                 committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, out _);
@@ -2550,7 +2552,7 @@ namespace Parsek
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> loiterRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             double phaseAnchorUT, double spanStartUT, double spanSeconds,
-            TransitedBodyRotationMode mode, IBodyInfo bodyInfo, double surfaceUT = double.NaN)
+            TransitedBodyRotationMode mode, IBodyInfo bodyInfo, bool turnsPastMoons, double surfaceUT = double.NaN)
         {
             if (bodyInfo == null || string.IsNullOrEmpty(plan.TargetBody))
                 return DestinationLoiterTrim.DestinationLoiterTrimResult.None;
@@ -2571,7 +2573,24 @@ namespace Parsek
                 loiterRuns, launchSideCuts, destSet, destRotation, extraction.LaunchBodyName,
                 plan.TargetBody, plan.RecordedArrivalUT, recordedDestSurfaceUT,
                 bodyInfo.RotationPeriod(plan.TargetBody), phaseAnchorUT, spanStartUT, spanSeconds,
-                mode, DestinationLoiterTrim.DefaultMaxKeepRevs, bodyInfo);
+                mode, DestinationLoiterTrim.DefaultMaxKeepRevs, bodyInfo,
+                turnsPastMoons ? MoonPassedBeforeTheLaps(destSet, plan, loiterRuns, recordedDestSurfaceUT, spanStartUT) : null);
+        }
+
+        // The one moon of the target a flight passes after its arrival and before the parking orbit whose laps are left out;
+        // null when there is none.
+        private static string MoonPassedBeforeTheLaps(
+            in DestinationConstraintExtractor.DestinationConstraintSet destSet, in ReaimMissionPlan plan,
+            IReadOnlyList<ReaimLoiterCompressor.LoiterRun> loiterRuns, double surfaceUT, double spanStartUT)
+        {
+            if (destSet.ConstrainedMoonCount != 1 || !DestinationLoiterTrim.TrySelectDestinationRun(
+                    loiterRuns, plan.TargetBody, plan.RecordedArrivalUT, surfaceUT, out ReaimLoiterCompressor.LoiterRun run))
+                return null;
+            foreach (PhaseConstraint c in destSet.Constraints)
+                if (c.Kind == ConstraintKind.Orbital && c.BodyName != plan.TargetBody
+                    && spanStartUT + c.PhaseOffsetSeconds < run.StartUT)
+                    return c.BodyName;
+            return null;
         }
 
         // The recorded start of the first part over the target's ground; NaN when it has none.

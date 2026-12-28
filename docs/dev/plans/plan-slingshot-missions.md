@@ -23,7 +23,8 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   every 6 to 19.
 - **Arc**: what was flown round the Sun between two pieces. Only its length is kept as a hint. Whole
   turns are left out ("only the last part of a turn", section 15), so an arc of 1.6 turns is aimed
-  as one of 0.6. Burns on it are not repeated: the arc is one aimed path, as rule 2 says. It may bend once on
+  as one of 0.6. Small burns on it are not repeated: the arc is one aimed path, as rule 2 says. A big one is ("A big burn far from
+  any planet" below). It may bend once on
   its way ("may bend slightly", section 8; `BrokenPlaneTransfer`), because one flat arc between two tilted
   orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
   that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
@@ -174,6 +175,29 @@ Coverage case 3, line 9; rules file section 14, point 9. Loops only: a route fli
 **A burn long after the edge** (`TourBurns`, `TourLeadOut`): a ship that leaves Kerbin slowly and burns for Jool within 10 degrees of its lap round the Sun
 flies up to that burn with Kerbin's piece, turned with it, and the arc begins after the burn. A burn counts from 250 m/s.
 
+**A big burn far from any planet** (`TourKeptBurn`, `TourAimer.SolveOverTheBurn`; rules file section 13, "The burn stays, once, between the
+same two arcs"): from 700 m/s up it is no correction that the aim of an arc makes up for (the corrections of recorded flights go up to 484 m/s,
+their big burns begin at 840). The arc is then two arcs that meet at a place each launch chooses.
+
+- **What is free**: the place of the burn, three numbers in a frame of the planet the arc leaves (`BurnPlace`), and the share of the arc's time before
+  it. The burn itself is what the two arcs differ by there, and may point any way, as on a flight between two planets (`KeptFirstLeg`).
+- **What it costs**: the difference between its size and the recorded one is speed that does not fit, like an edge, inside the 1,000 m/s a launch
+  may have. It may turn the path by at most 30 degrees more than flown (`KeptFirstLeg.BendsTooFar`). Each side keeps at least half the share of the
+  arc's time it had: without that the search moves the burn to the planet, where it costs least and is no longer the flown one.
+- **In the grid** each pair of times solves one small problem: the place is the recorded one turned along the way out, the share the flown one, and
+  a few Newton steps bring the burn to its size (`TourGrid.OverTheBurn`, warm from the neighbour in the row). In the refinement the place is moved for
+  every time that is tried (`TourAimer.TryMoveTheBurns`), by the same least sum the edges and other burns are part of.
+- **How it is drawn**: each side is one orbit with one cut or one wait of its own, before the burn begins (`TourLaunch.AddSide`), so the burn plays whole
+  and at its recorded pace. Its engine events stay (`TourPath.EventsOf`), and the ship is turned so that its engines push the way this launch bends
+  (`TourKeptBurn.ThrustTurn`, as on a kept first leg).
+- **One for each arc**, the strongest. Another big one on the same arc, and one in the first or last 2% of it, are left out as before; the tour's log
+  line says so and why (`farBurnLeftOut=`), and names the kept one (`farBurn=<m/s>@<UT>`).
+- **A loop that ran at the update** finishes the run it is on as 1.0.6 worked it out (`Mission.LoopRules107FromUT`, `TourLaunches.HandedOver`):
+  its earlier launches are searched first, by the plan without the burn, and those after the date by the plan with it. The launch 1.0.6 had
+  announced and that had not left is not flown.
+- **A supply route does not keep it yet** (`LaunchSettings.KeepsFarBurns`): its deliveries are counted by its launches, and it has no date from
+  which they may change.
+
 **The last moon** (`TourMoonAim`): a last piece that only a moon on a tilted or stretched orbit ties to a time meets it with aimed coasts, by the rules of a flight to such a
 moon (`MoonArrivalAim`, `MoonBends`). The coast after it is aimed back at the recorded path only where something hangs on it. A ship that coasts to the end of its
 record in less than a lap goes free (`MoonBend.GoesFree`): that burn cost up to 690 m/s after Pol and left one launch in three.
@@ -272,7 +296,7 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   by how much the live clock is ahead of the recorded one on it (`OrbitSegment.aimedClockSeconds`, never saved). The
   elements cannot tell: a small bend beside the cut gives the halves other numbers and is joined all the same.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
-  shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+  shutdowns kept; those of a kept big burn play. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
 - A stage the ship drops on an arc falls from the ship there, on an orbit of its own (`StageOnAnArc`): off the same side and as
   fast as recorded, and only where something was recorded or predicted for it: a hole stays a hole. It ends with the
   arc: where the clock waits or leaves something out, and at the next planet's edge. Where something of it was recorded or
@@ -351,6 +375,8 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Kerbin, the ground or an orbit of Duna, Kerbin | every 4.2 to 4.4 years: the first window after it is home (as long there as recorded: up to 12.7 years apart) | 0.1 to 1 s |
 | Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.9 s |
 | Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
+| Kerbin, Eve, a burn of 1,100 m/s, Moho (2026-12-27) | every 1.4 to 1.8 years; without the burn 5 in 42 years | about 1.4 s, without the burn 0.8 s |
+| Kerbin, Eve, a burn of 840 m/s, Duna (2026-12-27) | every 2 to 3.3 years; without the burn 5 in 44 years | about 1.6 s, without the burn 0.5 s |
 
 The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
 step of a search with four planets takes 60 to 100 ms, once per launch. The times of this section were measured before

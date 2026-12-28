@@ -31,9 +31,8 @@ id = "RF-31-failed-refly-puts-the-game-back"
 # FAST-LANE CHECKLIST: 1 MRW-26 re-flies once, after a visit; a failure ends the flight it needs.
 # 2 explicit-UT WarpToUT only. 3 the Re-Fly 25 s. 4-5 n/a. 6 `none`: deterministic. 7 above. 8-9 owed.
 #
-# STATUS: NOT GREEN YET. 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
-# since the split were first booked as a loss of funds in the world that was then dropped; fixed. 2026-12-28_0011:
-# only the clock patterns missed, by 0.07 s (a warp may stop 0.2 s early); the warp goes to 186031 now.
+# STATUS: LIVE-PROVEN 2026-12-28_0029 (317 s, on 51323adcbb). Before it, 2026-12-27_2337 PARSEK-FAIL(expectation): the game came back, but the ships launched
+# since the split were first booked as a loss of funds in the world that was then dropped; fixed. 2026-12-28_0011 missed only the clock patterns, by 0.07 s.
 # =====================================================================================
 tier = "operator"
 description = "A Re-Fly that fails after its load: on cs-career-mun4 a CS Flea Probe drops its probe stand on the pad, hops and lands, a second one is rolled out on the Runway, and the Re-Fly of the stand from that flight never gets its ship (reflyFault=ship-missing). The game comes back at the Space Center as it was at the click (careerCompare against the save made then, the clock, the open slot), and the same slot then re-flies and merges."

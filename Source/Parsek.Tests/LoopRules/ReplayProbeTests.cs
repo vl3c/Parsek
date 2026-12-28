@@ -238,6 +238,10 @@ namespace Parsek.Tests.LoopRules
         public void HeldAtTheEdge_TheReadPlaceIsTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
+            // As a run of 1.0.6 that is under way at the update is finished: today this landing past Ike turns and waits for nothing.
+            f.Mission.LoopRules107FromUT = f.Mission.LoopAnchorUT + 2e9;
+            f.Build();
+            f.SetUnit(f.Unit.EarlierRun.LoopOf106.Value);
             // Every launch: one that arrives before the recorded time has left the way round the Sun by then and has no joint.
             var probe = new ReplayProbe(f);
             List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)

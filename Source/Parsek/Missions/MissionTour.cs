@@ -19,6 +19,9 @@ namespace Parsek
         internal const string ReasonPartsElsewhere = "parts-where-the-first-ship-does-not-go";
 
         internal TourPlan Plan { get; private set; }
+        /// <summary>The same flight as 1.0.6 worked it out, for the launches of a loop that had left when the rules of 1.0.7 came; null
+        /// where there are none or they are the same.</summary>
+        internal MissionTour AsOf106 { get; set; }
         /// <summary>The bodies it was read against, for its search.</summary>
         internal TourBodyMemo Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
@@ -88,7 +91,7 @@ namespace Parsek
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null)
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool keepsFarBurns = true)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -143,7 +146,7 @@ namespace Parsek
             TourShipPlaces PlacesFor(List<Leg> ship) => stations == null || rotations == null || !new List<TourTie>(stations).Exists(tie => tie.Station.Body != null)
                 ? null : PlacesOf(ship, committed, windows, rotations, known);
             if (!ways.Exists(way => IsOneOfItsOwn(way, line)))
-                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null);
+                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null, keepsFarBurns);
             if (stations != null && stations.Count > 0)
             {
                 // A station's place is read by the one ship that comes to it.
@@ -176,7 +179,7 @@ namespace Parsek
                 double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
                 MissionTour from = i > 0 ? tours[ship.From] : null;
                 MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out reason, null, PlacesFor,
-                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known));
+                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns);
                 if (tour == null)
                     return null;
                 tours.Add(tour);
@@ -192,7 +195,7 @@ namespace Parsek
         private static MissionTour ReadShip(List<Leg> line, MissionTour from, double partsUT, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<int> members, TourBodyMemo known,
             double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
-            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes)
+            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
             if (from != null && orbits.Count > 0)
@@ -206,7 +209,7 @@ namespace Parsek
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (start, until, maySomethingStand) => IsAlone(line, committed, windows, start, until, maySomethingStand),
                 (planet, since) => StaysAt(planet, since, others, committed, windows, known) || (aShipThatPartsGoes?.Invoke(planet, since) ?? false),
-                stations, places(line), from != null, partings);
+                stations, places(line), from != null, partings, keepsFarBurns);
             if (plan == null)
                 return null;
             if (from != null && !plan.StartsAtThePoint
@@ -287,6 +290,8 @@ namespace Parsek
                 // The end of a docked stay moves with the station's lap, which is no part of what was flown.
                 h = link.Stay == null ? ReaimWindowDigest.Mix(h, 0)
                     : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.IsDocked ? 0.0 : link.Stay.UntilUT);
+            foreach (TourArc arc in plan.Arcs)
+                h = arc.Burn?.Mix(h) ?? h;
             foreach (Leg leg in line)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, leg.Index),
                     leg.Id), leg.UntilUT);

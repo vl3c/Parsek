@@ -106,10 +106,14 @@ Not released yet.
   is half scrolled away. (TIMELINE-FIRST-ROW-NUMBERS-CUT-OFF)
 - **A supply route that makes its fuel on the way is no longer held** because the depot has none of
   that fuel. (ROUTE-REFINED-CARGO-FRAME-RESIDUE)
+- **A looped landing that passes a moon on its way in no longer goes through the planet.** It lands
+  on its place and meets the moon. (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET)
 - **A looped mission that starts in a level orbit lands within one lap,** on its recorded place.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **A looped trip past other planets now makes the big burn you made far from any planet.** Its
+  launch times change once. (LOOP-TOUR-LEAVES-OUT-A-BIG-BURN)
 - **A ship that another mod moves to a new orbit while you fly something else** is now replayed on
   its new orbit. (UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
