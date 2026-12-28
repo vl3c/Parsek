@@ -10,6 +10,9 @@ helmet lamp did not follow the body (the mod's fault, fixed), and the plain fema
 test's fault, fixed: stock's prefab of that suit carries the other's name in its `partInfo`). Its pictures also showed him planting
 with empty hands: the flag came only once it was named. He now holds it while he plants (sixth cell).
 
+Run `2026-12-28_1418`: INVALID at the new camera step, which a Mission Rewatch refused (the seam now frames the watched ghost there).
+Its in-game half is green: 6 of 6, all 8 suits, 43 motions each compared with stock's clip, worst 0.00 degrees.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| EVA-27-kerbals-move-in-replays | operator by the calibration discipline (stock-minimal) | Flown once 2026-12-28, red (above); the batch split is open until it is green. A kerbal's walk, flag and golf recorded at their changes and played on his ghost with stock's clips | D5 eva-branch; D7 flag-plant; D14 kerbin, sandbox, scene-flight |
+| EVA-27-kerbals-move-in-replays | operator by the calibration discipline (stock-minimal) | Flown twice 2026-12-28, not yet green (above); the batch split is open until it is green. A kerbal's walk, flag and golf recorded at their changes and played on his ghost with stock's clips | D5 eva-branch; D7 flag-plant; D14 kerbin, sandbox, scene-flight |

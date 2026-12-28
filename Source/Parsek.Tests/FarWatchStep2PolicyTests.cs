@@ -380,6 +380,16 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData("RunTests", true)]
+        [InlineData("EnterWatchMode", true)]
+        [InlineData("LoadGame", false)]
+        [InlineData(null, false)]
+        public void AllowedOnTopDuringAMissionRewatch(string verb, bool allowed)
+        {
+            Assert.Equal(allowed, TestCommandFarWatch.IsAllowedDuringRewatch(verb));
+        }
+
+        [Theory]
         [InlineData("Start", "Spawning", "KeepWaiting")]
         [InlineData("Start", "HandoverOut", "KeepWaiting")]
         [InlineData("Start", "Aborted", "KeepWaiting")]

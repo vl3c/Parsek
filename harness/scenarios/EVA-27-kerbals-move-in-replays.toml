@@ -26,7 +26,8 @@
 # (8) operator until a p50 exists; (9) owed.
 #
 # STATUS: AUTHORED 2026-12-28. Run 1 (2026-12-28_1333) red on 2 of 5 cells: lamp and parachute left behind
-# (fixed), and the plain female suit compared with the vintage one (the test, fixed). A green run is owed.
+# (fixed), and the plain female suit compared with the vintage one (the test, fixed). Run 2 (2026-12-28_1418):
+# all 6 cells green, the rewatch half refused at the camera step (fixed in the seam). A green run is owed.
 # =============================================================================
 # Budget: load 300, batch 300, EVA verbs 120 + 90 + 180 + 120, waits 300, commit / exit / two saves 480,
 # rewatch 300 + 300, its waits 420.
@@ -59,7 +60,8 @@ steps = [
   { cmd = "MissionMark",       args = { label = "eva27 exit" },                            expect = "OK" },
   { cmd = "EvaExit",           args = { release = "true" },               label = "ex",    expect = "OK", budget = 120 },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+4}", maxRate = "1" },                expect = "OK", budget = 60 },
-  { cmd = "EvaMove",           args = { mode = "walk", dir = "back", seconds = "6" }, label = "mv", expect = "OK", budget = 90 },
+  # Sideways: held exactly behind him, stock never settles which way to turn and he stands still.
+  { cmd = "EvaMove",           args = { mode = "walk", dir = "right", seconds = "6" }, label = "mv", expect = "OK", budget = 90 },
   { cmd = "PlantFlag",                                                                     expect = "OK", budget = 180 },
   { cmd = "WarpToUT",          args = { ut = "${mv.endUT+20}", maxRate = "1" },            expect = "OK", budget = 60 },
   { cmd = "PartAction",        args = { button = "experiment", part = "kerbalEVA", experiment = "evaScience" }, label = "gf", expect = "OK" },
@@ -77,7 +79,7 @@ steps = [
   { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" }, label = "w",    expect = "OK", budget = 60 },
   # Close enough to see his arms and legs.
   { cmd = "EnterWatchMode",    args = { index = "${w.watchedAfter}", distance = "4", pitch = "8", heading = "60" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",          args = { ut = "${mv.startUT+4.5}", maxRate = "1" },         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",          args = { ut = "${mv.startUT+3}", maxRate = "1" },         expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva27-replay-walk" },                     expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${mv.endUT+4}", maxRate = "1" },             expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva27-replay-planting" },                 expect = "OK" },

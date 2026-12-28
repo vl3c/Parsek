@@ -420,7 +420,8 @@ the updates below record how each verb arrived.
 > framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
 > before stock's own pitch clamp runs. The framing is not stored in the watch controller's
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
-> remembered distance.
+> remembered distance. In a Mission Rewatch the verb frames the ghost already watched and refuses
+> any other `REJECTED far-watch-active` (EVA-27, 2026-12-28); a plain far watch refuses it outright.
 
 > Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
 > as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
