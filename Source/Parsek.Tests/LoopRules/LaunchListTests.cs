@@ -316,6 +316,32 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal((4, read + 1), (rows.Single().Launches.Count, Reads()));
         }
 
+        // catches: twelve arcs of every ship worked out anew at every visit of the Space Center, a changed loop shared with two
+        // launches ahead only, and a known one that is not filled up.
+        [Fact]
+        public void InTheNextScene_TwoLaunchesTellThatTheLoopIsTheSharedOne()
+        {
+            LaunchList.BetweenPlanetsForTesting = null;
+            Fly("duna-direct-recorded");
+            Share(flight.NowUT);
+            string text = StandingCodec.LoopsText(rows), token = source.LoopsToken(rows);
+            List<double> at = rows.Single().Launches.Select(l => l.UT).ToList();
+            source = Source();
+            Share(flight.NowUT);
+            Assert.Equal(text, StandingCodec.LoopsText(rows));
+            Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Contains(" ahead=2 ", log.Last(l => l.Contains("loop launches read")));
+            double later = at[at.Count - 5] + 5;
+            Share(later);
+            Assert.Equal(12, rows.Single().Launches.Count(l => l.UT > later));
+
+            source = Source();
+            foreach (StandingLoopLaunch launch in rows[0].Launches)
+                launch.UT += 5000.0;
+            Share(later);
+            Assert.Equal(12, rows.Single(r => !r.UntilUT.HasValue).Launches.Count(l => l.UT > later));
+        }
+
         private int Reads() => log.Count(l => l.Contains("loop launches read"));
 
         [Fact]

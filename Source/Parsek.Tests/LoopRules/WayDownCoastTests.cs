@@ -273,6 +273,13 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(then, Kerbin.GravParameter, out TwoBodyOrbit thenOrbit));
                     place += nowOrbit.GetPositionAtUT(ut) - thenOrbit.GetPositionAtUT(ut);
                 }
+                else if (coasts && ut == BurnEnd)
+                {
+                    // The coast begins there, and the orbits of the launch have it.
+                    OrbitSegment coast = shown.OrbitSegments.Single(s => s.startUT == BurnEnd);
+                    Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(coast, Kerbin.GravParameter, out TwoBodyOrbit aimed));
+                    place = aimed.GetPositionAtUT(ut);
+                }
                 Assert.True((place - PlaceOf(shown.Points[i])).magnitude < 0.05, "at " + ut.ToString("F0", CultureInfo.InvariantCulture));
             }
             Assert.True(told >= 2, "only " + told + " samples told to move");

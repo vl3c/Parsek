@@ -1024,13 +1024,14 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               parts of a recording that no launch shows, by their
                               numbers in the shared craft: those of a station the ship
                               is docked at on its way. A build that
-                              does not know it shows the flight once. Between planets 2
-                              launches ahead, else 12 launches ahead, filled up when 4 are
-                              left, and the newest 40 past ones, 52 at most: a new
+                              does not know it shows the flight once. 12
+                              launches ahead, filled up when 4 are left, and the newest 40 past ones, 52 at most: a new
                               standing for
                               every eighth launch, and a launch once written stays
                               Optional: a build without it shows the flight once. At
-                              most 2,000 nodes. A row that does not read, names a
+                              most 2,000 nodes: past that the launches that have left go
+                              first, then those further ahead than the next 5, then
+                              the loops that ended longest ago. A row that does not read, names a
                               recording that is not shared, overlaps one before it or
                               has a kind this build does not know is left out alone
                               and counted, never the file

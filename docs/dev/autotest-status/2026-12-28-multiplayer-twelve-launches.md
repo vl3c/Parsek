@@ -3,8 +3,11 @@
 `RACE-56` loops the recorded tour of Jool's moons in the player's own multiplayer save. The tour is the committed loop that takes longest to work out of those that are told in full, and three of its ships are under way at once. At the
 Space Center the game works out one launch a second until each ship has twelve ahead. The `loop launches read:` lines say what a launch costs in the real game (`ms=` for all of them, `longestMs=`).
 
+First flight, run 2026-12-28_2159: green. Twelve launches of a ship took 1.09 to 1.19 s in all, 100 to 149 ms the longest. Since then a list reads two launches of a loop that is shared already, and the lane goes to the Tracking Station
+and back to see it.
+
 Its patterns were tried on sample lines before the flight, and on the same lines with too few launches and without the third ship.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-56-far-loop-twelve-ahead | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-28, not flown yet (multiplayer R7-12). The next twelve launches of each of the three ships of an own loop to Jool, worked out at the Space Center and shared | D19 rival-loops |
+| RACE-56-far-loop-twelve-ahead | operator by the calibration discipline (stock-tree) | AUTHORED 2026-12-28, green 2026-12-28_2159 without the second visit (multiplayer R7-12). The next twelve launches of each of the three ships of an own loop to Jool, worked out at the Space Center and shared | D19 rival-loops |

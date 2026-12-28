@@ -418,6 +418,33 @@ namespace Parsek.Tests
             Assert.All(rows, r => Assert.Equal(12, LoopLaunches.Ahead(r, now)));
         }
 
+        // catches: a loop that flies gone from the board of the others because the next twelve launches of every loop do not fit.
+        [Fact]
+        public void MoreLaunchesAheadThanAStandingTakes_LoseTheFurthest_BeforeALoopThatFlies()
+        {
+            double now = 50000 + 0.5 * Gap;
+            StandingLoop[] Plans(int first) => Enumerable.Range(0, 160).Select(i =>
+            {
+                treeOf["r" + i] = "m" + i.ToString("000");
+                return List("m" + i.ToString("000"), "r" + i, Enumerable.Range(first, 12).Select(n => 50000 + n * Gap));
+            }).ToArray();
+            Assert.True(Plans(1).Sum(StandingCodec.LoopRows) > StandingCodec.MaxLoopRows);
+            string told = Share(now, Plans(1));
+            void Check()
+            {
+                Assert.Equal(160, rows.Count);
+                Assert.True(rows.Sum(StandingCodec.LoopRows) <= StandingCodec.MaxLoopRows);
+                Assert.All(rows, r => Assert.InRange(LoopLaunches.Ahead(r, now), LoopLaunches.FewAhead + 1, 12));
+            }
+            Check();
+            Assert.Contains(rows, r => LoopLaunches.Ahead(r, now) == LoopLaunches.FewAhead + 1);
+            // Nothing is told anew while nothing leaves.
+            Assert.Equal(told, Share(now, Plans(1)));
+            now += Gap;
+            Share(now, Plans(2));
+            Check();
+        }
+
         // ------------------------------------------------------------------ what is written is read
 
         private void AssertReadsBack(string context = "")

@@ -43,7 +43,7 @@ namespace Parsek
                 return null;
             Dictionary<string, LoopDepartures> home = AtHome(nowUT);
             Dictionary<LaunchList, StandingLoop> open = OpenRows(shared, home, nowUT);
-            ReadLaunches(nowUT, open);
+            ReadLaunches(nowUT, home, open);
             // With the clock's steps back: they end rows, and the plan can be the same after one.
             var token = new StringBuilder(timesWentBack.ToString(CultureInfo.InvariantCulture)).Append(' ').Append(loopsText);
             foreach (LaunchList list in loopReader.Lists.OrderBy(l => l.TreeId, StringComparer.Ordinal).ThenBy(l => l.Ship))
@@ -80,7 +80,7 @@ namespace Parsek
             return open;
         }
 
-        private void ReadLaunches(double nowUT, Dictionary<LaunchList, StandingLoop> open)
+        private void ReadLaunches(double nowUT, Dictionary<string, LoopDepartures> home, Dictionary<LaunchList, StandingLoop> open)
         {
             var watch = Stopwatch.StartNew();
             foreach (LaunchList list in loopReader.Lists)
@@ -88,12 +88,23 @@ namespace Parsek
                 StandingLoop row;
                 if (InFlight && list.IsBetweenPlanets)
                     continue;
-                if ((open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT)) <= LoopLaunches.FewAhead)
+                int ahead = open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT);
+                list.IsKnown = row != null && ahead > LoopLaunches.FewAhead && IsSoFar(row, list, home, nowUT);
+                if (ahead <= LoopLaunches.FewAhead || (list.IsBetweenPlanets && !list.IsKnown && list.Ahead(nowUT) <= LoopLaunches.FewAhead))
                     list.FillUp(nowUT);
                 while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && list.ReadOne(nowUT)) { }
                 if (list.IsRead)
                     loopReader.SayRead(list);
             }
+        }
+
+        /// <summary>What is read of the list so far is in the row, so that it stays as it is.</summary>
+        private bool IsSoFar(StandingLoop row, LaunchList list, Dictionary<string, LoopDepartures> home, double nowUT)
+        {
+            if (list.Launches.Count == 0)
+                return !list.IsRead;
+            StandingLoop plan = Left(home, RowOf(list), nowUT);
+            return plan != null && ReferenceEquals(LoopRows.GoOn(row, plan, nowUT), row);
         }
 
         /// <summary>
