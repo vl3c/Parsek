@@ -756,7 +756,10 @@ namespace Parsek.Logistics
             node = default(DockNodeRecord);
             if (moduleValues == null) return false;
             bool isGrapple = string.Equals(moduleName, GrappleNodeModuleName, StringComparison.Ordinal);
-            bool isDockingPort = string.Equals(moduleName, DockingNodeModuleName, StringComparison.Ordinal);
+            // Flexible Docking's tube is a subclass of the stock port and saves the same keys; a saved
+            // module is only a name.
+            bool isDockingPort = string.Equals(moduleName, DockingNodeModuleName, StringComparison.Ordinal)
+                || string.Equals(moduleName, ModPartModuleTable.FlexoTubeModuleName, StringComparison.Ordinal);
             if (!isGrapple && !isDockingPort) return false;
 
             uint dockedPartUId = ParseUInt(moduleValues.GetValue("dockUId"));

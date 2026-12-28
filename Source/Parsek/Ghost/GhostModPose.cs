@@ -29,6 +29,15 @@ namespace Parsek
         public Quaternion fromRotation, toRotation;
         public bool slideTurns;
         public double unitsPerSecond = 1.0;
+        /// <summary>The rate on the way to the rest; NaN when it is the same.</summary>
+        public double backUnitsPerSecond = double.NaN;
+
+        /// <summary>Clip pair: this pose's own clip on the ghost's transforms and the pose it is blended with;
+        /// null for every other kind. The part's deploy clip owns the transforms until the part stands out.</summary>
+        public List<ModClipTransform> clip;
+        public ModPoseGhostInfo partner;
+        /// <summary>Clip pair: the clip position of the rest and of one unit from it.</summary>
+        public double clipRest, clipPerUnit;
 
         /// <summary>The start snapshot's target, which a restarted event walk goes back to.</summary>
         public float spawnTarget;
@@ -48,7 +57,8 @@ namespace Parsek
             double elapsed = ut - p.segmentStartUT;
             if (double.IsNaN(elapsed) || double.IsInfinity(elapsed) || elapsed < 0.0) elapsed = 0.0;
             double travel = p.target - p.segmentStartValue;
-            double moved = elapsed * p.unitsPerSecond;
+            bool back = Math.Abs(p.target) < Math.Abs(p.segmentStartValue) && !double.IsNaN(p.backUnitsPerSecond);
+            double moved = elapsed * (back ? p.backUnitsPerSecond : p.unitsPerSecond);
             return moved >= Math.Abs(travel) ? p.target : p.segmentStartValue + Math.Sign(travel) * moved;
         }
 
@@ -85,10 +95,25 @@ namespace Parsek
                 for (int n = 0; baseline.modPoseTargets != null && n < baseline.modPoseTargets.Count; n++)
                     if (baseline.modPoseTargets[n].Key == p.ordinal) p.spawnTarget = baseline.modPoseTargets[n].Value;
                 SendModPose(p, p.spawnTarget, 0.0, snap: true);
-                WriteModPose(p, p.spawnTarget);
+                if (MayWriteModPose(state, p)) WriteModPose(p, p.spawnTarget);
                 applied++;
             }
             return applied;
+        }
+
+        /// <summary>
+        /// Pure: whether the pose may write its transforms now. A clip pair moves the same ones as the part's
+        /// deploy clip, so it writes only while the part stands out; else it counts as standing at its rest,
+        /// which is where the deploy clip ends.
+        /// </summary>
+        internal static bool MayWriteModPose(GhostPlaybackState state, ModPoseGhostInfo p)
+        {
+            if (p.clip == null) return true;
+            if (state.deployableInfos != null
+                && state.deployableInfos.TryGetValue(p.partPersistentId, out DeployableGhostInfo tube)
+                && tube != null && tube.currentDeployed && !tube.transitionActive) return true;
+            p.writtenValue = 0.0;
+            return false;
         }
 
         /// <summary>A recorded <see cref="PartEventType.ModulePoseSet"/>. An event at the trajectory's start is
@@ -113,7 +138,7 @@ namespace Parsek
             for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
             {
                 double value = ModPoseValueAt(synth.modPoses[i], currentUT);
-                if (value == synth.modPoses[i].writtenValue) continue;
+                if (!MayWriteModPose(state, synth.modPoses[i]) || value == synth.modPoses[i].writtenValue) continue;
                 WriteModPose(synth.modPoses[i], value);
                 moved++;
             }
@@ -123,12 +148,13 @@ namespace Parsek
         }
 
         /// <summary>The Unity half of a restart: every pose that moved goes back to the start snapshot's.</summary>
-        private static int RestoreModPoses(SynthesizedMotionGhostInfos synth)
+        private static int RestoreModPoses(GhostPlaybackState state, SynthesizedMotionGhostInfos synth)
         {
             int restored = 0;
             for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
             {
-                if (synth.modPoses[i].writtenValue == synth.modPoses[i].spawnTarget) continue;
+                if (!MayWriteModPose(state, synth.modPoses[i])
+                    || synth.modPoses[i].writtenValue == synth.modPoses[i].spawnTarget) continue;
                 WriteModPose(synth.modPoses[i], synth.modPoses[i].spawnTarget);
                 restored++;
             }
@@ -151,10 +177,44 @@ namespace Parsek
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
             => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
 
+        /// <summary>Pure: where a clip pair holds its own clip, 0 to 1. The module keeps a hundredth off both ends.</summary>
+        internal static double ModPoseClipPosition(ModPoseGhostInfo p, double value)
+            => Math.Min(Math.Max(p.clipRest + p.clipPerUnit * value, 0.01), 0.99);
+
+        /// <summary>Pure: one transform of a clip at a position.</summary>
+        internal static ConverterLoopPose ModClipPoseAt(ConverterLoopPose[] samples, double position)
+        {
+            ResolveModClipSample(position, samples.Length, out int a, out int b, out float share);
+            return BlendPoses(samples[a], samples[b], share);
+        }
+
+        private static ConverterLoopPose BlendPoses(ConverterLoopPose a, ConverterLoopPose b, float share)
+            => new ConverterLoopPose
+            {
+                pos = a.pos + (b.pos - a.pos) * share,
+                rot = TrajectoryMath.PureSlerp(a.rot, b.rot, share),
+                scale = a.scale + (b.scale - a.scale) * share,
+            };
+
+        /// <summary>Pure: transform <paramref name="index"/> of a clip pair, half of each clip. The two lists
+        /// name the same transforms in the same order (<see cref="GhostVisualBuilder.JoinClipPair"/>).</summary>
+        internal static ConverterLoopPose ModClipPairPose(ModPoseGhostInfo p, int index)
+            => BlendPoses(
+                ModClipPoseAt(p.clip[index].samples, ModPoseClipPosition(p, p.writtenValue)),
+                ModClipPoseAt(p.partner.clip[index].samples, ModPoseClipPosition(p.partner, p.partner.writtenValue)), 0.5f);
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void WriteModPose(ModPoseGhostInfo p, double value)
         {
             p.writtenValue = value;
+            for (int i = 0; p.clip != null && i < p.clip.Count; i++)
+            {
+                if (p.clip[i].t == null) continue;
+                ConverterLoopPose pose = ModClipPairPose(p, i);
+                p.clip[i].t.localPosition = pose.pos;
+                p.clip[i].t.localRotation = pose.rot;
+                p.clip[i].t.localScale = pose.scale;
+            }
             if (p.transform == null) return;
             if (!p.slides)
             {
