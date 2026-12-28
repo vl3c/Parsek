@@ -120,6 +120,7 @@ namespace Parsek
                 Module("ModuleAnimatedAnchoredDecoupler")),
             Mod("Staged Animation", "StagedAnimation", Module("ModuleStagedAnimation"),
                 Module(PartStateSeeder.AnimateGenericExtraName, "animTime")),
+            Mod("Impact!", "Impact", Module("Spectrometer"), Module(ParsekFlightSplitBrancher.ShotModuleName)),
             Mod("USITools", "USITools", Module("ModuleAirbag"), Module("FloaterModule"), Module("LifeBoat"),
                 Module("USIAnimation")),
             Mod("KSPWheel", "KSPWheel", Module(KspWheelModule.BaseModuleName, KspWheelModule.ScaleField, "springRating"),
