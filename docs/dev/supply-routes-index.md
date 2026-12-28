@@ -327,9 +327,11 @@ Looped missions:
   change the route configuration to try to fill more for the parts they need more of, if there's room".
 - 2026-12-27 19:59Z: "yes" to five points: (1) the number counts every part of that type on the station, whoever brought it; when one is
   there the route brings no more, and when a kerbal uses it up the next run brings a new one; (2) stacks such as repair kits are topped up first, so
-  one space stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
-  exist already start at one space per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
+  one slot stays full; (3) when nothing on the list is needed, the ship stays home; (4) with several stations, each has its own list; (5) routes that
+  exist already start at one slot per part too, and what is on the station stays there. All built the same day, lane RVR-35 green (design 6.5, rules file
   "What a run brings", todo `SUPPLY-ROUTE-PARTS-FILL-THE-STATION`).
+- 2026-12-27 23:50Z, on a picture of the rows: "not "Spaces", "Slots"; and mouse over has to clarify what it means - they're inventory slots; and
+  center those numbers between - and +". Built the same night.
 - Worked out from these, not the owner's words: the slots that ships under way will fill count too; a change counts from the next dock on; a part left out
   after the ship loaded it at a stop on the way stays aboard; the number goes up to 99.
 - 2026-12-27 19:45 WHAT THE SUPPLY RUN IS: "there's the part from launch to undock which is the supply run which should be offered as a candidate

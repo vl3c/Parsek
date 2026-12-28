@@ -1747,7 +1747,7 @@ route with two or more stops shows between ticks: a one-stop run is dispatched a
 in one tick.
 
 **`cargo`** (added 2026-12-27) is a cargo row of the route's details: its tick (`deliver=`) and its
-`Spaces: - N +` stepper (`spaces=`), either or both, through the click body the window uses
+`Slots: - N +` stepper (`spaces=`), either or both, through the click body the window uses
 (`RouteCargoConfig`). It works in every route status, a ship under way included, and answers with
 `stop`, `item`, `isPart`, `deliver` and `spaces` as they are afterwards. The settings read back
 through `ListHandles kind=routes` (`route<i>cargo`).
