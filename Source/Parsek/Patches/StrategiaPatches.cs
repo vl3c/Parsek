@@ -164,7 +164,7 @@ namespace Parsek.Patches
                 return "ship " + vessel.id.ToString("N");
             var kerbal = argument as ProtoCrewMember;
             if (kerbal != null)
-                return "kerbal " + kerbal.name;
+                return CrewRecoveryScope.SubjectOf(kerbal.name);
             var building = argument as DestructibleBuilding;
             if (!ReferenceEquals(building, null))
                 return "building " + building.id;

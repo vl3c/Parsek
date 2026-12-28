@@ -38,6 +38,7 @@ namespace Parsek.Tests
             Ledger.ResetForTesting();
             StockPoolReference.ResetForTesting();
             StockShadowTakeBack.ResetForTesting();
+            CrewRecoveryScope.ResetForTesting();
             ModMoneyScope.ResetForTesting();
             modules.Register(science, RecalculationModuleSet.ModuleTier.FirstTier);
             modules.Register(funds, RecalculationModuleSet.ModuleTier.SecondTier);
@@ -45,6 +46,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            CrewRecoveryScope.ResetForTesting();
             ModMoneyScope.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             Ledger.ResetForTesting();
@@ -390,43 +392,85 @@ namespace Parsek.Tests
             Assert.Equal(2.4, d[1].Credited, 4);
         }
 
-        // catches: the reputation for a recovered crew left without a row, a scope opened where
-        // stock pays nothing, or two ships counted as one.
-        [Fact]
-        public void CrewRecovered_IsNamedPerShip_AndCountedOnce()
-        {
-            Guid ship = Guid.NewGuid();
-            string reason = RecoveryReputationScopePatch.ReasonFor(2.5f, ship);
-            Assert.Null(RecoveryReputationScopePatch.ReasonFor(0f, ship));
-            Assert.NotEqual(reason, RecoveryReputationScopePatch.ReasonFor(2.5f, Guid.NewGuid()));
-            Assert.Equal("Income (Crew recovered) +2.5 rep",
-                GameActionDisplay.FormatLiveOnlyIncome(Row(StockPool.Reputation, 60, 5, 2.5, reason)));
+        private static List<CrewRecoveryScope.Member> Crew(params (string name, uint launch)[] who)
+            => who.Select(w => new CrewRecoveryScope.Member { Name = w.name, Launch = w.launch }).ToList();
 
-            // Two kerbals home, then after a rewind the same ship brings back one.
-            GameAction first = Row(StockPool.Reputation, 100, 5, 2.5, reason);
-            GameAction second = Row(StockPool.Reputation, 100, 6, 2.5, reason);
-            GameAction again = Row(StockPool.Reputation, 90, 12, 2.5, reason);
-            List<LiveOnlyAbsorbDecision> d = Decide(Breaks((10, 50)), first, second, again);
-            Assert.Equal(2.5, d.Sum(x => x.Absorbed), 4);
+        /// <summary>The reasons stock's handler gives the reputation of a recovered crew.</summary>
+        private static List<string> Pay(params (string name, uint launch)[] who)
+        {
+            var reasons = new List<string>();
+            Assert.True(CrewRecoveryScope.BeginPayments(2.5f, Crew(who)));
+            for (int i = 0; i < who.Length; i++)
+            {
+                CrewRecoveryScope.NextPayment();
+                reasons.Add(ModMoneyScope.CurrentReason);
+            }
+            CrewRecoveryScope.EndPayments();
+            Assert.Null(ModMoneyScope.CurrentReason);
+            return reasons;
         }
 
-        // catches: the patch bound to another method than the one stock pays crew in, or left open.
+        private static GameAction[] Rows(double ut, long cseq, List<string> reasons)
+            => reasons.Select((r, i) => Row(StockPool.Reputation, ut, cseq + i, 2.5, r)).ToArray();
+
+        private static double Absorbed(params GameAction[][] flights)
+            => Decide(Breaks((10, 50)), flights.SelectMany(f => f).ToArray()).Sum(d => d.Absorbed);
+
+        // catches: a scope opened where stock pays nothing, or one payment naming the whole crew.
         [Fact]
-        public void CrewRecovered_Patch_BindsStocksHandler_AndClosesItsScope()
+        public void CrewRecovered_EachPaymentNamesOneKerbal()
         {
-            var patch = (HarmonyLib.HarmonyPatch)Attribute.GetCustomAttribute(
-                typeof(RecoveryReputationScopePatch), typeof(HarmonyLib.HarmonyPatch));
+            Assert.False(CrewRecoveryScope.BeginPayments(0f, Crew(("Jeb", 7))));
+            CrewRecoveryScope.NextPayment();
+            Assert.Null(ModMoneyScope.CurrentReason);
+            Assert.False(CrewRecoveryScope.BeginPayments(2.5f, Crew()));
+            List<string> paid = Pay(("Jeb", 7), ("Bill", 7));
+            Assert.Equal(new[] { "Crew recovered [kerbal Jeb launch 7]", "Crew recovered [kerbal Bill launch 7]" }, paid);
+            Assert.Equal("Income (Crew recovered) +2.5 rep",
+                GameActionDisplay.FormatLiveOnlyIncome(Row(StockPool.Reputation, 60, 5, 2.5, paid[0])));
+        }
+
+        // catches: a return paid twice after a Re-Fly of the same launch, also when the crew comes
+        // back in other ships than before (each split gives a ship a new id).
+        [Fact]
+        public void CrewRecovered_FlownAgain_CountsOnce()
+        {
+            GameAction[] before = Rows(100, 5, Pay(("Jeb", 7), ("Bill", 7)));
+            Assert.Equal(5.0, Absorbed(before, Rows(90, 12, Pay(("Bill", 7), ("Jeb", 7)))), 4);
+            Assert.Equal(5.0, Absorbed(before, Rows(110, 12, Pay(("Jeb", 7))), Rows(120, 13, Pay(("Bill", 7)))), 4);
+        }
+
+        // catches: a return nobody was paid for before taken as a repeat: a kerbal the first try
+        // lost, or the same kerbal's next flight.
+        [Fact]
+        public void CrewRecovered_ANewReturn_IsPaid()
+        {
+            GameAction[] before = Rows(100, 5, Pay(("Jeb", 7)));
+            Assert.Equal(0.0, Absorbed(before, Rows(90, 12, Pay(("Bill", 7)))), 4);
+            Assert.Equal(0.0, Absorbed(before, Rows(200, 12, Pay(("Jeb", 8)))), 4);
+        }
+
+        // catches: a mod's payment for a kerbal named by the kerbal alone while his ship is recovered.
+        [Fact]
+        public void KerbalSubject_NamesTheLaunch_WhileHisShipIsRecovered()
+        {
+            IList<CrewRecoveryScope.Member> before = CrewRecoveryScope.Open(Crew(("Jeb", 7)));
+            Assert.Equal("kerbal Jeb launch 7", CrewRecoveryScope.SubjectOf("Jeb"));
+            Assert.Equal("kerbal Val", CrewRecoveryScope.SubjectOf("Val"));
+            CrewRecoveryScope.Close(before);
+            Assert.Equal("kerbal Jeb", CrewRecoveryScope.SubjectOf("Jeb"));
+        }
+
+        // catches: a patch bound to a method stock does not have.
+        [Theory]
+        [InlineData(typeof(CrewRecoveryScopePatch))]
+        [InlineData(typeof(CrewRecoveryReputationPatch))]
+        [InlineData(typeof(CrewRecoveryPaymentPatch))]
+        public void CrewRecovered_Patches_BindStocksMethods(Type patchType)
+        {
+            var patch = (HarmonyLib.HarmonyPatch)Attribute.GetCustomAttribute(patchType, typeof(HarmonyLib.HarmonyPatch));
             Assert.NotNull(HarmonyLib.AccessTools.DeclaredMethod(
                 patch.info.declaringType, patch.info.methodName, patch.info.argumentTypes));
-            int before = ModMoneyScope.Open("outer");
-            int state = ModMoneyScope.Open(RecoveryReputationScopePatch.ReasonFor(2.5f, Guid.Empty));
-            var finalizer = typeof(RecoveryReputationScopePatch).GetMethod("Finalizer",
-                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            finalizer.Invoke(null, new object[] { null, -1 });
-            Assert.StartsWith(RecoveryReputationScopePatch.Reason, ModMoneyScope.CurrentReason);
-            finalizer.Invoke(null, new object[] { null, state });
-            Assert.Equal("outer", ModMoneyScope.CurrentReason);
-            ModMoneyScope.CloseTo(before);
         }
 
         // catches: the walk running a stored reputation change through stock's curve, leaving the

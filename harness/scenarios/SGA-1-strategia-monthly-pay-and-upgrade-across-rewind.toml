@@ -38,7 +38,7 @@ id = "SGA-1-strategia-monthly-pay-and-upgrade-across-rewind"
 #
 # STATUS: flown once, 2026-12-28_1506, PARSEK-FAIL(results). The strategies did what the plan says
 # and the pools at `crossed` equal those at `before-rewind`; LedgerGroundTruth missed the pilot's 2.5
-# reputation, which had no ledger row. Fixed in the same PR (`RecoveryReputationScopePatch`), and the
+# reputation, which had no ledger row. Fixed in the same PR (`CrewRecoveryScope`), and the
 # `rewound` pattern takes the 15 s a rewind goes back before the launch. Not flown again yet.
 # =====================================================================================
 tier = "operator"
@@ -137,7 +137,7 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   # The recovered pilot's reputation has a row of its own.
-  "\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning rep=2\\.[0-9]+ reason=Crew recovered \\[ship [0-9a-f]{32}\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=sga1-commit ut=",
+  "\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning rep=2\\.[0-9]+ reason=Crew recovered \\[kerbal [^\\r\\n\\]]+ launch [0-9]+\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=sga1-commit ut=",
   "\\[Strategia\\] Money scope resolved on [1-9][0-9]* of [0-9]+ method\\(s\\)",
   "MISSIONMARK label=sga1-commit ut=[\\s\\S]*?kscaction action=activate-strategy target=FreeIceCream1 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-35000 ",
   # The month: what the mod pays is filed under its own name.
