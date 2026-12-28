@@ -21,6 +21,91 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
+
+- Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.
+- Both fire `GameEvents.onAttemptEva` first and stop when `FlightEVA.overrideEVA` is set, as stock does. Fix: `AttemptedEvaGuard`, a small flight addon, listens to it and sets the flag by the same predicate (`StockUiFlightCrewDecoration.OnAttemptEva`), which serves any mod that keeps stock's event. A stock EVA is refused by the prefix before the event, so the player is told once.
+- Tests: `StockUiFlightCrewTests.CockpitHatch_AttemptedEva_IsJudgedByTheSamePredicate`; in-game cell `CockpitHatchEva_OfAHeldKerbal_IsRefused` in `CrewReservation`, lane H31.
+
+---
+
+## FREEIVA-SEAT-MOVES-A-HELD-KERBAL: with FreeIva, a kerbal a later flight needs can float to a seat in another part, which stock's Transfer refuses [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+
+- `FreeIva.MoveKerbalToSeat(crewMember, newSeat)` moves the kerbal with `RemoveCrewmember` / `AddCrewmemberAt`; no stock event can refuse it, and `onCrewTransferred` comes after the move. It matters only when that part, or a ship docked to it, later leaves with him: an EVA by the hatch is refused since COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD.
+- Direction: a prefix found by name, as `KerbalEngineerSwitchPatch` is, that hands the method the kerbal's own seat when `ShouldAllowTransfer` refuses and the part differs, so he is back where he sat. Needs FreeIva in a test install.
+
+---
+
+## KAC-JUMP-TO-SHIP-SKIPS-GATES: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+
+- Kerbal Alarm Clock 3.14.2.7, `KerbalAlarmClock_WindowAlarm.JumpToVessel`. In flight it stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` calls `FlightGlobals.SetActiveVessel`: no Re-Fly check, no merge / discard step, no switch intent. A far watch and a Mission Rewatch are covered (`CameraDroneSwitchTokenPatch`).
+- Outside flight it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`. The save has no ghosts (`GhostMapPresence.StripFromSave`), the live list has them, so each ghost before the ship in the list opens the ship one place further on. A ship held for a later flight can be flown, too.
+- Direction: the rules stock's alarm dialog has (`AlarmJumpSwitchPatch`): a prefix on the mod's own method, found by name as `KerbalEngineerSwitchPatch` is; in flight `PrepareOwnedVesselSwitch`, elsewhere `DecideLive` and `PrepareNonFlightSwitch`. One pull request, one lane after KER-1, the mod in `modded-parts`.
+
+---
+
+## FERRAM-CHUTES-AND-FLAPS: with Ferram Aerospace Research, parachutes, flaps and spoilers do not move on a replay, and a dropped stage under its parachutes is taken for a crash [FOUND 2026-12-28 by reading the mod's source and configs, not seen in the game; mod support; OPEN, needs the owner's go]
+
+- Ferram Aerospace Research Continued 0.17.0.13. Its configs rename every `ModuleParachute` to `RealChuteFAR` (the EVA kerbal's `ModuleEvaChute` stays) and replace `ModuleControlSurface` with `FARControllableSurface`. Parsek reads `ModuleParachute`, `RealChuteModule`, `ModuleControlSurface` and `ModuleAeroSurface`, so it records none of the two. The stock air brake keeps its module.
+- `ParachuteDescentLiveReader` finds no open chute, so a stage left falling under open parachutes gets the fall without drag, which ends as a crash.
+- `RealChuteFAR` keeps the stock config keys (`canopyName`, `capName`, both animations and speeds, `deployAltitude`) and saves `depState`, whose text is translated: read the state from the live `DeploymentState`, and compare a saved one with the mod's own static names. A flap's angle is `maxdeflectFlap * side * flapDeflectionLevel / 3`, a spoiler's `maxdeflectFlap * side` while the brakes are on, turned by `ctrlSurfFrac` on `transformName`; a flap has three steps, so a step change is an event of its own.
+- Its config also removes `ModuleCargoBay`. The doors then follow the path of any part animation (`TryGetStandaloneAnimateGenericDeployAnimation`); a flight recorded before Ferram was installed has cargo bay events instead, which is to be looked at.
+- Size: two pull requests (parachutes with the descent, then flaps and spoilers) and a test install of its own (Ferram, ModularFlightIntegrator, KSPBurst, TweakScale-Redist, KSPCommunityFixes).
+
+---
+
+## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
+
+- `harness/tools/compare_ghost_samples.py` judges the runs of a route against the calculated flight: launch, places, the dock at the end of the run, a run the route kept at home. Tried on one route with one stop (`minmus-station-recorded`): calculated samples of three runs, and two flown runs up to 3 s before their docks.
+- Left: a route with several stops, a run held on the way, a route timed anew by its Trim window, and a run whose station has moved. Each needs a fixture and one row in `GhostExpectationsTests`.
+
+---
+
+## GHOST-STAGE-RUSHES-TO-ITS-PREDICTED-PATH: a dropped stage doubles its speed for ten seconds after its last recorded point, then nearly stands still [FOUND 2026-12-28 by the ghost comparison, in the game's samples and computed; replays and loops, visual, low; OPEN]
+
+- Two stages of `mun-landing-recorded` (cee839f7, 940b1f5a; runs `2026-12-27_1712` and `2026-12-27_1855` of CLG-2), 12 km up in Kerbin's air. Their points end at recorded 92.7 and 92.9, and their predicted path is known from 120.8 on. They fly at about 300 m/s before the last point, 550 to 640 m/s for the ten seconds after it, then 20 to 40 m/s.
+- Cause: a predicted path that begins at most 30 s after the last point (`GhostPlaybackEngine.PredictedOrbitTailBridgeMaxGapSeconds`) is run backwards over the gap, as an orbit without air. At the last point it lies 5 km from the stage (log: `Predicted orbit-tail continuity: ... rawMeters=5004.00`), and `TryResolvePredictedOrbitTailContinuityOffset` fades the 5 km out in ten seconds.
+- Direction: over a gap in the air use the slide that gaps over 30 s have (`TryFindPredictedOrbitTailSlide`), which keeps the speed at both ends; or use it wherever the two lie further apart than the stage flies in the fade. The stage is over 2 km from the ship then, so few will see it.
+
+---
+
+## GHOST-LANDER-OFF-ITS-PLACE-BESIDE-A-COASTING-MOTHERSHIP: a lander just off its mothership is drawn up to 3.4 km from where it flew [FOUND 2026-12-27 by the ghost comparison, computed, not seen in the game; replays, medium, rare; OPEN]
+
+- Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
+- The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
+- Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
+
+---
+
+## ~~PART-PICTURES-OFF-ENGINE-PLUMES: the modded part picture lanes red on every Waterfall engine that is off~~ [FOUND 2026-12-28 by PP-4 on main e18ebcd85b; test side, small; FIXED 2026-12-28, PR 3937, flown green]
+
+- Seen: PP-4 (`2026-12-28_1124`) had 105 unaccepted fails, all `rendered-differs ... real=true ghost=false` on a Waterfall plume mesh of an engine that is off, and 23 drifts, all the outline from below. The pictures look the same.
+- Cause: since PR 3487 ghosts carry the Waterfall plume meshes too. Stock leaves the mesh switched on and invisible at zero throttle, the ghost switches it off. The pair counted as a hidden renderer, and it framed a 3 m engine by a 32 m plume. PP-4 had last flown on 2026-12-11, before that PR.
+- Fix: a rendered difference carries the reason a renderer shows nothing (`nonVisual`), and the judge leaves those out, except a plume the ghost draws and the real part does not. A plume the ghost switches off frames as it did before the PR; one the ghost draws (a lit lamp's flare) frames as before.
+- Burning engines are judged by PP-8 from the flame in the picture, which this does not touch. With the ghost's flame taken out of the 93 burning Waterfall cases of its flight of 2026-12-23, the judge fails 92 (the other one's real flame is too faint to see). PP-8 still only reports a failed part, it does not go red for one.
+- Flown on a05bde74ec: PP-4 `2026-12-28_1221` PASS and PP-2 `2026-12-28_1233` PASS, both gates ok; PP-8 `2026-12-28_1251` PASS (151 pass / 7 warn / 6 fail of 164, controls ok).
+- Four thruster blocks PP-8 warned about on 2026-12-23 fail there now on the colour of one lit nozzle in the body picture, where the ghost's plume is switched off; their flames pass. The numbers are those of 2026-12-04 again (2830 px on `rcsblock.v2`): the wide frame had made the spot too small to count.
+
+---
+
+## ~~S19-SHOWCASE-RUNS-OUT-OF-TIME: S1.9 reads 225 to 230 of its 243 ghosts~~ [FOUND 2026-12-27 by S1.9 on main; test side, small; FIXED 2026-12-28, flown green `2026-12-28_1355`]
+
+- Seen: `2026-12-27_0012` (225 of 243) and, alone on a quiet PC, `2026-12-28_1323` (230 of 243).
+- Cause: Parsek builds two ghosts a frame at most, so 243 need 122 frames, and the game counts at most 0.03 s a frame: up to 3.66 s of clock. The lane held 3 s. It also asked for `FX magnitude (rcs)`, a line gone since da9aff8f14 (2026-11-24).
+- Fix: the hold is 5.5 s, all 243 ghosts still required; the thruster line is `RCS FX power:` with a power above zero.
+- Not a new slowdown: the build of 2026-12-12, when the owner closed MAP-ICON-FRAME-COST (29.8 ms a frame with 243 ghosts in map view), built 34.3 and 45.2 ghosts a second, today's 42.1 and 32.3, flown in turn on one copy.
+- What it does not catch: slower frames alone never red this lane, because the game's clock slows with them. One ghost a frame instead of two does (7.3 s), at today's frame times (over about 24 ms). GUI-9 records the frame time and no lane fails on it.
+
+---
+
+## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small]
+
+- Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
+- Where: `klaw_decide` and `missDistanceMeters` in `harness/missions/lib/mlib.py`. Not a Parsek fault.
+- Left: keep a minimum closing speed over the last metre, or judge a miss by a growing distance alone.
+
+---
+
 ## ~~SUPPLY-ROUTE-PARTS-FILL-THE-STATION: every run of a supply route stores its parts in new inventory slots until the station is full of them~~ [FOUND 2026-12-27 by the owner while planning a parts route; supply routes, inventory, medium; FIXED 2026-12-27, seen in the game by lane RVR-35, `2026-12-27_2217`]
 
 - Seen: each run added its stored parts in empty slots until the inventory was full, then went on with the fuel alone. The game has no way to throw stored parts out of a station without an EVA, and slots the player clears are filled with the same parts by the next runs.
@@ -42,18 +127,20 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; OPEN]
+## ~~REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path~~ [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; FIXED 2026-12-28, unit tests only]
 
 - A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
 - Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
-- Fix idea: looking back from a predicted orbit, also walk back through touching predicted orbits of the same body in `OrbitSegments`.
+- Fix: looking back from an orbit, the join first goes back through the predicted orbits of `OrbitSegments` that touch it round the same body (`OrbitPointJoin.FirstOfThePredicted`), so the whole way is moved by one offset. The same for the orbit a ship is drawn on past its end, which stepped where the predicted way ends.
+- Tests: `OrbitPointJoinTests.APredictedWayInTwoOrbits_IsMovedAsOne`, `APredictedOrbitThatIsNotOfThisWay_JoinsNothing`, `TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem`.
 
 ---
 
-## PROGRESS-SCOPE-LOG-BURST: about 270 log lines in one frame when another, unloaded ship changes its situation [FILED 2026-12-27 by the same review; log only, low; OPEN]
+## ~~PROGRESS-SCOPE-LOG-BURST: about 270 log lines in one frame when another, unloaded ship changes its situation~~ [FILED 2026-12-27 by the same review; log only, low; FIXED 2026-12-28]
 
 - `ProgressVesselScope.TryEnter` (`Patches/ClockCauseScopePatches.cs`, from OTHER-SHIPS-MILESTONE-TAGGED-TO-THE-FLIGHT) logs its opening and closing around each progress handler, before stock asks whether the body is its own: 8 handlers on every body but the home one. Only while a flight records and the other ship is not part of it. Nothing is booked wrongly; some 6 ms by the 22 us a line of LEDGER-WALK-LINES-STALL-THE-MERGE, not measured.
-- Fix idea: open the scope quietly and write a line only when an event is filed inside it.
+- Fix: the scope opens without a line (`GameStateRecorder.EnterQuietClockCauseScope`) and writes its two lines only when an event or a strategy conversion is filed inside it. In a Re-Fly, where no scope opens, the line that the milestone stays with the attempt comes once for the ship and not once for every node.
+- Tests: `ClockCauseScopeTests.ProgressHandlersThatFileNothing_WriteNoLine`, `ProgressScopeInsideAnother_IsWrittenOnlyWhereSomethingWasFiled`.
 
 ---
 
@@ -1431,9 +1518,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: Textures Unlimited; more mods only on the owner's word; mods, ghosts, low]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: Textures Unlimited and the mods picked 2026-12-28; more mods only on the owner's word; mods, ghosts, low]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
+- Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
+- In work since 2026-12-28 (plan section 9): Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a check of the packs that probably work, then RealPlume. Strategia and Contract Configurator are in work on their own.
 - Left of the list: Textures Unlimited (rank 11). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
@@ -1444,7 +1533,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 ## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; the rest waits for the owner; mods, launch sites, logistics, medium]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
-- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
+- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
 - Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -1482,7 +1571,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod, calendar mods and Minor Planets Expansion DONE; the rest waits for the owner; mods, medium]
 
-- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
+- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.

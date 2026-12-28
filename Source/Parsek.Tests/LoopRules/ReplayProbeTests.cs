@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using Xunit;
 using Xunit.Abstractions;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -192,6 +193,76 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(both + " places, worst " + worst + " m " + where);
             Assert.True(both > 100, both + " places");
             Assert.True(worst < 5.0, "worst " + worst + " m " + where);
+        }
+
+        // Nothing was recorded for 0.7 laps round the Mun, as in mission 32. The straight way between the two samples goes through
+        // the Mun; both scenes draw the coast that bridges the hole.
+        [Fact]
+        public void TheMap_FollowsTheCoastThatBridgesAHole()
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Stop.Ground("Mun"), Stop.Orbit("Mun", 30e3, 1.0));
+            made.Name = "a hole round the Mun";
+            Recording rec = made.Committed.Single(r => r.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.endUT - s.startUT > 2000.0));
+            (OrbitSegment flown, double from, double to) = LeaveAHole(rec);
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.True(CoastBridgePlayback.TryGetBridgeAtUT(rec, 0.5 * (from + to), world.BridgeBodyOf, out _, out _), "no bridge");
+            int member = f.Committed.IndexOf(rec), both = 0;
+            var probe = new ReplayProbe(f);
+            foreach (var at in LaunchTable.First(f.Unit, 2))
+            {
+                for (double live = at.UT; live < at.UT + f.Unit.SpanEndUT - f.Unit.SpanStartUT; live += 20.0)
+                {
+                    foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Member == member && !g.NextCopy && g.Placed && g.ReplayUT > from && g.ReplayUT < to))
+                    {
+                        string where = "live " + live + " replay " + g.ReplayUT;
+                        Assert.True(probe.Map(member, live, out ProbeGhost m) && m.Placed, "the map hides it, " + where);
+                        both++;
+                        Assert.True((m.Pos - g.Pos).magnitude < 5.0, (m.Pos - g.Pos).magnitude + " m apart, " + where);
+                        double height = (m.Pos - world.BodyPos("Mun", live)).magnitude, was = world.OrbitPos(flown, g.ReplayUT).magnitude;
+                        Assert.True(Math.Abs(height - was) < 200.0, height + " m from the middle of the Mun, flown " + was + ", " + where);
+                    }
+                }
+            }
+            Assert.True(both > 100, both + " places");
+        }
+
+        // The coast after the climb is kept as samples of 4 s on both sides of the hole, and as an orbit only after them.
+        private (OrbitSegment Flown, double From, double To) LeaveAHole(Recording rec)
+        {
+            int at = rec.TrackSections.FindIndex(s => s.referenceFrame == ReferenceFrame.OrbitalCheckpoint && s.endUT - s.startUT > 2000.0);
+            TrackSection coast = rec.TrackSections[at];
+            OrbitSegment flown = coast.checkpoints.Single();
+            TrajectoryMath.BoundaryFrame.BodyRotation mun = world.BridgeBodyOf("Mun").Value.Rotation;
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(flown, mun.GravParameter, out TwoBodyOrbit orbit));
+            TrackSection Samples(double start)
+            {
+                var s = new TrackSection
+                {
+                    environment = SegmentEnvironment.ExoBallistic, referenceFrame = ReferenceFrame.Absolute, source = TrackSectionSource.Active,
+                    startUT = start, endUT = start + 4.0, frames = new List<TrajectoryPoint>(), minAltitude = float.NaN, maxAltitude = float.NaN,
+                };
+                for (int n = 0; n <= 4; n++)
+                {
+                    orbit.GetStateAtUT(start + n, out Vector3d pos, out Vector3d vel);
+                    Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(pos, mun, start + n, out double lat, out double lon, out double alt));
+                    s.frames.Add(new TrajectoryPoint
+                    {
+                        ut = start + n, bodyName = "Mun", latitude = lat, longitude = lon, altitude = alt, velocity = (UnityEngine.Vector3)vel.xzy,
+                        rotation = new UnityEngine.Quaternion(0f, 0f, 0f, 1f), recordedGroundClearance = double.NaN,
+                    });
+                }
+                return s;
+            }
+            double hole = coast.startUT + 4.0, back = hole + 0.7 * 2.0 * Math.PI * Math.Sqrt(Math.Pow(flown.semiMajorAxis, 3.0) / mun.GravParameter);
+            Assert.True(back + 4.0 < coast.endUT - 60.0, "the coast is too short");
+            OrbitSegment rest = flown;
+            rest.startUT = coast.startUT = back + 4.0;
+            coast.checkpoints = new List<OrbitSegment> { rest };
+            rec.TrackSections[at] = coast;
+            rec.TrackSections.InsertRange(at, new[] { Samples(hole - 4.0), Samples(back) });
+            Assert.True(TrajectoryTextSidecarCodec.TrySyncFlatTrajectoryFromTrackSections(rec, allowRelativeSections: true));
+            return (flown, hole, back);
         }
 
         // ------------------------------------------------------------------ the order

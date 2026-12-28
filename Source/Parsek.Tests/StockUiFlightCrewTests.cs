@@ -290,6 +290,37 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: the hatches of FreeIva and RasterPropMonitor fire
+        /// onAttemptEva and read overrideEVA, never spawnEVA. The game half is the in-game cell
+        /// CockpitHatchEva_OfAHeldKerbal_IsRefused.
+        /// </summary>
+        [Fact]
+        public void CockpitHatch_AttemptedEva_IsJudgedByTheSamePredicate()
+        {
+            SeedHeldKerbals();
+            var evt = typeof(GameEvents).GetField("onAttemptEva");
+            Assert.Equal(new[] { typeof(ProtoCrewMember), typeof(Part), typeof(Transform) },
+                evt.FieldType.GetGenericArguments());
+            Assert.Equal(typeof(bool), typeof(FlightEVA).GetField("overrideEVA").FieldType);
+
+            var addon = typeof(AttemptedEvaGuard).GetCustomAttribute<KSPAddon>();
+            Assert.Equal(KSPAddon.Startup.Flight, addon.startup);
+            Assert.False(addon.once);
+
+            Assert.False(StockUiFlightCrewDecoration.ShouldAllowEva(CrewNamed("Jeb"), null, "GameEvents.onAttemptEva"));
+            Assert.True(StockUiFlightCrewDecoration.ShouldAllowEva(CrewNamed("Free Kerman"), null, "GameEvents.onAttemptEva"));
+            Assert.Equal(new[] { "Cannot EVA \"Jeb\"" }, dialogTitles.ToArray());
+            Assert.Contains(logLines, l => l.Contains("[CrewMove]") && l.Contains("Blocked EVA of 'Jeb' via GameEvents.onAttemptEva"));
+        }
+
+        private static ProtoCrewMember CrewNamed(string name)
+        {
+            var pcm = (ProtoCrewMember)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ProtoCrewMember));
+            typeof(ProtoCrewMember).GetField("_name", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(pcm, name);
+            return pcm;
+        }
+
+        /// <summary>
         /// Review blocker on PR #1917: during a Re-Fly the origin flight's rows stay effective,
         /// so the re-fly crew read ReservedActive, and the crew dialog's carve-out only knows
         /// the provisional vessel by its pid. A crewed child that decoupled or undocked (a new

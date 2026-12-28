@@ -38,7 +38,7 @@ for another one has a single user today, so step 1 first proves it on docked, la
 | A5 Speed and direction at an edge | reported above 300 m/s or 10 degrees and held against the rule for that case |
 | A6 Other jumps | over 100 m |
 | A7 Flight time | more than 20% off the recorded one, waits not counted |
-| A8 Always drawn | not drawn at some moment between launch and the end of the flight, or drawn after a crash, recovery, dock or boarding |
+| A8 Always drawn | not drawn at some moment between launch and the end of the flight, or drawn after a crash, recovery, dock or boarding; allowed: a station of another mission after its last recording, and between two recordings of it while the real one is there |
 | A9 Flight view and map | they put the ship more than 100 m or 0.1% of the distance to the body's centre apart |
 | A10 Through a planet | the drawn path goes below the ground |
 
@@ -61,6 +61,22 @@ stage B.
 | L8 A corner over 10 degrees at an edge | 15, 16, 17, 23, 28, 42, 44, 49 |
 
 ## 3. Stage B: in the game
+
+**Built differently from this section (2026-12-27), because the code or the owner says so:**
+
+- One lane per mission, all four passes in one boot: the rewatch first, from the Space Center, then the save is loaded again
+  for the loop. The rewatch puts the save folder back when it is left (`Return restore ... verified=True`, required in the
+  log), so no fresh staging is needed between them. `harness/tools/make_loop_lane.py` writes the lane.
+- The ship in focus during the loop is named with `LoadGame focusPid=`. It may have no docking port beside another one's:
+  `FarWatch op=start` then answers `unsafe:DockingCapture` (first flight of CLG-1). It may not be near the path either: a watch ends by itself 150 km from it (CLG-3), and a ship on the ground is
+  put down anew after every watch, once 1.7 m into the ground (CLG-2). The career lanes use a relay round the Sun; a
+  save without such a ship puts the one in focus there first (`make_loop_lane.py --focus-away`).
+- Another ship is followed with its Watch button (`FarWatch op=start rec=<id> via=recordings`), which the seam takes while a
+  watch runs, in a rewatch too by the code; not with `nextkey` or a stop and a new start. Still to be proved in mission 47.
+- The stops come at the time each launch has the event, not at the recorded distance from its start: a launch waits and
+  leaves out laps. The game's launch was 0.03 s from the calculated one in the first flight.
+- The watch is stopped 0.5 s before the end of the flight, the rewatch 1.5 s before (it leaves by itself). Until 2026-12-28
+  it was 3 s, so CLG-4 did not see its docks, which are the ends of its runs.
 
 One lane per mission group on the copy of the career. Before a loop pass the lane goes to a landed ship far from the
 mission's path, with recording off, so that ship neither limits the warp nor records. For each mission:
@@ -99,7 +115,7 @@ station); the loop's own plan for that launch has it; and stage A passed that la
 game follows exactly is still a fault. The change is read from the plan, never fitted to what was drawn.
 
 At events the recorded place is read from the raw recorded points, not through the product's path code, so that a fault in
-that code cannot cancel itself out.
+that code does not cancel itself out. The bend between two points is the exception (see "the comparison" below).
 
 **New: a sampler in the mod**, off unless the harness switches it on, read only. I found no log line that gives a ghost's
 place in its body's frame together with its recorded time and loop number. At most 2 lines a second for each drawn ghost
@@ -108,9 +124,20 @@ the body, visible or not, parts drawn of parts expected. Place and time are read
 placed.
 
 **New: the comparison**, outside the lane (a lane on a private save may not judge what was drawn, by the harness rules).
-Each sample is same, planned, fault, or not measured. Limits: 5 m at ground and dock events; elsewhere 100 m or 0.1% of the
-distance to the body's centre, whichever is larger. They are fixed before the first flight and tried on the pilot's
-rewatches: if a rewatch does not stay inside them, that is settled first.
+Each sample is same, planned, fault, or not measured. The first limits (5 m at ground and dock events, elsewhere 100 m or 0.1% of the
+distance to the body's centre) let faults pass that a player sees, while the real rewatch stood 0.001 m from its place
+(median). They are 5 m everywhere now, plus only what has a cause and is calculated: the float step of the scene, and for a
+replay the way onto a predicted orbit; between two recorded points a replay is held to the place the game's rule bends the way to, and to the straight line only where that rule
+gives none. That bend is the game's own `CoastArc`, so its speed at both ends is held to the speed that was recorded there (`ArcSpeeds`). A coast is bent by
+gravity and the turning of the body, so the recorded speeds are a second witness; in a burn the size of the bend comes from
+those speeds themselves, and only how they are turned is checked. Allowed is what has a cause: two physics ticks of the pull, 4 cm of place over the seconds,
+a sixth of what the pull changes over the stretch, and in a burn 5% of the change of speed. A bend with the wrong side, half of it, half as much again, or without the
+turning of the body is refused in every tested stretch of a metre or more. A bend that is not borne out counts up to 40 m, and a wider one is not measured. What game and expectation then still
+share is listed in `harness/README.md` -> "Ghost samples of any lane". A sample within a tick of a joint between two pieces of a recording may stand on
+either piece, because they lie up to some km apart there and a microsecond decides which one is read.
+
+The comparison is not only for this career: `harness/tools/compare_ghost_samples.py` takes any save, any tree, and the samples
+of a rewatch, a loop, a supply route or a replay after a rewind (`harness/README.md` -> "Ghost samples of any lane").
 
 A mission is **OK** only when, in the rewatch and in each of the three loops:
 
@@ -128,7 +155,8 @@ come out as a fault.
 
 ## 5. Where it runs
 
-- **KSP copy:** `c1-career`. A name scan found all 139 parts the career uses there; stock-minimal lacks 14. [measured]
+- **KSP copy:** `steam-mirror`, the copy of the owner's own install with all his mods (owner, 2026-12-27), only while he is
+  not playing. What follows was the plan before that. `c1-career`: a name scan found all 139 parts the career uses there; stock-minimal lacks 14. [measured]
   The Steam mirror has all his mods but flies only when he is not playing; one group is flown on both, to see that the
   mods change nothing.
 - **Save:** staged from the copy with `stage_local_fixture.py --no-quicksaves` into the gitignored
@@ -154,6 +182,17 @@ come out as a fault.
 Game time [estimate]: about 25 hours of one KSP copy for all four passes, from comparable lanes: LP-16 took about 755 s
 for three launches with stops, MRW-29 1458 s for one whole Mun rewatch with its flight. The recorded lengths alone need
 1.65 h for each pass at 100,000x. So this is several nights; the pilot replaces the figure with a measured one.
+
+Estimated again on 2026-12-27 from the stops of every mission and the times of the first flown rewatch: about 50 hours for all
+56, 6 minutes for the shortest and 4.3 hours for mission 51. `make_loop_lane.py --estimate` prints the table.
+
+Brought down the same day to about 20 hours in 26 boots [estimate]: two launches instead of three except for the four pilots
+(-10.4 h), jumps over the long coasts of a loop, where ghosts are hidden above 50x anyway (-7.5 h), only the places in the
+second launch (-4.7 h), no stops for the burns in the rewatch (-3.5 h), 10 s around an event instead of 14 s (-2.8 h). The
+pilots keep the full rewatch. `harness/README.md` -> "Writing such a lane" says what each plan stops for.
+
+Where the code differs from this plan: the stock lanes have no rewatch, because the committed fixtures hold no save of the
+launch; and short missions share a boot, each loaded again from the save as it was.
 
 A mission with a defect found in step 1 is flown once as it is, to prove the player sees it, and again after its fix.
 

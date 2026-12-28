@@ -89,6 +89,28 @@ namespace Parsek.Tests.LoopRules
                 Assert.InRange(Between(w) - flat, -1.0, 1.0);
         }
 
+        // catches: a body without its spin, or turning the wrong way. The first loops followed in the game (CLG-2 to 4) stood up to
+        // 46 m beside the calculated ones in every burn: without the spin a burn is drawn straight from point to point (CoastArc).
+        [Fact]
+        public void TheSpinOfABody_IsHowItsGroundMoves()
+        {
+            const double ut = 12345678.9;
+            using (LoopWorld w = LoopWorld.Stock())
+            {
+                w.SpinBodies();
+                foreach (string n in new[] { "Kerbin", "Mun", "Duna" })
+                {
+                    Vector3d At(double t)
+                    {
+                        w.StandAt(t, n);
+                        return w[n].GetWorldSurfacePosition(20.0, 50.0, 1000.0) - w[n].position;
+                    }
+                    Vector3d moves = (At(ut + 1.0) - At(ut - 1.0)) / 2.0;
+                    Assert.InRange((Vector3d.Cross(w[n].angularVelocity, At(ut)) - moves).magnitude / moves.magnitude, 0.0, 1e-4);
+                }
+            }
+        }
+
         // catches: a test seam left installed, which would make the next class of the collection read this world.
         [Fact]
         public void Dispose_PutsEverySeamBack()
