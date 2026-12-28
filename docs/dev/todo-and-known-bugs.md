@@ -55,6 +55,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~S19-SHOWCASE-RUNS-OUT-OF-TIME: S1.9 reads 225 to 230 of its 243 ghosts~~ [FOUND 2026-12-27 by S1.9 on main; test side, small; FIXED 2026-12-28, flown green `2026-12-28_1355`]
+
+- Seen: `2026-12-27_0012` (225 of 243) and, alone on a quiet PC, `2026-12-28_1323` (230 of 243).
+- Cause: Parsek builds two ghosts a frame at most, so 243 need 122 frames, and the game counts at most 0.03 s a frame: up to 3.66 s of clock. The lane held 3 s. It also asked for `FX magnitude (rcs)`, a line gone since da9aff8f14 (2026-11-24).
+- Fix: the hold is 5.5 s, all 243 ghosts still required; the thruster line is `RCS FX power:` with a power above zero.
+- Not a new slowdown: the build of 2026-12-12, when the owner closed MAP-ICON-FRAME-COST (29.8 ms a frame with 243 ghosts in map view), built 34.3 and 45.2 ghosts a second, today's 42.1 and 32.3, flown in turn on one copy.
+- What it does not catch: slower frames alone never red this lane, because the game's clock slows with them. One ghost a frame instead of two does (7.3 s). GUI-9 records the frame time and no lane fails on it.
+
+---
+
 ## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small]
 
 - Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
