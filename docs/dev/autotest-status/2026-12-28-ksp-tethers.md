@@ -16,8 +16,12 @@ had switched off the hidden setting `autoRecordOnFirstModificationAfterSwitch` (
 unrecorded). With it off nothing samples a kerbal who is flown and has changed nothing yet; a player always has it on
 (clamped at every load), and EVA-17, which leaves it on, records her from the first step. The lane now switches it on
 again before she goes out. (2) `MenusKey` was refused in a Mission Rewatch; it is let through there now, so F2 can clear
-the screen for the pictures. The replay is photographed from two sides, since the sun stands low. Not flown again yet.
+the screen for the pictures.
+
+Third flight `2026-12-28_2308`: PASS, 255 s. Her line is written 0.07 s after the clip and five more times as it pays
+out from 1.49 to 4.14 m. The mod gives 1.35 x the distance + 0.6 m of rope, so 1.49 m was 0.66 m between the ends; the
+replay drew it with 0.67 m. On the pictures it runs from her backpack to the RCS block she clipped it to.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| PP-117-tether-lines-and-cables-in-replays | operator by the calibration discipline (modded-parts; tag `pending-flight`) | AUTHORED 2026-12-28, not green yet (`2026-12-28_1825` and `_1846` INVALID, ship cables 2 of 2). A kerbal's line and a ship cable recorded at their changes and drawn from ghost to ghost, and the Y key left to the mod on EVA | D14 kerbin, sandbox, scene-flight |
+| PP-117-tether-lines-and-cables-in-replays | operator by the calibration discipline (modded-parts; tag `flown`) | LIVE-PROVEN 2026-12-28 (`2026-12-28_2308`). A kerbal's line and a ship cable recorded at their changes and drawn from ghost to ghost, and the Y key left to the mod on EVA | D14 kerbin, sandbox, scene-flight |

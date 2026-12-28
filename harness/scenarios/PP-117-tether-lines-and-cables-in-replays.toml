@@ -30,17 +30,20 @@
 # (6) every verb refuses at once; (7) the recording count is EVA-17's shape; (8) operator until a p50
 # exists; (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: NOT YET GREEN. GhostCables passed 2 of 2 on both flights. 2026-12-28_1825: no line (above).
-# 2026-12-28_1846: the line was clipped on but not recorded, because the lane had switched off
-# autoRecordOnFirstModificationAfterSwitch, which no player can; and MenusKey was refused in the rewatch.
+# STATUS: LIVE-PROVEN 2026-12-28 (`2026-12-28_2308`, 255 s). Her line is written 0.07 s after the clip and
+# five more times as it pays out from 1.49 to 4.14 m. The mod gives 1.35 x the distance + 0.6 m of rope, so
+# 1.49 m was 0.66 m between the ends; the replay drew it with 0.67 m. A second picture from the other side
+# (heading 240) had the ship before her and is dropped since.
+# Before it `2026-12-28_1825` (no line, see above) and `_1846` (the lane had switched off
+# autoRecordOnFirstModificationAfterSwitch, which no player can) were INVALID.
 # =============================================================================
 schema = 1
 id = "PP-117-tether-lines-and-cables-in-replays"
 tier = "operator"
-description = "PP-117 (todo KSP-TETHERS-NOT-ON-REPLAYS): KSP Tethers on modded-parts. The in-game GhostCables category records a cable between two real ships and draws one between two ghosts; then Valentina goes out of Kerbal X in orbit, clips her line to it with the mod's key, and a Mission Rewatch shows the line."
+description = "LIVE-PROVEN 2026-12-28 (`2026-12-28_2308`; todo KSP-TETHERS-NOT-ON-REPLAYS): KSP Tethers on modded-parts. The in-game GhostCables category records a cable between two real ships and draws one between two ghosts; then Valentina goes out of Kerbal X in orbit, clips her line to it with the mod's key, and a Mission Rewatch shows the line."
 instanceProfile = "modded-parts"
 tags = ["PP-117", "ksp-tethers", "cables", "modded-parts", "eva", "jetpack", "ingame-batch", "rewatch", "menus-key",
-        "kerbin", "sandbox", "pending-flight"]
+        "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -92,10 +95,7 @@ steps = [
   { cmd = "EnterWatchMode", args = { index = "${w.watchedAfter}", distance = "8", pitch = "10", heading = "60" }, expect = "OK", budget = 120 },
   { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "${ex.ut+7}", maxRate = "1" }, expect = "OK", budget = 60 },
-  # From two sides: one of them has the sun behind it.
   { cmd = "CaptureScreenshot", args = { label = "pp117-replay-line" }, expect = "OK" },
-  { cmd = "EnterWatchMode", args = { index = "${w.watchedAfter}", distance = "8", pitch = "10", heading = "240" }, expect = "OK", budget = 120 },
-  { cmd = "CaptureScreenshot", args = { label = "pp117-replay-line-other-side" }, expect = "OK" },
   { cmd = "WarpToUT",   args = { ut = "${end.endUT}", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "pp117-replay-moving" }, expect = "OK" },
   { cmd = "MenusKey",   args = { op = "press", key = "F2" }, expect = "OK", budget = 60 },
