@@ -21,6 +21,29 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~DEEPFREEZE-THAW-READS-AS-A-RESCUE: with the mod DeepFreeze, thawing a kerbal books him as rescued~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test]
+
+- DeepFreeze Updated 1.33.0.3 (github.com/linuxgurugamer/DeepFreezeUpdated) takes a kerbal it freezes out of his seat and makes him `Unowned` and `Dead` in the roster. A thaw (`ThawKerbalStep0`, `ThawFrozenCrew`) and a death in the freezer (`KillFrozenCrew`) first turn him back into `Crew`, while he still reads Dead.
+- `GameStateRecorder.OnKerbalTypeChange` took every `Unowned` to `Crew` change for a rescue pickup: a "rescued" row on the Timeline and in the ledger, and after a rewind the hold of a kerbal waiting to be rescued, with no stand-in.
+- Fix: `GameStateRecorder.IsRescuePickup` wants a living kerbal. Stock makes the change only in `RecoverAsset.OnParameterStateChange` (decompiled), for a kerbal aboard or recovered. Test: `RescuedKerbalRosterTests.IsRescuePickup_IsALivingUnownedKerbalMadeCrew`.
+
+---
+
+## DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD: with the mod DeepFreeze, a kerbal still frozen when a recording ends counts as dead for good [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+
+A frozen kerbal is in no seat and in no crew list. Who is frozen, and in which ship and part, stands only in the mod's own save node (`DFGameSettings`, by kerbal name, with the ship's guid and the part's flight id).
+
+- **He counts as dead.** `KerbalsModule.InferCrewEndState`: in the start crew, not in the end crew, on an intact ship. `HoldForFlight` then holds him for good (until his respawn date with respawn on). Thawing him in a later flight, or recovering the ship later, does not lift the hold: the crew dialog refuses him and he has a stand-in. It is the usual way to use the mod: freeze the crew, leave the ship in orbit, end the recording. A flight that ends recovered, or that thaws him again, is right.
+- **After a rewind he is not aboard.** The recorded ship comes back from an end snapshot without him, and the mod's list is that of the save the rewind went back to. Where that list has him frozen and the recorded flight thawed him, he is seated while the roster still has him `Unowned` and `Dead`.
+- **A Re-Fly can kill him.** `PostLoadStripper` and the other removals call `Vessel.Die()`, which fires `onVesselWillDestroy`; the mod then kills everyone frozen in that ship. Parsek hears nothing of it (crew events are suppressed there).
+- **The freeze itself is not recorded:** nothing on the Timeline. In the cabin view of a watched ship his seat goes empty from then on (`CrewSeatingTracker` reads the seats). The Cryofreezer's outside doors, which move only with Transparent Pods or RasterPropMonitor, stay shut on replays.
+
+What works: Parsek's replays have no freezer the mod could find, so it neither freezes, thaws nor kills on them, and Glykerol is an ordinary resource, so supply routes carry it.
+
+Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, found by name). At the end of a recording a kerbal frozen in that ship is aboard, not dead, which needs a mark on the recording, since the end crew alone cannot tell him from one who left. When Parsek puts a recorded ship back, it gives the mod's list its entry back under the new ship's guid and part id; when it removes a ship, it takes the entries out first. The first point overlaps with "a kerbal taken out while a recording runs counts as dead" of CREW-MANIFEST-SKIPS-THE-KERBAL-RULES: decide both in one place. Needs the mod and BackgroundResources in a test install, and one lane (freeze, end the recording, rewind, watch the ship come back, thaw).
+
+---
+
 ## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
 
 - Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.

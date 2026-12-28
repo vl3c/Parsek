@@ -686,6 +686,16 @@ Read from their public source after the owner's question; none of them was flown
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
 
+## DeepFreeze - frozen kerbals
+DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
+
+- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right.
+- A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
+- Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
+- It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
+
+**Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
