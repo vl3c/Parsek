@@ -658,7 +658,11 @@ orbital shipyard of Konstruction and the docks, pads and survey sites of Extrapl
 build a ship away from the space center and take its parts from the base. The rules:
 
 1. The ship is its own new flight, recorded from the build (section on switching vessels, table row 8).
-2. The base joins that flight as a member, by the same adoption: one `PartRemoved` on it, details
+   The exception is a craft let go from a dock or pad of Extraplanetary Launchpads: the undock is a
+   change to the base, so the base's flight starts there (or was running already) and the ship
+   branches off it, as after any undock. It is recorded in the background from the first moment and
+   becomes the flown recording at its first change. Base and ship are in one flight either way.
+2. The base joins the ship's own flight as a member, by the same adoption: one `PartRemoved` on it, details
    `shipyard ship=<launch guid> mod=<name>`, under an `InventoryTransfer` branch point with
    `SplitCause = "SHIPYARD"` (`BranchPoint.IsShipyardBuild`). A flight that already records the base
    needs no link: the ship joins the base's flight.
@@ -678,8 +682,7 @@ lives in memory only. That is enough because a build gives the ship the focus at
 ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and reloads the
 flight scene (decompiled KSP 1.12.5), which keeps the note. A craft finished at a dock of
 Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is no
-launch and no ship yet; the undock that lets it go makes the ship. If the base records that undock
-itself, it is an ordinary undock.
+launch and no ship yet; the undock that lets it go makes the ship.
 
 What reads the member differently from cargo moved by a kerbal, all through `IsShipyardBuild`: a
 loop does not take the base for a station the flight docks with (`OrbitDepartureTurn`), and the
@@ -687,8 +690,10 @@ Missions tab, its step list and the Mission Profile say that a ship was built.
 
 Limits: with no recording of the ship there is no link. That needs the ship dropped, or left before
 its recording starts; then neither is on the timeline, and a rewind to before the build undoes both.
-A ship let go without the focus is linked when the player first flies it in the same session, and
-not after the game was closed in between.
+A ship that did not get the focus (stock refuses the switch with the throttle up, for one), or that
+the player left at once, is linked when he first flies it in the same session, however he gets to it:
+the click's own segment (`BindLiveRecorderToSwitchSegment`) asks for the link as `StartRecording`
+does. After the game was closed in between it is not linked.
 
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),
@@ -1209,7 +1214,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 | 5 | A ship no saved flight owns, on the pad when the scene opens; any fresh rollout | - | At launch or the first stage | At launch or the first stage |
 | 6 | A kerbal on EVA that no flight follows | At once | No first-change watch (open, todo DESIGN-REVIEW-2026-12-23, S1-G1) | Same |
 | 7 | A ship whose saved recording runs past the current time (a revert or a load put the ship back before its recorded end) | At once, as a new mission | Never continues the saved recording in this scene. After an in-flight switch the first change starts a new mission; when the scene opened on it, launch or the first stage does | Same as on the surface |
-| 8 | A ship a base just built (Konstruction, Extraplanetary Launchpads; section 4.12) | - | - | At once, wherever it stands |
+| 8 | A ship a base just built (Konstruction, a survey site of Extraplanetary Launchpads; section 4.12) | At once | Normally the build itself started it | At once, wherever it stands |
 
 - **Which code decides.** "At once" is the click's own segment (`TryConsumeStockActionIntent`). "Within about a second" is the committed-tree restore (`TryRestoreCommittedTreeForSpawnedActiveVessel`), run at flight ready and then once a second of real time while no flight, recorder or pending tree is live. It asks only whether the ship is the end of a committed recording: it reads no situation, no movement and no change, so a parked, floating or coasting ship starts the same way. "At the first change" is the post-switch watcher (`ParsekFlightPostSwitchAutoRecord`). "Launch or the first stage" is `EvaluateAutoRecordLaunchDecision` / `EvaluateAutoRecordStagingDecision`, which also start a landed ship that leaves the ground after 5 s at rest. A click whose intent is refused as stale is treated as no click.
 - **A parked ship of a saved flight does not wait for a change** (owner ruling 2026-12-24): the start of a change is never missed, and an idle visit is dropped anyway. A parked ship no saved flight owns does wait.

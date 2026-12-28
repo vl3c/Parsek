@@ -150,8 +150,9 @@ namespace Parsek.InGameTests
             onLive(yard);
         }
 
-        /// <param name="linked">Whether the base joins as the ship's builder; null when either way is right,
-        /// as at a dock, where the base's own flight may have started with the craft's undock.</param>
+        /// <param name="linked">Whether the base joins as the ship's builder. Null at a dock: the base's own
+        /// flight starts with the craft's undock, or ran before, and follows the ship in the background until
+        /// its first change; if nothing recorded the undock, the ship starts its own flight, linked.</param>
         private static IEnumerator CheckShip(uint yardPid, double builtAt, string what, bool? linked)
         {
             Vessel ship = FlightGlobals.ActiveVessel;
@@ -160,12 +161,15 @@ namespace Parsek.InGameTests
             Func<Recording> flown = () =>
             {
                 ParsekFlight flight = ParsekFlight.Instance;
-                RecordingTree active = flight != null && flight.IsRecording ? flight.ActiveTreeForSerialization : null;
+                RecordingTree active = flight != null && (flight.IsRecording || !linked.HasValue)
+                    ? flight.ActiveTreeForSerialization : null;
+                if (active != null && !linked.HasValue
+                    && active.BackgroundMap.TryGetValue(shipPid, out string followed)) return active.Recordings[followed];
                 return active?.ActiveRecordingId != null
                     && active.Recordings.TryGetValue(active.ActiveRecordingId, out Recording r)
                     && r.VesselPersistentId == shipPid ? r : null;
             };
-            IEnumerator start = Until(() => flown() != null, what + ": the ship's recording starts by itself");
+            IEnumerator start = Until(() => flown() != null, what + ": the ship is recorded without being touched");
             while (start.MoveNext()) yield return start.Current;
             yield return new WaitForSeconds(1f);
 
@@ -173,7 +177,7 @@ namespace Parsek.InGameTests
             BranchPoint build = tree.BranchPoints.FirstOrDefault(b => b.IsShipyardBuild);
             bool held = tree.BackgroundMap.TryGetValue(yardPid, out string baseRec);
             ParsekLog.Info(Tag, "ShipyardBuild checked, " + what + ": linked=" + (build != null)
-                + " base recorded=" + held + " recordings=" + tree.Recordings.Count.ToString(IC)
+                + " base recorded=" + held + " flown=" + (tree.ActiveRecordingId == flown()?.RecordingId) + " recordings=" + tree.Recordings.Count.ToString(IC)
                 + " after " + (Planetarium.GetUniversalTime() - builtAt).ToString("F1", IC) + " s");
             InGameAssert.IsTrue(held, what + ": the base is recorded in the ship's tree");
             if (linked.HasValue)

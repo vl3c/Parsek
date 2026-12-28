@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using Parsek.Patches;
 using Xunit;
@@ -255,6 +256,20 @@ namespace Parsek.Tests
             public static bool AnyNearbyVessels(double range, Vessel reference) => false;
         }
         private class OtherLogistics { public static bool AnyNearbyVessels(float range) => false; }
+
+        /// <summary>A built ship first flown by Fly or Switch To starts through the click's own segment.</summary>
+        [Theory]
+        [InlineData("ParsekFlight.RecorderSession.cs", "public void StartRecording(")]
+        [InlineData("ParsekFlightSwitchContinuation.cs", "internal bool BindLiveRecorderToSwitchSegment(")]
+        public void EveryStartOfAShipsRecordingAsksForItsBase(string file, string method)
+        {
+            string code = SourceScanText.StripCommentsAndMaskLiterals(SourceScanText.ReadSourceText(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", file)));
+            int at = code.IndexOf(method, StringComparison.Ordinal);
+            Assert.True(at >= 0, method);
+            Assert.Contains("LinkShipyardOfStartedShip(",
+                SourceScanText.BraceMatchedBlock(code, code.IndexOf('{', at)));
+        }
 
         [Theory]
         [InlineData(typeof(KonstructionShipyardPatch))]

@@ -1493,7 +1493,7 @@ namespace Parsek
 
             uint pid = FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.persistentId : 0;
             ParsekLog.Info("Flight", $"StartRecording succeeded: pid={pid}, tree={activeTree != null}");
-            SurfaceCapture.LinkShipyardOfStartedShip(FlightGlobals.ActiveVessel);
+            SurfaceCapture.LinkShipyardOfStartedShip(FlightRecorder.FindVesselByPid(pid));
             RecorderStateLog.RecState("StartRecording:post", CaptureRecorderState());
         }
 

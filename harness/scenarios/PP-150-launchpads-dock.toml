@@ -41,7 +41,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "RunTests",   args = { category = "LaunchpadsDock" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests",   args = { category = "LaunchpadsDock" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
