@@ -1,0 +1,157 @@
+schema = 1
+id = "CCR-1-contract-pack-across-rewind"
+tier = "operator"
+# =====================================================================================
+# CCR-1: CONTRACTS OF A CONTRACT PACK (CONTRACT CONFIGURATOR) ACROSS A REWIND-TO-LAUNCH.
+# Todo STRATEGIA-SUPPORT, first part (owner go 2026-12-28, "Full support, contract packs
+# first"). AUTHORED 2026-12-28, NOT FLOWN YET.
+#
+# THE PLAYER'S STORY. A career with a contract pack accepts two of its contracts at the Space
+# Center, and the pack starts a third on its own because the first is open, as Strategia's
+# programs start with their strategy. Then the player goes back to a launch made before that.
+# The committed timeline still accepts all three. The mod knows only the contracts of the
+# loaded game, so without the fix it offers, and starts on its own, second copies: every
+# advance is paid twice.
+#
+# THE HOST is `career-pad-craft` (STR-1's: 500,000 funds, the Jumping Flea on the pad) on
+# `modded-discovery`, with the three test contracts of `gamedata/ParsekTestContractPack`, each
+# one at a time: ParsekTestOffer, ParsekTestKept, and ParsekTestProgram, which the mod accepts
+# itself while a ParsekTestOffer contract is open. ResearchBodies' own contracts need a ship in
+# space and stay out.
+#
+# THE TIMELINE (UTs are the plan):
+#   ~10    boot on the pad, recover the Flea: the Space Center, where the mod makes offers.
+#   100    the pack offers ParsekTestOffer (copy 1) and ParsekTestKept.
+#   L      the Settings Probe from the VAB, recorded on the pad and committed: the rewind save
+#          holds both offers.
+#   ~110   back at the Space Center: decline copy 1. The mod makes copy 2 under another guid.
+#   200    accept copy 2 and ParsekTestKept. The mod then accepts ParsekTestProgram itself.
+#   230    the rewind, to about L - 15 s.
+#   after  copy 1 is on offer again (from the save) and is withdrawn, because copy 2 takes the
+#          one place later; ParsekTestKept is on offer again under its own guid, stays, and its
+#          Accept is refused by the click block.
+#   150    the mod has had some seconds to offer another copy: none.
+#   240    the clock passes the accepts again. The in-game batch reads each contract open once,
+#          under the guid the timeline accepted, with nothing on offer beside it.
+#
+# RED WITHOUT THE FIX: no withdrawal, the accept of copy 1 is applied (a REJECTED step answers
+# OK), and the batch finds two open contracts of a type.
+#
+# GUESSES (read a first red against these):
+#   * The mod makes both offers within the real seconds of the first warp at 10x (it makes one
+#     contract per frame, and waits only after a full pass that made none), and copy 2 within
+#     those of the second.
+#   * The program's requirement is looked at again within the seconds of the warp to 230.
+#   * The rewound clock is below 150.
+#
+# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, explicit-UT warps only. The
+# warps are held at 10x on purpose: the mod works in real seconds.
+# =====================================================================================
+description = "CCR-1 (contract packs x Rewind-to-Launch, owner go 2026-12-28): on career-pad-craft with Contract Configurator and three one-at-a-time test contracts, accept two at the Space Center after a committed launch and let the mod accept the third itself, then rewind to the launch. The other copy that was on offer at the launch must be withdrawn, no second copy offered or accepted, and once the clock passes the dates again each contract is open once under its own guid, with no advance paid twice. Flies on modded-discovery only."
+instanceProfile = "modded-discovery"
+tags = ["CCR-1", "contract-configurator", "modded-discovery", "career", "contracts", "contract-twin",
+        "rewind-to-launch", "ledger", "ingame-batch"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },  expect = "OK" },
+  { cmd = "Recover",        args = { pid = "2905720181" },                       expect = "OK", budget = 120 },
+  # The pack's first offers.
+  { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },               expect = "OK", budget = 120 },
+  # The committed launch the rewind goes back to.
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                    expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                   expect = "OK", budget = 120 },
+  # The accepts, after the launch.
+  { cmd = "MissionMark",    args = { label = "ccr1-accept" },                    expect = "OK" },
+  { cmd = "KscAction",      args = { action = "decline-contract", contract = "pack:ParsekTestOffer" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "200", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestOffer" }, expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestKept" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "230", maxRate = "10" },               expect = "OK", budget = 120 },
+  # Back to before the accepts.
+  { cmd = "MissionMark",    args = { label = "ccr1-rewind" },                    expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "ccr1-rewound" },                   expect = "OK" },
+  # Copy 1 is gone from the offers; the kept one is there, but accepted later.
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestOffer" }, expect = "REJECTED", budget = 60 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestKept" }, expect = "REJECTED", budget = 60 },
+  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "150", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "pack:ParsekTestOffer" }, expect = "REJECTED", budget = 60 },
+  # The dates pass again.
+  { cmd = "MissionMark",    args = { label = "ccr1-cross" },                     expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "240", maxRate = "10" },               expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "ContractPack" },                expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The one pad recording; the rewind removes none.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Captured rewind save at UT ",
+  "kscaction action=decline-contract target=pack:ParsekTestOffer applied=true ",
+  "kscaction action=accept-contract target=pack:ParsekTestOffer applied=true manifestKind=contract-accept observedAfter=state=Active ",
+  "kscaction action=accept-contract target=pack:ParsekTestKept applied=true manifestKind=contract-accept observedAfter=state=Active ",
+  "invokerewindtolaunch complete ",
+  # THE FIX: the copy that was on offer at the launch leaves, for the place of the one accepted later.
+  "(?s)MISSIONMARK label=ccr1-rewind .*?\\[ContractPack\\] withdrew the offer 'Parsek test offer' \\(guid=[0-9a-f-]{36} type=ParsekTestOffer\\)",
+  "(?s)MISSIONMARK label=ccr1-rewound (?:(?!kscaction ).)*kscaction refused action=accept-contract reason=unknown-contract target=pack:ParsekTestOffer",
+  "(?s)MISSIONMARK label=ccr1-rewound .*?kscaction refused action=accept-contract reason=blocked-committed target=pack:ParsekTestKept",
+  # The mod asked for another copy of its own and was refused (a contract it is making is Withdrawn).
+  "(?s)MISSIONMARK label=ccr1-rewind .*?\\[ContractPack\\] 'ParsekTestOffer' not offered \\(guid=[0-9a-f-]{36} state=Withdrawn\\) at ut=[0-9.]+: type ParsekTestOffer maxSimultaneous=1 open=1 ",
+  # The kept offer leaves the mod's own list when the timeline accepts it.
+  "(?s)MISSIONMARK label=ccr1-cross .*?\\[ContractPack\\] took the offered copy of 'Parsek test kept offer' ",
+  "(?s)MISSIONMARK label=ccr1-cross .*?BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=ContractPack scene=SPACECENTER",
+  "\\[ContractPackTest\\] open once live check passed: types=3",
+  "\\[ContractPackTest\\] recalculation live check passed: funds=",
+  "savegame name=persistent folder=.+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Contract Configurator is loaded but ",
+  "judging a contract pack's offer threw",
+  "settling the contract pack threw",
+  # Nothing is withdrawn before the rewind (no committed accept lies in the future then).
+  "(?s)^(?:(?!MISSIONMARK label=ccr1-rewind ).)*\\[ContractPack\\] withdrew the offer",
+  # After it nothing is accepted and no advance paid again.
+  "(?s)MISSIONMARK label=ccr1-rewound .*?kscaction action=accept-contract target=[^ ]+ applied=true",
+  "(?s)MISSIONMARK label=ccr1-rewound .*?Game state: FundsChanged \\+[0-9]+ \\(ContractAdvance\\)",
+  "(?s)MISSIONMARK label=ccr1-rewound .*?filed StockPoolAdjustment",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped resource=Funds",
+]
+
+[runtime]
+# LoadGame 300 + Recover 120 + five warps 600 + editor 120 + launch 180 + StartRecording 180 +
+# commit 120 + exit 120 + six KscAction 360 + rewind 300 + RunTests 300 + SaveGame 120, plus
+# short steps.
+budgetSeconds = 3000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

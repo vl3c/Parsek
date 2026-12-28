@@ -777,7 +777,7 @@ The ranked lists with the reasons:
 
 Not tried yet:
 
-- **CustomBarnKit, Strategia, Contract Configurator** - untested with the career ledger (todo T43).
+- **Strategia / ReStrategia, with Contract Configurator and CustomBarnKit** - being built (todo STRATEGIA-SUPPORT): contract packs across a rewind first, then programs and direct payments counted once, then levels, exclusions and slots.
 - **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
 ---

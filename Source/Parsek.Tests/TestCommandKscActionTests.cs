@@ -531,6 +531,18 @@ namespace Parsek.Tests
                 "90e4faaf-2029-4c6b-8bc1-40226bb0fc27", TestCommandKscAction.FirstOfferedContractArg));
         }
 
+        [Theory]
+        [InlineData("pack:ParsekTestOffer", "ParsekTestOffer")]
+        [InlineData(" Pack:A ", "A")]
+        [InlineData("pack:", null)]
+        [InlineData("offered-first", null)]
+        [InlineData("90e4faaf-2029-4c6b-8bc1-40226bb0fc27", null)]
+        [InlineData(null, null)]
+        public void PackContractTypeOf_OnlyThePrefix(string arg, string expected)
+        {
+            Assert.Equal(expected, TestCommandKscAction.PackContractTypeOf(arg));
+        }
+
         /// <summary>KB-3 reads each refused click's state, funds and science unchanged from
         /// this line (backreferences over the Before / After pairs), so its shape is pinned,
         /// and it must print invariantly whatever the host culture.</summary>

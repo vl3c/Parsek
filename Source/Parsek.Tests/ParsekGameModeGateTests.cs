@@ -256,6 +256,7 @@ namespace Parsek.Tests
             "Parsek.Patches.ContractAcceptPatch.Prefix",
             "Parsek.Patches.ContractCancelPatch.Prefix",
             "Parsek.Patches.ContractConfiguratorCanAcceptPatch.Postfix",
+            "Parsek.Patches.ContractPackOfferPatch.Postfix",
             "Parsek.Patches.ContractSystemRebuildContractsScopePatch.Prefix",
             "Parsek.Patches.ContractDebugCompleteCallerScopePatch.Prefix",
             "Parsek.Patches.ContractDebugCompletePatch.Prefix",
