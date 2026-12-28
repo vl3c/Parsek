@@ -612,6 +612,31 @@ class ModdedTerrainProfileTests(unittest.TestCase):
             provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
 
 
+class ModdedRangeProfileTests(unittest.TestCase):
+    """modded-range (todo PHYSICS-RANGE-EXTENDER-SUPPORT, lanes PP-98 and PP-99) is stock-minimal plus
+    EXACTLY Physics Range Extender."""
+
+    def test_it_adds_exactly_physics_range_extender_to_stock_minimal(self):
+        def load(name):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                return tomllib.load(fh)
+        sm, mr = load("stock-minimal.toml"), load("modded-range.toml")
+        self.assertEqual(["physicsrangeextender"], [o.get("pin") for o in mr["optionalMods"]])
+        self.assertTrue(mr["optionalMods"][0]["required"])
+        self.assertEqual("modded-range", mr["name"])
+        self.assertEqual("automation/modded-range", mr["instanceDir"])
+        for key in set(sm) | set(mr):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mr.get(key), key)
+
+    def test_the_pin_carries_ckans_digest_and_one_install_holds_it(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pin = tomllib.load(fh)["physicsrangeextender"]
+        self.assertEqual(("1.22.0", "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("physicsrangeextender", pin))
+
+
 class ModdedDiscoveryProfileTests(unittest.TestCase):
     """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
     ResearchBodies, the Contract Configurator it needs and the test contracts of lane CCR-1."""

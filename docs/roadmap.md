@@ -766,6 +766,8 @@ Done:
   TUFX, Deferred, Distant Object Enhancement, PlanetShine, Chatterer and Lonapse. Watch and Mission
   Rewatch got fixes for the ground of Parallax and the skies of Scatterer, EVE and Deferred.
 - **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6).
+- **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
+  and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
@@ -774,7 +776,7 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-range`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
@@ -805,7 +807,6 @@ Not tried yet:
 - **Strategia / ReStrategia, with Contract Configurator and CustomBarnKit** - being built (todo STRATEGIA-SUPPORT): contract packs across a rewind first, then programs and direct payments counted once, then levels, exclusions and slots.
 - **CustomBarnKit** - its building levels and costs are handled in code, with unit tests only. Strategia
   needs it.
-- **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
 ---
 

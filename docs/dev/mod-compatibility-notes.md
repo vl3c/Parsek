@@ -195,8 +195,33 @@ vessel's ranges (PhysicsRangeExtender writes larger load / unload / pack / unpac
 each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Prefix on
 `Vessel.Load` that refuses a ghost map vessel whatever its ranges say, with one Verbose
 `Refused Vessel.Load for ghost map vessel` line per ghost; a mod that calls `Vessel.Load`
-itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
-the part, turns off its colliders and renderers. Not checked on a modded install yet.
+itself is refused the same way. The refusal also zeroes the ranges again, so stock asks once per
+range change and not every frame. If a load still happens, `GhostVesselLoadedInertPatch` hardens
+the part, turns off its colliders and renderers.
+
+## Physics Range Extender
+Supported since 1.0.7 (jrodrigv, Unlicense; read at 1.22.0, source commit 7abbcd4; the released DLL is the one in the
+repository byte for byte, which decompiles to the same code as a build of the source). Todo
+PHYSICS-RANGE-EXTENDER-SUPPORT. With the mod absent none of the patches is applied and nothing below runs.
+
+What the mod does, at its default of 100 km: it writes new `vesselRanges` on every vessel whenever one is created, loaded, unpacked or switched to; raises the
+`FloatingOrigin` threshold to 1.2 times the range; moves the flight camera's near clip plane out by the distance to the active ship; and, for a landed ship that loads
+more than 2.5 km away, makes that ship the active vessel for about two seconds so that KSP builds the ground under it, lifts it, lets it down and gives the focus back.
+
+- **The focus jump is no ship switch.** Read as one, it ended the recording of the ship the player flies, voided a supply run being proven and could start a recording on the
+  far ship. `Patches/PhysicsRangeExtenderPatches.cs` brackets the mod's one method that moves the focus (`TerrainExtender.FixedUpdate`), and `BorrowedFocus` says what a focus change
+  means: borrowed, returned, or taken by the player (a switch he makes meanwhile is an ordinary switch, and so is a focus the mod does not give back). Every recorder and flight site that means "the ship he flies" reads `BorrowedFocus.FlownVessel()`; raw `ActiveVessel` stays where stock itself computes for the active vessel.
+- **A lifted ship's recording stands still.** While the mod holds a ship for its ground, the background recorder takes no sample of it and no rails change, and catches up when the mod lets go (`BackgroundRecorder.ModHold.cs`). A supply route finds its depot by its id, not by its landed state, so a lifted depot is still the depot.
+- **The long range is off while the camera is away** from the player's ship: in a far watch from its start to its return, and in a Mission Rewatch. The camera drone is far from everything, so ships would load around it and the mod would take the focus from it. The mod's own steps are skipped; its settings and its file are never written, and a mod the player switched off stays off.
+  This cannot lose a ship: the ship check counts every ship by the range in force at the start (`FarWatchShipSafety.IsExposed`), so a ship flying in air that only the long range keeps alive refuses the watch, as one near the player's ship always did. A spent stage with no crew and no control is let go, by the same rule as without the mod. Landed ships past stock's range unload and come back after the watch.
+- **A far watch waits for the jump.** It is refused with `pending-borrowed-focus` for the few seconds in which the mod has the focus or holds a ship.
+- **The near clip plane is Parsek's while a replay is watched.** The mod measures it from the player's ship, which cut off a watched ship close to the camera.
+
+Nothing to change (read): replays keep their 2.3 / 2.5 km limits for a relative place, because they come from the recording and not from the load range; a loaded far ship is sampled as `parsek-flight-recorder-design.md` 7.2 says; dropped stages are still recorded for 60 s and their crash is taken from the live ship; a route writes a loaded depot through its live parts; a time jump carries every loaded ship.
+
+Not for Parsek to fix: many ships in physics at once cost frame time, on top of what replays cost. The mod's window sets the range and has an off switch.
+
+**Status:** unit tests `PhysicsRangeExtenderTests`; lanes PP-98 (recording) and PP-99 (far watch) on `modded-range`, not flown yet.
 
 ## Magico13's small mods, read on 2026-12-28
 Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.

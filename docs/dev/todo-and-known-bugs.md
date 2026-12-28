@@ -116,6 +116,19 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## PHYSICS-RANGE-EXTENDER-SUPPORT: ships loaded far apart by Physics Range Extender [owner request 2026-12-28 "add reliable support for it and find solutions for any issues caused by it being installed"; mod support; BUILT 2026-12-28, lanes PP-98 and PP-99 not flown yet]
+
+Read from the mod's source (1.22.0) and decompiled KSP, not seen in the game. What went wrong and what was built:
+
+1. **The recording ended for a far landed ship.** The mod makes such a ship active for about two seconds; Parsek read that as two ship switches. Fix: `BorrowedFocus` tells the mod's own focus change from the player's, the recorder stays on the flown ship, and a lifted background ship is not sampled.
+2. **A far watch with the long range on.** Ships would load around the camera drone and the mod could take the focus from it. Fix: the mod's range steps are skipped while the camera is away, its settings untouched; a far watch waits while the mod holds the focus.
+3. **A watched ship close to the camera was cut off,** because the mod moves the near clip plane by the player's ship. Fix: the plane is stock's during a watch.
+4. **Ghost map markers asked to be loaded every frame** after the mod wrote their ranges. Fix: the refused load zeroes them again.
+
+Owed: the first flights of PP-98 and PP-99; the frame time with the far ship loaded beside replays.
+
+---
+
 ## ~~BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock~~ [2026-12-28, owner asked whether he can install it and for support if it is useful; DONE 2026-12-28, no change to the mod needed, lanes BPQ-1 and BPQ-2 green]
 
 - BurstPQS (Phantomical, MIT, 1.0.36 read at its tag) computes the terrain in compiled jobs on several cores. It saves nothing in the save, and falls back to stock on a planet whose terrain it cannot handle.

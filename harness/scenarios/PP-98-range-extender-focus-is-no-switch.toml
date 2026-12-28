@@ -1,0 +1,90 @@
+schema = 1
+id = "PP-98-range-extender-focus-is-no-switch"
+# =====================================================================================
+# PP-98: PHYSICS RANGE EXTENDER TAKES THE FOCUS FOR A FAR LANDED SHIP WHILE YOU RECORD.
+# AUTHORED 2026-12-28 (todo PHYSICS-RANGE-EXTENDER-SUPPORT, owner go 2026-12-28;
+# docs/dev/mod-compatibility-notes.md "Physics Range Extender"). NOT YET FLOWN.
+#
+# THE HOST. BOAT-1's `mallard-splashed`: the Mallard (pid 601857151) floats in the sea, the GS1
+# booster (pid 2200110033, a landed ship with one kerbal) stands on the pad 9.2 km away. At the
+# mod's default of 100 km the booster loads, so the mod makes it the active ship for about two
+# seconds, lifts it, lets it down and gives the focus back.
+#
+# THE ACT is the in-game category RangeExtenderFocus. Each of its two cells switches the mod off
+# and on as the mod's window does, so the booster unloads and loads again at a known moment:
+#   1. the Mallard is recorded meanwhile: the same recording runs on, no second one starts, no
+#      switch segment begins, and every recorded point is at the Mallard;
+#   2. the booster is recorded, then left for the Mallard, so it goes on in the background: its
+#      recording never leaves the ground while the mod lifts it.
+# Both discard what they recorded.
+#
+# NOT COVERED: the player switching ships within those two seconds (unit tests) and a ship that
+# flies in air when a far watch starts (unit tests: the watch is refused).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no other host has the mod.
+# 2 one explicit-UT WarpToUT, to settle. 3 dwells: 1 to 3 s inside the cells. 4/5 no burns, no
+# coasts. 6 retry "none". 7 exact count 0. 8 tier operator (modded install). 9
+# flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "Physics Range Extender on modded-range, mallard-splashed: the mod takes the focus for the landed booster 9 km away and gives it back; the Mallard's recording runs on as the same recording, and the booster's own recording stays on the ground (todo PHYSICS-RANGE-EXTENDER-SUPPORT). Not flown yet."
+instanceProfile = "modded-range"
+tags = ["PP-98", "physics-range-extender", "modded", "recorder", "vessel-switch", "background-recorder",
+        "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mallard-splashed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The mod's own focus jump after the load ends in here.
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "RangeExtenderFocus" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[RangeExtender\\] Physics Range Extender found: version=",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RangeExtenderFocus scene=FLIGHT",
+  "PASSED: PhysicsRangeExtenderInGameTests\\.FarLandedShip_IsNoShipSwitch ",
+  "PASSED: PhysicsRangeExtenderInGameTests\\.FarRecordedShip_StaysOnItsGround ",
+  "(?s)\\[RangeExtender\\] Focus lent: 'GS1 Auto-Chute Booster' pid=2200110033 is active for the ground under it, still flying 'Mallard' pid=601857151.*?\\[RangeExtender\\] Focus back on 'Mallard' pid=601857151",
+  "\\[RangeExtender\\] Ships held for their ground: count=1 pids=2200110033",
+  "Ship let go by a mod: pid=2200110033 packed=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Physics Range Extender has another shape than the version read",
+  "Physics Range Extender is loaded but ",
+  "Physics Range Extender call failed",
+  "\\[RangeExtender\\] Focus not given back",
+]
+
+[runtime]
+budgetSeconds = 1800
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
