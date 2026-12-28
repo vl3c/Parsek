@@ -3,7 +3,7 @@ id = "FFL-145-kerbin-past-eve-burn-duna-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FLIES THE BIG BURN MADE FAR FROM ANY PLANET, AND DOCKS WITH THE REAL STATION, TWICE.
-# AUTHORED 2026-12-28, NEVER FLOWN.
+# AUTHORED 2026-12-28, LIVE-PROVEN the same day: `2026-12-28_2308` PASS at the first attempt (00ae4e7a5d) (todo ROUTES-KEEP-RULES-OF-1-0-6).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; owner 2026-12-23 21:04: the same rules for loops and routes): a route
 # makes the burn as it was flown. One that ran before the update does so from its next launch (unit tests,
@@ -33,7 +33,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-kerbin-past-eve-burn-duna-station) from the pad past Eve and with a big burn round the Sun to a station round Duna, run as a supply route: it makes the burn and docks with the real station twice, 10 LiquidFuel each time."
 instanceProfile = "stock-minimal"
-tags = ["FFL-145", "forged-flight", "logistics", "route", "tour", "burn", "station", "docking", "kerbin", "eve", "duna"]
+tags = ["FFL-145", "flown", "forged-flight", "logistics", "route", "tour", "burn", "station", "docking", "kerbin", "eve", "duna"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
