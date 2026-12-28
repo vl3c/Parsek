@@ -200,6 +200,9 @@ gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT
 **Only mods with public source** (owner ruling 2026-12-28): a mod that comes only as a closed download is
 not downloaded, tested or supported. The rule and what was checked are in section 1 of the plan above.
 
+The README's table "Not supported yet" is the player's list of every group below and more, with reasons (owner, 2026-12-28:
+"we may support them in the future but not yet"). A mod that gets support leaves it in the same PR.
+
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
@@ -622,6 +625,32 @@ Known gaps. The fold of SXT's folding wing is not replayed. A model's own animat
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`; PP-59 (`2026-12-25_0431`, `B9AeroParts` 4 of 4) and PP-60 (`2026-12-25_0450`) are green with the fixes, PP-61 (`2026-12-25_0526`: jets, propellers and parachutes in air) is green, PP-58 (`2026-12-25_1406`) is green. The docking port doors were fixed after it and match in PP-59 (`2026-12-25_1444`) and PP-58 (`2026-12-25_1504`); the first of these also shows B9's VS1 and VA1 tilted as the real ones. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
 
+## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
+Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access. Not flown with Parsek, and not supported yet.
+
+- **No clash found.** The plugins patch nothing of stock and read loaded ships only, so they leave replays alone. The one Harmony patch goes on the old TweakScale, when that is installed. Its part patches name its own parts.
+- **What it needs.** ModuleManager and B9PartSwitch; Waterfall for the engine flames; RealChute for the parachutes of Shenzhou, Mengzhou and Tianwen-1, which its CKAN entry does not say. The clone's mod folder is 2.0 GB. CKAN carries the versions of July 2026, from SpaceDock, not opened. The net, the CZ-10B and the longer tanks came to the repository in September and October, so by those dates they are in its GitHub copy only.
+- **What should replay already, by reading.** Stock engines, decouplers, solar panels, hinges, wheels and lights, B9PartSwitch and stock variants, RealChute, and Waterfall plumes, with the exceptions below. `PusherAnimatedInterstage` plays a stock `ModuleAnimateGeneric`, which is recorded. `ModuleUnifiedGimbalController` only sets stock gimbals. `ModuleWaterfallRemapControllerFix` only repairs Waterfall's live values.
+
+| What the player does | What a replay shows | Why |
+| --- | --- | --- |
+| Lengthens a tank (`ConfigurableTank`: CZ-10B and CZ-12B stages 1 and 2, CZ-8A stage 2) | The shortest tank, with gaps to the parts above and below. The CZ-10B first stage has one extra metre by default, so it shows a gap unless the player sets it to 0 | The module moves the tank's ends and copies its middle in `OnStart`; Parsek does not read its saved `segments` |
+| Fires the Zhuque-3 nine-engine cluster | Smoke or a stand-in flame, not its Waterfall flame | The four plumes (1, 3, 5 and 9 engines) take their throttle from a Waterfall `custom` controller that `ModuleTQEngineModeSwitch_v3` sets, which Parsek does not know. No other part of the pack does this |
+| Picks the "MangoTech Remade" plume on the TQ-12A engine or the cluster | Only part of the flame | Seven of its effects read a Waterfall `VELOCITYCONTROLLER` (`speed`), which Parsek does not model (`WaterfallPlumePlan`). The default "KIU Original" plume does not read it |
+| Launches from the CZ-10B launch tower (`CZ10BLaunchErector`) | A tower that stands still at its default height, 1 m above the shortest. Letting go of the rocket is stock `LaunchClamp.Release`, so the split and the refund take the stock path | The five clips and `heightSegments` belong to the mod's own module |
+| Puts markings on a Procedural Fairings fairing (`ModuleProceduralFairingDecal`) | No markings | Made at run time; cosmetic |
+| Catches a booster in the net (`KIUNetRecovery`) | The booster at least about 8 m too high, its hooks fully open, no cables, and the ship without its extra mast height | The mod sinks the booster's model on the cables while its parts stay put, and draws the cables at run time |
+
+**The net.** It works on loaded, unpacked ships within 180 m of the recovery ship. With four open hooks on the cables it joins the ships with stock `Part.Couple`, takes the player to the joined ship and shuts the engines down; its Release button is stock `Part.Undock`.
+- Parsek records the catch as a dock of kind `Unknown`, as with a docked KAS pipe, and the release as an undock. A supply route refuses such a stop.
+- The catch pays nothing. The money comes when the player recovers the ship with the booster on it, or the released booster, which are stock recoveries.
+- A booster dropped and left behind is never caught, because it is not loaded; Parsek judges its fall as any stage's. Re-Fly of the booster is how a player flies both, and the Re-Fly design lets a re-flown ship dock with a real one. The save it goes back to must already have the recovery ship in place.
+- A likely fault: `receiverId`, `hookRopePairs` and `animatedExtraHookIds` name parts by `persistentId`. When Parsek puts a ship with a caught booster into the world at the end of its recording, the parts get new ids (`VesselSnapshotOps.RegeneratePartIdentities`) and these keep the old ones. The mod then does not know its booster: Release does nothing and the joint is not locked. `sourceRootFlightId` goes stale the same way, so the released booster would lose its old name.
+
+**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. All of it has the owner's go (2026-12-28), after the current bug fixes. Todo KIU-PACK-SUPPORT.
+
+**Status:** read from the source and configs; nothing flown. Not read: the release zips on GitHub and SpaceDock.
+
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
 
@@ -757,7 +786,7 @@ Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and 
 
 - **KIS.** KEES needs it, and Parsek does not support KIS (owner ruling above). CKAN always brings KIS along. A manual install without KIS and without the `KEES` folder keeps the other three; with the folder but no KIS its carrier shows an "Attach PEC" button that couples the ship to a part prefab (the mod's fault, by reading). The zip also carries ModuleManager 4.2.3: skip it when a newer one is installed.
 - Progress. Lab time, exposure and the like are part resources, the steps of an experiment are saved in its part module (`NE_ExperimentData`), and the mod has no scenario module. A rewind or Re-Fly takes them back with the ship, and a station put back at a recording's end gets them from its snapshot.
-- Away from the station. A lab notes when it last worked (`Lab.last_active`) and catches up when its ship loads, as far as the electricity aboard goes. Time warp counts, as in stock. A Parsek time jump should not and does: todo NEOS-LAB-WORKS-THROUGH-A-JUMP.
+- Away from the station. A lab notes when it last worked (`Lab.last_active`) and catches up when its ship loads, as far as the electricity aboard goes. Time warp counts, as in stock. A Parsek time jump does not (`ConverterJumpPolicy.ModClockKey`, todo NEOS-LAB-WORKS-THROUGH-A-JUMP).
 - Science. Results are stock `ModuleScienceExperiment` data with their own subjects, sent or recovered the stock way, so the timeline has them. No configured lab pays science behind stock's back.
 - Contracts. "Run this experiment in orbit of X and bring it home" (`KEESExperimentContract`, `KeminiExperimentContract`) is paid by stock's contract system. There is no first-time bonus: the same pair can be offered again at the same pay, so it needs no goal key. A Kemini contract lends its experiment part until it is bought; one the timeline puts back after a rewind does not (todo CONTRACT-PACK-ACCEPT-EFFECTS).
 - Moving experiments. "Move" hands an experiment to another container of the same ship, docked ships included. It is saved with the ship and is right after a dock and undock. Nothing of it shows from outside.
@@ -767,7 +796,7 @@ Four parts: Kemini (experiments in the Mk1 pod), OMS (the MPL-600, MSL-1000 and 
 - Replays. The racks are inside the ship. Three things do not move: the MEP-825's exposure platform and robot arm with its warning light, the picture on an experiment container, and the lid of a KEES case. Todo NEOS-PLATFORM-NOT-ON-REPLAYS.
 - By design of the mod: the MEP-825's arm jams at random until an Engineer repairs it on EVA. A rewind rolls the dice again.
 
-**Status:** read from the source only, not flown, nothing built.
+**Status:** read from the source, not flown; the time jump is xUnit-proven (`ConverterJumpPolicyTests`).
 
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
@@ -809,6 +838,38 @@ The KSPWheel rules serve every part that carries a `KSPWheelBase`, of any mod. T
 Known gaps. Bumps are not seen (no spring motion between resting and hanging), nor dust, the repulsors' effects, the auxiliary power unit's smoke, Textures Unlimited recolours, or a KSPWheel slider moved in flight. A float only partly pumped up is drawn full, at full speed. Replays at the Space Center drive no wheels, as with stock wheels. The turning head of Karbonite's detection array is the model's own animation, which no module drives; it stands still.
 
 **Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases, and PP-67 and PP-68 press the airbags, floats, life raft, landing frame, legs and landing gears beside their replays. No sweep drives over ground, so rolling, steering, belts and the pressed-in suspension are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only, with the frame time per part beside KSP's own wheels. All four are green (2026-12-25): 227 of 231 folded parts match, every folding wheel and every inflatable matches the real part, standing and in motion, and so do 87 of the 88 effects that could be compared in orbit. The engines that burn intake air or water (the ducted fans and `FTT.Engine.375.02`, Karbonite's jets and propfans, the mini-sub) were flown near the KSC and under the sea by PP-77 (2026-12-25): the air-breathing ones match; the mini-sub's bubbles left a standing ghost twice as fast, fixed, and match since. Known limit: the mini-sub pod's 25 thrusters are one more than a recording tells apart, so on a replay they all fire at their average power.
+
+## Umbra Space Industries - the whole family, read on 2026-12-28
+Owner's question of 2026-12-28 ("what would make sense to support?"). The 15 mods of the author's page were read from their public GitHub source and part configs; nothing below was flown for this, and no plugin was compared with its source. All are version 112.0.1 of May 2022, for KSP 1.8 to 1.12, with no change since. Code and configs are GPLv3 (Community Resource Pack and Community Category Kit CC-BY-NC-SA). Todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP and USI-KONSTRUCTION-AND-MKS.
+
+| Mod | CKAN downloads | Verdict |
+|---|---|---|
+| Exploration Pack, Freight Transport Technologies, Karbonite | 0.55M / 0.54M / 0.46M | Supported, section above |
+| USI Core, USI Tools, Community Resource Pack, Community Category Kit | 0.68M / 0.77M / 2.35M / 1.36M | Nothing to build; the test install `modded-usi` carries the first two. The Category Kit only adds editor categories |
+| Malemute Rover, Asteroid Recycling, Sounding Rockets, Nuclear Rockets (Orion, Medusa) | 0.20M / 0.33M / 0.11M / 0.19M | In PR 3945 on `modded-usi`; the pulse engines' blasts are filed there (USI-PULSE-ENGINES-NO-BLASTS). Asteroid Recycling's crew tank opens its hatch at an asteroid and saves no state for it: not drawn |
+| Konstruction | 0.48M, every MKS install included | Worth it, medium; owner go 2026-12-28 |
+| MKS (Kolonization Systems) | 0.52M | The missing part motions: small, owner go 2026-12-28. Its career, logistics and WOLF: limits for now |
+| Life Support | 0.58M | Works with the stated limit, except its CryoTank: a kerbal left frozen counts as dead |
+| Alcubierre warp drive | 0.34M | Advised against |
+
+**Konstruction.**
+- Welding (`ModuleWeldablePort`). Two docked ships become one: the two ports explode and the parts behind them are joined. `NodeUtilities.SwapLinks` gives the far part its new parent first and then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` at once (decompiled, 1.12.5). `FlightRecorder.OnPartJointBreak` therefore sees a structural break and writes a Decoupled event, and the replay hides that part with everything behind it, though nothing separated. Every weld also moves that half closer by the ports' thickness, which no event records.
+- `ModuleServo` (cranes, claw, gripper, forklift, stabilizer, two wheels) turns or slides named transforms inside one part and saves them in `transformDeltas`. The replay keeps them as they were at the start.
+- The orbital shipyards (`USI_DeployableMeshModule`, `USI_BasicDeployableModule`) show their frame by the saved `PartialDeployPercentage`. Not read, so a frame built up in flight is not drawn.
+- A ship built at an orbital shipyard (`OrbitalKonstructorModule`) appears 100 m away as a new vessel and takes the focus through `FlightGlobals.SetActiveVessel`. Its link to the yard is the gap of Extraplanetary Launchpads (`plans/launch-site-mod-support-priority.md`, rank 3, with the owner's ruling). The yard refuses to build with any vessel within 200 m and counts `FlightGlobals.Vessels`, so the map vessel of a replay close by could block it.
+- The magnets pull and never join: two ships stay two ships.
+
+**MKS.**
+- Parts. 26 configs fold out through `USIAnimation`, drills through stock animation groups, looks through Firespitter: all replayed today. Not drawn: the spin of the Tundra habitation ring (`secondaryAnimationName`) and the one tank that inflates with its fill (`USIAnimatedFuelTank`).
+- Colony rewards and WOLF payments (`ModuleColonyRewards`, `RewardsManager`) are paid under stock's contract reward reason. Parsek keeps the money, as money the timeline has no row for, but cannot tell it was already paid: after a rewind the mod's own count is back too and can pay again. `ModMoneyScope`, built for ResearchBodies, is the model for a fix: small to medium, reputation would be new.
+- It replaces the Astronaut Complex hire panel. Its button calls `GetNewKerbal` and takes the money itself, never `KerbalRoster.HireApplicant`, so Parsek's checks and the hire row are skipped.
+- Its planetary, local and orbital logistics move resources between ships without docking, and stock kept per planet lives in the mod's scenario. They are no Parsek supply routes. After a rewind they start again from the old state, while the recorded flights stay.
+- WOLF turns ships into depots: the ship and its crew are taken out of the game, and crew flights set kerbals Missing and seat them elsewhere. To Parsek those kerbals are gone (the family of DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+- Colony figures are kept by vessel guid, so a ship Parsek puts back under a new guid starts without them.
+
+**Life Support.** Timers are kept by kerbal name and by vessel guid in the mod's scenario. After a rewind they are the old ones, so a kerbal who comes back with a recorded ship can be homesick at once. Depending on the player's settings he then turns tourist, is sent home or dies. The user guide states the limit. `ModuleCryoFreezer` of its CryoTank takes a frozen kerbal out of the part and sets him Missing, so a recording that ends with him frozen counts him as dead (`KerbalsModule.InferCrewEndState`), as with DeepFreeze (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+
+**Alcubierre warp drive.** It moves the ship by shifting the world around it (`FloatingOrigin.SetOutOfFrameOffset`), faster than light (its turbo setting raises that several times more), while the orbital velocity stays the same. The recorder samples on velocity change and at least every few seconds, so at the speed of light two samples lie further apart than the size of Kerbin's sphere of influence. The path is no orbit, so loops and routes could not aim it.
 
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
@@ -956,7 +1017,7 @@ Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBl
 - **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
 - **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
 - **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
-- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship no longer lists that ship's kerbals as missing (REFLY-STRANDED-CREW-CAN-DIE, fixed 2026-12-28).
 - **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
 - **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
 - **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
@@ -1006,6 +1067,17 @@ Crew Manifest 6.5.2 (linuxgurugamer, MIT) fills, empties and moves the crew of t
 It does not use the stock crew transfer, so it can seat or move a kerbal a later flight needs, rename him, or make a kerbal Parsek has no row for (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES).
 
 **Status:** read from the public source; the plugin in the GitHub release 6.5.2 was compared with a build of that source and is the same code. Not flown.
+
+## Ship Manifest, TRP-Hire, Crew R&R - crew mods
+Nothing read in the three touches replays.
+
+- **Ship Manifest 6.0.8.0** (PapaJoesSoup): the same gaps as Crew Manifest above. It can also spend reserved money on a hire, and it can take a kerbal out of a ship in orbit, who then reads as dead. Cargo it pumps between docked ships counts for supply routes as stock's transfer does.
+- **TRP-Hire 0.6.11.1** (linuxgurugamer): its hires are paid for but have no row, so after a rewind the money goes again and the kerbals do not come back. It can spend reserved money.
+- **Crew R&R 1.1.11.5** (linuxgurugamer): works with Parsek as it is. Held kerbals are swapped for their stand-ins in the crew dialog, and rest times go back with a rewind.
+
+What to build is in the todo CREW-MODS-SKIP-THE-KERBAL-RULES.
+
+**Status:** read from the public source, not flown. The GitHub releases have the hashes CKAN lists; decompiled, they make the same crew, hire and money calls as the source. The rest of their code was not compared.
 
 ## KerbalFX BlastFX - separators it removes
 BlastFX 0.8.1 (assembly `KerbalFX.BlastFX`, config `DespawnDetachedRingVessel = true`) takes a lone stack separator out of the game about a second after it comes off: parts named `Separator_*`, `restock-separator-*` or with the `TS-` prefix. It calls `Vessel.Die` directly, so nothing explodes. Parsek names no mod here: any loaded vessel that goes with no part of it dying first ends quietly in the replay (`BackgroundRecorder.IsRemovalWithoutExplosion`, key `quietEnd`), and an older recording of such a separator is told by its part name and its length (`RemovedPieceEnding.IsRemovedSeparatorEnd`). BlastFX's own pyro ring and vacuum explosion are not drawn on ghosts.
