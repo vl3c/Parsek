@@ -196,6 +196,7 @@ namespace Parsek
         internal static void Emit(ref GameStateEvent evt, string source, out RecoveryEventOwner recoveryOwner)
         {
             recoveryOwner = RecoveryEventOwner.NoOwner("not-consulted");
+            NoteFiledInClockCauseScope();
             // Inside a stock transition the clock causes (a contract's deadline or offer
             // running out), every event is that transition's: filed under no flight.
             string tag = InClockCauseScope ? "" : ResolveCurrentRecordingTag();
@@ -279,8 +280,7 @@ namespace Parsek
         internal static void EnterClockCauseScope(string what)
         {
             clockCauseDepth++;
-            ParsekLog.Verbose("GameStateRecorder",
-                $"Clock-caused transition begins: {what ?? "(unnamed)"} (depth={clockCauseDepth}); its events are filed untagged");
+            LogClockCauseScopeBegins(what);
         }
 
         internal static void ExitClockCauseScope(string what)
@@ -288,6 +288,52 @@ namespace Parsek
             if (clockCauseDepth > 0) clockCauseDepth--;
             ParsekLog.Verbose("GameStateRecorder",
                 $"Clock-caused transition ends: {what ?? "(unnamed)"} (depth={clockCauseDepth})");
+        }
+
+        /// <summary>A clock-cause scope opened around a stock handler that mostly finds it has nothing to do: its
+        /// lines are written only once something is filed inside it (<see cref="NoteFiledInClockCauseScope"/>).</summary>
+        private sealed class QuietScope
+        {
+            internal string What;
+            internal bool Written;
+            internal QuietScope Outer;
+        }
+
+        private static QuietScope quietClockCause;
+
+        /// <summary>Opens the scope without a line: stock asks 8 progress nodes of every body whether one ship's change is
+        /// theirs, some 135 scopes in one frame (todo PROGRESS-SCOPE-LOG-BURST).</summary>
+        internal static void EnterQuietClockCauseScope(string what)
+        {
+            clockCauseDepth++;
+            quietClockCause = new QuietScope { What = what, Outer = quietClockCause };
+        }
+
+        internal static void ExitQuietClockCauseScope(string what)
+        {
+            QuietScope left = quietClockCause;
+            quietClockCause = left?.Outer;
+            if (left != null && left.Written)
+            {
+                ExitClockCauseScope(what);
+                return;
+            }
+            if (clockCauseDepth > 0) clockCauseDepth--;
+        }
+
+        // Every event and every strategy conversion filed goes by here, so a quiet scope that filed something is in the log.
+        private static void NoteFiledInClockCauseScope()
+        {
+            if (quietClockCause == null || quietClockCause.Written)
+                return;
+            quietClockCause.Written = true;
+            LogClockCauseScopeBegins(quietClockCause.What);
+        }
+
+        private static void LogClockCauseScopeBegins(string what)
+        {
+            ParsekLog.Verbose("GameStateRecorder",
+                $"Clock-caused transition begins: {what ?? "(unnamed)"} (depth={clockCauseDepth}); its events are filed untagged");
         }
 
         internal static void EmitUntagged(ref GameStateEvent evt, string source)
@@ -327,7 +373,11 @@ namespace Parsek
         {
             // A conversion inside a clock-caused transition diverts that transition's
             // currency change (a deadline penalty), which is filed under no flight.
-            if (InClockCauseScope) return null;
+            if (InClockCauseScope)
+            {
+                NoteFiledInClockCauseScope();
+                return null;
+            }
             string tag = ResolveCurrentRecordingTag();
             // Same cause tag as Emit, so the conversion follows its award inside a recovery
             // during a Re-Fly session.
@@ -540,6 +590,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             clockCauseDepth = 0;
+            quietClockCause = null;
             GroundStationSubmissionReasonKey = null;
             TagResolverForTesting = null;
             HasLiveRecorderProviderForTesting = null;
