@@ -194,6 +194,7 @@ namespace Parsek
         private bool ghostOverWater;
         private SegmentEnvironment? ghostEnvironment;
         private string ghostShipName;
+        private double ghostGroundVertical, ghostGroundHorizontal, prevGroundLat, prevGroundLon, prevGroundAlt;
         private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
         private bool ghostHasConic;
         private FarWatchConic ghostConic;
@@ -1569,6 +1570,7 @@ namespace Parsek
                 prevR = r;
                 prevUT = ut;
                 prevBody = body;
+                SampleGroundSpeeds(body, world, 0.0);
                 followVelocityFromDifference = false;
                 followTargetJumpedLastTick = false;
                 winSkips++;
@@ -1644,6 +1646,7 @@ namespace Parsek
                 followVelocityFromDifference = false;
             lastVDiff = vObt - frameRfrm;
             lastVObt = vObt;
+            SampleGroundSpeeds(body, world, keepVelocity ? double.NaN : canDifference ? ut - prevUT : 0.0);
             prevR = r;
             prevUT = ut;
             prevBody = body;

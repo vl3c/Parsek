@@ -720,6 +720,7 @@ Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Eng
 
 - A Vessel readout of a later version that is not on the list of path readouts shows "--".
 - While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
+- A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
 - Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
 - In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
 - In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.

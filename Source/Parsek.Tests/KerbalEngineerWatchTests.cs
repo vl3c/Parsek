@@ -244,6 +244,57 @@ namespace Parsek.Tests
             Assert.Equal(expected, WatchedShipReadings.IsOnSurface(environment, air, height, climb));
         }
 
+        [Theory]
+        [InlineData(0.02)]
+        [InlineData(2.0)]
+        [InlineData(20.0)]
+        public void AParkedShip_StandsStillAtEveryWarpRate(double dt)
+        {
+            const double radius = 600000.0, mu = 3.5316e12, omega = 2.0 * Math.PI / 21549.425;
+            var r = new Vector3d(radius + 70.0, 0.0, 0.0);
+            var spin = new Vector3d(0.0, 0.0, omega);
+            Vector3d follow;
+            double miss;
+            Assert.True(FarWatchConicMath.TryFitFollowVelocity(r, r, dt, mu, true, spin, out follow, out miss));
+            // The follow velocity falls: what the readouts must not take for a ship on the ground.
+            Assert.True(follow.x < -4.0 * dt, "follow velocity up=" + follow.x);
+
+            double up, over;
+            WatchedShipReadings.GroundSpeeds(-0.097, -74.557, 70.0, -0.097, -74.557, 70.0, radius, dt, out up, out over);
+            foreach (SegmentEnvironment? environment in new SegmentEnvironment?[]
+                { null, SegmentEnvironment.SurfaceStationary, SegmentEnvironment.SurfaceMobile })
+            {
+                var ship = new WatchedShipReadings { HeightAboveSurface = 3.0 };
+                ship.SetMotion(environment, false, up, over, follow.x, 17.0);
+                Assert.True(ship.OnSurface);
+                Assert.Equal(0.0, ship.VerticalSpeed);
+                Assert.Equal(0.0, ship.HorizontalSpeed);
+            }
+        }
+
+        [Fact]
+        public void AFlyingShip_KeepsTheFollowSpeeds()
+        {
+            var ship = new WatchedShipReadings { HeightAboveSurface = 4000.0 };
+            ship.SetMotion(SegmentEnvironment.Atmospheric, true, 190.0, 40.0, 200.0, 50.0);
+            Assert.False(ship.OnSurface);
+            Assert.Equal(200.0, ship.VerticalSpeed);
+            Assert.Equal(50.0, ship.HorizontalSpeed);
+        }
+
+        [Fact]
+        public void GroundSpeeds_OfADrivingShip()
+        {
+            double up, over;
+            // 0.001 degree along the equator across the date line, 2 m up, in 2 s, on a 200 km body.
+            WatchedShipReadings.GroundSpeeds(0.0, 179.9995, 10.0, 0.0, -179.9995, 12.0, 200000.0, 2.0, out up, out over);
+            Assert.Equal(1.0, up, 9);
+            Assert.Equal(200012.0 * 0.001 * Math.PI / 180.0 / 2.0, over, 6);
+            WatchedShipReadings.GroundSpeeds(1.0, 1.0, 10.0, 2.0, 2.0, 20.0, 200000.0, 0.0, out up, out over);
+            Assert.Equal(0.0, up);
+            Assert.Equal(0.0, over);
+        }
+
         [Fact]
         public void EnvironmentAt_ReadsTheSectionOfTheMoment()
         {

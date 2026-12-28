@@ -55,12 +55,27 @@ namespace Parsek
             readings.ShipName = ghostShipName;
             readings.Altitude = ghostAltitude;
             readings.HeightAboveSurface = ghostHeight;
-            readings.VerticalSpeed = ghostVUp;
-            readings.HorizontalSpeed = Math.Sqrt(Math.Max(0.0, ghostSrfSpeedSq - ghostVUp * ghostVUp));
-            readings.OnSurface = ghostLanded || WatchedShipReadings.IsOnSurface(
-                ghostEnvironment, ghostWarpBody != null && ghostWarpBody.atmosphere, ghostHeight, ghostVUp);
+            readings.SetMotion(ghostEnvironment, ghostWarpBody != null && ghostWarpBody.atmosphere,
+                ghostGroundVertical, ghostGroundHorizontal,
+                ghostVUp, Math.Sqrt(Math.Max(0.0, ghostSrfSpeedSq - ghostVUp * ghostVUp)));
             readings.OverWater = ghostOverWater;
             return true;
+        }
+
+        /// <summary>
+        /// Moves the ground sample to this tick's place. <paramref name="dt"/> is the game time since
+        /// the last sample; zero (a first sample, another body) reads as standing still, and NaN
+        /// (a jump of the playback position) keeps the last speeds.
+        /// </summary>
+        private void SampleGroundSpeeds(CelestialBody body, Vector3d world, double dt)
+        {
+            double lat = body.GetLatitude(world), lon = body.GetLongitude(world), alt = body.GetAltitude(world);
+            if (!double.IsNaN(dt))
+                WatchedShipReadings.GroundSpeeds(prevGroundLat, prevGroundLon, prevGroundAlt, lat, lon, alt,
+                    body.Radius, dt, out ghostGroundVertical, out ghostGroundHorizontal);
+            prevGroundLat = lat;
+            prevGroundLon = lon;
+            prevGroundAlt = alt;
         }
 
         /// <summary>True while the drone holds focus for a running watch (the warp patches' gate).</summary>

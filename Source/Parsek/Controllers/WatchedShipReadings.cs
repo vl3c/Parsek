@@ -22,6 +22,44 @@ namespace Parsek
         internal bool OnSurface;
         internal bool OverWater;
 
+        /// <summary>
+        /// Pure: the speeds over the ground between two places of one body, <paramref name="dt"/>
+        /// game seconds apart. Exactly zero for a ship that stands still, at any warp rate. The
+        /// follow velocity (<see cref="FarWatchConicMath.TryFitFollowVelocity"/>) is not: it is
+        /// that of a free fall through both points, g dt / 2 downward for a parked ship.
+        /// </summary>
+        internal static void GroundSpeeds(double latBefore, double lonBefore, double altBefore,
+            double latNow, double lonNow, double altNow, double bodyRadius, double dt,
+            out double vertical, out double horizontal)
+        {
+            vertical = horizontal = 0.0;
+            if (!(dt > 0.0)) return;
+            const double degToRad = System.Math.PI / 180.0;
+            double halfLat = System.Math.Sin((latNow - latBefore) * degToRad * 0.5);
+            double halfLon = System.Math.Sin((lonNow - lonBefore) * degToRad * 0.5);
+            double a = halfLat * halfLat + halfLon * halfLon
+                * System.Math.Cos(latBefore * degToRad) * System.Math.Cos(latNow * degToRad);
+            double angle = 2.0 * System.Math.Asin(System.Math.Sqrt(System.Math.Min(1.0, a)));
+            vertical = (altNow - altBefore) / dt;
+            horizontal = angle * (bodyRadius + altNow) / dt;
+        }
+
+        /// <summary>
+        /// Pure: whether the ship is on the ground, judged by its speeds over the ground, and the
+        /// speeds to show: those over the ground for a ship that is down, the follow velocity's for
+        /// one in flight, where it is exact at any warp rate and the ground speeds lag half a tick.
+        /// </summary>
+        internal void SetMotion(SegmentEnvironment? environment, bool hasAtmosphere,
+            double groundVertical, double groundHorizontal, double followVertical, double followHorizontal)
+        {
+            double groundSpeedSq = groundVertical * groundVertical + groundHorizontal * groundHorizontal;
+            bool still = HeightAboveSurface < FarWatchController.GhostLandedHeightMeters
+                && groundSpeedSq < FarWatchController.GhostLandedSpeed * FarWatchController.GhostLandedSpeed;
+            OnSurface = still || IsOnSurface(environment, hasAtmosphere, HeightAboveSurface, groundVertical);
+            VerticalSpeed = OnSurface ? groundVertical : followVertical;
+            HorizontalSpeed = OnSurface ? groundHorizontal : followHorizontal;
+        }
+
         internal static SegmentEnvironment? EnvironmentAt(List<TrackSection> sections, double playbackUT)
         {
             int index = TrajectoryMath.FindTrackSectionForUT(sections, playbackUT);

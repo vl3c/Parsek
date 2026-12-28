@@ -83,7 +83,7 @@ required = [
   "(?s)BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KerbalEngineerPanelsOn scene=FLIGHT.*?MISSIONMARK label=ker3-countdown .*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KerbalEngineerPanelsBack scene=FLIGHT",
   "\\[KerbalEngineer\\] readouts show the watched ship rec=[^\\r\\n]* vessel='",
   # On the pad: landed, under 15 m from the terrain to the root, still.
-  "(?s)MISSIONMARK label=ker3-countdown .*?\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{2}\\.[0-9] height=-?[0-9]{1,2}\\.[0-9] vertical=-?0\\.[0-9] horizontal=0\\.[0-9] onSurface=True water=False.*?MISSIONMARK label=ker3-liftoff ",
+  "(?s)MISSIONMARK label=ker3-countdown .*?\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{2}\\.[0-9] height=-?[0-9]{1,2}\\.[0-9] vertical=-?0\\.0 horizontal=0\\.0 onSurface=True water=False.*?MISSIONMARK label=ker3-liftoff ",
   # In the climb: off the ground, over 100 m up and rising.
   "(?s)MISSIONMARK label=ker3-liftoff .*?\\[KerbalEngineer\\] watched ship lent: alt=[0-9]{3,}\\.[0-9] height=[0-9]{3,}\\.[0-9] vertical=[0-9]{2,}\\.[0-9] horizontal=[0-9.]+ onSurface=False water=(?:True|False).*?MISSIONMARK label=ker3-done ",
   "(?s)MISSIONMARK label=ker3-done .*?\\[KerbalEngineer\\] readouts back on the ship flown",
