@@ -34,7 +34,7 @@ namespace Parsek
         internal bool MeetsAMoonPastTheLaunchSite { get; private set; }
 
         /// <summary>True for a flight whose launches 1.0.6 worked out otherwise.</summary>
-        internal bool ChangedSince106 => Plan.FarBurns.Count > 0 || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed || MeetsAMoonPastTheLaunchSite;
+        internal bool ChangedSince106 => !Plan.Limits.AreStock || Plan.FarBurns.Count > 0 || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed || MeetsAMoonPastTheLaunchSite;
         /// <summary>The bodies it was read against, for its search.</summary>
         internal TourBodyMemo Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
@@ -104,7 +104,8 @@ namespace Parsek
             MissionThroughLineView view, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null,
-            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool keepsFarBurns = true, bool meetsMoonsBesideTheGround = true)
+            Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool keepsFarBurns = true, bool meetsMoonsBesideTheGround = true,
+            SpeedLimits limits = default)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -159,7 +160,7 @@ namespace Parsek
             TourShipPlaces PlacesFor(List<Leg> ship) => stations == null || rotations == null || !new List<TourTie>(stations).Exists(tie => tie.Station.Body != null)
                 ? null : PlacesOf(ship, committed, windows, rotations, known);
             if (!ways.Exists(way => IsOneOfItsOwn(way, line)))
-                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null, keepsFarBurns, meetsMoonsBesideTheGround);
+                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null, keepsFarBurns, meetsMoonsBesideTheGround, limits);
             if (stations != null && stations.Count > 0)
             {
                 // A station's place is read by the one ship that comes to it.
@@ -192,7 +193,7 @@ namespace Parsek
                 double endUT = Math.Min(spanEndUT, MissionMemberWindows.ComputeTimingSpanEndUT(ship.Drawn, committed, out _));
                 MissionTour from = i > 0 ? tours[ship.From] : null;
                 MissionTour tour = ReadShip(ship.Way, from, ship.PartsUT, committed, ship.Drawn, ship.Own, known, i > 0 ? ship.PartsUT : spanStartUT, endUT, out reason, null, PlacesFor,
-                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround);
+                    PartingsOf(i, ships, committed, known), (planet, since) => GoesThere(planet, since, at, ships, committed, known), keepsFarBurns, meetsMoonsBesideTheGround, limits);
                 if (tour == null)
                     return null;
                 tours.Add(tour);
@@ -208,7 +209,7 @@ namespace Parsek
         private static MissionTour ReadShip(List<Leg> line, MissionTour from, double partsUT, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<int> members, TourBodyMemo known,
             double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
-            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround)
+            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround, in SpeedLimits limits)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
             if (from != null && orbits.Count > 0)
@@ -222,7 +223,7 @@ namespace Parsek
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (start, until, maySomethingStand) => IsAlone(line, committed, windows, start, until, maySomethingStand),
                 (planet, since) => StaysAt(planet, since, others, committed, windows, known) || (aShipThatPartsGoes?.Invoke(planet, since) ?? false),
-                stations, places(line), from != null, partings, keepsFarBurns);
+                stations, places(line), from != null, partings, keepsFarBurns, limits);
             if (plan == null)
                 return null;
             if (from != null && !plan.StartsAtThePoint
@@ -294,7 +295,7 @@ namespace Parsek
                 if (member.Value.StartUT < tour.Plan.UntilUT(at))
                     there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, tour.Plan.UntilUT(at)));
             MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, tour.Plan.FromUT(at), MoonArrivalAim.MoonPart.TurnsWithPath,
-                there, committed, new List<Recording>(), tour.Members, bodies, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
+                there, committed, new List<Recording>(), tour.Members, bodies, tour.Plan.Limits, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
             // The new coast takes as long as the recorded one, so nothing may be left out on it.
             if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
             {
@@ -322,6 +323,8 @@ namespace Parsek
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
             // What the other ships do in it decides whether a stay may be made longer and a weak pass left out.
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
+            if (!plan.Limits.AreStock)
+                h = ReaimWindowDigest.Mix(h, plan.Limits.Scale);
             h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
             foreach (TourArc link in plan.Arcs)
                 // The end of a docked stay moves with the station's lap, which is no part of what was flown.

@@ -79,7 +79,7 @@ namespace Parsek
                 aim = MoonArrivalAim.AimAtTheMoon(target, moon, unit.RecordedArrivalUT,
                     touched.Contains(moon) && !comesWithTheGround && OrbitArrivalTurn.KeepsItsSide(lap, bodies.RotationPeriod(moon))
                         ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath,
-                    request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, bodies, out reason,
+                    request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, bodies, request.Limits, out reason,
                     passesWithThePlanet: comesWithTheGround, takesRiders: with == 1);
             }
             if (aim == null)

@@ -219,7 +219,7 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | Step | What the player sees today | Work | State |
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
-| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | decided 2026-12-28 (rule G9), on the simulator; the code is next |
+| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | built 2026-12-28 (rule G9, `SpeedLimits`), not flown |
 | 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | go given 2026-12-28 |
 | 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
@@ -233,5 +233,5 @@ speeds too: 1,000 m/s for a turned way in past another planet, and 700 m/s from 
 not a ruling). The owner, 2026-12-28: one rule for the three, they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is (G9).
 Measured on 406 made-up flights, each as a loop and as a route, how many are worse than in stock with the stock numbers and with the grown ones: JNSQ 29 and 25,
 2.5 times 10 and 4, 10 times 34 and 26. The 100 takes the jumps at Minmus away and a wait of 6.6 days at the edge before Gilly in JNSQ; the 1,000 some rare launches at 10 times;
-the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. One case gets worse: at 2.5 times a landing on Gilly then waits 5.8 days at the edge.
+the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. One case gets worse: at 2.5 times a landing on Gilly then waits 5.8 days at the edge, as the same flight does in stock (4.2 days).
 The 2 m/s from which a station counts as moved stays.

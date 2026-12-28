@@ -1447,7 +1447,7 @@ namespace Parsek
                             plan.LandsWithItsProbes = landingDecline == null && riderOutcome.NeedsRulesOf107;
                             plan.LandingHold = landingDecline == null
                                 ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch,
-                                    plan.ArrivesOffTheGround, turnClock, arrivalShift)
+                                    plan.ArrivesOffTheGround, turnClock, arrivalShift, request.Limits)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()

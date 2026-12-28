@@ -1791,7 +1791,7 @@ function limits() {
   E("sysn").textContent =
     `A low orbit round Kerbin is ${nf(GROW, 2)} times as fast here as in stock, and the speed limits of the rules grow with it: aiming a path may cost ${nf(AIM())} m/s (stock 100), ` +
     `a burn between planets is kept from ${nf(kept)} m/s on (stock 700), and the speeds of a clean launch may differ by ${nf(clean)} m/s (stock 1,000). ` +
-    "Today's game still has the stock numbers. Days and years are those of stock.";
+    "Today's game has the same. Days and years are those of stock.";
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {

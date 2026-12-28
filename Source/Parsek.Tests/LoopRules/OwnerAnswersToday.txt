@@ -19,7 +19,7 @@ fits-no-rule loop 2.5x:kerbin-past-eve-moho: FlightTime=43
 fits-no-rule loop carrier-four-probes-jool-moons to Laythe: FlightTime=69 EveryWindow=10
 fits-no-rule loop carrier-probe-laythe to Laythe: FlightTime=72 EveryWindow=3
 fits-no-rule loop jnsq:kerbin-duna-station-and-back: FlightTime=29
-fits-no-rule loop jnsq:kerbin-past-eve-moho: FlightTime=25
+fits-no-rule loop jnsq:kerbin-past-eve-moho: FlightTime=37
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=27

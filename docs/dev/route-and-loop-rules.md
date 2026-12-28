@@ -327,7 +327,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   a clean launch may differ ("Rare alignments", line 4). In JNSQ that is 1.63 times (163, 1,143 and 1,633 m/s), with stock's planets 2.5 times larger 1.58
   times. In stock, with Outer Planets Mod and round a home that is smaller or within 5% of the same speed nothing changes. Shares (2%, 10%, 20%), angles, laps and the 2 m/s from
   which a station counts as moved stay as they are, and years are those of the home planet. On the simulator since 2026-12-28 ("Stock 2.5 times
-  larger", "JNSQ"); NOT BUILT in the game yet, where the three are still stock's numbers.
+  larger", "JNSQ") and in the game (`SpeedLimits`). A loop or route that ran before the update flies the run under way with stock's numbers and has
+  the grown ones from its next launch.
 
 The simulator flies G1 to G7, and G9 for aiming. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
 shown: the shares of G8, tilted and stretched stations in whole routes, and the tanks of a destination.

@@ -230,6 +230,7 @@ namespace Parsek
                 StartUT = stretch.StartUT, EndUT = stretch.EndUT, UntilUT = untilUT,
                 EndsThere = EndsThere(unit, index, rec),
                 Now = now, Then = then, OffsetSeconds = offset,
+                Limits = LaunchPlanRequest.LimitsOf(source as IBodyInfo),
             }, out string reason);
             leave.Coast = coast;
             return coast?.Describe() ?? reason;

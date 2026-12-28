@@ -181,10 +181,13 @@ namespace Parsek.Tests.LoopRules
             => TourLaunch.InRecordedTime(on, "Sun", 0.0, from, until);
 
         private TourKeptBurn Read(double endUT, out List<string> notKept, params (double, double)[] burns)
+            => Read(default, endUT, out notKept, burns);
+
+        private TourKeptBurn Read(SpeedLimits limits, double endUT, out List<string> notKept, params (double, double)[] burns)
         {
             notKept = new List<string>();
             return TourKeptBurn.Read(Orbits(endUT, burns), endUT, world.Bodies.GravParameter("Sun"),
-                (some, until) => new TourArc { StartUT = some[0].startUT, EndUT = until, PartTurnSeconds = until - some[0].startUT }, notKept);
+                (some, until) => new TourArc { StartUT = some[0].startUT, EndUT = until, PartTurnSeconds = until - some[0].startUT }, notKept, limits);
         }
 
         // catches: a correction taken for a burn that has to stay, and one that has to stay taken for a correction.
@@ -204,6 +207,13 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(2e6, burn.UT, 3);
             Assert.Equal(0.4, burn.Share, 3);
         }
+
+        // catches: a correction as large as the planets are, in a system 2.5 times as large, taken for a burn that has to stay.
+        [Theory]
+        [InlineData(1090.0, false)]
+        [InlineData(1125.0, true)]
+        public void InALargerSystem_ABigBurnIsStronger(double speed, bool kept)
+            => Assert.Equal(kept, Read(SpeedLimits.OfHome(2.5 * 3.5316e12, 600000.0), 5e6, out _, (2e6, speed)) != null);
 
         // catches: a second big burn dropped without a word, and one that ends where the arc does.
         [Fact]

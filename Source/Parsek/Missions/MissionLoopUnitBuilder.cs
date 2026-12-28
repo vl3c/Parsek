@@ -698,6 +698,10 @@ namespace Parsek
                     OriginLock = originLock,
                     OriginRead = originRead,
                 };
+                SpeedLimits limits = request.Limits;
+                if (!SuppressLogging && !limits.AreStock)
+                    ParsekLog.VerboseRateLimited("Mission", "speed-limits|" + mission.Id,
+                        $"MissionLoopUnit: mission='{mission.Name}' its speed limits grow with the home planet: {limits}", 600.0);
                 request.StationsAtMoons = ReadStationsAtMoons(request);
                 LaunchPlanRequest read = request;
                 LaunchPlan asRecorded = launch;
@@ -775,7 +779,7 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
-                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule);
+                AimCoastToStation(stationApproach, stationLock, tree, memberWindowByIndex, committed, bodyInfo, launch.RelaunchSchedule, request.Limits);
                 stationApproach = AddDocksBackAtTheMoon(stationApproach, stationLock, request, launch);
                 stationApproach = AddLaterApproach(
                     stationApproach, launch, mission, tree, memberWindowByIndex, committed);
@@ -796,7 +800,7 @@ namespace Parsek
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
-            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission);
+            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission, request.Limits);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
