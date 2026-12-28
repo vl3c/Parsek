@@ -10574,7 +10574,7 @@ GAME
 							MarkUT = 382.21171081540598
 							DeltaVExpended = 0
 							DragLosses = 2.1979858180142712E-13
-							GravityLosses = 0.40597815072163046
+							GravityLosses = 0.40597815078163046
 							SteeringLosses = 0
 							MarkLAN = 0
 							MarkLatitude = -0.0081422693357001575

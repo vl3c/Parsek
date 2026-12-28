@@ -870,7 +870,7 @@ TRACK_SECTION
 		alt = 1249.2232422244269
 		rotX = 0.117644966
 		rotY = -0.78470695
-		rotZ = 0.495072067
+		rotZ = 0.495078067
 		rotW = 0.353975147
 		body = Kerbin
 		velX = -85.74432

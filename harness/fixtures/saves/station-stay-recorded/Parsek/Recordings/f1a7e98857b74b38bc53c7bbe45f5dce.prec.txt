@@ -10277,7 +10277,7 @@ TRACK_SECTION
 		rotW = 0.9646316
 		body = Kerbin
 		velX = 845.0074
-		velY = 1.50721645
+		velY = 1.50781645
 		velZ = -2070.44067
 		funds = 0
 		science = 0
@@ -19134,7 +19134,7 @@ TRACK_SECTION
 		rotW = 0.70584023
 		body = Kerbin
 		velX = 845.0074
-		velY = 1.50721645
+		velY = 1.50781645
 		velZ = -2070.44067
 		funds = 0
 		science = 0
