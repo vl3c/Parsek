@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain` and `modded-ferram`.
+  `modded-minor-planets`, `modded-terrain`, `modded-strategia` and `modded-ferram`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -587,7 +587,7 @@ Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jo
 `999_Scale_Redist.dll` off the TweakScale Rescaled zip, all pinned; ModularFlightIntegrator and
 KSPCommunityFixes are the dev install's. Ferram changes the flight model of every ship, so no other install
 carries it, and RealChute stays off this one. `test_provlib.ModdedFerramProfileTests` asserts every other key
-equal to modded-restock's. kRPC port base 50520; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
+equal to modded-restock's. kRPC port base 50580; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
 PP-88 and PP-90.
 
 `modded-minor-planets.toml` (2026-12-24, todo PLANET-MOD-SUPPORT-PRIORITY) is `modded-planets` plus
@@ -600,6 +600,12 @@ is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 t
 repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
 right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
 pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
+
+`modded-strategia.toml` (2026-12-28, todo STRATEGIA-SUPPORT) is `stock-minimal` plus three pinned mods:
+ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.0.0 it needs. It is a
+profile of its own because the mod removes stock's strategies, which the strategy lanes on
+`stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
+stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -1024,7 +1030,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-ferram 50520) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-ferram 50580) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

@@ -776,6 +776,27 @@ downloadUrl = "https://github.com/JPLRepo/ResearchBodies/releases/download/V1.13
 sha256 = "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c"
 gamedataFolders = ["REPOSoftTech"]
 
+[restrategia]
+# ReStrategia 2.0.0 (MegaPiggy), MIT: the KSP 1.12 fork of Strategia (todo STRATEGIA-SUPPORT). Source
+# read before the pin; hash equal to CKAN's recorded digest. 335533 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/MegaPiggy/ReStrategia/releases/download/2.0.0/ReStrategia_2.0.0.zip"
+sha256 = "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af"
+gamedataFolders = ["ReStrategia"]
+
+[custombarnkit]
+# CustomBarnKit 1.1.23.1 (sarbian, 2026-11-09), MIT: ReStrategia needs it for the number of strategies
+# per building level. Source read before the pin; hash equal to CKAN's recorded digest. 15266 bytes.
+# Not 1.1.22: its defaults pay reputation for a kerbal's death and add 8000 funds to every hire.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.23.1"
+downloadUrl = "https://github.com/sarbian/CustomBarnKit/releases/download/1.1.23.1/CustomBarnKit-1.1.23.1.zip"
+sha256 = "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b"
+gamedataFolders = ["CustomBarnKit"]
+
 [ksptextureloader]
 # KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
 # 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.

@@ -171,9 +171,13 @@ namespace Parsek
                 tol);
             // A strategy discount on a gross purchase / repair rides the same event net; its
             // own leg rows carry the difference.
-            double strategyLegs = leg.EventType == GameStateEventType.FundsChanged
-                ? SumCausedStrategyFundsLegs(ledgerActions, ut, leg.ExpectedReasonKey)
-                : 0.0;
+            StockPool pool = leg.EventType == GameStateEventType.FundsChanged ? StockPool.Funds
+                : leg.EventType == GameStateEventType.ScienceChanged ? StockPool.Science
+                : StockPool.Reputation;
+            double strategyLegs = SumCausedStrategyLegs(ledgerActions, ut, leg.ExpectedReasonKey, pool);
+            if (strategyLegs != 0.0 && leg.Mode == KscExpectationLegMode.ReputationCurve)
+                strategyLegs = ReputationModule.ApplyReputationCurve(
+                    (float)strategyLegs, (float)(earliestObservedBefore + summedExpected)).actualDelta;
             summedExpected += strategyLegs;
 
             if (Math.Abs(summedExpected - summedObserved) > tol)
@@ -187,22 +191,30 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the signed funds of the strategy conversion legs within
-        /// <see cref="KscReconcileEpsilonSeconds"/> of <paramref name="ut"/> whose named cause
-        /// is a row stock charges under <paramref name="reasonKey"/> through the KSC door: a
-        /// part or upgrade purchase (<c>RnDPartPurchase</c>) or a building repair
-        /// (<c>StructureRepair</c>). Stock applies such a discount inside the same
-        /// <c>FundsChanged</c> as the gross charge, so the expectation is gross plus these.
+        /// Pure: the signed <paramref name="wanted"/> amount (reputation before the curve) of the
+        /// strategy conversion legs within <see cref="KscReconcileEpsilonSeconds"/> of
+        /// <paramref name="ut"/> whose named cause is a row stock charges under
+        /// <paramref name="reasonKey"/> through the KSC door: a part or upgrade purchase
+        /// (<c>RnDPartPurchase</c>), a building repair (<c>StructureRepair</c>), a strategy's
+        /// setup (<c>StrategySetup</c>), a hire (<c>CrewRecruited</c>) or a tech node
+        /// (<c>RnDTechResearch</c>). Stock applies such a discount inside the same changed
+        /// event as the gross charge, so the expectation is gross plus these.
         /// 0 for any other reason.
         /// </summary>
-        internal static double SumCausedStrategyFundsLegs(
-            IReadOnlyList<GameAction> ledgerActions, double ut, string reasonKey)
+        internal static double SumCausedStrategyLegs(
+            IReadOnlyList<GameAction> ledgerActions, double ut, string reasonKey, StockPool wanted)
         {
             GameActionType causeType;
             if (string.Equals(reasonKey, "RnDPartPurchase", StringComparison.Ordinal))
                 causeType = GameActionType.FundsSpending;
             else if (string.Equals(reasonKey, "StructureRepair", StringComparison.Ordinal))
                 causeType = GameActionType.FacilityRepair;
+            else if (string.Equals(reasonKey, "StrategySetup", StringComparison.Ordinal))
+                causeType = GameActionType.StrategyActivate;
+            else if (string.Equals(reasonKey, "CrewRecruited", StringComparison.Ordinal))
+                causeType = GameActionType.KerbalHire;
+            else if (string.Equals(reasonKey, LedgerOrchestrator.TechResearchScienceReasonKey, StringComparison.Ordinal))
+                causeType = GameActionType.ScienceSpending;
             else
                 return 0.0;
             if (ledgerActions == null)
@@ -220,7 +232,7 @@ namespace Parsek
                     continue;
                 StockPool pool;
                 float signed;
-                if (ConversionLegBinding.TryGetLegAmount(row, out pool, out signed) && pool == StockPool.Funds)
+                if (ConversionLegBinding.TryGetLegAmount(row, out pool, out signed) && pool == wanted)
                     sum += signed;
             }
             return sum;

@@ -1,7 +1,7 @@
 # Ferram Aerospace Research: its parachutes in a recorded flight, on a dropped stage and in pictures, its flaps and spoilers in motion
 
 A new install, `modded-ferram` (modded-restock plus Ferram Aerospace Research 0.17.0.13, KSPBurst without
-its compiler and Scale_Redist.dll; ports 50520), and four lanes on it (todo FERRAM-CHUTES-AND-FLAPS).
+its compiler and Scale_Redist.dll; ports 50580; the four flights of 2026-12-28 had 50520), and four lanes on it (todo FERRAM-CHUTES-AND-FLAPS).
 Ferram turns every stock parachute into its own `RealChuteFAR`. FERR-1 records one in a pad hop and opens
 it again on the rewatch, FERR-2 is ASR-11 with Ferram's chutes, PP-88 photographs the opened ghost canopies
 beside the real ones, PP-90 presses every stock control surface, which Ferram gave its own module, as a

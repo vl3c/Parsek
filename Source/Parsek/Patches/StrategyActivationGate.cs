@@ -149,9 +149,11 @@ namespace Parsek.Patches
                 var rows = index.StrategyRows(id);
                 double activateUT = rows.UTAt(rows.LastAtOrBefore(now));
                 float factor = StrategyStatePatcher.CommittedActivationFactor(id, activateUT, byId[id].Factor);
+                bool on;
                 using (SuppressionGuard.ResourcesAndReplay())
-                    byId[id].Load(StrategyStatePatcher.BuildActivationNode(id, activateUT, factor));
-                if (byId[id].IsActive)
+                    on = StrategyStatePatcher.SwitchOnWithoutCapture(
+                        byId[id], system.Strategies, activateUT, factor, index.StrategyRows);
+                if (on)
                 {
                     activated++;
                     ParsekLog.Info(Tag,

@@ -270,7 +270,8 @@ namespace Parsek
         /// </summary>
         internal static List<StrategyConversionLeg> EvaluateLegs(StrategyConversionQuery q)
         {
-            return EvaluateLegs(q, IsNominalChannelFundsReason(q.Reason));
+            List<StrategyConversionLeg> legs = EvaluateLegs(q, IsNominalChannelFundsReason(q.Reason));
+            return IsObservedReputationReason(q.Reason) ? WithoutReputation(legs) : legs;
         }
 
         /// <summary>
@@ -297,6 +298,11 @@ namespace Parsek
         /// computed the way stock's <c>GetRepairsCost</c> is, before the query.</item>
         /// <item><c>ContractPenalty</c> - <c>ContractFail</c> / <c>ContractCancel</c> carry
         /// <c>contract.FundsFailure</c> / the cancellation lerp, both configured.</item>
+        /// <item><c>StrategySetup</c> - the activation row carries the strategy's
+        /// <c>InitialCostFunds</c>; Strategia takes the price of the level already running off
+        /// it.</item>
+        /// <item><c>CrewRecruited</c> - the hire row carries <c>GetRecruitHireCost</c>; Strategia
+        /// multiplies it.</item>
         /// </list>
         ///
         /// <para>Stock's <c>AgressiveNegotiations</c> multiplies funds under
@@ -339,7 +345,32 @@ namespace Parsek
                 || string.Equals(reason, "Progression", System.StringComparison.Ordinal)
                 || string.Equals(reason, "RnDPartPurchase", System.StringComparison.Ordinal)
                 || string.Equals(reason, "StructureRepair", System.StringComparison.Ordinal)
-                || string.Equals(reason, "ContractPenalty", System.StringComparison.Ordinal);
+                || string.Equals(reason, "ContractPenalty", System.StringComparison.Ordinal)
+                || string.Equals(reason, "StrategySetup", System.StringComparison.Ordinal)
+                || string.Equals(reason, "CrewRecruited", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: the reasons whose reputation row records what stock applied, a strategy's share
+        /// included, so a reputation leg would count that share twice: a kerbal's death
+        /// (<c>KerbalDeathRepPenalty</c> copies the <c>ReputationChanged(VesselLoss)</c> event), a
+        /// declined contract and a currency exchanger's input. No stock strategy names one of
+        /// them; Strategia's Media Circus takes 25 to 75 reputation more under
+        /// <c>VesselLoss</c>. <c>Reputation.AddReputation</c> fires the query, and with it the
+        /// strategy's share, before its own changed event (decompiled), so the first event
+        /// already holds both.
+        /// </summary>
+        internal static bool IsObservedReputationReason(string reason)
+        {
+            return string.Equals(reason, "VesselLoss", System.StringComparison.Ordinal)
+                || string.Equals(reason, "ContractDecline", System.StringComparison.Ordinal)
+                || string.Equals(reason, "StrategyInput", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>Pure: <paramref name="legs"/> without the reputation ones.</summary>
+        internal static List<StrategyConversionLeg> WithoutReputation(List<StrategyConversionLeg> legs)
+        {
+            return legs.FindAll(l => l.Currency != StrategyConversionCurrency.Reputation);
         }
 
         /// <summary>The stock reason of a facility repair's funds debit.</summary>
