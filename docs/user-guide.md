@@ -416,7 +416,7 @@ Ghosts:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| Ghost audio | 70% | Volume multiplier for ghost engines, RCS, decouplers, and explosions. Set to 0% to mute |
+| Ghost audio | 70% | Volume multiplier for ghost engines and explosions. Set to 0% to mute |
 
 There is no "Show ghosts in Tracking Station" setting, and never has been. Ghosts always get their Tracking Station presence.
 

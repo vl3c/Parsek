@@ -100,6 +100,54 @@ namespace Parsek.Tests
             Assert.Null(outcome.DeclinedRiderId);
         }
 
+        // catches: a turned stage that jumps from the turned way out of Duna to its recorded orbit round the Sun.
+        [Fact]
+        public void ATurnedStageThatLeaves_EndsAtTheEdge()
+        {
+            var space = new TurnedBodies("Duna", "Ike");
+            var way = new List<OrbitSegment>
+            {
+                Seg("Duna", 1.0, 2.0, predicted: true), Seg("Ike", 2.0, 3.0, predicted: true), Seg("Sun", 3.0, 4.0, predicted: true),
+            };
+            Assert.Equal(new[] { "Duna", "Ike" }, OrbitArrivalTurn.EndsWhereItLeaves(way, space).ConvertAll(o => o.bodyName));
+            // What was recorded stays, and so does a way that comes back.
+            way[2] = Seg("Sun", 3.0, 4.0);
+            Assert.Same(way, OrbitArrivalTurn.EndsWhereItLeaves(way, space));
+            way[2] = Seg("Sun", 3.0, 4.0, predicted: true);
+            way.Add(Seg("Duna", 4.0, 5.0, predicted: true));
+            Assert.Same(way, OrbitArrivalTurn.EndsWhereItLeaves(way, space));
+            Assert.Null(OrbitArrivalTurn.EndsWhereItLeaves(null, space));
+        }
+
+        // catches: a probe or stage let go in the last seconds of a landing that keeps the ship from being turned, because it names
+        // the ship by its first recording, which ended long before; and one let go in orbit that is carried although the ship's
+        // own orbit is the thing it is drawn against.
+        [Theory]
+        [InlineData(ReferenceFrame.Absolute, true)]
+        [InlineData(ReferenceFrame.OrbitalCheckpoint, false)]
+        public void AReleaseRecordedAgainstTheShip_IsAskedAboutWhatTheShipFlewThen(ReferenceFrame shipThen, bool carried)
+        {
+            var climb = new Recording { RecordingId = "climb", ChainId = "ship", ChainIndex = 0 };
+            climb.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 10.0, 20.0));
+            var way = new Recording { RecordingId = "way", ChainId = "ship", ChainIndex = 1 };
+            way.OrbitSegments.Add(Seg("Duna", 1010.0, 1300.0));
+            var down = new Recording { RecordingId = "down", ChainId = "ship", ChainIndex = 2 };
+            down.TrackSections.Add(Frames(shipThen, "Duna", 1300.0, 1400.0));
+            var otherBranch = new Recording { RecordingId = "other", ChainId = "ship", ChainIndex = 2, ChainBranch = 1 };
+            otherBranch.OrbitSegments.Add(Seg("Duna", 1300.0, 1400.0));
+            var probe = new Recording { RecordingId = "probe", ParentAnchorRecordingId = "climb" };
+            probe.TrackSections.Add(RelativeWithShadow(1310.0, 1310.5, "climb", shadow: false));
+            probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Duna", 1310.5, 1390.0));
+
+            var i = Inputs(EligibleLine());
+            i.Members = new List<Recording> { climb, way, down, otherBranch, probe };
+            Assert.Equal(OrbitArrivalTurn.CompanionRelativeAnchor, OrbitArrivalTurn.ClassifyLandingCompanion(probe, i, out _));
+            i.FollowsAnchorsThroughSplits = true;
+            Assert.Equal(carried ? null : OrbitArrivalTurn.CompanionRelativeAnchor,
+                OrbitArrivalTurn.ClassifyLandingCompanion(probe, i, out bool turned));
+            Assert.Equal(carried, turned);
+        }
+
         /// <summary>
         /// Review C4: a new decline applies only to a rider main's own predicate
         /// (<see cref="OrbitArrivalTurn.HoldsInertialDataAfter"/>) already caught, so no landing main
@@ -169,6 +217,22 @@ namespace Parsek.Tests
             OrbitArrivalTurn.LandingEligibilityInputs pastIke = RiderInputs(atIke);
             pastIke.TurnsPastMoons = pastIke.TurnsCompanions = true;
             Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(pastIke, new OrbitArrivalTurn.LandingRiderOutcome()));
+
+            // One whose predicted path leaves Duna only when the flight is over turns too, and ends at the edge.
+            atIke.OrbitSegments.Add(Seg("Sun", 2500.0, 2600.0, predicted: true));
+            atIke.ParentAnchorRecordingId = "ship";
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisMoon, OrbitArrivalTurn.DecideLandingEligibility(pastIke));
+            pastIke.StagesMayLeaveFromUT = 2500.0;
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(pastIke));
+            // Not while the flight goes on, not one the playback would hold at its last point, and no ship.
+            pastIke.StagesMayLeaveFromUT = 2501.0;
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisMoon, OrbitArrivalTurn.DecideLandingEligibility(pastIke));
+            pastIke.StagesMayLeaveFromUT = 2500.0;
+            atIke.ParentAnchorRecordingId = null;
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisMoon, OrbitArrivalTurn.DecideLandingEligibility(pastIke));
+            atIke.ParentAnchorRecordingId = "ship";
+            atIke.IsDebris = false;
+            Assert.Equal(OrbitArrivalTurn.ReasonDebrisMoon, OrbitArrivalTurn.DecideLandingEligibility(pastIke));
 
             // A loiter cut that ends after the arrival and after the release (a destination parking
             // stretch the clock excises, the P4 re-timer's shape): before its end the planet stands
