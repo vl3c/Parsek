@@ -1,7 +1,8 @@
 schema = 1
 id = "BPQ-2-burstpqs-grounded-ghosts"
-# GGH-1 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). Authored
-# 2026-12-28, not flown yet.
+# GGH-1 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). FLOWN
+# 2026-12-28 `2026-12-28_1436`: PASS on attempt 1, 136 s, 40 / 40 ok, Jeb recorded at 0.170 and
+# drawn at 0.169, the seismometer -0.268 and -0.268.
 #
 # BurstPQS computes the ground heights itself, bakes the ground's colliders on worker threads and
 # hands them over a tick or more later than stock. So: a kerbal stands and a seismometer is placed
@@ -10,12 +11,11 @@ id = "BPQ-2-burstpqs-grounded-ghosts"
 #
 # Host, steps and tallies are GGH-1's; see that lane for where they come from.
 #
-# Fast-lane checklist: 1 no other host has BurstPQS; the rest as GGH-1; a check of the lane's
-# length is owed after the first green flight.
+# Fast-lane checklist: 1 no other host has BurstPQS; the rest as GGH-1.
 tier = "operator"
 description = "GGH-1 with BurstPQS: a kerbal and a seismometer he places beside the lander on the Mun are recorded standing on the ground BurstPQS builds, and after Rewind-to-Launch and a reload their ghosts are drawn at the recorded height above it (todo BURSTPQS-SUPPORT)."
 instanceProfile = "modded-terrain"
-tags = ["BPQ-2", "burstpqs", "modded", "eva", "ground-science", "breaking-ground", "ghost-placement", "terrain-clearance", "rewind-to-launch", "mun"]
+tags = ["BPQ-2", "burstpqs", "modded", "eva", "ground-science", "breaking-ground", "ghost-placement", "terrain-clearance", "rewind-to-launch", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded"

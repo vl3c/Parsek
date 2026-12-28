@@ -10,8 +10,8 @@ instanceDir = "automation/modded-terrain"   # created by CLONE
 # install's. Parallax Continued beside BurstPQS is not covered here (its textures are large): the
 # steam-mirror lanes cover it once the owner's Steam install has BurstPQS.
 #
-# The first boot after a provision unpacks the Burst compiler and compiles the mods' jobs
-# (hlib.BOOT_MAINMENU_DEADLINE_BY_PROFILE). EVERY other key is stock-minimal's:
+# The first boot after a provision unpacks the Burst compiler and compiles the mods' jobs: 42 s to
+# the main menu against 27 s for the next one (2026-12-28). EVERY other key is stock-minimal's:
 # test_provlib.ModdedTerrainProfileTests asserts it.
 devSourcedMods = [
   "000_Harmony", "ModuleManager.4.2.3.dll",

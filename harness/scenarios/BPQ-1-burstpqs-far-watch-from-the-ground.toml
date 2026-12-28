@@ -1,7 +1,7 @@
 schema = 1
 id = "BPQ-1-burstpqs-far-watch-from-the-ground"
-# FW-42 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). Authored
-# 2026-12-28, not flown yet.
+# FW-42 WITH BURSTPQS BUILDING THE TERRAIN (todo BURSTPQS-SUPPORT, owner go 2026-12-28). FLOWN
+# 2026-12-28 `2026-12-28_1434`: PASS on attempt 1, 88 s, quads=0, drift 0.18 m (FW-42: 0.16 m).
 #
 # A landed ship whose player watches a ghost far away round the same body stays on its spot while
 # the Mun turns under it. Without BurstPQS stock keeps ground tiles in PQS.LocalSpacePQList and
@@ -11,12 +11,12 @@ id = "BPQ-1-burstpqs-far-watch-from-the-ground"
 #
 # Steps, times and drift bound are FW-42's; see that lane for where they come from.
 #
-# Fast-lane checklist: 1 no other host has BurstPQS; 2 to 8 as FW-42; 9 owed after the first green
-# flight.
+# Fast-lane checklist: 1 no other host has BurstPQS; 2 to 8 as FW-42; 9 88 s of wall, the
+# length FW-42's steps give.
 tier = "operator"
 description = "FW-42 with BurstPQS: the landed Kerbal X on the Mun follows a looped ghost in Mun orbit for 220 s and comes back; BurstPQS keeps the ground turned itself, the ship is released at its rest height, stays LANDED and moves under 0.3 m (todo BURSTPQS-SUPPORT)."
 instanceProfile = "modded-terrain"
-tags = ["BPQ-1", "burstpqs", "modded", "far-watch", "loop-playback", "terrain", "watch-mode", "mun", "airless"]
+tags = ["BPQ-1", "burstpqs", "modded", "far-watch", "loop-playback", "terrain", "watch-mode", "mun", "airless", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-landing-recorded"

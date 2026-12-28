@@ -21,13 +21,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock [2026-12-28, owner asked whether he can install it and for support if it is useful; read, NOT FLOWN]
+## ~~BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock~~ [2026-12-28, owner asked whether he can install it and for support if it is useful; DONE 2026-12-28, no change to the mod needed, lanes BPQ-1 and BPQ-2 green]
 
 - BurstPQS (Phantomical, MIT, 1.0.36 read at its tag) computes the terrain in compiled jobs on several cores. It saves nothing in the save, and falls back to stock on a planet whose terrain it cannot handle.
-- What it changes under Parsek: `PQS.LocalSpacePQList` stays empty, because it places and turns every terrain tile itself when the body's frame flips (a postfix on `CelestialBody.CBUpdate`), and ground colliders arrive a tick or more later than stock's.
-- By reading, nothing in Parsek breaks: `FarWatchTerrainAlign` finds no tile to turn and passes, and the hand-back waits several ticks for the ground before it releases a landed ship.
-- Tests: install `modded-terrain`, lanes BPQ-1 (FW-42 on it: the landed ship after a far watch) and BPQ-2 (GGH-1 on it: ghosts on the ground).
-- Left: fly both lanes; fix what they show; then README's Supported Mods, the roadmap and mod-compatibility-notes. Parallax Continued beside it has its own part in BurstPQS and is covered by the steam-mirror lanes (GGH-2, MRW-18, FW-34) only once the owner's Steam install has the mod.
+- What it changes under Parsek: `PQS.LocalSpacePQList` stays empty, because it places and turns every terrain tile itself when the body's frame flips (a postfix on `CelestialBody.CBUpdate`), and ground colliders arrive a tick or more later than stock's. `FarWatchTerrainAlign` finds no tile to turn and passes, and the hand-back waits several ticks for the ground before it releases a landed ship.
+- Flown on the Mun on the install `modded-terrain`: BPQ-1 (`2026-12-28_1434`, the landed ship after a far watch, drift 0.18 m against 0.16 m without the mod) and BPQ-2 (`2026-12-28_1436`, ghosts on the ground, at most 0.001 m off).
+- Not flown: BurstPQS with Parallax Continued, which it has its own part for. The steam-mirror lanes GGH-2, MRW-18 and FW-34 cover the pair at their next run once the owner's Steam install has the mod.
 
 ---
 
