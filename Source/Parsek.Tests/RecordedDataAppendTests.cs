@@ -21,7 +21,7 @@ namespace Parsek.Tests
         private static IList ListOf(Recording rec, Type listType)
         {
             FieldInfo[] fields = typeof(Recording).GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                .Where(f => f.FieldType == listType && !f.Name.StartsWith("PreReFlyAnchor", StringComparison.Ordinal)).ToArray();
+                .Where(f => f.FieldType == listType && !f.IsNotSerialized).ToArray();
             return (IList)Assert.Single(fields).GetValue(rec);
         }
 
