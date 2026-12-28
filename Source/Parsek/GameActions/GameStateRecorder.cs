@@ -763,6 +763,9 @@ namespace Parsek
         // Resource tracking for threshold checks
         private double lastFunds = double.NaN;
         private double lastScience = double.NaN;
+        /// <summary>UT of the last science charge stock's research path made and no tech event
+        /// has taken yet (<see cref="NoteTechCharge"/>); NaN for none.</summary>
+        private double untakenTechChargeUt = double.NaN;
         private float lastReputation = float.NaN;
 
         internal const double FundsThreshold = 100.0;
@@ -1209,6 +1212,7 @@ namespace Parsek
         {
             double oldScience = lastScience;
             lastScience = newScience;
+            NoteTechCharge(reason.ToString(), oldScience, newScience, Planetarium.GetUniversalTime());
 
             if (SuppressResourceEvents)
             {
@@ -1329,6 +1333,7 @@ namespace Parsek
             }
             if (float.IsNaN(oldReputation)) return;
             float delta = newReputation - oldReputation;
+            if (FileModReputationChange(reason, delta)) return;
             if (IsReputationDeltaBelowThreshold(delta, reason))
             {
                 ParsekLog.VerboseRateLimited("GameStateRecorder", "reputation-threshold",
@@ -1460,6 +1465,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Files a reputation change that belongs to a supported mod's open
+        /// <see cref="ModMoneyScope"/>, at the amount stock applied
+        /// (<see cref="LiveOnlyIncome.CaptureModReputation"/>). True when the change is the mod's,
+        /// also when it is too small to file: the handler then emits no event for it.
+        /// </summary>
+        private static bool FileModReputationChange(TransactionReasons reason, float delta)
+        {
+            string modReason = ModMoneyScope.ReasonFor(reason);
+            if (modReason == null || IsReplayingActions)
+                return false;
+            bool filed = LiveOnlyIncome.CaptureModReputation(delta, Planetarium.GetUniversalTime(), modReason);
+            ParsekLog.Verbose("GameStateRecorder",
+                $"Reputation change {delta.ToString("+0.###;-0.###;0", CultureInfo.InvariantCulture)} ({reason}) is " +
+                $"'{modReason}' reputation, filed={filed} - no changed event");
+            return true;
+        }
+
+        /// <summary>
         /// True for a science change a mod makes to the award stock is paying
         /// (<see cref="ConversionCauseScope.IsCorrection"/>). <see cref="OnCurrencyModified"/>
         /// already filed its row, bound to the award's; the award's own ScienceChanged capture
@@ -1561,6 +1584,10 @@ namespace Parsek
         internal static void CaptureConversionLegs(StrategyConversionQuery snapshot, double ut)
         {
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
+            // Inside a mod's money scope the reputation row holds everything stock applied, a
+            // strategy's share too (FileModReputationChange).
+            if (ModMoneyScope.CurrentReason != null)
+                legs = StrategyConversionCapture.WithoutReputation(legs);
             bool correction = ConversionCauseScope.IsCorrection(snapshot.Reason);
             if (correction)
                 legs = StrategyConversionCapture.WithAwardCorrection(legs, snapshot);

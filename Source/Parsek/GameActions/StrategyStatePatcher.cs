@@ -230,13 +230,9 @@ namespace Parsek
                 ids.Sort(StringComparer.Ordinal);
                 for (int i = 0; i < ids.Count; i++)
                 {
-                    string[] tags = null;
-                    for (int j = 0; j < stockStrategies.Count; j++)
-                        if (stockStrategies[j].Id == ids[i]) { tags = stockStrategies[j].Tags ?? new string[0]; break; }
-                    if (tags == null) continue;
                     var others = new HashSet<string>(after, StringComparer.Ordinal);
                     others.Remove(ids[i]);
-                    if (StrategyReservationPredicates.StockHasConflictingActiveStrategies(stockStrategies, others, tags))
+                    if (StrategyReservationPredicates.RefusesActivation(stockStrategies, others, ids[i]))
                         plan.Conflicting.Add(ids[i]);
                 }
             }
@@ -369,7 +365,8 @@ namespace Parsek
 
         /// <summary>
         /// The node <c>Strategy.Load</c> reads to switch a strategy on: its activation date
-        /// and commitment factor. No EFFECT nodes, so each effect keeps its config state.
+        /// and commitment factor. No EFFECT nodes, so each effect keeps its config state
+        /// (<see cref="SwitchOnWithoutCapture"/> adds what a mod's effect has to remember).
         /// </summary>
         internal static ConfigNode BuildActivationNode(string strategyId, double activateUT, float factor)
         {
@@ -542,6 +539,11 @@ namespace Parsek
                     "PatchStrategies: null StrategiesModule - skipping");
                 return;
             }
+            if (StrategyStockCallScope.IsOpen)
+            {
+                ParsekLog.Verbose(Tag, "PatchStrategies: stock is switching a strategy - left to the recalculation after it");
+                return;
+            }
             if (KspStatePatcher.SuppressUnityCallsForTesting)
             {
                 ParsekLog.Verbose(Tag, "PatchStrategies: Unity calls suppressed for testing - skipping");
@@ -610,8 +612,7 @@ namespace Parsek
             var ordered = new List<StrategyTagInfo>(system.Strategies.Count);
             for (int i = 0; i < system.Strategies.Count; i++)
             {
-                var s = system.Strategies[i];
-                ordered.Add(new StrategyTagInfo(s?.Config?.Name, s?.Config != null ? s.GroupTags : null));
+                ordered.Add(StrategiaStrategies.Describe(system.Strategies[i]));
             }
             // The same committed-rows predicate the Strategy.Update() prefix holds an expiry
             // on, so the patch never switches off what the prefix keeps on.
@@ -651,8 +652,7 @@ namespace Parsek
                 float factor;
                 if (!atNow.ActivateUT.TryGetValue(id, out activateUT)) activateUT = now;
                 if (!atNow.Factor.TryGetValue(id, out factor) || float.IsNaN(factor)) factor = s.Factor;
-                s.Load(BuildActivationNode(id, activateUT, factor));
-                if (s.IsActive) activated++;
+                if (SwitchOnWithoutCapture(s, system.Strategies, activateUT, factor, index.StrategyRows)) activated++;
                 else failed++;
             }
 
@@ -708,6 +708,31 @@ namespace Parsek
             strategy.Unregister();
             IsActiveField.SetValue(strategy, false);
             return true;
+        }
+
+        /// <summary>
+        /// Switches a stock strategy on at its committed date with no charge and no capture:
+        /// <c>Strategy.Load</c>, with the memory a Strategia effect needs
+        /// (<see cref="StrategiaStrategies.AddEffectMemory"/>). Callers run it inside
+        /// <c>SuppressionGuard.ResourcesAndReplay()</c>. Shared by the state patch and
+        /// <c>Patches.StrategyActivationGate</c>. True when stock has it on afterwards.
+        /// </summary>
+        internal static bool SwitchOnWithoutCapture(Strategies.Strategy strategy, IList<Strategies.Strategy> all,
+            double activateUT, float factor, Func<string, StrategyCommittedRows> rowsOf)
+        {
+            ConfigNode node = BuildActivationNode(strategy.Config.Name, activateUT, factor);
+            StrategiaStrategies.AddEffectMemory(node, strategy, all, activateUT,
+                id => SwitchesOffAt(rowsOf != null ? rowsOf(id) : null, activateUT));
+            strategy.Load(node);
+            return strategy.IsActive;
+        }
+
+        /// <summary>Pure: the committed state at <paramref name="ut"/> is a deactivation made at
+        /// that very moment.</summary>
+        internal static bool SwitchesOffAt(StrategyCommittedRows rows, double ut)
+        {
+            int last = rows != null ? rows.LastAtOrBefore(ut) : -1;
+            return last >= 0 && !rows.IsActivation(last) && Math.Abs(rows.UTAt(last) - ut) < 1e-6;
         }
 
         internal static void RefreshAdministration()

@@ -620,7 +620,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-discovery.toml"}, holders)
+        self.assertEqual({"modded-discovery.toml", "modded-strategia.toml"}, holders)
+        self.assertEqual(["modded-discovery.toml"],
+                         [n for n in names if any(o.get("pin") == "researchbodies"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
+    def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
+                            ["ReStrategia"]),
+            "custombarnkit": ("1.1.23.1", "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b",
+                              ["CustomBarnKit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-strategia.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
