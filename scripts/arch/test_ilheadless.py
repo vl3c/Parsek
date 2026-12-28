@@ -22,6 +22,7 @@ import re
 import sys
 import tomllib
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -739,10 +740,27 @@ class RealTreeHeadlessTests(unittest.TestCase):
         return headless.analyse(index, config, modules or self.modules)
 
     def pure_headless(self, module="Core"):
-        """A headless method of `module` that cannot reach the game and calls nothing in the assembly."""
-        return min(k for k, e in self.facts["methods"].items()
-                   if self.index.module(e["type"]) == module and k not in self.reach and not e["calls"]
-                   and not e["compilerGenerated"] and "abstract" not in e["flags"] and "::.ctor" not in k)
+        """A headless method of `module` that cannot reach the game and calls nothing in the assembly. Its callers, theirs
+        and so on are all headless: through a live module in between, a game call planted here is a leak of others too."""
+        callers = defaultdict(set)
+        for k, e in self.facts["methods"].items():
+            for callee in e["calls"]:
+                callers[callee].add(k)
+
+        def only_headless_callers(key):
+            seen, todo = {key}, [key]
+            while todo:
+                more = callers[todo.pop()] - seen
+                if any(self.index.module(self.facts["methods"][k]["type"]) not in self.modules for k in more):
+                    return False
+                seen |= more
+                todo.extend(more)
+            return True
+
+        return next(k for k, e in sorted(self.facts["methods"].items())
+                    if self.index.module(e["type"]) == module and k not in self.reach and not e["calls"]
+                    and not e["compilerGenerated"] and "abstract" not in e["flags"] and "::.ctor" not in k
+                    and only_headless_callers(k))
 
     def edited(self, key, **changes):
         entry = copy.deepcopy(self.facts["methods"][key])

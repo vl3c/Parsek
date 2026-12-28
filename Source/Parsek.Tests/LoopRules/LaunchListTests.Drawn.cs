@@ -116,6 +116,17 @@ namespace Parsek.Tests.LoopRules
             List<Recording> all = PlaybackRows.WithoutTails.ToList();
             GhostPlaybackLogic.LoopUnit unit = UnitOf(loop.Number);
             var probe = new ReplayProbe(world, PlannedLoops.Units, all, unit);
+            // The path a ship left on is drawn until its next dock, where a station was moved since.
+            GhostPlaybackLogic.EarlierLoopRun onItsWay = null;
+            void AsDrawnAt(double ut)
+            {
+                GhostPlaybackLogic.EarlierLoopRun run = UnitOf(loop.Number).EarlierRunAt(ut);
+                if (ReferenceEquals(run, onItsWay))
+                    return;
+                onItsWay = run;
+                unit = UnitOf(loop.Number).At(ut);
+                probe = new ReplayProbe(world, PlannedLoops.Units.TimedAt(ut), all, unit);
+            }
             var positioner = new ParsekFlightGhostPositioner(
                 StateVectorOrbitUpdateCharacterizationTests.Alive((ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight))),
                 new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.None));
@@ -142,12 +153,14 @@ namespace Parsek.Tests.LoopRules
                 }
                 if (stationSeen.Count > 0)
                     dates.AddRange(DockedDates(loop, n));
-                foreach (double ut in dates.OrderBy(d => d))
+                // Before that date an earlier row has its launches.
+                foreach (double ut in dates.Where(d => !(d < loop.FromUT)).OrderBy(d => d))
                     for (int i = 0; i < all.Count; i++)
                     {
                         Recording rec = all[i];
                         string id = ShipRowId.Recorded(rec.RecordingId);
                         own.Clear();
+                        AsDrawnAt(ut);
                         TurnTheStation(probe, loop, ut);
                         if (unit.MemberIndices.Contains(i))
                         {

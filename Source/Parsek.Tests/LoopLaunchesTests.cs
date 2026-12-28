@@ -494,6 +494,24 @@ namespace Parsek.Tests
             AssertReadsBack();
         }
 
+        // catches: launches told ahead that are no longer planned, left in the row because the new plan begins after the last of them.
+        // While none is ahead the row goes on: those of the old plan have flown.
+        [Theory]
+        [InlineData(1.0, 2)]
+        [InlineData(11.5, 2)]
+        [InlineData(12.5, 1)]
+        public void APlanThatBeginsAfterTheLastLaunch_EndsARowWithLaunchesAhead(double gaps, int loops)
+        {
+            Share(60000, Plan(60000));
+            Assert.Equal(13, rows[0].Launches.Count);
+            double now = 60000 + gaps * Gap, far = 50000 + 40 * Gap;
+            Share(now, List("t1", "a", new[] { far, far + Gap }));
+            Assert.Equal(loops, rows.Count);
+            Assert.All(rows.Take(rows.Count - 1), r => Assert.True(r.UntilUT == now && LoopLaunches.Ahead(r, now) == 0));
+            Assert.Equal(new[] { far, far + Gap }, rows.Last().Launches.Where(l => l.UT > now).Select(l => l.UT));
+            AssertReadsBack();
+        }
+
         // ------------------------------------------------------------------ against a brute-force answer
 
         /// <summary>

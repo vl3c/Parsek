@@ -2446,7 +2446,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   - *Supply routes* (built 2026-12-27) are told like the loops to moons, always launch by launch, since a ship may stay home. While the route sends its ships
     the next ones are told ahead. From the sync on that finds a ship at home, none to come is told until one leaves again, and one that was told and stayed home
     is taken back; those that flew stay. Before a pause that waits for a run to end, and for "Send once", only the ship under way is told. A paused or deleted route ends its
-    row at the date the rival's game noticed it, and a ship under way is gone then, as in that game. What it carries, what a station holds,
+    row at the date the rival's game noticed it, and a ship under way is gone then, as in that game. When a station is moved while a ship is on its way,
+    that ship flies on to its next dock along the path it left on, as its owner sees it (`LaunchStretches.OnItsWay.cs`). What it carries, what a station holds,
     what it costs and why it waits are not in the file, nor that it is a route. A route that cannot be told, by the
     same reasons as a loop, shows its recorded flight once and nothing after it. A flight has a loop or a route, never both.
   - *What the viewer does:* no loop code of his game runs for it. A launch is a copy of the flight with later dates in a place of its own

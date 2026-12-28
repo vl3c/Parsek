@@ -55,12 +55,12 @@ namespace Parsek
             foreach (RaceGameMod mod in ticked)
                 Add(body, "mod", mod.FolderName, Cell(mod.Title), Cell(mod.Version));
             foreach (IGrouping<string, RaceTechNode> node in seen.Nodes.GroupBy(n => n.Id))
-                Add(body, "node", node.First().Line);
+                Add(body, "node", node.First().AsLine);
             AddAll(body, "upgrade", shipped.Upgrades, seen.Upgrades);
             AddAll(body, "experiment", shipped.Experiments, seen.Experiments);
             AddAll(body, "resource", shipped.Resources, seen.Resources);
             foreach (KeyValuePair<string, double[]> value in shipped.World.Physics)
-                Add(body, "physics", value.Key, RaceWorldValues.Line(value.Value));
+                Add(body, "physics", value.Key, RaceWorldValues.LineOf(value.Value));
 
             var planets = new Dictionary<string, double[]>(shipped.World.Planets);
             foreach (KeyValuePair<string, double[]> planet in world.Planets)
@@ -71,7 +71,7 @@ namespace Parsek
             foreach (KeyValuePair<string, double[]> planet in planets)
             {
                 string science;
-                Add(body, "world", planet.Key, RaceWorldValues.Line(planet.Value));
+                Add(body, "world", planet.Key, RaceWorldValues.LineOf(planet.Value));
                 Add(body, "body", planet.Key, seen.Bodies.TryGetValue(planet.Key, out science) ? science : shipped.Bodies[planet.Key]);
             }
             AddParts(body, shipped, seen, ticked);

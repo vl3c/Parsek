@@ -129,7 +129,7 @@ namespace Parsek
         }
 
         /// <summary>The node as a line of the dump and the table.</summary>
-        internal string Line => string.Join("|", Id, Cost, AnyToUnlock ? "True" : "False", HideEmpty ? "True" : "False",
+        internal string AsLine => string.Join("|", Id, Cost, AnyToUnlock ? "True" : "False", HideEmpty ? "True" : "False",
             string.Join(",", Parents));
     }
 
