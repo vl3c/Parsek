@@ -171,6 +171,12 @@ namespace Parsek.TestCommands
                 for (int s = 0; s < row.poses.Length; s++)
                 {
                     ModPoseRow pose = row.poses[s];
+                    // No button moves a docking tube's head: only another port does.
+                    if (pose.kind == ModPoseKind.ClipPair)
+                    {
+                        excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
+                        break;
+                    }
                     if (string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
                     if (!Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {

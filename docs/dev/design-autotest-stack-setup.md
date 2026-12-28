@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-ferram`, `modded-background` and `modded-wildblue`.
+  `modded-minor-planets`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-background` and `modded-wildblue`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -584,6 +584,12 @@ unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
 50500. Lanes BPQ-1 and BPQ-2.
 
+`modded-range.toml` (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT) is `stock-minimal` plus one pinned mod,
+Physics Range Extender 1.22.0 (23 KB, no dependencies) with its own default settings, 100 km. It is an
+install of its own because the mod changes the load ranges of every ship of every save flown on it.
+`test_provlib.ModdedRangeProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50560. Lanes PP-98 and PP-99.
+
 `modded-ferram.toml` (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS) is `modded-restock` plus Ferram Aerospace
 Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jobs run uncompiled) and
 `999_Scale_Redist.dll` off the TweakScale Rescaled zip, all pinned; ModularFlightIntegrator and
@@ -650,7 +656,8 @@ it (Scatterer, EVE volumetric clouds, Parallax, TUFX, Firefly, ReStock, Waterfal
 rest), so the render lanes of todo RENDER-PROBE-WHITE-MASK can fly where the owner sees
 the white mask; no other profile carries Scatterer or EVE. The provisioned copy is
 PERMANENT (owner, 2026-12-03): it is kept for later mod-compatibility testing, and
-nothing tears it down or removes it automatically (`--remove` refuses copy 1 by design,
+nothing tears it down or removes it automatically (`--remove` refuses copy 1 and
+`--remove-finished-profile` refuses this profile, both by design,
 no tool deletes a copy on its own, a full run provisions only the profiles its plan
 flies). Five profile keys, all optional and absent from every other profile
 (`test_base_install.SteamMirrorProfileTests` pins that), make it work; a profile without
@@ -1044,7 +1051,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-ferram 50580, modded-background 50620, modded-wildblue 50800) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-wildblue 50800) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
@@ -1077,6 +1084,13 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   tree, so the delete can never follow a junction into the dev install. It logs
   to stdout only, since the instance's `provision-log.txt` is being deleted.
   `--remove` with `--repair` is refused.
+- **A finished profile's own copy (`--remove-finished-profile`; owner, 2026-12-28:
+  "yes, if they're disposable").** The one option that deletes copy 1, for the owner's
+  cleanup command; a test session never passes it. Same guards as above, no other
+  option beside it but `--dry-run`, and `EC-PRE` for `provlib.ALWAYS_KEPT_PROFILES`
+  (stock-minimal, steam-mirror, modded-parts). Whether a profile is finished is the
+  cleanup command's list, not decided here. The gain is small: 3.44 GB of
+  each copy are hard links to the dev install, so a copy frees 0.3 to 3 GB.
 
 ## Edge Cases
 

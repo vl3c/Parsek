@@ -16,9 +16,11 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
 # its readouts are IMGUI, which the pictures hide),
+# and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
-# and Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92
+# Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
+# and Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -232,6 +234,18 @@ pin = "dockingfunctions"
 reason = "Owner request 2026-12-23: DockingFunctions 1.0.11, needed by IR-ConnectionSystem; lanes PP-47 / PP-48."
 
 [[optionalMods]]
+name = "IRCanadarm"
+required = true
+pin = "ircanadarm"
+reason = "Owner request 2026-12-28: IR-Canadarm 1.0.3, its arms, latching ends and grapple fixtures; lanes PP-100 / PP-101."
+
+[[optionalMods]]
+name = "IRKinematics"
+required = true
+pin = "irkinematics"
+reason = "Owner request 2026-12-28: IR-Kinematics 1.0.307, installed beside the arms; lanes PP-100 / PP-101."
+
+[[optionalMods]]
 name = "HullcamVDS"
 required = true
 pin = "hullcamvds"
@@ -266,6 +280,24 @@ name = "Impact"
 required = true
 pin = "impact"
 reason = "Owner request 2026-12-28: Impact! 1.9.2, its gun and its large spectrometer; lanes PP-91 / PP-92."
+
+[[optionalMods]]
+name = "Shabby"
+required = true
+pin = "shabby"
+reason = "2026-12-28: the shader loader Conformal Decals needs; no parts."
+
+[[optionalMods]]
+name = "ConformalDecals"
+required = true
+pin = "conformaldecals"
+reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
+
+[[optionalMods]]
+name = "FlexibleDocking"
+required = true
+pin = "flexibledocking"
+reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

@@ -137,7 +137,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a route to another planet and back, and every flight past a third planet. A loop to another
-planet and back in one recording sends a ship at every window too (12-25): Duna and back, 1,127 days long, flies two ships, one every 910 days. Every launch of a route is checked against the room that all ships under way
+planet and back in one recording sends a ship at every window too (12-25): Duna and back, 1,127 days long, flies two ships, one every 910 days, also when nobody set the interval (since 1.0.7). Every launch of a route is checked against the room that all ships under way
 leave and against what the start station has; a ship that stays home is not shown until its own next launch, the others stay in view. "Every N" counts the
 windows of all ships together. After "Send once", or with a pause after this run, only the one ship flies. A route that ran with one ship until now finishes
 that one, and the others leave from then on. Its stops may lie further apart than a window, with several ships between the first and the last.
@@ -230,6 +230,10 @@ player's own pushes. When the undock is recorded and the station gets no piece o
 is left out, because the push of the undock is not in that orbit. A station with no crew and no command part gets no recorded undock at all: what follows in that
 recording is the ship's own flight home, so such a station is judged by the orbit it had at the dock. The coast had to be fitted first: a slide from the recorded path to the live station
 between 2,300 m and 200 m is about 37 m/s for 500 m, and about 940 m/s for a push of 10 m/s in low orbit (up to 12.5 km off).
+On the ground the limit is 100 m, the one he gave for a base that takes over from a lost one (12-13), and the place is read the same way: where the recorded flight leaves
+the base, a drive while docked or of its own in that flight included. BUILT 2026-12-28 for routes, for a stop's base and the base a route starts at (`RouteBasePlace.cs`,
+`RouteBaseGate.cs`); before that only stations in orbit were checked, and a base that was driven away still got its cargo while the ship docked at the empty spot. A
+base in a recording from before 2026-09, known by the number of its craft file alone, is not checked: that number may belong to a later launch of the same craft.
 In all 23 recorded docks in orbit whose station is in the save, the station nobody touched is still on the orbit it was left on (`StationLeftOrbitTests`).
 
 Worked out from that, case by case:
@@ -237,6 +241,7 @@ Worked out from that, case by case:
 | Case | Loop | Route |
 |---|---|---|
 | Nobody touched the station since the recording | Leaves when the real one is in place, docks with it, undocks and flies on to its end | Leaves when the real one is in place |
+| The player drove a base on the ground more than 100 m from its place | Goes on where the recording was flown | Holds, and goes on by itself when the base is back within 100 m |
 | The player flew the station on, from the tip of its recording | Goes on with a ghost of the station, and shows the flight to its end, the way home too | Holds: the cargo would arrive where no station is |
 | The station was refuelled, extended or docked to a bigger ship, on the same orbit | Docks with the real one | Docks at the same part, on the bigger ship, and fills what it has now |
 | The station was destroyed or recovered | Goes on with the ghost | Stops there: no new target in orbit; on the ground a base within 100 m takes over |

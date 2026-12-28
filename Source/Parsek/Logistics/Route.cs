@@ -563,6 +563,10 @@ namespace Parsek.Logistics
         /// </summary>
         internal string LoopUnitInputsInPlace;
 
+        /// <summary>Runtime-only (NOT serialized): where the route's bases on the ground belong and
+        /// stand (<c>RouteBaseGate</c>).</summary>
+        internal RouteBaseReadings BaseReadings;
+
         /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery

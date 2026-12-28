@@ -43,7 +43,9 @@ namespace Parsek.InGameTests
                     if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Pose, out ModPartModuleRow row)) continue;
                     for (int i = 0; i < row.poses.Length; i++)
                     {
-                        if (!ModPartPoses.HasPose(row.poses[i], prefab.Modules[m])) continue;
+                        // A docking tube's head has cells of its own (FlexoTubeGhostTests).
+                        if (row.poses[i].kind == ModPoseKind.ClipPair
+                            || !ModPartPoses.HasPose(row.poses[i], prefab.Modules[m])) continue;
                         for (int side = 0; side < (row.poses[i].leftFlag != null ? 2 : 1); side++)
                             cases.Add(new PoseCase
                             {

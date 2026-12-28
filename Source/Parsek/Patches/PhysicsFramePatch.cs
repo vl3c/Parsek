@@ -83,7 +83,7 @@ namespace Parsek.Patches
 
                 // VesselPrecalculate.vessel is protected; resolve the vessel
                 // via the GameObject instead.
-                Vessel v = FlightGlobals.ActiveVessel;
+                Vessel v = BorrowedFocus.FlownVessel();
                 if (v == null)
                 {
                     if (ActiveRecorder != null)
