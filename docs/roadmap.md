@@ -778,6 +778,7 @@ In work (owner's go 2026-12-28), not supported yet:
 
 - **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
   check of the part packs that probably work already, and RealPlume as a job of its own.
+- **Impact!** - the shots of its gun and its large spectrometer are built, the test flight is owed.
 - **Career** - Strategia and contract packs (Contract Configurator).
 
 Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,

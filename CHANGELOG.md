@@ -134,6 +134,8 @@ Not released yet.
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
+  unfolds there too. (IMPACT-GUN-SHOTS)
 
 ## 1.0.6
 

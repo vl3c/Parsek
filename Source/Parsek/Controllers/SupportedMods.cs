@@ -103,6 +103,7 @@ namespace Parsek
                 Module(GhostMeshSwitches.FsTextureSwitch, "selectedTexture"),
                 Module(GhostMeshSwitches.FsTextureSwitch2, "selectedTexture", "objectNames", "textureNames", "mapNames",
                     "textureRootFolder")),
+            Mod("Impact!", "Impact", Module("Spectrometer"), Module(ParsekFlightSplitBrancher.ShotModuleName)),
             Mod("USITools", "USITools", Module("ModuleAirbag"), Module("FloaterModule"), Module("LifeBoat"),
                 Module("USIAnimation")),
             Mod("KSPWheel", "KSPWheel", Module(KspWheelModule.BaseModuleName, KspWheelModule.ScaleField, "springRating"),

@@ -16,7 +16,7 @@ namespace Parsek
     // subscriptions (its handlers forward here, so Start / OnDestroy add and remove the same
     // delegates), the Deferred* coroutines, the pending-split and decouple bookkeeping other seams
     // read and the split statics other files name; it reaches this service through SplitBrancher.
-    internal sealed class ParsekFlightSplitBrancher
+    internal sealed partial class ParsekFlightSplitBrancher
     {
         private readonly ParsekFlight host;
 
@@ -1771,6 +1771,7 @@ namespace Parsek
             uint excludePidB = 0u,
             FlightRecorder parentRecorderHint = null)
         {
+            RecordFiredShots(reason);
             int fed = host.FeedUnprocessedDecoupleCapturesToCoalescer(
                 reason, excludePidA, excludePidB, parentRecorderHint);
             bool emitted = EmitPendingSplitNow(reason, parentRecorderHint);

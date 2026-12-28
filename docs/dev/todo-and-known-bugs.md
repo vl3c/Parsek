@@ -38,6 +38,18 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
+## IMPACT-GUN-SHOTS: the shots of Impact!'s gun are missing on a replay, and its large spectrometer stays folded [owner go 2026-12-28; parts of a mod, low; BUILT, not flown]
+
+Impact! (linuxgurugamer/kerbal-impact 1.9.2), read from its source and from decompiled stock 1.12.5.
+
+- Shots: the gun builds its projectile with `AddComponent<Vessel>()` and `Vessel.Initialize()`, so stock raises no decouple, undock or joint break and Parsek never saw the shot leave. Built: `ParsekFlightSplitBrancher.FiredShots.cs` takes it from `onVesselCreate` and records it like a decoupled probe, whether the gun ship is the recorded one, a background one or a watched one (design 4.6).
+- A shot makes no Rewind Point: it cannot be steered (Re-Fly design 1.5; follows the rule for released rocks).
+- Spectrometer: a row in `ModPartModuleTable`.
+- To do: fly PP-88 and PP-89 on a freshly provisioned `modded-parts`, look at the pictures, pin the batch counts.
+- Left out (coordinator, 2026-12-28): a crash result still unsent on a ship of an EARLIER mission is lost when the player rewinds to before the crash, and so is the contract's crash step. Science already sent or recovered stays.
+
+---
+
 ## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
 
 - Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.

@@ -589,6 +589,23 @@ Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and p
 
 **Status:** xUnit-proven; the parts beside their ghosts, lanes PP-47 (the Spectrometron's lights) and PP-48 (both green 2026-12-23).
 
+## Impact! - crash science, a gun and spectrometers
+Todo IMPACT-GUN-SHOTS. Version 1.9.2 (linuxgurugamer/kerbal-impact), read 2026-12-28 from its source. It needs ModuleManager only.
+
+**The gun.** `KineticImpactorExperiment` loads a projectile part, calls `AddComponent<Vessel>()` and `Vessel.Initialize()` on it, clears its parent, pushes it off and moves the focus to it once the part has started. Stock fires `onVesselCreate` from `Initialize` and nothing else: no `onPartUndock`, `onVesselsUndocking`, `onPartDeCouple` or `onPartJointBreak`.
+- The projectile is told by its module `KineticImpactor`. During `onVesselCreate` its part still has the ship's root part as parent, which names the ship that fired it.
+- `ParsekFlightSplitBrancher` notes the shot there and records it from the flight update, or at once when the focus or the recording is about to change. It becomes a branch of the gun ship's recording, cause DECOUPLE, as a controlled child: through the live recorder, through the separation window of a background ship, or by starting the recording of a ship that is only watched. The first shot takes the focus, so the later ones of a series mostly come from a background ship.
+- A shot is no Re-Fly slot. It carries a command module, but nothing that steers it.
+- The mod does not save how many shots are left, so the gun is full again after each scene load. That is the mod's own behaviour.
+
+**The spectrometers.** The large one plays the clip `animationName` when the player deploys it (`Spectrometer`, flag `deployed`, a row in `ModPartModuleTable`). The two small ones name no clip.
+
+**Crash science.** A hard crash on a body without air writes its result into every landed ship with a seismometer and every orbiting ship with a spectrometer in view, unloaded ships too. The mod listens to stock's `onCrash` / `onCollision`, which a replay never fires, so replays make no results.
+
+Known gap. A result not yet sent or recovered, on a ship that belongs to an earlier mission, is lost by a rewind to before the crash; the contract's crash step goes back too. Science already sent stays.
+
+**Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-88 and PP-89 on the `modded-parts` install, not flown yet.
+
 ## Infernal Robotics Next - hinges, rotators and pistons
 Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
 

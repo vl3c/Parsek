@@ -1,0 +1,109 @@
+schema = 1
+id = "PP-89-part-parity-impact-states"
+tier = "operator"
+# PART GHOST PARITY OF THE PART MODS, DEPLOYED STATES (todo IMPACT-GUN-SHOTS). Impact! 1.9.2, every
+# transforming part deployed beside its Parsek ghosts, in LKO on the modded-parts install
+# (harness/provision/profiles/modded-parts.toml). PP-52's shape with the ImpactParts batch.
+#
+# WHAT GETS A CASE. The large spectrometer, which unfolds on the mod's own Spectrometer module (the
+# sweep's `mod-deploy` family). The two small ones carry that module without a clip, and nothing
+# else of the mod moves. The part is photographed beside the ghost its recorded event poses, the one
+# built from the deployed snapshot, and the stowed reference.
+#
+# THE GUN. No sweep fires it, so the ImpactParts batch does (RouteDockCaptureInGameTest.ImpactGun.cs):
+# a ship under recording carries two guns and fires both, the second after the focus came back from
+# the first shot. Each shot must get a recording of its own, sampled on its way, the first through
+# the live recorder and the second through the background one, and neither makes a Rewind Point. The
+# batch's other cell unfolds the spectrometer's ghost.
+#
+# SIZING. Impact! has twelve parts, so one step holds the sweep. The lane stays resumable:
+# three run steps on one label, each stopping itself after 480 s inside a 540 s budget; a step after
+# the sweep is done answers at once. If the last step answers `done=false` the run reads
+# INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate. The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline, and
+# a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The two cells gate.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-52's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the
+# files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity
+# lane of a mod install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, NEVER FLOWN.
+description = "AUTHORED 2026-12-28, NEVER FLOWN (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-89"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Clear the label directory so no earlier run's files mix in.
+  { cmd = "PartParitySweep", args = { label = "pp89", op = "reset" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp89", op = "run", source = "Impact", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The gun, fired twice from a ship under recording, and the spectrometer's own event.
+  { cmd = "RunTests",   args = { category = "ImpactParts" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp89 op=run ok=true label=pp89 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp89 elapsed=[0-9.]+s label=pp89 done=(true|false) ",
+  # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # First flight owed: the split stays open until it is read.
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ImpactParts scene=FLIGHT",
+  # The shots' own proof: which recorder took each of them.
+  "PASSED: RouteDockCaptureInGameTest\\.EachShotOfTheGunIsRecorded ",
+  "\\[Parsek\\]\\[INFO\\]\\[Flight\\] Gun shot: shotPid=[0-9]+ name='[^']+' shipPid=[0-9]+ route=Live ",
+  "\\[Parsek\\]\\[INFO\\]\\[Flight\\] Gun shot: shotPid=[0-9]+ name='[^']+' shipPid=[0-9]+ route=Background ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
+# (1620 s), the in-game batch 300, plus the slower boot of the modded install.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
