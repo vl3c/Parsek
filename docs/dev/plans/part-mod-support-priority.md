@@ -73,8 +73,8 @@ Universal Storage 2, USI Exploration Pack, Freight Transport Technologies, Karbo
 Foundries (the packs from TweakScale on part by part, not in a whole flight). Also
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
-classic TweakScale, StageRecovery. Built 2026-12-28, flights owed: the mods
-of section 9, ReStock's ore converters with them.
+classic TweakScale, StageRecovery. Built and flown 2026-12-28 (PP-66 to PP-69, PP-78 to PP-85): the
+mods of section 9 marked so, ReStock's ore converters with them.
 
 ## 3. The ranked list
 
@@ -307,11 +307,11 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
-| Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flights owed) |
+| Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
-| Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flights owed) |
-| Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flights owed). HabTech Robotics is the part folder HabTech2 bundles, already covered |
+| Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
+| Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
 | RealPlume | 1.10M | Its plumes are drawn, but their spread and transparency settings are not | After the others, a job of its own |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
 
