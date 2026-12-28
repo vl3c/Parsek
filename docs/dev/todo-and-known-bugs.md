@@ -32,6 +32,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~ROUTE-SERVES-A-BASE-DRIVEN-AWAY: a supply route goes on delivering to a base or rover on the ground that the player drove away~~ [FOUND 2026-12-28 by reading the code, not seen in the game; supply routes, medium; FIXED 2026-12-28, lane RVR-36 owed]
+
+- **Should be:** `docs/dev/route-and-loop-rules.md`: a route always meets the real station or base, and holds while it was moved.
+- **Was:** only stations in orbit were checked (`RouteStationOrbitGate`). A base on the ground was found by its identity wherever it stood, so it got its cargo while the ship docked at the old spot. The logistics design said so as built; no ruling of the owner's kept the ground out.
+- **Fix:** `RouteBasePlace` reads where the recordings leave the base, `RouteBaseGate` holds the route while the live one stands more than 100 m from there, for a stop and for the start, with the station hold's row, messages and resume (design 7.2). A base known by its craft file's number alone (recordings from before 2026-09) is not checked.
+- **Checked:** `RouteBaseGateTests`; every committed save with such a dock on the ground has its base within 100 m of its place.
+
 ## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; step 1 BUILT and flown; step 2 OPEN]
 
 - Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".

@@ -204,6 +204,10 @@ namespace Parsek
                 case StationOrbitClass.OtherBody:
                     cause = station + " now orbits another body";
                     break;
+                case StationOrbitClass.LeftItsPlace:
+                    cause = station + " was moved away from its place on this route";
+                    fix = "put it back within 100 m of it to resume deliveries";
+                    break;
                 case StationOrbitClass.Moved when movedBySpeed:
                     cause = station + " now passes the docking point at a different speed";
                     break;
@@ -216,10 +220,11 @@ namespace Parsek
         }
 
         /// <summary>The screen message when a supply route's station hold ends. Pure.</summary>
-        internal static string FormatRouteResumedMessage(string routeName, string stationName)
+        internal static string FormatRouteResumedMessage(
+            string routeName, string stationName, StationOrbitClass heldFor = StationOrbitClass.Moved)
         {
             return RouteHead(routeName) + " resumed: " + NameOr(stationName, StationFallbackName)
-                + " is back on its recorded orbit.";
+                + (heldFor == StationOrbitClass.LeftItsPlace ? " is back in its place." : " is back on its recorded orbit.");
         }
 
         // The fix half as its own sentence.
@@ -497,6 +502,7 @@ namespace Parsek
             }
 
             string releasedStation = e.HeldStationName ?? reading.StationName;
+            StationOrbitClass heldFor = e.Class;
             e.Cancelled = held;
             e.Class = cls;
             e.MovedBySpeed = movedBySpeed;
@@ -508,7 +514,7 @@ namespace Parsek
             {
                 string message = held
                     ? FormatRoutePausedMessage(routeName, reading.StationName, cls, movedBySpeed)
-                    : FormatRouteResumedMessage(routeName, releasedStation);
+                    : FormatRouteResumedMessage(routeName, releasedStation, heldFor);
                 ParsekLog.ScreenMessage(message, MessageDurationSeconds);
                 ParsekLog.Info(Tag, $"Station route hold screen message: route='{routeName ?? "?"}' id={routeId}" +
                     $" {stateWord} text='{message}'");
