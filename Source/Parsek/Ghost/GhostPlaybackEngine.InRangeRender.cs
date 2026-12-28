@@ -705,6 +705,7 @@ namespace Parsek
             GhostPlaybackLogic.StopAllRcsFx(state);
             GhostPlaybackLogic.StopAllRcsEmissions(state);
             GhostPlaybackLogic.HideWaterfallPlumes(state);
+            GhostPlaybackLogic.DarkenEngineLights(state);
             GhostPlaybackLogic.ResetReentryFx(state, index);
             DriveLaunchDustToZero(state);
             GhostPlaybackLogic.MuteAllAudio(state);
@@ -874,6 +875,9 @@ namespace Parsek
 
             // The engines' and thrusters' Waterfall plumes, from the powers the events above set.
             GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+
+            // The light the engines throw, from the same powers and the nozzle glow.
+            GhostPlaybackLogic.UpdateEngineLights(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

@@ -111,6 +111,7 @@ namespace Parsek
             // (a craft with 40 control surfaces is an outlier). The per-frame entry short-circuits
             // on null, so a ghost with no synthesis families pays a single reference compare.
             state.synthesizedMotionInfos = result.synthesizedMotionInfos;
+            BindEngineLights(state);
             state.prevSynthUT = double.NaN;
             state.smoothedAngularVelocity = Vector3.zero;
             state.prevGroundHeadingUT = double.NaN;

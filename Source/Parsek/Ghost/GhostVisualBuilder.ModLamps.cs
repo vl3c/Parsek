@@ -12,8 +12,8 @@ namespace Parsek
     /// </summary>
     internal static partial class GhostVisualBuilder
     {
-        /// <summary>The layer Aviation Lights keeps its lights off (<c>cullingMask &amp;= -1025</c>).</summary>
-        private const int NavLampHiddenLayer = 10;
+        /// <summary>The layer of the planets as seen from afar, which the light mods keep their lights off.</summary>
+        private const int ScaledSceneryLayer = 10;
 
         private static void BuildModLamps(
             Part prefab, ConfigNode partNode, Transform partRoot, Transform modelRoot, Transform modelNode,
@@ -121,14 +121,13 @@ namespace Parsek
             holder.transform.SetParent(partRoot, false);
             holder.transform.localPosition = ReadNavVector(module, null, "LightOffset", Vector3.zero);
             holder.transform.localRotation = Quaternion.Euler(ReadNavVector(module, null, "LightRotation", Vector3.zero));
-            Light light = holder.AddComponent<Light>();
-            light.type = spot ? LightType.Spot : LightType.Point;
-            if (spot) light.spotAngle = spotAngle;
-            light.color = color;
+            Light light = AddModPointLight(holder, color);
+            if (spot)
+            {
+                light.type = LightType.Spot;
+                light.spotAngle = spotAngle;
+            }
             light.range = Mathf.Max(ReadNavFloat(module, saved, "Range", 10f), 0f);
-            light.cullingMask &= ~(1 << NavLampHiddenLayer);
-            light.shadows = LightShadows.None;
-            light.enabled = false;
 
             List<ColorChangerMaterialState> lenses = null;
             string lensNames = ModPartMember.ReadText(module, "LensTransform") ?? string.Empty;

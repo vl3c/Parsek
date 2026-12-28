@@ -1072,7 +1072,19 @@ Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decom
 - A lamp's number is its module's place on the part plus 1 (`ModPartLamps`), as the live part, the snapshot and the prefab list them alike. Adding a module of the table above to `ModPartModuleTable` later moves no number.
 - Known gaps: an Aviation Lights lamp out of electricity goes dark on the real ship, with its switch still on, and burns on in the replay. The range and the beam a kerbal changes during the flight are not recorded.
 
-**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules).
+**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules); lane PP-123 not flown yet.
+
+## Engine Lighting Relit
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled release 1.6.4.1, which agree. A ModuleManager patch adds `EngineLightEffect` to every engine part and `tjs_DecouplerLight` to every decoupler. Neither saves anything or changes the ship.
+
+- **Engine light (`GhostEngineLights`):** one point light per engine part, made from the module on the part's prefab. Its strength, range, colour and place are the mod's formulas (`FixedUpdate`, `setIntensityFromExhaust`, `setIntensityFromEmissive`) over the power playback has given the ghost's engines and over the ghost's own nozzle glow (`FXModuleAnimateThrottle`). The mod's difficulty settings for power and range are read when the ghost is built.
+- The keys its configs write as `lightPower` and `lightRange` are read by nothing: the fields are `_lightPower` and `_lightRange`. A replay follows the mod, so they do nothing there either.
+- **Decoupler flash:** where the ghost's own decoupler burst plays, for `lightDuration` seconds, as bright as the ejection force over 30.
+- **How many:** at most 8 per ghost (the strongest) and 24 over all ghosts, nearest ghosts first, none beyond 1 km. The mod itself has no such limit.
+- Not replayed: the random flicker (its mean is drawn), the fade of an eighth of a second at cut-off, and the dimming in the inside view. The Space Center has no engine lights, on real ships or on ghosts.
+
+**Status:** xUnit-proven (`EngineLightTests`); lane PP-123 not flown yet.
 
 ## IndicatorLights lamps on ghosts
 

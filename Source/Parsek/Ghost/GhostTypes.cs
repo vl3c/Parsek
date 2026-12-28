@@ -849,6 +849,8 @@ namespace Parsek
         public List<ModPoseGhostInfo> modPoses;
         /// <summary>The lamps switched by number, each on its own.</summary>
         public List<ModLampGhostInfo> modLamps;
+        /// <summary>The light each engine throws, with Engine Lighting Relit.</summary>
+        public List<EngineLightGhostInfo> engineLights;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
         /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
@@ -863,6 +865,7 @@ namespace Parsek
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
             && (modLamps == null || modLamps.Count == 0)
+            && (engineLights == null || engineLights.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0)
             && (kspWheels == null || kspWheels.parts.Count == 0);
     }
