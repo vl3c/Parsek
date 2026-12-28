@@ -5573,6 +5573,19 @@ class MotionJudgeTests(unittest.TestCase):
         coarse = [{"realS": 0.25 * k} for k in range(9)]
         self.assertFalse(pp.motion_ratio_resolved(timing, coarse))
         self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.05 * k} for k in range(9)]))
+        # A hitch after the motion ended says nothing about it.
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.05 * k} for k in range(9)] + [{"realS": 2.0}]))
+        # The judge, the gate and the bands all leave it out, and keep the lag.
+        doc, _ = _motion_case("u--default--motion-deployed--1")
+        doc["motion"]["timing"].update(timing, durationRatio=0.447)
+        self.assertEqual(pp.VERDICT_PASS, self._judge(doc).verdict)
+        doc["motion"]["timing"]["lagS"] = 1.0
+        cv = self._judge(doc)
+        self.assertEqual(["motion:lagS"], [r.group for r in pp.motion_fail_reasons(cv)])
+        self.assertNotIn("durationRatio", pp.motion_case_measures(doc))
+        doc["motion"]["timing"]["ghost"]["t90"] = 0.9
+        doc["motion"]["timing"]["durationRatio"] = 3.95
+        self.assertIn("motion:durationRatio=3.950", self._judge(doc).reasons)
         # Nothing to go by: judged as before.
         self.assertTrue(pp.motion_ratio_resolved(None, coarse))
         self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.0}, {"realS": None}]))

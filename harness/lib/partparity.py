@@ -4489,16 +4489,19 @@ def _fmt3(v: Optional[float]) -> str:
 
 def motion_ratio_resolved(timing: Optional[Dict], frames: Sequence[Dict]) -> bool:
     """Whether the frames can tell the two durations apart: the real craft and the ghost differ in
-    their 10 to 90 % time by more than the widest gap between two frames of the real motion. A panel
-    that opens in 0.2 s photographed every 0.26 s has no measured duration. True when any number is
-    missing, so an unreadable sidecar is judged as before."""
+    their 10 to 90 % time by more than the widest gap between two frames of the real motion (up to
+    its t90; a hitch after it says nothing). A panel that opens in 0.2 s photographed every 0.26 s
+    has no measured duration. True when any number is missing, so an unreadable sidecar is judged
+    as before."""
     spans = [_motion_diff(_num(((timing or {}).get(side) or {}).get("t90")),
                           _num(((timing or {}).get(side) or {}).get("t10"))) for side in ("real", "ghost")]
     difference = _motion_diff(spans[0], spans[1])
     times = [_num(f.get("realS")) for f in frames]
     if difference is None or len(times) < 2 or any(t is None for t in times):
         return True
-    return abs(difference) > max(b - a for a, b in zip(times, times[1:]))
+    end = _num(timing["real"].get("t90"))
+    gaps = [b - a for a, b in zip(times, times[1:]) if a < end]
+    return not gaps or abs(difference) > max(gaps)
 
 
 def judge_motion(sidecar: Dict) -> MotionJudgement:
@@ -4549,7 +4552,8 @@ def judge_motion(sidecar: Dict) -> MotionJudgement:
         "lagS": lag, "lagLineS": lag_line,
         "onsetLagS": _num((timing or {}).get("onsetLagS")),
         "endLagS": _num((timing or {}).get("endLagS")),
-        "durationRatio": ratio, "curveShapeDev": shape,
+        "durationRatio": ratio, "durationResolved": motion_ratio_resolved(timing, frames),
+        "curveShapeDev": shape,
         "angleMaxDevDeg": angle if kind == MOTION_KIND_SERVO else None,
         "servoSweep": sweep, "angleLineDeg": angle_line if kind == MOTION_KIND_SERVO else None,
     }
@@ -4591,7 +4595,7 @@ def judge_motion(sidecar: Dict) -> MotionJudgement:
             raise_to(VERDICT_FAIL, "lagS=%.3f>%.3f" % (lag, lag_line))
         elif abs(lag) > MOTION_WARN_FRACTION * lag_line:
             raise_to(VERDICT_WARN, "lagS=%.3f>%.3f" % (lag, MOTION_WARN_FRACTION * lag_line))
-    if ratio is not None and motion_ratio_resolved(timing, frames):
+    if ratio is not None and measures["durationResolved"]:
         if motion_duration_fails(ratio):
             raise_to(VERDICT_FAIL, "durationRatio=%.3f" % ratio)
         elif ratio < MOTION_DURATION_RATIO_WARN_MIN or ratio > MOTION_DURATION_RATIO_WARN_MAX:
@@ -6636,7 +6640,8 @@ def motion_severity(measure: str, value: Optional[float], measures: Dict[str, An
     0 at the ideal. The lag is read against the case's own line (``lagLineS``, from this run's
     real duration) and the servo angle against ``angleLineDeg``; the side is the lag's sign
     and the duration ratio's side of 1 (``late`` / ``early``, ``slow`` / ``fast``), one side
-    for the others. None when the value or its line is not a number."""
+    for the others. None when the value or its line is not a number, and for a duration ratio the
+    frames could not tell (:func:`motion_ratio_resolved`)."""
     if value is None or value != value or value in (float("inf"), float("-inf")):
         return None
     if measure == "lagS":
@@ -6645,6 +6650,8 @@ def motion_severity(measure: str, value: Optional[float], measures: Dict[str, An
             return None
         return ("late" if value >= 0 else "early"), abs(value) / line
     if measure == "durationRatio":
+        if not measures.get("durationResolved", True):
+            return None
         if value >= 1.0:
             return "slow", (value - 1.0) / (MOTION_DURATION_RATIO_FAIL_MAX - 1.0)
         return "fast", (1.0 - value) / (1.0 - MOTION_DURATION_RATIO_FAIL_MIN)
