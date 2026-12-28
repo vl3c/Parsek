@@ -799,7 +799,7 @@ The ranked lists with the reasons:
 
 Not tried yet:
 
-- **Strategia / ReStrategia, with Contract Configurator and CustomBarnKit** - being built (todo STRATEGIA-SUPPORT): contract packs across a rewind and direct payments counted once are built; levels, exclusions and slots are left.
+- **Strategia / ReStrategia, with Contract Configurator and CustomBarnKit** - being built (todo STRATEGIA-SUPPORT): built, with unit tests; its test flights are left.
 - **CustomBarnKit** - its building levels and costs are handled in code, with unit tests only. Strategia
   needs it.
 - **Physics range mods** - the ghost map vessel guard is not checked on a modded install.

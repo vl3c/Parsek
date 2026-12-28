@@ -2679,7 +2679,7 @@ Strategies are policies set in the Administration building. Stock has three kind
 Strategies act on many stock payments through their currency-modifier query, not on contract rewards alone: contract advances and penalties, milestones, experiment science, part purchases and repairs too (section 11.5).
 
 **Constraints:**
-- Limited active strategy slots (Administration building level: 1 at level 1, 3 at level 2, 5 at level 3).
+- Limited active strategy slots (Administration building level: 1 at level 1, 3 at level 2, 5 at level 3; a mod's own numbers are read from the game, `StrategySlotLimits`).
 - Conflicting strategies (they share a group tag) cannot be active simultaneously. KSP enforces this natively.
 - Strategies are activated and deactivated at KSC (frozen UT).
 
@@ -2712,6 +2712,10 @@ The funds, science and reputation parts of the setup cost are each deducted by t
 - **Stock auto-expiry is never refused.** Expiry exists only with KSPCommunityFixes' StrategyDuration fix; it goes through `Strategy.Deactivate()` gated on `CanBeDeactivated`, which Parsek leaves unpatched, and it is captured as a StrategyDeactivate row like any deactivation, filed under no flight because the clock caused it (section 3.14).
 
 - **A strategy's own Activate and Deactivate at one UT keep the order the player made them in** (the walk's capture order, section 3.15 step 2), and the strategy's state after that UT is the later row's: started and cancelled at one instant reads off, cancelled and restarted reads on. Every reader of "the strategy's latest committed row at or before now" (the state patch, the per-frame expiry hold, the mid-scene activation, the hover) uses that one order; a pair recorded with no capture order reads the deactivation first, so the strategy stays on.
+
+- **Strategia's levels are one strategy** (todo STRATEGIA-SUPPORT, part 3; `StrategiaStrategies`). In Strategia and ReStrategia the levels I, II and III of a strategy replace each other: activating one switches the other off and costs only the difference. So a level is refused while the timeline activates another level of the same strategy later, and while it would replace a running level the timeline ends later. In the slot check a level takes the place of the level it replaces, and the click reservation (section 3.13) asks for the difference only.
+- **Strategia's own exclusions count like stock's conflict rule:** one program at a time, and one of Pilot, Engineer and Scientist Focus. A strategy that would make the mod refuse a later activation of the timeline is refused.
+- **Strategia keeps one slot of the building free for a level change** (its `CanActivate`: 1, 2 and 3 strategies, not 2, 3 and 4), so the slot check and the Career window use one less.
 
 The original rationale (a new strategy could divert earnings that committed spendings downstream rely on) does not hold for stock strategies: the walk never re-derives a committed reward from the active strategy set, so a present-day activation or deactivation cannot change a committed row's value.
 
@@ -2805,6 +2809,7 @@ After every ledger recalculation that patches KSP state, `KspStatePatcher.PatchS
 - A strategy the ledger never activated (active before the save had a ledger) is left alone; the walk reads its captured end as unmanaged (`StrategiesModule.IsUnmanagedDeactivate`: one rate-limited Verbose line per strategy), while the end of a strategy the walk did activate and already ended stays a Warn.
 - An activation dated after now, or a strategy whose next committed row is a deactivation, is left as is: a recalculation without a current-UT cutoff walks past now, and those rows apply when the clock reaches them. Since 0.10.7 the patcher rebuilds the active set at the current clock from the committed rows first (`ResolveLedgerActiveAtNow`), and `StrategyActivationGate` switches a committed activation on in the frame the clock crosses its UT, so no recalculation has to come first; a one-time currency exchanger is never switched on again (section 3.14).
 - Stock fills its strategy list one frame after `StrategySystem.OnLoad` (a coroutine), after the synchronous ksp-load recalculation. A patch that finds the list not loaded waits, and a postfix on the private `StrategySystem.LoadStrategies` runs it with the requesting walk's snapshot once the list exists (Career only; dropped by a newer recalculation, a scene change or another save).
+- A strategy switched on gets no saved effect values, as its first activation had none, with two exceptions for Strategia (`StrategiaStrategies.AddEffectMemory`): a level that replaces another at that moment takes over the reputation the other gave (Free Ice Cream takes it back when it ends), which the mod hands over only while both are on; and an advance reads as paid. The Slot Machine's drawn numbers are not kept: contracts finished after a rewind draw new ones, and those already on the timeline keep the reward they paid.
 - A strategy switched on after its `ActivateUT + LongestDuration` expires on stock's next tick (KSPCF) and records a real StrategyDeactivate row at now: benign and one-shot.
 
 Conflict checking (group tags) is KSP-native, and the activation block mirrors it against committed activations. `Strategy.Load` bypasses it, so a ledger state stock's rule would not allow is applied as the ledger has it and warned once, never resolved by switching a strategy off.
@@ -2812,7 +2817,7 @@ Conflict checking (group tags) is KSP-native, and the activation block mirrors i
 ### 11.8 Open questions
 
 - **Conversion rates:** RESOLVED. Not needed: what each strategy took and gave is captured as rows of its own (11.4 note).
-- **Strategy mods:** Popular mods like Strategia completely replace the stock strategy system. Should Parsek support modded strategies, or only stock? For v1, stock only is sufficient.
+- **Strategy mods:** RESOLVED (owner, 2026-12-28: full support). Strategia and ReStrategia are supported: contract packs (section 3.15 step 8), direct payments (step 9), levels, exclusions, slots and effect memory (11.3, 11.7).
 - **Player usage patterns:** RESOLVED. The module is built.
 
 ---

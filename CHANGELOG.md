@@ -136,6 +136,8 @@ Not released yet.
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 - **What a Strategia strategy pays or takes for one thing is counted once after a rewind,** and a
   strategy's upgrade is booked at its lower price.
+- **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
+  strategy you start after a rewind never clashes with one your timeline starts later.
 
 ## 1.0.6
 

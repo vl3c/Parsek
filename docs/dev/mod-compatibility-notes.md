@@ -162,7 +162,7 @@ itself is refused the same way. If a load still happens, `GhostVesselLoadedInert
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier; the Administration number itself comes from the mod (`StrategySlotLimits`).
 
 **Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
 
@@ -173,9 +173,11 @@ Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namesp
 - A program (`ContractEffect`) is a Contract Configurator contract the mod accepts on its own: next section.
 - Money the mod pays directly under `TransactionReasons.Strategies` is counted once after a rewind (`Patches/StrategiaPatches.cs`, design 3.15 step 9): Massive Launches' bonus for a heavy ship in orbit, To Boldly Go's rewards for a new biome or planet, Local Research's extra science, Media Circus' reputation for kerbals coming home and for a building that falls, Free Ice Cream's monthly cost and reputation, the penalty of a cancelled program.
 - A price its effects change is on the ledger as what was paid: the upgrade of a strategy to its next level, a cheaper or dearer hire, tech node, repair or launch. The extra reputation Media Circus takes when a kerbal dies is in the death's own row.
-- Not handled yet: the I / II / III levels of one strategy and strategies that exclude each other, the mod's own number of strategy slots, and what an effect remembers in its saved node.
+- The levels I / II / III (`UpgradeableStrategy`, one family by config name), the exclusions (`IncompatibleRequirement`, `IncompatibleGroupRequirement`) and the slot the mod keeps free count in the activation block (`GameActions/StrategiaStrategies.cs`, design 11.3). A level the timeline switches on takes over the reputation the level before it gave (design 11.7).
+- Astronaut Training needs nothing: the mod gives its experience from `onKerbalTypeChange`, which stock fires from the `ProtoCrewMember.type` setter (decompiled), so a hire the timeline makes again (`KerbalsModule.PromoteReachedCommittedHires`) gets it while the strategy runs.
+- Limits: after a rewind the Slot Machine draws new numbers for contracts not finished yet. `CustomBarnKit` with more than three Administration levels (Komplexity) reads the slot number of the nearest of the three ledger levels.
 
-**Status:** Support is being built (owner go 2026-12-28). Unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`). Not flown.
+**Status:** Support is being built (owner go 2026-12-28). Unit tests on stand-ins (`StrategiaPatchTests`, `ModMoneyTests`, `StrategiaStrategiesTests`). Not flown.
 
 ## Contract Configurator
 Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.
