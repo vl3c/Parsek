@@ -1741,6 +1741,13 @@ namespace Parsek
 
             // After the last material was put on.
             SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
+            // Last too: a kerbal's canopy and jetpack flames, cloned above, move with his body.
+            GhostKerbalRig.Attach(prefab, persistentId, partRoot.transform, cloneMap, bone =>
+            {
+                bool viaPartRoot = false;
+                return ResolveGhostBone(bone, modelRoot, modelNode.transform, partRoot.transform, prefab,
+                    cloneMap, ref viaPartRoot);
+            });
             return true;
         }
 

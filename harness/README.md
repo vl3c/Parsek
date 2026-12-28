@@ -1898,7 +1898,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-ferram 50520; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-ferram 50520; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2241,7 +2241,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and
   Kerbal Foundries, operator lanes PP-66 to PP-69 and PP-77 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
-  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-ferram` (modded-restock
+  Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
+  plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-ferram` (modded-restock
   plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2, PP-88 and PP-90 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).

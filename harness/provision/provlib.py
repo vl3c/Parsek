@@ -1356,7 +1356,7 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 # plus the name of a bare ``.dll`` that sits directly in GameData
 # (``999_Scale_Redist.dll``). An entry may also be ONE level deeper
 # (``SpaceY/SpaceYExpanded``), for two releases that share a GameData folder: each pin then
-# owns its own subfolder. A zip whose GameData folder is not at its root, or is spelled
+# owns its own subfolder, or its own files (``000_KSPBurst/KSPBurst.cfg``). A zip whose GameData folder is not at its root, or is spelled
 # another way, names it in the optional ``gamedataRoot``
 # (``Mk2Expansion-1.9.1.4/GameData``, ``Gamedata``). A zip's other content (a bundled copy
 # of a mod the profile gets elsewhere) stays in the zip.
@@ -1446,11 +1446,17 @@ def _is_plain_relative_path(value: object, max_segments: Optional[int]) -> bool:
     return not any(seg in ("", ".", "..") for seg in segments)
 
 
+# The files a pin may own one by one in a folder it shares with another pin.
+SHARED_FOLDER_FILE_SUFFIXES: Tuple[str, ...] = (".zip", ".cfg", ".version")
+
+
 def is_bare_gamedata_file(name: str) -> bool:
-    """True when a ``gamedataFolders`` entry names a file directly in GameData, not a
-    folder. Only a ``.dll`` qualifies: KSP loads a loose assembly there, and that is the
-    one loose file a mod release ships at that level."""
-    return (name or "").lower().endswith(".dll")
+    """True when a ``gamedataFolders`` entry names a file, not a folder. Directly in
+    GameData only a ``.dll`` qualifies: KSP loads a loose assembly there, and that is the
+    one loose file a mod release ships at that level. One level deeper, where two pins may
+    share a folder, the file kinds in ``SHARED_FOLDER_FILE_SUFFIXES`` qualify too."""
+    low = (name or "").lower()
+    return low.endswith(".dll") or ("/" in low and low.endswith(SHARED_FOLDER_FILE_SUFFIXES))
 
 
 def pinned_mod_conflicts(pins: Dict, profile: Dict) -> List[str]:
@@ -1553,7 +1559,7 @@ def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str
 
 def pinned_mod_entry_stays_in_folder(rel: str, gamedata_folders: Sequence[str]) -> bool:
     """True when ``rel`` (a zip entry relative to GameData, forward slashes) IS a declared
-    bare DLL, or names a file INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
+    entry (a bare DLL, or one file of a shared folder), or names a file INSIDE one of the declared folders: no ``..`` / ``.`` / empty segment anywhere, no
     absolute or drive path, and the normalized path still starts with ``<folder>/``. So
     ``PersistentRotation/../kRPC/x`` is refused even though it starts with a declared
     folder, which is what keeps a pinned zip from writing into another mod's folder."""

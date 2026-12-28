@@ -63,6 +63,9 @@ namespace Parsek
                     return evt.value <= 0f;
                 // Which nozzles fire: the power events carry the activity.
                 case PartEventType.RCSNozzles:
+                // A kerbal standing about fidgets every few seconds; what he achieves (a step, a flag,
+                // an experiment) is in the surface motion, the flag event and the science run.
+                case PartEventType.EvaMotionChanged:
                     return true;
                 default:
                     return false;

@@ -44,8 +44,8 @@ class PortTests(unittest.TestCase):
         # modded-bluedog and, after a gap, modded-discovery, modded-procedural and
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
-        # modded-minor-planets above them; modded-ferram above the three bases open
-        # branches took on 2026-12-28).
+        # modded-minor-planets above them; 50460 and 50480 are taken by PR 3945's two
+        # installs, modded-terrain and modded-ferram are above those).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -59,6 +59,7 @@ class PortTests(unittest.TestCase):
                           "modded-stations": 50380, "modded-usi": 50400,
                           "stock-nofixes": 50420,
                           "modded-minor-planets": 50440,
+                          "modded-terrain": 50500,
                           "modded-ferram": 50520})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
@@ -76,6 +77,8 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-discovery-2"), ("modded-discovery", 2))
         self.assertEqual(slots.krpc_ports("modded-usi", 1), (50400, 50401))
         self.assertEqual(slots.parse_slot_name("modded-usi-2"), ("modded-usi", 2))
+        self.assertEqual(slots.krpc_ports("modded-terrain", 1), (50500, 50501))
+        self.assertEqual(slots.parse_slot_name("modded-terrain-2"), ("modded-terrain", 2))
         self.assertEqual(slots.krpc_ports("modded-ferram", 1), (50520, 50521))
         self.assertEqual(slots.parse_slot_name("modded-ferram-2"), ("modded-ferram", 2))
         self.assertEqual(slots.krpc_ports("stock-nofixes", 1), (50420, 50421))
