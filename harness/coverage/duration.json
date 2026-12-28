@@ -872,6 +872,16 @@
         "2026-11-20T22:58:40Z": 143.0
       }
     },
+    "FFL-144-kerbin-climb-past-mun-duna": {
+      "last": 258.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 258.0,
+      "p95": 258.0,
+      "samples": {
+        "2026-12-28T14:00:29Z": 258.0
+      }
+    },
     "FLY-1-ts-fly-committed-clone": {
       "last": 66.0,
       "lastVsP50": 1.0,
@@ -5516,6 +5526,16 @@
       "samples": {
         "2026-08-07T22:49:58Z": 977.0,
         "2026-10-12T23:37:30Z": 952.0
+      }
+    },
+    "V3S-duna-sun-burn-landing-loop": {
+      "last": 506.0,
+      "lastVsP50": 1.0,
+      "n": 1,
+      "p50": 506.0,
+      "p95": 506.0,
+      "samples": {
+        "2026-12-28T14:09:09Z": 506.0
       }
     },
     "V4-player-loop-workflow": {

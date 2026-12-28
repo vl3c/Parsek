@@ -394,6 +394,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL: a probe left in orbit round Kerbin jumps along its orbit when the looped ship reaches Duna [FOUND 2026-12-28 by the loop checks on the committed save `duna-one-recorded`, computed; mission loops, visual, low; OPEN]
+
+- At the instant the ship enters Duna's space, the probe it left at Kerbin jumps 807 m on launches 1 and 2, and 932 km on launch 3, where a wait of 277,851 s of the ship round the Sun is left out. The same on code from before the landings past Ike were mended.
+- Likely cause, not proven: the probe runs on the ship's clock, so a cut or a changed arrival time of the ship moves it along its own laps too.
+
+---
+
 ## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, flown green 2026-12-28: lane FFL-142 (`2026-12-28_0037`); FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
 
 - Mission 41 leaves out a burn of 1122 m/s round the Sun (recorded 33679171.9), mission 48 one of 840 m/s (112277541.9). The aimed arc takes the place of both arcs and of the burn between them. The rule: "The burn stays, once, between the same two arcs" (rules file section 13, 2026-12-24). A small correction may go, as in mission 55.
