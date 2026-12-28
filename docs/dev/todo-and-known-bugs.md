@@ -33,6 +33,21 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~HAYSTACK-LIST-SKIPS-THE-RULES~~: the ship list of the mod Haystack has its own Go and Terminate buttons, which skip Parsek's rules [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit tests, lane PP-132 not flown yet; mod support, low]
+
+- Haystack Continued 0.5.7.7 lists `FlightGlobals.Vessels` in flight, at the Space Center and in the Tracking Station. Go called `FlightGlobals.SetActiveVessel` or `FlightDriver.StartAndFocusVessel` with no Re-Fly check, no merge / discard step and no segment on the ship flown to. Terminate worked in every scene, also on a ship a later flight needs and on another ship in a Re-Fly. The list showed the replays the Tracking Station hides (a loop between two runs), and the camera of a far watch.
+- A ship terminated in flight while the flight recorded it in the background kept its recording open: the mod's `DestroyImmediate` fires no `onVesselWillDestroy`, so the ship could come back when the flight was saved.
+- Fix: `Patches/HaystackPatches.cs` puts the stock controls' own rules on the mod's list, Go and Terminate; `ParsekFlight.EndTerminatedVessel` ends the recording with the stamp the Tracking Station's Terminate gives. Another shape of the mod: one warning, and that part works as before.
+- Compatibility notes: "Haystack Continued". Design: `docs/parsek-rewind-to-separation-design.md` (refused paths), `docs/parsek-game-actions-and-resources-recorder-design.md` (the `VesselTerminated` row).
+
+---
+
+## TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS: the eye button of Tracking Station Evolved does not hide a replay's orbit line [FOUND 2026-12-28 by reading the code, not seen in the game; mod support, cosmetic; OPEN]
+
+- The mod's eye sets the draw mode of the ship's `OrbitRenderer`. Parsek sets a replay's draw mode again every frame (`GhostIconPlacementPass.ApplyToRenderer`), so for a replay the click does nothing. Real ships are hidden as before. The map filter hides replays.
+
+---
+
 ## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
 
 - Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.

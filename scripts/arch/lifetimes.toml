@@ -1644,3 +1644,13 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.Patches.HaystackGo"
+default = "process"
+reason = "the answer for the ship Haystack's Go button shows, keyed on the ship and RecordingStore.StateVersion and asked again after a second"
+
+[[type]]
+name = "Parsek.Patches.HaystackTerminate"
+default = "process"
+reason = "the answer for the ship Haystack's Terminate button shows, keyed as HaystackGo's"

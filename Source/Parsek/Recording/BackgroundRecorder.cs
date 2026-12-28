@@ -1180,6 +1180,37 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The player terminates a background member (<see cref="ParsekFlight.EndTerminatedVessel"/>)
+        /// while its vessel still stands: its recording is closed at <paramref name="ut"/> on the
+        /// vessel's own pose, as an ended debris recording is, and the vessel is no longer a
+        /// background member. No ending is written here (the caller stamps the one every terminate
+        /// gets), and no destroy refresh runs: that would forecast a fall or an impact for a ship
+        /// that simply stops existing. Returns the recording that ended, null when the tree does
+        /// not background the vessel.
+        /// </summary>
+        internal string EndTerminatedMember(uint pid, double ut)
+        {
+            if (tree == null || !tree.BackgroundMap.ContainsKey(pid)) return null;
+            CompletePendingMemberDocks("vessel-terminated");
+            // The pieces that came off before keep their branch point; it can hand the vessel to
+            // another recording, so the recording is read after it.
+            EmitBackgroundSeparationWindowNow(pid, "vessel-terminated");
+            if (!tree.BackgroundMap.TryGetValue(pid, out string recordingId)) return null;
+
+            Recording rec = null;
+            if (!string.IsNullOrEmpty(recordingId))
+                tree.Recordings.TryGetValue(recordingId, out rec);
+            if (!IsBackgroundRecordingDestroyed(recordingId))
+            {
+                EmitEndTerminalEvents(pid, rec, ut, "EndTerminatedMember");
+                OnVesselRemovedFromBackground(pid, ut);
+            }
+            RetireDestroyedBackgroundEntry(pid, recordingId, ut);
+            ForgetFinalizationCache(pid);
+            return recordingId;
+        }
+
+        /// <summary>
         /// Where a background vessel's go-off-rails or SOI-change event goes, in the order
         /// both handlers apply: a vessel the tree does not map is ignored; a destroyed
         /// recording is never touched again (a post-terminal point or a later orbit-segment

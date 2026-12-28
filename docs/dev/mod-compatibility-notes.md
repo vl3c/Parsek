@@ -828,6 +828,34 @@ Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), 
 
 **Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
 
+## Haystack Continued - a ship list with its own Go and Terminate
+Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
+
+**What was read.** The mod has no Harmony patches. Its window, in flight, at the Space Center and in the Tracking Station, lists a copy of `FlightGlobals.Vessels`. In the Tracking Station its Go calls stock's `SpaceTracking.FlyVessel`, which has Parsek's rules. Its save node holds only the ships the player hid from the list.
+
+**What Parsek does** (`HaystackPatches.cs`), each part with the rule of the stock control it stands for:
+- **List** (`HaystackList`): leaves out a replay the Tracking Station's own list leaves out (`GhostListHiddenTrackingListPatch.IsListHiddenGhost`) and the far-watch camera, from the rows and from the counts beside the type filters. The game's vessel list is not touched.
+- **Go in flight** (`HaystackGo`): the path of Kerbal Engineer's button (`KerbalEngineerSwitch.DecideLive`): refused for another ship in a Re-Fly and in a Mission Rewatch, a replay opens the watch, else the merge / discard step and the switch intent. In a Re-Fly the button is grey for such a ship.
+- **Go at the Space Center**: the path of the alarm dialog's Jump (`AlarmJumpSwitchPatch.DecideLive`): refused in a Re-Fly and for a ship a later flight needs, else the intent is armed and the flight takes the ship over with a segment.
+- **Terminate** (`HaystackTerminate`): the button is not shown, and a confirm does nothing, for a replay, in a Mission Rewatch, for the player's own ship during a far watch, for another ship in a Re-Fly and for a ship a later flight needs (`ClaimedVesselDisposalGate`).
+
+**A terminate in flight.** Stock has none. The mod repeats the steps of `SpaceTracking.OnVesselDeleteConfirm`: `onVesselTerminated`, the crew's respawn timers, `DestroyImmediate`. A ship of a committed recording gets the `VesselTerminated` row, as from the Tracking Station. A ship the running flight records in the background has its recording closed at that moment (`ParsekFlight.EndTerminatedVessel`, `BackgroundRecorder.EndTerminatedMember`) with the ending of a terminate before a merge: Destroyed, no snapshot, so it is not put back. A ship nobody records leaves no row, as in the Tracking Station. The mod shows no Terminate for the ship being flown.
+
+**When the mod changes.** Every member is found by name and type once; if one is gone: one warning, and what it served works as before.
+
+**Log** (tag `Haystack`): `Haystack found: version= rule=`, `Haystack Go targetPid= route= modSwitches= intentArmed=`, `Haystack Go scene= targetPid= decision=`, `Haystack Terminate confirmed targetPid= scene= refusal= runs=`, `Haystack list: rows= keptOut=`.
+
+**Status:** xUnit-proven (`HaystackPatchesTests`, `TerminatedInFlightTests`), in-game cells `HaystackSpaceCenter` (1) and `Haystack` (3), which skip without the mod; lane PP-132 on `modded-parts`, not flown yet.
+
+## Tracking Station Evolved - its own list in the Tracking Station
+Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code. No code in Parsek names it.
+
+**Why nothing had to be built.** The mod hides stock's list and builds its own from stock's rows, two frames after `SpaceTracking.buildVesselsList`, and its clicks go through stock's row and stock's buttons. So a replay's row, its absence between two runs of a loop, its popup, and the holds on Fly, Recover and Terminate arrive in the mod's list by themselves.
+
+**Known gap.** The mod's eye button does not hide a replay's orbit line, which Parsek sets every frame (todo TRACKING-STATION-EVOLVED-EYE-ON-REPLAYS). The map filter does hide it.
+
+**Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, not flown yet.
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 

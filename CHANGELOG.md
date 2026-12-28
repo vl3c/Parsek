@@ -154,6 +154,8 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **The Go and Terminate buttons of Haystack follow the rules of the Tracking Station's,** and its
+  list leaves out the same replays. (HAYSTACK-LIST-SKIPS-THE-RULES)
 
 ## 1.0.6
 

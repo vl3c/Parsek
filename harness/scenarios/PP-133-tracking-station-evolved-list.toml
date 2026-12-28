@@ -1,0 +1,93 @@
+schema = 1
+id = "PP-133-tracking-station-evolved-list"
+# =====================================================================================
+# PP-133: TRACKING STATION EVOLVED'S LIST SHOWS REPLAYS AND SHIPS AS STOCK'S DOES.
+# AUTHORED 2026-12-28 (docs/dev/mod-compatibility-notes.md "Tracking Station Evolved"). NOT FLOWN YET.
+#
+# WHY. The mod hides stock's list and draws its own from stock's rows. Parsek has no code for it:
+# a replay's row, its absence outside a loop's run, its popup, and the holds on Fly and Terminate
+# are all made on stock's side and have to arrive in the mod's list. This lane is what says so.
+#
+# THE HOST. PP-132's: `eva2-lko-crewed` on `modded-parts`, which pins the mod.
+#
+# THE ACT.
+#   1. TrackingStationEvolved (1 cell): a looped replay has one row while it replays, a click on it
+#      opens the replay's popup, twice; in the pause between runs the row goes and the other rows
+#      stay; a click on a real ship selects it with Fly live.
+#   2. Stock's Terminate on Kerbal X with the mod's list on screen (TSD-1's step).
+#   3. Stock's Fly on the probe, which opens a standalone segment (FLY-3's step).
+# Not here: the mod's eye button, which cannot hide a replay's orbit line (compatibility notes).
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane holds this mod;
+# H23, TSD-1 and FLY-3 are on stock installs. 2 no warp. 3 dwell: one 20 s loop run, inside the cell.
+# 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-28, not flown yet. On eva2-lko-crewed with Tracking Station Evolved: a looped replay is in the mod's list only while it replays and its row opens the replay's popup, a ship is terminated and another flown from the Tracking Station, and the flight takes the ship over with a segment."
+instanceProfile = "modded-parts"
+tags = ["PP-133", "tracking-station-evolved", "modded-parts", "tracking-station", "terminate", "tracking-station-fly", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "TrackingStationEvolved" }, expect = "OK", budget = 300 },
+  { cmd = "TrackingStationTerminate", args = { pid = "3620499050" }, expect = "OK", budget = 60 },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "chains" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment"]
+D14 = ["kerbin", "sandbox", "scene-ts", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The probe's segment (FLY-3 measured 1). Kerbal X was never recorded.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=TrackingStationEvolved scene=TRACKSTATION",
+  "TrackingStationEvolved list: replayPid=[1-9][0-9]* rowsReplaying=[1-9][0-9]* rowsPaused=[1-9][0-9]* popupClicks=2 selectedShip=[1-9][0-9]* fly=live",
+  "tsterminate complete pid=3620499050 vessel=Kerbal X ut=[0-9.]+ crew=\\[[^\\]\\r\\n]*:Missing@",
+  "\\[SwitchIntentPatch\\] TS Fly intent armed: intentId=\\S+ action=TrackingStationFly targetPid=2614652043 sourceScene=TrackingStation",
+  "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",
+  "switchclick complete site=ts targetPid=2614652043 targetName=Kerbal X Probe intentId=\\S+ route=stock-fly-control activeVesselPid=2614652043 switched=true",
+  "listhandles kind=chains count=0 truncated=false evaluated=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "tsterminate error ",
+]
+
+[runtime]
+budgetSeconds = 1500
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

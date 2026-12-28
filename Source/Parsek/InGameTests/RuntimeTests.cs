@@ -5733,7 +5733,7 @@ namespace Parsek.InGameTests
     /// Tracking Station scene canaries for runtime-only behavior that headless
     /// tests cannot exercise through KSP's live vessel list.
     /// </summary>
-    public class TrackingStationRuntimeTests
+    public partial class TrackingStationRuntimeTests
     {
         private const string SyntheticVesselNamePrefix = "Parsek TS Runtime Canary";
         private const string KerbinBodyName = "Kerbin";

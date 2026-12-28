@@ -241,6 +241,10 @@ Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It 
 that reading; its "Switch to Target" button skipped Parsek's switch rules and takes them since 2026-12-25
 (todo KER-SWITCH-TO-TARGET-SKIPS-GATES, install `modded-parts`, lane KER-1, green).
 
+Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
+Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, not flown yet.
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods; built the same day with Kerbal Atomics, Cryo

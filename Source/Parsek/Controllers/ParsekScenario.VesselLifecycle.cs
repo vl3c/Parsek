@@ -666,11 +666,16 @@ namespace Parsek
             LedgerOrchestrator.OnRealVesselTerminated(
                 now, pv.persistentId, launchGuid, identity.DisplayName);
 
+            // A mod's ship list (Haystack) can terminate during a flight: a ship the running
+            // flight records gets the same ending there.
+            if (HighLogic.LoadedScene == GameScenes.FLIGHT)
+                ParsekFlight.EndTerminatedVessel(pv, identity, now);
+
             if (!identity.HasName) return;
 
             // Stock fires onVesselTerminated only from SpaceTracking.OnVesselDeleteConfirm
             // (Tracking Station Terminate / Delete), never from a recovery. The guard in
-            // UpdateRecordingsForTerminalEvent still keeps a Recovered stamp from being
+            // StampTreeForTerminalEvent still keeps a Recovered stamp from being
             // overwritten with Destroyed.
             bool updated = UpdateRecordingsForTerminalEvent(
                 identity, TerminalState.Destroyed, now, pv.persistentId);
@@ -705,12 +710,36 @@ namespace Parsek
             uint vesselPid = 0,
             IEnumerable<string> recoveredCrew = null)
         {
-            bool anyUpdated = false;
+            // Committed recordings are never modified by terminal events. Recovery or
+            // destruction of a real vessel (whether spawned by Parsek or pre-existing) must
+            // not alter frozen recording data - snapshot, terminal state, crew, or EndUT.
+            // Any mutation would persist through reverts, permanently preventing re-spawn.
+            return PendingTreeSlot.HasPendingTree
+                && StampTreeForTerminalEvent(PendingTreeSlot.PendingTree, "pending",
+                    identity, state, ut, vesselPid, recoveredCrew: recoveredCrew);
+        }
 
-            // Check pending tree recordings
-            if (PendingTreeSlot.HasPendingTree)
+        /// <summary>
+        /// The recovery / termination stamp over one tree that is not committed yet: the pending
+        /// tree (<see cref="UpdateRecordingsForTerminalEvent(RecoveredVesselIdentity, TerminalState, double, uint, IEnumerable{string})"/>),
+        /// or the running flight's for a terminate made in flight
+        /// (<see cref="ParsekFlight.EndTerminatedVessel"/>). <paramref name="knownRecording"/> is a
+        /// recording known to be this vessel's without the identity match: the background member
+        /// the flight mapped to its live pid, which a spawned ship holds under another launch
+        /// guid than its recording.
+        /// </summary>
+        internal static bool StampTreeForTerminalEvent(
+            RecordingTree tree, string treeKind,
+            RecoveredVesselIdentity identity,
+            TerminalState state,
+            double ut,
+            uint vesselPid,
+            Recording knownRecording = null,
+            IEnumerable<string> recoveredCrew = null)
+        {
+            bool anyUpdated = false;
+            if (tree?.Recordings != null)
             {
-                var pendingTree = PendingTreeSlot.PendingTree;
                 int stampedCount = 0;
                 int skippedEarlierSegmentCount = 0;
                 int skippedReplacedCount = 0;
@@ -718,9 +747,11 @@ namespace Parsek
                 var scenario = Instance;
                 IReadOnlyList<RecordingSupersedeRelation> supersedes =
                     object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes;
-                foreach (var rec in pendingTree.Recordings.Values)
+                foreach (var rec in tree.Recordings.Values)
                 {
-                    VesselMatchKind matchKind = ClassifyVesselMatch(rec, identity, vesselPid);
+                    VesselMatchKind matchKind = rec != null && ReferenceEquals(rec, knownRecording)
+                        ? VesselMatchKind.LaunchIdentity
+                        : ClassifyVesselMatch(rec, identity, vesselPid);
                     if (matchKind == VesselMatchKind.None
                         || !CanOverwriteTerminalState(rec.TerminalStateValue, state, rec.TerminalPredicted))
                         continue;
@@ -731,12 +762,12 @@ namespace Parsek
                     // Stamping it would stretch its EndUT to the event UT, drop its
                     // snapshot, and pair the same recovery funds event a second time at
                     // commit (AddVesselRecoveryCostActions keys by recording id).
-                    if (IsReplacedByReFly(rec, pendingTree, supersedes))
+                    if (IsReplacedByReFly(rec, tree, supersedes))
                     {
                         skippedReplacedCount++;
                         continue;
                     }
-                    if (!IsTerminalEventTarget(rec, pendingTree, supersedes))
+                    if (!IsTerminalEventTarget(rec, tree, supersedes))
                     {
                         skippedEarlierSegmentCount++;
                         continue;
@@ -748,7 +779,7 @@ namespace Parsek
                     ApplyTerminalEventStamp(rec, state, ut, "UpdateRecordingsForTerminalEvent", recoveredCrew);
                     anyUpdated = true;
                     stampedCount++;
-                    ParsekLog.Verbose("Scenario", $"Updated pending tree recording '{rec.VesselName}' with {state}");
+                    ParsekLog.Verbose("Scenario", $"Updated {treeKind} tree recording '{rec.VesselName}' with {state}");
                 }
 
                 if (stampedRenamedCount > 0)
@@ -776,11 +807,6 @@ namespace Parsek
                         identity.DisplayName, vesselPid, state, stampedCount, skippedEarlierSegmentCount));
                 }
             }
-
-            // Committed recordings are never modified by terminal events. Recovery or
-            // destruction of a real vessel (whether spawned by Parsek or pre-existing) must
-            // not alter frozen recording data - snapshot, terminal state, crew, or EndUT.
-            // Any mutation would persist through reverts, permanently preventing re-spawn.
 
             return anyUpdated;
         }
@@ -968,8 +994,8 @@ namespace Parsek
         /// <summary>
         /// Determines whether a new terminal state can overwrite the existing one.
         /// Recovered/Destroyed can overwrite null or situation-based states (Orbiting, Landed, etc.).
-        /// Destroyed cannot overwrite Recovered (a guard: stock fires onVesselTerminated only
-        /// from the Tracking Station delete confirm, never after a recovery). Disassembled,
+        /// Destroyed cannot overwrite Recovered (a guard: onVesselTerminated comes only
+        /// from a Terminate / Delete the player confirmed, never after a recovery). Disassembled,
         /// Docked and Boarded are final too.
         /// </summary>
         internal static bool CanOverwriteTerminalState(
