@@ -99,6 +99,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
@@ -252,6 +256,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
@@ -383,6 +391,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
@@ -513,6 +525,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
@@ -644,6 +660,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
@@ -797,6 +817,10 @@
     modClipLevels=count=0
     modPoseTargets=count=0
     openCargoBays=count=0
+    paintPoll=
+      lastPollUT=NaN
+      parts=null
+      tracks=count=0
     parachuteStates=count=0
     parsedJettisonNamesCache=count=0
     physicsSoiSamplePending=False
