@@ -89,7 +89,7 @@ allowedAnomalies = []
 count = { min = 1, max = 2 }
 
 [expectations.race]
-gating = true
+gating = false
 
 [expectations.race.structure]
 gating = false

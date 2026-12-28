@@ -120,6 +120,15 @@ class StructureFacetTests(unittest.TestCase):
         # Bob's last turn has no flight, so it writes nothing new.
         self.assertEqual({0: 6, 2: 5}, standings("RCB-5-last-look"))
 
+    def test_the_leak_scan_is_armed_once_a_rival_is_in_the_race(self):
+        for name in tool.schedule_names():
+            schedule = rc.parse_schedule(tool._load("campaigns", "schedules", name + ".toml"), _cs())
+            for lane in schedule.lanes:
+                with self.subTest(lane=lane.lane_id):
+                    spec = tool._load("scenarios", lane.lane_id + ".toml")
+                    self.assertEqual(len(schedule.players_with(lane)) > 1, spec["expectations"]["race"]["gating"])
+                    self.assertEqual(lane.lane_id != "RACE-52a1-first-hop", spec["expectations"]["race"]["gating"])
+
     def test_the_facets_gate_only_where_the_schedule_arms_them(self):
         table = _table()
         for row in table["lane"]:

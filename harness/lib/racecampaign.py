@@ -711,7 +711,10 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
         "expectations": {
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
             "recordings": {**flight["expectations"]["recordings"], "count": dict(count)},
-            "race": {"gating": True, "structure": structure_block(schedule, lane),
+            # Alone in the race there is no rival's id to look for in the save, and a scan that looks
+            # for nothing reads INVALID when it is armed.
+            "race": {"gating": len(schedule.players_with(lane)) > 1,
+                     "structure": structure_block(schedule, lane),
                      # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
                      # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
                      "board": {"gating": True, "readings": readings,

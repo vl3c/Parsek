@@ -6,6 +6,9 @@ with a rival's flights in the game. Four lanes and the ladder `science-two`, gen
 `stock-tree`: `python tools/campaign_runner.py run --lease --ladder science-two --name <run>`.
 New in the harness: a schedule takes its coverage from `[harvest] expectMode`, and `[expectations.race.board] empty = true`
 passes a board that nobody may be on (`harness/README.md`); without it the oracle calls such a lane vacuous.
+First flight of RACE-52a1 2026-12-28_1856: mission, steps, log patterns, board and folder as declared, INVALID(race-parse) all the
+same: the armed leak scan had no rival's id to look for, for nobody has joined yet. The generator arms it now once a rival is in
+the race, so that lane reports it and the other three are judged by it.
 Owed: the first flight; after it `status` in the schedule, which writes CS-2's own pin of the science left (13.5) into both
 second turns, the exact proof that Bob earned what Ana earned; `countSlack` out; `flight_efficiency.py`.
 

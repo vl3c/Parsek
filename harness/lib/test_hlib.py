@@ -35644,7 +35644,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                              "RCI-6-refly-recover-pressed.toml",
                              "RCI-7-warp-across-future.toml",
                              "RCI-8-save-switch.toml",
-                             "RCI-9-route-rewind.toml"} | RACE_GAME_SPECS
+                             "RCI-9-route-rewind.toml"} | (RACE_GAME_SPECS - {"RACE-52a1-first-hop.toml"})
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
     # The SITES lanes (R2-12 to R2-14) hold no flown rival data. SITES-1 can arm at its next
@@ -35653,8 +35653,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
     # 2026-12-24_0207), RACE-28 (R1-29) and RACE-42 (R7-11): one player each, in an empty folder. RACE-29 (R1-28) takes
     # the race out of its run save, so the produced save has no player of its own. RACE-33 (R7-05) arms with
-    # its first green flight.
-    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
+    # its first green flight. RACE-52a1 opens a game that nobody has joined yet (read as INVALID while armed,
+    # 2026-12-28_1856); the lanes after it scan the folder it left.
+    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-52a1-first-hop.toml",
+                                   "RACE-8-export-self-heal-offline.toml",
                                    "RACE-33-flyby-outside-flight.toml",
                                    "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",

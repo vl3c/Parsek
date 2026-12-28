@@ -3106,7 +3106,8 @@ section 5. They use keys `race-mun` does not:
 **The science game** `science-two` (lanes `RACE-52<player><turn>`) is a fourth schedule, over CS-1 and CS-2: Bob flies the
 same experiments after Ana, with her flight in his game, and has to earn their science himself. `[harvest] expectMode`
 gives a schedule's lanes their coverage (`career`, or `science-mode` and `science-game`), and a lane on whose
-boards nobody can hold a row declares the oracle's `empty = true`.
+boards nobody can hold a row declares the oracle's `empty = true`. Its first lane reports the leak scan and is not
+judged by it: nobody else is in the game yet, so there is no rival's id to look for.
 
 `test_race_campaign.GameTests` plays the games as log lines through every pattern and the oracle and
 turns single lanes red; `GameStagingTests` stages every lane with run.py's and the runner's own code.
