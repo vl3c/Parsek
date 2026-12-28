@@ -171,9 +171,14 @@ namespace Parsek.Tests
         // ----- dock mode -----
 
         [Theory]
-        // No untilDocked: the plain modes; maxSpeed alone would be silently ignored.
+        // No untilDocked: the plain modes; a settle would silently ignore maxSpeed.
         [InlineData(null, null, false, null, false, 0.0)]
-        [InlineData(null, "0.2", false, "drivevessel-maxspeed-arg-unexpected", false, 0.0)]
+        [InlineData(null, "6", false, null, false, 6.0)]
+        [InlineData(null, "10", false, null, false, 10.0)]
+        [InlineData(null, "10.1", false, "drivevessel-maxspeed-arg-invalid", false, 0.0)]
+        [InlineData(null, "0", false, "drivevessel-maxspeed-arg-invalid", false, 0.0)]
+        [InlineData(null, "", false, "drivevessel-maxspeed-arg-invalid", false, 0.0)]
+        [InlineData(null, "6", true, "drivevessel-maxspeed-arg-unexpected", false, 0.0)]
         // untilDocked=true, the default cap under stock's captureMaxRvel.
         [InlineData("true", null, false, null, true, 0.25)]
         [InlineData("true", "0.2", false, null, true, 0.2)]
@@ -196,6 +201,20 @@ namespace Parsek.Tests
                 out bool docked, out double speed));
             Assert.Equal(expectDocked, docked);
             Assert.Equal(expectSpeed, speed, 9);
+        }
+
+        // catches: a capped drive that goes on pushing above its cap, forwards or in reverse, a drive without a cap that is
+        // cut, and a crash drive that takes a cap it never reads.
+        [Fact]
+        public void APlainDrive_HoldsTheThrottleBelowItsCap()
+        {
+            Assert.Equal(1f, TestCommandDriveVessel.ResolveDriveThrottle(1f, 5.9, 6.0));
+            Assert.Equal(-1f, TestCommandDriveVessel.ResolveDriveThrottle(-1f, 5.9, 6.0));
+            Assert.Equal(0f, TestCommandDriveVessel.ResolveDriveThrottle(1f, 6.0, 6.0));
+            Assert.Equal(0f, TestCommandDriveVessel.ResolveDriveThrottle(-1f, 7.0, 6.0));
+            Assert.Equal(1f, TestCommandDriveVessel.ResolveDriveThrottle(1f, 28.0, 0.0));
+            Assert.Equal("drivevessel-maxspeed-arg-unexpected",
+                TestCommandDriveVessel.ValidateDock(null, "6", false, out _, out _, crash: true));
         }
 
         [Fact]

@@ -402,6 +402,8 @@ namespace Parsek
         internal const string FerramSurfaceModuleName = "FARControllableSurface";
         internal const string ScanSatModuleName = "SCANsat";
         internal const string WindTurbineModuleName = "ModulePETTurbine";
+        /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
+        internal const string FlexoTubeModuleName = "FlexoTube";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -758,6 +760,23 @@ namespace Parsek
                     },
                 },
             },
+            // Flexible Docking. IsDeployed flips at the press on the way out and when the clip starts on the
+            // way in. Out, the head moves to the other port by itself and holds there while docked.
+            new ModPartModuleRow
+            {
+                moduleName = FlexoTubeModuleName, family = ModPartStateFamily.Deploy, stateField = "IsDeployed",
+                clipName = "Extend", startMarked = true, ownClip = true, pressEvent = "Deploy",
+            },
+            new ModPartModuleRow
+            {
+                moduleName = FlexoTubeModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    FlexoTubeAxis("targetYTransFrame", "lastYTransFrame", "TranslateYAxis", partner: 1),
+                    FlexoTubeAxis("targetXTransFrame", "lastXTransFrame", "TranslateXAxis", partner: 0),
+                    FlexoTubeAxis("targetYRotFrame", "lastYRotFrame", "RotateYAxis", partner: 3),
+                    FlexoTubeAxis("targetXRotFrame", "lastXRotFrame", "RotateXAxis", partner: 2),
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -836,6 +855,17 @@ namespace Parsek
 
         internal const float SpinAcceleration = 1f;
         internal const float SpinCounterweightAcceleration = 2f;
+
+        // One axis of the tube's head, in frames of its clip away from the middle. The module steps two frames
+        // a drawn frame towards the other port and one on the way back, taken as 60 frames a second. Ten
+        // frames are at most 6 cm of shift and 0.6 degrees of tilt.
+        private static ModPoseRow FlexoTubeAxis(string saved, string live, string clip, int partner) => new ModPoseRow
+        {
+            kind = ModPoseKind.ClipPair, targetField = saved, liveField = live, clipName = clip, partner = partner,
+            clipFrames = 401, restValue = 200f, onlyWhileFlag = "IsDeployed", busyFlag = "moving",
+            savedStateField = "state", savedStateStart = "Docked", step = 10f, settleSeconds = 0.5,
+            rate = 120f, backRate = 60f, automatic = true,
+        };
 
         // A turbine closes a share of the gap to its speed each second: half way in 0.7 s.
         private static ModSpinBodyRow[] Rotor(float rate) => new[]
@@ -1063,6 +1093,8 @@ namespace Parsek
                         row.poses[i].leftFlag, row.poses[i].leftKnownFlag, row.poses[i].leftGate,
                         row.poses[i].leftTransformField, row.poses[i].leftFromField, row.poses[i].leftToField,
                         row.poses[i].rateField, row.poses[i].automaticFlag, row.poses[i].offFlag,
+                        row.poses[i].liveField, row.poses[i].onlyWhileFlag, row.poses[i].busyFlag,
+                        row.poses[i].savedStateField,
                         row.poses[i].shareField, row.poses[i].reachField, row.poses[i].reachSecondsField,
                         row.poses[i].otherReachFlag, row.poses[i].otherReachSecondsField, row.poses[i].steerRangeField,
                         row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,

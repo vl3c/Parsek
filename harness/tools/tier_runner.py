@@ -216,7 +216,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # packs, operator lanes PP-78 to PP-81 only), modded-raidernick (the Raidernick packs and FASA,
 # operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS, operator lanes
 # BPQ-1 and BPQ-2 only), modded-strategia (stock-minimal plus ReStrategia, operator lanes SGA-1
-# and SGA-2 only) modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
+# and SGA-2 only),
+# modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
+# modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
 # PP-88 and PP-90 only) and modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
 # are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
@@ -229,7 +231,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "stock-nofixes",
                                            "modded-minor-planets", "modded-sterling",
                                            "modded-raidernick", "modded-terrain",
-                                      "modded-strategia", "modded-ferram",
+                                      "modded-strategia", "modded-range", "modded-ferram",
                                            "modded-background")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"

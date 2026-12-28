@@ -30,6 +30,9 @@ namespace Parsek
         /// on every other schedule.</summary>
         internal bool HandsOverItself => ((searched as Reaim.TourLaunches) ?? FlightOfSeveralShips)?.HandsOver == true;
 
+        /// <summary>True for a tour that has one ship under way at a time.</summary>
+        internal bool IsATourOfOneShip => (searched as Reaim.TourLaunches)?.Ships == 1;
+
         internal Reaim.TourLaunches FlightOfSeveralShips => (searched as Reaim.TourShipLaunches)?.Flight;
 
         /// <summary>The recordings of the real stations those launches meet; null for none.</summary>

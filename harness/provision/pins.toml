@@ -853,6 +853,19 @@ downloadUrl = "https://github.com/linuxgurugamer/kerbal-impact/releases/download
 sha256 = "7d0b7eb5766b4621833cea581c38e7361a4e49305cba3e796bb15691af4c065c"
 gamedataFolders = ["Impact"]
 
+[flexibledocking]
+# Flexible Docking 8.0.1.1 (DMagic, now linuxgurugamer, MIT): docking tubes that bend to the other
+# port (todo FLEXIBLE-DOCKING-TUBE). It needs ModuleManager (dev install).
+# The tag 8.0.1.1 is the commit whose source was read (dd35ec4). 1544347 bytes, checksum as GitHub
+# lists it. Its one DLL was decompiled and read against that source on 2026-12-28: the same code, no
+# network, file or process call; parts, models and textures are byte-identical to the repository.
+mode = "release"
+kind = "gamedata-mod"
+version = "8.0.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/KSP_Flexible_Docking/releases/download/8.0.1.1/FlexoDocking-1.12.0-8.0.1.1.zip"
+sha256 = "e49e1240f06f9a8dd117c19d016ce9cc5918fa49d5ad396365f8d7bbfc1a51f6"
+gamedataFolders = ["FlexoDocking"]
+
 [trajectories]
 # Trajectories 2.4.5.6 (linuxgurugamer, GPLv3): the path prediction mod the owner plays with
 # (todo TRAJECTORIES-OFF-IN-WATCH). It needs ToolbarControl, ClickThroughBlocker and ModuleManager
@@ -941,6 +954,27 @@ version = "1.0.11"
 downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/v1.0.11/DockingFunctions_v1.0.11.zip"
 sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
 gamedataFolders = ["DockingFunctions"]
+
+[ircanadarm]
+# IR-Canadarm 1.0.3: the robot arms of the Shuttle and the station, with their latching ends and
+# grapple fixtures (todo INFERNAL-ROBOTICS-CONNECTION-PACKS). Parts only; its licence is
+# restricted, so none of its files is ever committed. 1480726 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.3"
+downloadUrl = "https://github.com/meirumeiru/IR-Canadarm/releases/download/v1.0.3/IR-Canadarm_v1.0.3.zip"
+sha256 = "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69"
+gamedataFolders = ["IRCanadarm"]
+
+[irkinematics]
+# IR-Kinematics 1.0.307: a window that moves a whole arm to a point through the servos' own
+# interface. No parts. 128441 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.307"
+downloadUrl = "https://github.com/meirumeiru/IR-Kinematics/releases/download/v1.0.307/IR-Kinematics_v1.0.307.zip"
+sha256 = "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e"
+gamedataFolders = ["IRKinematics"]
 
 # ---------------------------------------------------------------------------
 # Procedural part mods of modded-procedural (2026-12-23, todo PROCEDURAL-PART-SUPPORT). Each
@@ -1311,6 +1345,22 @@ sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
 
 # ---------------------------------------------------------------------------
+# The range mod of modded-range (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT).
+# ---------------------------------------------------------------------------
+
+[physicsrangeextender]
+# Physics Range Extender 1.22.0 (jrodrigv), Unlicense, source read at 7abbcd4. The digest is the one
+# CKAN records and the downloaded zip hashes to it; its DLL (sha256 f32b42ad...) is the repository's
+# own byte for byte, and that decompiles to the same code as a build of the source. No dependencies.
+# The bundled settings.cfg is the mod's default: 100 km, ground builder on. 23285 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.22.0"
+downloadUrl = "https://github.com/jrodrigv/PhysicsRangeExtender/releases/download/1.22.0/PhysicsRangeExtender.1.22_11282026.zip"
+sha256 = "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"
+gamedataFolders = ["PhysicsRangeExtender"]
+
+# ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
 # the digest CKAN records for it when it was downloaded. Every zip bundles copies of what it needs:
 # each shared folder has one owner here, and SystemHeat 0.9.1 comes from the [systemheat] pin. B9
@@ -1673,3 +1723,25 @@ version = "1.5.0"
 downloadUrl = "https://github.com/Starwaster/AnimatedDecouplers/releases/download/v1.5.0/AnimatedDecouplers_v1.5.0.zip"
 sha256 = "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493"
 gamedataFolders = ["AnimatedDecouplers"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals] needs; it uses the
+# Harmony that KSPCommunityFixes needs too. Zip layout read 2026-12-28. 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[conformaldecals]
+# Conformal Decals 0.4.2 (Andrew Cassidy, code Apache-2.0): flags, texts and signs drawn on the part
+# they hang on (GhostDecal). Checksum from CKAN; the folder inside the zip is the one the mod's
+# packing script makes. 20075206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releases/download/0.4.2/ConformalDecals-0.4.2.zip"
+sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
+gamedataFolders = ["ConformalDecals"]
+gamedataRoot = "ConformalDecals-0.4.2/GameData"
