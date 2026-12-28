@@ -23094,17 +23094,17 @@ class ModLightsLaneShapeTests(unittest.TestCase):
         required = load_spec(self.LANE)["expectations"]["logContracts"]["required"]
         lamp = ("[Parsek][INFO][LightMods] lamp part='%s' flashes=%s frames=610 lit=204 apart=0.3 %% "
                 "realAfter=0 ghostAfter=0")
-        cost = ("[Parsek][INFO][LightMods] Engine light cost: replays=%d engines=%d lights=%d offMs=4.10 "
+        cost = ("[Parsek][INFO][LightMods] Engine light cost: replays=%d engines=%d lights=%d apart=%d offMs=4.10 "
                 "onMs=5.00 lightMs=0.90 p95=(5.00,6.10) pixelLights=8")
         good = [lamp % ("lightnav.red", "True"), lamp % ("W485.Surface4WayLight", "False"),
-                "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 "
+                "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 thrusting=180 lit=(180,180) "
                 "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00)",
-                cost % (1, 9, 8), cost % (6, 54, 24)]
+                cost % (1, 9, 8, 4), cost % (6, 54, 24, 4), cost % (6, 54, 24, 40)]
         for line in good:
             with self.subTest(line=line):
                 self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
         # A lamp that never shone, and more lights than the budget allows, match nothing.
-        for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48)):
+        for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48, 4)):
             with self.subTest(line=line):
                 self.assertEqual(0, sum(bool(re.search(p, line)) for p in required))
 

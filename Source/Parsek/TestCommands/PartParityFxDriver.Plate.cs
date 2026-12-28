@@ -115,7 +115,7 @@ namespace Parsek.TestCommands
                 return;
             }
             int layer = PlateLayer(wc, main);
-            float dist = (float)PartParityFxRules.PlateDistanceM(main.type.ToString());
+            float dist = (float)PartParityFxRules.PlateDistanceM(main.type.ToString(), main.range);
             float size = (float)PartParityFxRules.PlateSizeM(main.type.ToString(), main.spotAngle, main.range, dist);
             BuildPlate(wc, main, layer, dist, size);
             fx.PlateLightType = main.type.ToString();
