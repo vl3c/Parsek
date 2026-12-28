@@ -779,6 +779,14 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - Only where 1.0.6 flew the same tour with one ship. Where it refused the tour (the flight's own lander read as a station, while the real one is in orbit there) it aimed the flight at the other planet alone, and `TryFinishTheRun` lands that ship first. A flight that sends one ship either way (past a third planet, or one that ships part from) keeps the 10 s as its least time, so both timings share one search and its ship under way stays.
 - Tests: `TourEveryWindowTests.AnIntervalNobodySet_SendsAShipInEveryWindow`, `AnIntervalNobodySet_FinishesTheRunUnderWayAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_ChangesNothingAtTheUpdate`, `AnIntervalNobodySet_OnATourOfOneShip_KeepsItsShipWhileTheNextLaunchIsWorkedOut`, `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow`. Lane FFL-11 loops with the 10 s and requires two ships.
 
+## LOOP-TOUR-HAND-OVER-DROPS-COPIES: at the update to 1.0.7 a looped trip to another planet and back can lose a ship it had under way [FOUND 2026-12-28 by the review of PR 4019; mission loops, low; older than that PR]
+
+- When: the flight's own real lander is still in orbit at the other planet. 1.0.6 took it for a station, refused to time the trip there and back, and aimed the flight at the other planet alone, with a launch every second window and so two ships under way.
+- The ship of the recorded flight is finished (`TryFinishTheRun`). The second one vanishes at the update: `RunsOf106` (`MissionLoopUnitBuilder.Ships.cs`) returns null for a flight that is a tour today.
+- From reading, not run: where the trip's timing changed in 1.0.7 for another reason too (`MissionTour.ChangedSince106`: a far burn, laps counted anew, a moon now aimed at), `TryBuildWithShorterStays` returns early on `HandsOverItself`, before it builds what 1.0.6 flew. The launches then finish the run of a trip there and back that 1.0.6 never flew, in place of the ship that was under way.
+- It shows once, at the update. Fix: let `RunsOf106` also serve a tour whose loop was none in 1.0.6, and build what 1.0.6 flew before `HandsOverItself` is trusted.
+- `ShipsAtTheUpdateTests.AFlightThereAndBack_ThatWaitedForItsOwnLander_FliesItsRunToTheEnd_AndThenAShipInEveryWindow` covers the ship that is finished.
+
 ## ~~LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES: a loop whose interval nobody set sends copies of its flight one after the other~~ [FOUND 2026-12-27 in the owner's career, 15 of its 56 missions; mission loops, high; FIXED 2026-12-27, computed on that career; eleven loop lanes flown green 2026-12-27, the career itself not]
 
 - Seen: near one planet a loop flies one ship at a time (`route-and-loop-rules.md`, "Loops too", owner 2026-12-25), but a loop nobody gave an interval sent a ship every 10 s or 20 of them for each flight. A Mun or Minmus flight then left at times its moon was somewhere else.
