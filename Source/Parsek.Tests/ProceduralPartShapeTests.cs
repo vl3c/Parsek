@@ -234,11 +234,37 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "wide", "narrow" }, Labels(Part(Module("ProceduralFairingBase"))));
             Assert.Equal(new[] { "half-shell", "third-interstage" }, Labels(Part(Module("ProceduralFairingSide"))));
             Assert.Equal(new[] { "swept", "mirrored-coloured" }, Labels(Part(Module("WingProcedural"))));
-            Assert.Equal(new[] { "shroud-shells", "shroud-flag" }, Labels(Part(Module(Shroud))));
-            Assert.Equal(new[] { "shroud-shells", "shroud-flag", "wide-ring" }, Labels(Part(Module(Shroud), Module(Ring))));
-            Assert.Equal(new[] { "cylinder", "cylinder-shroud" },
-                Labels(Part(Module("ProceduralPart"), Module("ProceduralShapeCylinder"), Module(Shroud))));
+            Assert.Equal(new[] { "shroud-shells", "shroud-flag" }, Labels(TopNode(Part(Module(Shroud)))));
+            Assert.Equal(new[] { "shroud-shells", "shroud-flag", "wide-ring" }, Labels(TopNode(Part(Module(Shroud), Module(Ring)))));
+            Assert.Equal(new[] { "pill", "pill-shroud" },
+                Labels(TopNode(Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud)))));
+            // A decoupler whose shapes lack the one the shroud case is written with.
+            Assert.Equal(new[] { "cylinder" },
+                Labels(TopNode(Part(Module("ProceduralPart"), Module("ProceduralShapeCylinder"), Module(Shroud)))));
             Assert.Empty(Labels(Part()));
+        }
+
+        private static ConfigNode TopNode(ConfigNode part)
+        {
+            part.AddValue("node_stack_top", "0,0.1,0,0,1,0,1");
+            return part;
+        }
+
+        // The mod takes its module off a radial decoupler, so the sweep would ask for a shroud that never is.
+        [Fact]
+        public void APartTheModTakesItsShroudFromOffersNone()
+        {
+            Assert.Empty(PartParityShapeRules.CasesOf(Part(Module(Shroud))));
+            ConfigNode radial = Part(Module(Shroud));
+            radial.AddValue("node_stack_bottom", "0,0,0,0,-1,0,1");
+            radial.AddValue("node_attach", "0,0,0,0,-1,0,1");
+            radial.AddNode("NODE").AddValue("name", "top01");
+            Assert.Empty(PartParityShapeRules.CasesOf(radial));
+            ConfigNode inner = Part(Module(Shroud)), named = Part(Module(Shroud));
+            inner.AddValue("node_stack_InnerNode", "0,0,0,0,1,0,1");
+            named.AddNode("NODE").AddValue("name", "top");
+            Assert.Equal(2, PartParityShapeRules.CasesOf(inner).Count);
+            Assert.Equal(2, PartParityShapeRules.CasesOf(named).Count);
         }
 
         // The mod works the shell count out of the choice it saves, so the two must agree.
@@ -246,7 +272,7 @@ namespace Parsek.Tests
         public void EveryShroudShapeIsOneTheGhostDraws()
         {
             int[] shells = { 1, 2, 3, 4, 6 };
-            ConfigNode config = Part(Module("ProceduralPart"), Module("ProceduralShapeCylinder"), Module(Shroud), Module(Ring));
+            ConfigNode config = Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud), Module(Ring));
             int seen = 0;
             foreach (PartParityShapeCase c in PartParityShapeRules.All)
             {

@@ -91,6 +91,8 @@ class DecouplerShroudLaneTests(unittest.TestCase):
                 if s["cmd"] == hlib.PARTPARITY_VERB and s["args"]["op"] == "run"]
         self.assertEqual(["default", "shaped", "shaped"], [s["args"]["skins"] for s in runs])
         self.assertEqual(runs[1], runs[2])
+        # On an install with ReStock the stock decouplers' models, and so their source, are ReStock's.
+        self.assertIn("ReStock", runs[1]["args"]["source"].split(","))
         for step in runs:
             self.assertEqual(int(step["args"]["maxSeconds"]) + 60, step["budget"])
 
@@ -104,6 +106,15 @@ class DecouplerShroudLaneTests(unittest.TestCase):
                  "kind=DecouplerShroud shroud=yes copy=#4 ms=12.5 kept=4")
         self.assertEqual(1, len(self._matches(required, built)))
         self.assertEqual([], self._matches(required, built.replace("shroud=yes ", "")))
+
+    def test_pp93_wants_a_stock_decoupler_among_its_cases(self):
+        required = self.pp93["expectations"]["logContracts"]["required"]
+        case = ("[Parsek][VERBOSE][PartParity] case decoupler-1--shape-shroud-shells--613a7371: status=ok "
+                "part=Decoupler.1 skin=shroud-shells/shroud-shells snapshotSkin=shroud-shells "
+                "ghostSkin=shroud-shells skinModule=ModuleDecouplerShroud alongTrack=60m views=4 ")
+        self.assertEqual(1, len(self._matches(required, case)))
+        self.assertEqual([], self._matches(required, case.replace("Decoupler.1", "ShroudedDecoupler")))
+        self.assertEqual([], self._matches(required, case.replace("status=ok", "status=skin-not-applied")))
 
     def test_pp94_wants_a_ghost_with_the_shroud_and_its_staging(self):
         required = self.pp94["expectations"]["logContracts"]["required"]

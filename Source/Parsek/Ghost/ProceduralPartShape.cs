@@ -43,10 +43,11 @@ namespace Parsek
         internal const string ShroudModuleName = "ModuleDecouplerShroud";
         internal const string DecouplerSizeModuleName = "ModuleDecouplerScaler";
 
-        /// <summary>The object a hidden copy's shroud hangs under. The mod names its own by the game's
-        /// language, so the copy's has a name of ours: the shroud row of <see cref="ModPartModuleTable"/>
-        /// finds it by this.</summary>
-        internal const string ShroudObjectName = "ParsekDecouplerShroud";
+        /// <summary>The object a hidden copy's shroud hangs under; the shroud row of
+        /// <see cref="ModPartModuleTable"/> finds it by this. It is the mod's own name in English, by which
+        /// the parity sweep pairs the shells with the real ones. The mod's name follows the game's language,
+        /// so nothing may look for this one on a live part.</summary>
+        internal const string ShroudObjectName = "DecouplerShroud";
 
         internal const string ShapeNameKey = "shapeName";
         internal const string MirroredKey = "isClone";

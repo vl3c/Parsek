@@ -13,11 +13,14 @@ tier = "operator"
 #   2. The sweeps. `pp93` is the mod's own decoupler as placed. `pp93s` (`skins=shaped`) is every
 #      stock, ReStock+ and mod decoupler in each shroud shape of `PartParityShapeRules`: three
 #      shells, one shell with a flag, and for the mod's own part a 3.75 m ring. Each stands beside
-#      its Parsek ghost. The parts of Procedural Parts are PP-49's.
+#      its Parsek ghost. A part's source is its model's folder, so the stock decouplers of this
+#      install are `ReStock`'s. Parts without a top node (radial decouplers) are left out, because
+#      the mod takes its module off them. The parts of Procedural Parts are PP-49's.
 #   3. The DecouplerShroud in-game cells.
 #
 # WHAT THE LOG PROVES. `ProceduralShape built ... kind=DecouplerShroud shroud=yes`: the mod's own
-# code shaped the shells of a ghost. `ProceduralShape failed` anywhere fails the lane.
+# code shaped the shells of a ghost. The stock TD-12 (`Decoupler.1`) stands in the sweep with three
+# shells, read back from the live part. `ProceduralShape failed` anywhere fails the lane.
 #
 # GATES. The instrument gates gate; the part verdicts are REPORT-ONLY
 # (`[expectations.partParity] gating = false`).
@@ -28,7 +31,8 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-28, not flown.
+# FLOWN 2026-12-28 as first written: `2026-12-28_1720` PASS, 107 s, batch 3 of 3; its sweep held no
+# stock decoupler (the source list lacked ReStock). Not flown with the list above.
 description = "AUTHORED 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts report-only), then the DecouplerShroud in-game cells."
 instanceProfile = "modded-procedural"
 tags = ["part-parity", "ghost-visual", "modded-procedural", "decoupler-shroud", "ingame-batch", "PP-93"]
@@ -64,8 +68,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp93", op = "run", source = "DecouplerShroud", skins = "default", controls = "true", maxSeconds = "240" }, expect = "OK", budget = 300 },
   # Two time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp93s", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp93s", op = "run", source = "Squad,SquadExpansion,ReStockPlus,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp93s", op = "run", source = "Squad,SquadExpansion,ReStockPlus,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp93s", op = "run", source = "ReStock,ReStockPlus,Squad,SquadExpansion,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp93s", op = "run", source = "ReStock,ReStockPlus,Squad,SquadExpansion,DecouplerShroud", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   # (3) The cells.
   { cmd = "RunTests",   args = { category = "DecouplerShroud" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -95,8 +99,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp93s op=run ok=true label=pp93s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp93s elapsed=[0-9.]+s label=pp93s done=true ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=DecouplerShroud shroud=yes copy=#[0-9]+ ms=",
-  # The split stays open until the first green flight.
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=DecouplerShroud scene=FLIGHT",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case [^ ]+: status=ok part=Decoupler\\.1 skin=shroud-shells/shroud-shells snapshotSkin=shroud-shells ghostSkin=shroud-shells ",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=DecouplerShroud scene=FLIGHT",
   "PASSED: DecouplerShroudGhostTests\\.EveryDecouplerShowsItsShroudAndLosesIt ",
   "PASSED: DecouplerShroudGhostTests\\.NoShroudIsDrawnWhenItIsSwitchedOff ",
   "PASSED: DecouplerShroudGhostTests\\.TheSizedDecouplerHasItsDiameter ",

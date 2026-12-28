@@ -118,13 +118,15 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
-## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-93 and PP-94 not flown yet]
+## DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays [owner go 2026-12-28 "Build it"; mod support; BUILT 2026-12-28, lanes PP-93 and PP-94 green, PP-93 flies again]
 
 Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
 
 Fix: the hidden copy of PROCEDURAL-PART-SUPPORT also takes a shroud. `ProceduralPartShape` reads the saved fields into the shape key and says whether the shroud still stands; `ProceduralPartCopy.TryAttachShroud` has the mod's own code make the shells and `SizeDecoupler` its ring. Throwing it off is a Shroud row of `ModPartModuleTable` on the module's `jettisoned` field, one `ShroudJettisoned` for each throw. All of it is read from the ship snapshot, so older flights show their shrouds too. Contract: `docs/dev/mod-compatibility-notes.md`, "Decoupler Shroud".
 
-Left: the two flights, PP-49 again (its reshaped sweep holds one more case), and the known gaps listed in that section.
+Flown 2026-12-28: PP-93 (`2026-12-28_1720`, in-game cells 3 of 3), PP-94 (`2026-12-28_1722`), PP-49 (`2026-12-28_1725`, 120 of its 121 cases match). Three faults of the picture test itself, corrected after it: no stock decoupler stood in PP-93's sweep (their source is ReStock on that install), a shroud was asked of radial decouplers, off which the mod takes its module, and of Procedural Parts' decoupler in a cylinder shape it does not have.
+
+Left: PP-93 and PP-49 again with the corrected sweep, and the known gaps listed in that section.
 
 ---
 

@@ -87,8 +87,9 @@ namespace Parsek.TestCommands
                 "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
             Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
                 "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
-            Case("cylinder-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Cylinder.diameter=2.5",
-                With(Prefix + "Cylinder.length=0.4", ShroudFields(
+            // Procedural Parts' decoupler has the two pill shapes and no other.
+            Case("pill-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Pill.diameter=2.5",
+                With(Prefix + "Pill.length=0.2", ShroudFields(
                     "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
         };
 
@@ -130,8 +131,8 @@ namespace Parsek.TestCommands
         /// <c>isMirrored</c> under another name.</summary>
         internal static string LiveMember(string savedKey) => savedKey == MirrorKey ? "isMirrored" : savedKey;
 
-        /// <summary>The shapes a part offers, by its config's modules. The heat shield and the booster each
-        /// take their own case and leave out the tank ones that would only repeat it.</summary>
+        /// <summary>The shapes a part offers: its config has every module the shape writes to. The heat shield
+        /// and the booster each take their own case and leave out the tank ones that would only repeat it.</summary>
         internal static List<PartParityShapeCase> CasesOf(ConfigNode partConfig)
         {
             var cases = new List<PartParityShapeCase>();
@@ -142,9 +143,35 @@ namespace Parsek.TestCommands
             {
                 if (c.Kind != kind) continue;
                 if (shield && c.NeedsModule != Shield) continue;
-                if (c.NeedsModule == null || GhostPartScale.FindModule(partConfig, c.NeedsModule) != null) cases.Add(c);
+                if (c.NeedsModule != null && GhostPartScale.FindModule(partConfig, c.NeedsModule) == null) continue;
+                if (HasEveryModule(partConfig, c)) cases.Add(c);
             }
             return cases;
+        }
+
+        private static bool HasEveryModule(ConfigNode partConfig, PartParityShapeCase c)
+        {
+            foreach (string f in c.Fields)
+            {
+                Split(f, out string module, out _, out _);
+                if (GhostPartScale.FindModule(partConfig, module) == null) return false;
+                if (module == Shroud && !KeepsShroudModule(partConfig)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Decoupler Shroud's patch gives its module to every part with a ModuleDecouple, and the
+        /// module takes itself off when the part starts without one of these two nodes
+        /// (<c>destroyShroudIfNoTopNode</c>, 0.9.2): a radial decoupler never has a shroud.</summary>
+        private static bool KeepsShroudModule(ConfigNode partConfig)
+        {
+            if (partConfig.HasValue("node_stack_top") || partConfig.HasValue("node_stack_InnerNode")) return true;
+            foreach (ConfigNode node in partConfig.GetNodes("NODE"))
+            {
+                string id = node.GetValue("name");
+                if (id == "top" || id == "InnerNode") return true;
+            }
+            return false;
         }
 
         internal static List<PartParitySkinOption> EnumerateOptions(ConfigNode partConfig, int firstOrdinal)
