@@ -645,6 +645,9 @@ namespace Parsek.TestCommands
 
         internal static readonly string[] FieldDiffKeys = { "key", "field", "real", "ghost" };
 
+        /// <summary>One <c>renderedDiffers</c> entry: a field difference plus its reason.</summary>
+        internal static readonly string[] RenderedDiffKeys = { "key", "field", "real", "ghost", "nonVisual" };
+
         internal static readonly string[] SetupKeys = { "status", "detail" };
 
         internal static readonly string[] ManifestKeys =
@@ -980,12 +983,22 @@ namespace Parsek.TestCommands
                 M("transformDiffers", Arr(transform)),
                 M("materialDiffers", FieldDiffs(d.MaterialDiffers)),
                 M("meshDiffers", FieldDiffs(d.MeshDiffers)),
-                M("renderedDiffers", FieldDiffs(d.RenderedDiffers)));
+                M("renderedDiffers", RenderedDiffs(d.RenderedDiffers)));
         }
 
         private static string RendererRef(PartParityRendererRef r)
             => Obj(M("key", Str(r.Key)), M("mesh", Str(r.Mesh)), M("rendered", Bool(r.Rendered)),
                    M("nonVisual", Str(r.NonVisual)));
+
+        private static string RenderedDiffs(List<PartParityFieldDiff> list)
+        {
+            var items = new List<string>();
+            if (list != null)
+                foreach (var f in list)
+                    items.Add(Obj(M("key", Str(f.Key)), M("field", Str(f.Field)),
+                        M("real", Str(f.Real)), M("ghost", Str(f.Ghost)), M("nonVisual", Str(f.NonVisual))));
+            return Arr(items);
+        }
 
         private static string FieldDiffs(List<PartParityFieldDiff> list)
         {

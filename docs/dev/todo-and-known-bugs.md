@@ -53,6 +53,25 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PART-PICTURES-OFF-ENGINE-PLUMES: the modded part picture lanes red on every Waterfall engine that is off~~ [FOUND 2026-12-28 by PP-4 on main e18ebcd85b; test side, small; FIXED 2026-12-28, PR 3937, flown green]
+
+- Seen: PP-4 (`2026-12-28_1124`) had 105 unaccepted fails, all `rendered-differs ... real=true ghost=false` on a Waterfall plume mesh of an engine that is off, and 23 drifts, all the outline from below. The pictures look the same.
+- Cause: since PR 3487 ghosts carry the Waterfall plume meshes too. Stock leaves the mesh switched on and invisible at zero throttle, the ghost switches it off. The pair counted as a hidden renderer, and it framed a 3 m engine by a 32 m plume. PP-4 had last flown on 2026-12-11, before that PR.
+- Fix: a rendered difference carries the reason a renderer shows nothing (`nonVisual`), and the judge leaves those out, except a plume the ghost draws and the real part does not. A plume the ghost switches off frames as it did before the PR; one the ghost draws (a lit lamp's flare) frames as before.
+- Burning engines are judged by PP-8 from the flame in the picture, which this does not touch. With the ghost's flame taken out of the 93 burning Waterfall cases of its flight of 2026-12-23, the judge fails 92 (the other one's real flame is too faint to see). PP-8 still only reports a failed part, it does not go red for one.
+- Flown on a05bde74ec: PP-4 `2026-12-28_1221` PASS and PP-2 `2026-12-28_1233` PASS, both gates ok; PP-8 `2026-12-28_1251` PASS (151 pass / 7 warn / 6 fail of 164, controls ok).
+- Four thruster blocks PP-8 warned about on 2026-12-23 fail there now on the colour of one lit nozzle in the body picture, where the ghost's plume is switched off; their flames pass. The numbers are those of 2026-12-04 again (2830 px on `rcsblock.v2`): the wide frame had made the spot too small to count.
+
+---
+
+## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small]
+
+- Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
+- Where: `klaw_decide` and `missDistanceMeters` in `harness/missions/lib/mlib.py`. Not a Parsek fault.
+- Left: keep a minimum closing speed over the last metre, or judge a miss by a growing distance alone.
+
+---
+
 ## ~~SUPPLY-ROUTE-PARTS-FILL-THE-STATION: every run of a supply route stores its parts in new inventory slots until the station is full of them~~ [FOUND 2026-12-27 by the owner while planning a parts route; supply routes, inventory, medium; FIXED 2026-12-27, seen in the game by lane RVR-35, `2026-12-27_2217`]
 
 - Seen: each run added its stored parts in empty slots until the inventory was full, then went on with the fuel alone. The game has no way to throw stored parts out of a station without an EVA, and slots the player clears are filled with the same parts by the next runs.
@@ -1431,9 +1450,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: Textures Unlimited; more mods only on the owner's word; mods, ghosts, low]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 to 12 built or checked by 2026-12-25; OPEN: Textures Unlimited and the mods picked 2026-12-28; more mods only on the owner's word; mods, ghosts, low]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
+- Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
+- In work since 2026-12-28 (plan section 9): Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a check of the packs that probably work, then RealPlume. Strategia and Contract Configurator are in work on their own.
 - Left of the list: Textures Unlimited (rank 11). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 
@@ -1444,7 +1465,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 ## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; the rest waits for the owner; mods, launch sites, logistics, medium]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
-- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
+- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
 - Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -1482,7 +1503,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod, calendar mods and Minor Planets Expansion DONE; the rest waits for the owner; mods, medium]
 
-- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model.
+- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.
