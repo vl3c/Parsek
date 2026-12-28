@@ -64,8 +64,10 @@ namespace Parsek.Patches
 
     /// <summary>
     /// Bureaucracy retires a kerbal by marking them dead. One a flight on the timeline still needs
-    /// (<see cref="KerbalsModule.IsManaged"/>, the predicate of the dismissal block) keeps their
-    /// place: their retirement waits until the timeline lets them go.
+    /// (<see cref="KerbalsModule.IsManaged"/>) keeps their place: their retirement waits until
+    /// the timeline lets them go. Not the wider dismissal block, which holds every kerbal of a past
+    /// flight for good: nobody who ever flew could retire. A kerbal who quits leaves through
+    /// <c>KerbalRoster.Remove</c>, where that block applies (<see cref="KerbalDismissalPatch"/>).
     /// </summary>
     [HarmonyPatch]
     internal static class BureaucracyRetirementPatch

@@ -326,6 +326,35 @@ namespace Parsek.Tests
                 new StrategyConversionQuery { InputFunds = charged }, left, allowNegative).InputFunds, 3);
         }
 
+        // catches: a strategy's cut of a budget missing from the timeline (Bureaucracy pays under the
+        // contract reasons), or the science it made paid again with every repeat of the period.
+        [Fact]
+        public void AStrategysShare_IsInThePaymentsOwnRows()
+        {
+            StrategyConversionQuery net = LiveOnlyIncome.NetOfStrategies(new StrategyConversionQuery
+                { InputFunds = 20000, DeltaFunds = -2000, DeltaScience = 5, DeltaReputation = 1, Reason = "Contracts" });
+            Assert.Equal(1.0, net.DeltaReputation);
+            Assert.Equal(2, LiveOnlyIncome.CaptureModQuery(net, 540, "Bureaucracy: budget [due 540]"));
+            Assert.Equal(18000f, Ledger.Actions.Single(a => a.Type == GameActionType.FundsEarning).FundsAwarded);
+            GameAction science = Ledger.Actions.Single(a => a.Type == GameActionType.ScienceLabEarning);
+            Assert.Equal(5f, science.ScienceAwarded);
+            Assert.Equal("Bureaucracy: budget [due 540]", science.IncomeReason);
+        }
+
+        // catches: the recorder writing a conversion leg beside a mod's rows (runs only inside KSP).
+        [Fact]
+        public void Wiring_AModsQuery_WritesNoConversionLeg()
+        {
+            string code = System.Text.RegularExpressions.Regex.Replace(
+                SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek", "GameActions", "GameStateRecorder.cs"))), @"\s+", " ");
+            int mod = code.IndexOf("LiveOnlyIncome.NetOfStrategies(snapshot)", StringComparison.Ordinal);
+            Assert.True(mod > 0);
+            int end = code.IndexOf("return; }", mod, StringComparison.Ordinal);
+            int legs = code.IndexOf("CaptureConversionLegs(snapshot, ut);", mod, StringComparison.Ordinal);
+            Assert.True(end > 0 && end < legs);
+        }
+
         // catches: a recovered stage's payment taken off stock's recovery channel, or its cleanup
         // fee left without a name.
         [Fact]

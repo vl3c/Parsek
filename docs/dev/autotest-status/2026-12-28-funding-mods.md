@@ -3,7 +3,7 @@
 Branch `claude/project-thread-e344md`, todo CALENDAR-MODS-MONEY. Host `career-pad-craft-funding-mods`
 (career-pad-craft with nine-minute budget periods) on the new install `modded-funding` (stock-minimal
 plus State Funding Continued 0.6.19.1, Bureaucracy 1.8.14, Mission Controller 3.4.1 and what they need,
-kRPC port base 50600). Three periods end; the rewind lands between the first and the second, and the
+kRPC port base 50660). Three periods end; the rewind lands between the first and the second, and the
 second ends again while the recorded probe's replay is in orbit. Not flown by it: Mission Controller's
 stage recovery, revert fee and seat bonus, Bureaucracy's training, retirement and penalties (unit tests).
 

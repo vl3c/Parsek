@@ -149,7 +149,8 @@ required = [
   "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-budget-beside-replay )[\\s\\S])*?Created ghost vessel 'Ghost: Settings Probe' ghostPid=[1-9](?:(?!MISSIONMARK label=fmp1-budget-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=Bureaucracy: budget \\[due 1080\\] ut=",
   "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Bureaucracy: budget \\[due 1080\\] currency=funds ",
   "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Live-only income filed: type=FundsEarning [^\\r\\n]*reason=State Funding: review \\[period 2\\] ut=",
-  "MISSIONMARK label=fmp1-rewound ut=(?:(?!MISSIONMARK label=fmp1-review-beside-replay )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 2\\] currency=funds ",
+  # The first one was paid after the flight, about 1200, so the two meet once the clock is past it.
+  "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 2\\] currency=funds ",
   # Period 3 again.
   "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=Bureaucracy: budget \\[due 1620\\] currency=funds ",
   "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 3\\] currency=funds ",

@@ -1565,15 +1565,17 @@ namespace Parsek
             }
 
             // Income no ledger channel converts (design 3.15 step 9): filed at its own UT,
-            // live-only. Independent of the strategy legs below, which carry any diversion.
+            // live-only. Independent of the strategy legs below, which carry any diversion. A
+            // mod's rows hold a strategy's share themselves, so no leg is written beside them.
             double ut = Planetarium.GetUniversalTime();
             string modReason = ModMoneyScope.ReasonFor(qry.reason, LiveOnlyIncome.QueryDelta(snapshot));
             if (modReason != null)
-                LiveOnlyIncome.CaptureModQuery(
-                    LiveOnlyIncome.CapFundsCost(snapshot, ReadFundsBeforeClamp(), StockCurrencyClamp.ReadAllowNegativeCurrency()),
-                    ut, modReason);
-            else
-                LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
+            {
+                LiveOnlyIncome.CaptureModQuery(LiveOnlyIncome.CapFundsCost(LiveOnlyIncome.NetOfStrategies(snapshot),
+                    ReadFundsBeforeClamp(), StockCurrencyClamp.ReadAllowNegativeCurrency()), ut, modReason);
+                return;
+            }
+            LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 
             CaptureConversionLegs(snapshot, ut);
         }
@@ -1597,10 +1599,6 @@ namespace Parsek
         internal static void CaptureConversionLegs(StrategyConversionQuery snapshot, double ut)
         {
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
-            // Inside a mod's money scope the reputation row holds everything stock applied, a
-            // strategy's share too (FileModReputationChange).
-            if (ModMoneyScope.ReasonFor(TransactionReasons.None, LiveOnlyIncome.QueryDelta(snapshot)) != null)
-                legs = StrategyConversionCapture.WithoutReputation(legs);
             bool correction = ConversionCauseScope.IsCorrection(snapshot.Reason);
             if (correction)
                 legs = StrategyConversionCapture.WithAwardCorrection(legs, snapshot);
