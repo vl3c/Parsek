@@ -432,6 +432,92 @@ namespace Parsek.Tests
             Assert.InRange((after - before).magnitude, 0.0, 0.01);
         }
 
+        // ------------------------------------------------------------------ another player's flight (todo MP-RIVAL-ORBIT-JOIN)
+
+        private static RivalFlight Rival(Recording rec, OrbitSegment? left = null)
+        {
+            RivalFlightHeader header = RivalFlightFlattenTests.HeaderOf(rec);
+            if (left.HasValue)
+            {
+                OrbitSegment on = left.Value;
+                header.TerminalStateValue = TerminalState.Orbiting;
+                header.LeftoverUntilUT = on.endUT;
+                header.TerminalOrbitBody = on.bodyName;
+                header.TerminalOrbitSemiMajorAxis = on.semiMajorAxis;
+                header.TerminalOrbitEccentricity = on.eccentricity;
+                header.TerminalOrbitInclination = on.inclination;
+                header.TerminalOrbitLAN = on.longitudeOfAscendingNode;
+                header.TerminalOrbitArgumentOfPeriapsis = on.argumentOfPeriapsis;
+                header.TerminalOrbitMeanAnomalyAtEpoch = on.meanAnomalyAtEpoch;
+                header.TerminalOrbitEpoch = on.epoch;
+            }
+            var flight = new RivalFlight(header);
+            Assert.True(flight.AttachPayload(new RivalFlightPayload
+            {
+                Points = rec.TrackSections.Where(s => s.frames != null).SelectMany(s => s.frames).ToList(), TrackSections = rec.TrackSections.ToList(),
+                OrbitSegments = rec.TrackSections.SelectMany(s => s.checkpoints ?? new List<OrbitSegment>()).ToList(),
+            }, Bodies, out string reason), reason);
+            return flight;
+        }
+
+        private static OrbitPointJoin Build(OrbitSegment orbit, RivalFlight flight)
+        {
+            Assert.True(OrbitPointJoin.TryBuild(orbit, new OrbitJoinRequest { Rec = flight }, Bodies, out OrbitPointJoin join));
+            return join;
+        }
+
+        [Fact]
+        public void ARivalsCoast_IsJoinedAsTheOwnOne_AndSoIsTheSameFlightAtAnotherDate()
+        {
+            OrbitSegment orbit = SunOrbit(Split, Split + 280000.0);
+            Recording rec = Flight(Points(orbit, Split - 20.0, Split, FirstSession), Rails(orbit),
+                Points(orbit, orbit.endUT, orbit.endUT + 20.0, SecondSession));
+            OrbitPointJoin own = Build(orbit, rec);
+            RivalFlight flight = Rival(rec);
+            OrbitPointJoin his = Build(flight.OrbitSegments.Single(), flight);
+            Assert.True(his.HasStart && his.HasEnd);
+            Assert.InRange(his.StartOffset.magnitude, 250.0, 2000.0);
+            Assert.Equal(own.StartOffset, his.StartOffset);
+            Assert.Equal(own.EndOffset, his.EndOffset);
+
+            // Whole turns of the Sun later the ground is under the same stars.
+            RivalFlight again = flight.MovedCopy(new RivalMove { Seconds = 10 * Sun.RotationPeriod, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity }, Bodies);
+            OrbitPointJoin later = Build(again.OrbitSegments.Single(), again);
+            Assert.InRange((later.StartOffset - own.StartOffset).magnitude, 0.0, 1.0);
+            Assert.InRange((later.EndOffset - own.EndOffset).magnitude, 0.0, 1.0);
+        }
+
+        /// <summary>What a rival left stays where its last sample was, as an own ship past its end does.</summary>
+        [Fact]
+        public void WhatARivalLeftOnAnOrbit_StaysAtItsLastPoint()
+        {
+            OrbitSegment orbit = SunOrbit(Split, Split + 90000.0);
+            Recording rec = Flight(Points(orbit, Split - 20.0, Split, FirstSession));
+            RivalFlight flight = Rival(rec, orbit);
+            OrbitSegment left = flight.OrbitSegments.Single();
+            Assert.Equal(orbit.endUT, left.endUT);
+            OrbitPointJoin join = Build(left, flight);
+            Assert.InRange((Drawn(left, join, Split) - Place(rec.TrackSections[0].frames[10])).magnitude, 0.0, 0.01);
+            Assert.Equal(Build(orbit, rec, pastEnd: true).StartOffset, join.StartOffset);
+            Assert.Equal(join.StartOffset, join.OffsetAt(orbit.endUT));
+        }
+
+        /// <summary>Past the end the limit is wider, where the last point is near: only for what was left, not for an orbit that was flown.</summary>
+        [Fact]
+        public void OnlyWhatWasLeft_IsPastTheEndOfARivalsFlight()
+        {
+            OrbitSegment flown = LowOrbit(Split, Split + 600.0), left = LowOrbit(Split + 620.0, Split + 9000.0);
+            var far = new Vector3d(300.0, 0.0, 0.0);
+            RivalFlight flight = Rival(Flight(Points(flown, Split - 20.0, Split, 0.0, far), Rails(flown), Points(flown, Split + 600.0, Split + 620.0, 0.0, far)), left);
+            Assert.Equal(2, flight.OrbitSegments.Count);
+            IOrbitsJoinPoints joins = flight;
+            Assert.Equal(Split + 620.0, joins.LastFlownUT);
+            Assert.False(joins.IsPastItsEnd(flight.OrbitSegments[0]));
+            Assert.True(joins.IsPastItsEnd(flight.OrbitSegments[1]));
+            Assert.False(Build(flight.OrbitSegments[0], flight).Active);
+            Assert.InRange(Build(flight.OrbitSegments[1], flight).StartOffset.magnitude, 299.0, 301.0);
+        }
+
         /// <summary>Every reader of the place of a ghost on its orbit takes the join, or the camera, the distance and
         /// the late re-place would each show the ship somewhere else.</summary>
         [Fact]

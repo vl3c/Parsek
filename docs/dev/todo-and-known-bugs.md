@@ -2124,7 +2124,9 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own timeline by `BreakupCarriedParts.OfEnding`, which needs the recording and its tree. A rival's flight is
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
-Fix: give the rival engine a resolver of its own over the rows of the rival's flight (branch point, pieces that split off at the ending); `TrajectoryRecordingCastGateTests.Sites` names the place.
+Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: the rivals' engine asks `RivalBreakups` which parts fly on in other flights of the same ship. The loader reads the splits a flight ended at from the shared mission file
+(`RivalFlightHeader.EndSplitIds`, 16 at most), by the rule of the own ghosts (`BreakupCarriedParts.IsSplitAtEnd`); nothing new is shared. A looped ship's pieces are looked for in its own launch. A piece whose files are not here yet carries nothing:
+the ship then explodes whole, as before. Proof: `RivalBreakupsTests`. Not seen in a flight.
 
 ## ~~MP-LANE-47-READS-THE-OLD-FOLDER: lane RACE-47 was red because it looked at the shared folder too early~~ [FOUND 2026-12-28 on the merged version, run `2026-12-28_1306`; FIXED 2026-12-28 in the lane, green on run `2026-12-28_1705`; test lanes, low]
 
@@ -2615,8 +2617,12 @@ during the test, so part of it may be noise. Next: the per-phase budget lines of
 An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
 where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
 own list, so a rival's flight logs `TailLift inactive: ... reason=recording-missing` and is drawn at its recorded
-height: a rival with another terrain detail setting can stand a little in or over the ground. Fix: build the plan from
-the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not from a `Recording`.
+height: a rival with another terrain detail setting can stand a little in or over the ground.
+
+Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: `RivalGroundLift` makes the same plan from the rival's
+flight and adds it over the last 30 s before the ship stands, once for each launch of a looped ship. Nothing is added where the
+samples stop short of the landing (`ends-elsewhere`), nor for a launch that comes down more than 100 m from where the flight did
+(`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`. Not seen in a flight.
 
 ---
 
@@ -2624,8 +2630,12 @@ the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not
 
 Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JUMPS-300M-FROM-ITS-STAGE), but only for a
 `Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a rival's flight is a `RivalFlight`. Near
-Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m. Fix: let `OrbitJoinRequest` carry an
-`IPlaybackTrajectory` (it reads the sections, the points, the end and the names).
+Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m, on the owner's own flight (not measured on a rival's).
+
+Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, which both a
+`Recording` and a `RivalFlight` are, so one rule serves both. What a rival left on an orbit counts as past the end of its flight.
+A ship docked with a station he left is moved as far as the station is drawn moved. Proof: `OrbitPointJoinTests`,
+`RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`). Not seen in a flight.
 
 ---
 

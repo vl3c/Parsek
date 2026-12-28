@@ -802,9 +802,11 @@ namespace Parsek.Tests.Rendering
             System.Text.RegularExpressions.MatchCollection calls =
                 System.Text.RegularExpressions.Regex.Matches(
                     source, @"ParsekFlight\.ResolveEffectiveAltitudeWithTailLift\(([^;]*)\);");
-            Assert.Equal(3, calls.Count);
-            foreach (System.Text.RegularExpressions.Match call in calls)
-                Assert.Matches(@"recordingId,\s*lane\.Catalog$", call.Groups[1].Value);
+            Assert.Matches(@"recordingId,\s*lane\.Catalog$",
+                Assert.Single(calls.Cast<System.Text.RegularExpressions.Match>()).Groups[1].Value);
+            // Every sample is drawn through the one that asks the lane.
+            Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(source,
+                @"(?<![\w.])ResolveEffectiveAltitudeWithTailLift\((bodyBefore, before|bodyAfter, after|body, point), recordingId\)").Count);
         }
 
         /// <summary>

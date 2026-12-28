@@ -11,6 +11,8 @@ namespace Parsek
         {
             internal OrbitJoinRequest Request;
             internal object Sections, NextSections;
+            internal bool PastItsEnd;
+            internal double LastFlownUT;
             internal OrbitSegment Segment;
             internal OrbitPointJoin Join;
             // The Re-Fly anchor map the join was made beside.
@@ -23,12 +25,12 @@ namespace Parsek
         private readonly Dictionary<long, OrbitJoinEntry> orbitJoins = new Dictionary<long, OrbitJoinEntry>();
 
         private static OrbitJoinRequest OrbitJoinOf(IPlaybackTrajectory traj)
-            => new OrbitJoinRequest { Rec = traj as Recording };
+            => new OrbitJoinRequest { Rec = traj as IOrbitsJoinPoints };
 
         /// <summary>
         /// What to add to the unturned place <paramref name="world"/> of <paramref name="orbit"/> at
-        /// <paramref name="drawUT"/>, a world vector; zero for a trajectory that is not a recording (an aimed-again
-        /// launch flies other orbits than its points) and where nothing is joined.
+        /// <paramref name="drawUT"/>, a world vector; zero for an aimed-again launch of
+        /// the own loops (it flies other orbits than its points) and where nothing is joined.
         /// <paramref name="ut"/> is the recorded UT, <paramref name="drawUT"/> the one the orbit is read at.
         /// </summary>
         private Vector3d OrbitJoinOffset(OrbitJoinRequest request, OrbitSegment segment, long cacheKey, Orbit orbit,
@@ -45,14 +47,16 @@ namespace Parsek
         {
             string anchorSession = Rendering.RenderSessionState.CurrentSessionId;
             int anchorCount = Rendering.RenderSessionState.Count;
+            bool pastItsEnd = request.Rec.IsPastItsEnd(segment);
+            double lastFlownUT = request.Rec.LastFlownUT;
             if (orbitJoins.TryGetValue(cacheKey, out OrbitJoinEntry entry)
                 && entry.AnchorCount == anchorCount && string.Equals(entry.AnchorSession, anchorSession, StringComparison.Ordinal)
                 && entry.Request.PastEnd == request.PastEnd
-                && ReferenceEquals(entry.Request.Rec.Tail, request.Rec.Tail) && entry.Request.Rec.EndUT == request.Rec.EndUT
+                && entry.PastItsEnd == pastItsEnd && entry.LastFlownUT == lastFlownUT
                 && ReferenceEquals(entry.Request.Next, request.Next)
                 && ReferenceEquals(entry.Sections, request.Rec.TrackSections)
                 && ReferenceEquals(entry.NextSections, request.Next?.TrackSections)
-                && entry.Segment.startUT == segment.startUT && entry.Segment.epoch == segment.epoch
+                && entry.Segment.startUT == segment.startUT && entry.Segment.endUT == segment.endUT && entry.Segment.epoch == segment.epoch
                 && entry.Segment.semiMajorAxis == segment.semiMajorAxis
                 && entry.Segment.meanAnomalyAtEpoch == segment.meanAnomalyAtEpoch
                 && entry.Segment.longitudeOfAscendingNode == segment.longitudeOfAscendingNode)
@@ -70,13 +74,13 @@ namespace Parsek
             orbitJoins[cacheKey] = new OrbitJoinEntry
             {
                 Request = request, Sections = request.Rec.TrackSections, NextSections = request.Next?.TrackSections,
-                Segment = segment, Join = join, AnchorSession = anchorSession, AnchorCount = anchorCount,
+                PastItsEnd = pastItsEnd, LastFlownUT = lastFlownUT, Segment = segment, Join = join, AnchorSession = anchorSession, AnchorCount = anchorCount,
             };
             string line = string.Format(CultureInfo.InvariantCulture,
                 "Orbit {0} its recorded points: rec={1} vessel=\"{2}\" body={3} segmentUT=[{4:F3},{5:F3}] pastEnd={6} next={7} before={8} after={9}{10}",
                 join.Active ? "joined to" : "drawn as stored beside", request.Rec.RecordingId ?? "(none)",
                 request.Rec.VesselName ?? "?", segment.bodyName, segment.startUT, segment.endUT,
-                request.PastEnd, request.Next?.RecordingId ?? "none", join.StartNote, join.EndNote,
+                request.PastEnd || pastItsEnd, request.Next?.RecordingId ?? "none", join.StartNote, join.EndNote,
                 request.PointsMoved ? " pointsMoved=refly-anchors" : "");
             // Every coast near a planet is joined by the few metres to its root part.
             if (join.LargestMeters > OrbitPointJoin.ShipReachMeters)

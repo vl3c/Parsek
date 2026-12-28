@@ -7,6 +7,20 @@ namespace Parsek
     // The tail-lift plan and its recording lookup.
     internal sealed partial class ParsekFlightGhostPositioner
     {
+        // The altitude to draw a body-fixed point of this lane at. A lane whose flights no catalog finds brings its own lift.
+        private double ResolveEffectiveAltitudeWithTailLift(CelestialBody body, in TrajectoryPoint point, string recordingId)
+        {
+            if (lane.GroundLift == null)
+                return ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
+                    body, point.latitude, point.longitude, point.altitude,
+                    point.recordedGroundClearance, ReferenceFrame.Absolute,
+                    point.ut, recordingId, lane.Catalog);
+            double altitude = ParsekFlight.ResolvePhase7EffectiveAltitude(
+                body, point.latitude, point.longitude, point.altitude, point.recordedGroundClearance, ReferenceFrame.Absolute);
+            return double.IsNaN(point.recordedGroundClearance)
+                ? altitude + lane.GroundLift.At(recordingId, body, point.ut) : altitude;
+        }
+
         /// <summary>
         /// Resolves a recording by id without driving the active scene's
         /// playback context: the catalog's flat list of the rows drawn, so the
@@ -165,25 +179,37 @@ namespace Parsek
                 body, lastPt.latitude, lastPt.longitude);
             if (double.IsNaN(bareTerrain))
                 return plan;
-            double startAlt = System.Math.Max(rec.TerrainHeightAtEnd, TailLiftEndAltitude(rec))
+            if (!TryReadSurfaceUnderEnd(recordingId, rec, TailLiftEndAltitude(rec), lastPt, body, bareTerrain, in plan,
+                    out TerrainCorrector.TailLiftPlan settled))
+                return plan;
+            ParsekFlight.s_tailLiftPlanCache[recordingId] = settled;
+            return settled;
+        }
+
+        /// <summary>The read itself; false while no scenery is loaded there.</summary>
+        internal static bool TryReadSurfaceUnderEnd(string recordingId, IPlaybackTrajectory rec, double endAltitude,
+            TrajectoryPoint lastPt, CelestialBody body, double bareTerrain, in TerrainCorrector.TailLiftPlan plan,
+            out TerrainCorrector.TailLiftPlan settled)
+        {
+            settled = plan;
+            double startAlt = System.Math.Max(rec.TerrainHeightAtEnd, endAltitude)
                 + VesselSpawner.SceneryRayStartAboveMeters;
             double surface = VesselSpawner.CastDownOntoScenery(body, lastPt.latitude, lastPt.longitude,
                 startAlt, startAlt - bareTerrain + VesselSpawner.SceneryRayStartAboveMeters, out string hit);
             if (double.IsNaN(surface))
             {
                 LogTailLiftSurfaceMiss(recordingId, plan.TerrainDelta);
-                return plan;
+                return false;
             }
-            TerrainCorrector.TailLiftPlan settled = TerrainCorrector.LiftOverBuiltGround(
+            settled = TerrainCorrector.LiftOverBuiltGround(
                 in plan, rec.TerrainHeightAtEnd, bareTerrain, surface,
                 TerrainCorrector.TailLiftMinAbsDeltaMeters, out bool built);
-            ParsekFlight.s_tailLiftPlanCache[recordingId] = settled;
             ParsekLog.Verbose("Pipeline-Terrain", string.Format(CultureInfo.InvariantCulture,
                 "TailLift ground read: rec={0} vessel='{1}' built={2} recTerrain={3:F2} bareTerrain={4:F2} " +
                 "surface={5:F2} delta={6:F2}->{7:F2}m {8}",
                 recordingId, rec.VesselName ?? "?", built, rec.TerrainHeightAtEnd, bareTerrain,
                 surface, plan.TerrainDelta, settled.Active ? settled.TerrainDelta : 0.0, hit));
-            return settled;
+            return true;
         }
 
         private static void LogTailLiftSurfaceMiss(string recordingId, double delta)
@@ -251,7 +277,7 @@ namespace Parsek
                 && string.Equals(body.bodyName, bodyName, StringComparison.Ordinal);
         }
 
-        internal static bool TailLiftTerminalPointIsAbsolute(Recording rec, TrajectoryPoint lastPt)
+        internal static bool TailLiftTerminalPointIsAbsolute(IPlaybackTrajectory rec, TrajectoryPoint lastPt)
         {
             if (rec == null || rec.TrackSections == null || rec.TrackSections.Count == 0)
                 return true;

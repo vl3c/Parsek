@@ -69,18 +69,24 @@ namespace Parsek
 
         private static bool IsSplitAtEnd(BranchPoint bp, Recording ended)
         {
-            if (bp.Type != BranchPointType.Breakup && bp.Type != BranchPointType.JointBreak
-                && bp.Type != BranchPointType.Undock && bp.Type != BranchPointType.EVA)
-                return false;
             if (!string.Equals(ended.ChildBranchPointId, bp.Id, StringComparison.Ordinal)
                 && (bp.ParentRecordingIds == null || !bp.ParentRecordingIds.Contains(ended.RecordingId)))
                 return false;
-            double window = Math.Max(MinWindowSeconds, Math.Max(bp.CoalesceWindow, bp.BreakupDuration)) + SlackSeconds;
-            double beforeEnd = ended.EndUT - bp.UT;
-            return beforeEnd >= -SlackSeconds && beforeEnd <= window;
+            return IsSplitAtEnd(bp.Type, bp.UT, ended.EndUT, Math.Max(bp.CoalesceWindow, bp.BreakupDuration));
         }
 
-        private static bool DrawsItself(Recording piece)
+        /// <summary>Whether a split of this kind and date is where a recording that ended Destroyed ended.</summary>
+        internal static bool IsSplitAtEnd(BranchPointType type, double splitUT, double endUT, double windowSeconds)
+        {
+            if (type != BranchPointType.Breakup && type != BranchPointType.JointBreak
+                && type != BranchPointType.Undock && type != BranchPointType.EVA)
+                return false;
+            double beforeEnd = endUT - splitUT;
+            return beforeEnd >= -SlackSeconds && beforeEnd <= Math.Max(MinWindowSeconds, windowSeconds) + SlackSeconds;
+        }
+
+        /// <summary>Whether the piece is seen for long enough to explode by itself.</summary>
+        internal static bool DrawsItself(IPlaybackTrajectory piece)
         {
             return piece.EndUT - GhostPlaybackEngine.ResolveGhostActivationStartUT(piece) >= MinPieceSeconds
                 && GhostPlaybackEngine.HasRenderableGhostData(piece);

@@ -22,6 +22,10 @@ namespace Parsek
         // positions ghosts.
         internal readonly IPlaybackCatalog Catalog;
 
+        // Raises or lowers this lane's landed ghosts onto the ground of this PC where the catalog finds none of its
+        // flights; null on the lane of the player's own.
+        internal RivalGroundLift GroundLift;
+
         internal ParsekFlightPlaybackLane(
             IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds, IPlaybackCatalog catalog)
         {

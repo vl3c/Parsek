@@ -651,6 +651,49 @@ namespace Parsek.Tests
             Assert.False(copy.KeepNear(5200, 0.02));
         }
 
+        /// <summary>A station that was left on an orbit is drawn moved onto its last samples (<see cref="OrbitPointJoin"/>), so the
+        /// ship docked with it is moved as far.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DockedWithAStationHeLeft_TheShipIsBesideThePlaceItIsDrawnAt(bool opened)
+        {
+            StandingLoop loop = LongStay(100);
+            loop.LoopWays[0].Ships[0].Besides[0].RecordingId = "station";
+            OrbitSegment on = loop.Launches[0].Orbits[0];
+            var station = new RivalFlight(new RivalFlightHeader
+            {
+                PlayerId = "ana", RecordingId = "station", VesselName = "Station", StartUT = 1000, EndUT = 1100, Playable = true,
+                TerminalStateValue = TerminalState.Orbiting, TerrainHeightAtEnd = double.NaN, LeftoverUntilUT = 1e7,
+                TerminalOrbitBody = on.bodyName, TerminalOrbitSemiMajorAxis = on.semiMajorAxis, TerminalOrbitEccentricity = on.eccentricity,
+                TerminalOrbitInclination = on.inclination, TerminalOrbitEpoch = on.epoch,
+            });
+            var moved = new Vector3d(12, 0, 0);
+            TrajectoryPoint sample(double ut)
+            {
+                Vector3d at = OnOrbit(on, ut), speed = OnOrbit(on, ut + 0.5) - OnOrbit(on, ut - 0.5);
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(at + OrbitPointJoin.ToFrame(moved, at, speed),
+                    RivalFlightFlattenTests.Body("Kerbin").Value.Rotation, ut, out double lat, out double lon, out double alt));
+                return new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = lat, longitude = lon, altitude = alt, rotation = Tipped, recordedGroundClearance = double.NaN };
+            }
+            List<TrajectoryPoint> samples = Enumerable.Range(0, 11).Select(i => sample(1000 + 10 * i)).ToList();
+            if (opened)
+                Assert.True(station.AttachPayload(new RivalFlightPayload
+                {
+                    Points = samples,
+                    TrackSections = new List<TrackSection> { new TrackSection { referenceFrame = ReferenceFrame.Absolute, startUT = 1000, endUT = 1100, frames = samples.ToList(), checkpoints = new List<OrbitSegment>() } },
+                }, RivalFlightFlattenTests.Body, out string reason), reason);
+
+            RivalFlight copy = Flown().MovedCopy(Ship(Flown(), loop).At(5000).Move, RivalFlightFlattenTests.Body, null, 0, (player, id) => player == "ana" && id == "station" ? station : null);
+            foreach (double ut in new[] { 5101.0, 5150, 5199 })
+            {
+                Vector3d ship = InSpaceAt(copy, ut, out bool isOnOrbit), stored = OnOrbit(on, ut), speed = OnOrbit(on, ut + 0.5) - OnOrbit(on, ut - 0.5);
+                Assert.False(isOnOrbit);
+                Vector3d drawn = opened ? stored + OrbitPointJoin.ToFrame(moved, stored, speed) : stored;
+                Assert.InRange((ship - drawn).magnitude, 12.9, 13.1);
+            }
+        }
+
         /// <summary>What is told of a launch counts its flight beside a station alone, so stays take nothing from that, however
         /// many there are.</summary>
         [Theory]

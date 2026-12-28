@@ -106,7 +106,7 @@ namespace Parsek
                 labels = new string[places.Flights.Count];
                 for (int i = 0; i < labels.Length; i++)
                     labels[i] = styles.LabelOf(places.Flights[i]);
-                lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
+                lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None) { GroundLift = new RivalGroundLift(places.Flights) };
                 positioner = new ParsekFlightGhostPositioner(host, lane);
                 engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
                     RecordingPlaybackCatalog.None, buildOptionsSource: styles, styleSource: styles)
@@ -123,6 +123,7 @@ namespace Parsek
                     leftover: places.IsLoop(slot) || places.Flights[slot].IsLeftoverAt(now));
                 seams = new RivalSeams(places.Flights, places.ShipOf, RecordingSidecarStore.ConfigNodesEquivalent);
                 engine.ResolveSeamHandoverPair = seams.PairOf;
+                engine.ResolvePartsCarriedOn = new RivalBreakups(places.Flights, places.ShipOf).PartsCarriedOn;
                 hasGhost = slot => engine.TryGetGhostState(slot, out GhostPlaybackState state) && state != null;
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(places.Flights, styles, isShown);

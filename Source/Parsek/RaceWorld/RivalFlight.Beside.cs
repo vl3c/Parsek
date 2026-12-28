@@ -47,6 +47,8 @@ namespace Parsek
             internal string BodyName;
             /// <summary>Of <see cref="Orbit"/>.</summary>
             internal OrbitSegment Elements;
+            /// <summary>What it is drawn moved by on that orbit, along the orbit's axes (<see cref="OrbitPointJoin"/>).</summary>
+            internal Vector3d Joined;
             /// <summary>To its path; all 0 for nothing known, and it flies nose first then.</summary>
             internal Quaternion ToItsPath;
 
@@ -63,9 +65,9 @@ namespace Parsek
             {
                 Vector3d at = Orbit.GetPositionAtUT(orbitUT), speed = Orbit.GetPositionAtUT(orbitUT + 0.5) - Orbit.GetPositionAtUT(orbitUT - 0.5);
                 double turned = TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Turns, ut) * (Math.PI / 180.0), cos = Math.Cos(turned), sin = Math.Sin(turned);
-                place = OverTheGround(at, cos, sin);
+                place = OverTheGround(at + OrbitPointJoin.ToFrame(Joined, at, speed), cos, sin);
                 itsSpeed = OverTheGround(speed, cos, sin);
-                Vector3 forward = (Vector3)itsSpeed.normalized, up = (Vector3)place.normalized;
+                Vector3 forward = (Vector3)itsSpeed.normalized, up = (Vector3)OverTheGround(at, cos, sin).normalized;
                 bool isKnown = ToItsPath.x != 0f || ToItsPath.y != 0f || ToItsPath.z != 0f || ToItsPath.w != 0f;
                 // As the scenes turn a ghost on an orbit (ParsekFlight.ComputeOrbitalRotation).
                 attitude = isKnown ? TrajectoryMath.PureMultiply(TrajectoryMath.PureLookRotation(forward, up), ToItsPath)
@@ -119,7 +121,12 @@ namespace Parsek
             station.Orbit = orbit;
             station.Elements = itsOrbit;
             if (left.HasPayload && left.orbitSegments.Count > 0)
-                station.ToItsPath = left.orbitSegments[left.orbitSegments.Count - 1].orbitalFrameRotation;
+            {
+                OrbitSegment drawnOn = left.orbitSegments[left.orbitSegments.Count - 1];
+                station.ToItsPath = drawnOn.orbitalFrameRotation;
+                if (OrbitPointJoin.TryBuild(drawnOn, new OrbitJoinRequest { Rec = left }, bodies, out OrbitPointJoin join))
+                    station.Joined = join.OffsetAt(middle);
+            }
             return true;
         }
 
