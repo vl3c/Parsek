@@ -40,6 +40,7 @@ namespace Parsek
         }
 
         private readonly BackgroundPartPollSink pollSink = new BackgroundPartPollSink();
+        private Func<uint, bool> isShipRecorded;
 
         private PartPollSink BindPollSink(BackgroundVesselState state, Recording treeRec)
         {
@@ -109,6 +110,7 @@ namespace Parsek
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
         ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed,
         ///                                       ModulePoseSet
+        ///     [x] CableRecorder.Poll          - CableHeld / CableReleased (segment events, mod lines and cables)
         ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded /
         ///                                       EvaMotionChanged
         ///                                       (jetpack THRUST is flight-only by nature: a background
@@ -156,8 +158,10 @@ namespace Parsek
             CheckConverterState(v, state, treeRec, ut);
             CheckWheelDamageState(v, state, treeRec, ut);
             CheckEvaState(v, state, treeRec, ut);
+            if (isShipRecorded == null) isShipRecorded = pid => tree != null && tree.IsRecordingShip(pid);
+            bool cablesChanged = state.cableRecorder.Poll(v, isShipRecorded, treeRec.SegmentEvents, treeRec.SegmentEvents, ut, "BgRecorder");
 
-            if (treeRec.PartEvents.Count > prePartEventCount)
+            if (treeRec.PartEvents.Count > prePartEventCount || cablesChanged)
                 treeRec.MarkFilesDirty();
         }
 

@@ -8,6 +8,10 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KSP Tethers is supported:** kerbals' safety lines and cables between ships are drawn on replays
+  of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
+  seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,

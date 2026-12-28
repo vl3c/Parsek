@@ -1,0 +1,135 @@
+# =============================================================================
+# PP-117: A SAFETY LINE AND A SHIP CABLE OF KSP TETHERS ON REPLAYS.
+#
+# WHAT IT PROVES (todo KSP-TETHERS-NOT-ON-REPLAYS, owner go 2026-12-28). The mod clips a line to every
+# kerbal who leaves a hatch in space. BEFORE: the replayed kerbal floated free, and a cable between two
+# ships was gone.
+#
+# TWO HALVES. (1) The in-game category GhostCables: a cable of the mod between the recorded ship and
+# another one is written when clipped on, when its length changes and when let go; and a recorded cable
+# is drawn between two ghosts at its moments only (picture `ghost-cables.png` in the shots dir). (2) A
+# real spacewalk: Valentina leaves Kerbal X in orbit, the mod clips her line on by itself, she drifts
+# away and comes back; a Mission Rewatch shows her on the line. Beside it: Y, the default key of the
+# mod's clip and of the Parsek windows, is the mod's while she is outside.
+#
+# HOST: EVA-17's (`eva2-lko-crewed`, its jetpack bursts) on `modded-parts`, over CAM-1's sunlit stretch.
+#
+# READING A RED. No `Cable: CableHeld ... kind=line`: the mod clipped no line (its own log lines start
+# with [KSPTethers]) or its list was not read (`[KspTethers]`). Recorded but no `Cable drawn` in the
+# rewatch: `Cable not drawn:` names the end that was not found.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-17's host; no other lane has the mod; (2) explicit-UT
+# waits only; (3) dwells let her drift a few metres; (4) four 0.5 s jetpack bursts; (5) no coasts;
+# (6) every verb refuses at once; (7) the recording count is EVA-17's shape; (8) operator until a p50
+# exists; (9) flight_efficiency.py after the first green flight.
+#
+# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "PP-117-tether-lines-and-cables-in-replays"
+tier = "operator"
+description = "PP-117 (todo KSP-TETHERS-NOT-ON-REPLAYS): KSP Tethers on modded-parts. The in-game GhostCables category records a cable between two real ships and draws one between two ghosts; then Valentina goes out of Kerbal X in orbit on the line the mod clips to her, and a Mission Rewatch shows the line."
+instanceProfile = "modded-parts"
+tags = ["PP-117", "ksp-tethers", "cables", "modded-parts", "eva", "jetpack", "ingame-batch", "rewatch", "menus-key",
+        "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them (CAM-1).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "GhostCables" }, expect = "OK", budget = 300 },
+  # ---- the spacewalk ----
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "pp117-exit" }, expect = "OK" },
+  { cmd = "EvaExit",    args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "10" }, label = "ex", expect = "OK", budget = 120 },
+  { cmd = "EvaMove",    args = { mode = "jetpack", dir = "up", seconds = "0.5" }, label = "out", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",   args = { ut = "${out.endUT+8}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp117-live-line" }, expect = "OK" },
+  { cmd = "EvaMove",    args = { mode = "jetpack", dir = "down", seconds = "0.5" }, label = "stop", expect = "OK", budget = 90 },
+  { cmd = "EvaMove",    args = { mode = "jetpack", dir = "down", seconds = "0.5" }, label = "back", expect = "OK", budget = 90 },
+  { cmd = "WarpToUT",   args = { ut = "${back.endUT+8}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "EvaMove",    args = { mode = "jetpack", dir = "up", seconds = "0.5", stow = "true" }, label = "end", expect = "OK", budget = 90 },
+  # Y is the mod's here: the Parsek windows stay closed.
+  { cmd = "MissionMark", args = { label = "pp117-key" }, expect = "OK" },
+  { cmd = "MenusKey",   args = { op = "press", key = "Y" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "pp117-key-done" }, expect = "OK" },
+  { cmd = "EvaBoard",   expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- the replay (EVA-27's steps) ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "latest" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+3}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" }, label = "w", expect = "OK", budget = 60 },
+  { cmd = "EnterWatchMode", args = { index = "${w.watchedAfter}", distance = "14", pitch = "10", heading = "60" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "${ex.ut+8}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp117-replay-floating" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${out.endUT+8}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp117-replay-line" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${back.endUT+4}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp117-replay-coming-back" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EVA-17's shape: the root on Kerbal X, the EVA split's two children, the board merge.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "\\[KspTethers\\] KSP Tethers found: lines and cables are recorded",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=GhostCables scene=FLIGHT",
+  "\\[GhostCableTest\\] sheet drawn: moments=3",
+  # RECORDED: her line, in her own recording, from her pack to a part of the ship.
+  "MISSIONMARK label=pp117-exit [\\s\\S]*?Cable: CableHeld ship='Valentina Kerman' pid=[0-9]+ ut=[0-9.]+ mod=tethers;kind=line;len=[0-9.]+;hangs=0;near=[0-9]+:backpack;far=[0-9]+:[^\\r\\n]*;new=1",
+  # The key is the mod's while she is outside.
+  "MISSIONMARK label=pp117-key [\\s\\S]*?Parsek menus key ignored: scene=FLIGHT key=Y/None reason=SkipModKey[\\s\\S]*?MISSIONMARK label=pp117-key-done",
+  "detected boarding from EVA",
+  "committree committed=true",
+  # REPLAYED: from her ghost to the ghost of the ship.
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Cable drawn: rec=\\S+ cycle=\\S+ ut=[0-9.]+ kind=line length=[0-9.]+ apart=[0-9.]+ hangs=False far=replay:",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Cables not drawn: ",
+  "cable event\\(s\\) unreadable",
+  "its lines and cables can not be read",
+  "Lines and cables can not be read",
+  "evamove rejected reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+# Two loads 600, batch 300, warp 180, recording 180, EVA verbs 120 + 4 x 90 + 120, waits 120, key 60,
+# commit / exit 240, rewatch 420 + 420, its waits 420.
+budgetSeconds = 3600
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

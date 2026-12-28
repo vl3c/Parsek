@@ -202,6 +202,7 @@ namespace Parsek
             FlagEvents.Clear();
             SegmentEvents.Clear();
             heldPartState = default(HeldPartSamplerState);
+            cableRecorder.Reset();
             // PrepareQuickloadResumeStateIfNeeded must run BEFORE
             // ResetPartEventTrackingState so the chain-promotion empty-engine gate
             // (inside ResetPartEventTrackingState) sees the POST-TRIM active recording.

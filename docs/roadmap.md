@@ -738,8 +738,8 @@ Done:
   ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
-  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing.
+  docks are recorded as KSP sees them (its pipes are not drawn on replays, in work); the lines and
+  cables of KSP Tethers are drawn on replays; Station Science needs nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   chutes counts as landed (both unit tests only so far).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

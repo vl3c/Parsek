@@ -1015,6 +1015,7 @@ namespace Parsek
         internal FarWatchController farWatch;
         // The ghost sampler of an automation run (GhostSampleLog.EnvVarName), null in every other game.
         private readonly GhostSampler ghostSampler = GhostSampler.Create();
+        private readonly GhostCables ghostCables = new GhostCables(GhostVisualBuilder.FindGhostPartTransform);
         internal WatchModeController WatchModeForSampler => watchMode;
         // The watch warp cap (design-far-watch.md 8.6): near and far watch alike.
         private WatchWarpCapController watchWarpCap;
@@ -1683,6 +1684,7 @@ namespace Parsek
             }
             if (action != GhostCameraPreCullAction.RunAndConsume)
             {
+                DrawGhostCables(camera, frame);
                 watchMode.PlaceMountedCameraForPicture(camera);
                 return;
             }
@@ -1691,7 +1693,15 @@ namespace Parsek
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
             ghostPosEntries.Clear();
+            DrawGhostCables(camera, frame);
             watchMode.PlaceMountedCameraForPicture(camera);
+        }
+
+        /// <summary>Once a frame, with the ghosts where this frame's picture shows them.</summary>
+        private void DrawGhostCables(Camera camera, int frame)
+        {
+            if (engine != null && frame == ghostLateUpdateReapplyFrame)
+                ghostCables.Draw(engine.ghostStates, engine.overlapGhosts, PlaybackRows.All, camera, frame);
         }
 
         /// <summary>
@@ -1856,6 +1866,7 @@ namespace Parsek
             restoringActiveTree = false;
             ParsekLog.Info("Flight", "OnDestroy: cleaning up ParsekFlight");
             Camera.onPreCull -= OnCameraPreCull;
+            ghostCables.Clear();
             GhostRenderTrace.ExpectedAttitudeSource = null;
             scienceHoldings?.Unsubscribe();
             crewSeating?.Unsubscribe();

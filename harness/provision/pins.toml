@@ -787,6 +787,17 @@ downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zi
 sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
 gamedataFolders = ["KAS"]
 
+[ksptethers]
+# KSP Tethers 1.1.0 (CritZit): safety lines of kerbals on EVA and cables between ships (todo
+# KSP-TETHERS-NOT-ON-REPLAYS). MIT. The digest is the one CKAN records. Needs only ModuleManager.
+# 96193 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.0"
+downloadUrl = "https://github.com/CritZitGaming/KSP-Tethers/releases/download/v1.1.0/KSPTethers-1.1.0.zip"
+sha256 = "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227"
+gamedataFolders = ["KSPTethers"]
+
 [hullcamvds]
 # HullcamVDS Continued 0.2.2.6 (linuxgurugamer, GPLv3): cameras mounted on parts, and a NavCam on
 # stock's docking ports (todo HULLCAM-CAMERAS-IN-WATCH). It needs ModuleManager (dev install).
