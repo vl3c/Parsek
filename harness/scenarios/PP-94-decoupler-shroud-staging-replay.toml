@@ -23,7 +23,7 @@ tier = "operator"
 # burns, no coasts. (6) retry "none". (7) Recording count pinned at 2. (8)
 # Tier: operator (modded install). (9) flight_efficiency.py check owed.
 #
-# LIVE-PROVEN 2026-12-28: `2026-12-28_1722` PASS attempt 1, 145 s. The heading was added after it.
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1757` PASS attempt 1.
 description = "LIVE-PROVEN 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): on eva2-lko-shroud with Decoupler Shroud installed, Kerbal X is recorded through a decouple that throws its three-shell shroud, committed and rewound; its replay, watched at 20 m, shows the shroud before the staging and none after it."
 instanceProfile = "modded-procedural"
 tags = ["ghost-visual", "modded-procedural", "decoupler-shroud", "decouple", "rewind-to-launch", "watch-mode",

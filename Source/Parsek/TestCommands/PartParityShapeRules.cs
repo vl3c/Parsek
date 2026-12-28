@@ -87,9 +87,11 @@ namespace Parsek.TestCommands
                 "segments=1", "textureName=LogoHawk7", "shroudFlagURL=Squad/Flags/default")),
             Case("wide-ring", ProceduralPartKind.DecouplerShroud, Ring, 4.0, With(Ring + ".diameter=3.75", ShroudFields(
                 "topWidth=3.75", "botWidth=3.75", "height=1", "segmentIndex=1", "segments=2", "textureName=Orange"))),
-            // Procedural Parts' decoupler has the two pill shapes and no other.
+            // Procedural Parts' decoupler has the two pill shapes and no other. A length of 1 m keeps its top
+            // node where the part config has it: on a part loaded from a save the mod hangs the shroud on that
+            // node before Procedural Parts moves it, so a shorter one floats on the live part.
             Case("pill-shroud", ProceduralPartKind.ProceduralPart, Shroud, 3.0, With(Prefix + "Pill.diameter=2.5",
-                With(Prefix + "Pill.length=0.2", ShroudFields(
+                With(Prefix + "Pill.length=1", ShroudFields(
                     "topWidth=1.5", "botWidth=2.5", "height=1.5", "segmentIndex=1", "segments=2", "textureName=Saturn")))),
         };
 

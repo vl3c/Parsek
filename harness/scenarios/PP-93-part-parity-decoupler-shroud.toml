@@ -31,11 +31,10 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# FLOWN 2026-12-28 as first written: `2026-12-28_1720` PASS, 107 s, batch 3 of 3; its sweep held no
-# stock decoupler (the source list lacked ReStock). Not flown with the list above.
-description = "AUTHORED 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts report-only), then the DecouplerShroud in-game cells."
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1754` PASS attempt 1, 54 of 54 pictures match.
+description = "LIVE-PROVEN 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts report-only), then the DecouplerShroud in-game cells."
 instanceProfile = "modded-procedural"
-tags = ["part-parity", "ghost-visual", "modded-procedural", "decoupler-shroud", "ingame-batch", "PP-93"]
+tags = ["part-parity", "ghost-visual", "modded-procedural", "decoupler-shroud", "ingame-batch", "PP-93", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-shroud"
@@ -96,7 +95,7 @@ required = [
   "\\[Parsek\\]\\[VERBOSE\\]\\[Recorder\\] Part event: ShroudJettisoned 'Decoupler\\.2' pid=2833781794 midx=",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp93 op=run ok=true label=pp93 done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp93 elapsed=[0-9.]+s label=pp93 done=true ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp93s op=run ok=true label=pp93s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp93s op=run ok=true label=pp93s done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=0 controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp93s elapsed=[0-9.]+s label=pp93s done=true ",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=DecouplerShroud shroud=yes copy=#[0-9]+ ms=",
   "\\[Parsek\\]\\[VERBOSE\\]\\[PartParity\\] case [^ ]+: status=ok part=Decoupler\\.1 skin=shroud-shells/shroud-shells snapshotSkin=shroud-shells ghostSkin=shroud-shells ",
