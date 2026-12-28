@@ -286,7 +286,7 @@ namespace Parsek.InGameTests
             return node;
         }
 
-        private static PartModule ServoOf(Part part)
+        internal static PartModule ServoOf(Part part)
             => part.Modules.Cast<PartModule>().FirstOrDefault(m => InfernalRoboticsServo.IsServoModuleName(m.moduleName));
 
         private static IEnumerator MoveAndCompare(
@@ -399,11 +399,21 @@ namespace Parsek.InGameTests
             return poses;
         }
 
-        private static Transform MeshOf(PartModule servo, string field)
+        internal static Transform MeshOf(PartModule servo, string field)
         {
             var mesh = servo.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(servo) as Transform;
             InGameAssert.IsNotNull(mesh, servo.part.partInfo.name + " has no " + field);
             return mesh;
+        }
+
+        /// <summary>The ghost's joint of a servo part.</summary>
+        internal static InfernalJointGhostInfo JointOf(GhostCoOrbitalRig.LiveGhost ghost, Part part, string what)
+        {
+            RoboticGhostInfo info = null;
+            ghost.State.roboticInfos?.TryGetValue(FlightRecorder.EncodeEngineKey(part.persistentId, 0), out info);
+            InGameAssert.IsTrue(info?.infernalJoint != null && info.servoTransform != null,
+                what + ": the ghost has the joint of " + part.partInfo.name);
+            return info.infernalJoint;
         }
 
         private static Pose Seen(Transform root, Transform t)
@@ -439,12 +449,9 @@ namespace Parsek.InGameTests
                 };
                 if (ServoOf(part) != null)
                 {
-                    RoboticGhostInfo info = null;
-                    ghost.State.roboticInfos?.TryGetValue(FlightRecorder.EncodeEngineKey(part.persistentId, 0), out info);
-                    InGameAssert.IsTrue(info?.infernalJoint != null && info.servoTransform != null,
-                        what + ": the ghost has the joint of " + part.partInfo.name);
-                    pairs.Add(new KeyValuePair<string, Transform>(Key(part, "parentHalf"), info.infernalJoint.parentHalf.mesh));
-                    pairs.Add(new KeyValuePair<string, Transform>(Key(part, "ownHalf"), info.infernalJoint.ownHalf.mesh));
+                    InfernalJointGhostInfo joint = JointOf(ghost, part, what);
+                    pairs.Add(new KeyValuePair<string, Transform>(Key(part, "parentHalf"), joint.parentHalf.mesh));
+                    pairs.Add(new KeyValuePair<string, Transform>(Key(part, "ownHalf"), joint.ownHalf.mesh));
                 }
                 foreach (KeyValuePair<string, Transform> pair in pairs)
                 {

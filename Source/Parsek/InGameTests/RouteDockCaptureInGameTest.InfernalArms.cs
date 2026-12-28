@@ -1,9 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Parsek.Logistics;
+using Parsek.TestCommands;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -156,7 +158,7 @@ namespace Parsek.InGameTests
                 while (rec.MoveNext()) yield return rec.Current;
                 string recordingBefore = ctx.Tree.ActiveRecordingId;
                 int branchesBefore = ctx.Tree.BranchPoints.Count;
-                Dictionary<uint, PartPose> startPoses = PosesFrom(core, arm);
+                Dictionary<string, PartPose> startPoses = PosesFrom(core, arm);
 
                 // ----- the far end docks as well, inside one ship -----
                 IEnumerator hold = LatchOn(second, null);
@@ -176,12 +178,13 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(second.parent == farGrapple && hinge.parent == second && first.parent == hinge,
                     "the arm hangs by its second end");
                 InGameAssert.IsTrue(arm.All(p => p != null && p.vessel == ship), "the ship is still one");
+                InGameAssert.IsTrue(IsHeldByMovingHalf(InfernalRoboticsGhostTests.ServoOf(hinge)),
+                    "the mod holds the hinge by its other half now");
                 InGameAssert.IsTrue(ctx.FindFrom(mark, l => l.Contains("Docked end switched: ") && l.Contains(" recorded (")),
                     "the recording has the arm's new end");
 
                 // ----- bent now, the end that let go swings -----
-                PartModule servo = hinge.Modules.Cast<PartModule>()
-                    .First(m => InfernalRoboticsServo.IsServoModuleName(m.moduleName));
+                PartModule servo = InfernalRoboticsGhostTests.ServoOf(hinge);
                 MethodInfo moveTo = servo.GetType().GetMethod("MoveTo", new[] { typeof(float) });
                 PropertyInfo isMoving = servo.GetType().GetProperty("IsMoving");
                 InGameAssert.IsTrue(moveTo != null && isMoving != null, "the mod's servo has MoveTo and IsMoving");
@@ -205,10 +208,10 @@ namespace Parsek.InGameTests
                     && (e.eventType == PartEventType.Decoupled || e.eventType == PartEventType.Destroyed
                         || e.eventType == PartEventType.Undocked)), "no part of the arm leaves the replay");
 
-                Dictionary<uint, PartPose> endPoses = PosesFrom(core, arm);
+                Dictionary<string, PartPose> endPoses = PosesFrom(core, arm);
                 double endUT = Planetarium.GetUniversalTime();
-                float swung = Quaternion.Angle(endPoses[first.persistentId].rotation, startPoses[first.persistentId].rotation);
-                float stayed = Quaternion.Angle(endPoses[second.persistentId].rotation, startPoses[second.persistentId].rotation);
+                float swung = Quaternion.Angle(endPoses[PoseKey(first, null)].rotation, startPoses[PoseKey(first, null)].rotation);
+                float stayed = Quaternion.Angle(endPoses[PoseKey(second, null)].rotation, startPoses[PoseKey(second, null)].rotation);
                 InGameAssert.IsTrue(swung > ArmTurnDegrees * 0.8f && stayed < ArmTurnDegrees * 0.2f, "the first end swings ("
                     + swung.ToString("F1", IC) + " deg) and the second stays (" + stayed.ToString("F1", IC) + " deg)");
 
@@ -216,6 +219,8 @@ namespace Parsek.InGameTests
                     "ParsekTest_InfernalWalk", events, ship.vesselName, ship.persistentId, startUT,
                     out ghost, out string fail), "no ghost: " + fail);
                 CompareArm(ghost, startUT, core, arm, startPoses, "start");
+                PlayArmTo(ghost, endUT);
+                PhotographArm(ghost, core, arm, "ir-walk-end");
                 CompareArm(ghost, endUT, core, arm, endPoses, "end");
                 // A loop starts over: the arm hangs by its first end again.
                 GhostPlaybackLogic.ResetForLoopCycle(ghost.State, 1);
@@ -371,8 +376,42 @@ namespace Parsek.InGameTests
             Physics.SyncTransforms();
         }
 
-        private static Dictionary<uint, PartPose> PosesFrom(Part core, List<Part> parts)
-            => parts.ToDictionary(p => p.persistentId, p => SeenFrom(core.transform, p.transform));
+        /// <summary>
+        /// Where the parts stand, seen from the core. A servo is looked at by the two halves of its
+        /// mesh, which are all that is drawn of it: the part itself goes with the half it is not held
+        /// by, so it changes sides when the arm changes the end it hangs by (the mod's "swap"), while
+        /// the ghost keeps the part on its snapshot's side.
+        /// </summary>
+        private static Dictionary<string, PartPose> PosesFrom(Part core, List<Part> parts)
+        {
+            var poses = new Dictionary<string, PartPose>();
+            foreach (Part part in parts)
+            {
+                poses[PoseKey(part, null)] = SeenFrom(core.transform, part.transform);
+                PartModule servo = InfernalRoboticsGhostTests.ServoOf(part);
+                if (servo == null) continue;
+                bool swapped = IsHeldByMovingHalf(servo);
+                // The mod exchanges these two fields when it swaps.
+                poses[PoseKey(part, swapped ? MovingHalf : FixedHalf)] = SeenFrom(core.transform,
+                    InfernalRoboticsGhostTests.MeshOf(servo, "fixedMeshTransform"));
+                poses[PoseKey(part, swapped ? FixedHalf : MovingHalf)] = SeenFrom(core.transform,
+                    InfernalRoboticsGhostTests.MeshOf(servo, "movingMeshTransform"));
+            }
+            return poses;
+        }
+
+        private const string FixedHalf = "fixed half";
+        private const string MovingHalf = "moving half";
+
+        private static string PoseKey(Part part, string half)
+            => part.partInfo.name + " pid=" + part.persistentId.ToString(IC) + (half == null ? "" : " " + half);
+
+        private static bool IsHeldByMovingHalf(PartModule servo)
+        {
+            FieldInfo swap = servo.GetType().GetField(InfernalRoboticsServo.SwapKey);
+            InGameAssert.IsNotNull(swap, servo.moduleName + " has no " + InfernalRoboticsServo.SwapKey);
+            return (bool)swap.GetValue(servo);
+        }
 
         private static PartPose SeenFrom(Transform core, Transform t)
         {
@@ -380,11 +419,16 @@ namespace Parsek.InGameTests
             return new PartPose { position = inverse * (t.position - core.position), rotation = inverse * t.rotation };
         }
 
-        private static void CompareArm(GhostCoOrbitalRig.LiveGhost ghost, double ut, Part core, List<Part> arm,
-            Dictionary<uint, PartPose> live, string what)
+        private static void PlayArmTo(GhostCoOrbitalRig.LiveGhost ghost, double ut)
         {
             GhostPlaybackLogic.ApplyPartEvents(-1, ghost.Recording, ut, ghost.State);
             GhostPlaybackLogic.UpdateActiveRobotics(ghost.State, ut, null);
+        }
+
+        private static void CompareArm(GhostCoOrbitalRig.LiveGhost ghost, double ut, Part core, List<Part> arm,
+            Dictionary<string, PartPose> live, string what)
+        {
+            PlayArmTo(ghost, ut);
             Transform ghostCore = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, core.persistentId);
             InGameAssert.IsNotNull(ghostCore, what + ": the ghost has the arm's core");
             var misses = new List<string>();
@@ -393,18 +437,134 @@ namespace Parsek.InGameTests
             {
                 Transform drawn = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, part.persistentId);
                 InGameAssert.IsTrue(drawn != null && drawn.gameObject.activeSelf, what + ": the ghost shows " + part.partInfo.name);
-                PartPose shown = SeenFrom(ghostCore, drawn), expected = live[part.persistentId];
-                float off = (shown.position - expected.position).magnitude;
-                float turned = Quaternion.Angle(shown.rotation, expected.rotation);
-                worstMetres = Mathf.Max(worstMetres, off);
-                worstDegrees = Mathf.Max(worstDegrees, turned);
-                if (off > ArmPoseMeters || turned > ArmPoseDegrees)
-                    misses.Add(string.Format(IC, "{0} pid={1} off {2:F3} m {3:F1} deg", part.partInfo.name,
-                        part.persistentId, off, turned));
+                var pairs = new List<KeyValuePair<string, Transform>>();
+                if (InfernalRoboticsGhostTests.ServoOf(part) == null)
+                    pairs.Add(new KeyValuePair<string, Transform>(PoseKey(part, null), drawn));
+                else
+                {
+                    InfernalJointGhostInfo joint = InfernalRoboticsGhostTests.JointOf(ghost, part, what);
+                    bool swapped = joint.snapshot.swap;
+                    pairs.Add(new KeyValuePair<string, Transform>(
+                        PoseKey(part, swapped ? MovingHalf : FixedHalf), joint.parentHalf.mesh));
+                    pairs.Add(new KeyValuePair<string, Transform>(
+                        PoseKey(part, swapped ? FixedHalf : MovingHalf), joint.ownHalf.mesh));
+                }
+                foreach (KeyValuePair<string, Transform> pair in pairs)
+                {
+                    PartPose shown = SeenFrom(ghostCore, pair.Value), expected = live[pair.Key];
+                    float off = (shown.position - expected.position).magnitude;
+                    float turned = Quaternion.Angle(shown.rotation, expected.rotation);
+                    worstMetres = Mathf.Max(worstMetres, off);
+                    worstDegrees = Mathf.Max(worstDegrees, turned);
+                    if (off > ArmPoseMeters || turned > ArmPoseDegrees)
+                        misses.Add(string.Format(IC, "{0} off {1:F3} m {2:F1} deg", pair.Key, off, turned));
+                }
             }
             ParsekLog.Info("TestRunner", string.Format(IC, "InfernalArms walking arm, {0}: worst {1:F3} m {2:F2} deg, misses={3} {4}",
                 what, worstMetres, worstDegrees, misses.Count, string.Join("; ", misses.ToArray())));
             InGameAssert.IsTrue(misses.Count == 0, what + ": " + string.Join("; ", misses.ToArray()));
+        }
+
+        // ------------------------------------------------------------------ pictures
+
+        /// <summary>
+        /// One picture per view, the real arm left and the ghost right, through one camera that
+        /// stands the same way to both cores: <c>Screenshots/&lt;label&gt;-&lt;view&gt;.png</c>, which
+        /// the harness keeps with the run. For a reader: the pictures decide nothing.
+        /// </summary>
+        private static void PhotographArm(GhostCoOrbitalRig.LiveGhost ghost, Part core, List<Part> arm, string label)
+        {
+            const int Tile = 640;
+            GameObject root = ghost.State.ghost;
+            Transform ghostCore = GhostVisualBuilder.FindGhostPartTransform(root, core.persistentId);
+            InGameAssert.IsNotNull(ghostCore, "the ghost has the arm's core");
+            Vector3 rootPosition = root.transform.position;
+            Quaternion rootRotation = root.transform.rotation;
+            bool rootActive = root.activeSelf;
+            int written = 0;
+            string error = null;
+            PartParityCapture capture = null;
+            try
+            {
+                root.SetActive(true);
+                Quaternion turn = core.transform.rotation * Quaternion.Inverse(ghostCore.rotation);
+                root.transform.rotation = turn * root.transform.rotation;
+                root.transform.position += core.transform.position - ghostCore.position;
+
+                List<Renderer> ghostSide = DrawnMeshes(root);
+                List<Renderer> realSide = arm.SelectMany(p => DrawnMeshes(p.gameObject)).Distinct().Except(ghostSide).ToList();
+                var box = new PartParityAabb();
+                int mask = 0;
+                foreach (Renderer r in realSide.Concat(ghostSide))
+                {
+                    mask |= 1 << r.gameObject.layer;
+                    Bounds b = r.bounds;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        Vector3 at = core.transform.InverseTransformPoint(b.center + Vector3.Scale(b.extents, new Vector3(
+                            (corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f)));
+                        var point = new double[] { at.x, at.y, at.z };
+                        box.Encapsulate(PartParityAabb.FromMinMax(point, point));
+                    }
+                }
+                InGameAssert.IsFalse(box.IsEmpty, "the arm is drawn");
+
+                capture = PartParityCapture.Create(Tile);
+                List<Renderer> all = UnityEngine.Object.FindObjectsOfType<Renderer>().ToList();
+                string dir = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty, TestCommandCaptureScreenshot.ScreenshotsDirName);
+                Directory.CreateDirectory(dir);
+                foreach (string view in ArmViews)
+                {
+                    PartParityViewShot shot = capture.CaptureView(core.transform, box,
+                        PartParityCaptureMath.OrthoSize(box.Extents()), view, all, realSide, ghostSide, mask);
+                    if (shot.Error != null)
+                    {
+                        error = view + ": " + shot.Error;
+                        continue;
+                    }
+                    FileIOUtils.SafeWriteBytes(PartParityPng.EncodeRgba(Tile * 2, Tile, SideBySide(shot.Real, shot.Ghost, Tile)),
+                        Path.Combine(dir, TestCommandCaptureScreenshot.FileNameFor(label + "-" + view)), "TestRunner");
+                    written++;
+                }
+                ParsekLog.Info("TestRunner", string.Format(IC, "InfernalArms pictures: label={0} written={1} realMeshes={2} ghostMeshes={3} {4}",
+                    label, written, realSide.Count, ghostSide.Count, error ?? ""));
+            }
+            finally
+            {
+                capture?.Dispose();
+                root.transform.SetPositionAndRotation(rootPosition, rootRotation);
+                root.SetActive(rootActive);
+            }
+        }
+
+        private static readonly string[] ArmViews =
+        {
+            TestCommandPartParitySweep.ViewSideA, TestCommandPartParitySweep.ViewSideB, TestCommandPartParitySweep.ViewHero,
+        };
+
+        private static List<Renderer> DrawnMeshes(GameObject root)
+            => root.GetComponentsInChildren<Renderer>(false)
+                .Where(r => r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer)).ToList();
+
+        /// <summary>Two square RGBA tiles over a grey ground, the second right of the first.</summary>
+        private static byte[] SideBySide(byte[] left, byte[] right, int tile)
+        {
+            const int Ground = 60;
+            var image = new byte[tile * tile * 8];
+            for (int side = 0; side < 2; side++)
+            {
+                byte[] from = side == 0 ? left : right;
+                for (int y = 0; y < tile; y++)
+                    for (int x = 0; x < tile; x++)
+                    {
+                        int i = (y * tile + x) * 4, o = (y * tile * 2 + side * tile + x) * 4;
+                        int alpha = side == 1 && x < 2 ? 0 : from[i + 3];
+                        for (int c = 0; c < 3; c++)
+                            image[o + c] = (byte)((from[i + c] * alpha + Ground * (255 - alpha)) / 255);
+                        image[o + 3] = 255;
+                    }
+            }
+            return image;
         }
 
         // ------------------------------------------------------------------ the craft
