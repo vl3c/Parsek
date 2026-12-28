@@ -24,14 +24,15 @@
 # verb refuses at once; (7) no recordings kept; (8) operator until a p50 exists; (9)
 # flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-28 (`2026-12-28_1830`, 216 s, 4 of 4): pipe of 8 pieces off by 0.4 mm and 0 degrees,
+# hose tube by 0.3 mm, winch cable by 0.2 mm, thickness equal.
 # =============================================================================
 schema = 1
 id = "PP-118-kas-links-in-replays"
 tier = "operator"
-description = "PP-118 (todo KSP-TETHERS-NOT-ON-REPLAYS): KAS on modded-parts. The in-game GhostKasLinks category links the recorded ship to another one with a pipe, a winch cable and a hose, compares each drawn copy with the mod's own, and draws a recorded pipe between two ghosts."
+description = "LIVE-PROVEN 2026-12-28 (`2026-12-28_1830`; todo KSP-TETHERS-NOT-ON-REPLAYS): KAS on modded-parts. The in-game GhostKasLinks category links the recorded ship to another one with a pipe, a winch cable and a hose, compares each drawn copy with the mod's own, and draws a recorded pipe between two ghosts."
 instanceProfile = "modded-parts"
-tags = ["PP-118", "kas", "cables", "modded-parts", "ingame-batch", "kerbin", "sandbox", "pending-flight"]
+tags = ["PP-118", "kas", "cables", "modded-parts", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

@@ -16,8 +16,8 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # and Camera Tools Continued (2026-12-24, todo CAMERA-TOOLS-IN-WATCH; no parts, idle until started),
 # and Kerbal Engineer Redux (2026-12-25, todo KER-SWITCH-TO-TARGET-SKIPS-GATES; two still parts,
 # its readouts are IMGUI, which the pictures hide),
-# and KSP Tethers (2026-12-28, todo KSP-TETHERS-NOT-ON-REPLAYS; no parts, but it clips a line to every
-# kerbal who leaves a hatch in space, and adds a cable socket module to parts).
+# and KSP Tethers (2026-12-28, todo KSP-TETHERS-NOT-ON-REPLAYS; no parts; it gives
+# every kerbal a line to clip on with Y, and adds a cable socket module to parts).
 # The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
