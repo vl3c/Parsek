@@ -33,9 +33,13 @@ namespace Parsek.InGameTests
             => GhostVisualBuilder.FindTransformRecursive(state.ghost.transform, ProceduralPartShape.ShroudObjectName);
 
         // A decoupler with a stock engine shroud of its own keeps that one's events, and the mod takes its
-        // module off a part without the node.
+        // module off a part without the node. A decoupler another mod shapes (Procedural Parts, Procedural
+        // Fairings) is saved with that mod's module, which this fixture does not write; the parity sweep's
+        // case cylinder-shroud has one.
         private static bool IsLeftOut(Part prefab)
             => prefab.FindModuleImplementing<ModuleJettison>() != null
+                || ProceduralPartShape.KindOfModules(prefab.Modules.Count, i => prefab.Modules[i]?.moduleName)
+                    != ProceduralPartKind.DecouplerShroud
                 || (prefab.FindAttachNode("top") == null && prefab.FindAttachNode("InnerNode") == null);
 
         private static Bounds MeshBounds(Transform root)
