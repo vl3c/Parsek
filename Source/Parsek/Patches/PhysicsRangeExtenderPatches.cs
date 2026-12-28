@@ -12,14 +12,14 @@ namespace Parsek.Patches
         internal static readonly PhysicsRangeExtenderHold Hold = new PhysicsRangeExtenderHold();
 
         /// <summary>
-        /// The camera is away from the player's ship: a far watch with its start and its return, and
-        /// a Mission Rewatch from its first to its last scene load.
+        /// The camera is away from the player's ship: a far watch with its start and its return until
+        /// the ship rests again, and a Mission Rewatch from its first to its last scene load.
         /// </summary>
         internal static bool CameraIsAway()
         {
             if (ParsekGameModeGate.CheckInert("PhysicsRangeExtender")) return false; // S9 game-mode gate
             ParsekFlight flight = ParsekFlight.Instance;
-            return (flight != null && flight.IsFarWatchRunningForWatch) || CameraDroneIdentity.Exists
+            return (flight != null && flight.FarWatchHoldsPlayerShip) || CameraDroneIdentity.Exists
                 || RewatchHooks.CallIsRunning();
         }
 

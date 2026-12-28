@@ -282,6 +282,28 @@ namespace Parsek.Tests
             Assert.Equal(1, LinesWith("Focus loan dropped: flight-destroy"));
         }
 
+        // ---------------------------------------------------------- after a far watch
+
+        [Theory]
+        [InlineData(false, false, false, false, false)]
+        [InlineData(true, false, false, false, true)]
+        [InlineData(false, true, false, false, true)]
+        [InlineData(false, false, true, false, true)]
+        [InlineData(false, false, false, true, true)]
+        public void TheLongRangeWaitsForEveryStepOfTheHandback(bool groundHeld, bool settleArmed, bool warpPending,
+            bool switchPending, bool unfinished)
+        {
+            Assert.Equal(unfinished, FarWatchController.HandbackHasWorkLeft(groundHeld, settleArmed, warpPending, switchPending));
+        }
+
+        [Fact]
+        public void TheRangeHoldAsksForTheHandback()
+        {
+            Assert.Contains("FarWatchHoldsPlayerShip",
+                SourceScanText.ReadCode(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                    System.AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "Patches", "PhysicsRangeExtenderPatches.cs"))));
+        }
+
         // ---------------------------------------------------------- without the mod
 
         [Fact]

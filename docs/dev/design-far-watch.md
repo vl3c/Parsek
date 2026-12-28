@@ -538,7 +538,7 @@ Far watch is refused while any of these is set, because each is a one-frame defe
 
 As built (step 4 flights): the ship's post-load physics hold is a pending window too (`pending-physics-hold`, read from `Vessel.HoldPhysics`). Stock sets the `physicsHold` control lock, which includes TIMEWARP, on a freshly loaded ship and removes it only when that ship goes off rails (`Vessel.GoOffRails`, or a destroy); the watch keeps the ship packed every tick, so a watch started inside the hold kept the lock, and warp, set for the whole watch (FW-7). The refusal comes after the scene, vessel, running-watch and active-tree refusals; the seam's `FarWatch op=start` waits it out (DEFER `far-watch-physics-hold`, bounded by WarpToUT's 30 s).
 
-With Physics Range Extender the few seconds in which the mod has the focus on a far landed ship, or still holds one above its ground, are a pending window as well (`pending-borrowed-focus`, `BorrowedFocus`): the hand-over would start from the wrong ship or park a lifted one.
+With Physics Range Extender the time in which the mod has the focus on a far landed ship, or still holds one above its ground, is a pending window as well (`pending-borrowed-focus`, `BorrowedFocus`): the hand-over would start from the wrong ship or park a lifted one.
 
 ### 8.4 During the watch
 

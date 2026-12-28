@@ -16,7 +16,8 @@ id = "PP-98-range-extender-focus-is-no-switch"
 #      switch segment begins, and every recorded point is at the Mallard;
 #   2. the booster is recorded, then left for the Mallard, so it goes on in the background: its
 #      recording never leaves the ground while the mod lifts it.
-# Both discard what they recorded.
+# Both discard what they recorded. Each also writes the loaded ships and the frame time with the mod off
+# and on ("Range extender: frames with"), the one measured number for the compatibility notes.
 #
 # NOT COVERED: the player switching ships within those two seconds (unit tests) and a ship that
 # flies in air when a far watch starts (unit tests: the watch is refused).
@@ -48,7 +49,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # The mod's own focus jump after the load ends in here.
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "RunTests",   args = { category = "RangeExtenderFocus" }, expect = "OK", budget = 420 },
+  { cmd = "RunTests",   args = { category = "RangeExtenderFocus" }, expect = "OK", budget = 900 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -70,6 +71,8 @@ required = [
   "(?s)\\[RangeExtender\\] Focus lent: 'GS1 Auto-Chute Booster' pid=2200110033 is active for the ground under it, still flying 'Mallard' pid=601857151.*?\\[RangeExtender\\] Focus back on 'Mallard' pid=601857151",
   "\\[RangeExtender\\] Ships held for their ground: count=1 pids=2200110033",
   "Ship let go by a mod: pid=2200110033 packed=",
+  "Range extender: frames with stock range: loadedShips=[0-9]+ loadedParts=[0-9]+ frames=[0-9]+ meanMs=",
+  "Range extender: frames with long range: loadedShips=[2-9] loadedParts=[0-9]+ frames=[0-9]+ meanMs=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

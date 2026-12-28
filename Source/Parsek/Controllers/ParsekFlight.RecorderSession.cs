@@ -584,6 +584,12 @@ namespace Parsek
                 return;
             }
             if (av != null && GhostMapPresence.IsGhostOrDroneVessel(av.persistentId)) return;
+            if (BorrowedFocus.IsLent)
+            {
+                // Stock stages the active vessel, which is the ship the mod chose and not the flown one.
+                ParsekLog.Info("Flight", "OnStageActivate: skipped stage=" + stage + " while a mod has the focus");
+                return;
+            }
 
             // Staging changes what the vessel can still do; the recorder reads the settled
             // delta-v after stock recalculates. A split that follows writes its own snapshots.

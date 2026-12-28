@@ -2379,6 +2379,9 @@ namespace Parsek
 
         // Watch mode reads the far watch through the host only (it names no far-watch type).
         internal bool IsFarWatchRunningForWatch => farWatch != null && farWatch.IsRunning;
+
+        /// <summary>A far watch runs, or the hand-back after it still has work on the player's ship.</summary>
+        internal bool FarWatchHoldsPlayerShip => farWatch != null && (farWatch.IsRunning || farWatch.HandbackIsUnfinished);
         /// <summary>A near or far watch drives the flight camera: no other mod may take it.</summary>
         internal bool HoldsFlightCameraForWatch => (watchMode != null && watchMode.IsWatchingGhost) || IsFarWatchRunningForWatch;
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");

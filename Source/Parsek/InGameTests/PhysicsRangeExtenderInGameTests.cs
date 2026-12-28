@@ -16,7 +16,9 @@ namespace Parsek.InGameTests
     public class PhysicsRangeExtenderInGameTests
     {
         private const BindingFlags AnyStatic = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
-        private const float WaitSeconds = 60f;
+        /// <summary>The mod lets a lifted ship down at 0.4 m/s from one ship's size above its ground.</summary>
+        private const float WaitSeconds = 150f;
+        private const float MeasureSeconds = 3f;
         /// <summary>The mod queues a landed ship for its ground from this distance on.</summary>
         private const double FarMeters = 3000.0;
         private const double MostMeters = 90000.0;
@@ -81,6 +83,7 @@ namespace Parsek.InGameTests
         {
             SwitchMod(false);
             yield return WaitFor(() => !far.loaded, "far ship unloaded", far);
+            yield return MeasureFrames("stock range");
             SwitchMod(true);
             yield return WaitFor(() => BorrowedFocus.IsLent, "focus lent", far);
             InGameAssert.IsTrue(FlightGlobals.ActiveVessel == far, "the mod focused another ship: " + Describe(far));
@@ -88,6 +91,39 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(BorrowedFocus.IsHeldByMod(far.persistentId), "the lifted ship is not held: " + Describe(far));
             yield return WaitFor(() => !BorrowedFocus.IsLent && !BorrowedFocus.HoldsShips, "focus back and far ship set down", far);
             InGameAssert.IsTrue(FlightGlobals.ActiveVessel == flown, "the focus did not come back: " + Describe(far));
+            yield return MeasureFrames("long range");
+        }
+
+        /// <summary>Writes how many ships are loaded and what a frame takes with no frame limit; asserts nothing.</summary>
+        private static IEnumerator MeasureFrames(string what)
+        {
+            int limit = Application.targetFrameRate, vSync = QualitySettings.vSyncCount;
+            int frames = 0;
+            float seconds = 0f, longest = 0f;
+            try
+            {
+                Application.targetFrameRate = -1;
+                QualitySettings.vSyncCount = 0;
+                yield return null;
+                yield return null;
+                while (seconds < MeasureSeconds)
+                {
+                    yield return null;
+                    frames++;
+                    seconds += Time.unscaledDeltaTime;
+                    longest = Math.Max(longest, Time.unscaledDeltaTime);
+                }
+            }
+            finally
+            {
+                Application.targetFrameRate = limit;
+                QualitySettings.vSyncCount = vSync;
+            }
+            int parts = 0;
+            foreach (Vessel v in FlightGlobals.VesselsLoaded) parts += v.parts.Count;
+            ParsekLog.Info("TestRunner", "Range extender: frames with " + what + ": loadedShips=" + FlightGlobals.VesselsLoaded.Count
+                + " loadedParts=" + parts + " frames=" + frames + " meanMs=" + (1000f * seconds / frames).ToString("F2", ic)
+                + " longestMs=" + (1000f * longest).ToString("F1", ic));
         }
 
         private static void RequireRestingFlight(out ParsekFlight flight, out Vessel flown, out Vessel far)
@@ -134,6 +170,8 @@ namespace Parsek.InGameTests
                 yield return new WaitForSeconds(1f);
 
                 flight.StopRecording();
+                // The recorder hands its points to the tree at a commit or a switch, and this cell reaches neither.
+                flight.FlushRecorderToTreeRecording(flight.ActiveRecorderForSerialization, tree);
                 int points = 0;
                 double worst = 0.0;
                 foreach (TrajectoryPoint p in tree.Recordings[recording].Points)
