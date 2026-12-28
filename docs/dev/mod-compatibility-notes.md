@@ -909,7 +909,7 @@ Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public doma
 
 **Log** (tag `EasyVesselSwitch`): `Easy Vessel Switch found: version=`, `Easy Vessel Switch click targetPid= route= preSwitch= watchEnded=`, `Easy Vessel Switch camera focus skipped`.
 
-**Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, first flight red on a fault of the test, not flown again yet.
+**Status:** xUnit-proven (`EasyVesselSwitchPatchTests`), in-game cells `EasyVesselSwitch` (2, FLIGHT, isolated, skip without the mod); lane EVS-1 on `modded-parts`, flown green 2026-12-28 (`2026-12-28_1758`).
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.

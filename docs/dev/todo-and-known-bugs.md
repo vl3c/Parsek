@@ -183,7 +183,7 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
-## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 not green yet; mod support, low]
+## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 green 2026-12-28; mod support, low]
 
 - Easy Vessel Switch 2.3, `EasyVesselSwitch.Controller.HandleVesselSelection`: with Alt held, a click on a part calls `FlightGlobals.ForceSetActiveVessel` for its ship. No Re-Fly check and no merge / discard step. A ghost, a far watch and a Mission Rewatch are covered (`GhostVesselForceSwitchPatch`, `CameraDroneSwitchTokenPatch`).
 - `HandleCameraFocusSelection`: with O held, a click makes a part the camera's target, also during a watch.
