@@ -125,7 +125,43 @@ namespace Parsek
                 read.UntilUT = edge;
                 read.PassesTheEdge = true;
             }
-            foreach (ShipOrbit o in orbits[ship])
+            if (!TryReadCoast(orbits[ship], read) || (read.PassesTheEdge && !read.Coast.HasValue))
+                return false;
+            // A fall to the ground, or to its end at the planet, has to come down where it was recorded.
+            read.EndsInFlight = !read.PassesTheEdge && (last.TerminalStateValue == null
+                || last.TerminalStateValue == TerminalState.Orbiting || last.TerminalStateValue == TerminalState.SubOrbital);
+            // On the way to the moon it holds the ship to its path until they part: the burn that aims it comes after that.
+            if (!read.PassesTheEdge && !read.EndsInFlight && ComesToTheMoonAfter(trip, carrier, parts))
+                return false;
+            if (!TryReadTheCarrier(pieces, orbits[carrier], read, planetName))
+                return false;
+            if (read.Coast.HasValue)
+            {
+                if (!TryCoastAt(pieces, carrier, orbits[carrier], read.FromUT, out Vector3d at, out Vector3d moves)
+                    || !TryCoastAt(pieces, ship, orbits[ship], read.FromUT, out Vector3d own, out Vector3d ownMoves)
+                    || !((own - at).magnitude <= TogetherMeters))
+                    return false;
+                read.Parting = new MoonBend.Parting(read.FromUT, own - at, ownMoves - moves);
+            }
+            if (!KnowsWhereItWas(pieces, read, planetName, planet))
+                return false;
+            rider = read;
+            return true;
+        }
+
+        private static bool ComesToTheMoonAfter(in MoonTrip trip, uint ship, double ut)
+        {
+            MoonTrip.Crossing? next = null;
+            foreach (MoonTrip.Crossing c in trip.ShipCrossings)
+                if (c.Ship == ship && c.UT > ut && !(next?.UT <= c.UT))
+                    next = c;
+            return next.HasValue && !string.Equals(next.Value.To, trip.PlanetName, StringComparison.Ordinal);
+        }
+
+        // Its one orbit round the planet until it ends or passes the edge. False when it flies more than one: it burned.
+        private static bool TryReadCoast(List<ShipOrbit> orbits, Rider read)
+        {
+            foreach (ShipOrbit o in orbits)
             {
                 if (o.Segment.startUT >= read.UntilUT - SameInstantSeconds)
                     break;
@@ -134,13 +170,16 @@ namespace Parsek
                 if (read.Coast.HasValue)
                     continue;
                 read.Coast = o.Segment;
-                read.FromUT = Math.Max(parts, o.Segment.startUT);
+                read.FromUT = Math.Max(read.PartsUT, o.Segment.startUT);
             }
-            if (read.PassesTheEdge && !read.Coast.HasValue)
-                return false;
-            // A fall to the ground, or to its end at the planet, has to come down where it was recorded.
-            read.EndsInFlight = !read.PassesTheEdge && (last.TerminalStateValue == null
-                || last.TerminalStateValue == TerminalState.Orbiting || last.TerminalStateValue == TerminalState.SubOrbital);
+            return true;
+        }
+
+        // Where the other ship was from the parting on. False when the one let go does more than coast.
+        private static bool TryReadTheCarrier(IReadOnlyList<MoonTrip.Piece> pieces, List<ShipOrbit> carrierOrbits, Rider read, string planetName)
+        {
+            uint ship = read.Ship, carrier = read.Carrier;
+            double parts = read.PartsUT;
             foreach (MoonTrip.Piece piece in pieces)
             {
                 Recording rec = piece.Recording;
@@ -157,23 +196,12 @@ namespace Parsek
                 }
             }
             read.CarrierSamples.SortCounted((a, b) => a.ut.CompareTo(b.ut));
-            foreach (ShipOrbit o in orbits[carrier])
+            foreach (ShipOrbit o in carrierOrbits)
                 if (o.AtPlanet && o.Segment.startUT <= read.FromUT && o.Segment.endUT >= parts)
                 {
                     read.CarrierOrbits.Add(o.Orbit);
                     read.CarrierOrbitSpans.Add(new KeyValuePair<double, double>(o.Segment.startUT, o.Segment.endUT));
                 }
-            if (read.Coast.HasValue)
-            {
-                if (!TryCoastAt(pieces, carrier, orbits[carrier], read.FromUT, out Vector3d at, out Vector3d moves)
-                    || !TryCoastAt(pieces, ship, orbits[ship], read.FromUT, out Vector3d own, out Vector3d ownMoves)
-                    || !((own - at).magnitude <= TogetherMeters))
-                    return false;
-                read.Parting = new MoonBend.Parting(read.FromUT, own - at, ownMoves - moves);
-            }
-            if (!KnowsWhereItWas(pieces, read, planetName, planet))
-                return false;
-            rider = read;
             return true;
         }
 

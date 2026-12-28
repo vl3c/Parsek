@@ -501,6 +501,25 @@ namespace Parsek.Tests
             Assert.Contains("cannot be aimed", Why());
         }
 
+        // catches: a stage that falls to its end, dropped long before the one near the moon, that stops the ship from being aimed at
+        // all: the new coast has to begin after it.
+        [Fact]
+        public void AnEarlierStageThatEndsOnTheWay_OnlyPutsTheBurnAfterIt()
+        {
+            var flight = new MoonFlight(at, "Minmus") { Lands = false, ComesBack = true };
+            Recording ship = flight.Build();
+            double way = flight.EdgeUT - flight.LeaveUT, early = flight.LeaveUT + 0.3 * way, parting = flight.EdgeUT - 0.01 * way;
+            Recording falls = Dropped(MoonFlight.Part(ship, "falls", 13u, early, early + 0.02 * way));
+            falls.TerminalStateValue = TerminalState.Destroyed;
+            Recording stage = Dropped(MoonFlight.Part(ship, "stage", 12u, parting, ship.OrbitSegments.Last(o => o.bodyName == "Minmus").endUT - 100.0));
+            stage.TerminalStateValue = TerminalState.Orbiting;
+            falls.ParentAnchorRecordingId = stage.ParentAnchorRecordingId = ship.RecordingId;
+            Loop loop = Fly(flight, ship, falls, stage);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            Assert.True(loop.Moon.Bends.All.Where(b => b.Arrives).Min(b => b.StartUT) >= early, Why());
+            AssertPlayedWhole(loop, 4);
+        }
+
         // The first seconds as the recorder leaves them: metres from the ship, and the places over the ground.
         private void FlyBesideFirst(Recording stage, Recording ship, double fromUT, double untilUT, Vector3d apart, Vector3d push)
         {
