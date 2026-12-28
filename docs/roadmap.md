@@ -739,7 +739,8 @@ Done:
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
-  Tethers are drawn on replays (1.0.7); Station Science needs nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
+  Tethers are drawn on replays (1.0.7); Station Science needs nothing;
+  the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   or Ferram Aerospace Research chutes counts as landed.
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

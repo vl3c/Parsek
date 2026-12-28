@@ -46,11 +46,11 @@ namespace Parsek.InGameTests
             try
             {
                 Vessel ours = null, partner = null;
-                step = ctx.SpawnKasRig(sourcePart, "ours", VesselType.Probe, 20.0, v => ours = v);
+                step = ctx.SpawnTwoPartRig(sourcePart, "ours", VesselType.Probe, 20.0, v => ours = v);
                 while (step.MoveNext()) yield return step.Current;
                 Part ourCore = ours.rootPart;
                 ctx.CoupleToTransport(ourCore);
-                step = ctx.SpawnKasRig(KasTargetPart, "partner", VesselType.Probe, 60.0, v => partner = v);
+                step = ctx.SpawnTwoPartRig(KasTargetPart, "partner", VesselType.Probe, 60.0, v => partner = v);
                 while (step.MoveNext()) yield return step.Current;
                 List<Part> sources = HeadsOf(ctx.ActiveVessel, sourcePart), targets = HeadsOf(partner, KasTargetPart);
                 InGameAssert.IsTrue(sources.Count == 2 && targets.Count == 2, "both rigs have their two heads");
