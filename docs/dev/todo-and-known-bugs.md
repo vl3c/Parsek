@@ -445,13 +445,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-SHIPS-UNDER-WAY-GONE-AT-THE-UPDATE: a loop between planets with several ships loses all but one of those under way at the update from 1.0.6 [FOUND 2026-12-28 by a test, computed, not seen in the game; on main; mission loops, medium; OPEN, not to be fixed before the coordinator says so]
+## ~~LOOP-SHIPS-UNDER-WAY-GONE-AT-THE-UPDATE: a loop between planets with several ships loses all but one of those under way at the update from 1.0.6~~ [FOUND 2026-12-28 by a test, computed, not seen in the game, in no released version; mission loops, medium; FIXED 2026-12-28 by PR 3931, unit tests only]
 
-- Which: a flight that docks with its own lander round Kerbin before it leaves for another planet, and is long enough for several ships at once. 1.0.6 read the lander as a station at the start and kept the launch to the recorded hour; 1.0.7 does not (`LaunchSettings.LeavesOutOwnShips`), so every launch moves.
-- To Laythe, from the ground: the first launch moves by 6,702 s. At the update 3 ships are under way, right after it 1. All 3 are there again after about 42 million s (4.6 Kerbin years). To Jool, from orbit: 18,155 s, 3 ships, then 1.
-- Cause: `TryFinishTheRun` lets only the recorded flight's ship finish its run; the further ships are counted from its new launches (`ShipsLeaveFrom` knows only the update from 1.0.5).
-- Not found with the other rules of 1.0.7: 14 more trips keep their launches (a lander at Vall, Laythe, Eeloo, Dres, Moho or Duna, a tug at Jool, there and back). The two missions of the career with several ships keep theirs too.
-- Pinned as it is today: `ShipsAtTheUpdateTests.AFlightThatDocksWithItsOwnShipAtHome_LosesItsFurtherShipsAtTheUpdate_KnownGap` (passes).
+- Which: a flight that docks with its own lander round Kerbin before it leaves for another planet, and is long enough for several ships at once. 1.0.6 read the lander as a station at the start and kept the launch to the recorded hour; 1.0.7 does not (`LaunchSettings.LeavesOutOwnShips`), so every launch moves: to Laythe, from the ground, by 6,702 s, to Jool, from orbit, by 18,155 s. Of 3 ships under way 1 was left right after the update.
+- Cause: only the recorded flight's ship finished its run; the further ships were counted from its new launches.
+- Fix: that of the landings past a moon (`MissionLoopUnitBuilder.Ships.cs`, `RunsOf106`): each further ship ends the run it had in 1.0.6, whatever rule of 1.0.7 moved the launches.
+- Test: `ShipsAtTheUpdateTests.AFlightThatDocksWithItsOwnShipAtHome_KeepsItsFurtherShipsAtTheUpdate`.
 
 ---
 

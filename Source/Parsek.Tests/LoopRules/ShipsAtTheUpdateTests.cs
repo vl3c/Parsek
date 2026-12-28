@@ -208,8 +208,9 @@ namespace Parsek.Tests.LoopRules
             LoopFlight today = At(l, onUT, onUT, onUT), old = AsItWas(l, false, onUT, 1e12);
             Assert.Equal(andHome, old.Unit.RelaunchSchedule?.FlightOfSeveralShips != null);
             double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + 0.4 * lasts;
-            // Switched on today its laps are counted on the orbit it stayed on.
-            Assert.InRange(Math.Abs(Ships(today)(loadUT).Max() - Ships(old)(loadUT).Max()), 0.05, 2.0);
+            // Switched on today its laps are counted on the orbit it stayed on, so it launches at another moment. It leaves for
+            // the other planet at the same one: a ship past its wait is at the same place either way.
+            Assert.InRange(Math.Abs(GhostPlaybackLogic.NextLoopLaunchUT(today.Unit, onUT) - GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT)), 0.05, 2.0);
 
             LoopFlight now = At(l, onUT, loadUT, loadUT);
             Func<double, List<double>> before = Ships(old), after = Ships(now);
@@ -224,13 +225,13 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // What is wrong today, not what is right (todo LOOP-SHIPS-UNDER-WAY-GONE-AT-THE-UPDATE): the fix turns the last line into
-        // `Assert.Equal(before, after)`. 1.0.6 read the flight's own lander as a station at the start and kept the launch to the
-        // recorded hour; the rules of 1.0.7 do not, every launch moves by hours, and only the recorded flight's ship flies on.
+        // catches: a loop that lost all but one of its ships at the update (todo LOOP-SHIPS-UNDER-WAY-GONE-AT-THE-UPDATE). 1.0.6
+        // read the flight's own lander as a station at the start and kept the launch to the recorded hour; the rules of 1.0.7 do
+        // not, so every launch moves by hours, and each ship first ends the run it had.
         [Theory]
         [InlineData("Laythe", 3)]
         [InlineData("Jool", 3)]
-        public void AFlightThatDocksWithItsOwnShipAtHome_LosesItsFurtherShipsAtTheUpdate_KnownGap(string to, int before)
+        public void AFlightThatDocksWithItsOwnShipAtHome_KeepsItsFurtherShipsAtTheUpdate(string to, int before)
         {
             double lasts = Fly("home dock, " + to);
             LoopFlight l = LoopFlight.FromStore(world, "home dock, " + to).Loop();
@@ -239,11 +240,17 @@ namespace Parsek.Tests.LoopRules
             LoopFlight today = At(l, onUT, onUT, onUT), old = AsItWas(l, false, onUT, 1e12);
             double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT + 3.0 * lasts) + 0.4 * lasts;
             Assert.InRange(Math.Abs(GhostPlaybackLogic.NextLoopLaunchUT(today.Unit, onUT) - GhostPlaybackLogic.NextLoopLaunchUT(old.Unit, onUT)), 3600.0, 21600.0);
-            Assert.Equal(before, Ships(today)(loadUT + 1.0).Count);
 
-            List<double> after = Ships(At(l, onUT, loadUT, loadUT))(loadUT + 1.0);
-
-            Assert.Single(after);
+            Func<double, List<double>> were = Ships(old), are = Ships(At(l, onUT, loadUT, loadUT));
+            List<double> under = were(loadUT - 1.0);
+            Assert.Equal(before, under.Count);
+            for (double dt = 1.0; dt < lasts; dt += lasts / 23.0)
+            {
+                List<double> now = are(loadUT + dt);
+                foreach (double p in were(loadUT + dt).Where(p => under.Exists(u => Math.Abs(u + 1.0 + dt - p) < 1.0)))
+                    Assert.True(now.Exists(q => Math.Abs(p - q) < 1.0), string.Format(IC, "{0:F0} s after the load the ship at {1:F0} is gone: [{2}]",
+                        dt, p, string.Join(", ", now.Select(q => q.ToString("F0", IC)))));
+            }
         }
 
         // catches: a loop that launches as it always did and is handed over all the same: it would wait for a run to end, and
