@@ -5520,7 +5520,9 @@ EVAMOVE_MODE_KEY = "mode"
 EVAMOVE_DIR_KEY = "dir"
 EVAMOVE_SECONDS_KEY = "seconds"
 EVAMOVE_STOW_KEY = "stow"
-EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow")
+EVAMOVE_LAMP_KEY = "lamp"
+EVAMOVE_ARG_KEYS: Tuple[str, ...] = ("mode", "dir", "seconds", "stow", "lamp")
+EVAMOVE_LAMPS: Tuple[str, ...] = ("on", "off")
 EVAMOVE_MODES: Tuple[str, ...] = ("jetpack", "walk")
 EVAMOVE_DIRS: Tuple[str, ...] = ("forward", "back", "left", "right", "up", "down")
 EVAMOVE_JETPACK_ONLY_DIRS: Tuple[str, ...] = ("up", "down")
@@ -5528,7 +5530,7 @@ EVAMOVE_MIN_SECONDS = 0.1
 EVAMOVE_MAX_SECONDS = 30.0
 EVAMOVE_ARG_REASONS: Tuple[str, ...] = (
     "evamove-mode-invalid", "evamove-dir-invalid", "evamove-seconds-invalid",
-    "evamove-stow-invalid",
+    "evamove-stow-invalid", "evamove-lamp-invalid",
 )
 EVAMOVE_REASONS: Tuple[str, ...] = (
     "evamove-not-eva", "evamove-no-jetpack", "evamove-no-fuel", "evamove-ragdoll",
@@ -5765,7 +5767,7 @@ def validate_pick_up_flag_step(index: int, step_args: Dict) -> List[str]:
 def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``EvaMove`` step, the C# TryParseArgs rules: mode and
     dir from their closed sets (up / down jetpack only), seconds a number in [0.1, 30],
-    stow true / false and jetpack only, no other key."""
+    stow true / false and jetpack only, lamp on / off, no other key."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     mode = step_args.get(EVAMOVE_MODE_KEY)
@@ -5798,6 +5800,10 @@ def validate_eva_move_step(index: int, step_args: Dict) -> List[str]:
         elif stow_text == "true" and str(mode) != "jetpack":
             errors.append("%s.%s: stow is jetpack only (the seam would refuse "
                           "evamove-stow-invalid)" % (where, EVAMOVE_STOW_KEY))
+    lamp = step_args.get(EVAMOVE_LAMP_KEY, "on")
+    if lamp not in EVAMOVE_LAMPS:
+        errors.append("%s.%s: %r is not on/off (the seam would refuse "
+                      "evamove-lamp-invalid)" % (where, EVAMOVE_LAMP_KEY, lamp))
     extra = sorted(str(k) for k in step_args if k not in EVAMOVE_ARG_KEYS)
     if extra:
         errors.append("%s: %s reads only %s, so %s would be silently ignored"
@@ -16365,6 +16371,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "evamove-dir-invalid": "driver-arg",
     "evamove-seconds-invalid": "driver-arg",
     "evamove-stow-invalid": "driver-arg",
+    "evamove-lamp-invalid": "driver-arg",
     "evamove-not-eva": "driver-gate",
     "evamove-no-jetpack": "driver-gate",
     "evamove-no-fuel": "driver-gate",

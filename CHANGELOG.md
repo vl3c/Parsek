@@ -36,6 +36,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
+  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
@@ -96,6 +98,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
   tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
+- **A replayed kerbal's helmet lamp gives light,** switched on and off when it was. In older flights
+  it stays as it was at the start. (KERBAL-HELMET-LAMP-DARK-ON-REPLAYS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
