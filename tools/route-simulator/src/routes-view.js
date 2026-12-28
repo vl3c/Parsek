@@ -746,10 +746,10 @@ function whyOften(R, Q, old) {
   }
   if (!w.between.length) return `A ${one} can leave at any time.${more || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
   const say = lineUp(l, w.between);
-  if (w.beat > RARE)
+  if (w.beat > RARE())
     return (
       `${say} only every ${dur(w.beat)}. ` +
-      (w.rare ? `A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${more || (loop() ? "" : ` One ship at a time, and a flight takes ${dur(tot)}.`)}` : `One ${one} flies each time.${more}`)
+      (w.rare ? `A ${one} that would wait longer than ${YEARS() / HY} years${larger() ? " of Kerbin" : ""} flies the best path of those years.${more || (loop() ? "" : ` One ship at a time, and a flight takes ${dur(tot)}.`)}` : `One ${one} flies each time.${more}`)
     );
   const k = c / w.beat,
     also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
@@ -1358,7 +1358,7 @@ const spot0 = (s) => {
 };
 // slingshots and mother ships belong to the examples: another list of stops is an ordinary route
 const special = (s) => s.past || s.tour || s.own || s.b == DOT;
-const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", 100))));
+const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", O.Kerbin.lo))));
 E("rst").onchange = (e) => {
   const q = e.target,
     s = ST[q.dataset.i],
@@ -1423,7 +1423,7 @@ E("rst").onclick = (e) => {
   if (!b) return;
   if (b.id == "radd") {
     const l = ST[ST.length - 1];
-    if (l.b == DOT) ST.push(OR("Kerbin", 100));
+    if (l.b == DOT) ST.push(OR("Kerbin", O.Kerbin.lo));
     else ST.push({ ...l, past: null, tour: null, own: null, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
     return redo();
   }
@@ -1433,7 +1433,8 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-const here = (e) => !e[2] || e[2] == SYS; // an example, or a group of them, that this planet system has
+const here = (e) => (e[2] ? e[2] == SYS : !larger()), // an example, or a group of them, that this planet system has
+  first = () => EXR.findIndex((e) => e[1] && here(e));
 function examples() {
   let n = 0;
   E("rex").innerHTML =
@@ -1481,7 +1482,7 @@ function heading() {
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function load(i, show) {
   tripListed = false;
-  if (!here(EXR[i])) system(EXR[i][2]);
+  if (!here(EXR[i])) system(EXR[i][2] || STOCK);
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
@@ -1636,14 +1637,14 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples or #trips, with &loop, &opm and what the trips are narrowed to
+// #examples or #trips, with &loop, &opm (or another planet system) and what the trips are narrowed to
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
   tab = "r"; // the first tab gets its route by the rules it flies there
   engine();
-  load(1);
+  load(first());
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
   open(h.startsWith("#trips") ? "t" : "e");
@@ -1661,7 +1662,7 @@ function setup(stops, h) {
     if (b == DOT && g == "g") s.g = 1;
     Object.assign(s, { dep: bit(dep), arr: bit(arr), via: bit(via), wl: lim(wl, 0, 10) });
     if (NAMES.includes(past)) s.past = past;
-    if (Object.hasOwn(TOURS, tour || "")) s.tour = tour;
+    if (Object.hasOwn(TOURS, tour || "") && !larger()) s.tour = tour;
     if (own == "1") s.own = 1;
     return s;
   });
@@ -1779,13 +1780,26 @@ function system(name) {
   newBodies();
   systems();
   examples();
+  limits();
+}
+// what grows with the planets
+function limits() {
+  E("sysn").hidden = !larger();
+  if (!larger()) return;
+  const kept = 700 * GROW,
+    clean = 1000 * GROW;
+  E("sysn").textContent =
+    `A low orbit round Kerbin is ${nf(GROW, 2)} times as fast here as in stock, and the speed limits of the rules grow with it: aiming a path may cost ${nf(AIM())} m/s (stock 100), ` +
+    `a burn between planets is kept from ${nf(kept)} m/s on (stock 700), and the speeds of a clean launch may differ by ${nf(clean)} m/s (stock 1,000). ` +
+    "Today's game still has the stock numbers. Days and years are those of stock.";
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
     system(v);
     if (tab == "t") tripsShow();
     // the route stays where all of its places exist there too
-    if (!ST.every((s) => O[s.b])) load(1);
+    // a flight past other planets is one of stock
+    if (!ST.every((s) => O[s.b] && !(s.tour && larger()))) load(first());
     else {
       for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
       if (!ST.some(special)) fixS();
@@ -1810,7 +1824,7 @@ for (const i of ["vR", "vE"]) E(i).addEventListener("click", (e) => {
 changed = () => {
   if (toLink.on && tab == "s") toLink();
 };
-if (!fromLink()) load(1);
+if (!fromLink()) load(first());
 setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
   ship,
