@@ -10,4 +10,4 @@ FELINE-ROVER-HITCH).
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PP-124-part-parity-feline-stowed | operator by the calibration discipline (modded-parts) | Authored 2026-12-28, first flight owed. Every part of Feline Utility Rovers in every skin beside its ghost | D14 kerbin, sandbox, scene-flight |
-| PP-125-part-parity-feline-states | operator by the calibration discipline (modded-parts) | Authored 2026-12-28, first flight owed. The same parts deployed, open or lit, then the five `FelineRoverParts` cells (`total=5`, split open) | D14 kerbin, sandbox, scene-flight |
+| PP-125-part-parity-feline-states | operator by the calibration discipline (modded-parts) | Authored 2026-12-28, first flight owed. The same parts deployed, open or lit, then the six `FelineRoverParts` cells (`total=6`, split open) | D14 kerbin, sandbox, scene-flight |

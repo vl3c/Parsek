@@ -49,6 +49,8 @@ namespace Parsek
         public float spawnHeld;
         public float held;
         public bool folded;
+        /// <summary>Clip: folded again since it last stood at its target.</summary>
+        public bool refolded;
 
         public double target;
         public double segmentStartUT;
@@ -101,6 +103,7 @@ namespace Parsek
             for (int i = 0; poses != null && i < poses.Count; i++)
             {
                 poses[i].folded = poses[i].startsFolded;
+                poses[i].refolded = false;
                 poses[i].held = poses[i].spawnHeld;
                 SendModPose(poses[i], poses[i].spawnTarget, 0.0, snap: true);
             }
@@ -113,24 +116,31 @@ namespace Parsek
             if (p.clip != null && target < 0f) target = p.foldedValue;
             p.spawnHeld = p.held = target;
             p.folded = p.startsFolded;
+            p.refolded = false;
             p.spawnTarget = p.startsFolded ? p.foldedValue : target;
             SendModPose(p, p.spawnTarget, 0.0, snap: true);
         }
 
-        /// <summary>The part has deployed for the first time: a clip that waited for it runs to its target
-        /// once the deploy clip is out.</summary>
-        internal static void ReleaseFoldedPoses(GhostPlaybackState state, PartEvent evt, bool snap)
+        /// <summary>
+        /// The part has deployed or folded. At the first deploy a clip that waited for it runs to its target
+        /// once the deploy clip is out. At a later one it runs back to its folded place while the deploy
+        /// clip's second half plays, and stays there until a new target is set: the module goes to a target
+        /// only when it changes (<c>ModuleKerbetrotterDockingAdjustment.Update</c>, decompiled).
+        /// </summary>
+        internal static void FollowDeployWithPoses(GhostPlaybackState state, PartEvent evt, bool extended, bool snap)
         {
             List<ModPoseGhostInfo> poses = ModPosesOf(state);
             for (int i = 0; poses != null && i < poses.Count; i++)
             {
                 ModPoseGhostInfo p = poses[i];
-                if (!p.folded || p.partPersistentId != evt.partPersistentId) continue;
+                if (p.clip == null || p.partPersistentId != evt.partPersistentId) continue;
+                if (!extended) p.refolded = !p.folded;
+                if (!extended || (!p.folded && !p.refolded)) continue;
                 double wait = !snap && state.deployableInfos != null
                     && state.deployableInfos.TryGetValue(evt.partPersistentId, out DeployableGhostInfo deploy)
                     && deploy != null ? deploy.clipLengthSeconds : 0.0;
-                p.folded = false;
-                SendModPose(p, p.held, evt.ut + wait, snap);
+                SendModPose(p, p.folded ? p.held : p.foldedValue, evt.ut + (p.folded ? wait : wait * 0.5), snap);
+                p.folded = p.refolded = false;
             }
         }
 
@@ -165,6 +175,7 @@ namespace Parsek
                 x => x.partPersistentId == evt.partPersistentId && x.ordinal == evt.moduleIndex);
             if (p == null) return GhostPartEventOutcome.NoInfoForPart;
             p.held = evt.value;
+            p.refolded = false;
             if (p.folded) return GhostPartEventOutcome.Applied;
             if (p.target == evt.value) return GhostPartEventOutcome.AlreadyInState;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));

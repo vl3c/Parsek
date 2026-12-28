@@ -326,9 +326,14 @@ MODULE { name = ModuleKerbetrotterTextureShift
                 Assert.Equal(0.2, GhostPlaybackLogic.ModPoseValueAt(port, 101.0), 6);
                 Assert.Equal(0.45, GhostPlaybackLogic.ModPoseValueAt(port, 101.7), 5);
                 Assert.Equal(0.7, GhostPlaybackLogic.ModPoseValueAt(port, 110.0), 6);
-                // Folded again it keeps its height, as the module does.
+                // Folded again it keeps its height; taken out again it ends at the default, as the module does.
                 GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(120.0, PartEventType.DeployableRetracted, 0f), 50.0);
                 Assert.Equal(0.7, GhostPlaybackLogic.ModPoseValueAt(port, 130.0), 6);
+                GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(140.0, PartEventType.DeployableExtended, 0f), 50.0);
+                Assert.Equal(0.7, GhostPlaybackLogic.ModPoseValueAt(port, 140.5), 5);
+                Assert.Equal(0.2, GhostPlaybackLogic.ModPoseValueAt(port, 150.0), 6);
+                GhostPlaybackLogic.ApplyModPoseEvent(state, Set(160.0, 0.5f), 50.0);
+                Assert.Equal(0.5, GhostPlaybackLogic.ModPoseValueAt(port, 170.0), 6);
                 GhostPlaybackLogic.RestartModPartMotion(state);
                 Assert.Equal(0.2, GhostPlaybackLogic.ModPoseValueAt(port, 90.0), 6);
             }
@@ -342,6 +347,9 @@ MODULE { name = ModuleKerbetrotterTextureShift
             GhostPlaybackLogic.ApplyModPoseBaseline(state, Pid, SavedHeight(-1f));
             Assert.Equal(0.2, GhostPlaybackLogic.ModPoseValueAt(port, 90.0), 6);
             GhostPlaybackLogic.ApplyModPoseBaseline(state, Pid, SavedHeight(0.6f));
+            Assert.Equal(0.6, GhostPlaybackLogic.ModPoseValueAt(port, 90.0), 6);
+            // A state seed of a port that is out already moves nothing.
+            GhostPlaybackLogic.ApplyDeployLinkedMods(state, Evt(50.0, PartEventType.DeployableExtended, 0f), 50.0);
             Assert.Equal(0.6, GhostPlaybackLogic.ModPoseValueAt(port, 90.0), 6);
             GhostPlaybackLogic.ApplyModPoseEvent(state, Set(100.0, 0.1f), 50.0);
             Assert.Equal(0.35, GhostPlaybackLogic.ModPoseValueAt(port, 100.5), 5);
