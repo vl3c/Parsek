@@ -49,7 +49,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # The mod's own focus jump after the load ends in here.
   { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "RunTests",   args = { category = "RangeExtenderFocus" }, expect = "OK", budget = 900 },
+  { cmd = "RunTests",   args = { category = "RangeExtenderFocus" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
