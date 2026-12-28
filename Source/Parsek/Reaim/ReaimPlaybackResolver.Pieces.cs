@@ -210,6 +210,8 @@ namespace Parsek.Reaim
                 }
                 if (set.Use == LaterPieceUse.Landing)
                 {
+                    if (piece.IsDebris)
+                        surface.Segments = OrbitArrivalTurn.EndsWhereItLeaves(surface.Segments, turnBodies);
                     bool missesTheNext = plan.MoonAimIn(window)?.MissesTheStation(psi) == true;
                     OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
                         section => plan.IsBesideTheArrivalStation(section, window, missesTheNext));
