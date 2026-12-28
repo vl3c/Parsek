@@ -35,6 +35,8 @@ namespace Parsek
             /// prefab name resolved via GhostVisualBuilder.FindFxPrefab.
             /// </summary>
             public List<string> LegacyFxPrefabNames = new List<string>();
+            /// <summary>The pristine ModuleCargoBay node; null when the part has none.</summary>
+            public ConfigNode CargoBayNode;
         }
 
         private static readonly Dictionary<string, PristinePartFxData> cacheByPartName =
@@ -192,6 +194,8 @@ namespace Parsek
 
             data.Found = true;
             data.EffectsNode = ReadEffectsNode(match);
+            data.CargoBayNode = System.Array.Find(
+                match.GetNodes("MODULE"), m => m.GetValue("name") == nameof(ModuleCargoBay));
 
             ExtractModuleEffectNames(match, data);
 
