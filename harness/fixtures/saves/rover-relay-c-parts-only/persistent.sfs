@@ -17459,7 +17459,7 @@ GAME
 				shielded = False
 				temp = 309.96423547499876
 				tempExt = 310.38041005554101
-				tempExtUnexp = 310.38050780199089
+				tempExtUnexp = 310.38050720199089
 				staticPressureAtm = 0.99037469712828452
 				expt = 0.5
 				state = 0

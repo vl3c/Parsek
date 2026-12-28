@@ -7154,7 +7154,7 @@ TRACK_SECTION
 		alt = 2185926.533810325
 		rotX = -0.533103
 		rotY = 0.619341254
-		rotZ = -0.507800241
+		rotZ = -0.507200241
 		rotW = -0.273798525
 		body = Minmus
 		velX = -102.145889

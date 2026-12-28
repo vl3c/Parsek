@@ -2211,7 +2211,7 @@ TRACK_SECTION
 		rotX = 0.3285938
 		rotY = -6.503017E-05
 		rotZ = 0.944471359
-		rotW = 4.50780654E-06
+		rotW = 4.50720654E-06
 		body = Minmus
 		velX = 56.26244
 		velY = 16.5383949

@@ -3733,7 +3733,7 @@ TRACK_SECTION
 		rotX = -0.513760149
 		rotY = 0.6113375
 		rotZ = -0.519256
-		rotW = -0.304450781
+		rotW = -0.304450721
 		body = Jool
 		velX = -255.52948
 		velY = -20.3658

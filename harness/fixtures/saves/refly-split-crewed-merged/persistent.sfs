@@ -8087,7 +8087,7 @@ GAME
 		}
 		VESSEL
 		{
-			pid = d0cbc1a9707e45628dfc79507812844e
+			pid = d0cbc1a9707e45628dfc79507212844e
 			persistentId = 151208038
 			name = Ast. SBI-005
 			type = SpaceObject
