@@ -14,8 +14,8 @@ Not released yet.
   planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
-- **A supply route that was running switches itself back on after a Re-Fly** that went back to
-  before you made the route. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
+  and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it

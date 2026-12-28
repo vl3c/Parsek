@@ -173,7 +173,7 @@ namespace Parsek.Logistics
                 {
                     eligible = RouteCandidateFinder.DeriveCandidates(
                         new List<RecordingTree> { tree },
-                        RouteStore.CommittedRoutes,
+                        RouteStore.CommittedAndDormantRoutes(),
                         RouteStore.DismissedCandidateTreeIds).Count > 0;
                 }
                 catch (System.Exception ex)

@@ -6,7 +6,7 @@ id = "V16M-laythe-player-loop"
 # FLIGHT, the Space Center and the Tracking Station since TC-1. Spec changed, not
 # re-flown.
 # =====================================================================================
-# RE-TIMED 2026-12-27, NOT FLOWN. Since that day a loop whose interval nobody set flies one
+# RE-TIMED 2026-12-27, FLOWN GREEN 2026-12-27 (2026-12-27_2304). Since that day a loop whose interval nobody set flies one
 # ship at a time (todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), and this flight is turned to
 # where Laythe is now instead of waiting 20 of its laps. A headless build of the fixture at
 # the arm UT writes the three planner lines required below (`Launch plan ... method=turned-to-moon`,
