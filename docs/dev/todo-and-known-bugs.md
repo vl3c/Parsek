@@ -456,10 +456,11 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 ## ~~LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT: a looped flight to Minmus steps by 931 km at its edge~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; FIXED 2026-12-28 for loops, unit tests only; mission loops, low]
 
 - Mission 25, 0.41 of its sphere, going in and coming out. The rules allow no step at a moon.
-- Cause, found on made-up flights (the save of mission 25 was not at hand, so that it is the same there is a guess until the check on the PC): not the tilt itself, which every Minmus flight has and the aimed coast takes up. The ship dropped a stage close to the edge of the moon's space, and two ships that part have to do so where they did. So the ship was held to its recorded path until then, and what was left of the way was too short to aim (`MoonBends`).
+- The career checked again on 2026-12-28 (5d86de6c3b): mission 25 is turned to Minmus and aimed on every launch. It already was on the main of the evening of 2026-12-27, so an earlier fix mended it and what follows is a fault of its own, found on made-up flights.
+- Cause: not the tilt itself, which every Minmus flight has and the aimed coast takes up. The ship dropped a stage close to the edge of the moon's space, and two ships that part have to do so where they did. So the ship was held to its recorded path until then, and what was left of the way was too short to aim (`MoonBends`).
 - Fix: the one that is let go goes along on the new coast (`MoonBends.Rider`, `MoonBend.Carrier`): they part at the recorded instant, place and speed against each other, and its samples from before it has an orbit of its own are put beside the ship. It is tried only when the ship cannot be aimed otherwise. Tests: `MoonAimTests.AStageLetGoNearTheMoon_*`, `AStageThatEndsOnTheWay_KeepsTheShipOnItsPath`.
-- Open: a stage that falls to the ground or is destroyed on the way still holds the ship to its path; supply routes keep the old times. Owed: the owner's career checked again on the PC.
-- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS: 35 and 48 Ike (0.10 and 0.32; those with a landing at Duna are met since 2026-12-28), 46 the Mun (0.66), and 51 leaving Laythe by 4.4 of its spheres, more than the 1.4 the rules file names.
+- Open: a stage that falls to the ground or is destroyed on the way still holds the ship to its path; supply routes keep the old times.
+- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS. In the check of 2026-12-28 missions 41, 43 and 48 lost their faults (48 and 43 meet Ike now). Left: 35, which only passes Duna and Ike, misses Ike by up to 0.14 of its sphere (the path is turned to it, but its stretched orbit is not made up for); 46 the Mun on the way to Jool and Tylo (0.66); 51 leaving Laythe by 4.4, more than the 1.4 the rules file names.
 
 ---
 
