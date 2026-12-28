@@ -55,10 +55,10 @@ namespace Parsek.Tests
         public void AttachIndex_ReadsTheNamedRow()
         {
             int idx;
-            Assert.True(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(
+            Assert.True(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(
                 Part(1, "top, 4", "bottom, 13"), "bottom", out idx));
             Assert.Equal(13, idx);
-            Assert.True(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(
+            Assert.True(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(
                 Part(1, "top, 4", "bottom, -1"), "bottom", out idx));
             Assert.Equal(-1, idx);
         }
@@ -67,14 +67,14 @@ namespace Parsek.Tests
         public void AttachIndex_NoRowOrUnparseable_IsFalse()
         {
             int idx;
-            Assert.False(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(Part(1, "top, 4"), "bottom", out idx));
-            Assert.False(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(Part(1, "bottom, x"), "bottom", out idx));
-            Assert.False(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(null, "bottom", out idx));
-            Assert.False(GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(Part(1, "bottom, 2"), null, out idx));
+            Assert.False(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(Part(1, "top, 4"), "bottom", out idx));
+            Assert.False(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(Part(1, "bottom, x"), "bottom", out idx));
+            Assert.False(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(null, "bottom", out idx));
+            Assert.False(VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(Part(1, "bottom, 2"), null, out idx));
             // The empty-node reader keeps its old answers on top of the shared parse.
-            Assert.True(GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(Part(1, "bottom, -1"), "bottom"));
-            Assert.False(GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(Part(1, "bottom, 2"), "bottom"));
-            Assert.False(GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(Part(1, "top, -1"), "bottom"));
+            Assert.True(VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(Part(1, "bottom, -1"), "bottom"));
+            Assert.False(VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(Part(1, "bottom, 2"), "bottom"));
+            Assert.False(VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(Part(1, "top, -1"), "bottom"));
         }
 
         // ---------- stock carry rule ----------------------------------------

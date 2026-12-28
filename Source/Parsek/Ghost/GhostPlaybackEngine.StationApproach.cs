@@ -338,8 +338,8 @@ namespace Parsek
         /// dock hides as docked), the dock line when the carrier's window closes, the docked hold
         /// after it (<see cref="TryHoldOnStation"/>: the carrier renders on at its dock instant, which
         /// <paramref name="spanLoopUT"/> then reads), and the after-dock hide of the members that
-        /// descend from the dock while the live station exists. Leaves
-        /// <paramref name="decision"/> untouched on a unit with no plan.
+        /// descend from the dock while the live station exists, and of a station of another mission past the
+        /// end of its recording. Leaves <paramref name="decision"/> untouched on a unit with neither.
         /// </summary>
         private LoopStationApproachFrame ApplyStationApproachBeforeHide(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
@@ -360,6 +360,14 @@ namespace Parsek
                 && GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, ctx.currentUT, spanLoopUT))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                return frame;
+            }
+            // Another mission's station past the end of its recording, while the real one is there.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && GhostPlaybackLogic.IsStationTailHidden(unit, i, ctx.currentUT, spanLoopUT, this, out LoopStationApproachPlan standing))
+            {
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                LogAfterDockHide(i, traj, standing, unitCycle, spanLoopUT);
                 return frame;
             }
             if (unit.StationApproach == null)
@@ -409,19 +417,25 @@ namespace Parsek
             if (GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
-                if (ParsekLog.IsVerboseEnabled)
-                    ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, AfterDockHideLogKey(i),
-                        new AfterDockHideLine
-                        {
-                            Index = i,
-                            VesselName = traj?.VesselName,
-                            Cycle = unitCycle,
-                            LoopUT = spanLoopUT,
-                            StationPid = plan.StationPid,
-                        },
-                        AfterDockHideLine.Format, 5.0);
+                LogAfterDockHide(i, traj, plan, unitCycle, spanLoopUT);
             }
             return frame;
+        }
+
+        private void LogAfterDockHide(
+            int i, IPlaybackTrajectory traj, LoopStationApproachPlan plan, long unitCycle, double spanLoopUT)
+        {
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimitedComposed(LoopStationAnchor.Tag, AfterDockHideLogKey(i),
+                    new AfterDockHideLine
+                    {
+                        Index = i,
+                        VesselName = traj?.VesselName,
+                        Cycle = unitCycle,
+                        LoopUT = spanLoopUT,
+                        StationPid = plan.StationPid,
+                    },
+                    AfterDockHideLine.Format, 5.0);
         }
 
         private struct AfterDockHideLine

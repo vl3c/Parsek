@@ -74,10 +74,22 @@ namespace Parsek
             // still goes to the background, but the drone gets no landed seed, no intent
             // consume, no boarding branch and above all no post-switch auto-record arm.
             bool newVesselIsDrone = newVessel != null && CameraDrone.Is(newVessel);
+            uint previousChangePid = lastVesselChangePid;
+            lastVesselChangePid = newVessel != null ? newVessel.persistentId : 0u;
 
             // A switch made in map view: stock's MakeActive can hide the new vessel's map icon
             // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
             MapViewSwitchRenderState.ApplyAfterVesselChange(newVessel, newVesselIsDrone, "onVesselChange");
+
+            // Physics Range Extender borrows the focus for a far landed ship and gives it back
+            // (BorrowedFocus): the player still flies his ship, so nothing of a switch applies. Only
+            // a watch's camera goes back to its ghost, which stock's focus change took it from.
+            BorrowedFocusSwitch focusChange = BorrowedFocus.OnFocusChanged(newVessel);
+            if (focusChange == BorrowedFocusSwitch.Borrowed || focusChange == BorrowedFocusSwitch.Returned)
+            {
+                watchMode.OnVesselSwitchComplete();
+                return;
+            }
 
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder
             if (restoringActiveTree)
@@ -92,6 +104,8 @@ namespace Parsek
                 "OnVesselSwitchComplete:entry",
                 CaptureRecorderState(),
                 currentVesselSwitchRecoveryDiagnosticContext);
+
+            SplitBrancher.RecordFiredShots("vessel-switch");
 
             // Watch mode: re-target camera to ghost — KSP reparents pivot on vessel switch.
             // Don't early-return: tree vessel-switch logic below must still run so that
@@ -306,6 +320,20 @@ namespace Parsek
                     $"pid={newPid} reason=marker-in-place-continuation " +
                     $"sess={ParsekScenario.Instance?.ActiveReFlySessionMarker?.SessionId ?? "<no-id>"}");
                 RecorderStateLog.RecState("OnVesselSwitchComplete:post", CaptureRecorderState());
+                return;
+            }
+
+            if (armDecision != PostSwitchAutoRecordArmDecision.None
+                && ParsekFlightPostSwitchAutoRecord.IsRepeatedVesselChangeOnThePad(previousChangePid, newPid,
+                    onThePad: newVessel.situation == Vessel.Situations.PRELAUNCH, hasActiveTree: activeTree != null))
+            {
+                ParsekLog.Info("Flight",
+                    $"Post-switch watch not armed: vessel='{newVessel.vesselName ?? "<unnamed>"}' pid={newPid} " +
+                    "reason=same-ship-on-the-pad (the vessel change names the ship already flown)");
+                LogOnVesselSwitchCompleteRecState(
+                    "OnVesselSwitchComplete:post",
+                    CaptureRecorderState(),
+                    currentVesselSwitchRecoveryDiagnosticContext);
                 return;
             }
 

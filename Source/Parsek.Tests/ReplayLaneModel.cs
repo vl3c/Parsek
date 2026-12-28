@@ -34,6 +34,8 @@ namespace Parsek.Tests
         internal readonly double SwitchOnUT;
         /// <summary>The save's vessels.</summary>
         internal readonly ConfigNode FlightState;
+        /// <summary>The save's own Parsek data.</summary>
+        internal readonly ConfigNode Scenario;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
         /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
@@ -58,8 +60,9 @@ namespace Parsek.Tests
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             Tree = treeId == null ? trees.Single() : trees.SingleOrDefault(t => t.Id == treeId)
                 ?? throw new ArgumentException("no tree " + treeId + ", the save holds " + string.Join(" ", trees.Select(t => t.Id)));
+            Scenario = FixtureCorpus.ScenarioNode(dir);
             SwitchOnUT = double.IsNaN(switchOnUT) ? SaveUT(dir) + 5.0 : switchOnUT;
-            ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
+            ConfigNode saved = Scenario.GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
             Mission.LoopPlayback = true;
             if (!double.IsNaN(interval))
@@ -67,7 +70,7 @@ namespace Parsek.Tests
                 Mission.LoopTimeUnit = LoopTimeUnit.Sec;
                 Mission.LoopIntervalSeconds = interval;
             }
-            Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
+            Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = Mission.LoopRules107FromUT = SwitchOnUT; // MissionStore.SetLoopEnabled
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
             Unit = unit;
