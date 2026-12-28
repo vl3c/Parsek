@@ -603,8 +603,13 @@ namespace Parsek
 
         private readonly Dictionary<int, IPlaybackTrajectory> ofTheWindow = new Dictionary<int, IPlaybackTrajectory>();
 
+        // An orbit turned as a whole comes out of the turn with other last digits (AxisTurn.TurnElements): at an inclination of a
+        // tenth of a degree some 1e-11 degrees off. Which digits hangs on the angle, so held to the digit a launch would be told now
+        // on the recorded orbit and now on one of its own, and another launch than the one that was shared.
+        private const double RoundingDegrees = 1e-9;
+
         // An orbit that is the recorded one turned about the axis is that one with a turn.
-        private static bool TryRecordedTurned(Recording rec, in OrbitSegment on, double at, out OrbitSegment recorded, out double degrees)
+        internal static bool TryRecordedTurned(Recording rec, in OrbitSegment on, double at, out OrbitSegment recorded, out double degrees)
         {
             Recording flown = rec.Flown;
             recorded = default(OrbitSegment);
@@ -629,6 +634,11 @@ namespace Parsek
                     continue;
                 OrbitSegment turnedBack = on;
                 turnedBack.longitudeOfAscendingNode = o.longitudeOfAscendingNode;
+                if (Math.Abs(on.inclination - o.inclination) <= RoundingDegrees && Math.Abs(Math.IEEERemainder(on.argumentOfPeriapsis - o.argumentOfPeriapsis, 360.0)) <= RoundingDegrees)
+                {
+                    turnedBack.inclination = o.inclination;
+                    turnedBack.argumentOfPeriapsis = o.argumentOfPeriapsis;
+                }
                 if (!IsSameOrbit(o, turnedBack))
                     continue;
                 recorded = o;

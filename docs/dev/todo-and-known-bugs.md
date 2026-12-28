@@ -1613,6 +1613,11 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. No lane shows one yet.
 - Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
   routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). `RACE-53` flies a tour (a route past Eve to Duna).
+- One launch could be told in two ways: a recorded orbit that is turned about the pole comes out with other last digits (1e-11 degrees), which hang on the angle and on the machine, and `LaunchStretchReader.TryRecordedTurned`
+  held them to the digit. Then the launch was told on an orbit of its own instead of the recorded one with a turn; both are the same path, but `LoopLaunches.IsSameLaunch` would take the one for another launch than the other. Found 2026-12-28 by
+  `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).
+- RACE-53, first flight: `PARSEK-FAIL`, run 2026-12-28_1443, two patterns: the station was looked for among the listed ghosts. Not a fault of Parsek: what a flight left that the player is not near is on the map only
+  (`RivalLaneVerdict.Far`). Every orbit of the tour came as told and the ship ended at the station's height. Fix: the lane reads the station by its map vessel. OPEN: the second flight.
 - A loop at Duna whose station is gone was not told (`beside-another-ship`), though its owner's game flies it on without the station. Found and FIXED 2026-12-28 (`IsBesideAKnownShip`), unit tests.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).

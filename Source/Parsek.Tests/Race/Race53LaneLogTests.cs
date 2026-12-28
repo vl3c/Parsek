@@ -20,6 +20,9 @@ namespace Parsek.Tests.Race
             {
                 if (played != null)
                     return played;
+                // Dan stays on the pad, and the station and the stage of the ship that brought it are at Duna.
+                Far.Add(Station);
+                Far.Add("67acde3d2fd7b7b2697baa21d7cd9d4c");
                 Join("Dan", "fresh-career-d");
                 Sync();
                 Mark("race53-joined");
@@ -62,11 +65,12 @@ namespace Parsek.Tests.Race
         [InlineData("the ship never comes to Duna", "(race53-to-duna ut=[\\s\\S]*?/again [^\n]*)iconBody=Duna", "$1iconBody=Sun")]
         [InlineData("Duna is reached on another side", "(startUT=224105444\\.\\d) lan=\\S+", "$1 lan=250.98")]
         [InlineData("the ship is not at the station", "(race53-at-duna ut=[\\s\\S]*?rec=" + Ship + "/again [^\n]*iconAlt=)\\d+", "${1}900000")]
-        [InlineData("the station is not there", "(race53-at-duna ut=[\\s\\S]*?)rec=" + Station, "$1rec=x")]
+        [InlineData("the station is not there", ".*map vessel built [^\n]*rec=" + Station + " .*\n", "")]
+        [InlineData("the station is at another planet", "(map vessel built [^\n]*rec=" + Station + " pid=\\d+ place=Orbit body=)Duna", "$1Ike")]
         [InlineData("the ship stays when its run is over", "(.*MISSIONMARK label=race53-docked)",
             "[x] listhandles rivalGhost index=1 rec=" + Ship + "/again player=p_111111 body=Duna\n$1")]
         [InlineData("its icon stays", ".*map vessel removed [^\n]*\n", "")]
-        [InlineData("the station goes with the ship", "(race53-beside ut=[\\s\\S]*?)rec=" + Station, "$1rec=x")]
+        [InlineData("the station goes with the ship", "(.*MISSIONMARK label=race53-docked)", "[x] map vessel removed player=p_1 rec=" + Station + " pid=1 reason=flight-over\n$1")]
         [InlineData("the lane gave up", "lane=on", "lane=stopped")]
         [InlineData("a launch is cut short", "(MISSIONMARK label=race53-to-duna)", "[x] launch is shown in part only: player=p_1 rec=x parts=3\n$1")]
         [InlineData("a ghost is a vessel", "vessel=false", "vessel=true")]

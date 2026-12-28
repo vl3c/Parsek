@@ -71,9 +71,10 @@ namespace Parsek.Tests.Race
             Assert.Equal(now.Keys.Select(WithoutHash).OrderBy(f => f, StringComparer.Ordinal), Under(Root(name)).Select(WithoutHash).OrderBy(f => f, StringComparer.Ordinal));
             string[] want = Words(StandingCodec.LoopsText(race.Players[0].Newest.Loops)), there = Words(StandingCodec.LoopsText(Told(name).Loops));
             Assert.NotEmpty(Told(name).Loops);
-            Assert.Equal(want.Length, there.Length);
-            for (int i = 0; i < want.Length; i++)
+            // The words first: a text that is a row shorter is told by the first word that differs, not by its length.
+            for (int i = 0; i < Math.Min(want.Length, there.Length); i++)
                 Assert.True(IsSame(want[i], there[i]), name + ": '" + there[i] + "' is '" + want[i] + "' today, after " + string.Join(" ", want.Take(i).Skip(i - 12)) + how);
+            Assert.Equal(want.Length, there.Length);
         }
 
         private static string WithoutHash(string path) => System.Text.RegularExpressions.Regex.Replace(path, "\\.[0-9a-f]{16}(?=[._])", "");

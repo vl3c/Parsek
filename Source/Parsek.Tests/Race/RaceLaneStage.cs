@@ -483,7 +483,7 @@ namespace Parsek.Tests.Race
                 });
             if (inFlight)
                 foreach (RivalFlight flight in DrawnAt(ut))
-                    if (TryPlace(flight, ut, out string body, out double altitude))
+                    if (TryPlace(flight, ut, out string body, out double altitude) && !Far.Contains(flight.Header.RecordingId))
                     {
                         // A far ghost on a recorded orbit is placed under warp; any other keeps the place it was first put at.
                         if (flight.OrbitSegments.Count > 0 || FromShip.ContainsKey(flight.Header.RecordingId) || !ghostAltitudes.ContainsKey(flight.RecordingId))
@@ -619,6 +619,10 @@ namespace Parsek.Tests.Race
 
         /// <summary>The rival ships that stand near enough to be drawn, by recording, with the metres to the player's ship.</summary>
         protected readonly Dictionary<string, double> FromShip = new Dictionary<string, double>();
+
+        /// <summary>What a flight left that the player is never near (<see cref="RivalLaneVerdict.Far"/>): it is on the map and has no
+        /// ghost to list.</summary>
+        protected readonly HashSet<string> Far = new HashSet<string>();
 
         /// <summary>The player's ship is on this orbit, so <see cref="FromShip"/> is measured, for each ship within 100 km.</summary>
         protected OrbitSegment? OwnOrbit;

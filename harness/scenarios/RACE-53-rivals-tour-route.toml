@@ -18,8 +18,9 @@ tier = "operator"
 #   224129930 s   docked: its run is over, the ship is gone and the station stays
 # A wrong orbit, size or node turns the lane red. In every reading no ghost is a vessel, has a collider or relays.
 #
-# WHAT IT DOES NOT PROVE. A flown recording: the flight is made up. That the ship is at the station: both are read by their height
-# alone (RACE-47 watches a dock from near by). Dan stays on the pad.
+# WHAT IT DOES NOT PROVE. A flown recording: the flight is made up. That the ship is at the station: it is read by its height
+# alone (RACE-47 watches a dock from near by). Dan stays on the pad, so the station is on the map and has no ghost that is listed
+# (`RivalLaneVerdict.Far`): it is read by its map vessel, which goes round Duna and is not removed before the end.
 #
 # THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of the made-up flight `kerbin-past-eve-duna-station` and shares
 # it by the game's own export, so the launch and its orbits are the exporter's.
@@ -159,11 +160,11 @@ required = [
   # ---- at Duna, and beside the station there ----
   "MISSIONMARK label=race53-to-duna ut=[\\s\\S]*?\\[RivalLane\\] map orbit pid=\\d+ body=Duna sma=-7834[56] ecc=\\d\\.\\d+ startUT=224105444\\.\\d lan=70\\.98\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=38\\d{6} [\\s\\S]*?MISSIONMARK label=race53-at-duna ut=",
   "MISSIONMARK label=race53-at-duna ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=670809a247ddadf3f6032e204e8b212d/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=(?:59999|60\\d{3}) [\\s\\S]*?MISSIONMARK label=race53-beside ut=",
-  "MISSIONMARK label=race53-at-duna ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=6e5b7f4c1397d2ef0710bc48bc0f39f1 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=(?:59999|60\\d{3}) [\\s\\S]*?MISSIONMARK label=race53-beside ut=",
 
   # ---- docked, its run is over: the ship is gone, the station stays ----
   "MISSIONMARK label=race53-beside ut=[\\s\\S]*?\\[RivalLane\\] map vessel removed player=p_1{32} rec=670809a247ddadf3f6032e204e8b212d [\\s\\S]*?MISSIONMARK label=race53-docked ut=",
-  "MISSIONMARK label=race53-beside ut=(?:(?!listhandles rivalGhost [^\\n]*rec=670809a247ddadf3f6032e204e8b212d)[\\s\\S])*?listhandles rivalGhost index=\\d rec=6e5b7f4c1397d2ef0710bc48bc0f39f1 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=(?:59999|60\\d{3}) (?:(?!listhandles rivalGhost [^\\n]*rec=670809a247ddadf3f6032e204e8b212d)[\\s\\S])*?MISSIONMARK label=race53-docked ut=",
+  "MISSIONMARK label=race53-beside ut=(?:(?!listhandles rivalGhost [^\\n]*rec=670809a247ddadf3f6032e204e8b212d)[\\s\\S])*?listhandles kind=rivals count=1 [^\\n]*lane=on ghosts=0\\s(?:(?!listhandles rivalGhost )[\\s\\S])*?MISSIONMARK label=race53-docked ut=",
+  "MISSIONMARK label=race53-joined ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=6e5b7f4c1397d2ef0710bc48bc0f39f1 pid=\\d+ place=Orbit body=Duna (?:(?!map vessel removed [^\\n]*rec=6e5b7f4c1397d2ef0710bc48bc0f39f1)[\\s\\S])*?MISSIONMARK label=race53-docked ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

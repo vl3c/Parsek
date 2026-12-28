@@ -684,6 +684,8 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *The one route left:* its ship waits for its station while it is on the way over to it from the one it left. The own game draws it round an orbit then and part of the way over at once, up to 10 km beside that orbit.
   Told as that orbit alone, the ship would jump by as much when the wait begins, so it stays out (`beside-another-ship`).
 - *How exact:* three launches, 50 dates: the tours within a millimetre, the route home by the first station within 4 cm.
+- *An orbit that is only turned:* a turn about the pole gives an orbit other last digits, and which ones hangs on the angle and the machine. Up to 1e-9 degrees of tilt and lowest point are rounding, so the launch is
+  told on the recorded orbit with a turn at every angle (`LaunchStretchReader.TryRecordedTurned`); held to the digit, the same launch was told now that way and now on an orbit of its own.
 - *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
 - *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna; no lane shows two turns.
 
