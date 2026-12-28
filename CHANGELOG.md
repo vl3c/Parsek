@@ -150,6 +150,10 @@ Not released yet.
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
 - **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
   unfolds there too. (IMPACT-GUN-SHOTS)
+- **What Strategia pays or takes for one thing, a crew's return included, counts once after a
+  rewind,** and a strategy's upgrade is booked at its lower price.
+- **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
+  strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 

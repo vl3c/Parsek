@@ -1,0 +1,130 @@
+schema = 1
+id = "SGA-2-strategia-slot-and-exclusion-after-rewind"
+# =====================================================================================
+# SGA-2: STRATEGIA'S ONE SLOT AND ITS EXCLUSIONS, RESERVED AFTER A REWIND
+# (todo STRATEGIA-SUPPORT; RW-24 is the stock twin).
+#
+# THE HOST. `career-pad-craft` on `modded-strategia`. At the first Administration level the mod
+# gives CustomBarnKit a limit of 2 and keeps one of the two free for a level change, so ONE
+# strategy runs at a time (`StrategiaStrategy.CanActivate`). Reputation +60 by the cheat menu
+# before the launch: the three Focus strategies need 50. The mod's CustomBarnKit settings pay 2.5 more
+# for the recovered pilot, filed as "Crew recovered".
+#
+# THE RULE UNDER TEST. Pilot Focus I is activated after a committed launch. After the rewind it
+# lies in the timeline's future, and `StrategyReservationPredicates.EvaluateActivation` refuses
+#   PilotFocus1      the committed strategy itself (FutureActivation),
+#   EngineerFocus1   which the mod excludes together with Pilot Focus (ConflictsWithCommitted),
+#   FreeIceCream1    which would hold the one slot (SlotNeeded, limit=1, stock alone would say 2).
+# The mod itself allows all three then: nothing is active. Its `CanBeActivated` needs the open
+# Administration screen, so every press runs with it open.
+#
+# STATUS: LIVE-PROVEN 2026-12-28_1613, PASS attempt 1. The first flight, 2026-12-28_1503, was
+# PARSEK-FAIL(expectations): the pilot's 2.5 reputation had no ledger row (`CrewRecoveryScope` gives it
+# one), and the `rewound` pattern missed the 15 s a rewind goes back before the launch.
+# =====================================================================================
+tier = "operator"
+description = "Strategia's slot and exclusions after a rewind (todo STRATEGIA-SUPPORT): on career-pad-craft with ReStrategia installed (one strategy at the first Administration level), Pilot Focus I is activated after a committed launch; after a Rewind-to-Launch it is refused as reserved, Engineer Focus I as excluded by it and Free Ice Cream I because its slot is needed, and the crossing switches Pilot Focus I on once with the pools where the rewind began."
+instanceProfile = "modded-strategia"
+tags = ["SGA-2", "career", "ledger", "rewind", "rewind-to-launch", "strategies", "mod-compat",
+        "action-blocking", "stock-ui", "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "KscMarkerRecover", args = { pid = "2905720181" },                               expect = "OK", budget = 60 },
+  { cmd = "KscAction",      args = { action = "cheat-currency", pool = "reputation", amount = "60" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "100", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # ---- the committed launch the rewind goes back to ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the committed activation ----
+  { cmd = "WarpToUT",       args = { ut = "200", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga2-commit" },                              expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "PilotFocus1" }, expect = "OK", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "220", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga2-before-rewind" },                       expect = "OK" },
+  # ---- the rewind, and the three refusals ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sga2-rewound" },                             expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "open" },            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "PilotFocus1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "EngineerFocus1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "KscAction",      args = { action = "activate-strategy", strategy = "FreeIceCream1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "select", item = "FreeIceCream1" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "sga2-slot" },                             expect = "OK" },
+  { cmd = "KscAction",      args = { action = "press-strategy", strategy = "FreeIceCream1" }, expect = "REJECTED", budget = 60 },
+  { cmd = "UiAction",       args = { op = "dismiss", popup = "actionblocked", press = "OK" }, expect = "OK" },
+  { cmd = "StockScreen",    args = { screen = "administration", act = "close" },           expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sga2-refused" },                             expect = "OK" },
+  # ---- the crossing ----
+  { cmd = "WarpToUT",       args = { ut = "260", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "sga2-crossed" },                             expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["strategies", "ksp-state-patcher", "action-blocking"]
+D9  = ["rewind-to-launch"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The recovered pilot's reputation has a row of its own.
+  "\\[LiveOnlyIncome\\] Live-only income filed: type=ReputationEarning rep=2\\.[0-9]+ reason=Crew recovered \\[kerbal [^\\r\\n\\]]+ launch [0-9]+\\] ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=sga2-commit ut=",
+  "kscaction action=activate-strategy target=PilotFocus1 applied=true manifestKind=strategy-activate [^\\r\\n]*fundsDelta=-35000 [\\s\\S]*?MISSIONMARK label=sga2-before-rewind ut=",
+  "MISSIONMARK label=sga2-before-rewind ut=[\\s\\S]*?\\[Rewind\\] Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=sga2-rewound ut=(?:[89][0-9]|1[0-9]{2})\\.",
+  "MISSIONMARK label=sga2-rewound ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Activated on [^\\r\\n]+, blocked by timeline until then\\. target=PilotFocus1",
+  "MISSIONMARK label=sga2-before-rewind ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?\\[StrategyReservation\\] activation refused strategy=EngineerFocus1 kind=ConflictsWithCommitted committedKey=PilotFocus1 committedUT=(?:19[0-9]|20[0-9]) ",
+  "MISSIONMARK label=sga2-before-rewind ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?\\[StrategyReservation\\] activation refused strategy=FreeIceCream1 kind=SlotNeeded committedKey=PilotFocus1 committedUT=(?:19[0-9]|20[0-9]) count=2 limit=1 nowUT=",
+  "MISSIONMARK label=sga2-rewound ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate [^\\r\\n]*blocked by timeline[^\\r\\n]* target=EngineerFocus1",
+  "MISSIONMARK label=sga2-rewound ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?kscaction refused action=activate-strategy reason=strategy-cannot-activate Slot needed from [^\\r\\n]+, blocked by timeline\\. target=FreeIceCream1",
+  "MISSIONMARK label=sga2-rewound ut=(?:(?!MISSIONMARK label=sga2-refused )[\\s\\S])*?kscaction press-strategy not applied: target=FreeIceCream1 activeBefore=False activeAfter=False fundsBefore=(\\S+) fundsAfter=\\1 fundsDelta=0 ",
+  "MISSIONMARK label=sga2-refused ut=(?:(?!MISSIONMARK label=sga2-crossed )[\\s\\S])*?PatchStrategies: activated=1 [^\\r\\n]*activatedIds=\\[PilotFocus1\\]",
+  "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga2-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=sga2-crossed ut=",
+  "savegame name=persistent folder=.+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Strategia is loaded but these methods were not found",
+  "this Strategia rule is not applied",
+  "CanBeActivated threw",
+  "PatchStrategies: threw",
+  "filed StockPoolAdjustment amount=",
+  "GUARDED (?:UPLIFT|DRAWDOWN) clamped",
+  "MISSIONMARK label=sga2-rewound ut=[\\s\\S]*kscaction action=(?:activate|press)-strategy target=[A-Za-z0-9]+ applied=true",
+]
+
+[runtime]
+# LoadGame 300 + marker Recover 60 + seven KscAction 420 + four warps 480 + editor 120 + launch
+# 180 + StartRecording 180 + CommitTree 120 + exit 120 + rewind 300 + SaveGame 120, plus short steps.
+budgetSeconds = 3000
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
