@@ -112,6 +112,21 @@ namespace Parsek.Rendering
             get { lock (Lock) { return s_currentSessionId; } }
         }
 
+        /// <summary>Whether any section of this recording is drawn moved by an anchor. Walks the map: for a
+        /// caller that keeps the answer.</summary>
+        internal static bool HasAnchors(string recordingId)
+        {
+            if (string.IsNullOrEmpty(recordingId)) return false;
+            recordingId = ShipRowId.Recorded(recordingId);
+            lock (Lock)
+            {
+                foreach (AnchorKey key in Anchors.Keys)
+                    if (string.Equals(key.RecordingId, recordingId, StringComparison.Ordinal))
+                        return true;
+                return false;
+            }
+        }
+
         /// <summary>
         /// Looks up an anchor by recordingId / sectionIndex / side. Returns
         /// false when no entry exists; callers must NOT inject phantom

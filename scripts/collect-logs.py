@@ -555,6 +555,11 @@ def main():
     print("  git-state.txt")
     print()
 
+    # Same files, less disk: Windows compresses the text files in place.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import compress_text
+    compress_text.compress([str(out_dir)])
+
     # Summary
     total = human_size(dir_size(out_dir))
     print(f"Done. Total size: {total}")

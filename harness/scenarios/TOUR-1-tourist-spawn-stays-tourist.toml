@@ -247,6 +247,8 @@ forbidden = [
 # + 300 InvokeRewindToLaunch + 60 KscAction + 120 SaveGame + the fast verbs; EVA-7's
 # measured class (wall 123 s) with margin.
 budgetSeconds = 1500
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

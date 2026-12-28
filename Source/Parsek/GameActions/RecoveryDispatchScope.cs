@@ -83,6 +83,9 @@ namespace Parsek
             public RecoveryEventOwner Owner;
             public int TaggedEvents;
             public int UntaggedEvents;
+            /// <summary>Recovered during a flight that does not record it
+            /// (<see cref="DecideOutsideTheFlight"/>).</summary>
+            public bool OutsideTheFlight;
         }
 
         private static readonly List<Frame> frames = new List<Frame>();
@@ -98,6 +101,35 @@ namespace Parsek
         /// </summary>
         internal static uint CurrentPersistentId =>
             frames.Count > 0 ? frames[frames.Count - 1].PersistentId : 0u;
+
+        /// <summary>
+        /// True while the innermost open scope covers a vessel recovered during a flight that
+        /// does not record it (<see cref="DecideOutsideTheFlight"/>).
+        /// </summary>
+        internal static bool CurrentIsOutsideTheFlight =>
+            frames.Count > 0 && frames[frames.Count - 1].OutsideTheFlight;
+
+        /// <summary>
+        /// Pure (todo LAUNCH-CLAMP-REFUND-UNLEDGERED): true when a recovery in the flight scene
+        /// belongs to no recording of the flight, live or pending. Decompiled KSP 1.12.5: the
+        /// <c>FlightState</c> constructor calls <c>SetAutoClean("it was debris cluttering up
+        /// KSC")</c> on landed debris in the KSC, <c>ProtoVessel.Clean</c> then fires
+        /// <c>onVesselRecovered(pv, quick: true)</c>, and stock pays it in the same call: the
+        /// launch clamps, a minute into the flight. No commit books such a payout, so it is
+        /// booked at once, and its events are filed under no flight, so the flight's commit
+        /// check does not count them. A vessel the flight records keeps the flight's tag, and
+        /// its commit books it.
+        /// <para>Never during a Re-Fly: what stock pays during an attempt belongs to the
+        /// attempt (<see cref="ReFlyAwardTagging"/>). A cancelled attempt loads its rewind
+        /// point again, where the clamps still stand and stock pays them again, and Discard and
+        /// Retry remove only the rows tagged to the attempt, so an untagged row would stay and
+        /// add up with every cancelled attempt.</para>
+        /// </summary>
+        internal static bool DecideOutsideTheFlight(
+            bool isFlightScene, bool recordedByLiveTree, bool recordedByPendingTree, bool reFlySessionLive)
+        {
+            return isFlightScene && !recordedByLiveTree && !recordedByPendingTree && !reFlySessionLive;
+        }
 
         /// <summary>
         /// Pure: why a recovery dispatch opens no scope, or null to open one. A ghost map
@@ -146,26 +178,36 @@ namespace Parsek
                 return false;
             }
 
-            Open(identity, pid, route);
+            Open(identity, pid, route, ParsekScenario.IsRecoveryOutsideTheFlight(identity, pid));
             return true;
         }
 
         /// <summary>Headless core of <see cref="TryOpen"/>.</summary>
-        internal static void Open(RecoveredVesselIdentity identity, uint persistentId, string route)
+        internal static void Open(
+            RecoveredVesselIdentity identity, uint persistentId, string route, bool outsideTheFlight = false)
         {
             frames.Add(new Frame
             {
                 Identity = identity,
                 PersistentId = persistentId,
                 Route = route ?? "(none)",
+                OutsideTheFlight = outsideTheFlight,
             });
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Recovery scope opened: route={0} {1} pid={2} depth={3}",
-                route ?? "(none)", identity.FormatForLog(), persistentId, frames.Count));
+                "Recovery scope opened: route={0} {1} pid={2} depth={3} outsideTheFlight={4}",
+                route ?? "(none)", identity.FormatForLog(), persistentId, frames.Count, outsideTheFlight));
+            if (outsideTheFlight)
+                GameStateRecorder.EnterClockCauseScope(OutsideTheFlightCause(persistentId));
             // LEDGER-RECOVERY-RECALC-PER-SUBJECT: every ledger write the recovery makes (its
             // science subjects, payout, crew XP, completed progress nodes) shares one walk,
             // run when the scope closes.
             LiveRecalcBatch.Begin("recovery:" + (route ?? "(none)"));
+        }
+
+        private static string OutsideTheFlightCause(uint persistentId)
+        {
+            return "recovery of a vessel the flight does not record, pid="
+                + persistentId.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>Closes the innermost scope (a no-op when none is open).</summary>
@@ -185,6 +227,8 @@ namespace Parsek
                 "recovery:" + frame.Route, LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent);
             frames.RemoveAt(frames.Count - 1);
             LedgerRecoveryFundsPairing.DropUnpairedDispatchDebrisRequests(frame.PersistentId);
+            if (frame.OutsideTheFlight)
+                GameStateRecorder.ExitClockCauseScope(OutsideTheFlightCause(frame.PersistentId));
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Recovery scope closed: route={0} {1} pid={2} owner={3} recordingId={4} " +
                 "taggedEvents={5} untaggedProgressEvents={6} depth={7}",

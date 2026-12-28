@@ -227,6 +227,8 @@ tombstones    = { max = 0 }
 # InvokeRewind 660, WarpToUT 540, AnswerMergeDialog 300, TrackingStationRecover 180, and
 # about 15 inert steps at 120: sum about 6,300 s.
 budgetSeconds = 6600
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"

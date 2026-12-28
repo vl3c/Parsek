@@ -258,12 +258,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheActionVocabularyIsExactlyTheFourteenTokens()
+        public void TheActionVocabularyIsExactlyTheFifteenTokens()
         {
             Assert.Equal(
                 new[] { "create", "send-once", "pause", "activate",
                         "link", "unlink", "set-cadence", "rescan", "delete", "trim", "sections",
-                        "goto", "watch", "cancel" },
+                        "goto", "watch", "cancel", "cargo" },
                 TestCommandRouteCommand.KnownActions);
             // Every admitted action is either create or a route operation - no token can
             // pass IsKnownAction and then fall through both appliers.
@@ -447,6 +447,52 @@ namespace Parsek.Tests
         public void LinkRefusalToken_IsNullForNone()
         {
             Assert.Null(TestCommandRouteCommand.LinkRefusalToken(RouteLinkRefusal.None));
+        }
+
+        // catches: the cargo action changing another stop than the player's row would, a resource
+        // given a number of spaces, or a bad argument doing something.
+        [Theory]
+        [InlineData("evaChute", null, "false", null, "1 part off 0")]
+        [InlineData("evaChute", null, null, "3", "1 part - 3")]
+        [InlineData("evaChute", "1", "true", "99", "1 part on 99")]
+        [InlineData("LiquidFuel", null, "false", null, "0 resource off 0")]
+        [InlineData("LiquidFuel", "1", "false", null, "1 resource off 0")]
+        [InlineData("LiquidFuel", null, null, "2", "cargo-arg-invalid")]
+        [InlineData("evaChute", null, null, null, "cargo-arg-invalid")]
+        [InlineData("evaChute", null, "no", null, "cargo-arg-invalid")]
+        [InlineData("evaChute", null, null, "0", "cargo-arg-invalid")]
+        [InlineData("evaChute", null, null, "100", "cargo-arg-invalid")]
+        [InlineData("evaChute", "-1", "false", null, "cargo-arg-invalid")]
+        [InlineData(null, null, "false", null, "cargo-arg-invalid")]
+        [InlineData("evaChute", "0", "false", null, "cargo-item-unknown")]
+        [InlineData("evaChute", "7", "false", null, "cargo-item-unknown")]
+        [InlineData("Ore", null, "false", null, "cargo-item-unknown")]
+        public void TheCargoArguments(string item, string stop, string deliver, string spaces, string expected)
+        {
+            var fuel = new Dictionary<string, double> { { "LiquidFuel", 10.0 } };
+            var route = new Route
+            {
+                Id = "r", Stops = new List<RouteStop>
+                {
+                    new RouteStop { DeliveryManifest = fuel },
+                    new RouteStop
+                    {
+                        DeliveryManifest = fuel,
+                        InventoryDeliveryManifest = new List<InventoryPayloadItem>
+                        {
+                            new InventoryPayloadItem { PartName = "evaChute", IdentityHash = "h", Quantity = 1 },
+                        },
+                    },
+                },
+            };
+
+            bool ok = TestCommandRouteCommand.TryParseCargoArgs(route, item, stop, deliver, spaces,
+                out TestCommandRouteCommand.RouteCargoArgs args, out string reject);
+
+            Assert.Equal(expected, ok
+                ? args.StopIndex + (args.IsPart ? " part " : " resource ")
+                    + (args.Deliver.HasValue ? args.Deliver.Value ? "on" : "off" : "-") + " " + args.Spaces
+                : reject);
         }
 
         [Fact]

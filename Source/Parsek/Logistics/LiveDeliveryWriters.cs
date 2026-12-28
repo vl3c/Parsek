@@ -205,6 +205,7 @@ namespace Parsek.Logistics
             if (item == null || !slot.IsValid || units <= 0) return;
 
             int storedUnits = 0;
+            bool topUp = false;
             try
             {
                 // Use the orchestrator-captured isLoaded so probe/writer agree
@@ -213,11 +214,11 @@ namespace Parsek.Logistics
                 // here would race the probe's snapshot.
                 if (isLoaded)
                 {
-                    storedUnits = WriteInventoryLoaded(item, slot, units);
+                    storedUnits = WriteInventoryLoaded(item, slot, units, out topUp);
                 }
                 else
                 {
-                    storedUnits = WriteInventoryUnloaded(item, slot, units);
+                    storedUnits = WriteInventoryUnloaded(item, slot, units, out topUp);
                 }
             }
             catch (Exception ex)
@@ -241,7 +242,8 @@ namespace Parsek.Logistics
                 $"Inventory store: route={route?.Id ?? "<none>"} dest={vessel?.vesselName ?? "<none>"} " +
                 $"pid={(vessel != null ? vessel.persistentId : 0u).ToString(IC)} " +
                 $"part={item.PartName ?? "<none>"} slot={slot} " +
-                $"units={storedUnits.ToString(IC)}/{units.ToString(IC)} path={(isLoaded ? "loaded" : "unloaded")}");
+                $"units={storedUnits.ToString(IC)}/{units.ToString(IC)} path={(isLoaded ? "loaded" : "unloaded")} " +
+                $"topUp={(topUp ? "1" : "0")}");
             if (storedUnits < units)
             {
                 ParsekLog.Warn(Tag,
@@ -360,11 +362,29 @@ namespace Parsek.Logistics
         /// ConfigNode (see <see cref="VesselSnapshotOps.BuildInventoryPayloadItem"/>),
         /// so we extract the inner PART node before constructing.
         /// </summary>
-        private int WriteInventoryLoaded(InventoryPayloadItem item, InventorySlotAddress slot, int units)
+        private int WriteInventoryLoaded(
+            InventoryPayloadItem item, InventorySlotAddress slot, int units, out bool topUp)
         {
+            topUp = false;
             if (item.StoredPartSnapshot == null) return 0;
             ModuleInventoryPart module = ResolveLoadedInventoryModule(slot);
             if (module == null) return 0;
+
+            // An occupied slot: the planner put these units on the stack there. Stock's
+            // StoreCargoPartAtSlot would throw the stack away and store one unit instead, so the
+            // stack is raised the way stock raises it (StoreCargoPartAtSlot's caller in
+            // ModuleInventoryPart): UpdateStackAmountAtSlot, which clamps to the stack capacity.
+            if (module.storedParts != null
+                && module.storedParts.TryGetValue(slot.SlotIndex, out StoredPart stack) && stack != null)
+            {
+                topUp = true;
+                if (!IsSameKind(item, LiveInventoryPickupWriter.ComputeLoadedStoredPartHash(stack), slot))
+                    return 0;
+                int before = stack.quantity;
+                using (ParsekInventoryWrites.Begin())
+                    module.UpdateStackAmountAtSlot(slot.SlotIndex, before + units);
+                return Math.Max(0, stack.quantity - before);
+            }
 
             ProtoPartSnapshot pps = BuildProtoPartSnapshotForDelivery(
                 item.StoredPartSnapshot, vessel.protoVessel);
@@ -448,8 +468,10 @@ namespace Parsek.Logistics
         /// the <c>slotIndex</c> value so stock's <c>OnLoad</c> (legacy and
         /// modern paths) restores the slot position when the vessel next loads.
         /// </summary>
-        private int WriteInventoryUnloaded(InventoryPayloadItem item, InventorySlotAddress slot, int units)
+        private int WriteInventoryUnloaded(
+            InventoryPayloadItem item, InventorySlotAddress slot, int units, out bool topUp)
         {
+            topUp = false;
             if (item.StoredPartSnapshot == null) return 0;
             // Branch parity with the loaded writer, which refuses a payload
             // without an inner PART node (BuildProtoPartSnapshotForDelivery
@@ -464,9 +486,58 @@ namespace Parsek.Logistics
             ConfigNode storedParts = mv.GetNode("STOREDPARTS");
             if (storedParts == null) storedParts = mv.AddNode("STOREDPARTS");
 
+            ConfigNode stack = FindStoredPartAtSlot(storedParts, slot.SlotIndex);
+            if (stack != null)
+            {
+                topUp = true;
+                return IsSameKind(item, VesselSnapshotOps.ComputeInventoryPayloadKindKey(stack), slot)
+                    ? TopUpUnloadedStack(stack, units)
+                    : 0;
+            }
+
             storedParts.AddNode(BuildUnloadedStoredPartNode(
                 item.StoredPartSnapshot, slot.SlotIndex, units));
             return units;
+        }
+
+        // A slot that holds another kind of part than the plan put there is left as it is.
+        private static bool IsSameKind(InventoryPayloadItem item, string storedKind, InventorySlotAddress slot)
+        {
+            if (string.Equals(item.IdentityHash, storedKind, StringComparison.Ordinal))
+                return true;
+            ParsekLog.Warn(Tag,
+                $"Inventory store: slot={slot} holds another kind of part than {item.PartName ?? "<none>"}; storing nothing");
+            return false;
+        }
+
+        /// <summary>The STOREDPART child of <paramref name="storedParts"/> in slot
+        /// <paramref name="slotIndex"/>, or null.</summary>
+        internal static ConfigNode FindStoredPartAtSlot(ConfigNode storedParts, int slotIndex)
+        {
+            foreach (ConfigNode node in storedParts.GetNodes("STOREDPART"))
+                if (ReadInt(node, "slotIndex", -1) == slotIndex)
+                    return node;
+            return null;
+        }
+
+        /// <summary>
+        /// Puts up to <paramref name="units"/> more on a persisted stack, no more than its
+        /// <c>stackCapacity</c> (stock's <c>UpdateStackAmountAtSlot</c> clamp), and returns how
+        /// many went on it.
+        /// </summary>
+        internal static int TopUpUnloadedStack(ConfigNode storedPart, int units)
+        {
+            int before = ReadInt(storedPart, "quantity", 1);
+            int after = Math.Min(before + units, ReadInt(storedPart, "stackCapacity", 1));
+            if (after <= before)
+                return 0;
+            storedPart.SetValue("quantity", after.ToString(IC), createIfNotFound: true);
+            return after - before;
+        }
+
+        internal static int ReadInt(ConfigNode node, string name, int absent)
+        {
+            return int.TryParse(node.GetValue(name), NumberStyles.Integer, IC, out int value) ? value : absent;
         }
 
         /// <summary>

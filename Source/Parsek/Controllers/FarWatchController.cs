@@ -823,8 +823,8 @@ namespace Parsek
             terrainReadyTicks = 0;
             teardownTicks = 0;
             terrainAlign.Clear();
-            groundOffTicks = 0;
-            groundRebuilt = false;
+            groundSettle.Reset();
+            groundAsItIs = false;
             returnUT = double.NaN;
             returnCause = FarWatchReturnCause.None;
             forcedReturnCause = FarWatchReturnCause.None;
@@ -1159,7 +1159,10 @@ namespace Parsek
             TrackShipLoadForReleaseTrace();
             TickPrelaunchGuard();
             if (terrainAlign.Tick())
+            {
                 terrainReadyTicks = 0;
+                groundSettle.TilesTurned();
+            }
 
             if (state == FarWatchState.Teardown)
             {
@@ -1277,10 +1280,8 @@ namespace Parsek
                 RaycastHit hit;
                 bool hitTerrain = RaycastGroundUnder(tv, endSpawnSwitched ? double.NaN : shipRestHeight, out hit);
                 RecordTeardownHit(hitTerrain, hit);
-                terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
-                // Ground that is not where the ship rests on it is no ground to release it on.
-                if (hitTerrain && StepGroundMismatch(tv, endSpawnSwitched ? double.NaN : shipRestHeight))
-                    terrainReadyTicks = 0;
+                terrainReadyTicks = CountReadyTicks(terrainReadyTicks, hitTerrain, tv,
+                    endSpawnSwitched ? double.NaN : shipRestHeight);
                 FarWatchTerrainStep step = FarWatchHandbackGround.DecideTerrainWait(terrainReadyTicks,
                     HoldTicksAfterTerrain, teardownTicks, TerrainWaitMaxTicks);
                 if (step == FarWatchTerrainStep.Wait)

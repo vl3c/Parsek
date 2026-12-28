@@ -612,7 +612,8 @@ namespace Parsek
         /// Locates the latest FundsChanged(VesselRecovery) event within the recovery
         /// epsilon window. When <paramref name="skipConsumed"/> is true, events whose
         /// dedup fingerprint is already consumed are ignored by
-        /// <see cref="LedgerRecoveryFundsPairing"/>.
+        /// <see cref="LedgerRecoveryFundsPairing"/>, and so is one whose fingerprint
+        /// <paramref name="skipKey"/> names.
         /// </summary>
         private static bool TryFindRecoveryFundsEvent(
             IReadOnlyList<GameStateEvent> events,
@@ -620,7 +621,8 @@ namespace Parsek
             bool skipConsumed,
             RecoveredVesselIdentity preferredIdentity,
             out GameStateEvent matched,
-            out string dedupKey)
+            out string dedupKey,
+            Func<string, bool> skipKey = null)
         {
             return LedgerRecoveryFundsPairing.TryFindRecoveryFundsEvent(
                 events,
@@ -628,13 +630,16 @@ namespace Parsek
                 skipConsumed,
                 preferredIdentity,
                 out matched,
-                out dedupKey);
+                out dedupKey,
+                skipKey);
         }
 
         internal static int PendingRecoveryFundsCountForTesting =>
             LedgerRecoveryFundsPairing.PendingRecoveryFundsCountForTesting;
 
-        internal static void OnRecoveryFundsEventRecorded(GameStateEvent evt)
+        /// <param name="outsideTheFlight">The open recovery scope's
+        /// <c>CurrentIsOutsideTheFlight</c>, passed in so the ledger does not call up into the scope.</param>
+        internal static void OnRecoveryFundsEventRecorded(GameStateEvent evt, bool outsideTheFlight = false)
         {
             if (evt.eventType != GameStateEventType.FundsChanged)
                 return;
@@ -647,7 +652,7 @@ namespace Parsek
 
             LedgerRecoveryFundsPairing.OnRecoveryFundsEventRecorded(
                 evt,
-                TryAddVesselRecoveryFundsAction);
+                (ut, identity, quick) => TryAddVesselRecoveryFundsAction(ut, identity, quick, outsideTheFlight));
         }
 
         /// <summary>
@@ -714,7 +719,10 @@ namespace Parsek
         /// <see cref="TerminalState.Recovered"/> on the live recording, and the subsequent
         /// commit invokes <see cref="CreateVesselCostActions"/> which emits the same action.
         /// <see cref="ParsekScenario"/> only calls this helper when no pending-tree
-        /// recording still owns the vessel, avoiding overlap with the commit-time path.</para>
+        /// recording still owns the vessel, avoiding overlap with the commit-time path. In the
+        /// flight scene it calls it only inside stock's recovery dispatch of a vessel no recording
+        /// of the flight owns (its launch clamps, todo LAUNCH-CLAMP-REFUND-UNLEDGERED); that
+        /// payout's event is filed untagged, so the flight's commit check does not see it.</para>
         ///
         /// <para><b>Known false-positive in <see cref="ReconcileEarningsWindow"/>:</b> a future
         /// recording-commit whose <c>[startUT, endUT]</c> overlaps <paramref name="ut"/> will
@@ -754,7 +762,8 @@ namespace Parsek
             bool quick,
             VesselType vesselType = VesselType.Unknown,
             RecoveryPayoutContext payoutContext = null,
-            uint dispatchPersistentId = 0)
+            uint dispatchPersistentId = 0,
+            bool outsideTheFlight = false)
         {
             Initialize();
 
@@ -766,23 +775,49 @@ namespace Parsek
                 vesselType,
                 payoutContext,
                 fundsTracked,
-                TryAddVesselRecoveryFundsAction,
+                (actionUt, vessel, isQuick) =>
+                    TryAddVesselRecoveryFundsAction(actionUt, vessel, isQuick, outsideTheFlight),
                 dispatchPersistentId);
         }
 
         private static bool TryAddVesselRecoveryFundsAction(
             double ut,
             RecoveredVesselIdentity identity,
-            bool quick)
+            bool quick,
+            bool outsideTheFlight)
         {
+            // Inside stock's recovery of a vessel the flight does not record (its launch clamps),
+            // the row goes to a recording only on a positive identity: clamps are named
+            // "<ship> Debris", so the name fallback could hand them to an older flight. Stock
+            // cleans the clamps up one call each, all in one frame: the deferred walk serves them all.
             return LedgerRecoveryFundsPairing.TryAddVesselRecoveryFundsAction(
                 ut,
                 identity,
                 quick,
-                PickRecoveryRecordingId,
+                outsideTheFlight
+                    ? (Func<RecoveredVesselIdentity, double, string>)PickIdentifiedRecoveryRecordingId
+                    : PickRecoveryRecordingId,
                 AllocateKscSequence,
                 Ledger.Actions,
-                actionUt => RecalculateAndPatchForLiveTimelineEvent(actionUt, "vessel-recovery"));
+                actionUt =>
+                {
+                    var deferHost = outsideTheFlight ? ResolveKscDeferHost() : null;
+                    if (deferHost != null)
+                        deferHost(() => RunDeferredLiveEventRecalc(actionUt, "vessel-recovery"));
+                    else
+                        RecalculateAndPatchForLiveTimelineEvent(actionUt, "vessel-recovery");
+                });
+        }
+
+        /// <summary>
+        /// <see cref="PickRecoveryRecordingId(RecoveredVesselIdentity, double)"/> without its
+        /// name fallback: the committed recording that carries the vessel's launch guid or
+        /// spawned it, else null (an untagged row).
+        /// </summary>
+        internal static string PickIdentifiedRecoveryRecordingId(RecoveredVesselIdentity identity, double ut)
+        {
+            RecoveryPickResult pick = PickRecoveryRecording(identity, ut);
+            return pick.Path == RecoveryPickPath.NameFallback ? null : pick.RecordingId;
         }
 
         /// <summary>

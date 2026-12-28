@@ -94,7 +94,8 @@ namespace Parsek
             bool skipConsumed,
             RecoveredVesselIdentity preferredIdentity,
             out GameStateEvent matched,
-            out string dedupKey)
+            out string dedupKey,
+            Func<string, bool> skipKey = null)
         {
             matched = default;
             dedupKey = null;
@@ -109,7 +110,8 @@ namespace Parsek
                     preferredIdentity,
                     matchMode: RecoveryEventIdentityMatchMode.RequireMatchingIdentity,
                     out matched,
-                    out dedupKey))
+                    out dedupKey,
+                    skipKey))
             {
                 return true;
             }
@@ -123,7 +125,8 @@ namespace Parsek
                     preferredIdentity,
                     matchMode: RecoveryEventIdentityMatchMode.RequireNoIdentity,
                     out matched,
-                    out dedupKey);
+                    out dedupKey,
+                    skipKey);
             }
 
             return TryFindRecoveryFundsEventCore(
@@ -133,7 +136,8 @@ namespace Parsek
                 preferredIdentity,
                 matchMode: RecoveryEventIdentityMatchMode.Any,
                 out matched,
-                out dedupKey);
+                out dedupKey,
+                skipKey);
         }
 
         private enum RecoveryEventIdentityMatchMode
@@ -150,7 +154,8 @@ namespace Parsek
             RecoveredVesselIdentity preferredIdentity,
             RecoveryEventIdentityMatchMode matchMode,
             out GameStateEvent matched,
-            out string dedupKey)
+            out string dedupKey,
+            Func<string, bool> skipKey)
         {
             matched = default;
             dedupKey = null;
@@ -166,6 +171,7 @@ namespace Parsek
                 string candidateKey = BuildRecoveryEventDedupKey(e);
                 if (skipConsumed && consumedRecoveryEventKeys.Contains(candidateKey)) continue;
                 if (!RecoveryEventSatisfiesIdentityMode(e, preferredIdentity, matchMode)) continue;
+                if (skipKey != null && skipKey(candidateKey)) continue;
 
                 matched = e;
                 dedupKey = candidateKey;
@@ -567,11 +573,13 @@ namespace Parsek
                 return;
             }
 
-            if (tryAddRecoveryFundsAction(ut, identity, quick))
-                return;
-
+            // Stock pays this debris later in the same dispatch, so a payout already recorded at
+            // this moment is another vessel's (dropped debris of the same name): never pair it here.
             bool deferredInDispatch = IsDebrisDeferredInsideDispatch(
                 vesselType, payoutContext, dispatchPersistentId != 0);
+            if (!deferredInDispatch && tryAddRecoveryFundsAction(ut, identity, quick))
+                return;
+
             if (ShouldSkipDeferredRecoveryFunds(
                     vesselType, payoutContext, dispatchPersistentId != 0, out skipReason))
             {
@@ -708,6 +716,27 @@ namespace Parsek
 
             recalculateAndPatch(matched.ut);
             return true;
+        }
+
+        /// <summary>True when a Recovery row under another tag than <paramref name="recordingId"/>
+        /// (another recording, or none) already books this payout: a commit must not book it
+        /// again.</summary>
+        internal static bool IsBookedByAnotherRow(
+            IReadOnlyList<GameAction> actions, string dedupKey, string recordingId)
+        {
+            if (actions == null || string.IsNullOrEmpty(dedupKey))
+                return false;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                GameAction action = actions[i];
+                if (action != null
+                    && action.Type == GameActionType.FundsEarning
+                    && action.FundsSource == FundsEarningSource.Recovery
+                    && string.Equals(action.DedupKey, dedupKey, StringComparison.Ordinal)
+                    && !string.Equals(action.RecordingId ?? "", recordingId ?? "", StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
         }
 
         private static bool HasRecoveryActionForDedupKey(IReadOnlyList<GameAction> actions, string dedupKey)

@@ -68,6 +68,17 @@ namespace Parsek
             "ships on the way will fill the destination's room for {0}"
             + " - delivers when there is more";
 
+        /// <summary>DestinationFull, a stored part whose type already fills the player's number of
+        /// inventory spaces there (the route's cargo settings).</summary>
+        internal const string DestinationHasPartNumber =
+            "destination already has its set number of '{0}'"
+            + " - delivers when some are used, or raise its Spaces";
+
+        /// <summary>DestinationFull, every recorded item left out by the player.</summary>
+        internal const string AllCargoLeftOut =
+            "all of this route's cargo is left out"
+            + " - delivers when you tick an item again";
+
         /// <summary>EndpointLost on an "origin-*" token, an origin on the ground: every run looks
         /// again within the radius ({0}, metres).</summary>
         internal const string OriginLostOnGround =
@@ -308,6 +319,12 @@ namespace Parsek
         /// <summary>Compact form of <see cref="DestinationFilledByShipsOnTheWay"/>.</summary>
         internal const string CompactShipsOnTheWay = "{0} on the way";
 
+        /// <summary>Compact form of <see cref="DestinationHasPartNumber"/>.</summary>
+        internal const string CompactHasPartNumber = "has its number of '{0}'";
+
+        /// <summary>Compact form of <see cref="AllCargoLeftOut"/>.</summary>
+        internal const string CompactAllCargoLeftOut = "all cargo left out";
+
         /// <summary>
         /// Compact "the origin vessel is gone". TWO arms render it: EndpointLost
         /// on an "origin-*" token, and OriginLacksCargo on "origin-unresolved:*"
@@ -492,6 +509,8 @@ namespace Parsek
                 Hold("DestinationNoRoomForDelivery", DestinationNoRoomForDelivery),
                 Hold("DestinationNoRoomForResource", DestinationNoRoomForResource),
                 Hold("DestinationFilledByShipsOnTheWay", DestinationFilledByShipsOnTheWay),
+                Hold("DestinationHasPartNumber", DestinationHasPartNumber),
+                Hold("AllCargoLeftOut", AllCargoLeftOut),
                 Hold("OriginLostOnGround", OriginLostOnGround),
                 Hold("OriginLostInOrbit", OriginLostInOrbit),
                 Hold("DestinationLostOnGround", DestinationLostOnGround),
@@ -543,6 +562,8 @@ namespace Parsek
                 Hold("CompactDestinationFull", CompactDestinationFull),
                 Hold("CompactNoRoomForResource", CompactNoRoomForResource),
                 Hold("CompactShipsOnTheWay", CompactShipsOnTheWay),
+                Hold("CompactHasPartNumber", CompactHasPartNumber),
+                Hold("CompactAllCargoLeftOut", CompactAllCargoLeftOut),
                 Hold("CompactOriginVesselLost", CompactOriginVesselLost),
                 Hold("CompactDestinationVesselLost", CompactDestinationVesselLost),
                 Hold("CompactDestinationHeldUntil", CompactDestinationHeldUntil),

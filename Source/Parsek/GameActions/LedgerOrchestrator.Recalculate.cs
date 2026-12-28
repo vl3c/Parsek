@@ -805,6 +805,37 @@ namespace Parsek
             List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
             RecalculationTiming timing)
         {
+            RunWalkWithRowLinesGated(actions == null ? 0 : actions.Count, () =>
+                WalkLedgerAndReconcileRows(actions, utCutoff, deadlineClockUT, timing));
+        }
+
+        /// <summary>The head of the line a walk with its row lines off prints; the offline
+        /// ledger audit reads it (<c>ledgeraudit.LIT_ROWS_OFF</c>).</summary>
+        internal const string WalkRowLinesOffPrefix = "Ledger walk row lines off (ledgerTracing=False): rows=";
+
+        /// <summary>
+        /// Runs one ledger walk with its Verbose lines off unless <c>ledgerTracing</c> is on
+        /// (todo LEDGER-WALK-LINES-STALL-THE-MERGE): a walk prints one to three lines for each
+        /// row of the whole career, about 22 us each, and that was more than half of what a
+        /// recalculation cost. Info, Warn and Error lines still write, and so do the caller's
+        /// own lines around the walk (input summary, patch lines, the closing timing line).
+        /// </summary>
+        internal static void RunWalkWithRowLinesGated(int rows, Action walk)
+        {
+            if (LedgerTrace.IsEnabled)
+            {
+                walk();
+                return;
+            }
+            using (ParsekLog.VerboseQuietScope())
+                walk();
+            ParsekLog.Verbose(Tag, WalkRowLinesOffPrefix + rows.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static void WalkLedgerAndReconcileRows(
+            List<GameAction> actions, double? utCutoff, double? deadlineClockUT,
+            RecalculationTiming timing)
+        {
             // A cutoff engine walk sees only the rows up to the cutoff; the kerbals module's
             // authoritative walk is RecomputeAfterCutoffWalk below, so this one records no
             // release / re-reserve transitions.

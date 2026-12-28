@@ -28,6 +28,18 @@ namespace Parsek.Logistics
         /// already on the way will fill.</summary>
         internal const string OnTheWayTokenPrefix = "on-the-way:";
 
+        /// <summary>Token prefix of a stored part whose type already fills the player's number of
+        /// inventory spaces at the station (<see cref="RouteCargoSettings"/>).</summary>
+        internal const string AtNumberTokenPrefix = "part-number:";
+
+        /// <summary>The token of a route whose player leaves out everything it recorded delivering.</summary>
+        internal const string AllLeftOutToken = "cargo-left-out";
+
+        /// <summary>True for a token that names the player's cargo settings, not a full station.</summary>
+        internal static bool IsPlayerSetting(string token) =>
+            token == AllLeftOutToken
+            || token?.StartsWith(AtNumberTokenPrefix, StringComparison.Ordinal) == true;
+
         /// <summary>
         /// The token of a launch held only for cargo under way: names the first cargo item that
         /// <paramref name="open"/>, the forecast without that cargo, still finds room for.
@@ -42,10 +54,10 @@ namespace Parsek.Logistics
             return OnTheWayTokenPrefix;
         }
 
-        private static string TokenOf(RouteRunCargo.CargoLine line)
+        private static string TokenOf(RouteRunCargo.CargoLine line, bool atItsNumber = false)
         {
             return line.IsPart
-                ? StoredPartTokenPrefix
+                ? (atItsNumber ? AtNumberTokenPrefix : StoredPartTokenPrefix)
                     + (string.IsNullOrEmpty(line.Part.PartName) ? "<unknown>" : line.Part.PartName)
                 : line.Key;
         }
@@ -70,9 +82,12 @@ namespace Parsek.Logistics
         /// <summary>
         /// True when some stop of <paramref name="forecast"/> takes some of the run's cargo, or
         /// the route delivers nothing. Otherwise <paramref name="fullStopIndex"/> is the first
-        /// delivering stop and <paramref name="fullToken"/> names its first cargo item: the bare
-        /// resource name, or <c>stored-part:&lt;partName&gt;</c>. The items are in a fixed order
-        /// (resources by name, then parts by identity hash), so the name is stable across ticks.
+        /// stop the player still sends cargo to and <paramref name="fullToken"/> names its first
+        /// cargo item that is not left out: the bare resource name,
+        /// <c>stored-part:&lt;partName&gt;</c>, or <c>part-number:&lt;partName&gt;</c> for a part that
+        /// fills its number of spaces. The items are in a fixed order (resources by name, then parts
+        /// by identity hash), so the name is stable across ticks. With everything left out the token
+        /// is <see cref="AllLeftOutToken"/> and the stop the first that recorded a delivery.
         /// </summary>
         internal static bool HasRoom(RouteRunForecast forecast, out string fullToken, out int fullStopIndex)
         {
@@ -88,12 +103,19 @@ namespace Parsek.Logistics
                 {
                     if (!(lines[l].Delivery[stop] > 0.0))
                         continue;
+                    if (fullStopIndex < 0)
+                        fullStopIndex = stop;
+                    if (lines[l].LeftOut[stop])
+                        continue;
                     fullStopIndex = stop;
-                    fullToken = TokenOf(lines[l]);
+                    fullToken = TokenOf(lines[l], forecast.Room?.AtItsNumber(l, stop) == true);
                     return false;
                 }
             }
-            return true; // a pickup-only route has nothing to deliver
+            if (fullStopIndex < 0)
+                return true; // a pickup-only route has nothing to deliver
+            fullToken = AllLeftOutToken;
+            return false;
         }
     }
 }

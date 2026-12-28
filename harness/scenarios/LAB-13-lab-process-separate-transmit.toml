@@ -188,6 +188,8 @@ tombstones    = { max = 0 }
 # One LoadGame (up to 300 s), one rails warp of about 1,900 s at the 50x cap (about 40 s), about
 # 50 s of 1x game time, the commit and a save.
 budgetSeconds = 1800
+# The walk row lines this lane reads print only with ledger tracing on.
+ledgerTracing = true
 
 [retry]
 policy = "once"
