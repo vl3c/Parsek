@@ -236,6 +236,18 @@ namespace Parsek.Tests
             Assert.Equal((10.0, 2.0), (GhostPlaybackLogic.ModPoseShownAt(arm, 60.0), arm.unitsPerSecond));
         }
 
+        // catches: a pose whose speed is not recorded running at one unit a second, because every event walk
+        // from the first event on starts with a restart.
+        [Fact]
+        public void ARestart_KeepsTheRateOfAPoseWhoseSpeedIsNotRecorded()
+        {
+            var flap = new ModPoseGhostInfo { partPersistentId = Pid, unitsPerSecond = 50.0 };
+            GhostPlaybackState state = StateWith(flap);
+            GhostPlaybackLogic.RestartModPartMotion(state);
+            Apply(state, 100.0, 60f, 0);
+            Assert.Equal(50.0, GhostPlaybackLogic.ModPoseShownAt(flap, 101.0), 6);
+        }
+
         [Fact]
         public void AFlap_StopsAtTheEndsOfItsRange_WithTheSteeringOnTop()
         {

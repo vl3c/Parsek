@@ -50,6 +50,7 @@ namespace Parsek
 
         /// <summary>The start snapshot's target, which a restarted event walk goes back to.</summary>
         public float spawnTarget;
+        /// <summary>The start snapshot's speed, of a pose whose speed is recorded.</summary>
         public double spawnUnitsPerSecond = 1.0;
 
         public double target;
@@ -122,7 +123,7 @@ namespace Parsek
             for (int i = 0; poses != null && i < poses.Count; i++)
             {
                 SendModPose(poses[i], poses[i].spawnTarget, 0.0, snap: true);
-                poses[i].unitsPerSecond = poses[i].spawnUnitsPerSecond;
+                if (poses[i].speedOrdinal >= 0) poses[i].unitsPerSecond = poses[i].spawnUnitsPerSecond;
             }
         }
 

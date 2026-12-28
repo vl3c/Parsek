@@ -739,7 +739,7 @@ Todo STARSHIP-EXPANSION-REPLAY. Read 2026-12-28 from both repositories (ship mod
 | `ModuleSEPEngineSwitch` | nothing | `EngineMode` is half the number of the first engine of its list that runs |
 | `ModuleSEPProceduralEngineGUI` | nothing | engines and covers off in the saved `State` are hidden |
 
-- Both pose rows write at most four events a second (`ModPoseRow.spacingSeconds`), because a slider or an axis key moves the target in small steps. The last place is always written.
+- Both pose rows write at most four events a second (`ModPoseRow.spacingSeconds`), because a slider or an axis key moves the target in small steps. The last place is written a quarter second later at most, unless the recording ends before.
 - A Waterfall controller of type `custom` that nothing sets is 0 in the game. Parsek reads it so only on a part with one of the mod's two controller modules; on any other part the setter is unknown and the effect stays left out.
 - A ship caught by the arms does not dock. Stock counts it as Landed, so no supply route can end there.
 
