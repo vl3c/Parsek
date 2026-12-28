@@ -74,6 +74,10 @@ namespace Parsek
         /// on a building with its own number of levels
         /// (<see cref="GameAction.FacilityLevelNumber"/>), else 0.</summary>
         internal readonly int FacilityLevelNumber;
+        /// <summary>FacilityUpgrade only: how many levels a building with its own number of
+        /// levels has (<see cref="GameAction.FacilityLevelCount"/>), else 0. The level is then
+        /// <see cref="FacilityLevelNumber"/> of it.</summary>
+        internal readonly int FacilityLevelCount;
         /// <summary>The row's cost: science for a tech, funds for a facility, hire or part.</summary>
         internal readonly float Amount;
         /// <summary>Contract rows: the recorded title, or null.</summary>
@@ -149,7 +153,8 @@ namespace Parsek
             long stockContractId = 0,
             string goalKey = null,
             bool ownedNotCounted = false,
-            int facilityLevelNumber = 0)
+            int facilityLevelNumber = 0,
+            int facilityLevelCount = 0)
         {
             Kind = kind;
             Key = key ?? "";
@@ -158,6 +163,7 @@ namespace Parsek
             RecordingName = string.IsNullOrEmpty(recordingName) ? null : recordingName;
             FacilityToLevel = facilityToLevel;
             FacilityLevelNumber = facilityLevelNumber > 0 ? facilityLevelNumber : facilityToLevel;
+            FacilityLevelCount = facilityLevelCount;
             Amount = amount;
             Title = string.IsNullOrEmpty(title) ? null : title;
             DeadlineUT = deadlineUT;
@@ -180,7 +186,7 @@ namespace Parsek
                 Kind, Key, UT, RecordingId, RecordingName, FacilityToLevel, Amount, Title,
                 DeadlineUT, AutoAccept, agentTitle, DeadlineExpiry, FacilityDowngrade,
                 RequirementsLost, CaptureSequence, Sequence, StockContractId, GoalKey, OwnedNotCounted,
-                FacilityLevelNumber);
+                FacilityLevelNumber, FacilityLevelCount);
         }
     }
 
@@ -451,6 +457,7 @@ namespace Parsek
                         kind, key, a.UT, a.RecordingId, name,
                         facilityToLevel: kind == CommittedFutureKind.FacilityUpgrade ? a.ToLevel : 0,
                         facilityLevelNumber: kind == CommittedFutureKind.FacilityUpgrade ? a.FacilityLevelNumber : 0,
+                        facilityLevelCount: kind == CommittedFutureKind.FacilityUpgrade ? a.FacilityLevelCount : 0,
                         amount: amount,
                         title: a.ContractTitle,
                         deadlineUT: isAccept ? a.DeadlineUT : double.NaN,

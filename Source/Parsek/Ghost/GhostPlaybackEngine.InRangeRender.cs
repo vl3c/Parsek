@@ -688,6 +688,9 @@ namespace Parsek
             // events, so it runs here on every visible frame like the drivers above. The builder
             // is a cached delegate (no per-frame allocation).
             GhostHeldPart.Apply(state, traj, ut, HeldPartVisualBuilder);
+
+            // Kerbals move between events, and in recordings without any.
+            GhostKerbalAnimator.Apply(state, traj, ut, GhostPlaybackLogic.ReplayWouldPlant);
         }
 
         /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:

@@ -44,6 +44,8 @@ namespace Parsek
                 case PartEventType.ModuleSpinStopped:
                 case PartEventType.ModuleClipPlayed:
                 case PartEventType.ModulePoseSet:
+                // A clip on the kerbal's own bones.
+                case PartEventType.EvaMotionChanged:
                 // A science run is a Log entry; nothing on the ghost changes.
                 case PartEventType.ScienceExperimentRun:
                     return false;
