@@ -1580,13 +1580,13 @@ What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own ti
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
 Fix: give the rival engine a resolver of its own over the rows of the rival's flight (branch point, pieces that split off at the ending); `TrajectoryRecordingCastGateTests.Sites` names the place.
 
-## ~~MP-LANE-47-READS-THE-OLD-FOLDER: lane RACE-47 was red because it looked at the shared folder too early~~ [FOUND 2026-12-28 on the merged version, run `2026-12-28_1306`; FIXED 2026-12-28 in the lane, second flight owed; test lanes, low]
+## ~~MP-LANE-47-READS-THE-OLD-FOLDER: lane RACE-47 was red because it looked at the shared folder too early~~ [FOUND 2026-12-28 on the merged version, run `2026-12-28_1306`; FIXED 2026-12-28 in the lane, green on run `2026-12-28_1705`; test lanes, low]
 
 What: `PARSEK-FAIL`, four patterns: the pause of the route was not taken in, so its ship flew on in the Tracking Station. Not a fault of Parsek. The lane lays the rival's next share in the folder just after the Space
 Center has come up, and that scene takes a look at the folder as it starts. A plain `RaceCommand sync` is satisfied with that look, which was from before the change; the share was taken in one scene later.
 Fix: the lane asks for a new look (`now = "true"`), as RACE-8 does; `test_a_sync_after_a_folder_step_asks_for_a_new_look` holds every lane to it.
 
-## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 to 2026-12-28 in 11 parts, lanes RACE-43 to RACE-51 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
+## MP-RIVALS-LOOPS: a rival's loops and supply routes fly in the other players' games [BUILT 2026-12-27 to 2026-12-28 in 11 parts, lanes RACE-43 to RACE-51 and RACE-53 green; OPEN: the shapes below; multiplayer R7-12, design 4.3, 6.1, 7.7]
 
 Owner: "ghosts and map icons + trajectories should be rendered for these also". Built: loops round one planet with no dock, one ship at a
 time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/RivalPlaces.cs`). As built:
@@ -1617,7 +1617,7 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
   held them to the digit. Then the launch was told on an orbit of its own instead of the recorded one with a turn; both are the same path, but `LoopLaunches.IsSameLaunch` would take the one for another launch than the other. Found 2026-12-28 by
   `FlownLoopFoldersTests` on Linux (`rival-tour-route`). Fix: up to 1e-9 degrees of tilt and lowest point are rounding (`ARecordedOrbitTurnedAboutThePole_IsKnownAtEveryAngle`).
 - RACE-53, first flight: `PARSEK-FAIL`, run 2026-12-28_1443, two patterns: the station was looked for among the listed ghosts. Not a fault of Parsek: what a flight left that the player is not near is on the map only
-  (`RivalLaneVerdict.Far`). Every orbit of the tour came as told and the ship ended at the station's height. Fix: the lane reads the station by its map vessel. OPEN: the second flight.
+  (`RivalLaneVerdict.Far`). Every orbit of the tour came as told and the ship ended at the station's height. Fix: the lane reads the station by its map vessel; green on its second flight (run 2026-12-28_1700).
 - A loop at Duna whose station is gone was not told (`beside-another-ship`), though its owner's game flies it on without the station. Found and FIXED 2026-12-28 (`IsBesideAKnownShip`), unit tests.
 - RACE-49 (a station round the Mun) is green in KSP. RACE-50 (a long stay docked) is green in KSP. RACE-51 (a base) is green in KSP (run 2026-12-28_0031). RACE-46 (a ship docks
   with its rival's station and comes home) is green (run 2026-12-27_1351), and RACE-47 (a supply route) too (run 2026-12-27_1422).

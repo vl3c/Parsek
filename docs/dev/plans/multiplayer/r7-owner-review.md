@@ -720,7 +720,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *An orbit that is only turned:* a turn about the pole gives an orbit other last digits, and which ones hangs on the angle and the machine. Up to 1e-9 degrees of tilt and lowest point are rounding, so the launch is
   told on the recorded orbit with a turn at every angle (`LaunchStretchReader.TryRecordedTurned`); held to the digit, the same launch was told now that way and now on an orbit of its own.
 - *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
-- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna; no lane shows two turns.
+- *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna (green, run 2026-12-28_1700); no lane shows two turns.
 
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 

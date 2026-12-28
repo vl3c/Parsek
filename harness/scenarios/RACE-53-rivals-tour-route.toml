@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL'S SUPPLY ROUTE PAST EVE TO A STATION AT DUNA FLIES IN THIS PLAYER'S GAME
 # (multiplayer R7-12; docs/dev/plans/multiplayer/r7-owner-review.md, "As built, the last shapes"; design
-# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-28, flown once (red by two patterns of its own, mended); the second flight is owed.
+# docs/dev/design-competitive-multiplayer.md 7.7). AUTHORED 2026-12-28, green 2026-12-28_1700 (its first flight was red by two patterns of its own).
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-tour-route`). Her route flies from her pad past Eve to her station round
 # Duna. Her game plans each launch anew, so her standing tells one launch, with every orbit of it as that launch flies it:
@@ -40,11 +40,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane has a flight past a planet, and the dates of RACE-48 are used up
 # before this launch; (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each jump so that a ghost and its icon are placed
 # or gone; (6) retry none, nothing in it is random; (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane;
-# (9) flight_efficiency.py is owed after the first green flight.
+# (9) flight_efficiency.py, 2026-12-28_1700: 236 s, 152 s of it warps, the longest 25 s.
 # =====================================================================================
 description = "A rival's supply route past Eve to a station at Duna in this player's game (multiplayer R7-12): Dan joins Ada's race, and the ship of her route leaves, passes Eve, comes to Duna on the orbit Eve sent it on and docks with her station, over warps and jumps."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-53", "career", "new-game", "editor", "rivals", "loop", "interplanetary", "pending-flight"]
+tags = ["race", "RACE-53", "career", "new-game", "editor", "rivals", "loop", "interplanetary"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
