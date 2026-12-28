@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -49,9 +50,11 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>Lays every decal of a built ghost on the part it hangs on.</summary>
+        /// <summary>Lays every decal of a built ghost on the part it hangs on, which
+        /// <paramref name="partObject"/> finds by persistent id.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static void AttachAll(GameObject ghostRoot, ConfigNode[] partNodes, string rootName)
+        internal static void AttachAll(GameObject ghostRoot, ConfigNode[] partNodes, string rootName,
+            Func<uint, Transform> partObject)
         {
             GhostDecal[] decals = ghostRoot.GetComponentsInChildren<GhostDecal>(true);
             if (decals.Length == 0) return;
@@ -61,10 +64,10 @@ namespace Parsek
                 GhostDecal decal = decals[i];
                 decal.order = i;
                 int parent = GhostDecalPlan.ParentIndex(
-                    decal.partNode, System.Array.IndexOf(partNodes, decal.partNode), partNodes.Length);
+                    decal.partNode, Array.IndexOf(partNodes, decal.partNode), partNodes.Length);
                 if (parent >= 0 && uint.TryParse(partNodes[parent].GetValue("persistentId"), NumberStyles.Integer,
                         CultureInfo.InvariantCulture, out uint parentPid))
-                    decal.target = GhostVisualBuilder.FindGhostPartTransform(ghostRoot, parentPid);
+                    decal.target = partObject(parentPid);
                 if (decal.target == null) noParent++;
                 else if (!decal.TryAttach()) waiting++;
                 else if (decal.look.Failed) failed++;

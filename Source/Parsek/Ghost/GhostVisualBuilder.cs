@@ -373,7 +373,8 @@ namespace Parsek
             }
 
             BuildInheritedCarriedShrouds(build, rec);
-            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName);
+            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
+                pid => FindGhostPartTransform(build.root, pid));
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
