@@ -70,13 +70,26 @@ namespace Parsek.Tests
             Assert.Equal(0.1f, pose.Single(s => s.clip == KerbalClip.walkFwd).seconds - 0f, 0.05f);
         }
 
+        // KerbalEVA.jump_OnEnter and land_OnEnter set these clip times (decompiled, KSP 1.12.5).
+        [Theory]
+        [InlineData((int)EvaMotion.JumpStill, (int)KerbalClip.JumpStillStart, 0f, 0.3f)]
+        [InlineData((int)EvaMotion.JumpForward, (int)KerbalClip.JumpFwdStart, 0.3f, 0.7f)]
+        [InlineData((int)EvaMotion.LandStill, (int)KerbalClip.JumpStillEnd, 0.2f, 0.6f)]
+        [InlineData((int)EvaMotion.LandForward, (int)KerbalClip.JumpFwdEnd, 0.4f, 0.8f)]
+        public void AJumpAndALandingStartWhereStockStartsThem(int motion, int clip, float after01, float after05)
+        {
+            KerbalMotionTimeline timeline = Timeline((10, (EvaMotion)motion));
+            Assert.Equal(after01, Pose(timeline, 10.1).Single(s => s.clip == (KerbalClip)clip).seconds, 0.0005f);
+            Assert.Equal(after05, Pose(timeline, 10.5).Single(s => s.clip == (KerbalClip)clip).seconds, 0.0005f);
+        }
+
         [Fact]
         public void ALandingPlaysOnOverTheIdleAfterIt_ButNotOverALadder()
         {
             KerbalMotionTimeline timeline = Timeline((0, EvaMotion.Float), (10, EvaMotion.LandStill), (10.1, EvaMotion.Idle));
-            Assert.Equal(1f, WeightOf(Pose(timeline, 10.3), KerbalClip.JumpStillEnd), 0.0005f);
-            Assert.Equal(0.5f, WeightOf(Pose(timeline, 10.5), KerbalClip.JumpStillEnd), 0.005f);
-            Assert.Equal(0f, WeightOf(Pose(timeline, 10.61), KerbalClip.JumpStillEnd), 0.0005f);
+            Assert.Equal(1f, WeightOf(Pose(timeline, 10.2), KerbalClip.JumpStillEnd), 0.0005f);
+            Assert.Equal(0.5f, WeightOf(Pose(timeline, 10.4), KerbalClip.JumpStillEnd), 0.005f);
+            Assert.Equal(0f, WeightOf(Pose(timeline, 10.51), KerbalClip.JumpStillEnd), 0.0005f);
 
             timeline = Timeline((0, EvaMotion.Float), (10, EvaMotion.LandStill), (10.1, EvaMotion.LadderUp));
             Assert.Equal(0f, WeightOf(Pose(timeline, 10.35), KerbalClip.JumpStillEnd), 0.0005f);

@@ -249,7 +249,7 @@ namespace Parsek
             if (lengths[(int)clip] <= 0f) { clip = KerbalClip.idle; loops = true; }
             float length = lengths[(int)clip];
             if (length <= 0f) return;
-            float at = (float)(loops ? seconds - Math.Floor(seconds / length) * length : Math.Min(seconds, length));
+            float at = (float)(loops ? seconds - Math.Floor(seconds / length) * length : Math.Max(0.0, Math.Min(seconds, length)));
             Merge(clip, false, at, weight * (1f - jetpackBlend), into);
             Merge(clip, true, at, weight * jetpackBlend, into);
         }

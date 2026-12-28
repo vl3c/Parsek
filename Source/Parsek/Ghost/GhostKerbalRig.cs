@@ -171,6 +171,10 @@ namespace Parsek
                 foreach (Transform bone in setting.addMixingTransforms) Mix(state, bone, setting.addRecursive);
             if (setting.specificMixingTransforms != null)
                 foreach (KerbalMixingTransforms mix in setting.specificMixingTransforms) Mix(state, mix.transform, mix.isRecursive);
+            if (setting.excludeMixingTransforms != null)
+                foreach (Transform bone in setting.excludeMixingTransforms)
+                    if (bone != null && ghostOf.TryGetValue(bone, out Transform left) && left != null)
+                        state.RemoveMixingTransform(left);
             states.Add(key, state);
             return state;
         }

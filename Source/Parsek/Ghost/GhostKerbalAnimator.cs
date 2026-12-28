@@ -24,7 +24,7 @@ namespace Parsek
             {
                 state.ghostKerbals = GhostKerbal.AllOf(state.ghost);
                 state.kerbalAlone = state.ghostKerbals.Length == 1
-                    && state.ghost.GetComponentsInChildren<GhostPartTag>(true).Length == 1;
+                    && OwnParts(state.ghost) == 1;
             }
             if (state.ghostKerbals.Length == 0 || state.lastRenderDistance > MaxDistanceMeters) return;
 
@@ -40,6 +40,15 @@ namespace Parsek
                 kerbal.props.Apply(timeline, ut, timeline.JetpackOutAt(ut, state.evaJetpackDeployed, out _));
                 LogMotion(kerbal, traj, timeline, ut);
             }
+        }
+
+        /// <summary>The parts of the ghost itself: what a kerbal holds in front of him is none of them.</summary>
+        private static int OwnParts(GameObject ghost)
+        {
+            int count = 0;
+            foreach (GhostPartTag tag in ghost.GetComponentsInChildren<GhostPartTag>(true))
+                if (tag.name != GhostVisualBuilder.HeldPartObjectName) count++;
+            return count;
         }
 
         private static KerbalMotionTimeline TimelineFor(GhostKerbal kerbal, IPlaybackTrajectory traj, double ut, bool alone)

@@ -76,7 +76,8 @@ namespace Parsek.InGameTests
                 ?.GetValue(rig.prefab.Animations) as KerbalAnimationState;
             wholeBody = setting != null
                 && (setting.addMixingTransforms == null || setting.addMixingTransforms.Length == 0)
-                && (setting.specificMixingTransforms == null || setting.specificMixingTransforms.Length == 0);
+                && (setting.specificMixingTransforms == null || setting.specificMixingTransforms.Length == 0)
+                && (setting.excludeMixingTransforms == null || setting.excludeMixingTransforms.Length == 0);
             return setting != null ? rig.prefab.GetComponent<Animation>().GetClip(setting.animationName) : null;
         }
 
@@ -253,9 +254,14 @@ namespace Parsek.InGameTests
                 startUT = t0, endUT = t0 + 20.0, environment = SegmentEnvironment.SurfaceMobile,
                 referenceFrame = ReferenceFrame.Absolute, frames = frames,
             });
+            rec.SegmentEvents.Add(HeldPartTrack.BuildPoseEvent(t0 + 9.0, "noseCone", null, HeldPartTrack.SourceInventory,
+                new Vector3(0f, 0f, 1f), Quaternion.identity));
             ModPartModuleGhostTests.WithGhost(rec, state =>
             {
                 GhostKerbalRig rig = RigOf(state, suit);
+                // First drawn in the middle of placing a part: the part in front of him is not one of his.
+                GhostHeldPart.Apply(state, rec, t0 + 10.0, GhostVisualBuilder.BuildHeldPartVisual);
+                InGameAssert.IsNotNull(state.heldPartVisual, "he holds no part");
                 GhostKerbalAnimator.Apply(state, rec, t0 + 10.0);
                 KerbalMotionTimeline timeline = rig.GetComponent<GhostKerbal>().timeline;
                 EvaMotion motion = timeline.Spans[timeline.IndexAt(t0 + 10.0)].motion;

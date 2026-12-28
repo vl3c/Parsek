@@ -46,13 +46,11 @@ namespace Parsek
                 case EvaMotion.TurnRight: return Loop(KerbalClip.turnRight, 0.3f);
                 case EvaMotion.Run: return Loop(KerbalClip.run, 0.3f);
                 case EvaMotion.Bound: return Loop(KerbalClip.walkLowGee, 0.4f);
-                case EvaMotion.JumpStill: return RunOn(KerbalClip.JumpStillStart, 0.2f, true);
-                case EvaMotion.JumpForward:
-                    Play jump = RunOn(KerbalClip.JumpFwdStart, 0.2f, true);
-                    jump.startSeconds = 0.2f;
-                    return jump;
-                case EvaMotion.LandStill: return RunOn(KerbalClip.JumpStillEnd, 0.2f, false);
-                case EvaMotion.LandForward: return RunOn(KerbalClip.JumpFwdEnd, 0.2f, false);
+                // Stock fades into a jump on the spot before the jump itself moves.
+                case EvaMotion.JumpStill: return From(-0.2f, RunOn(KerbalClip.JumpStillStart, 0.2f, true));
+                case EvaMotion.JumpForward: return From(0.2f, RunOn(KerbalClip.JumpFwdStart, 0.2f, true));
+                case EvaMotion.LandStill: return From(0.1f, RunOn(KerbalClip.JumpStillEnd, 0.2f, false));
+                case EvaMotion.LandForward: return From(0.3f, RunOn(KerbalClip.JumpFwdEnd, 0.2f, false));
                 case EvaMotion.Float: return Loop(KerbalClip.suspendedIdle, 1.2f);
                 // Stock hands the body to the physics here. The ghost has no joints to throw about, so
                 // he goes limp in the floating pose while his recorded path tumbles him.
@@ -113,6 +111,12 @@ namespace Parsek
 
         private static Play RunOn(KerbalClip clip, float fade, bool stopsAll)
             => new Play { clip = clip, fade = fade, speed = 1f, runsOn = true, stopsAll = stopsAll };
+
+        private static Play From(float startSeconds, Play play)
+        {
+            play.startSeconds = startSeconds;
+            return play;
+        }
 
         private static Play StopAll(Play play)
         {
