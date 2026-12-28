@@ -26,6 +26,18 @@ namespace Parsek.Tests
             Assert.True(a.Stow);
         }
 
+        [Theory]
+        [InlineData(null, null, null)]
+        [InlineData("on", true, null)]
+        [InlineData("off", false, null)]
+        [InlineData("true", null, "evamove-lamp-invalid")]
+        [InlineData("", null, "evamove-lamp-invalid")]
+        public void Parse_Lamp(string raw, bool? expected, string reason)
+        {
+            Assert.Equal(reason, TestCommandEvaMove.TryParseLamp(raw, out bool? lamp));
+            Assert.Equal(expected, lamp);
+        }
+
         [Fact]
         public void Parse_WalkForward_StowDefaultsFalse()
         {
@@ -263,7 +275,8 @@ namespace Parsek.Tests
         public void ReasonTables_MatchTheConstants()
         {
             Assert.Equal(new[] { TestCommandEvaMove.ModeInvalidReason, TestCommandEvaMove.DirInvalidReason,
-                TestCommandEvaMove.SecondsInvalidReason, TestCommandEvaMove.StowInvalidReason },
+                TestCommandEvaMove.SecondsInvalidReason, TestCommandEvaMove.StowInvalidReason,
+                TestCommandEvaMove.LampInvalidReason },
                 TestCommandEvaMove.ArgReasons);
             Assert.Equal(new[] { TestCommandEvaMove.NotEvaReason, TestCommandEvaMove.NoJetpackReason,
                 TestCommandEvaMove.NoFuelReason, TestCommandEvaMove.RagdollReason,

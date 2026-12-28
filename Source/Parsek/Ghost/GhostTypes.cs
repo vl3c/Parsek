@@ -987,6 +987,8 @@ namespace Parsek
         public bool animationDim;
         // The fade level last written to the module's lights (0 off, 1 on).
         public float level;
+        // A kerbal's helmet lamp: stock switches the whole object, its flares with its light.
+        public GameObject kerbalLamp;
         // The Waterfall light effects (flare, beam) built on the ghost from the part's
         // ModuleWaterfallFX config; null on a part without them (every stock install).
         public WaterfallLightFxSet waterfallFx;
