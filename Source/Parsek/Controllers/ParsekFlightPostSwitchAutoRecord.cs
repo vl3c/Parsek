@@ -248,6 +248,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True for a vessel change that names the ship already flown while it waits on the pad with
+        /// no flight begun. Nobody switched: Crew Manifest fires it after moving a kerbal in the
+        /// launch ship. The first-change watch stays off then, as it does at flight-ready
+        /// (<see cref="FlightReadyWatchSkipReason"/>: "on-the-pad"), or the crew change would start
+        /// a recording before the launch.
+        /// </summary>
+        internal static bool IsRepeatedVesselChangeOnThePad(
+            uint previousPid, uint newPid, bool onThePad, bool hasActiveTree)
+        {
+            return onThePad && !hasActiveTree && previousPid != 0u && previousPid == newPid;
+        }
+
+        /// <summary>
         /// The last step of the flight-ready setup: arms the first-change watch for the ship the
         /// scene opened on, unless <see cref="FlightReadyWatchSkipReason"/> names another owner.
         /// </summary>
@@ -261,6 +274,7 @@ namespace Parsek
             }
 
             uint pid = vessel.persistentId;
+            host.lastVesselChangePid = pid;
             bool ghost = GhostMapPresence.IsGhostOrDroneVessel(pid);
             var armDecision = EvaluatePostSwitchAutoRecordArmDecision(
                 ShouldArmPostSwitchAutoRecord(
@@ -1797,8 +1811,8 @@ namespace Parsek
         /// </summary>
         internal void HandleDeferredAutoRecordEva()
         {
-            bool hasActiveVessel = FlightGlobals.ActiveVessel != null;
-            if (hasActiveVessel && CameraDrone.Is(FlightGlobals.ActiveVessel))
+            bool hasActiveVessel = BorrowedFocus.FlownVessel() != null;
+            if (hasActiveVessel && CameraDrone.Is(BorrowedFocus.FlownVessel()))
             {
                 ParsekLog.VerboseRateLimited("FarWatch", "deferred-autorecord-eva-drone",
                     "HandleDeferredAutoRecordEva: skipped while the far-watch camera drone is active");
@@ -1808,10 +1822,10 @@ namespace Parsek
                 host.pendingAutoRecord,
                 host.IsRecording,
                 hasActiveVessel,
-                activeVesselIsEva: hasActiveVessel && FlightGlobals.ActiveVessel.isEVA))
+                activeVesselIsEva: hasActiveVessel && BorrowedFocus.FlownVessel().isEVA))
                 return;
 
-            uint activePid = FlightGlobals.ActiveVessel?.persistentId ?? 0u;
+            uint activePid = BorrowedFocus.FlownVessel()?.persistentId ?? 0u;
             string invalidHeadReason;
             if (!ParsekFlight.CanStartRecorderWithActiveTreeHead(host.activeTree, activePid, out invalidHeadReason))
             {

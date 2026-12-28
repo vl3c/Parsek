@@ -608,7 +608,7 @@ namespace Parsek
                 return;
             }
 
-            uint currentActivePid = FlightGlobals.ActiveVessel?.persistentId ?? 0u;
+            uint currentActivePid = BorrowedFocus.FlownVessel()?.persistentId ?? 0u;
             if (currentActivePid == 0 || activeVessel.persistentId != currentActivePid)
             {
                 ParsekLog.Warn("Flight",
@@ -2425,8 +2425,8 @@ namespace Parsek
         private void TryPromoteEvaRecordingForBoardMerge(Vessel evaVessel)
         {
             uint evaPid = evaVessel != null ? evaVessel.persistentId : 0u;
-            uint activePid = FlightGlobals.ActiveVessel != null
-                ? FlightGlobals.ActiveVessel.persistentId
+            uint activePid = BorrowedFocus.FlownVessel() != null
+                ? BorrowedFocus.FlownVessel().persistentId
                 : 0u;
             string trackedRecordingId = null;
             bool trackedInBackground = host.activeTree != null && evaPid != 0
@@ -3572,8 +3572,8 @@ namespace Parsek
             if (host.activeTree == null || host.recorder == null || !host.recorder.ChainToVesselPending
                 || host.recorder.IsRecording || host.recorder.CaptureAtStop == null
                 || host.pendingBoardingTargetPid == 0
-                || FlightGlobals.ActiveVessel == null
-                || FlightGlobals.ActiveVessel.persistentId != host.pendingBoardingTargetPid)
+                || BorrowedFocus.FlownVessel() == null
+                || BorrowedFocus.FlownVessel().persistentId != host.pendingBoardingTargetPid)
                 return;
 
             double mergeUT = ResolveStoppedRecorderMergeUT(host.recorder, "Board");
@@ -3587,7 +3587,7 @@ namespace Parsek
             string bgParentId = null;
             if (host.pendingBoardingTargetInTree)
                 host.activeTree.BackgroundMap.TryGetValue(mergedPid, out bgParentId);
-            string boardedVesselGuid = AnchorDetector.TryReadLiveVesselGuid(FlightGlobals.ActiveVessel);
+            string boardedVesselGuid = AnchorDetector.TryReadLiveVesselGuid(BorrowedFocus.FlownVessel());
             // Owner ruling Q1b: boarding a vessel of this tree whose recording already ended in
             // a prediction flies it again: its prediction goes and it joins the merge as the
             // second parent (a two-parent merge, so the partner stays unstamped).
@@ -3596,7 +3596,7 @@ namespace Parsek
             {
                 bgParentId = ParsekFlight.TakeOverPredictedMergePartnerLeaf(
                     host.activeTree, mergedPid, 0u, mergedPid, boardedVesselGuid,
-                    FlightGlobals.ActiveVessel, mergeUT, "Board");
+                    BorrowedFocus.FlownVessel(), mergeUT, "Board");
                 boardedPredictedLeaf = bgParentId != null;
             }
 

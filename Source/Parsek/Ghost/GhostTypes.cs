@@ -558,6 +558,9 @@ namespace Parsek
         /// writing its pose; NaN while the clip still holds it, as it does after a load.
         /// </summary>
         public double poseReleasedUT = double.NaN;
+        /// <summary>Nothing enables the clip until its one motion (<see cref="ModPartModuleRow.clipStartsState"/>),
+        /// so a loaded craft does not hold its pose.</summary>
+        public bool notHeldOnLoad;
         /// <summary>Per transform: true when a sibling clip has it too, so the shared write poses it. Null when none.</summary>
         public bool[] sharedTransforms;
     }
@@ -705,6 +708,9 @@ namespace Parsek
         public int moduleIndex = -1;
         public List<Transform> surfaceTransforms = new List<Transform>();
         public List<Quaternion> neutralRotations = new List<Quaternion>();
+        /// <summary>A mod surface that is a flap or a spoiler too: the deflection goes on top of where this
+        /// pose stands. Null for a stock surface.</summary>
+        public ModPoseGhostInfo flap;
         public float rangeDegrees;
         public bool ignorePitch;
         public bool ignoreYaw;
@@ -734,6 +740,9 @@ namespace Parsek
         public float alignmentOffsetDegrees;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
+        /// <summary>The second pivot of a mod's two-way tracker, tilted by the target's height; null on
+        /// every other part.</summary>
+        public SunPitchGhostInfo pitch;
         /// <summary>Current slewed angle in degrees about <see cref="axisLocal"/> from neutral.</summary>
         public float currentAngleDegrees;
         public bool hasAimed;
@@ -841,6 +850,8 @@ namespace Parsek
         /// than applied once by an event, so it shares the same per-frame walk.
         /// </summary>
         public List<ConverterLoopGhostInfo> converterLoops;
+        /// <summary>ReStock's converters, which unfold, run and fold by their own module.</summary>
+        public List<ConverterClipGhostInfo> converterClips;
         /// <summary>Parts a mod's own module turns: centrifuges and propellers.</summary>
         public List<ModSpinGhostInfo> modSpins;
         /// <summary>The mod modules' clips beside their deploy clip.</summary>
@@ -857,6 +868,7 @@ namespace Parsek
             && (controlSurfaces == null || controlSurfaces.Count == 0)
             && (sunTrackers == null || sunTrackers.Count == 0)
             && (converterLoops == null || converterLoops.Count == 0)
+            && (converterClips == null || converterClips.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
@@ -906,6 +918,10 @@ namespace Parsek
     {
         public uint partPersistentId;
         public List<ConverterLoopTransformState> transforms;
+        /// <summary>The colours the running clip animates, on the loop's phase; null with none.</summary>
+        public ModClipGhostInfo colorClip;
+        /// <summary>Which ModuleAnimationGroup of the part this is.</summary>
+        public int groupOrdinal;
         /// <summary>The running clip's own length, clamped by ClampDeployableClipSeconds.</summary>
         public float clipLengthSeconds = 3f;
         /// <summary>
@@ -987,6 +1003,8 @@ namespace Parsek
         public bool animationDim;
         // The fade level last written to the module's lights (0 off, 1 on).
         public float level;
+        // A kerbal's helmet lamp: stock switches the whole object, its flares with its light.
+        public GameObject kerbalLamp;
         // The Waterfall light effects (flare, beam) built on the ghost from the part's
         // ModuleWaterfallFX config; null on a part without them (every stock install).
         public WaterfallLightFxSet waterfallFx;
@@ -1257,6 +1275,15 @@ namespace Parsek
         public float segStartValue;
         public double segEndUT;
         public float segEndValue;
+        /// <summary>
+        /// Rotational servos: the recorded speed of one that turns without end, in RPM of its value
+        /// (<c>PartEventType.RoboticSpinRate</c>); 0 for one that is posed by its recorded angles.
+        /// </summary>
+        public float spinRpm;
+        /// <summary>Where that spin counts from: the UT of its last recorded event and the angle then.
+        /// Read only while <see cref="spinRpm"/> is not 0.</summary>
+        public double spinFromUT;
+        public double spinFromAngle;
         /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
         public bool interpolationLogged;
         /// <summary>

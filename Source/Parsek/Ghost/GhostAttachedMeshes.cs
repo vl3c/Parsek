@@ -108,7 +108,7 @@ namespace Parsek
                 };
                 for (int n = 0; n < group.Length; n++)
                     info.neighbourIndices[n] =
-                        GhostVisualBuilder.TryReadAttachNodeIndexInSnapshot(partNode, group[n], out int index)
+                        VesselSnapshotOps.TryReadAttachNodeIndexInSnapshot(partNode, group[n], out int index)
                             ? index : -1;
                 result.Add(new KeyValuePair<string[], AttachedMeshGroup>(SplitNames(transforms[i], '|'), info));
             }

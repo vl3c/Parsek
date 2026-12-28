@@ -191,15 +191,26 @@ namespace Parsek
         private bool ghostWarpValid;
         private CelestialBody ghostWarpBody;
         private bool ghostLanded;
+        private bool ghostOverWater;
+        private SegmentEnvironment? ghostEnvironment;
+        private string ghostShipName;
+        private double ghostGroundVertical, ghostGroundHorizontal, prevGroundLat, prevGroundLon, prevGroundAlt;
         private double ghostAltitude, ghostHeight, ghostVUp, ghostSrfSpeedSq, ghostGee, ghostGravity;
+        private Vector3d ghostSurfaceVelocity, ghostGroundRotation, ghostUp;
+        // The follow tick just run read the ghost; the tick before it did.
+        private bool shipSampled, shipSampledBefore;
+        // Where the ship of shipPlaceRecordingId stands or was last read, before the terrain floor.
+        private string shipPlaceRecordingId;
+        private CelestialBody shipPlaceBody;
+        private double shipPlaceAltitude, shipPlaceHeight;
         private bool ghostHasConic;
         private FarWatchConic ghostConic;
         private Vector3d prevGhostVObt;
         private Vector3d prevGhostR;
         private double prevGhostVUT = double.NaN;
         private string warpLimitCause = "none";
-        internal const double GhostLandedHeightMeters = 5.0;
-        internal const double GhostLandedSpeed = 1.0;
+        internal const double GhostLandedHeightMeters = WatchedShipReadings.LandedHeightMeters;
+        internal const double GhostLandedSpeed = WatchedShipReadings.LandedSpeed;
 
         internal FarWatchController(ParsekFlight host)
         {
@@ -230,7 +241,7 @@ namespace Parsek
             if (useCache && hasCachedVerdict && real - cachedVerdictRealTime < 1f)
                 return cachedVerdict;
             double now = Planetarium.GetUniversalTime();
-            Vessel s = IsRunning ? ship : FlightGlobals.ActiveVessel;
+            Vessel s = IsRunning ? ship : BorrowedFocus.FlownVessel();
             ClearToSaveStatus cts = ClearToSaveStatus.CLEAR;
             string pending = null;
             if (!IsRunning)
@@ -272,7 +283,8 @@ namespace Parsek
         /// <summary>
         /// Every other loaded vessel within its own pack range of the ship (the vessels stock keeps
         /// alive only because the ship is near; 8.2 rules 4, 6, 7). Map ghosts and the drone are
-        /// never exposed.
+        /// never exposed. A range mod's longer pack range counts here, so a ship that only the mod
+        /// keeps in physics is judged as one stock lets go of: the mod's range is off in the watch.
         /// </summary>
         private static List<Vessel> CollectExposed(Vessel ship)
         {
@@ -294,7 +306,7 @@ namespace Parsek
                 float pack;
                 try { pack = v.vesselRanges.GetSituationRanges(v.situation).pack; }
                 catch (Exception) { skipped++; continue; }
-                if ((v.GetWorldPos3D() - shipPos).magnitude > pack)
+                if (!FarWatchShipSafety.IsExposed((v.GetWorldPos3D() - shipPos).magnitude, pack))
                 {
                     skipped++;
                     continue;
@@ -836,6 +848,9 @@ namespace Parsek
             pendingWatchEntryReady = false;
             postTeardownPending = false;
             ghostWarpValid = false;
+            shipSampled = false;
+            shipPlaceRecordingId = null;
+            shipPlaceBody = null;
             ghostWarpBody = null;
             prevGhostVUT = double.NaN;
             warpLimitCause = "none";
@@ -1496,6 +1511,8 @@ namespace Parsek
 
         private void TickFollow()
         {
+            shipSampledBefore = shipSampled;
+            shipSampled = false;
             var committed = PlaybackRows.All;
             // A direct far start enters watch mode after this tick's write (UpdateFollowingEntry).
             if (pendingWatchEntryIndex < 0 && !RekeyToWatchedRecording(committed))
@@ -1534,7 +1551,8 @@ namespace Parsek
             // body (the first write hops the drone there); getMainBody only when the recording
             // names no body this game has.
             CelestialBody mainBody = FlightGlobals.getMainBody(world);
-            string recordingBody = ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT);
+            IPlaybackTrajectory trajectory = host.PlaybackTrajectoryForFarWatch(index, rec);
+            string recordingBody = ResolveRecordingBodyName(trajectory, playbackUT);
             CelestialBody recordingCelestial = string.IsNullOrEmpty(recordingBody)
                 ? null : FlightGlobals.GetBodyByName(recordingBody);
             FarWatchFollowBodySource bodySource = FarWatchDecisions.ChooseFollowBodySource(
@@ -1565,6 +1583,7 @@ namespace Parsek
                 prevR = r;
                 prevUT = ut;
                 prevBody = body;
+                SampleGroundSpeeds(body, world, 0.0);
                 followVelocityFromDifference = false;
                 followTargetJumpedLastTick = false;
                 winSkips++;
@@ -1640,11 +1659,14 @@ namespace Parsek
                 followVelocityFromDifference = false;
             lastVDiff = vObt - frameRfrm;
             lastVObt = vObt;
+            SampleGroundSpeeds(body, world, keepVelocity ? double.NaN : canDifference ? ut - prevUT : 0.0);
             prevR = r;
             prevUT = ut;
             prevBody = body;
             Vector3d vSrf = vObt - rfrm;
             UpdateGhostWarpState(body, world, r, vObt, vSrf, ut);
+            ghostShipName = rec.VesselName;
+            ghostEnvironment = WatchedShipReadings.EnvironmentAt(trajectory != null ? trajectory.TrackSections : null, playbackUT);
 
             // Hand back for distance (8.4): the ghost came within 150 km of the ship on its body.
             // A ghost at another body never hands back for distance (its near watch needs the body).

@@ -21,8 +21,8 @@ namespace Parsek
     }
 
     /// <summary>One material change of a SUBTYPE: a texture (a <c>TEXTURE</c> node, on its own or
-    /// inside a <c>MATERIAL</c>) or a <c>FLOAT</c> of a <c>MATERIAL</c>, on the renderers its
-    /// transform names pick.</summary>
+    /// inside a <c>MATERIAL</c>), or a <c>FLOAT</c> or a <c>COLOR</c> of a <c>MATERIAL</c>, on the
+    /// renderers its transform names pick.</summary>
     internal sealed class B9MaterialRule
     {
         /// <summary>The renderers on a matched transform (<c>transform</c>).</summary>
@@ -30,12 +30,14 @@ namespace Parsek
         /// <summary>The renderers on and below a matched transform (<c>baseTransform</c>).</summary>
         internal List<B9NameMatcher> BaseTransforms;
         internal string ShaderProperty;
-        /// <summary>The new texture's url; null for a float.</summary>
+        /// <summary>The new texture's url; null for a float and a colour.</summary>
         internal string TexturePath;
         internal bool IsNormalMap;
         /// <summary>When set, only a texture of this name (its last path part) is replaced.</summary>
         internal string CurrentTexture;
         internal float Value;
+        /// <summary>The new colour; null for a float and a texture.</summary>
+        internal Color? Color;
 
         /// <summary>Pure: whether a renderer is picked. <paramref name="path"/> is its transform's name,
         /// then its parents' up to, and without, the part's model root. No name at all picks every one.</summary>
@@ -103,7 +105,7 @@ namespace Parsek
         /// snapshot names a subtype the config does not have; the default is shown).</summary>
         internal string ResolutionPath;
         /// <summary>False when the shown subtype also carries rules the ghost does not model
-        /// (a <c>MODULE</c> that changes a look, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
+        /// (a <c>MODULE</c> that changes a look, a <c>COLOR</c> the ghost cannot read).</summary>
         internal bool Modelled;
         internal readonly List<B9MaterialRule> MaterialRules = new List<B9MaterialRule>();
         internal readonly List<B9ModuleRule> ModuleRules = new List<B9ModuleRule>();
@@ -213,7 +215,8 @@ namespace Parsek
         internal static readonly string[] ModelledModules =
         {
             ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
-            WaterfallLightFxPlan.ModuleName,
+            WaterfallLightFxPlan.ModuleName, GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName,
+            GhostDecalPlan.TextModuleName,
         };
 
         /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
@@ -457,7 +460,8 @@ namespace Parsek
             foreach (ConfigNode m in subtype.GetNodes("MODULE"))
                 if (!IsModelledModuleRule(m)) return true;
             foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
-                if (m.HasNode("COLOR")) return true;
+                foreach (ConfigNode c in m.GetNodes("COLOR"))
+                    if (!TryParseColor(c.GetValue("color"), out _)) return true;
             return false;
         }
 
@@ -496,7 +500,7 @@ namespace Parsek
         }
 
         /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each
-        /// MATERIAL's FLOATs and TEXTUREs. A node without what it must name is left out.</summary>
+        /// MATERIAL's FLOATs, COLORs and TEXTUREs. A node without what it must name is left out.</summary>
         private static void AddMaterialRules(ConfigNode subtype, List<B9MaterialRule> into)
         {
             foreach (ConfigNode t in subtype.GetNodes("TEXTURE")) AddTextureRule(t, t, into);
@@ -513,8 +517,53 @@ namespace Parsek
                         ShaderProperty = property, Value = v,
                     });
                 }
+                foreach (ConfigNode c in m.GetNodes("COLOR"))
+                    if (TryParseColor(c.GetValue("color"), out Color color))
+                        into.Add(new B9MaterialRule
+                        {
+                            Transforms = Matchers(m, "transform"), BaseTransforms = Matchers(m, "baseTransform"),
+                            ShaderProperty = Trimmed(c.GetValue("shaderProperty")) ?? "_Color", Color = color,
+                        });
                 foreach (ConfigNode t in m.GetNodes("TEXTURE")) AddTextureRule(t, m, into);
             }
+        }
+
+        /// <summary>
+        /// Pure: a colour as B9 writes one (its <c>ColorParser</c>, source read): <c>#RGB</c>, <c>#RGBA</c>,
+        /// <c>#RRGGBB</c>, <c>#RRGGBBAA</c>, or three or four numbers of 0 to 1 with commas or spaces
+        /// between them. False for a colour's name, which B9 also takes.
+        /// </summary>
+        internal static bool TryParseColor(string text, out Color color)
+        {
+            color = default;
+            text = Trimmed(text);
+            if (text == null) return false;
+            var parts = new float[4];
+            parts[3] = 1f;
+            if (text[0] == '#')
+            {
+                int digits = text.Length - 1;
+                bool one = digits == 3 || digits == 4;
+                if (!one && digits != 6 && digits != 8) return false;
+                int width = one ? 1 : 2;
+                for (int i = 0; i < digits / width; i++)
+                {
+                    if (!int.TryParse(text.Substring(1 + i * width, width), NumberStyles.AllowHexSpecifier,
+                        CultureInfo.InvariantCulture, out int value)) return false;
+                    parts[i] = value / (one ? 15f : 255f);
+                }
+            }
+            else
+            {
+                string[] split = text.IndexOf(',') >= 0
+                    ? text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    : text.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (split.Length != 3 && split.Length != 4) return false;
+                for (int i = 0; i < split.Length; i++)
+                    if (!TryFloat(split[i], out parts[i]) || parts[i] < 0f || parts[i] > 1f) return false;
+            }
+            color = new Color(parts[0], parts[1], parts[2], parts[3]);
+            return true;
         }
 
         private static void AddTextureRule(ConfigNode texture, ConfigNode names, List<B9MaterialRule> into)

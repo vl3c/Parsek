@@ -168,6 +168,35 @@ namespace Parsek
                 $"hasTree={host.activeTree != null})");
         }
 
+        /// <summary>
+        /// An arm of a recorded vessel changed the end it hangs by (<see cref="DockedEndSwitch"/>):
+        /// the event goes to the recording that owns the vessel, the foreground recorder's or a
+        /// background tree member's, else nowhere (logged).
+        /// </summary>
+        internal void CaptureDockedEndSwitch(DockedEndSwitch s, uint vesselPid, double ut)
+        {
+            PartEvent evt = s.ToEvent(ut);
+            string owner = null;
+            if (host.recorder != null && host.recorder.IsRecording && host.recorder.RecordingVesselId == vesselPid)
+            {
+                host.recorder.PartEvents.Add(evt);
+                owner = "foreground recorder";
+            }
+            else if (host.activeTree != null
+                && host.activeTree.BackgroundMap.TryGetValue(vesselPid, out string bgRecId)
+                && host.activeTree.Recordings.TryGetValue(bgRecId, out Recording bgRec)
+                && bgRec != null)
+            {
+                bgRec.PartEvents.Add(evt);
+                owner = "background rec=" + bgRecId;
+            }
+            string line = string.Format(CultureInfo.InvariantCulture,
+                "Docked end switched: vesselPid={0} holding pid={1} on pid={2} released pid={3} ut={4:F2}",
+                vesselPid, s.HoldingPid, s.OnPid, s.ReleasedPid, ut);
+            if (owner != null) ParsekLog.Info("Flight", line + " recorded (" + owner + ")");
+            else ParsekLog.Verbose("Flight", line + " not recorded: no recording owns the vessel");
+        }
+
         #region EVA Ground Part Placement
 
         // Stock announces the placed vessel through onNewVesselCreated (inside
@@ -217,7 +246,7 @@ namespace Parsek
 
         void RecordGroundPartPlacement(string partName, GroundPartPlacementSource source)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             Vessel created = lastCreatedVesselForGroundPart;
             bool createdThisFrame = created != null && lastCreatedVesselFrame == Time.frameCount;
             var protoParts = created?.protoVessel?.protoPartSnapshots;
@@ -388,7 +417,7 @@ namespace Parsek
         internal ForeignInventoryTransferVerdict EvaluateForeignAdoptionGate(
             uint changedPid, out Recording activeRec)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint activePid = active != null ? active.persistentId : 0u;
             activeRec = TryGetActiveTreeRecording(host.activeTree);
             return ForeignInventoryTransfer.Evaluate(
@@ -540,7 +569,7 @@ namespace Parsek
         {
             Part part = module != null ? module.part : null;
             Vessel changed = part != null ? part.vessel : null;
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = changed != null ? changed.persistentId : 0u;
             uint activePid = active != null ? active.persistentId : 0u;
             uint containerPid = part != null ? part.persistentId : 0u;
@@ -640,7 +669,7 @@ namespace Parsek
 
         void RecordForeignConstructionChange(Vessel changed, Part part, bool attached)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = changed != null ? changed.persistentId : 0u;
             uint activePid = active != null ? active.persistentId : 0u;
             uint partPid = part != null ? part.persistentId : 0u;
@@ -815,7 +844,7 @@ namespace Parsek
             if (deathKind != VesselDeathKind.Disassembled)
                 return false;
 
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             uint changedPid = v.persistentId;
             uint activePid = active != null ? active.persistentId : 0u;
             // The part the kerbal took: on a multi-part vessel stock removes the rest with it.

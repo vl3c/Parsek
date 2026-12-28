@@ -18,6 +18,9 @@ namespace Parsek
         Slide,
         /// <summary>Objects in sight from a level of their own on (<see cref="ModPoseRow.showModule"/>).</summary>
         Show,
+        /// <summary>A held clip, blended half and half with the clip of another pose of the row
+        /// (<see cref="ModPoseRow.partner"/>) over the same transforms.</summary>
+        ClipPair,
     }
 
     /// <summary>
@@ -28,7 +31,8 @@ namespace Parsek
     internal sealed class ModPoseRow
     {
         internal ModPoseKind kind;
-        /// <summary>The target: the same name live and saved. Signed degrees, or for a Slide a bool.</summary>
+        /// <summary>The target: the same name live and saved. Signed degrees, or for a Slide a bool. One the
+        /// module does not save is read live only: a recording then starts with it as an event.</summary>
         internal string targetField;
         /// <summary>The config field naming the moved transform. A module that leaves it empty has no such
         /// pose. Null for a Show.</summary>
@@ -40,6 +44,10 @@ namespace Parsek
         internal string axisField;
         /// <summary>The angle written for a target of one degree.</summary>
         internal float sign = 1f;
+        /// <summary>Turn: a config number that multiplies <see cref="sign"/>. Null for none.</summary>
+        internal string shareField;
+        /// <summary>Turn: the angle turns round on a transform whose X points against the part's.</summary>
+        internal bool roundWhenXPointsBack;
 
         /// <summary>Slide: the config fields naming the two ends.</summary>
         internal string fromField, toField;
@@ -64,12 +72,57 @@ namespace Parsek
         internal float rate = 1f;
         internal string rateField;
 
+        /// <summary>The saved number of the farthest target, for a module that goes that far in
+        /// <see cref="reachSecondsField"/> seconds; <see cref="rate"/> then counts only when the seconds
+        /// cannot be read. Null for a module with a rate.</summary>
+        internal string reachField;
+        internal string reachSecondsField;
+        /// <summary>The saved bool with which the seconds are <see cref="otherReachSecondsField"/>.</summary>
+        internal string otherReachFlag, otherReachSecondsField;
+
+        /// <summary>The saved number of degrees the player's steering turns the transform on top of the
+        /// target; the ghost makes that motion up from its own turning, as for a stock surface. Null for none.</summary>
+        internal string steerRangeField;
+        /// <summary>The saved shares of <see cref="steerRangeField"/> for pitch, yaw and roll; 0 ignores one.</summary>
+        internal string steerPitchField, steerYawField, steerRollField;
+
         /// <summary>How long a new target must stand before it counts. The event keeps the moment it began.</summary>
         internal double settleSeconds;
         /// <summary>The config bool of a module that sets this target by itself, from the speed.</summary>
         internal string automaticFlag;
+        /// <summary>The module always moves this pose by itself, never at the player's word.</summary>
+        internal bool automatic;
         /// <summary>The live bool of a module that moves nothing in this install.</summary>
         internal string offFlag;
+
+        /// <summary>A module that works its unsaved target out in its first physics tick: while both live
+        /// bools are on, a recording's start has the module work it out (<see cref="unsetMethods"/>, no
+        /// arguments, nothing moves), or it would start with 0 and take the first tick for a press.</summary>
+        internal string unsetFlag, unsetGate;
+        internal string[] unsetMethods;
+
+        /// <summary>ClipPair: the clip, and the place in the row of the pose it is blended with.</summary>
+        internal string clipName;
+        internal int partner;
+        /// <summary>ClipPair: the module holds the clip at (rest + target) / this many frames.</summary>
+        internal int clipFrames;
+        /// <summary>The member read live instead of <see cref="targetField"/>: where the pose stands now, for a
+        /// module that works out a new target every frame.</summary>
+        internal string liveField;
+        /// <summary>What the fields read at the pose's rest; the recorded target counts from it.</summary>
+        internal float restValue;
+        /// <summary>The bool, live and saved, without which the pose is at its rest whatever its fields say.</summary>
+        internal string onlyWhileFlag;
+        /// <summary>The live bool while which the pose is at its rest.</summary>
+        internal string busyFlag;
+        /// <summary>The saved text whose start says the module goes back to the saved target after a load;
+        /// with another text it starts from its rest.</summary>
+        internal string savedStateField, savedStateStart;
+        /// <summary>A pose that is read while it moves: a change of this much counts at once, a smaller one
+        /// once it stood for <see cref="settleSeconds"/>. 0 for a pose read as a target.</summary>
+        internal float step;
+        /// <summary>Target units per second on the way to the rest; 0 when it is the same as out.</summary>
+        internal float backRate;
     }
 
     /// <summary>One recorded pose of a covered module on a live vessel.</summary>
@@ -79,6 +132,8 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
+        /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
+        internal ModPartMember onlyWhile, busy;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
@@ -100,13 +155,36 @@ namespace Parsek
             return ordinal;
         }
 
-        /// <summary>Whether the module has the row's pose at all: its config names the transform.</summary>
+        /// <summary>Whether the module has the row's pose at all: its config names the transform. A clip
+        /// pair is the module's own and named in the row.</summary>
         internal static bool HasPose(ModPoseRow pose, object module)
-            => pose.transformField == null || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
+            => pose.kind == ModPoseKind.ClipPair || pose.kind == ModPoseKind.Show
+                || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
 
         internal static bool ReadFlag(object module, string field)
-            => field != null && string.Equals(
-                ModPartMember.ReadText(module, field), "True", StringComparison.OrdinalIgnoreCase);
+            => field != null && IsTrue(ModPartMember.ReadText(module, field));
+
+        /// <summary>The recorded value of the pose now; null when it cannot be read.</summary>
+        internal static float? Read(ModPartPoseEntry pose, object module)
+        {
+            if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
+                || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
+            return ReadTarget(pose.target, module) - pose.row.restValue;
+        }
+
+        internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Pure: the recorded value of a saved module's pose, as the module takes it up again after a
+        /// load. Null when it saves none.</summary>
+        internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
+        {
+            float? target = ParseTarget(module.GetValue(pose.targetField));
+            if (!target.HasValue) return null;
+            if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
+            string state = pose.savedStateField == null ? null : module.GetValue(pose.savedStateField) ?? string.Empty;
+            return state != null && !state.StartsWith(pose.savedStateStart, StringComparison.Ordinal)
+                ? 0f : target - pose.restValue;
+        }
 
         /// <summary>The module's poses the recorder watches; null for none, with the name of a target member
         /// the module lacks in <paramref name="failure"/>.</summary>
@@ -118,14 +196,20 @@ namespace Parsek
             {
                 ModPoseRow pose = row.poses[i];
                 if (!HasPose(pose, module) || ReadFlag(module, pose.offFlag)) continue;
-                ModPartMember target = ModPartMember.Resolve(module, pose.targetField);
+                string field = pose.liveField ?? pose.targetField;
+                ModPartMember target = ModPartMember.Resolve(module, field);
                 if (target == null)
                 {
-                    failure = pose.targetField;
+                    failure = field;
                     continue;
                 }
                 if (entries == null) entries = new List<ModPartPoseEntry>();
-                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target });
+                entries.Add(new ModPartPoseEntry
+                {
+                    ordinal = i, row = pose, target = target,
+                    onlyWhile = ModPartMember.Resolve(module, pose.onlyWhileFlag),
+                    busy = ModPartMember.Resolve(module, pose.busyFlag),
+                });
             }
             return entries;
         }
@@ -139,6 +223,16 @@ namespace Parsek
                 && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
         }
 
+        /// <summary>The live target; null when unread. A number is taken as it is: a plane has many of these
+        /// modules and each is read in every physics frame.</summary>
+        internal static float? ReadTarget(ModPartMember member, object module)
+        {
+            object raw = member?.ReadValue(module);
+            if (raw is double d) return float.IsNaN((float)d) || float.IsInfinity((float)d) ? (float?)null : (float)d;
+            if (raw is float f) return float.IsNaN(f) || float.IsInfinity(f) ? (float?)null : f;
+            return raw is bool on ? (on ? 1f : 0f) : ParseTarget(member?.ReadText(module));
+        }
+
         /// <summary>Stores a target; the rest is the absence of one.</summary>
         internal static void SetTarget(Dictionary<ulong, float> targets, ulong key, float target)
         {
@@ -147,7 +241,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure over the entry and the targets: the event one reading writes, if any. A target that flips
+        /// Pure over the entry and the targets: the event one reading writes, if any. A pose read while it
+        /// moves writes one each <see cref="ModPoseRow.step"/>, and where it comes to stand. A target that flips
         /// and flips back within <see cref="ModPoseRow.settleSeconds"/> writes none, and one that stands is
         /// dated at the moment it was first seen, which the recorders' stable sort by UT puts in its place.
         /// </summary>
@@ -162,7 +257,12 @@ namespace Parsek
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
-            if (entry.row.settleSeconds <= 0.0) return Write(entry, read.Value, pid, partName, targets, ut);
+            if (entry.row.settleSeconds <= 0.0
+                || entry.row.step > 0f && Math.Abs(read.Value - last) >= entry.row.step)
+            {
+                entry.pendingSinceUT = double.NaN;
+                return Write(entry, read.Value, pid, partName, targets, ut);
+            }
             if (double.IsNaN(entry.pendingSinceUT) || entry.pendingTarget != read.Value)
             {
                 entry.pendingTarget = read.Value;
@@ -200,7 +300,10 @@ namespace Parsek
             int away = 0;
             for (int i = 0; targets != null && e.poses != null && i < e.poses.Count; i++)
             {
-                float? target = ParseTarget(e.poses[i].target.ReadText(e.module));
+                ModPoseRow row = e.poses[i].row;
+                if (ReadFlag(e.module, row.unsetFlag) && ReadFlag(e.module, row.unsetGate))
+                    foreach (string method in row.unsetMethods) ModPartMember.Call(e.module, method);
+                float? target = Read(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;
@@ -212,8 +315,9 @@ namespace Parsek
         internal static Func<string, int, bool> AutomaticPoseForTesting;
 
         /// <summary>
-        /// Whether the event is a pose its module moves by itself from the ship's speed and attitude, or a clip
-        /// that follows how full the tank is, so it says nothing of the player. Read from the part prefab; a part that is not installed answers false.
+        /// Whether the event is a pose its module moves by itself, from the ship's speed and attitude or from
+        /// where the other docking port is, or a clip that follows how full the tank is, so it says nothing of
+        /// the player. Read from the part prefab; a part that is not installed answers false.
         /// </summary>
         internal static bool IsAutomaticEvent(PartEvent evt)
         {
@@ -251,7 +355,7 @@ namespace Parsek
                     continue;
                 int slot = ordinal - FirstOrdinal(moduleNames, m);
                 if (slot >= 0 && slot < row.poses.Length)
-                    return ReadFlag(moduleAt(m), row.poses[slot].automaticFlag);
+                    return row.poses[slot].automatic || ReadFlag(moduleAt(m), row.poses[slot].automaticFlag);
             }
             return false;
         }

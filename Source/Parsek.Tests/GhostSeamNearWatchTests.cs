@@ -97,7 +97,8 @@ namespace Parsek.Tests
                 {
                     var callee = instruction.operand as MethodInfo;
                     string stand = null;
-                    if (callee?.DeclaringType == typeof(FlightGlobals) && callee.Name == "get_ActiveVessel") stand = nameof(ActiveVessel);
+                    if ((callee?.DeclaringType == typeof(FlightGlobals) && callee.Name == "get_ActiveVessel")
+                        || (callee?.DeclaringType == typeof(BorrowedFocus) && callee.Name == nameof(BorrowedFocus.FlownVessel))) stand = nameof(ActiveVessel);
                     else if (callee?.DeclaringType == typeof(Transform) && callee.Name == "get_position") stand = nameof(PositionOf);
                     else if (callee?.DeclaringType == typeof(Component) && callee.Name == "get_transform") stand = nameof(TransformOfComponent);
                     else if (callee?.DeclaringType == typeof(GameObject))

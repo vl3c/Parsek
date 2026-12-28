@@ -33,7 +33,8 @@ namespace Parsek
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
-            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch" }, "vessel switch recording"),
+            (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch", "KerbalEngineerSwitch", "EasyVesselSwitchClick" }, "vessel switch recording"),
+            (new[] { "KerbalEngineerWatch" }, "Kerbal Engineer's numbers while watching"),
             (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
@@ -50,7 +51,7 @@ namespace Parsek
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup", "ClawGrab", "DockRotateWeld", "KonstructionWeld", "KonstructionShipyard", "Launchpads", "NearbyVesselsReplay" }, "flight recording"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab", "DockRotateWeld", "KonstructionWeld", "KonstructionShipyard", "Launchpads", "NearbyVesselsReplay" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
@@ -68,7 +69,9 @@ namespace Parsek
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "Hullcam" }, "HullcamVDS Continued cameras while watching"),
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
+            (new[] { "EasyVesselSwitchFocus" }, "Easy Vessel Switch camera focus while watching"),
             (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
+            (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

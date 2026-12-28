@@ -143,6 +143,8 @@ namespace Parsek
         internal bool TimeJumpPlacementArmed;
         internal bool TimeJumpPlacementWatched;
         internal bool RestoringActiveTree;
+        /// <summary>A mod holds the focus or lifts ships for a moment (<see cref="BorrowedFocus"/>).</summary>
+        internal bool FocusBorrowed;
         /// <summary>
         /// The ship still holds stock's post-load physics hold (<c>Vessel.HoldPhysics</c>): it
         /// has not unpacked since it loaded, and stock removes the hold only at its unpack.
@@ -359,6 +361,10 @@ namespace Parsek
             if (i.TimeJumpPlacementArmed) return "time-jump-placement-armed";
             if (i.TimeJumpPlacementWatched) return "time-jump-placement-watched";
             if (i.RestoringActiveTree) return "restoring-active-tree";
+            // Physics Range Extender has the focus on a far landed ship, or still holds one above its
+            // ground, for a few seconds: the hand-over would start from the wrong ship, or park a
+            // lifted one.
+            if (i.FocusBorrowed) return "pending-borrowed-focus";
             // Stock's physicsHold (Vessel.AddPhysicsHoldLock at a load of the active vessel,
             // landed or PRELAUNCH; removed only by the unpack, GoOffRails, or the ground-contact
             // check, Die and OnDestroy) locks every control but UI / MAP / PAUSE / camera /

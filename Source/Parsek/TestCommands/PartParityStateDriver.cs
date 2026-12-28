@@ -869,6 +869,13 @@ namespace Parsek.TestCommands
             if (m == null) { detail = "no module at " + idx.ToString(Ic); return PartParityStateRules.ActionMissing; }
             try
             {
+                if (eventName.EndsWith("()", StringComparison.Ordinal))
+                {
+                    var method = m.GetType().GetMethod(eventName.Substring(0, eventName.Length - 2), Type.EmptyTypes);
+                    if (method == null) { detail = "no method " + eventName; return PartParityStateRules.ActionMissing; }
+                    method.Invoke(m, null);
+                    return PartParityStateRules.ActionInvoked;
+                }
                 BaseEvent e = m.Events[eventName];
                 if (e == null) { detail = "no KSPEvent " + eventName; return PartParityStateRules.ActionMissing; }
                 if (!run.EventVisible.HasValue) run.EventVisible = e.guiActive && e.active;
@@ -1293,6 +1300,9 @@ namespace Parsek.TestCommands
             if (opt.Canopy >= 0)
                 sb.Append("depState[").Append(opt.Canopy.ToString(Ic)).Append("]=")
                   .Append(PartParityRealChute.CanopyState(part, opt.Canopy) ?? "null").Append(';');
+            // Ferram keeps its spoiler's target and its brake flag outside the KSPFields.
+            if (opt.Pose != null && opt.ModuleIndex < part.Modules.Count)
+                sb.Append(PartParityPoseRules.DescribeTarget(part.Modules[opt.ModuleIndex], opt.Pose));
             return sb.ToString();
         }
 

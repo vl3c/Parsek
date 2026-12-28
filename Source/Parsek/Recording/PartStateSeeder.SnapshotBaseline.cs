@@ -80,7 +80,7 @@ namespace Parsek
         /// for a canopy with no state. Null when the part carries no RealChute module.
         /// </summary>
         public List<string> realChuteCanopyStates;
-        /// <summary>ModuleLight.isOn.</summary>
+        /// <summary>ModuleLight.isOn; on a kerbal the helmet lamp, <c>KerbalEVA.lampOn</c>.</summary>
         public bool? lightOn;
         /// <summary>ModuleLight.isBlinking.</summary>
         public bool? lightBlinking;
@@ -277,6 +277,11 @@ namespace Parsek
                         if (baseline.realChuteCanopyStates == null)
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(module);
                         continue;
+                    case FerramChuteRead.ModuleName:
+                        if (baseline.realChuteCanopyStates == null)
+                            baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
+                                FerramChuteRead.BuildSavedNode(module, null));
+                        continue;
                     case "ModuleLight":
                         hasModuleLight = true;
                         if (!baseline.lightOn.HasValue
@@ -290,6 +295,10 @@ namespace Parsek
                             && blinkRate > 0f)
                             baseline.lightBlinkRate = blinkRate;
                         continue;
+                    case "KerbalEVA":
+                        if (TryParseSnapshotBool(module.GetValue("lampOn"), out bool lampOn))
+                            baseline.lightOn = lampOn;
+                        continue;
                     case "ModuleColorChanger":
                         if (!baseline.colorChangerOn.HasValue
                             && TryParseSnapshotBool(module.GetValue("animState"), out bool ccOn))
@@ -302,7 +311,8 @@ namespace Parsek
                             && TryParseSnapshotBool(module.GetValue("isDeployed"), out bool agDeployed))
                             baseline.animationGroupDeployed = agDeployed;
                         continue;
-                    case "ModuleAnimateGeneric":
+                    case AnimateGenericName:
+                    case AnimateGenericExtraName:
                         if (firstAnimateGeneric == null)
                             firstAnimateGeneric = module;
                         if (i == cargoDeployModuleIndex)
@@ -489,8 +499,17 @@ namespace Parsek
             }
         }
 
+        private const string AnimateGenericName = "ModuleAnimateGeneric";
+        /// <summary>StagedAnimation's subclass (Modular Launch Pads): the same clip, the same saved keys, only
+        /// its button can be hidden.</summary>
+        internal const string AnimateGenericExtraName = "ModuleAnimateGenericExtra";
+
+        /// <summary>Pure: whether a module of this cfg name works and saves as stock's ModuleAnimateGeneric.</summary>
+        internal static bool IsAnimateGenericName(string moduleName)
+            => moduleName == AnimateGenericName || moduleName == AnimateGenericExtraName;
+
         private static bool IsSavedAnimateGeneric(ConfigNode module)
-            => module != null && (module.GetValue("name") == "ModuleAnimateGeneric"
+            => module != null && (IsAnimateGenericName(module.GetValue("name"))
                 || (module.HasValue("animTime") && module.HasValue("animSwitch")));
 
         /// <summary>
@@ -619,7 +638,7 @@ namespace Parsek
         {
             for (int i = 0; row.poses != null && i < row.poses.Length; i++)
             {
-                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                float? target = ModPartPoses.ReadSaved(row.poses[i], module);
                 if (!target.HasValue) continue;
                 if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
                 baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));
@@ -695,9 +714,7 @@ namespace Parsek
             {
                 ConfigNode module = modules[i];
                 if (module == null) continue;
-                if (!string.Equals(module.GetValue("name"), "ModuleAnimateGeneric",
-                        System.StringComparison.Ordinal))
-                    continue;
+                if (!IsAnimateGenericName(module.GetValue("name"))) continue;
                 if (i == deployModuleIndex)
                     return module;
                 if (first == null)

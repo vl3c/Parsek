@@ -16,28 +16,58 @@ Not released yet.
   inflatable tank. (USI-KONSTRUCTION-AND-MKS)
 - **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
   Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
+- **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
+  doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
+  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
+  (STERLING-AND-SMALL-PACKS)
+- **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
+  A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
+- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
+  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
+  off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
+- **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
+  rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **Supply routes accept docks made with its latching arm ends and berthing rings.**
+  (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
+  gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
+- **DeepFreeze, USI Life Support: a frozen kerbal no longer counts as dead.** They stay aboard and
+  are still frozen when the ship comes back. (DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
   planet or a moon. (REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT)
+- **A supply route waits when you drive its ground base more than 100 m away,** and goes on when it
+  is back. It used to deliver to an empty spot. (ROUTE-SERVES-A-BASE-DRIVEN-AWAY)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
 - **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
   and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **A looped trip to another planet and back sends a ship at every window** also when you set no
+  interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
+- **In a looped mission a depot you left and came back to stays in view in between,** unless the
+  real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
+- **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
+  cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
+  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
@@ -56,6 +86,10 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
+  with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
+- **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
+  camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
 - **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
@@ -64,6 +98,8 @@ Not released yet.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
+- **A recovery keeps its place on the timeline when a mod charges money for it** in the same moment,
+  as ScrapYard can. (MOD-CHARGE-HIDES-THE-RECOVERY)
 - **Ghost explosions in flight follow the Ghost audio setting,** and 0% mutes them. They were as
   loud as real ones. (GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
@@ -96,6 +132,8 @@ Not released yet.
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
   tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
+- **A replayed kerbal's helmet lamp gives light,** switched on and off when it was. In older flights
+  it stays as it was at the start. (KERBAL-HELMET-LAMP-DARK-ON-REPLAYS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
 - **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
@@ -124,6 +162,10 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
+  rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
@@ -160,6 +202,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
@@ -172,8 +216,14 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **A Station Science lab that switches its own lights no longer turns a look at the station into a
+  flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
+- **After a rewind, Station Science no longer offers a second first-time contract** for a result
+  your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
+- **A ship that came back after one rewind and was then lost outside flight stays lost** after the
+  next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 
 ## 1.0.6
 

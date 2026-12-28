@@ -19,6 +19,9 @@ members = [
     "Parsek.WatchModeController::GetActiveVesselSafe()",
     "Parsek.WatchModeController::ReadActiveVesselCore()",
     "Parsek.PredictedCrashReconcilerHost::ReadActiveVesselCore()",
+    # The ship the player flies while Physics Range Extender borrows the focus, else the active vessel
+    # with the camera drone included: a site of it is judged like a read of ActiveVessel.
+    "Parsek.BorrowedFocus::FlownVessel()",
 ]
 
 [notWrappers]
@@ -30,10 +33,13 @@ members = [
 "Parsek.FlightRecorder::ResolveResumeVessel(bool)" = "H5: the false-alarm resume target; the recorded vessel whenever the drone is active"
 
 [sites.ActiveVessel]
+"Parsek.BorrowedFocus::FlownVessel()" = { count = 1, codes = ["CAMERA-OK"], audit = "Physics Range Extender: the reader behind the wrapper; with no borrowed focus it answers the active vessel, the drone included, so its callers keep their own codes" }
 "Parsek.GhostSampler::Scene(Parsek.GhostSampleLog/Line)" = { count = 1, codes = ["CAMERA-OK"], audit = "ghost samples (plan-career-loop-check.md): writes where the scene is, the flown ship or the drone of a far watch, on purpose, since the range a ghost's mesh is drawn in counts from there; reads only, and inert unless PARSEK_GHOST_SAMPLES is set" }
+"Parsek.Patches.KerbalEngineerWatchShipPatch::Prefix(Parsek.Patches.LentVesselFields&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo KER-NUMBERS-OF-THE-CAMERA: read only after CameraDrone.IsActive answered true, so it is the drone: its fields take the watched ship's values for one call of the mod Kerbal Engineer, which reads the active vessel" }
+"Parsek.Patches.FarWatchGaugePatch::Prefix(Parsek.Patches.LentVesselFields&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo WATCH-ALTIMETER-READS-THE-CAMERA: read only after CameraDrone.IsActive answered true, so it is the drone: its fields take the watched ship's values while one of stock's gauges draws" }
+"Parsek.Patches.FarWatchThrottleGaugePatch::Prefix(Parsek.Patches.FarWatchThrottleGaugePatch/Lent&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo WATCH-ALTIMETER-READS-THE-CAMERA: read only after CameraDrone.IsActive answered true, so it is the drone, whose throttle stands at the watched ship's while stock's gauge draws" }
 "Parsek.ParsekToggleKeyInput::IsEvaKerbalFlown()" = { count = 1, codes = ["CAMERA-OK"], audit = "Parsek menus key: asks only whether the flown vessel is an EVA kerbal, so stock's Deploy Parachute key keeps a shared key; the camera drone is never an EVA kerbal, so during a far watch the key opens and closes the menus" }
 "Parsek.Patches.FarWatchRendezvousFencePatch::ActiveIsGhostMapVesselCore()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo GHOST-MAP-RENDEZVOUS-PAYS: the Rendezvous reference stock pairs a loaded vessel with is the active vessel; read only to ask whether it is a ghost map vessel, so a drone here is neither a ghost nor a pay target" }
-"Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
 "Parsek.CheatTeleportTestMode::TickReplay()" = { count = 1, codes = ["UNREACHABLE"], audit = "design-teleport-test-mode.md 4: the replay runs in the flight the entry reload opens, off the Parsek timeline where Parsek is inert, so no far watch and no drone exist there; the active vessel is the reloaded player ship" }
 "Parsek.ParsekScenario::ReadTeleportEntryFacts()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "design-teleport-test-mode.md 7: the teleport entry refusal reads the active vessel and refuses while it is the camera drone or a far watch runs" }
 "Parsek.CameraDrone::Destroy(Vessel,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the drone teardown picks RemoveVessel for an active drone, Die otherwise" }
@@ -54,85 +60,27 @@ members = [
 "Parsek.FarWatchController::TurnPivotToGhostFrame(FlightCamera,UnityEngine.Transform)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.7: until the drone reaches the new ship the picture is turned to that ship's horizon; acts only when the active vessel is the drone" }
 "Parsek.FarWatchController::RetargetCameraToActiveVessel(string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: the camera net re-targets to whichever vessel holds focus (drone or ship), never a ghost (7.5)" }
 "Parsek.FarWatchController::RetargetCameraToDrone(string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the same-frame camera re-target on a watch exit while the drone exists (7.5)" }
-"Parsek.FarWatchController::EvaluateAdmission(string,bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "step 3: the admission reads the player ship as the active vessel only while Idle (no drone); a running watch reads the parked ship" }
 "Parsek.FarWatchController::TryStart(int32,bool,bool,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the entry reads the player ship before the drone exists (step 3 adds the direct-start flag)" }
-"Parsek.FarWatchPlayerVessel::ReadActiveVesselCore()" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H2 (step 2): the player ship is the active vessel while no drone exists" }
-"Parsek.FlightGlobalsProvider::GetActiveVesselPid()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Recording/SegmentBoundaryLogic.cs:599" }
-"Parsek.FlightRecorder::OnVesselGoOffRails(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1831" }
-"Parsek.FlightRecorder::OnVesselGoOnRails(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1626" }
-"Parsek.FlightRecorder::OnVesselSOIChanged(GameEvents/HostedFromToAction`2<Vessel,CelestialBody>)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1913" }
-"Parsek.FlightRecorder::OnVesselWillDestroy(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1978,1983" }
 "Parsek.FlightRecorder::ReadDeltaVReadiness(Vessel,bool)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/FlightRecorder.DeltaV.cs:424" }
-"Parsek.FlightRecorder::ResolveRecordedOrFallbackVessel(Vessel,string)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H5 (step 2): the recorded vessel, else the active vessel unless it is the drone; replaces B FlightRecorder.StopAndFinalize.cs:500,535, LiveSnapshot.cs:166, ParsekFlightSplitBrancher.cs:1513" }
-"Parsek.FlightRecorder::ResolveResumeVessel(bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H5 (step 2): false-alarm resume stays on the recorded vessel while the drone is active; replaces B FlightRecorder.StopAndFinalize.cs:565" }
-"Parsek.FlightRecorder::StartRecording(bool,bool)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Recording/FlightRecorder.StartRecording.cs:115" }
 "Parsek.GhostMapPresence::CaptureGhostTargetState(Vessel,string)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Ghost/GhostMapPresence.TargetingAndSelection.cs:355" }
 "Parsek.GhostMapPresence::RemoveCameraDroneBeforeFarSwitch(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: a far switch with a drone up removes it (RemoveVessel when active)" }
 "Parsek.GhostMapPresence::ResolveCurrentMainBody()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Ghost/GhostMapPresence.TargetingAndSelection.cs:516" }
 "Parsek.GhostMapPresence::RetargetPlanetariumCameraOffDyingGhosts(System.Collections.Generic.IList`1<Vessel>,string,bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "B Ghost/GhostMapPresence.CameraRetarget.cs:141" }
 "Parsek.GhostPlaybackEngine::FormatActiveVesselWorldPosForLog()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Ghost/GhostPlaybackEngine.LoopPlayback.cs:1824" }
-"Parsek.LedgerRolloutAdoption::TryReadActiveVesselRolloutContextCore(Parsek.LedgerRolloutAdoption/RolloutAdoptionContext&)" = { count = 1, codes = ["UNREACHABLE"], audit = "B GameActions/LedgerRolloutAdoption.cs:737" }
 "Parsek.RenderProbeAddon::ReadVesselSample()" = { count = 1, codes = ["CAMERA-OK"], audit = "todo RENDER-PROBE-WHITE-MASK: the render probe logs whichever vessel holds focus (drone or ship) with an isDrone flag; it reads, never acts on it" }
 "Parsek.RewatchReturnBodyTrace::DescribeActiveCore(FlightGlobals,System.Func`2<Vessel,bool>)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-RETURN-KSC-GROUND-BLACK: the rewatch return body trace logs whichever vessel holds focus across the scene change, with a drone flag; it reads, never acts on it" }
-"Parsek.ParsekFlight::BuildFarWatchEntryInputs(int32,bool,bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the far-watch entry admission reads the ship it will park" }
-"Parsek.ParsekFlight::CaptureFreshRolloutVesselPidIfApplicable()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1058,1063" }
-"Parsek.ParsekFlight::ConsumeFreshRecordingAfterDiscardedRestore(bool)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:497" }
-"Parsek.ParsekFlight::DeferredEvaBranch(string,GameEvents/FromToAction`2<Part,Part>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1629,1656,1657" }
-"Parsek.ParsekFlight::DeferredEvaBranchFromBackgroundParent(string,uint32,string,GameEvents/FromToAction`2<Part,Part>)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1740" }
-"Parsek.ParsekFlight::DeferredJointBreakCheck()" = { count = 6, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1789,1954,2008,2009,2013,2014" }
 "Parsek.ParsekFlight::DeferredKerbalLeftVehicleNotRecording(GameEvents/FromToAction`2<Part,Part>,Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:3160,3166" }
-"Parsek.ParsekFlight::DeferredUndockBranch(uint32,uint32,System.Nullable`1<Parsek.TrajectoryPoint>,uint32)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1532,1546" }
 "Parsek.ParsekFlight::DispatchConsumeIntentIfArmed()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.SwitchContinuation.cs:606" }
-"Parsek.ParsekFlight::HandleAltitudeBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
-"Parsek.ParsekFlight::HandleAtmosphereBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
-"Parsek.ParsekFlight::HandleSoiChangeSplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
 "Parsek.ParsekFlight::LogFlightReadyFocusCore()" = { count = 1, codes = ["UNREACHABLE"], audit = "main after ba7cd9eb: the flight-ready focus log, once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
-"Parsek.ParsekFlight::OnStageActivate(int32)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:576" }
-"Parsek.ParsekFlight::OnVesselSituationChange(GameEvents/HostedFromToAction`2<Vessel,Vessel/Situations>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:508; A ParsekFlight.RecorderSession.cs:516" }
-"Parsek.ParsekFlight::OnVesselWillDestroy(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:1820; A ParsekFlight.cs:1839; kept on the active vessel (step 2 review): a far watch reaches Following only once the recorder is backgrounded or idle (UpdateHandoverOut), so the pending-split flag and the active-recorder destruction classification never concern the ship, whose loss is the far watch V2 path (FarWatchController.OnVesselWillDestroy)" }
-"Parsek.ParsekFlight::Parsek.IMergeFlowHost.ActiveVesselPersistentIdOrZero()" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.MergeFlow.cs:49" }
-"Parsek.ParsekFlight::PostPhysicsPoseCaptureLoop()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:456" }
-"Parsek.ParsekFlight::RestoreActiveTreeFromPending()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:609" }
-"Parsek.ParsekFlight::RestoreActiveTreeFromPendingForVesselSwitch()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:1507,1515,1517,1528,1589" }
 "Parsek.ParsekFlight::RetargetStockCamerasBeforeTimelineGhostCleanup(string,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A ParsekFlight.cs:2714" }
 "Parsek.ParsekFlight::RunSceneEntryTimelineSteps(string)" = { count = 1, codes = ["UNREACHABLE"], audit = "moved out of OnFlightReady, its only caller tree: once per flight scene load before any drone exists (as A ParsekFlight.cs:2104)" }
-"Parsek.ParsekFlight::StartRecording(bool,bool)" = { count = 8, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:1222,1249,1255,1277,1283,1285,1335" }
-"Parsek.ParsekFlight::StopRecording()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1451" }
-"Parsek.ParsekFlight::SuppressCommittedSpawnedRestoreForActiveVessel(string)" = { count = 1, codes = ["TEST-SEAM"], audit = "A ParsekFlight.TreeRestore.cs:1945" }
 "Parsek.ParsekFlight::TryRetargetCameraToDroneAfterFailedSwitch()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "todo WATCH-FAILED-SWITCH-KEEPS-WARP: true only while the drone holds focus, then the camera goes to it (design-far-watch.md 8.4)" }
-"Parsek.ParsekFlight::TryRestoreCommittedTreeForSpawnedActiveVessel(bool)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.TreeRestore.cs:115" }
-"Parsek.ParsekFlightGhostPositioner::Parsek.IGhostPositioner.TryResolveExplosionAnchorPosition(int32,Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,UnityEngine.Vector3&)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:255,258" }
-"Parsek.ParsekFlightGhostPositioner::ResolveCameraAnchorWorldPosition()" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:477" }
-"Parsek.ParsekFlightGhostPositioner::ResolveImmediateLandedGhostClearanceMeters(int32,string,string,float64,float64,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:302,323" }
-"Parsek.ParsekFlightGhostPositioner::ResolvePlaybackActiveVesselDistanceForEngine(int32,Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:488,489" }
-"Parsek.ParsekFlightPlaybackHost::ClampGhostsToTerrain(Parsek.ParsekFlight/GhostPositionReapplyPhase)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:615,616" }
-"Parsek.ParsekFlightPlaybackHost::LogReFlySettleActiveVesselPoseIfArmed(string,int32)" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightPlaybackHost.cs:1504,1505,1510; kept (step 2 review): the settle log is armed only inside a Re-Fly session, and the far-watch entry refuses while one is active (refly-active)" }
-"Parsek.ParsekFlightPlaybackHost::PositionClaimedVesselHoldGhost(Parsek.ParsekFlight/ClaimedVesselHoldGhostState,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:3216" }
-"Parsek.ParsekFlightPlaybackHost::UpdateTimelinePlaybackViaEngine()" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:1945,1946" }
-"Parsek.ParsekFlightPostSwitchAutoRecord::HandleDeferredAutoRecordEva()" = { count = 4, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightPostSwitchAutoRecord.cs:1649,1654,1657" }
-"Parsek.ParsekFlightSpawnHost::CleanupOrphanedSpawnedVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:319" }
-"Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
-"Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,float64,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
-"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
-"Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
-"Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
-"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
-"Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }
-"Parsek.ParsekFlightSplitBrancher::HandleTreeBoardMerge()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:3492,3493,3506,3515" }
-"Parsek.ParsekFlightSplitBrancher::TryPromoteEvaRecordingForBoardMerge(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:2374,2375" }
-"Parsek.ParsekFlightSurfaceCapture::EvaluateForeignAdoptionGate(uint32,Parsek.Recording&)" = { count = 1, codes = ["UNREACHABLE"], audit = "the transfer gate of TryAdoptForeignConstructionPickup / OnModuleInventorySlotChanged, shared by the foreign ground part retrieval (Removed signal and destroy seam); it adopts only while the active vessel is the recorded EVA kerbal, never the drone" }
-"Parsek.ParsekFlightSurfaceCapture::OnModuleInventorySlotChanged(ModuleInventoryPart,int32)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:412" }
-"Parsek.ParsekFlightSurfaceCapture::RecordForeignConstructionChange(Vessel,Part,bool)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:511" }
-"Parsek.ParsekFlightSurfaceCapture::RecordGroundPartPlacement(string,Parsek.GroundPartPlacementSource)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:215" }
-"Parsek.ParsekFlightSurfaceCapture::TryAdoptForeignConstructionPickup(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:631" }
-"Parsek.ParsekFlightSwitchContinuation::HandleMissedVesselSwitchRecovery()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSwitchContinuation.cs:1653 (the drone skip is its IsGhostOrDroneVessel check); the PLAYER-SHIP read at :1614 reads FarWatchPlayerVessel.Resolve()" }
 "Parsek.Patches.CheatTeleportPatch::Postfix(CelestialBody)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Patches/CheatTeleportPatch.cs:24" }
 "Parsek.Patches.FlagPickUpCapturePatch::Prefix(FlagSite)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Patches/FlagPickUpCapturePatch.cs:18" }
 "Parsek.Patches.FlightResultsDialogLogPatches::ActiveVesselName()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Patches/FlightResultsDialogLogPatches.cs:70" }
 "Parsek.Patches.MapFocusObjectOnSelectPatch::ReadClearToSaveStatus()" = { count = 1, codes = ["CAMERA-OK"], audit = "B Patches/MapFocusObjectOnSelectPatch.cs:797" }
 "Parsek.Patches.KonstructionShipyardPatch::Prefix()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "todo USI-KONSTRUCTION-AND-MKS: the mod takes the materials of the active vessel, so that one is noted as the base; a drone noted here is refused when the ship's recording starts (LinkShipyardOfStartedShip)" }
 "Parsek.Patches.LaunchpadsBuildPatch::Postfix(object)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "todo USI-KONSTRUCTION-AND-MKS: the mod has just forced the focus onto the craft it built, in the same call, so the active vessel is that craft, never the drone" }
-"Parsek.Patches.PhysicsFramePatch::Postfix(VesselPrecalculate)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Patches/PhysicsFramePatch.cs:81" }
 "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle(bool,Parsek.Patches.VesselCycleReFlySwitchPatch/CycleReport)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "B Patches/VesselCycleReFlySwitchPatch.cs:245" }
 "Parsek.RewindInvoker::ForceStageManagerRebuildAfterReFlyLoad(Parsek.PostLoadStripResult,string)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Rewind/RewindInvoker.StripActivate.cs:531" }
 "Parsek.TestCommands.EvaConstructionInputInjection::PoseAndCheck(EVAConstructionModeEditor,Parsek.TestCommands.EvaConstructionAttachPose)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/ParsekTestCommandAddon.EvaConstruction.cs:370" }
@@ -186,7 +134,6 @@ members = [
 "Parsek.TestCommands.PartParitySweepRunner::ObserveHost(uint32)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/PartParitySweepRunner.cs:232" }
 "Parsek.TestCommands.PartParitySweepRunner::StepCore(Parsek.TestCommands.PartParitySweepRunner/StepContext)" = { count = 1, codes = ["TEST-SEAM"], audit = "B TestCommands/PartParitySweepRunner.cs:193" }
 "Parsek.TimeJumpManager::ExecutePlacement(Parsek.PlacementPlan,Parsek.FlightRecorder,Parsek.BackgroundRecorder)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A TimeJumpManager.Placement.cs:968" }
-"Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
 "Parsek.TimeJumpManager::PlaceOnRailsVesselsFromOrbit(System.Collections.Generic.List`1<Vessel>,System.Collections.Generic.List`1<Vessel>,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement (todo LOOPED-DOCK-LIVE-STATION, LSD-2; FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS): the active vessel is read only to apply the rotating-frame threshold to the vessel that sets the frame; the drone is packed, never in the jump's on-rails list, and CollectAlreadyPackedLoadedVessels leaves it out of the already-packed list (IsGhostOrDroneVessel)" }
 "Parsek.TimeJumpManager::RunForwardJumpStepsAfterPlacement(Parsek.ForwardJumpStep[],Parsek.ForwardJumpPlacement)" = { count = 1, codes = ["CAMERA-OK"], audit = "forward jump placement: stock PostOrbitSet re-centres the floating origin and checks the reference frame on whichever vessel is active, as CameraDrone.WriteState does for the drone" }
 "Parsek.StockVesselLabelPlacer::PlaceForCurrentCamera()" = { count = 1, codes = ["CAMERA-OK"], audit = "design-far-watch.md 7.8: stock's own label step run again for a mounted camera's picture with the arguments stock passes, the active vessel (the drone in a far watch, which gets no label of its own) among them" }
@@ -199,16 +146,9 @@ members = [
 "Parsek.WatchModeController::OnCameraToolsFirstKey()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the first key of a path is read by the mod in the drone's axes and taken from the watched ship" }
 "Parsek.WatchModeController::OnCameraToolsStarting()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: runs only with the drone active; an aim at the player's own ship becomes one at the drone, which stands for the watched ship" }
 "Parsek.WatchModeController::PressCameraToolsForSeam(string,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the test seam's Target Self button, which the mod reads from the active vessel" }
-"Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["CAMERA-OK"], audit = "todo REWATCH-MARKER-OVER-KERBAL: a read-only log line says whether a stock vessel label near the watched ghost belongs to the active vessel, which during a far watch names the drone on purpose" }
-"Parsek.WatchModeController::DescribeWatchEligibilityForLogs(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:684" }
-"Parsek.WatchModeController::EnterWatchMode(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1703" }
-"Parsek.WatchModeController::IsGhostOnSameBody(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:946" }
-"Parsek.WatchModeController::OnVesselWillDestroy(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:3939" }
 "Parsek.WatchModeController::ReadActiveVesselCore()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.Runtime.cs:46" }
-"Parsek.WatchModeController::ResolveWatchDistanceMeters(Parsek.GhostPlaybackState)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:620,624" }
 "Parsek.WatchModeController::SamplePostExitCameraCore(string&)" = { count = 1, codes = ["CAMERA-OK"], audit = "A WatchModeController.ExitCameraProbe.cs:113" }
-"Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
 
 [sites.IsGhostMapVessel]
 "Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
@@ -226,7 +166,7 @@ members = [
 "Parsek.ChainTipStaleVessel::FindLiveVessel(uint32,Vessel&,ProtoVessel&)" = { count = 2, codes = ["DRONE-NA"], audit = "C Recording/ChainTipStaleVessel.cs:1036; C Recording/ChainTipStaleVessel.cs:1051" }
 "Parsek.ClaimedVesselDisposalGate::FindHeldLive(System.Collections.Generic.IList`1<ProtoVessel>,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:213; C Patches/ClaimedVesselDisposalGate.cs:236 (the future-use arm skips a ghost map ProtoVessel too)" }
 "Parsek.ClaimedVesselDisposalGate::IsHeldLive(uint32,string,string,Parsek.GhostChain&,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Patches/ClaimedVesselDisposalGate.cs:129" }
-"Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
+"Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 2, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177; the second skips a ghost map vessel for Background Resource Processing's clock, and the camera drone has no tank and no converter" }
 "Parsek.CrewReservationManager::DescribeLiveShipCarryingCore(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the live vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
 "Parsek.CrewReservationManager::DescribeShipCarrying(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the saved vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
 "Parsek.CrewReservationManager::ReadCrewNamesAboard(System.Collections.Generic.List`1<Vessel>)" = { count = 1, codes = ["DRONE-NA"], audit = "todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: who is still aboard a live vessel after the EVA removal pass; a ghost map vessel is skipped and the camera drone is crewless" }
@@ -356,6 +296,7 @@ members = [
 "Parsek.Patches.GhostOrbitDominantBodyPatch::ShouldSkipDominantBodyCheck(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Patches/GhostOrbitDominantBodyPatch.cs:70" }
 
 [sites.wrapper]
+"Parsek.TimeJumpManager::NotifyRecorder(Parsek.FlightRecorder,float64,float64)" = { count = 1, codes = ["UNREACHABLE"], audit = "A TimeJumpManager.cs:370" }
 "Parsek.PredictedCrashReconcilerHost::ReadLiveFacts(Parsek.Recording,System.Collections.Generic.Dictionary`2<string,Vessel>,float64)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "A PredictedCrashReconcilerHost.cs:363; the wrapper now answers FarWatchPlayerVessel.Resolve() (step 2 review)" }
 "Parsek.WatchModeController::GetActiveVesselSafe()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.Runtime.cs:46 (the wrapper's own hand-off to ReadActiveVesselCore, passed as a delegate to the exception guard; the row decides the read behind it)" }
 "Parsek.WatchModeController::MoveCameraOffBeforeDestroyCore(UnityEngine.GameObject,Parsek.WatchCameraDoomedKind,string)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "FW-14 fix: the camera rescue before a destroy targets the active vessel (the drone while it has focus) with stock's Vessel-mode rescue (7.5)" }
@@ -364,6 +305,75 @@ members = [
 "Parsek.WatchModeController::IsActiveVesselCameraDrone()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2 review: a watch exit skips the camera restore only while the drone is the active vessel (7.5)" }
 "Parsek.WatchModeController::RestoreCameraAfterWatchExit(bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
 "Parsek.WatchModeController::RestoreCameraToAnchorVessel(Vessel,float32,float32,float32,string)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:2058, 2116" }
+"Parsek.BackgroundRecorder::ComputeDistanceToFocusedVessel(Vessel)" = { count = 1, codes = ["CAMERA-OK"], audit = "B Recording/BackgroundRecorder.Sampling.cs:681" }
+"Parsek.FarWatchController::EvaluateAdmission(string,bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "step 3: the admission reads the player ship as the active vessel only while Idle (no drone); a running watch reads the parked ship" }
+"Parsek.FarWatchPlayerVessel::ReadActiveVesselCore()" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H2 (step 2): the player ship is the active vessel while no drone exists" }
+"Parsek.FlightGlobalsProvider::GetActiveVesselPid()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Recording/SegmentBoundaryLogic.cs:599" }
+"Parsek.FlightRecorder::OnVesselGoOffRails(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1831" }
+"Parsek.FlightRecorder::OnVesselGoOnRails(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1626" }
+"Parsek.FlightRecorder::OnVesselSOIChanged(GameEvents/HostedFromToAction`2<Vessel,CelestialBody>)" = { count = 1, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1913" }
+"Parsek.FlightRecorder::OnVesselWillDestroy(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "B Recording/FlightRecorder.cs:1978,1983" }
+"Parsek.FlightRecorder::ResolveRecordedOrFallbackVessel(Vessel,string)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H5 (step 2): the recorded vessel, else the active vessel unless it is the drone; replaces B FlightRecorder.StopAndFinalize.cs:500,535, LiveSnapshot.cs:166, ParsekFlightSplitBrancher.cs:1513" }
+"Parsek.FlightRecorder::ResolveResumeVessel(bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "H5 (step 2): false-alarm resume stays on the recorded vessel while the drone is active; replaces B FlightRecorder.StopAndFinalize.cs:565" }
+"Parsek.FlightRecorder::StartRecording(bool,bool)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Recording/FlightRecorder.StartRecording.cs:115" }
+"Parsek.LedgerRolloutAdoption::TryReadActiveVesselRolloutContextCore(Parsek.LedgerRolloutAdoption/RolloutAdoptionContext&)" = { count = 1, codes = ["UNREACHABLE"], audit = "B GameActions/LedgerRolloutAdoption.cs:737" }
+"Parsek.ParsekFlight::BuildFarWatchEntryInputs(int32,bool,bool)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "step 2: the far-watch entry admission reads the ship it will park" }
+"Parsek.ParsekFlight::CaptureFreshRolloutVesselPidIfApplicable()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1058,1063" }
+"Parsek.ParsekFlight::ConsumeFreshRecordingAfterDiscardedRestore(bool)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:497" }
+"Parsek.ParsekFlight::DeferredEvaBranch(string,GameEvents/FromToAction`2<Part,Part>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1629,1656,1657" }
+"Parsek.ParsekFlight::DeferredEvaBranchFromBackgroundParent(string,uint32,string,GameEvents/FromToAction`2<Part,Part>)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1740" }
+"Parsek.ParsekFlight::DeferredJointBreakCheck()" = { count = 6, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1789,1954,2008,2009,2013,2014" }
+"Parsek.ParsekFlight::DeferredUndockBranch(uint32,uint32,System.Nullable`1<Parsek.TrajectoryPoint>,uint32)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.SplitBranching.cs:1532,1546" }
+"Parsek.ParsekFlight::HandleAltitudeBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
+"Parsek.ParsekFlight::HandleAtmosphereBoundarySplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
+"Parsek.ParsekFlight::HandleSoiChangeSplit()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1103,1130,1155" }
+"Parsek.ParsekFlight::OnStageActivate(int32)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:576" }
+"Parsek.ParsekFlight::OnVesselSituationChange(GameEvents/HostedFromToAction`2<Vessel,Vessel/Situations>)" = { count = 2, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:508; A ParsekFlight.RecorderSession.cs:516" }
+"Parsek.ParsekFlight::OnVesselWillDestroy(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.cs:1820; A ParsekFlight.cs:1839; kept on the active vessel (step 2 review): a far watch reaches Following only once the recorder is backgrounded or idle (UpdateHandoverOut), so the pending-split flag and the active-recorder destruction classification never concern the ship, whose loss is the far watch V2 path (FarWatchController.OnVesselWillDestroy)" }
+"Parsek.ParsekFlight::Parsek.IMergeFlowHost.ActiveVesselPersistentIdOrZero()" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlight.MergeFlow.cs:49" }
+"Parsek.ParsekFlight::PostPhysicsPoseCaptureLoop()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:456" }
+"Parsek.ParsekFlight::RestoreActiveTreeFromPending()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:609" }
+"Parsek.ParsekFlight::RestoreActiveTreeFromPendingForVesselSwitch()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlight.TreeRestore.cs:1507,1515,1517,1528,1589" }
+"Parsek.ParsekFlight::StartRecording(bool,bool)" = { count = 8, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.RecorderSession.cs:1222,1249,1255,1277,1283,1285,1335" }
+"Parsek.ParsekFlight::StopRecording()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlight.RecorderSession.cs:1451" }
+"Parsek.ParsekFlight::SuppressCommittedSpawnedRestoreForActiveVessel(string)" = { count = 1, codes = ["TEST-SEAM"], audit = "A ParsekFlight.TreeRestore.cs:1945" }
+"Parsek.ParsekFlight::TryRestoreCommittedTreeForSpawnedActiveVessel(bool)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlight.TreeRestore.cs:115" }
+"Parsek.ParsekFlightGhostPositioner::Parsek.IGhostPositioner.TryResolveExplosionAnchorPosition(int32,Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,UnityEngine.Vector3&)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:255,258" }
+"Parsek.ParsekFlightGhostPositioner::ResolveCameraAnchorWorldPosition()" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:477" }
+"Parsek.ParsekFlightGhostPositioner::ResolveImmediateLandedGhostClearanceMeters(int32,string,string,float64,float64,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:302,323" }
+"Parsek.ParsekFlightGhostPositioner::ResolvePlaybackActiveVesselDistanceForEngine(int32,Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:488,489" }
+"Parsek.ParsekFlightPlaybackHost::ClampGhostsToTerrain(Parsek.ParsekFlight/GhostPositionReapplyPhase)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:615,616" }
+"Parsek.ParsekFlightPlaybackHost::LogReFlySettleActiveVesselPoseIfArmed(string,int32)" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightPlaybackHost.cs:1504,1505,1510; kept (step 2 review): the settle log is armed only inside a Re-Fly session, and the far-watch entry refuses while one is active (refly-active)" }
+"Parsek.ParsekFlightPlaybackHost::PositionClaimedVesselHoldGhost(Parsek.ParsekFlight/ClaimedVesselHoldGhostState,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:3216" }
+"Parsek.ParsekFlightPlaybackHost::UpdateTimelinePlaybackViaEngine()" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:1945,1946" }
+"Parsek.ParsekFlightPostSwitchAutoRecord::HandleDeferredAutoRecordEva()" = { count = 4, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightPostSwitchAutoRecord.cs:1649,1654,1657" }
+"Parsek.ParsekFlightSpawnHost::CleanupOrphanedSpawnedVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:319" }
+"Parsek.ParsekFlightSpawnHost::DetermineRecordingBlockReason()" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSpawnHost.cs:686" }
+"Parsek.ParsekFlightSpawnHost::EvaluateLeavesMoveGateForScan(Parsek.Recording,float64,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1396" }
+"Parsek.ParsekFlightSpawnHost::EvaluateReadyMoveGateForScan(Parsek.Recording,float64)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:1406" }
+"Parsek.ParsekFlightSpawnHost::UpdateProximityCheck()" = { count = 3, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSpawnHost.cs:772,774,775" }
+"Parsek.ParsekFlightSpawnHost::WarpToDeparture(int32,float64)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1161" }
+"Parsek.ParsekFlightSpawnHost::WarpToRecordingEnd(int32)" = { count = 1, codes = ["GREY"], audit = "A ParsekFlightSpawnHost.cs:1020" }
+"Parsek.ParsekFlightSplitBrancher::CreateSplitBranchFromBackgroundParent(string,uint32,Vessel,Vessel,float64,string,uint32,string)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSplitBrancher.cs:665,669" }
+"Parsek.ParsekFlightSplitBrancher::HandleTreeBoardMerge()" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:3492,3493,3506,3515" }
+"Parsek.ParsekFlightSplitBrancher::TryPromoteEvaRecordingForBoardMerge(Vessel)" = { count = 2, codes = ["UNREACHABLE"], audit = "A ParsekFlightSplitBrancher.cs:2374,2375" }
+"Parsek.ParsekFlightSurfaceCapture::EvaluateForeignAdoptionGate(uint32,Parsek.Recording&)" = { count = 1, codes = ["UNREACHABLE"], audit = "the transfer gate of TryAdoptForeignConstructionPickup / OnModuleInventorySlotChanged, shared by the foreign ground part retrieval (Removed signal and destroy seam); it adopts only while the active vessel is the recorded EVA kerbal, never the drone" }
+"Parsek.ParsekFlightSurfaceCapture::OnModuleInventorySlotChanged(ModuleInventoryPart,int32)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:412" }
+"Parsek.ParsekFlightSurfaceCapture::RecordForeignConstructionChange(Vessel,Part,bool)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:511" }
+"Parsek.ParsekFlightSurfaceCapture::RecordGroundPartPlacement(string,Parsek.GroundPartPlacementSource)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:215" }
+"Parsek.ParsekFlightSurfaceCapture::TryAdoptForeignConstructionPickup(Vessel)" = { count = 1, codes = ["UNREACHABLE"], audit = "A ParsekFlightSurfaceCapture.cs:631" }
+"Parsek.ParsekFlightSwitchContinuation::HandleMissedVesselSwitchRecovery()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "A ParsekFlightSwitchContinuation.cs:1653 (the drone skip is its IsGhostOrDroneVessel check); the PLAYER-SHIP read at :1614 reads FarWatchPlayerVessel.Resolve()" }
+"Parsek.Patches.PhysicsFramePatch::Postfix(VesselPrecalculate)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "B Patches/PhysicsFramePatch.cs:81" }
+"Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }
+"Parsek.WatchModeController::DescribeWatchEligibilityForLogs(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:684" }
+"Parsek.WatchModeController::EnterWatchMode(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1703" }
+"Parsek.WatchModeController::IsGhostOnSameBody(int32)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:946" }
+"Parsek.WatchModeController::OnVesselWillDestroy(Vessel)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:3939" }
+"Parsek.WatchModeController::ResolveWatchDistanceMeters(Parsek.GhostPlaybackState)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:620,624" }
+"Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
+"Parsek.BorrowedFocus::BeginStep()" = { count = 1, codes = ["PLAYER-SHIP"], audit = "Physics Range Extender: the ship whose focus the mod may borrow; its ground step is skipped while the camera is away, so the drone is never the lender" }
+"Parsek.BorrowedFocus::EndStep(bool)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "Physics Range Extender: the ship the mod left the focus on, read after the loan was dropped; never in a far watch, see BeginStep" }
+"Parsek.PhysicsRangeExtenderHold::ReadQueuedPid(object)" = { count = 1, codes = ["PLAYER-SHIP"], audit = "Physics Range Extender: the player's own ship is never one of the ships held for their ground" }
 
 [handlers]
 # A vessel GameEvent handler calls one of these (any overload) or is exempt.
@@ -375,6 +385,7 @@ guards = [
 [handlers.entries]
 "Parsek.BackgroundRecorder::OnBackgroundPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.CrewSeatingTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
+"Parsek.CrewTakenOutTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
 "Parsek.FlightRecorder::OnPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.GameStateRecorder::OnVesselRecoveryProcessingForExperience(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "guard" }
 "Parsek.KerbalsWindowUI::OnCrewBoardEvent(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew and no seat" }

@@ -560,10 +560,10 @@ namespace Parsek.TestCommands
         // ----- waits (D.3, D.4) -----
 
         internal const double LongStateTimeoutSeconds = 20.0;
-        /// <summary>The most a clip longer than <see cref="LongStateTimeoutSeconds"/> gets (Bluedog's
-        /// Skylab wing takes 21.67 s). The wave bound keeps the 20 s: the 25 s more fit the 60 s between
-        /// a step's time box and its seam budget.</summary>
-        internal const double SlowClipTimeoutSeconds = 45.0;
+        /// <summary>The most a clip longer than <see cref="LongStateTimeoutSeconds"/> gets (a crew
+        /// elevator of Modular Launch Pads takes 50 s). The wave bound keeps the 20 s: the 35 s more
+        /// fit the 60 s between a step's time box and its seam budget.</summary>
+        internal const double SlowClipTimeoutSeconds = 55.0;
         internal const double QuickStateTimeoutSeconds = 5.0;
         internal const double TimeoutClipFactor = 2.0;
         internal const double TimeoutClipPadSeconds = 2.0;
@@ -881,9 +881,11 @@ namespace Parsek.TestCommands
 
             // RealChute: PollRealChuteCanopies (the first RealChuteModule, on a part with no
             // ModuleParachute); semi and full per canopy, in the air, each canopy its own case.
+            // Ferram's chute goes the same way with its one canopy.
             int rc = FirstNamed(mods, ModuleRealChute);
+            int canopies = rc >= 0 ? RealChuteCanopyCount(mods[rc].Config) : 1;
+            if (rc < 0) rc = FirstNamed(mods, FerramChuteRead.ModuleName);
             if (rc < 0) return;
-            int canopies = RealChuteCanopyCount(mods[rc].Config);
             for (int c = 0; c < canopies; c++)
             {
                 foreach (string state in new[] { StateSemi, StateFull })

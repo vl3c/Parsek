@@ -146,7 +146,9 @@ namespace Parsek
                 int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
                 DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
                     ? null
-                    : ResolveSampledStatesToDeployableInfo(prefab, SampleModPartClipStates(prefab, clip, 0f, 1f),
+                    : ResolveSampledStatesToDeployableInfo(prefab, row.everyAnimation
+                            ? SampleEveryAnimation(prefab, partNode, clip, 0f, 1f)
+                            : SampleModPartClipStates(prefab, clip, 0f, 1f),
                         modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
                 if (info == null)
                 {
@@ -206,8 +208,10 @@ namespace Parsek
                 added++;
             }
             if (added == 0)
-                LogModPartMiss(partName, persistentId, row.moduleName,
-                    "no shroud panel on the ghost model");
+            {
+                if (!row.builtPanels)
+                    LogModPartMiss(partName, persistentId, row.moduleName, "no shroud panel on the ghost model");
+            }
             else
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-shroud-{partName}",
                     $"    Mod shroud '{partName}' pid={persistentId}: module={row.moduleName} panels={added}", 60.0);

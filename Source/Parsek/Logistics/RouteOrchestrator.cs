@@ -317,7 +317,7 @@ namespace Parsek.Logistics
                 return;
             DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
-            route.LoopAnchorUT = currentUT;
+            route.LoopAnchorUT = route.LoopRules107FromUT = currentUT;
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
             // the unit's.
             route.ClearBackingClock();
