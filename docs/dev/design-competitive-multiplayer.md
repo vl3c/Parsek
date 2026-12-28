@@ -1295,8 +1295,9 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   standing stamped before the end date (those answer "when did this date first appear", 7.10 and
   7.11); and the last standing stamped before the end date itself (7.10): of the ones with an
   earlier stamp, the one with the highest number. With stages (not built) that is one for each end, and the ones an
-  extension names as counted (7.10). While the last end is not closed, and in a running stage, every standing stamped since the last closed end is kept, because
-  an earlier end can still be heard of. A standing needs no other file for the board. The
+  extension names as counted (7.10). In a running stage every standing stamped since its start is kept until the newest standing of each
+  player who is waited for lists its end: until then somebody may still bring an earlier end, and after that nobody can. A
+  standing needs no other file for the board. The
   files it names, trees, trajectories and ghost snapshots, are
   kept only for the 3 newest standings and for the last pre-end one, whose payload the own mirror
   also keeps for good so it can be put back: older standings are there for dates and receipts,
