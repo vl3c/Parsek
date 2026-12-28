@@ -21,6 +21,17 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; with crew respawn off they can die before it comes back~~ [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; Re-Fly, crew, high; FIXED 2026-12-28, PR 3984, lane RF-32]
+
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
+- What happened: the Re-Fly takes every other ship of the separation out of the split's save, and their kerbals stayed Assigned to no ship. Stock (decompiled 1.12.5) sets such a kerbal Missing for 2000 s at the next save (`Game.Updated` -> `KerbalRoster.ValidateAssignments`), and the first load after that kills him when `MissingCrewsRespawn` is off (`KerbalRoster.Init` -> `CheckRespawnTimer`), as on Moderate and Hard. The end spawn rescues a Missing kerbal but gives a ship up when its whole crew is dead (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`).
+- Evidence: 1104 collected lane logs of a Re-Fly show the Missing step, a median 0.36 s after the load; one of them (SWL-4) with respawn off. None runs on for 2000 s; lane RF-32 without the fix does, and there the pilot dies at the merge's load and the ship is given up (`2026-12-28_1627`).
+- Fix: the scrub sets the removed ships' crew Available in the same save (`RewindInvoker.FreeCrewOfRemovedVessels`), and a disabled slot's ship leaves through `ClaimedVesselRemoval.Remove` instead of `Vessel.Die()`, which killed the crew of an unloaded ship at once.
+- What changes with it: the kerbals no longer pass through Missing, so the end spawn sets no rescue marker for them (`CrewReservationManager.MarkRescuePlaced`, #615) and their stand-in stays on the crew list while they are aboard the returned ship, as after a plain Rewind or an ordinary commit. If that ship's recording ends in its loss, they stay Available in stock's roster and Parsek's hold keeps them out, as after a plain Rewind.
+- A save where it already happened: a Missing kerbal still comes back with the ship if its recording ends before a load kills him. A dead one is not repaired; a Rewind to before the Re-Fly's mission brings him back with the old roster.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
@@ -329,19 +340,6 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **Other visual mods.** The overlay goes on last, over the final material: the mod picks its Deferred shader by that material. Its author lists Deferred, ReStock and Textures Unlimited (1.6.0.26 and later) as tested. Textures Unlimited swaps the material itself, so the two share no code, only the order.
 - **Not advised for now: recording marks as they form.** 100 parts with 10 steps each are 1000 part events, 28 KB before compression, for one number per step. Soot and dust also keep a direction, a color and more (8 to 13 numbers), so several times that.
 - Size: two pull requests (scorch with the drawing, then soot and dust) and a test install with the mod. First measure the frame cost; if it is too high, only nearby replays show marks.
-
----
-
-## REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; on Moderate or Hard they can die before it comes back [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; the Missing half was seen in 2026-04, the death was not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
-
-- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
-- What the code does: before the load, `RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly` takes every other ship of the separation out of the save, but leaves its kerbals in the roster as Assigned. Nothing frees them on a Re-Fly start: `CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly only.
-- Stock (decompiled 1.12.5): the next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). A scene load after that (`KerbalRoster.Init` -> `CheckRespawnTimer`) kills them when `MissingCrewsRespawn` is off (Moderate and Hard).
-- Then the end spawn takes a Dead kerbal off the ship, and with all of its crew dead gives the ship up for good (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`). A Missing kerbal is rescued there (#608 / #609), so only the death does harm.
-- It needs: crew respawn off, a save in the Re-Fly, and a scene load more than 2000 s after that save but before the other ship's recording ends.
-- Side case: a ship of a DISABLED slot is not in the scrub's map and is removed by `Vessel.Die()` after the load (`RewindInvoker.SlotStrip.cs`), which leaves its crew the same way, and for an unloaded ship kills them at once (`MurderCrew`), as in CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW.
-- Same fault as the suborbital half of RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, fixed for a removed EVA only.
-- To do: confirm it with the conditions above. Then free the kerbals left without a ship after the Re-Fly load, as the plain rewind does (their reservation keeps them out of the crew lists), and remove a disabled slot's ship through `ClaimedVesselRemoval.Remove`.
 
 ---
 
