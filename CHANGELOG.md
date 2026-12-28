@@ -42,8 +42,12 @@ Not released yet.
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
+- **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
+  Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
+  (LOST-LAMP-STAYS-LIT)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
@@ -146,6 +150,10 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **What Strategia pays or takes for one thing, a crew's return included, counts once after a
+  rewind,** and a strategy's upgrade is booked at its lower price.
+- **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
+  strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
 
