@@ -860,7 +860,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 1,239 | 0% | 0% | 0% | 77,705 | 2% | 0% | 0 |
+| RaceCore * | 1,239 | 0% | 0% | 0% | 77,725 | 2% | 0% | 0 |
 | Core * | 332 | 5% | 2% | 3% | 16,736 | 5% | 2% | 14 |
 | LogIO | 371 | 9% | 5% | 4% | 14,818 | 12% | 7% |  |
 | Trajectory * | 446 | 14% | 11% | 3% | 30,132 | 17% | 8% | 80 |
