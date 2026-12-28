@@ -978,20 +978,40 @@ Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026
 
 **Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, live-proven `2026-12-25_0137`.
 
-## Kerbal Engineer Redux - the "Switch to Target" button
-Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
+## Kerbal Engineer Redux - the "Switch to Target" button and the readouts in a watch
+Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Engineer Redux 1.1.9.5 (jrbudda), read 2026-12-24 from its source and decompiled (GPLv3: nothing of it is copied).
 
-**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
+**What was read.** The mod has no Harmony patches and writes nothing to the save. It reads the active vessel, the target and the vessel list. In a far watch or a Mission Rewatch the active vessel is Parsek's camera; see "The readouts in a watch" below.
 
 **The one path that skipped the switch rules.** The button of its Target Selector calls `FlightEngineerCore.SwitchToVessel(target, activeVessel)`, which stores the request in three private statics. The next `FlightEngineerCore.Update` gives the target ship the old ship as its target and calls `FlightGlobals.SetActiveVessel`.
 
 **What Parsek does.** `KerbalEngineerSwitchPatch` reads the request at the start of that `Update` and gives it the rules of the alarm dialog's Jump: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent. When Parsek refuses or switches by itself, the request is dropped. The ship left becomes the target either way, as the mod does it, except the camera of a far watch.
 
-**When the mod changes.** The three statics and `Update` are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+**The readouts in a watch** (`KerbalEngineerWatchPatches.cs`). In a near watch the active vessel is the player's own ship and the mod shows it, as stock's instruments do. In a far watch and a Mission Rewatch the mod shows the watched ship, or "--":
 
-**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`.
+| Readouts | Shown | Where from |
+|---|---|---|
+| Orbital, Rendezvous, position, biome, Mach, pressures, attitude, gravity, impact point | the watched ship's | the camera drone, which flies the ship's path |
+| Altitude, height, vertical and horizontal speed and their accelerations, situation, name | the watched ship's | lent to the drone's `Vessel` fields for the length of the mod's `Update`, `FixedUpdate` and `SectionModule.Draw` (`LentVesselFields`): the drone stays 20 m over the ground and never lands |
+| Throttle | the watched ship's | the replay's engines, as the cabin view's lever |
+| G-force, terminal velocity, atmospheric efficiency, every Thermal readout and every other Vessel readout (delta-v, thrust, mass, charge, intake air, RCS, suicide burn) | "--" | need the real ship's parts or forces, which a recording has not got |
+| Body, clocks, separators, readouts of another mod | as ever | |
 
-**Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
+- A Vessel readout of a later version that is not on the list of path readouts shows "--".
+- While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
+- A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
+- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there, while stock's altimeter reads the camera's (84.8 m): todo WATCH-ALTIMETER-READS-THE-CAMERA.
+- Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
+- In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
+- In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
+
+**Other things looked at, 2026-12-28.** Replays stand in the target list as on the stock map. In a Rewatch a real ship cannot be made the target or the focus from the mod's list either (`RewatchTargetBlockPatch`, `RewatchMapFocusPatch`). The mod sets no key by default in flight. In a Re-Fly it reads the ship flown.
+
+**When the mod changes.** Every member is found by name at load. If one of the button's is gone: one warning, no patch, and the button skips the rules as before. If one of the readouts' is gone: one warning, and all of their patches stay off.
+
+**Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`, `readouts show the watched ship rec= vessel=`, `readouts blank: the camera follows no ship`, `readouts back on the ship flown`, `watched ship lent: alt= height= vertical= horizontal= onSurface= water=` (verbose), `career access of the watched ship rec= shown= engineerCounts=`, `Tracking Station reference dropped`.
+
+**Status:** the button: xUnit (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch`, lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452` and again on `2026-12-28_1712`. The readouts: xUnit (`KerbalEngineerWatchTests`), in-game cell `KerbalEngineerWatch` (lane KER-2, far watch) and lane KER-3 (Mission Rewatch), live-proven `2026-12-28_1705` and `2026-12-28_1709`; the career rule and the Tracking Station reference by unit test and reading only.
 
 ## Easy Vessel Switch - a click on another ship
 Todo EASY-VESSEL-SWITCH-SKIPS-GATES, Easy Vessel Switch 2.3 (ihsoft, public domain), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.
@@ -1015,7 +1035,28 @@ Read from their public source after the owner's question; none of them was flown
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
-- **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
+- **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its parachutes, flaps and spoilers are supported (next two sections).
+
+## Ferram Aerospace Research - parachutes
+Ferram's `RealChuteLite.cfg` renames every part's `ModuleParachute` to its own `RealChuteFAR` and keeps the stock config keys (beside RealChute only the chutes RealChute left). The module is RealChute cut down to one canopy, so Parsek reads it as canopy 0 of a RealChute part, by reflection with no reference to the mod (`FerramChuteRead`; `ParachuteProtoModuleRead.IsCanopyModuleName` and `RealChuteLiveRead.IsRealChuteModuleType` name both modules). Recorded events, seeds, the kill of a part under an open canopy, the chute button of the test seam and the save format are RealChute's.
+
+- State. The live one is the public property `DeploymentState` (NONE, STOWED, PREDEPLOYED, DEPLOYED, CUT); its getter throws on a saved word of another language, which reads as "not readable". The saved `depState` is the word shown to the player, translated: English words are read as they are, any other through the mod's public static `stowed` / `predeployed` / `deployed` / `cut`. A word neither knows is logged (`Ferram parachute state '...'`) and left unread.
+- Descent. Force is density x speed^2 x area / 2000 with a drag coefficient of 1, the same units as RealChute's areas. In `DragDeployment` the DIAMETER grows evenly, from nothing to `preDeployedDiameter` over `1 / semiDeploymentSpeed` seconds, then to `deployedDiameter` over `1 / deploymentSpeed` once the ship is at or under `deployAltitude` above the ground. Parsek takes how far a canopy has opened from `currentArea`, which is saved. The diameters and speeds are not saved: `ChuteCalculator` works the diameters out from the drag cubes at the main menu and writes them into the part prefab, where an unloaded part's are read.
+- Ghosts. Names, clips and speeds come from the prefab's module, a clip taking `1 / speed` seconds whatever its length. The canopy points where RealChute's does (`FollowDragDirection`, `invertCanopy` false = RealChute's `reverseOrientation`), with no tilt, rescale or texture of its own; the wobble is not drawn, as with stock.
+- kRPC 0.5.4 knows `ModuleParachute` and `RealChuteModule` only, so a test mission sees no chute on this install: its lanes press the button by the seam.
+
+**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramChuteTests`). Harness install `modded-ferram`: lanes FERR-1 (`2026-12-28_1652`), FERR-2 (`2026-12-28_1635`) and PP-88 (`2026-12-28_1627`) live-proven.
+
+## Ferram Aerospace Research - flaps, spoilers, steering and cargo bays
+Ferram's configs give the stock control surfaces, and any mod part that ships such a config, its own `FARControllableSurface` in the place of `ModuleControlSurface` (propeller and rotor blades keep the stock module). It is a control surface, a flap (three steps) or a spoiler (out with the brakes) as the player sets it. Read by reflection, no reference to the mod.
+
+- Recorded. The private property `AoAdesiredFlap`, in degrees: `maxdeflectFlap * side * flapDeflectionLevel / 3` for a flap, `maxdeflectFlap * side` for a spoiler while its public `brake` is on. Ferram works the side out from the ship's reference transform and does not save it, so the target is taken and not the step. Each new target is one `ModulePoseSet` event. The value is worked out in the module's first physics tick; a recording that starts before it (`justStarted`) has the module work it out by its own two methods, which move nothing.
+- Drawn. `DeflectionAnimation` turns `transformName` by `ctrlSurfFrac` of the angle about its own X, the negative way, or the positive way where that X points against the part's (`flipAxis`). The speed is even: `maxdeflectFlap` over `timeConstantFlap` (10 s) or `timeConstantSpoiler` (0.75 s), read from the mod's static properties, which its settings can change.
+- Steering. Not recorded, as with stock. The ghost's surfaces turn with the ghost's own turning, within `maxdeflect * ctrlSurfFrac` and for the axes whose saved share is not 0, on top of where the flap stands.
+- Cargo bays. `_FARPartModule.cfg` removes `ModuleCargoBay` from every part, so the recorder writes the bay's clip as a plain animation. The two kinds of event disagree for a bay with `closedPosition = 1` (Mk2, Mk3). `ResolveRecordedCargoBay` reads from the recorded part which kind it holds: Ferram's `GeometryPartModule` without a `ModuleCargoBay` means recorded with Ferram.
+- Firespitter's `FSwing` sets its own `FARActive` with Ferram installed and moves nothing; the recorder leaves it out.
+
+**Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramSurfaceTests`, `CargoBaySecondDoorTests`). In-game cells `ModPartPoses` (3); lane PP-90 on `modded-ferram`, live-proven `2026-12-28_1629`: all fifteen surfaces the same as the real ones, as flap and as spoiler.
 
 ## JadeOfMaar's part packs (read on 2026-12-28)
 Read from the public repositories of github.com/JadeOfMaar after the owner's question on Mk2 Lobes and Moldavite Machines. All are config and model packs; only Kipard Skylon brings a plugin. The downloads of Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, Psi Wedge, KARE, Measurizer, Plume Party and Kipard Skylon were listed: no other program file in them. Nothing is copied and nothing was flown yet. The owner said yes the same day to Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party (part plan section 11). The author's Sterling Systems, KARE and Rational Resources Parts have work of their own (part plan section 9).

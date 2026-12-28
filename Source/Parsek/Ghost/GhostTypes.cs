@@ -705,6 +705,9 @@ namespace Parsek
         public int moduleIndex = -1;
         public List<Transform> surfaceTransforms = new List<Transform>();
         public List<Quaternion> neutralRotations = new List<Quaternion>();
+        /// <summary>A mod surface that is a flap or a spoiler too: the deflection goes on top of where this
+        /// pose stands. Null for a stock surface.</summary>
+        public ModPoseGhostInfo flap;
         public float rangeDegrees;
         public bool ignorePitch;
         public bool ignoreYaw;
