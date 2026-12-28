@@ -155,7 +155,8 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   and cyan, so a ghost without the set or without the colours cannot match. Sets the install does not
   define are left out. `ghost` reads `loud` only when the look the builder put on at least one mesh
   (`GhostAppliedSkin.paint`) holds every authored set and colour, else that look's key. A part built on
-  the spot wears the paint of its hidden copy. Its shapes come unpainted, but for `shape=painted-shroud`.
+  the spot wears the paint of its hidden copy. A painted tank is
+  authored with its "Legacy Textures" off. Its shapes come unpainted, but for `painted-cone` and `painted-shroud`.
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

@@ -52,6 +52,7 @@ namespace Parsek.TestCommands
                 Add(fields, TexturesUnlimitedPaint.SwitchModule, i, TexturesUnlimitedPaint.SwitchSetKey, set);
                 Add(fields, TexturesUnlimitedPaint.SwitchModule, i, TexturesUnlimitedPaint.ColoursKey, Colours);
             }
+            AddTankSwitch(partConfig, fields);
             if (variant == null) return fields;
             int variants = PartParitySkinRules.ModuleNodes(partConfig, TexturesUnlimitedPaint.VariantModule).Count;
             for (int i = 0; i < variants; i++)
@@ -60,6 +61,13 @@ namespace Parsek.TestCommands
                 Add(fields, TexturesUnlimitedPaint.VariantModule, i, TexturesUnlimitedPaint.ColoursKey, Colours);
             }
             return fields;
+        }
+
+        // Procedural Parts draws its own textures over the paint of a part saved without this switch.
+        private static void AddTankSwitch(ConfigNode partConfig, List<PartParityPaintField> fields)
+        {
+            if (fields.Count > 0 && GhostPartScale.FindModule(partConfig, ProceduralPartShape.PartModuleName) != null)
+                Add(fields, ProceduralPartShape.PartModuleName, 0, ProceduralPartShape.LegacyTexturesKey, "False");
         }
 
         // The mod lists named sets first, then the ones written out in the module. One undefined name stops
@@ -142,6 +150,7 @@ namespace Parsek.TestCommands
             if (fields == null || look == null) return null;
             foreach (PartParityPaintField f in fields)
             {
+                if (!Paints(f.Module)) continue;
                 string label = (f.Module == TexturesUnlimitedPaint.SwitchModule ? ";set" : ";variantSet")
                     + f.Occurrence.ToString(CultureInfo.InvariantCulture) + "=";
                 int at = look.IndexOf(label, StringComparison.Ordinal);

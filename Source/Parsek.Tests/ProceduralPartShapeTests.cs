@@ -93,6 +93,18 @@ namespace Parsek.Tests
                 ? Module("ProceduralPart") : Module("ProceduralPart", "forceLegacyTextures", legacy))));
 
         [Fact]
+        public void ThePaintedConeShowsItsPaint_AndNeedsThePaintMod()
+        {
+            ConfigNode config = TankConfig();
+            Assert.DoesNotContain(PartParityShapeRules.CasesOf(config), c => c.Label == "painted-cone");
+            foreach (string module in new[] { "ProceduralShapeCone", "KSPTextureSwitch" })
+                if (GhostPartScale.FindModule(config, module) == null) config.AddNode(Module(module));
+            var o = PartParityShapeRules.EnumerateOptions(config, 1).Single(x => x.Value == "painted-cone");
+            Assert.True(PartParityShapeRules.Author(config, config.CreateCopy(), o));
+            Assert.False(ProceduralPartShape.DrawsOverPaint(config));
+        }
+
+        [Fact]
         public void OnlyATankHasLegacyTextures()
             => Assert.False(ProceduralPartShape.DrawsOverPaint(Part(Module("WingProcedural"))));
 

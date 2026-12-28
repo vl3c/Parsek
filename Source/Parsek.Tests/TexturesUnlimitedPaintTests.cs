@@ -171,6 +171,25 @@ namespace Parsek.Tests
             Assert.Equal(new[] { PartParitySkinRules.FlagSkinMismatch }, PartParitySkinRules.GhostFlags(proof));
         }
 
+        // The sweep's part nodes hold the module names alone, and Procedural Parts reads a missing switch as on.
+        [Fact]
+        public void APaintedTank_IsFlownWithItsLegacyTexturesOff()
+        {
+            ConfigNode config = Part(Module("ProceduralPart"), Module("KSPTextureSwitch", "textureSet", "Metal"));
+            PartParitySkinOption o = Assert.Single(PartParityPaintRules.EnumerateOptions(config, 1, Any));
+            ConfigNode part = Part(Module("ProceduralPart"), Module("KSPTextureSwitch"));
+            Assert.True(ProceduralPartShape.DrawsOverPaint(part));
+            Assert.True(PartParityPaintRules.Author(part, o));
+            Assert.False(ProceduralPartShape.DrawsOverPaint(part));
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(o, null, null);
+            Assert.Equal("loud", PartParitySkinRules.SnapshotSkin(part, proof));
+            Assert.Equal("loud", PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin
+                { proceduralShape = true, paint = "tu;set0=Metal[" + PartParityPaintRules.Colours + "]" }));
+            part.GetNodes("MODULE")[0].SetValue("forceLegacyTextures", "True");
+            Assert.Equal("ProceduralPart#0.forceLegacyTextures=True", PartParitySkinRules.SnapshotSkin(part, proof));
+            Assert.Empty(PartParityPaintRules.EnumerateOptions(Part(Module("ProceduralPart")), 1, Any));
+        }
+
         [Fact]
         public void APanel_IsPaintedOnTheLastVariantThatNamesASet()
         {

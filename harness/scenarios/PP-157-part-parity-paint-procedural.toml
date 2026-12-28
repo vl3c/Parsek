@@ -7,7 +7,8 @@ tier = "operator"
 # THREE LABELS. `pp157` (`skins=painted`) is every part of Procedural Parts, B9 Procedural Wings and
 # Decoupler Shroud in magenta, yellow and cyan (`PartParityPaintRules`). `pp157s` (`skins=shaped`) is
 # the parts of those mods and of Procedural Fairings in every shape: with Textures Unlimited a
-# reshaped tank or wing wears the mod's paintable set, and one decoupler has a painted shroud.
+# reshaped wing wears the mod's paintable set. A tank wears its legacy textures, as one saved without
+# that switch does, but for the painted cone; one decoupler has a painted shroud.
 # `pp157f` is the stock fairings with a gold set from ParsekTestPaint, closed and open.
 #
 # WHAT THE LOG PROVES. `ProceduralShape built` with `paint=` and the loud colours, once for a tank

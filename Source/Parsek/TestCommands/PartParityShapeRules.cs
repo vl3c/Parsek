@@ -59,6 +59,11 @@ namespace Parsek.TestCommands
                 "bottomInnerDiameter=1.6", "bottomOuterDiameter=2.4", "length=2"),
             TankCase("hollow-pill", "HollowPill", 2.5, null, "innerDiameter=1.2", "outerDiameter=2.4", "length=2", "fillet=0.3"),
             TankCase("truss", "HollowTruss", 3.0, null, "topDiameter=1.2", "bottomDiameter=2.2", "length=3", "rodDiameter=0.1", "nbRods=8"),
+            // Procedural Parts' own textures give way to the paint; offered only with Textures Unlimited.
+            Case("painted-cone", ProceduralPartKind.ProceduralPart, Prefix + "Cone", 3.0,
+                Tank + "." + ProceduralPartShape.LegacyTexturesKey + "=False",
+                TexturesUnlimitedPaint.SwitchModule + "." + TexturesUnlimitedPaint.ColoursKey + "=" + PartParityPaintRules.Colours,
+                Prefix + "Cone.topDiameter=0.8", Prefix + "Cone.bottomDiameter=2.2", Prefix + "Cone.length=3"),
             Case("vacuum-bell", ProceduralPartKind.ProceduralPart, Booster, 6.0,
                 Prefix + "Cylinder.diameter=1.5", Prefix + "Cylinder.length=5",
                 Booster + ".selectedBellName=Vacuum", Booster + ".attachedEndSize=1.5", Booster + ".thrust=980", Booster + ".bellScale=1.4", Booster + ".thrustDeflection=8"),
