@@ -202,8 +202,8 @@ namespace Parsek
         private Vector3d prevGhostR;
         private double prevGhostVUT = double.NaN;
         private string warpLimitCause = "none";
-        internal const double GhostLandedHeightMeters = 5.0;
-        internal const double GhostLandedSpeed = 1.0;
+        internal const double GhostLandedHeightMeters = WatchedShipReadings.LandedHeightMeters;
+        internal const double GhostLandedSpeed = WatchedShipReadings.LandedSpeed;
 
         internal FarWatchController(ParsekFlight host)
         {

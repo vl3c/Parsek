@@ -9,6 +9,10 @@ namespace Parsek
     /// </summary>
     internal struct WatchedShipReadings
     {
+        /// <summary>A ship lower and slower than this is down, whatever its recorded section says.</summary>
+        internal const double LandedHeightMeters = 5.0;
+        internal const double LandedSpeed = 1.0;
+
         /// <summary>A ship driving over an airless body is on the ground below this height or climb.</summary>
         internal const double AirlessGroundHeightMeters = 5.0;
         internal const double AirlessGroundVerticalSpeed = 1.0;
@@ -53,8 +57,8 @@ namespace Parsek
             double groundVertical, double groundHorizontal, double followVertical, double followHorizontal)
         {
             double groundSpeedSq = groundVertical * groundVertical + groundHorizontal * groundHorizontal;
-            bool still = HeightAboveSurface < FarWatchController.GhostLandedHeightMeters
-                && groundSpeedSq < FarWatchController.GhostLandedSpeed * FarWatchController.GhostLandedSpeed;
+            bool still = HeightAboveSurface < LandedHeightMeters
+                && groundSpeedSq < LandedSpeed * LandedSpeed;
             OnSurface = still || IsOnSurface(environment, hasAtmosphere, HeightAboveSurface, groundVertical);
             VerticalSpeed = OnSurface ? groundVertical : followVertical;
             HorizontalSpeed = OnSurface ? groundHorizontal : followHorizontal;
