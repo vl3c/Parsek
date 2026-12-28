@@ -156,6 +156,8 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
+  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 
 ## 1.0.6
 
