@@ -1459,6 +1459,8 @@ namespace Parsek
                 prefab, cloneMap, persistentId, partName, partNode);
             BuildAdjustableFairing(fairingPlan, modelRoot, modelNode.transform, cloneMap,
                 persistentId, partName, ref jettisonInfo);
+            BuildConfigurableTank(GhostConfigurableTank.Resolve(partConfig, partNode), modelRoot, cloneMap,
+                persistentId, partName);
 
             // Engine plates show only the selected mount pattern.
             ApplyDynamicNodeMeshVisibility(

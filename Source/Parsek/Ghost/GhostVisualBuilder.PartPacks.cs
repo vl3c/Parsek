@@ -9,8 +9,9 @@ namespace Parsek
     internal static partial class GhostVisualBuilder
     {
         // What the part packs' own modules build when a part starts and the prefab does not show:
-        // adjustable fairings (GhostAdjustableFairing), Firespitter propellers (PropellerMotion) and
-        // Interstellar Fuel Switch tanks that show their fill (GhostFillClips).
+        // adjustable fairings (GhostAdjustableFairing), lengthened tanks (GhostConfigurableTank),
+        // Firespitter propellers (PropellerMotion) and Interstellar Fuel Switch tanks that show their
+        // fill (GhostFillClips).
 
         /// <summary>
         /// Builds an adjustable fairing as the module does, from the ghost's own copies of the pieces, hides
@@ -60,6 +61,49 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("GhostVisual", $"adjustable-fairing-{partName}",
                 $"    Adjustable fairing '{partName}' pid={persistentId}: slices={plan.Slices} walls={plan.Segments} " +
                 $"cap={cap != null} base={wallBase != null}", 60.0);
+        }
+
+        /// <summary>Gives a KIU Pack tank its saved length (<see cref="GhostConfigurableTank"/>): the two
+        /// ends move apart and copies of the template, already painted, fill the gap.</summary>
+        private static void BuildConfigurableTank(
+            ConfigurableTankPlan plan, Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            if (plan == null) return;
+            Transform bottom = TankPiece(plan.BottomTransform, modelRoot, cloneMap);
+            Transform top = TankPiece(plan.TopTransform, modelRoot, cloneMap);
+            Transform template = TankPiece(plan.TemplateTransform, modelRoot, cloneMap);
+            if (bottom == null || top == null || template == null)
+            {
+                // The module refuses such a model too, and leaves it as it is.
+                LogModPartMiss(partName, persistentId, GhostConfigurableTank.ModuleName,
+                    $"no '{plan.BottomTransform}', '{plan.TopTransform}' or '{plan.TemplateTransform}' on the ghost model");
+                return;
+            }
+            bottom.localPosition = Vector3.up * plan.BottomOffset;
+            top.localPosition = Vector3.up * plan.TopOffset;
+            for (int i = 0; i < plan.Segments; i++)
+            {
+                Transform copy = UnityEngine.Object.Instantiate(template.gameObject, template.parent).transform;
+                copy.name = "TankExtension_" + i.ToString(CultureInfo.InvariantCulture);
+                copy.localPosition = Vector3.up * plan.SegmentHeight(i);
+                copy.localRotation = template.localRotation;
+                // CZ-10B's template is authored at scale zero.
+                copy.localScale = Vector3.one;
+                copy.gameObject.SetActive(true);
+            }
+            template.gameObject.SetActive(false);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"configurable-tank-{partName}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    Configurable tank '{0}' pid={1}: segments={2} bottom={3:F2} top={4:F2}",
+                    partName, persistentId, plan.Segments, plan.BottomOffset, plan.TopOffset), 60.0);
+        }
+
+        private static Transform TankPiece(
+            string name, Transform modelRoot, Dictionary<Transform, Transform> cloneMap)
+        {
+            Transform source = FindTransformRecursive(modelRoot, name);
+            return source != null && cloneMap.TryGetValue(source, out Transform ghost) ? ghost : null;
         }
 
         private static Transform FairingPiece(

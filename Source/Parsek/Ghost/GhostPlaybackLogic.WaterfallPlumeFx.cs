@@ -60,7 +60,12 @@ namespace Parsek
             GhostWaterfallPlumes plumes = state?.waterfallPlumes;
             if (plumes == null) return;
             long start = Stopwatch.GetTimestamp();
-            var frame = new WaterfallPlumeFrame { distance = state.lastRenderDistance };
+            var frame = new WaterfallPlumeFrame
+            {
+                distance = state.lastRenderDistance,
+                speed = state.lastInterpolatedSurfaceVelocitySource != GhostSurfaceVelocitySource.None
+                    ? state.lastInterpolatedSurfaceVelocity.magnitude : float.NaN,
+            };
             ReadWaterfallPlumeClock(ref frame);
             if (plumes.usesAir && RefreshEngineAir(state))
             {

@@ -365,6 +365,8 @@ namespace Parsek
             int scienceDataRemapped = VesselSnapshotOps.RemapScienceDataContainerUids(spawnNode, uidMap);
             // Background Resource Processing names its tanks and converters' parts by flightID.
             int backgroundRemapped = BackgroundResourceBridge.RemapFlightIds(spawnNode, uidMap);
+            // A booster hanging in the KIU Pack's net: without them it can never be let go.
+            int netRecoveryRemapped = VesselSnapshotOps.RemapNetRecoveryIds(spawnNode, pidMap, uidMap);
             int dockRowsCopied = VesselNameStore.CopyDockAbsorbsForUidMap(uidMap,
                 "spawn rec=" + (source?.RecordingId ?? "<none>"));
 
@@ -375,6 +377,7 @@ namespace Parsek
                 $", dockRefsRemapped={dockRefsRemapped} seatOccupantsRemapped={seatOccupantsRemapped}" +
                 $" scienceDataRemapped={scienceDataRemapped}" +
                 (backgroundRemapped > 0 ? $" backgroundRemapped={backgroundRemapped}" : "") +
+                (netRecoveryRemapped > 0 ? $" netRecoveryRemapped={netRecoveryRemapped}" : "") +
                 $" dockAbsorbRowsCopied={dockRowsCopied}" +
                 $" launchNumbersKept={VesselSnapshotOps.DescribeLaunchNumbers(spawnNode)} launchCounter={game.launchID}" +
                 $" missionNumbersKept={VesselSnapshotOps.DescribeMissionNumbers(spawnNode)}" +

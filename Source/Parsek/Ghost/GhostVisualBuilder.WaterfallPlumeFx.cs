@@ -33,6 +33,7 @@ namespace Parsek
             bool first = true;
             ConfigNode partConfig = prefab.partInfo?.partConfig;
             List<PulseEnginePlan> pulses = PulseEnginePlan.ParseAll(partConfig);
+            bool modes = EngineModeClusterPlan.IsOn(partConfig);
             if (partConfig != null)
                 foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
                 {
@@ -41,7 +42,8 @@ namespace Parsek
                     WaterfallPlumeModulePlan plan = active
                         ? WaterfallPlumePlan.ParseModule(module, switched, FindWaterfallTemplate,
                             PulseEnginePlan.PushedControllers(
-                                pulses, module.GetValue("moduleID") ?? "", first))
+                                pulses, module.GetValue("moduleID") ?? "", first),
+                            modes ? EngineModeClusterPlan.Throttles(partConfig, module.GetValue("moduleID")) : null)
                         : new WaterfallPlumeModulePlan { moduleId = module.GetValue("moduleID") ?? "" };
                     first = false;
                     if (!active) plan.skipped.Add("switched off by the part's B9 subtype");

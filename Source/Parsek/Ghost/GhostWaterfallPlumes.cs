@@ -102,6 +102,9 @@ namespace Parsek
         public float now;
         public float air;
         public float mach;
+        /// <summary>Metres a second over the ground; NaN where the replay does not know it, which
+        /// leaves the last one.</summary>
+        public float speed;
         /// <summary>Metres from the render camera; NaN unknown (drawn as near).</summary>
         public double distance;
         /// <summary>Mathf.PerlinNoise; null in a test reads the middle of the noise.</summary>
@@ -155,6 +158,9 @@ namespace Parsek
         /// and while it is dark.</summary>
         internal const float AirEpsilonLit = 0.002f;
         internal const float AirEpsilonDark = 0.02f;
+        /// <summary>The same for the speed, in metres a second.</summary>
+        internal const float SpeedEpsilonLit = 1f;
+        internal const float SpeedEpsilonDark = 20f;
         /// <summary>Heat shimmer and plume lights are left out beyond this many metres: stock
         /// Waterfall sorts to the same distance.</summary>
         internal const double NearOnlyMeters = 1000.0;
@@ -195,6 +201,7 @@ namespace Parsek
         private static ulong UpdateSources(WaterfallPlumeSet set, WaterfallPlumeFrame frame, bool snap)
         {
             ulong changed = 0UL;
+            float airStep = set.anyVisible ? AirEpsilonLit : AirEpsilonDark;
             for (int c = 0; c < set.controllers.Length; c++)
             {
                 WaterfallPlumeController controller = set.controllers[c];
@@ -221,11 +228,15 @@ namespace Parsek
                     case WaterfallPlumeInput.Rcs:
                         moved = UpdateRcs(controller, frame.deltaTime, snap);
                         break;
+                    case WaterfallPlumeInput.Speed:
+                        moved = !float.IsNaN(frame.speed) && Follow(controller, frame.speed,
+                            set.anyVisible ? SpeedEpsilonLit : SpeedEpsilonDark, snap);
+                        break;
                     case WaterfallPlumeInput.Air:
-                        moved = Follow(controller, frame.air, set.anyVisible, snap);
+                        moved = Follow(controller, frame.air, airStep, snap);
                         break;
                     case WaterfallPlumeInput.Mach:
-                        moved = Follow(controller, frame.mach, set.anyVisible, snap);
+                        moved = Follow(controller, frame.mach, airStep, snap);
                         break;
                     case WaterfallPlumeInput.Remap:
                         moved = UpdateRemap(set, controller, frame.deltaTime, snap);
@@ -253,10 +264,10 @@ namespace Parsek
             return controller.values[i] != current;
         }
 
-        private static bool Follow(WaterfallPlumeController controller, float target, bool lit, bool snap)
+        private static bool Follow(WaterfallPlumeController controller, float target, float smallest, bool snap)
         {
             float step = Math.Abs(target - controller.values[0]);
-            if (step == 0f || (!snap && step < (lit ? AirEpsilonLit : AirEpsilonDark))) return false;
+            if (step == 0f || (!snap && step < smallest)) return false;
             controller.values[0] = target;
             return true;
         }

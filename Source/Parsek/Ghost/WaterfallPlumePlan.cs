@@ -24,6 +24,9 @@ namespace Parsek
         Air,
         /// <summary>MachController.</summary>
         Mach,
+        /// <summary>VelocityController in its surface mode: metres a second over the ground. Its orbit
+        /// and vertical modes are not modelled.</summary>
+        Speed,
         /// <summary>RandomnessController, plain or Perlin noise.</summary>
         Random,
         /// <summary>RemapController: another controller through a curve.</summary>
@@ -32,7 +35,7 @@ namespace Parsek
         Rest,
         /// <summary>LightController: a lamp's module, built by the light effect path instead.</summary>
         Light,
-        /// <summary>Anything else (custom, scalar, velocity): an effect that reads it is left out.</summary>
+        /// <summary>Anything else (custom, scalar): an effect that reads it is left out.</summary>
         Unmodelled
     }
 
@@ -164,8 +167,8 @@ namespace Parsek
         private static readonly string[] UnmodelledModifierNodes =
             { "UVOFFSETMODIFIER", "COLORLIGHTMODIFIER", "PARTICLENUMERICMODIFIER", "PARTICLECOLORMODIFIER" };
 
-        // Waterfall EffectControllersMetadata: the legacy linkedTo ids ("custom" and "velocity" are
-        // read by nothing recorded) and the new node names.
+        // Waterfall EffectControllersMetadata: the legacy linkedTo ids ("custom" is read
+        // by nothing recorded) and the new node names.
         private static readonly KeyValuePair<string, WaterfallPlumeInput>[] LegacyControllerInputs =
         {
             new KeyValuePair<string, WaterfallPlumeInput>("atmosphere_density", WaterfallPlumeInput.Air),
@@ -177,7 +180,7 @@ namespace Parsek
             new KeyValuePair<string, WaterfallPlumeInput>("rcs", WaterfallPlumeInput.Rcs),
             new KeyValuePair<string, WaterfallPlumeInput>("engineEvent", WaterfallPlumeInput.EngineEvent),
             new KeyValuePair<string, WaterfallPlumeInput>("thrust", WaterfallPlumeInput.Thrust),
-            new KeyValuePair<string, WaterfallPlumeInput>("velocity", WaterfallPlumeInput.Unmodelled),
+            new KeyValuePair<string, WaterfallPlumeInput>("velocity", WaterfallPlumeInput.Speed),
         };
 
         private static readonly KeyValuePair<string, WaterfallPlumeInput>[] ControllerNodeInputs =
@@ -189,6 +192,7 @@ namespace Parsek
             new KeyValuePair<string, WaterfallPlumeInput>("RCSCONTROLLER", WaterfallPlumeInput.Rcs),
             new KeyValuePair<string, WaterfallPlumeInput>("ATMOSPHEREDENSITYCONTROLLER", WaterfallPlumeInput.Air),
             new KeyValuePair<string, WaterfallPlumeInput>("MACHCONTROLLER", WaterfallPlumeInput.Mach),
+            new KeyValuePair<string, WaterfallPlumeInput>("VELOCITYCONTROLLER", WaterfallPlumeInput.Speed),
             new KeyValuePair<string, WaterfallPlumeInput>("RANDOMNESSCONTROLLER", WaterfallPlumeInput.Random),
             new KeyValuePair<string, WaterfallPlumeInput>("REMAPCONTROLLER", WaterfallPlumeInput.Remap),
             new KeyValuePair<string, WaterfallPlumeInput>("GIMBALCONTROLLER", WaterfallPlumeInput.Rest),
@@ -223,6 +227,9 @@ namespace Parsek
                || input == WaterfallPlumeInput.EngineOn || input == WaterfallPlumeInput.EngineEvent
                || input == WaterfallPlumeInput.Pushed;
 
+        /// <summary>A response rate that follows any step within one frame.</summary>
+        private const float SetEachFrameRate = 1e6f;
+
         private static WaterfallControllerPlan ParseController(ConfigNode node, WaterfallPlumeInput input)
         {
             var c = new WaterfallControllerPlan
@@ -238,6 +245,10 @@ namespace Parsek
             c.responseRateDown = WaterfallLightFxPlan.ParseFloat(node.GetValue("responseRateDown"), defaultRate);
             switch (input)
             {
+                case WaterfallPlumeInput.Speed:
+                    if (WaterfallLightFxPlan.ParseFloat(node.GetValue("mode"), 0f) != 0f)
+                        c.input = WaterfallPlumeInput.Unmodelled;
+                    break;
                 case WaterfallPlumeInput.EngineEvent:
                     string eventName = node.GetValue("eventName");
                     c.onIgnition = eventName == "ignition";
@@ -267,11 +278,12 @@ namespace Parsek
         /// B9PartSwitch subtype (null without one): its TEMPLATE or EFFECT nodes replace the
         /// module's own of that kind, as <c>ModuleWaterfallFX.OnLoad</c> has it.
         /// <paramref name="pushed"/> names the custom controllers an engine's own module sets, each
-        /// with that engine's id.
+        /// with that engine's id; <paramref name="throttles"/> those a module sets to the plain
+        /// throttle of the engine named (<see cref="EngineModeClusterPlan"/>).
         /// </summary>
         internal static WaterfallPlumeModulePlan ParseModule(
             ConfigNode module, ConfigNode switched, Func<string, ConfigNode> findTemplate,
-            IDictionary<string, string> pushed = null)
+            IDictionary<string, string> pushed = null, IDictionary<string, string> throttles = null)
         {
             var plan = new WaterfallPlumeModulePlan();
             if (module == null) return plan;
@@ -285,6 +297,14 @@ namespace Parsek
                 {
                     c.input = WaterfallPlumeInput.Pushed;
                     c.engineId = engineId;
+                }
+                else if (input == WaterfallPlumeInput.Unmodelled && throttles != null
+                    && throttles.TryGetValue(c.name, out engineId))
+                {
+                    // Set each frame, so it has no ramp: the config's rates are read by nothing.
+                    c.input = WaterfallPlumeInput.Throttle;
+                    c.engineId = engineId;
+                    c.responseRateUp = c.responseRateDown = SetEachFrameRate;
                 }
                 if (IndexOf(plan.controllers, c.name) >= 0) continue;
                 plan.controllers.Add(c);

@@ -914,6 +914,61 @@ namespace Parsek
             return count;
         }
 
+        /// <summary>The KIU Pack's landing hook and recovery net (plugin KIUNetRecovery, source read,
+        /// commit 7466cc9).</summary>
+        internal const string NetHookModuleName = "LHZHookProbe";
+        internal const string NetControllerModuleName = "LHZNetController";
+
+        /// <summary>
+        /// Carries regenerated part ids into a booster caught in the KIU Pack's recovery net. The hook
+        /// that holds it names the net's part by <c>persistentId</c> and the roots of both former ships
+        /// by <c>flightID</c>; the net names the hooks on its ropes by <c>persistentId</c>, in lists.
+        /// With stale ones the net finds no caught booster and its release does nothing. A value the
+        /// maps do not hold is left alone. Returns the values rewritten. Pure.
+        /// </summary>
+        internal static int RemapNetRecoveryIds(
+            ConfigNode spawnNode, Dictionary<uint, uint> pidMap, Dictionary<uint, uint> uidMap)
+        {
+            if (spawnNode == null || pidMap == null || uidMap == null) return 0;
+            int count = 0;
+            foreach (ConfigNode partNode in spawnNode.GetNodes("PART"))
+                foreach (ConfigNode moduleNode in partNode.GetNodes("MODULE"))
+                {
+                    string name = moduleNode.GetValue("name");
+                    if (name == NetHookModuleName)
+                    {
+                        RemapPidValue(moduleNode, "receiverId", pidMap, ref count);
+                        RemapPidValue(moduleNode, "sourceRootFlightId", uidMap, ref count);
+                        RemapPidValue(moduleNode, "receiverRootFlightId", uidMap, ref count);
+                    }
+                    else if (name == NetControllerModuleName)
+                    {
+                        RemapPidList(moduleNode, "hookRopePairs", pidMap, ref count);
+                        RemapPidList(moduleNode, "animatedExtraHookIds", pidMap, ref count);
+                    }
+                }
+            return count;
+        }
+
+        // "id,id" or "id:rest,id:rest".
+        private static void RemapPidList(ConfigNode node, string key, Dictionary<uint, uint> pidMap, ref int count)
+        {
+            string text = node.GetValue(key);
+            if (string.IsNullOrEmpty(text)) return;
+            string[] entries = text.Split(',');
+            int before = count;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                int end = entries[i].IndexOf(':');
+                string id = end < 0 ? entries[i] : entries[i].Substring(0, end);
+                if (!uint.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint oldPid)
+                    || !pidMap.TryGetValue(oldPid, out uint newPid)) continue;
+                entries[i] = newPid.ToString(CultureInfo.InvariantCulture) + (end < 0 ? "" : entries[i].Substring(end));
+                count++;
+            }
+            if (count > before) node.SetValue(key, string.Join(",", entries), true);
+        }
+
         private static void RemapPidValue(ConfigNode node, string key,
             Dictionary<uint, uint> pidMap, ref int count)
         {
