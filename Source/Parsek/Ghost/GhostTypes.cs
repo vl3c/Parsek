@@ -1262,6 +1262,15 @@ namespace Parsek
         public float segStartValue;
         public double segEndUT;
         public float segEndValue;
+        /// <summary>
+        /// Rotational servos: the recorded speed of one that turns without end, in RPM of its value
+        /// (<c>PartEventType.RoboticSpinRate</c>); 0 for one that is posed by its recorded angles.
+        /// </summary>
+        public float spinRpm;
+        /// <summary>Where that spin counts from: the UT of its last recorded event and the angle then.
+        /// Read only while <see cref="spinRpm"/> is not 0.</summary>
+        public double spinFromUT;
+        public double spinFromAngle;
         /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
         public bool interpolationLogged;
         /// <summary>

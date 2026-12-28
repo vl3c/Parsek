@@ -1281,7 +1281,8 @@ namespace Parsek
                     hasMovingSignal, movingSignal, positionValue, deadband, ut,
                     activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
                     roboticMotionWindows, sampleIntervalSeconds,
-                    out string movingSource, out _);
+                    out string movingSource, out _,
+                    FlightRecorder.TurnsWithoutEnd(module, moduleName));
 
                 if (loggedRoboticModuleKeys.Add(key))
                 {

@@ -51,7 +51,7 @@ namespace Parsek
             (new[] { "RecoveryPayoutScope", "RecoveryFundsEffectScope" }, "vessel recovery funds"),
             (new[] { "FxMongerGhostVolume" }, "the volume of explosions on ghosts"),
             (new[] { "HackGravity" }, "the Hack Gravity cheat block"),
-            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),
+            (new[] { "PhysicsFrame", "PartMassivePartCheck", "CheatTeleport", "DockingNodeUndockIntent", "DockingHelperUndock", "FlagPickUp", "EvaConstructionPickup", "ClawGrab" }, "flight recording"),
             (new[] { "Revert", "HighLogic_LoadScene", "FloatingOrigin", "VesselCycleReFly", "ParsekRemoval" }, "revert, rewind and scene changes"),
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
@@ -71,6 +71,7 @@ namespace Parsek
             (new[] { "Trajectories" }, "Trajectories switching off while watching"),
             (new[] { "EasyVesselSwitchFocus" }, "Easy Vessel Switch camera focus while watching"),
             (new[] { "CameraTools" }, "Camera Tools Continued while watching"),
+            (new[] { "PhysicsRangeExtender" }, "Physics Range Extender while recording and watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

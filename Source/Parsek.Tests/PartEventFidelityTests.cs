@@ -51,21 +51,24 @@ namespace Parsek.Tests
 
             // The wheel damage pair appended at 45-46 (WheelDamageRecordingTests pins them), the
             // experiment run at 47, the RCS nozzle mask at 48 and the mod part spin pair at 49-50,
-            // the mod part clip at 51, the mod part pose at 52 and a kerbal's motion at 53, a repaint at 56,
-            // so the next wave appends at 57.
+            // the mod part clip at 51, the mod part pose at 52, a kerbal's motion at 53, the rotor spin
+            // rate at 54, the arm's docked end switch at 55 and a repaint at 56, so 56 is now the highest
+            // member and the next wave appends at 57.
             Assert.Equal(47, (int)PartEventType.ScienceExperimentRun);
             Assert.Equal(48, (int)PartEventType.RCSNozzles);
             int[] all = Enum.GetValues(typeof(PartEventType)).Cast<int>().ToArray();
             Assert.Equal(51, (int)PartEventType.ModuleClipPlayed);
             Assert.Equal(52, (int)PartEventType.ModulePoseSet);
             Assert.Equal(53, (int)PartEventType.EvaMotionChanged);
+            Assert.Equal(54, (int)PartEventType.RoboticSpinRate);
+            Assert.Equal(55, (int)PartEventType.DockedEndSwitched);
             Assert.Equal(56, (int)PartEventType.PartRepainted);
             Assert.Equal(56, all.Max());
 
-            // Contiguous with no duplicates - the property that makes "append at max+1" a safe rule for the
-            // next wave - but for 54 and 55, taken by the Infernal Robotics packs' own branch.
-            Assert.Equal(55, all.Distinct().Count());
-            for (int i = 0; i <= 53; i++)
+            // Contiguous 0..56 with no gaps and no duplicates - the property that makes
+            // "append at max+1" a safe rule for the next wave.
+            Assert.Equal(57, all.Distinct().Count());
+            for (int i = 0; i <= 56; i++)
                 Assert.True(Enum.IsDefined(typeof(PartEventType), i), $"PartEventType {i} must be defined");
         }
 

@@ -125,8 +125,9 @@ namespace Parsek
         /// recorder samples continuously rather than on a state change -
         /// <see cref="PartEventType.EngineThrottle"/>,
         /// <see cref="PartEventType.RCSThrottle"/>,
-        /// <see cref="PartEventType.RCSNozzles"/> (a write per change of the fired nozzles) and
-        /// <see cref="PartEventType.RoboticPositionSample"/>. Their line count is
+        /// <see cref="PartEventType.RCSNozzles"/> (a write per change of the fired nozzles),
+        /// <see cref="PartEventType.RoboticPositionSample"/> and
+        /// <see cref="PartEventType.RoboticSpinRate"/>. Their line count is
         /// unbounded in the flight length.
         ///
         /// EVERYTHING ELSE: plain <see cref="ParsekLog.Verbose"/>, one line per
@@ -143,6 +144,7 @@ namespace Parsek
                 case PartEventType.RCSThrottle:
                 case PartEventType.RCSNozzles:
                 case PartEventType.RoboticPositionSample:
+                case PartEventType.RoboticSpinRate:
                     return true;
                 default:
                     return false;

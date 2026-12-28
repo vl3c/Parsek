@@ -604,6 +604,9 @@ namespace Parsek.Patches
             if (!ShouldRefuse(pid))
                 return true;
             GhostMapLoadPolicy.LogRefusedLoad(pid, __instance.vesselName);
+            // A range mod gave the ghost load ranges again: without zeroing them stock would ask
+            // for this load every frame.
+            GhostMapLoadPolicy.RestoreNeverLoadRanges(__instance.vesselRanges);
             return false;
         }
 

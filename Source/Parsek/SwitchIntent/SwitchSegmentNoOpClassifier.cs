@@ -699,6 +699,7 @@ namespace Parsek
                 // Robotic motion - meaningful unless the module is a wheel.
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
+                case PartEventType.RoboticSpinRate:
                     if (IsWheelRoboticEvent(evt, owner))
                     {
                         passive.WheelRobotic++;

@@ -1893,14 +1893,16 @@ eat the owner's working space. `--remove` deletes copy K >= 2 under the
 machine lock: it refuses copy 1, a dir that aliases the dev install or is
 itself a link, a live slot lock, or a KSP running from the dir, and it unlinks
 every junction first, so the delete never follows one into the dev install.
-Provisioning refuses `EC-10` while any slot lock is live. Contract:
+Provisioning refuses `EC-10` while any slot lock is live. A profile's own copy goes
+only with `--remove-finished-profile`, which the owner's cleanup command passes for a
+profile whose lanes are done; a test session never uses it. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-ferram 50580, modded-background 50620, modded-paint 50740; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-paint 50740; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2245,7 +2247,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only), then `modded-minor-planets` (modded-planets plus
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
   plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus ReStrategia,
-  operator lanes SGA-1 / SGA-2 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
+  operator lanes SGA-1 / SGA-2 only), then `modded-range` (stock-minimal plus Physics Range Extender,
+  operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
   operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-background` (stock-minimal plus Background Resource
   Processing, operator lane PP-130 only), then `modded-paint` (modded-restock plus Textures Unlimited and ReStock
   Recolour, operator lanes PP-142 / PP-143 / PP-157 / PP-158 only); inside that, spec file order. A test pins that every

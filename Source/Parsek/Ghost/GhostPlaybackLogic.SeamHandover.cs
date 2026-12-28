@@ -30,6 +30,7 @@ namespace Parsek
             to.rcsInfos = from.rcsInfos;
             to.audioInfos = from.audioInfos;
             to.roboticInfos = from.roboticInfos;
+            to.dockedArms = from.dockedArms;
             to.deployableInfos = from.deployableInfos;
             to.activeDeployableTransitions = from.activeDeployableTransitions;
             to.wheelDamageInfos = from.wheelDamageInfos;
@@ -168,6 +169,8 @@ namespace Parsek
                 state.heldPartVisual = null;
             }
             ReactivateGhostPartHierarchyForLoopRewind(state);
+            // Every arm back where a fresh build has it, before the servos are posed again.
+            RestartDockedArms(state);
 
             state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
             state.SetDecoupleSnapshot(snapshot);

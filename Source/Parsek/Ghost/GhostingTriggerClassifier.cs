@@ -80,6 +80,8 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
+                case PartEventType.DockedEndSwitched:
                 case PartEventType.ParachuteSemiDeployed:
                 case PartEventType.ParachuteRepacked:
                 case PartEventType.DeployableBroken:
