@@ -102,10 +102,6 @@ namespace Parsek
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
         internal double lastWrittenUT = double.NaN;
-
-        /// <summary>The target now; null when it cannot be read.</summary>
-        internal float? Read(object module)
-            => ModPartPoses.ReadTarget(row, target.ReadText(module), whileOn?.ReadText(module));
     }
 
     /// <summary>The recorder's side of <see cref="ModPoseRow"/>, called by <see cref="ModPartModulePoll"/>.</summary>
@@ -163,6 +159,10 @@ namespace Parsek
             return float.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
                 && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
         }
+
+        /// <summary>The target of a live module now; null when it cannot be read.</summary>
+        internal static float? Read(ModPartPoseEntry entry, object module)
+            => ReadTarget(entry.row, entry.target.ReadText(module), entry.whileOn?.ReadText(module));
 
         /// <summary>Pure: a row's target from the live or saved texts of its two members.</summary>
         internal static float? ReadTarget(ModPoseRow row, string raw, string whileRaw)
@@ -247,7 +247,7 @@ namespace Parsek
             int away = 0;
             for (int i = 0; targets != null && e.poses != null && i < e.poses.Count; i++)
             {
-                float? target = e.poses[i].Read(e.module);
+                float? target = Read(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;
