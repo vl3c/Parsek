@@ -37,7 +37,8 @@ CS4, CS4B, CS5 = ("CS-4-career-orbit-return", "CS-4b-career-tracking-station",
                   "CS-5-career-mun-flyby")
 CS6, CS6B, CS6C, CS7 = ("CS-6-career-mun-orbit", "CS-6b-career-astronaut-complex",
                         "CS-6c-career-mun-science", "CS-7-career-mun-landing")
-STAGES = (CS4, CS4B, CS5, CS6, CS6B, CS6C, CS7)
+STAGES = (CS4, CS4B, CS5, CS6, CS6B, CS6C, CS7, "CS-1-science-first-hop", "CS-2-science-engineering101")
+GAMES = ("game-three", "game-four", "science-two")
 UNFLOWN = "AUTHORED 2026-12-23, NEVER FLOWN"
 # What the flight of the first two lanes reaches.
 KERBIN = ("ReachedSpace", "Kerbin/Orbit", "Kerbin/ReturnFromOrbit")
@@ -69,7 +70,7 @@ def _patterns(spec, key="required"):
 class CommittedFilesTests(unittest.TestCase):
 
     def test_every_generated_file_is_the_committed_one_byte_for_byte(self):
-        self.assertEqual(["game-four", "game-three", "race-mun"], tool.schedule_names())
+        self.assertEqual(["game-four", "game-three", "race-mun", "science-two"], tool.schedule_names())
         for name in tool.schedule_names():
             for path, text in tool.generated(name).items():
                 self.assertEqual(text, tool.committed(path),
@@ -78,7 +79,7 @@ class CommittedFilesTests(unittest.TestCase):
     def test_no_campaign_lane_is_written_by_hand(self):
         ours = {p for n in tool.schedule_names() for p in tool.generated(n)}
         there = {"scenarios/" + os.path.basename(p) for names in (
-            "RC[A-D]-*.toml", "RACE-34[a-d]*.toml", "RACE-35[a-d]*.toml")
+            "RC[A-D]-*.toml", "RACE-34[a-d]*.toml", "RACE-35[a-d]*.toml", "RACE-52[a-d]*.toml")
             for p in glob.glob(os.path.join(HARNESS_ROOT, "scenarios", names))}
         self.assertEqual(there, {p for p in ours if p.startswith("scenarios/")})
 
@@ -497,7 +498,7 @@ class GameTests(unittest.TestCase):
                       for i, (row, by) in enumerate(rows.items())]
 
     def test_a_good_game_is_green_from_the_first_lane_to_the_last(self):
-        for name in ("game-three", "game-four"):
+        for name in GAMES:
             schedule, specs, patterns, logs, results = self._logs(name)
             for lane in schedule.lanes:
                 with self.subTest(lane=lane.lane_id):
@@ -538,6 +539,32 @@ class GameTests(unittest.TestCase):
         _patterns(specs[CS4])[:] = [p for p in _patterns(specs[CS4]) if "'Kerbin/Orbit'" not in p]
         self.assertNotIn("Kerbin/Orbit", rc._rows_taken([CS4], specs))
 
+    def test_a_science_game_has_an_empty_board_and_says_its_mode(self):
+        schedule, views, specs = self._load("science-two")
+        registry = tool._load("coverage", "registry.toml")
+        self.assertEqual([("Ana", 0), ("Bob", 1), ("Ana", 2), ("Bob", 3)],
+                         [(l.player.name, len(schedule.before(l))) for l in schedule.lanes])
+        for lane in schedule.lanes:
+            spec, view = specs[lane.lane_id], views[lane.lane_id]
+            self.assertEqual(({}, {}), (view.synced, view.shared))
+            self.assertIn("nobody has a first", spec["description"])
+            self.assertTrue(spec["expectations"]["race"]["board"]["empty"])
+            self.assertIn("science-mode", spec["dimensionsCovered"]["D14"])
+            self.assertNotIn("career", spec["dimensionsCovered"]["D14"])
+            self.assertIn("science-game", spec["dimensionsCovered"]["D19"])
+            found = hlib.validate_spec(spec, registry)
+            self.assertTrue(found.ok, found.errors)
+        same = [specs[l]["driver"]["missionParams"] for l in ("RACE-52a1-first-hop", "RACE-52b1-same-hop")]
+        self.assertEqual(same[0], same[1])
+        self.assertGreater(same[1]["recoverMinScienceGain"], 0)
+
+    def test_a_first_that_turns_up_in_a_science_game_reds_its_lane(self):
+        _, _, patterns, logs, _ = self._logs("science-two")
+        lane_id = "RACE-52b1-same-hop"
+        one = logs[lane_id].replace("board count=0 ", "board count=1 ")
+        self.assertNotEqual(one, logs[lane_id])
+        self.assertEqual(2, sum(1 for p in patterns[lane_id] if not re.search(p, one)))
+
     def test_a_level_end_is_refused(self):
         players = [rc.Player(n, "p_" + str(i) * 32, i) for i, n in enumerate(("Ana", "Bob"))]
         with self.assertRaises(rc.ScheduleError):
@@ -550,7 +577,7 @@ class GameStagingTests(unittest.TestCase):
     "flight" that adds one standing to the player's folder."""
 
     def test_every_lane_starts_as_the_right_player_with_the_right_folder(self):
-        for name in ("game-three", "game-four"):
+        for name in GAMES:
             with self.subTest(game=name), tempfile.TemporaryDirectory(prefix="games-") as tmp:
                 self._play(name, tmp)
 
@@ -635,6 +662,7 @@ class ScheduleRefusalTests(unittest.TestCase):
 
         for fragment, change in (
                 ("schema must be 1", lambda t: t.update(schema=2)),
+                ("harvest.expectMode is one of", lambda t: t["harvest"].update(expectMode="SANDBOX")),
                 ("unknown key 'nope'", lane(0, nope=1)),
                 ("no player 'Eve'", lane(0, player="Eve")),
                 ("begins RCB-<turn>-", lane(1, id="RCA-9-x")),

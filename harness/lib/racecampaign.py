@@ -50,6 +50,9 @@ END_FAR_OFF = "2099-12-31T00:00:00Z"
 GATE_SYNCED = "synced"
 GATE_SHARED = "shared"
 GATES = (GATE_SYNCED, GATE_SHARED)
+# What a lane covers, by the mode its harvest must find.
+MODE_COVERS = {"CAREER": (["career"], ["campaign"]),
+               "SCIENCE_SANDBOX": (["science-mode"], ["campaign", "science-game"])}
 
 KERBIN_DAY_SECONDS = 21600
 SHORT_ID_LENGTH = 8          # RaceIds.ShortLength
@@ -202,6 +205,8 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
     keys(obj, SCHEDULE_KEYS, "schedule")
     if obj.get("schema") != SCHEDULE_SCHEMA:
         problems.append("schema must be %d" % SCHEDULE_SCHEMA)
+    if (obj.get("harvest") or {}).get("expectMode", "CAREER") not in MODE_COVERS:
+        problems.append("harvest.expectMode is one of %s" % ", ".join(MODE_COVERS))
     for key in ("name", "description", "startFolder", "overlay"):
         if not isinstance(obj.get(key), str) or not obj.get(key):
             problems.append("%s is required" % key)
@@ -670,10 +675,13 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
         t for t in flight.get("tags", []) if t not in ("campaign", "flown", "pending-flight")
         and t[:3] != "CS-" and lane.flies]
     what = ("%s flown in a race on day %d, between two exchanges with the shared folder that show "
-            "who holds which first" % (" and ".join(lane.sources), lane.day)) if lane.flies \
+            "%s" % (" and ".join(lane.sources), lane.day,
+                    "who holds which first" if view.synced or view.shared
+                    else "that nobody has a first")) if lane.flies \
         else "one last exchange with the shared folder, without a flight, that shows who holds " \
              "which first" + (", after the end date" if schedule.ends else "")
     scenes = ["scene-ksc"] + (["scene-editor", "scene-flight"] if lane.flies else [])
+    modes, covers = MODE_COVERS[schedule.harvest.get("expectMode", "CAREER")]
     race_fixture: Dict[str, Any] = {
         "sharedFolder": hlib.RACE_SHARED_HANDOVER if lane.folders else schedule.start_folder}
     overlay: Dict[str, Any] = {"from": schedule.overlay, "slot": lane.player.slot}
@@ -699,8 +707,7 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "raceOverlay": overlay,
         },
         "driver": driver,
-        "dimensionsCovered": {"D14": ["career"] + scenes,
-                              "D19": ["campaign"]},
+        "dimensionsCovered": {"D14": modes + scenes, "D19": covers},
         "expectations": {
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
             "recordings": {**flight["expectations"]["recordings"], "count": dict(count)},
@@ -708,7 +715,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
                      # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
                      # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
                      "board": {"gating": True, "readings": readings,
-                               **({"final": True} if schedule.ends and not lane.flies else {})}},
+                               **({"final": True} if schedule.ends and not lane.flies else {}),
+                               **({} if view.synced or view.shared else {"empty": True})}},
             "logContracts": {"required": required, "forbidden": forbidden},
         },
         "runtime": {"budgetSeconds": budget},

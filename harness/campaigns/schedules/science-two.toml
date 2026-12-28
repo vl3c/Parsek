@@ -1,0 +1,78 @@
+# A science game of two scripted players over one evening (docs/dev/plans/multiplayer/r7-owner-review.md, section 6,
+# gap 8): experiments, reports and recoveries with a rival's flights in the game.
+#
+# THE SAME EXPERIMENTS, EACH FOR THEMSELVES. Ana flies the science career's first hop. Bob joins, has her flight, and
+# flies the same hop with the same readings: the mission wants more science of them than a second reading of the
+# same places pays, so his turn is red if hers count as his. Then each of them buys Engineering 101, which Bob cannot
+# do if her purchase came to him, and flies the second stage, which reads KSP's own save against Parsek's books at
+# the end. Nobody reaches a row of the ladder, so every board is empty.
+#
+# lib/racecampaign.py holds the rules, race-mun.toml explains the keys of a lane, and harness/README.md
+# ("The race campaign") the ones a game with a joining player needs. Change this table, never a generated file, then run
+#
+#   cd harness && python tools/build_race_campaign.py
+
+schema = 1
+name = "science-two"
+prefix = "RACE-52"
+description = "Two players fly the same experiments in a science game, and each earns their own science."
+startFolder = "fixtures/race/science-start"
+overlay = "fixtures/race-overlay/plain-science"
+
+[harvest]
+keepParsek = true
+allowNoVessel = true
+expectMode = "SCIENCE_SANDBOX"
+
+[[player]]
+name = "Ana"
+id = "p_11111111111111111111111111111111"
+slot = 0
+
+[[player]]
+name = "Bob"
+id = "p_22222222222222222222222222222222"
+slot = 2
+joinLook = 1
+
+[[lane]]
+id = "RACE-52a1-first-hop"
+player = "Ana"
+from = ["CS-1-science-first-hop"]
+day = 2
+second = 360
+folder = "start"
+gate = "shared"
+status = "AUTHORED 2026-12-28, NEVER FLOWN"
+
+# No science flight has started from site 2 yet: where the capsule comes down may add or save a recording.
+[[lane]]
+id = "RACE-52b1-same-hop"
+player = "Bob"
+from = ["CS-1-science-first-hop"]
+day = 3
+second = 360
+folder = "RACE-52a1-first-hop"
+gate = "shared"
+countSlack = 1
+status = "AUTHORED 2026-12-28, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-52a2-engineering"
+player = "Ana"
+from = ["CS-2-science-engineering101"]
+day = 4
+second = 360
+folder = "RACE-52b1-same-hop"
+gate = "shared"
+status = "AUTHORED 2026-12-28, NEVER FLOWN"
+
+[[lane]]
+id = "RACE-52b2-engineering"
+player = "Bob"
+from = ["CS-2-science-engineering101"]
+day = 5
+second = 360
+folder = "RACE-52a2-engineering"
+gate = "shared"
+status = "AUTHORED 2026-12-28, NEVER FLOWN"

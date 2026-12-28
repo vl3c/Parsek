@@ -34719,8 +34719,8 @@ class RaceTagConventionTests(unittest.TestCase):
                          ["RACE-1", "SITES-1"])
 
 
-# The games of three and four players (campaigns/schedules/game-three.toml and
-# game-four.toml), of the campaign's generator: armed from the first flight, as T-57's are.
+# The games of three and four players and the science game of two (campaigns/schedules/game-three.toml,
+# game-four.toml and science-two.toml), of the campaign's generator: armed from the first flight, as T-57's are.
 RACE_GAME_SPECS = {"RACE-34a1-orbit-alone.toml",
                    "RACE-34a2-all-together.toml",
                    "RACE-34b1-orbit-alone.toml",
@@ -34735,7 +34735,11 @@ RACE_GAME_SPECS = {"RACE-34a1-orbit-alone.toml",
                    "RACE-35c2-mun-flyby.toml",
                    "RACE-35c3-final-board.toml",
                    "RACE-35d1-earliest-orbit.toml",
-                   "RACE-35d2-final-board.toml"}
+                   "RACE-35d2-final-board.toml",
+                   "RACE-52a1-first-hop.toml",
+                   "RACE-52a2-engineering.toml",
+                   "RACE-52b1-same-hop.toml",
+                   "RACE-52b2-engineering.toml"}
 
 
 class RaceSharedFolderSpecTests(unittest.TestCase):

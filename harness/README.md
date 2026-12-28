@@ -1923,6 +1923,7 @@ says (multiplayer T-51, `lib/raceboard.py`). Only a spec with the block gets the
 gating = false                          # report-only until two reading runs
 readings = ["rcb1-synced", "rcb1-shared"]   # MissionMark labels, each after a ListHandles kind=board
 final = false                           # true: a lane after the end date, see below
+empty = false                           # true: flights that reach no row of the ladder
 ```
 
 The expected holder of a row is the player whom stock awarded it first. That comes from
@@ -1946,6 +1947,8 @@ award). With `final = true`, for a lane that only looks after the end date, each
 also held against the last `Final board:` line of the log: the holders and their dates, the
 winners (the highest sum by `LADDER`) and a counted share of every player who reached
 anything. When the last lane of every player passes, all of them had the same final board.
+With `empty = true`, for a game whose flights reach no row (`science-two`), an empty board at every reading is
+the `PASS`, and a row that stock awarded to anybody the `FAIL`.
 The campaign lanes have the block; a lane that arms it names itself in
 `RACE_BOARD_ARMED_SPECS` in `lib/test_hlib.py`. `tools/mutation_check.py --race-only` gives
 each first on each board to the other player, to nobody and leaves it out, and wants red.
@@ -2933,7 +2936,7 @@ cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --n
   chains. Past CS-6 a chained replay can red on count windows read off the
   committed hosts (todo CS-LADDER-CHAIN-PINS).
 
-- **The race ladders** `campaigns/race-mun.toml`, `game-three.toml` and `game-four.toml` are generated;
+- **The race ladders** `campaigns/race-mun.toml`, `game-three.toml`, `game-four.toml` and `science-two.toml` are generated;
   see the next section.
 
 Decisions: `lib/campaign.py`; tests: `lib/test_campaign.py`, whose shell smoke
@@ -3009,7 +3012,12 @@ section 5. They use keys `race-mun` does not:
   folder, find the final board the oracle works out (`final = true`) and be told who won; the
   generator works the winner out from `raceboard.LADDER` and refuses a level end.
 
-`test_race_campaign.GameTests` plays both games as log lines through every pattern and the oracle and
+**The science game** `science-two` (lanes `RACE-52<player><turn>`) is a fourth schedule, over CS-1 and CS-2: Bob flies the
+same experiments after Ana, with her flight in his game, and has to earn their science himself. `[harvest] expectMode`
+gives a schedule's lanes their coverage (`career`, or `science-mode` and `science-game`), and a lane on whose
+boards nobody can hold a row declares the oracle's `empty = true`.
+
+`test_race_campaign.GameTests` plays the games as log lines through every pattern and the oracle and
 turns single lanes red; `GameStagingTests` stages every lane with run.py's and the runner's own code.
 
 xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for

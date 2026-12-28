@@ -896,7 +896,7 @@ The owner, 2026-12-26: "invest in multiplayer polish, writing gameplay tests for
 | 5 | A science game, which the design expects rivals to pick: every lane was a career or a sandbox | RACE-40 |
 | 6 | The end date passes while somebody flies | RACE-41 |
 | 7 | Launching from site 2, 3 or 4 beside a rival who launches from the same one | open; a rule, not a gap: no two players share a site. RACE-39 has the desert pad, the only shared one |
-| 8 | Experiments, reports and recoveries in a science game with a rival, over an evening | open: a science campaign of two, by `racecampaign.py` over CS-1 and CS-2; about 15 minutes of flight. The next one to build |
+| 8 | Experiments, reports and recoveries in a science game with a rival, over an evening | `science-two`, RACE-52a1 to b2: Ana and Bob fly CS-1 and then CS-2 in turns, the same experiments, each for their own science. Written 2026-12-28, not flown yet |
 | 9 | A rival's kerbal who walks, plants a flag or flies with the jetpack beside mine | open: RACE-39's stands. Needs a recorded walk in a race folder |
 | 10 | A rival's rover or plane passing close to mine on the ground at speed | open: needs a harvested ground drive; RACE-36's cell would watch it as it is |
 | 11 | A rewind to before a rival's flight while that flight is in the air beside me | open: RACE-3 rewinds with the rival far away. A stage more in RACE-36, once it has flown |
