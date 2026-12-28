@@ -245,9 +245,9 @@ namespace Parsek.Tests
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "RestoredFromCommittedTreeThisFrame", "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint",
                 "ShipRowOf", "Tail")
-            .Add("names the path a read view holds; 0 on every stored recording",
+            .Add("what a read view holds of its launch; not set on every stored recording",
                 CutFate.FirstHalf, JoinFate.Earlier,
-                "ViewPathKey")
+                "ViewPathKey", "ViewLeftOn")
             .Add("a cache that checks what it was built from",
                 CutFate.FirstHalf, JoinFate.Earlier,
                 "CoastBridgeCache", "SegmentBodyDisplayLabelCacheValid", "SegmentBodyDisplayLabelCache",
@@ -451,7 +451,7 @@ namespace Parsek.Tests
             "BodyTransitionSequenceCacheTrackSectionCount", "BodyTransitionSequenceCacheSegmentBodyName",
             "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
             "RestoredFromCommittedTreeThisFrame", "cachedPreReFlyAnchorRecordingSessionId",
-            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "Tail", "ViewPathKey",
+            "IsDetachedSyntheticSnapshot", "CommittedTreePositionHint", "ShipRowOf", "Tail", "ViewPathKey", "ViewLeftOn",
             "boundsMemo",
         };
 

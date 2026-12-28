@@ -1,6 +1,7 @@
 // The table "Every pair of bodies" of the page: works it out by the rules for whole routes and writes it into src/pairs.json. Run it after a
-// change of the rules (about 20 seconds):
-//   node check/pairs.js            write both planet systems, both halves
+// change of the rules (about a minute):
+//   node check/pairs.js            write all planet systems, both halves
+//   node check/pairs.js jnsq       write only this one again
 //   node check/pairs.js --check 5  only compare every 5th pair of the file with the rules
 // The two halves come from different rules: "ideal" from src/route.js, "today" from src/today.js.
 const fs = require("fs"),
@@ -31,8 +32,9 @@ if (process.argv[2] == "--check") {
   console.log("pairs", n, "bad", bad);
   process.exit(bad ? 1 : 0);
 }
-const out = {};
-for (const s in SYSTEMS) {
+const only = process.argv[2],
+  out = only ? JSON.parse(fs.readFileSync(FILE, "utf8")) : {};
+for (const s of only ? [only] : Object.keys(SYSTEMS)) {
   useSystem(s);
   out[s] = Object.fromEntries(Object.entries(HALF).map(([half, runs]) => [half, NAMES.map((a) => NAMES.map((b) => sec(pairTime(a, b, runs))))]));
 }
