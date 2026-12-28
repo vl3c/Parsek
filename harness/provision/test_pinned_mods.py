@@ -496,6 +496,15 @@ class PinnedModArtifactTests(unittest.TestCase):
                                       ["CustomPreLaunchChecks"]),
             "kscswitcher": ("2.2.0.0", "8f0d506f6683a08ae590411d0d344c92d81ff0190009680ed38769813683e5c0",
                             ["KSCSwitcher"]),
+            # 2026-12-28, hashed in the owner's CKAN download folder.
+            "kscenhanced": ("2.0.0", "57ca03660dc9ce855d0e6a2b1b4e84c90c153b5a1f996ed8269da9c06a4144a5",
+                            ["KSCEnhanced"]),
+            "stockalikestructures": ("0.0.12", "98bcf208f05939ff5c2e5d0d49c26b8f9a7a308e495c9cfb05037e0e3127b8cf",
+                                     ["OSSNTR"]),
+            "ordinarykonstruction": ("0.1.4c", "a4e8c99b779d6d3a22589e55f5394e4a5920132dbf6cd8f73cf22bfd2783c380",
+                                     ["OrdinaryKonstruction"]),
+            "tundraspacecenter": ("2.0.2", "80c38009a505ef8ee2e07515cf9181f96e449e976d59a791a885dc03c84168b6",
+                                  ["TundraSpaceCenter"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -505,6 +514,14 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-sites.toml"}, holders)
+
+    def test_the_ksc_enhanced_packs_are_seeded_never_downloaded(self):
+        seeded = {k for k, pin in self.pins.items() if isinstance(pin, dict) and pin.get("seedOnly")}
+        self.assertEqual({"kscenhanced", "stockalikestructures", "ordinarykonstruction",
+                          "tundraspacecenter"}, seeded)
+        self.assertEqual(seeded, {a.comp for a in provlib.all_pinned_artifacts(self.pins) if a.seed_only})
+        self.assertEqual(seeded, {a.comp for a in provlib.pinned_mod_artifacts(
+            self.pins, _load("profiles/modded-sites.toml")) if a.seed_only})
 
     def test_the_hidden_planet_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
@@ -747,6 +764,19 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.assertEqual(("pr", "1.0", self.sha), (rec["pin"], rec["version"], rec["sha256"]))
         self.assertEqual(self.provision._content_tree_hash(self._inst("PR"), ctx), rec["treeHash"])
         self.assertTrue(any("re-hash" in l and "OK" in l for l in ctx.log_lines))
+
+    def test_a_seed_only_pin_comes_from_the_cache_and_is_never_downloaded(self):
+        self.pins["pr"]["seedOnly"] = True
+        art = provlib.pinned_mod_artifacts(self.pins, self.profile)[0]
+        ctx = self._ctx()
+        self.assertIsNone(self.provision._fetch_artifact(ctx, art)[0])
+        self.assertTrue(ctx.aborted)
+        self.assertIn("--seed-cache-from", ctx.abort_reason)
+        self._seed(self.zip)
+        ctx = self._ctx()
+        self.assertEqual(self.zip, self.provision._fetch_artifact(ctx, art)[0])
+        self.assertFalse(ctx.aborted)
+        self.assertEqual([], self.downloads)
 
     def test_a_repository_folder_is_copied_fresh_and_recorded_beside_the_pins(self):
         self.profile["optionalMods"] = [{"name": "ParsekTestLaunchSites", "required": True,

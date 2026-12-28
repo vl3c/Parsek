@@ -2230,8 +2230,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
   operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
   mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
-  Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs and
-  KSC Switcher, operator lanes KKS-1 / KSW-1 only), then `modded-planes`, `modded-rockets` and
+  Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs,
+  KSC Enhanced and KSC Switcher, operator lanes KKS-1 / KSW-1 / KSCE-1 / KSCE-2 only), then `modded-planes`, `modded-rockets` and
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
