@@ -41,6 +41,16 @@ namespace Parsek
         /// <summary>The turn at a date, for a body that turns once in <paramref name="rotationPeriodSeconds"/>.</summary>
         internal double TurnAt(double gameUT, double rotationPeriodSeconds)
             => Stands && !InSpace ? TurnDegrees + 360.0 * ((gameUT - GameUT) / rotationPeriodSeconds) : TurnDegrees;
+
+        internal const double SameDegrees = 1e-6;
+
+        internal static bool IsSameTilt(in TrajectoryMath.AxisTurn? a, in TrajectoryMath.AxisTurn? b)
+        {
+            if (!a.HasValue || !b.HasValue)
+                return a.HasValue == b.HasValue;
+            a.Value.Inverse().After(b.Value).ToAxisPlace(out _, out _, out double degrees);
+            return Math.Abs(degrees) < SameDegrees;
+        }
     }
 
     /// <summary>A recording in one launch. Between two stretches, and outside them, it is not drawn.</summary>
@@ -86,7 +96,7 @@ namespace Parsek
             {
                 if (tilt.Key != stretch.Body || !HasTurnOfItsBody(stretch))
                     continue;
-                if (LaunchStretchReader.IsSameTilt(tilt.Value, stretch.Tilt))
+                if (LaunchStretch.IsSameTilt(tilt.Value, stretch.Tilt))
                     return number;
                 number++;
             }
@@ -128,7 +138,7 @@ namespace Parsek
         // An aimed launch meets its station to within some ten thousandths of a second, and the ship makes them up on its way:
         // at most about two metres along its path. That is not said.
         private const double MostHurrySeconds = 1e-3;
-        private const double SameDegrees = 1e-6;
+        private const double SameDegrees = LaunchStretch.SameDegrees;
         /// <summary>How closely the date of a change is found.</summary>
         private const double EdgeSeconds = 1e-3;
         private const int MostParts = 4000;
@@ -254,7 +264,7 @@ namespace Parsek
                 {
                     if (!DrawnLaunch.HasTurnOfItsBody(stretch))
                         continue;
-                    if (!drawn.Tilts.Exists(t => t.Key == stretch.Body && IsSameTilt(t.Value, stretch.Tilt)))
+                    if (!drawn.Tilts.Exists(t => t.Key == stretch.Body && LaunchStretch.IsSameTilt(t.Value, stretch.Tilt)))
                         drawn.Tilts.Add(new KeyValuePair<string, TrajectoryMath.AxisTurn?>(stretch.Body, stretch.Tilt));
                     if (stretch.Tilt.HasValue && stretch.Stands && !stretch.InSpace)
                         refusal = refusal ?? Tilted + ":" + ship.RecordingId + "@" + stretch.RecordedUT.ToString("F1", CultureInfo.InvariantCulture);
@@ -454,7 +464,7 @@ namespace Parsek
                 how = Going.InSpace;
                 return true;
             }
-            if (a.Body != b.Body || !IsSameTilt(a.Tilt, b.Tilt) || a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
+            if (a.Body != b.Body || !LaunchStretch.IsSameTilt(a.Tilt, b.Tilt) || a.On.HasValue != b.On.HasValue || a.OnItsOwn != b.OnItsOwn || (a.On.HasValue && !IsSameOrbit(a.On.Value, b.On.Value)))
                 return false;
             if (Math.Abs((ClockUT(b.UT) - b.RecordedUT) - (ClockUT(a.UT) - a.RecordedUT)) < SameSeconds)
                 return IsSameTurn(a.TurnDegrees, b.TurnDegrees);
@@ -473,14 +483,6 @@ namespace Parsek
         }
 
         private static bool IsSameTurn(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360.0)) < SameDegrees;
-
-        internal static bool IsSameTilt(in TrajectoryMath.AxisTurn? a, in TrajectoryMath.AxisTurn? b)
-        {
-            if (!a.HasValue || !b.HasValue)
-                return a.HasValue == b.HasValue;
-            a.Value.Inverse().After(b.Value).ToAxisPlace(out _, out _, out double degrees);
-            return Math.Abs(degrees) < SameDegrees;
-        }
 
         private static bool IsSameOrbit(in OrbitSegment a, in OrbitSegment b)
             => a.bodyName == b.bodyName && a.semiMajorAxis == b.semiMajorAxis && a.eccentricity == b.eccentricity && a.inclination == b.inclination
@@ -823,7 +825,7 @@ namespace Parsek
         }
 
         private static bool GoesOn(in LaunchStretch a, in LaunchStretch b)
-            => a.AtStation == b.AtStation && a.Body == b.Body && IsSameTilt(a.Tilt, b.Tilt) && a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
+            => a.AtStation == b.AtStation && a.Body == b.Body && LaunchStretch.IsSameTilt(a.Tilt, b.Tilt) && a.Stands == b.Stands && a.InSpace == b.InSpace && (!a.Stands || a.InSpace)
                 && b.GameUT - a.UntilUT < EdgeSeconds && Math.Abs(a.RecordedAt(b.GameUT) - b.RecordedUT) < SameSeconds && IsSameTurn(a.TurnDegrees, b.TurnDegrees)
                 && (a.Orbit.HasValue ? b.Orbit.HasValue && IsSameOrbit(a.Orbit.Value, b.Orbit.Value) : !b.Orbit.HasValue);
     }

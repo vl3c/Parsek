@@ -384,6 +384,38 @@ namespace Parsek.Tests.LoopRules
             Assert.Single(source.Loops().Planned);
         }
 
+        /// <summary>The launches of a tour are searched for anew each time KSP runs, for seconds. Until they are found the others go
+        /// on seeing what they were told.</summary>
+        [Theory]
+        [InlineData("eve-orbit-recorded")]
+        [InlineData("jool-fast-trip-recorded")]
+        public void WhileALaunchIsSearchedFor_WhatWasSharedOfTheLoopStays(string fixture)
+        {
+            Fly(fixture);
+            Share(flight.NowUT);
+            string text = StandingCodec.LoopsText(rows);
+            List<List<double>> told = rows.Select(r => r.Launches.Select(l => l.UT).ToList()).ToList();
+            LoopFlight.ForgetSearches();
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = false;
+            flight.NowUT = told[0][0] + 10.0;
+            Plan();
+            source = Source();
+            string token = source.LoopsToken(rows);
+            Assert.True(UnitOf(0).Launches.IsBeingWorkedOut(flight.NowUT), "found at once: this shows nothing");
+            Assert.Contains(flight.Tree.Id, source.Loops().NotRead);
+            Assert.Empty(source.Loops().Planned);
+            Assert.Equal(token, source.LoopsToken(rows));
+            Assert.Equal(text, StandingCodec.LoopsText(LoopRows.Next(rows, source.Loops(), flight.Tree.Recordings.Keys.ToDictionary(id => id, id => flight.Tree.Id), new string[0])));
+            Assert.DoesNotContain(log, l => l.Contains("loop not shared"));
+
+            MissionRelaunchSchedule.SearchesAtOnceForTesting = true;
+            Share(flight.NowUT);
+            Assert.Equal(told.Count, rows.Count);
+            Assert.All(rows, r => Assert.Null(r.UntilUT));
+            for (int i = 0; i < told.Count; i++)
+                Assert.Equal(told[i], rows[i].Launches.Take(told[i].Count).Select(l => l.UT));
+        }
+
         /// <summary>An arc takes long to work out for a frame of a flight.</summary>
         [Theory]
         [InlineData("duna-direct-recorded", 0)]

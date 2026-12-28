@@ -155,13 +155,14 @@ namespace Parsek
                 }
                 if (launch.Orbits.Count != orbits[launch.Way])
                     return Bad(KeyOrbit, out reason);
+                int mostTilt = loop.LoopWays[launch.Way].MostTilt;
                 foreach (string text in node.GetValues(KeyTilt))
                 {
                     StandingLoopTilt tilt;
                     if (!TryReadTilt(text, out tilt, out reason))
                         return false;
                     // More than one at a body only where a part names it.
-                    if (launch.Tilts.Count(t => t.BodyName == tilt.BodyName) > loop.LoopWays[launch.Way].MostTilt || launch.Tilts.Count == MaxLoopTilts)
+                    if (launch.Tilts.Count(t => t.BodyName == tilt.BodyName) > mostTilt || launch.Tilts.Count == MaxLoopTilts)
                         return Bad(KeyTilt, out reason);
                     launch.Tilts.Add(tilt);
                 }

@@ -90,8 +90,7 @@ namespace Parsek
                     continue;
                 if ((open.TryGetValue(list, out row) ? LoopLaunches.Ahead(row, nowUT) : list.Ahead(nowUT)) <= LoopLaunches.FewAhead)
                     list.FillUp(nowUT);
-                while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook)
-                    list.ReadOne(nowUT);
+                while (!list.IsRead && watch.Elapsed.TotalMilliseconds < LaunchesMsPerLook && list.ReadOne(nowUT)) { }
                 if (list.IsRead)
                     loopReader.SayRead(list);
             }

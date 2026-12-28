@@ -41,7 +41,7 @@ namespace Parsek.Tests.LoopRules
             internal int Launches, Stretches, OwnOrbits, Waits, Jumps, Places, Unplaced, Beside;
             internal int Hurries;
             internal double LongestMs, WorstMetres, WorstFadingMetres, MostSeconds;
-            internal string Worst;
+            internal string Worst, WorstFading;
             internal readonly List<string> Refused = new List<string>();
         }
 
@@ -124,7 +124,13 @@ namespace Parsek.Tests.LoopRules
                         double off = (place - ghosts[0].Pos).magnitude;
                         if (OffsetFades(f.Committed[i], ghosts[0].ReplayUT))
                         {
-                            told.WorstFadingMetres = Math.Max(told.WorstFadingMetres, off);
+                            if (off >= told.WorstFadingMetres)
+                            {
+                                told.WorstFadingMetres = off;
+                                Vector3d its = ghosts[0].Pos - world.BodyPos(ghosts[0].Body, ut), replayed = place - world.BodyPos(ghosts[0].Body, ut);
+                                told.WorstFading = FormattableString.Invariant($"{what} recorded {ghosts[0].ReplayUT:F3} said {at.RecordedAt(clock):F3} last sample {f.Committed[i].Points[f.Committed[i].Points.Count - 1].ut:F3}")
+                                    + FormattableString.Invariant($" turn {at.TurnDegrees:F4} own {its.x:F1} {its.y:F1} {its.z:F1} replay {replayed.x:F1} {replayed.y:F1} {replayed.z:F1} round {ghosts[0].Body}{(at.Orbit.HasValue ? " own orbit" : "")}");
+                            }
                             continue;
                         }
                         if (!(off <= told.WorstMetres))
@@ -222,7 +228,7 @@ namespace Parsek.Tests.LoopRules
             // While that one waits on its parking orbit it goes round as far beside it as its last sample was; it is told on it.
             // The depot of the other one is told beside the ship that flies to it, whose samples are seconds apart: the own game draws it up to 5 m off.
             Assert.True(told.WorstMetres < (fixture == "minmus-station-recorded" ? 8.0 : fixture == "depot-route-recorded" ? 5.0 : 1.0), told.WorstMetres + " m: " + told.Worst);
-            Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out");
+            Assert.True(told.WorstFadingMetres < 500.0, told.WorstFadingMetres + " m while an offset fades out: " + told.WorstFading);
         }
 
         // No committed loop that is said changes a wait today, so the waits are changed here by hand: the first launch flies two

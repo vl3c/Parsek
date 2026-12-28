@@ -169,11 +169,17 @@ namespace Parsek
             }
         }
 
-        /// <summary>Reads one launch more.</summary>
-        internal void ReadOne(double nowUT)
+        /// <summary>Reads one launch more. False when there is nothing to read for now: which launch flies, or leaves next, is still
+        /// being searched for. The list is not read until then, so nothing is said of the loop.</summary>
+        internal bool ReadOne(double nowUT)
         {
             if (IsRead)
-                return;
+                return true;
+            if (IsSearchedFor(nowUT))
+            {
+                ParsekLog.VerboseOnChange(Tag, "loop-launches." + Key, "searched", "loop launches wait for the search: tree=" + TreeId);
+                return false;
+            }
             var watch = Stopwatch.StartNew();
             bool any, said = false;
             double launchUT;
@@ -213,12 +219,23 @@ namespace Parsek
             longestMs = Math.Max(longestMs, ms);
             int ahead = Ahead(nowUT);
             if (any && ahead < Wanted && ms <= LongMs)
-                return;
+                return true;
             IsRead = true;
             restsUntilUT = ahead > 0 && ahead < Wanted ? looked[looked.Count - ahead] : double.NegativeInfinity;
             ParsekLog.VerboseOnChange(Tag, "loop-launches." + Key, newest.ToString(CultureInfo.InvariantCulture), string.Format(CultureInfo.InvariantCulture,
                 "loop launches read: tree={0} launches={1} ahead={2} last={3:F0} ms={4:F1} longestMs={5:F1}" + (Ship > 0 ? " ship={6}" : ""),
                 TreeId, Launches.Count, ahead, looked.Count > 0 ? looked[looked.Count - 1] : double.NaN, totalMs, longestMs, Ship));
+            return true;
+        }
+
+        // The launches of a tour are found one after the other, anew each time KSP runs. Until the search is past the clock the
+        // last one found may have left long ago, and none is not that none flies. Asking does a share of the work.
+        private bool IsSearchedFor(double nowUT)
+        {
+            if (!unit.Launches.IsBeingWorkedOut(nowUT))
+                return false;
+            unit.Launches.TryGetActive(nowUT, out _);
+            return unit.Launches.IsBeingWorkedOut(nowUT);
         }
 
         private bool TryNext(double nowUT, out long launch, out double launchUT)

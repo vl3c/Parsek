@@ -95,7 +95,7 @@ namespace Parsek
             if (aimed == null || !aimed.TryTellMove(at, out OrbitSegment? coast, out OrbitSegment then, out Vector3d offset))
                 return;
             // The way there is as far from the station as it was from the recorded one with both turned alike.
-            if (!IsSameTilt(look.Tilt, aimed.Tilt))
+            if (!LaunchStretch.IsSameTilt(look.Tilt, aimed.Tilt))
             {
                 look = Refuse(look, Tilted, rows[index], at);
                 return;
