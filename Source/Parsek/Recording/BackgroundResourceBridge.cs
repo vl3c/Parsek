@@ -16,13 +16,13 @@ namespace Parsek
     /// <c>BackgroundResourceProcessor</c>: a rate per tank, the clock <c>lastUpdate</c> the amounts
     /// are true at, and the time of the next change of a rate. The ship's own tank snapshots
     /// (<c>ProtoPartResourceSnapshot.amount</c>) are written only at such a change, so between two
-    /// of them they are old. Three rules follow, each a no-op without the mod:
+    /// of them they are old. Four rules follow, each a no-op without the mod:
     /// <list type="bullet">
     /// <item>whoever reads or writes the tanks of an unloaded ship settles it first
     /// (<see cref="Settle"/>), and says so after a write (<see cref="NoteTanksChanged"/>), or a
     /// converter that stopped on a full tank never starts again;</item>
-    /// <item>the mod must hold the tanks the ship has now (<see cref="LinkTanks"/>): stock makes a
-    /// new <c>ProtoVessel</c> after the mod has looked at a ship that unloads;</item>
+    /// <item>the mod must hold the snapshots a ship has after it unloads (<see cref="NoteUnloaded"/>):
+    /// stock makes a new <c>ProtoVessel</c> once the mod has looked at it;</item>
     /// <item>a Parsek time jump is not production time (<see cref="SkipJumpedSpan"/>);</item>
     /// <item>a recorded ship's snapshot carries the state of the moment it was taken or none
     /// (<see cref="RecordLoadedState"/>, <see cref="StripStaleState"/>), and the ship put back
@@ -209,8 +209,7 @@ namespace Parsek
         /// Writes the amounts an unloaded ship's tanks hold at <paramref name="ut"/> into its tank
         /// snapshots, at the rates that hold now. The amounts are never stepped back.
         /// </summary>
-        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel,
-            List<ProtoPartSnapshot> parts, double ut, bool throughDueChange)
+        internal static SettleOutcome SettleModule(Members m, object module, Vessel vessel, double ut, bool throughDueChange)
         {
             // A solve in flight belongs to a change before now: its rates are the ones to use.
             m.CompleteWork.Invoke(module, null);
@@ -226,7 +225,7 @@ namespace Parsek
                 return SettleOutcome.UpToDate;
             if (!throughDueChange && (double)m.NextChangepoint.GetValue(processor) <= ut)
                 return SettleOutcome.ChangeDue;
-            LinkTanks(m, processor, vessel, parts);
+            m.LinkSnapshots.Invoke(processor, new object[] { vessel });
             // True: a tank became full or empty in this step. The mod only compares the tanks before
             // and after a step of its own, so it would miss this change and keep the old rates.
             if ((bool)m.UpdateState.Invoke(processor, new object[] { ut, true }))
@@ -235,23 +234,33 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Points the mod at the tank snapshots the ship has now. The mod looks for them once per
-        /// scene, and on an unload it looks before stock makes the new ones, so it holds none or old
-        /// ones; what it produced meanwhile it knows only as its amount less the original one, which
-        /// is carried over here.
+        /// Points the mod at the snapshots a ship has after an unload. The mod looks for them once
+        /// per scene, and on an unload it looks before stock makes the new <c>ProtoVessel</c>, so it
+        /// holds none or old ones. Only right at the unload are its amounts and the snapshots the
+        /// same; linked later, what it made in between would be overwritten, in the tanks and in
+        /// the modules it counts as tanks (a lab's data and science).
         /// </summary>
-        internal static void LinkTanks(Members m, object processor, Vessel vessel, List<ProtoPartSnapshot> parts)
+        internal static void NoteUnloaded(Vessel vessel)
         {
-            bool linkNeeded = false;
-            foreach (KeyValuePair<object, ProtoPartResourceSnapshot> tank in Tanks(m, processor, parts))
+            if (vessel == null || !Available || vessel.protoVessel == null) return;
+            try
             {
-                if (ReferenceEquals(m.Snapshot.GetValue(tank.Key, null), tank.Value)) continue;
-                linkNeeded = true;
-                double made = (double)m.Amount.GetValue(tank.Key) - (double)m.OriginalAmount.GetValue(tank.Key);
-                if (made != 0.0 && !double.IsNaN(made))
-                    tank.Value.amount = Math.Max(0.0, Math.Min(tank.Value.maxAmount, tank.Value.amount + made));
+                object module = FindModule(vessel);
+                if (module == null) return;
+                LinkAfterUnload(members, module, vessel);
+                ParsekLog.Verbose(Tag, string.Format(ic, "Tanks linked after the unload: pid={0}",
+                    vessel.persistentId));
             }
-            if (linkNeeded) m.LinkNeeded.SetValue(processor, true);
+            catch (Exception ex)
+            {
+                WarnFailed("link", vessel, ex);
+            }
+        }
+
+        internal static void LinkAfterUnload(Members m, object module, Vessel vessel)
+        {
+            object processor = m.Processor.GetValue(module);
+            m.LinkNeeded.SetValue(processor, true);
             m.LinkSnapshots.Invoke(processor, new object[] { vessel });
         }
 
@@ -292,7 +301,7 @@ namespace Parsek
             {
                 object module = FindModule(vessel);
                 if (module == null) return;
-                SettleOutcome outcome = SettleModule(members, module, vessel, PartsOf(vessel),
+                SettleOutcome outcome = SettleModule(members, module, vessel,
                     Planetarium.GetUniversalTime(), false);
                 if (outcome == SettleOutcome.UpToDate) return;
                 ParsekLog.VerboseRateLimited(Tag, "settle-" + vessel.persistentId.ToString(ic) + "-" + outcome,
@@ -316,7 +325,7 @@ namespace Parsek
             {
                 object module = FindModule(vessel);
                 if (module == null) return;
-                TakeOverAmounts(members, module, vessel, PartsOf(vessel), Planetarium.GetUniversalTime());
+                TakeOverAmounts(members, module, vessel, vessel.protoVessel?.protoPartSnapshots);
                 ParsekLog.Verbose(Tag, string.Format(ic, "Tanks changed by {0}: pid={1}, rates solved again",
                     writer ?? "?", vessel.persistentId));
             }
@@ -326,8 +335,6 @@ namespace Parsek
             }
         }
 
-        private static List<ProtoPartSnapshot> PartsOf(Vessel vessel) => vessel.protoVessel?.protoPartSnapshots;
-
         /// <summary>
         /// Gives the mod the amounts the ship's tank snapshots hold after a write, as its own
         /// <c>AddResource</c> does, and has the rates solved again. The solve reads the mod's own
@@ -335,19 +342,17 @@ namespace Parsek
         /// empty tank from before the write.
         /// </summary>
         internal static void TakeOverAmounts(Members m, object module, Vessel vessel,
-            List<ProtoPartSnapshot> parts, double ut)
+            List<ProtoPartSnapshot> parts)
         {
             m.CompleteWork.Invoke(module, null);
             object processor = m.Processor.GetValue(module);
-            LinkTanks(m, processor, vessel, parts);
+            m.LinkSnapshots.Invoke(processor, new object[] { vessel });
             foreach (KeyValuePair<object, ProtoPartResourceSnapshot> tank in Tanks(m, processor, parts))
             {
                 m.Amount.SetValue(tank.Key, tank.Value.amount);
                 m.OriginalAmount.SetValue(tank.Key, tank.Value.amount);
             }
-            // A change that is due keeps its own time: the old rates hold only up to it.
-            if ((double)m.NextChangepoint.GetValue(processor) <= ut) m.MarkDirty.Invoke(module, null);
-            else RequestSolve(m, module);
+            RequestSolve(m, module);
         }
 
         /// <summary>
@@ -366,11 +371,11 @@ namespace Parsek
         /// to the new one, its rates solved again there. The queued change of the old clock is
         /// dropped with the solve request, so the mod never steps back over the jump.
         /// </summary>
-        internal static bool SkipSpan(Members m, object module, Vessel vessel, List<ProtoPartSnapshot> parts,
+        internal static bool SkipSpan(Members m, object module, Vessel vessel,
             double preJumpUT, double postJumpUT)
         {
             if (!(postJumpUT > preJumpUT)) return false;
-            SettleModule(m, module, vessel, parts, preJumpUT, true);
+            SettleModule(m, module, vessel, preJumpUT, true);
             object processor = m.Processor.GetValue(module);
             double last = (double)m.LastUpdate.GetValue(processor);
             if (!(last > 0.0) || last >= postJumpUT) return false;
@@ -392,7 +397,7 @@ namespace Parsek
                 try
                 {
                     object module = FindModule(v);
-                    if (module != null && SkipSpan(members, module, v, PartsOf(v), preJumpUT, postJumpUT)) skipped++;
+                    if (module != null && SkipSpan(members, module, v, preJumpUT, postJumpUT)) skipped++;
                     else untouched++;
                 }
                 catch (Exception ex)

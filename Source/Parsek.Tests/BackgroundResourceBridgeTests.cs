@@ -150,10 +150,10 @@ namespace Parsek.Tests
         }
 
         private static BackgroundResourceBridge.SettleOutcome Settle(FakeModule module,
-            List<ProtoPartSnapshot> ship, double ut, bool throughDueChange = false)
+            double ut, bool throughDueChange = false)
         {
             module.Now = ut;
-            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ship, ut, throughDueChange);
+            return BackgroundResourceBridge.SettleModule(Fake(), module, null, ut, throughDueChange);
         }
 
         [Fact]
@@ -179,9 +179,9 @@ namespace Parsek.Tests
         public void Settle_BringsTheTankUpToNow_OncePerMoment()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, ship, 140.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, 140.0));
             Assert.Equal(30.0, Ore(ship), 9);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, ship, 140.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, 140.0));
             Assert.Equal(30.0, Ore(ship), 9);
             Assert.Empty(module.Calls);
         }
@@ -190,9 +190,9 @@ namespace Parsek.Tests
         public void Settle_NeverStepsBack_AndLeavesAShipTheModHasNotStarted()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, ship, 99.5));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, 99.5));
             module.P.lastUpdate = 0.0;
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, ship, 5000.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.UpToDate, Settle(module, 5000.0));
             Assert.Equal(10.0, Ore(ship), 9);
         }
 
@@ -200,10 +200,10 @@ namespace Parsek.Tests
         public void Settle_AShipFromALaterTime_StartsProducingNow()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ClockWasAhead, Settle(module, ship, 40.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ClockWasAhead, Settle(module, 40.0));
             Assert.Equal(10.0, Ore(ship), 9);
             module.RunDueChange();
-            Settle(module, ship, 50.0);
+            Settle(module, 50.0);
             Assert.Equal(15.0, Ore(ship), 9);
         }
 
@@ -212,9 +212,9 @@ namespace Parsek.Tests
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
             module.P.nextChangepoint = 120.0;
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, ship, 140.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, 140.0));
             Assert.Equal(10.0, Ore(ship), 9);
-            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, ship, 119.0));
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.Settled, Settle(module, 119.0));
         }
 
         [Fact]
@@ -222,7 +222,7 @@ namespace Parsek.Tests
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
             module.RateOfPendingSolve = 0.0;
-            Settle(module, ship, 140.0);
+            Settle(module, 140.0);
             Assert.Equal(10.0, Ore(ship), 9);
         }
 
@@ -233,7 +233,7 @@ namespace Parsek.Tests
             // then sees no change any more and would keep the old rate.
             FakeModule module = Module(out List<ProtoPartSnapshot> ship, ore: 90.0);
             module.P.nextChangepoint = 120.0;
-            Settle(module, ship, 119.995);
+            Settle(module, 119.995);
             Assert.Equal(TankSize, Ore(ship), 9);
             Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
             module.RunDueChange();
@@ -241,62 +241,36 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Settle_AShipThatUnloadedInThisScene_FindsItsNewTanksAndLosesNothing()
+        public void AfterAnUnload_TheModStepsTheNewTanksAndLosesNothing()
         {
-            // The mod linked the tanks once; the unload recorded new ones, and stock made a new
-            // ProtoVessel after it. The mod then stepped once on its own, on no snapshot.
-            FakeModule module = Module(out _);
+            // The mod linked the tanks once; stock made a new ProtoVessel when the ship unloaded.
+            FakeModule module = Module(out List<ProtoPartSnapshot> old);
             List<ProtoPartSnapshot> ship = Ship(10.0);
             module.P.Ship = ship;
-            module.P.Tank.Snapshot = null;
-            module.P.UpdateState(120.0, true);
+            BackgroundResourceBridge.LinkAfterUnload(Fake(), module, null);
+            Assert.Same(ship[0].resources[0], module.P.Tank.Snapshot);
             Assert.Equal(10.0, Ore(ship), 9);
 
-            Settle(module, ship, 140.0);
+            // One step of the mod's own, then one of Parsek's.
+            module.P.UpdateState(120.0, true);
+            Settle(module, 140.0);
             Assert.Equal(30.0, Ore(ship), 9);
-            Assert.Same(ship[0].resources[0], module.P.Tank.Snapshot);
-            Settle(module, ship, 150.0);
-            Assert.Equal(35.0, Ore(ship), 9);
+            Assert.Equal(10.0, Ore(old), 9);
             Assert.Equal(2, module.P.Links);
-        }
-
-        [Fact]
-        public void Settle_AShipTheModLinkedToItsOldTanks_FindsTheNewOnes()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> old);
-            old[0].resources[0].amount = 3.0;
-            List<ProtoPartSnapshot> ship = Ship(10.0);
-            module.P.Ship = ship;
-            Settle(module, ship, 140.0);
-            Assert.Equal(30.0, Ore(ship), 9);
-            Assert.Equal(3.0, Ore(old), 9);
         }
 
         [Fact]
         public void AfterAWrite_ADrillThatRestedOnFullTanksStartsAgain()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship, ore: TankSize, rate: 0.0);
-            Settle(module, ship, 140.0);
+            Settle(module, 140.0);
             ship[0].resources[0].amount = 40.0;
-            BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship, 140.0);
+            BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship);
             Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
             module.RunDueChange();
             Assert.Equal(0.5, module.P.Tank.Rate);
-            Settle(module, ship, 150.0);
+            Settle(module, 150.0);
             Assert.Equal(45.0, Ore(ship), 9);
-        }
-
-        [Fact]
-        public void AfterAWrite_AChangeThatIsDueKeepsItsTime()
-        {
-            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            module.P.nextChangepoint = 120.0;
-            module.Now = 140.0;
-            ship[0].resources[0].amount = 5.0;
-            BackgroundResourceBridge.TakeOverAmounts(Fake(), module, null, ship, 140.0);
-            Assert.Equal(new[] { "dirty" }, module.Calls);
-            Assert.Equal(120.0, module.P.nextChangepoint);
-            Assert.Equal(5.0, module.P.Tank.Amount);
         }
 
         [Fact]
@@ -305,14 +279,14 @@ namespace Parsek.Tests
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
             module.P.nextChangepoint = 280.0;
             module.Now = 100000.0;
-            Assert.True(BackgroundResourceBridge.SkipSpan(Fake(), module, null, ship, 120.0, 100000.0));
+            Assert.True(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 120.0, 100000.0));
             Assert.Equal(20.0, Ore(ship), 9);
             Assert.Equal(100000.0, module.P.lastUpdate, 9);
             // The old change at 280 must leave the mod's queue, or its next step goes back in time.
             Assert.Equal(new[] { "dirty", "queue" }, module.Calls);
 
             module.RunDueChange();
-            Settle(module, ship, 100010.0);
+            Settle(module, 100010.0);
             Assert.Equal(25.0, Ore(ship), 9);
         }
 
@@ -320,9 +294,9 @@ namespace Parsek.Tests
         public void SkipSpan_BackwardsOrNotStarted_DoesNothing()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship);
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, ship, 200.0, 150.0));
+            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 150.0));
             module.P.lastUpdate = 0.0;
-            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, ship, 200.0, 300.0));
+            Assert.False(BackgroundResourceBridge.SkipSpan(Fake(), module, null, 200.0, 300.0));
             Assert.Empty(module.Calls);
         }
 
