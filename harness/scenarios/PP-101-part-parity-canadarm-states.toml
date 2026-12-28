@@ -36,7 +36,7 @@ tier = "operator"
 # FLIGHTS, as the testing session reported them. 2026-12-28_1739 at dbe51ae0: PARSEK-FAIL, the
 # walking arm's bent hinge read 50 degrees off. The cell compared the hinge PART, and after the
 # walk the mod turns that part with its other half. The cell now compares the two drawn halves
-# (the replay code did not change): 2026-12-28_1807 at 436ad38f PASS, 3 of 3, LIVE-PROVEN.
+# (the servo replay code did not change): 2026-12-28_1807 at 436ad38f PASS, 3 of 3, LIVE-PROVEN.
 # The two walking arm lines below were added after that flight, from its log lines.
 description = "LIVE-PROVEN 2026-12-28 (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part with a deployed or lit state beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only); then a grapple dock, a walking arm and a rotor as in-game cells."
 instanceProfile = "modded-parts"
