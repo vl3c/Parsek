@@ -167,11 +167,23 @@ not downloaded, tested or supported. The rule and what was checked are in sectio
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
 
+**Kerbal Powers Armory: not supported** (owner, 2026-12-28; weapons, needs BDArmory), and **Kerbal Powers
+Interstellar** not for now. Kerbal Powers Naval is open: section 5 of the plan above.
+
 **Left out** (owner, 2026-12-16; not tested, nothing built): Kerbalism, Realism Overhaul / RP-1, KSP
 Interstellar Extended and BDArmory. **Life support mods** (TAC LS, USI-LS, Snacks) are only noted:
 nothing is built for them, and their supply timers live in the mod's own save data, so a rewind puts
 those timers back to the rewind point (user guide, Other Mods and Rewinds). The reasons are in
 section 5 of the plan above.
+
+## BurstPQS (terrain built in compiled jobs)
+BurstPQS (Phantomical, MIT, read at 1.0.36) replaces stock's terrain building for every planet it can handle and falls back to stock for the others (`[BurstPQS] BatchPQS enabled for surface <body>` / `not supported for surface`). It writes nothing to the save. It needs Kopernicus 252 or newer, KSPTextureLoader and KSPBurst; KSPBurst's compiler package is only recommended, and without it the jobs run uncompiled.
+
+- **`PQS.LocalSpacePQList` is empty.** Stock keeps the ground tiles near a ship in that list and leaves them where they are when the body starts or stops turning. BurstPQS moves and turns all its tiles itself, in a postfix on `CelestialBody.CBUpdate`, once per change of the body's frame. So `FarWatchTerrainAlign` logs `kept ground checked sphere=<body> quads=0: none tilted` and has nothing to do. Code that looks for ground tiles finds them by their `PQ` component, never through that list.
+- **Ground colliders come later.** They are baked on worker threads and assigned at the start of a later physics tick. Code that needs the ground under a ship waits until a ray hits it, as the far watch's hand-back does.
+- **Parallax Continued.** BurstPQS takes over Parallax's patch on `PQ.SetVisible` and calls its scatter code itself. Not flown with Parsek yet.
+
+**Status:** no Parsek code for it. Lanes BPQ-1 (the landed ship after a far watch round the same body) and BPQ-2 (ghosts on the ground) on `modded-terrain`, both on the Mun, live-proven 2026-12-28.
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
@@ -187,9 +199,11 @@ itself is refused the same way. If a load still happens, `GhostVesselLoadedInert
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
 ## CustomBarnKit
-CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. The Mission Control and Administration slot limits still read the 1..3 tier.
+CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control upgrade ahead gives the contract limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`); the Administration strategy limit still reads the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
 
-**Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
+It changes the number of levels only through a config: its own config keeps stock levels, prices and limits (since 1.1.23; 1.1.22 shipped wrong reputation and hire values). It reads the config once per game start, and a save stores a building's level as a fraction, so adding a config with other level counts to a career moves its buildings to other levels.
+
+**Status:** Source of 1.1.23.1 read in full (2026-12-28). Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`, `ContractSlotReservationTests`); not run in the game.
 
 ## Strategia
 Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namespace `ReStrategia`) replace the stock strategies. Both need Contract Configurator and CustomBarnKit and have the same effect code. Read from their source 2026-12-28 (todo STRATEGIA-SUPPORT, which lists the gaps):
@@ -695,6 +709,21 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
+## Rescaled systems (Sigma Dimensions, Rescale!, JNSQ) - not supported yet
+
+Read and computed on 2026-12-28, never flown (todo RESCALED-SYSTEMS-SUPPORT; findings and steps in
+`docs/dev/plans/planet-mod-support-priority.md` section 6).
+
+- Sigma Dimensions multiplies radii by `Resize`, orbits and SOIs by `Rescale`, gravity parameters by `Resize` squared, days by
+  `dayLengthMultiplier` (a locked moon keeps turning once per orbit) and the air by `Atmosphere` and `atmoTopLayer`. All of it is in the
+  bodies the game shows, so what Parsek reads live is right, except the highest ground: its last terrain part multiplies the finished
+  height by `Resize * landscape`, and the game's `PQS.radiusMax` does not know of it. `OrbitClearance.ResolveMaxTerrainAltitude`
+  asks that part for its factor.
+- Its TweakChutes part writes `deployAltitude` only inside the physics step of an armed chute and puts it back, and widens
+  sliders. Recorded chutes are not touched by it.
+- JNSQ keeps the stock names for bodies of other sizes and on other orbits, so a name alone never says which system a
+  recording was flown in.
+
 ## Trajectories - off in Watch and Rewatch
 Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
 
@@ -763,6 +792,19 @@ Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after t
 - **A failure drops the time warp,** as an alarm of Kerbal Alarm Clock does, which a replay and a rewatch jump already allow for.
 - **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
 - **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
+
+## Kerbal Memorial (read on 2026-12-28)
+
+Kerbal Memorial 0.1.0.100 (linuxgurugamer, CC BY-NC-SA 4.0; needs ClickThroughBlocker, ToolbarController and SpaceTuxLibrary; CKAN also names ModuleManager). Read from its source, which compiles against KSP 1.12.5; the published download was not compared with it. Not flown with Parsek. No support is built.
+
+- It keeps a list of dead and missing kerbals in the save, from stock's crew events and a look at the roster every second. Its wall, statistics and accident signs read that list.
+- **Replays:** a replayed crash fires no stock death or explosion event, so it adds no name.
+- **Rewind:** a rewind to before a death takes the entry away with the save. Parsek changes no kerbal's roster status when the clock passes the death again (`KerbalsModule.ApplyToRoster`, owner ruling S8), so the name does not come back: the wall and the days since the last accident miss it. Parsek's own Kerbals window still has the death.
+- **"Keep deaths across reverts"** (off by default) copies entries to a file outside the save, which no rewind touches. A death undone by a rewind or a Re-Fly stays there, and dying again adds a second entry. Leave it off.
+- **Re-Fly:** undoing a death removes its entry. A Re-Fly beside a crewed ship may list that ship's kerbals as missing until the ship comes back: todo REFLY-STRANDED-CREW-CAN-DIE, a fault of Parsek's own.
+- **Windows:** its plaques hold stock's Flight Results back until they are closed. Parsek's merge dialog comes after Flight Results, at the scene change.
+- **Space Center signs and walls** are solid in flight. A ship whose recording ends on the same spot could come back inside one (rare; the spawn check looks only for ships).
+- **What support would take:** an `IModProgressAdapter` (as for SCANsat and ResearchBodies) that puts each entry back on its date, filed under its flight so that a Re-Fly that replaces the flight takes it along.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

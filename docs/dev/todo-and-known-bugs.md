@@ -21,6 +21,26 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
+
+- Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
+- Works, read in the code: home world, calendar, body sizes, air, warp limits, launch sites, records and heat effects all come from the running game. 406 made-up flights each as a loop and as a route: JNSQ 366 as in stock, 9 better, 29 worse; stock 2.5 times larger 384, 8, 10; 10 times larger 364, 4, 34 (the rest cannot be made up there). 62 of them are tests now (`RescaledMatrixTests`).
+- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, not flown yet; the scaled side needs the test install of step 4.
+- OPEN, recording cuts: `SplitRuleV4.BodyOf` takes a body by its name alone, though its design (3.1) says a body whose radius or SOI does not match is not known. So in JNSQ or a rescale Kerbin counts as the stock one, a climb reads as an orbit from 670 km on, and rows can be cut in the wrong place when a flight is saved, for good. The replay is right. Needs split rule version 5, with the bodies' own numbers kept beside the recording; version 4 is never edited. `RescaledTableTests.SplitRule4_TakesALargerKerbinForTheStockOne` holds what happens today.
+- OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. A change of rule G5, so the owner decides.
+- OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); two rare launches (Laythe and Tylo at 2.5 times, Moho past Eve at 10 times).
+- Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
+
+---
+
+## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
+
+- Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.
+- Parsek writes `mainBody.name` into recordings and in most places finds bodies by it, but these compare `bodyName`: `Missions/MissionPeriodicity.cs` (the body lookup and its parent), `Missions/FlightGlobalsBodyInfo.TourBodies.cs`, `Reaim/ReaimPlaybackResolver.cs`, `Rendering/SmoothingPipeline.cs`, `Rendering/AnchorPropagator.cs`, `Logistics/RouteEndpointResolver.cs`. There a loop, a route or a smoothed replay from Earth finds no body.
+- Next: check both names in a running game with Real Solar System, then use one lookup everywhere. Belongs to rank 3 of the planet pack plan.
+
+---
+
 ## ~~DEEPFREEZE-THAW-READS-AS-A-RESCUE: with the mod DeepFreeze, thawing a kerbal books him as rescued~~ [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test]
 
 - DeepFreeze Updated 1.33.0.3 (github.com/linuxgurugamer/DeepFreezeUpdated) takes a kerbal it freezes out of his seat and makes him `Unowned` and `Dead` in the roster. A thaw (`ThawKerbalStep0`, `ThawFrozenCrew`) and a death in the freezer (`KillFrozenCrew`) first turn him back into `Crew`, while he still reads Dead.
@@ -73,6 +93,15 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 - After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
 - Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
+
+---
+
+## ~~BURSTPQS-SUPPORT: BurstPQS builds the terrain instead of stock~~ [2026-12-28, owner asked whether he can install it and for support if it is useful; DONE 2026-12-28, no change to the mod needed, lanes BPQ-1 and BPQ-2 green]
+
+- BurstPQS (Phantomical, MIT, 1.0.36 read at its tag) computes the terrain in compiled jobs on several cores. It saves nothing in the save, and falls back to stock on a planet whose terrain it cannot handle.
+- What it changes under Parsek: `PQS.LocalSpacePQList` stays empty, because it places and turns every terrain tile itself when the body's frame flips (a postfix on `CelestialBody.CBUpdate`), and ground colliders arrive a tick or more later than stock's. `FarWatchTerrainAlign` finds no tile to turn and passes, and the hand-back waits several ticks for the ground before it releases a landed ship.
+- Flown on the Mun on the install `modded-terrain`: BPQ-1 (`2026-12-28_1434`, the landed ship after a far watch, drift 0.18 m against 0.16 m without the mod) and BPQ-2 (`2026-12-28_1436`, ghosts on the ground, at most 0.001 m off).
+- Not flown: BurstPQS with Parallax Continued, which it has its own part for. The steam-mirror lanes GGH-2, MRW-18 and FW-34 cover the pair at their next run once the owner's Steam install has the mod.
 
 ---
 
@@ -147,6 +176,19 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 
 ---
 
+## REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; on Moderate or Hard they can die before it comes back [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; the Missing half was seen in 2026-04, the death was not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
+
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
+- What the code does: before the load, `RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly` takes every other ship of the separation out of the save, but leaves its kerbals in the roster as Assigned. Nothing frees them on a Re-Fly start: `CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly only.
+- Stock (decompiled 1.12.5): the next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). A scene load after that (`KerbalRoster.Init` -> `CheckRespawnTimer`) kills them when `MissingCrewsRespawn` is off (Moderate and Hard).
+- Then the end spawn takes a Dead kerbal off the ship, and with all of its crew dead gives the ship up for good (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`). A Missing kerbal is rescued there (#608 / #609), so only the death does harm.
+- It needs: crew respawn off, a save in the Re-Fly, and a scene load more than 2000 s after that save but before the other ship's recording ends.
+- Side case: a ship of a DISABLED slot is not in the scrub's map and is removed by `Vessel.Die()` after the load (`RewindInvoker.SlotStrip.cs`), which leaves its crew the same way, and for an unloaded ship kills them at once (`MurderCrew`), as in CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW.
+- Same fault as the suborbital half of RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, fixed for a removed EVA only.
+- To do: confirm it with the conditions above. Then free the kerbals left without a ship after the Re-Fly load, as the plain rewind does (their reservation keeps them out of the crew lists), and remove a disabled slot's ship through `ClaimedVesselRemoval.Remove`.
+
+---
+
 ## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
 
 - What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
@@ -164,6 +206,15 @@ Direction: prefixes found by name, as `KerbalEngineerSwitchPatch` is. Fill Vesse
 - What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
 - What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
 - Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
+
+## ~~BARN-KIT-CONTRACT-SLOTS-BY-TIER: with a mod that adds Mission Control levels, a later upgrade is read with the contract limit of another level~~ [FOUND 2026-12-28 by reading CustomBarnKit 1.1.23.1, not seen in the game; mod support, low; FIXED 2026-12-28, unit tests]
+
+- Seen in the code: the contract slot forecast after a rewind asked the limit of a committed Mission Control upgrade by its 1..3 tier. With six levels (1, 2, 4, 7, 12, no limit: Career Reimagined) level 5 read as no limit instead of 12, so an accept could take a later flight's slot, and level 4 read 4 instead of 7, so one was refused for nothing.
+- Fix: the committed-future entry carries the level count, and `LimitAfterLevelChange` asks for the exact level (`GetActiveContractsLimit` at that level's fraction). Stock buildings are read as before.
+- Left: the strategy limit of the Administration building (`StrategyReservationPredicates`) still reads the tier. A committed Rebuild of a building with its own level count is not done again after a rewind (design 10.2).
+- Tests: `ContractSlotReservationTests.OnABuildingWithItsOwnLevels_*`.
+
+---
 
 ## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
 
@@ -796,6 +847,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Rule: every piece of the slot's vessel after the separation is replaced; a piece with history from before the separation is not, and no other vessel's ever is.
 - Fix: when the cut is refused or skipped, the first piece becomes the closure root if it starts at the rewind point's own separation (`RecordingTreeSplitter.RerootWholeSupersedeAtSeparationPiece`), also in the journal finisher's whole-recording stage. Contract: `docs/parsek-rewind-to-separation-design.md` section 6.12 step 3.
 - Left: a refused cut of a piece WITH older history (a later separation the ship flew through) still keeps that piece whole, its part after the rewind point included; logged as `stretch ancestor ... keeps its place`. Not seen in a flight. Saves already merged keep the extra piece.
+
+---
+
+## ~~LOOP-OVERLAP-BY-ROUNDING: a loop a rounding error longer than its period counts as several ships at once~~ [FOUND 2026-12-28 by the multiplayer work, computed; mission loops, low; FIXED 2026-12-28, unit tests only]
+
+- `refly-autopilot-recorded`, looped with an interval nobody set: the flight takes 145.00000000001623 s and was launched every 145 s, so `GhostPlaybackLogic.UnitMemberOverlaps` read it as a loop whose ships overlap. It is the only one of the 164 looped flights in the committed saves.
+- Cause: `MissionLoopUnitBuilder.QuantizeCadenceToMultipleOfP` takes a multiple of the period that is short by a rounding error, on purpose, and gave back that multiple. A flight that needs no launch window counts in steps of 5 s, so its length can hit one.
+- Fix: it gives back the cadence itself then, never less. The guard the docked stays had for it (`ApplyStayCuts`) is gone, being the same.
+- Tests: `OneShipAtATimeTests.AFlightARoundingErrorLongerThanItsPeriod_DoesNotOverlapItself`, `MissionPeriodicityTests.Quantize_ACadenceARoundingErrorOverAMultiple_StaysThere_AndNeverBelowItself`.
 
 ---
 
@@ -1686,7 +1746,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod, calendar mods and Minor Planets Expansion DONE; the rest waits for the owner; mods, medium]
 
-- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: RSS alone with KSC Switcher, then GPP and rescales. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
+- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: rescaled systems (owner, 2026-12-28, todo RESCALED-SYSTEMS-SUPPORT), then RSS alone with KSC Switcher (todo PLANET-PACK-LATER-NAME first) and GPP. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.

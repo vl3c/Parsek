@@ -4352,7 +4352,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # REACHABILITY scan of the category's `InGameAssert.Skip` guards at that lane's
         # boot, never a guard count.
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
-        "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
+        # 2026-12-28: a seventh cell (the ghost ground check reaches the highest ground of every body), unflown.
+        "H43-terrain-clearance":     ("TerrainClearance", 7, "FLIGHT"),
         "H44-ghost-map-trackstation": ("GhostMap", 26, "TRACKSTATION"),
         "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),

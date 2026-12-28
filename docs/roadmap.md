@@ -758,6 +758,8 @@ Done:
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.
+- **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
+  flown on the Mun. Together with Parallax it is not flown yet.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
@@ -772,7 +774,7 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
@@ -787,7 +789,7 @@ Textures Unlimited, interstellar engines.
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars (unless
-players ask).
+players ask), Kerbal Powers Armory (weapons) and, for now, Kerbal Powers Interstellar (owner, 2026-12-28).
 
 Left out, nothing built and not tested (owner, 2026-12-16): Kerbalism, Realism Overhaul with RP-1 and
 Real Fuels, KSP Interstellar Extended, BDArmory. Principia is recommended as unsupported. Life support
