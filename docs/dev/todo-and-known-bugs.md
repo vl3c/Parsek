@@ -1950,7 +1950,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet~~ [FILED 2026-12-28; supply routes, medium; FIXED 2026-12-28, waits for the flights of FFL-145 and FFL-149]
+## ~~ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet~~ [FILED 2026-12-28; supply routes, medium; FIXED 2026-12-28, flown by FFL-145 and FFL-149]
 
 - What was left out: a big burn far from every planet (LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon, a lone vessel in orbit that is no stop, laps counted as flown, and every rule of 1.0.7 for a route that 1.0.6 saved with several ships. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
 - Fix: `LaunchSettings` turns these on for a route with its date (`KeepsFarBurns`, `KeepsEarlyBurns`, `KnowsLoneStands`, `CountsLapsAsFlown`). A route with several ships gets the date too and changes over launch by launch (`MissionLoopUnitBuilder.RouteShips.cs`, `GhostPlaybackLogic.FlightShips`): each ship that has left ends its run as it left and is paid once, the next launch flies by the new rules, and launch numbers go on in one row. The player-level rule is in `docs/parsek-logistics-supply-routes-design.md` 8.2.

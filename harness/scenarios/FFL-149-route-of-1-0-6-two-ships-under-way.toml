@@ -3,7 +3,7 @@ id = "FFL-149-route-of-1-0-6-two-ships-under-way"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE SAVED BY 1.0.6 WITH TWO SHIPS UNDER WAY: EACH FINISHES ITS RUN AS IT LEFT, THE NEXT FLIES BY THE RULES OF 1.0.7.
-# AUTHORED 2026-12-28, NEVER FLOWN.
+# AUTHORED 2026-12-28, LIVE-PROVEN the same day: `2026-12-28_2316` PASS at the first attempt (00ae4e7a5d) (todo ROUTES-KEEP-RULES-OF-1-0-6).
 #
 # RULE (owner, 2026-12-23 21:04): "A run already under way is finished as it was started." The next launch takes the new
 # timing. With several ships under way that holds for each of them, launch by launch (docs/dev/route-and-loop-rules.md,
@@ -36,7 +36,7 @@ tier = "operator"
 # =====================================================================================
 description = "A save as 1.0.6 wrote it (preset forged-old-route-kerbin-past-ike-two-duna-bases): a supply route to two Duna bases past Ike with two ships under way. Each run ends as it left and is paid once at each base; the third ship flies by the rules of 1.0.7."
 instanceProfile = "stock-minimal"
-tags = ["FFL-149", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "ike", "docking", "save-compat"]
+tags = ["FFL-149", "flown", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "ike", "docking", "save-compat"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
