@@ -82,6 +82,8 @@ namespace Parsek.InGameTests
             Description = "A sound started by PlayOneShot follows a volume set on its source afterwards")]
         public IEnumerator OneShotUnderWay_FollowsTheVolumeSetAfterIt()
         {
+            // Compared as a ratio: whether GetOutputData counts the listener's volume is not documented.
+            const float Heard = 0.001f;
             const int rate = 44100;
             var tone = new float[2 * rate];
             for (int i = 0; i < tone.Length; i++)
@@ -98,15 +100,26 @@ namespace Parsek.InGameTests
                 // pulls the listener back to MASTER_VOLUME in every Update: so set in every frame.
                 AudioListener.volume = 0.01f;
                 source.PlayOneShot(clip, 1f);
+                double clock = AudioSettings.dspTime;
                 float loud = 0f;
-                for (float t0 = Time.realtimeSinceStartup; loud < 0.1f && Time.realtimeSinceStartup - t0 < 1f;)
+                for (float t0 = Time.realtimeSinceStartup; loud < Heard && Time.realtimeSinceStartup - t0 < 1f;)
                 {
                     yield return null;
                     AudioListener.volume = 0.01f;
                     loud = Loudness(source);
                 }
-                if (loud < 0.1f)
-                    InGameAssert.Skip("this machine gives no audio output to measure");
+                if (loud < Heard)
+                    InGameAssert.Skip("this machine gives no audio output to measure: " +
+                        $"peak={loud.ToString("R", IC)} soundClock=+{(AudioSettings.dspTime - clock).ToString("F2", IC)}s " +
+                        $"playing={source.isPlaying} virtual={source.isVirtual} listenerPaused={AudioListener.pause} " +
+                        $"voices={AudioSettings.GetConfiguration().numRealVoices.ToString(IC)}");
+                // The first samples may be part silence: let the tone run before its peak is read.
+                for (float t0 = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t0 < 0.2f;)
+                {
+                    yield return null;
+                    AudioListener.volume = 0.01f;
+                }
+                loud = Loudness(source);
                 source.volume = Setting;
                 for (float t0 = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t0 < 0.3f;)
                 {
@@ -114,9 +127,9 @@ namespace Parsek.InGameTests
                     AudioListener.volume = 0.01f;
                 }
                 float quiet = Loudness(source);
-                ParsekLog.Info("TestRunner", $"One-shot under way: peak {loud.ToString("F3", IC)} -> {quiet.ToString("F3", IC)} at volume {Setting.ToString("F2", IC)}");
-                InGameAssert.IsTrue(quiet > 0.001f && quiet < 0.5f * loud,
-                    $"peak {loud.ToString("F3", IC)} -> {quiet.ToString("F3", IC)}");
+                ParsekLog.Info("TestRunner", $"One-shot under way: peak {loud.ToString("F5", IC)} -> {quiet.ToString("F5", IC)} at volume {Setting.ToString("F2", IC)}");
+                InGameAssert.IsTrue(quiet > 0f && quiet < 0.5f * loud,
+                    $"peak {loud.ToString("F5", IC)} -> {quiet.ToString("F5", IC)}");
             }
             finally
             {

@@ -9,4 +9,7 @@ three more cells (`GhostExplosionVolumeInGameTests`), `total=12`:
 - `OneShotUnderWay_FollowsTheVolumeSetAfterIt`: measures the output of a sound started by `PlayOneShot` before and after
   its source is turned down. It skips on a machine that gives no audio output, and then the lane does not prove the fix: look for `One-shot under way: peak` in the log.
 
-Not flown yet: `passed=` and `skipped=` stay open in the spec, and H30 is in `INTERIM_PIN_IDS`, until the first flight.
+First flight `2026-12-28_1645`: PARSEK-FAIL, 8 passed, 2 failed, 2 skipped. Both volume cells read 1.00 one frame after the
+fix had turned the source down: stock's `VolumeController` on the effect sets it again in its `Start`. Corrected. The third
+cell skipped (no output to measure); it now logs what it read. `passed=` and `skipped=` stay open in the spec, and H30 is in
+`INTERIM_PIN_IDS`, until a green flight.

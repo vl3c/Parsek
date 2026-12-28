@@ -13,7 +13,8 @@ namespace Parsek
     /// KSP 1.12.5) takes its queue in order, skips an entry with a NaN position, makes the effect object, adds it to
     /// <c>explosionObjects</c> and plays the clip on its AudioSource with
     /// <c>PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)</c>. So the source is turned down right after that call, in the
-    /// same frame (<c>Patches/FxMongerGhostVolumePatch.cs</c>).
+    /// same frame (<c>Patches/FxMongerGhostVolumePatch.cs</c>). The effect's own <c>VolumeController</c> would undo that: its
+    /// <c>Start</c>, one frame later, sets the source's pitch and its volume to <c>SHIP_VOLUME</c>.
     /// A blast within 10 m of a queued one joins it there. One that a real part takes part in stays as loud as stock's.
     /// </summary>
     internal static class GhostExplosionVolume
@@ -78,7 +79,7 @@ namespace Parsek
         {
             try
             {
-                int turnedDown = 0, withARealPart = 0;
+                int turnedDown = 0, withARealPart = 0, controllers = 0;
                 for (int i = 0; objects != null && i < playedNow.Count && firstPlayedNow + i < objects.Count; i++)
                 {
                     if (!playedNow[i])
@@ -86,13 +87,14 @@ namespace Parsek
                         withARealPart++;
                         continue;
                     }
-                    if (TurnDown(objects[firstPlayedNow + i]?.effectObj, setting))
+                    if (TurnDown(objects[firstPlayedNow + i]?.effectObj, setting, ref controllers))
                         turnedDown++;
                 }
                 ParsekLog.VerboseRateLimited("ExplosionFx", "ghost-explosion-volume",
                     $"Ghost explosions at the Ghost audio setting: setting={setting.ToString("F2", CultureInfo.InvariantCulture)} " +
                     $"turnedDown={turnedDown.ToString(CultureInfo.InvariantCulture)} " +
-                    $"atStockVolume={withARealPart.ToString(CultureInfo.InvariantCulture)}", 5.0);
+                    $"atStockVolume={withARealPart.ToString(CultureInfo.InvariantCulture)} " +
+                    $"volumeControllers={controllers.ToString(CultureInfo.InvariantCulture)}", 5.0);
             }
             catch (Exception ex)
             {
@@ -143,10 +145,21 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool TurnDown(GameObject effect, float setting)
+        private static bool TurnDown(GameObject effect, float setting, ref int controllers)
         {
             if (effect == null)
                 return false;
+            // What VolumeController.Start does (decompiled, 1.12.5), done now. A script disabled before its Start never runs it.
+            foreach (VolumeController controller in effect.GetComponentsInChildren<VolumeController>(includeInactive: true))
+            {
+                controller.enabled = false;
+                controllers++;
+                AudioSource its = controller.GetComponent<AudioSource>();
+                if (its == null)
+                    continue;
+                its.pitch = UnityEngine.Random.Range(0.8f, 1.2f);
+                its.volume = GameSettings.SHIP_VOLUME;
+            }
             AudioSource[] sources = effect.GetComponentsInChildren<AudioSource>(includeInactive: true);
             for (int i = 0; i < sources.Length; i++)
                 sources[i].volume *= setting;
