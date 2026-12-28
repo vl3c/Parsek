@@ -294,7 +294,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, not flown yet: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
+## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, flown green 2026-12-28: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
 
 - Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
 - Cause, confirmed: `OrbitArrivalTurn.DecideLandingEligibilityCore` (`Reaim/OrbitArrivalTurn.Landing.cs`) refused every landing with something recorded at a moon of the target after the arrival (`moon-pass`), so the arc round the Sun was solved to the centre of the planet and drawn up to there. On `duna3-landing-stock` 320 km under the ground and Ike missed by 5.65 of its spheres; the same at Kerbin past the Mun or Minmus (600 km under the ground).
@@ -303,11 +303,11 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Looked at with it: the other way round. A flight out of an orbit round Duna past Ike (`duna-orbit-past-ike-kerbin-landing`) never went through the planet; Ike is up to 0.13 of its space off there, as in FLYBY-SEAM-CENSUS-MISSES-JUMPS. Not changed.
 - A loop that already runs finishes its run as it was, also one switched on in 1.0.5 whose run is still in the air after both updates (`TryBuildOnItsClock` asks for the loop as 1.0.6 had it, with the run it was finishing itself; the same hole was in the laps left out before a landing). Tests: `PastAMoonLandingTests.ARunOf105_*`.
 - The further ships of a loop between planets do so too: each ends the run it had in 1.0.6, and the launches after the update count from the last one any ship made (`MissionLoopUnitBuilder.Ships.cs`, `RunsOf106`). Of 37 fixtures only `duna3-landing-stock` has such ships. Not kept: the runs of ships left over where today's loop sends fewer than 1.0.6 did; none of the fixtures has one. Tests: `PastAMoonLandingTests.TheSecondShipOfALoopOf106_FliesToItsEnd`, `AfterTwoUpdates_NoLaunchIsFlownByTwoShips`.
-- Owed: V3S and V24W flown again (V24W has no wait beside Duna left, so its hold clause has nothing to read).
+- Flown green 2026-12-28: V3S (`2026-12-28_0043`) and V24W (`2026-12-28_0051`; it has no wait beside Duna left, so its hold clause has nothing to read).
 
 ---
 
-## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, not flown yet: lane FFL-142 flies such a burn; FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
+## ~~LOOP-TOUR-LEAVES-OUT-A-BIG-BURN: a looped trip past planets leaves out a big burn made far from any planet~~ [FIXED 2026-12-27 for loops, flown green 2026-12-28: lane FFL-142 (`2026-12-28_0037`); FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, re-aim, medium]
 
 - Mission 41 leaves out a burn of 1122 m/s round the Sun (recorded 33679171.9), mission 48 one of 840 m/s (112277541.9). The aimed arc takes the place of both arcs and of the burn between them. The rule: "The burn stays, once, between the same two arcs" (rules file section 13, 2026-12-24). A small correction may go, as in mission 55.
 - Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.

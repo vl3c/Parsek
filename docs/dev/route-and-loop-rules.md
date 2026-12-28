@@ -417,7 +417,7 @@ fuel than its cheapest path, within G7's price limit. To be confirmed by the own
 said when every window flew its cheapest path; G7 came a day later. Moons are built (section 11); tilted orbits before the
 landing and aiming at Duna are not.
 
-**A landing past a moon of its planet** (built 2026-12-27, loops and routes, no lane flown yet; before, such a landing was drawn through the planet, up
+**A landing past a moon of its planet** (built 2026-12-27, loops and routes, lanes V3S and V24W green; before, such a landing was drawn through the planet, up
 to its centre, and the icon stepped back to the edge). Its way in is turned like any other, with the part at the moon in it:
 the landing comes first and is exact on every launch, no path goes through the planet or the moon, and nothing jumps at the edge
 beyond what is said above. The moon then:
