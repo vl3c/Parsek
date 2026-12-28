@@ -38,6 +38,8 @@ Not released yet.
   "Suborbital", and the Profile shows how close it came. (FLYBY-ENDS-SUBORBITAL)
 - **A landed ship is no longer thrown up when you stop watching a ghost far away,** even after a
   long watch round the same planet or moon. (FAR-WATCH-HANDBACK-GROUND-TILTED)
+- **The crew of the ship you do not fly again no longer dies during a long Re-Fly** when crew
+  respawn is off, so the ship comes back with its crew. (REFLY-STRANDED-CREW-CAN-DIE)
 - **You can watch a far ghost from, or near, a ship with a docking port built onto another part.**
   It was refused as if the ship were docking. (FAR-WATCH-REFUSED-BESIDE-A-BUILT-ON-PORT)
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
@@ -76,10 +78,10 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **Ghosts keep to their path where a recording goes over to an orbit:** no step aside, no stop,
+  no lander km from its place beside a mothership. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **A looped or route ship leaves a station on a slightly oval or tilted orbit from its side,** and
   no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
-- **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
-  begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
   tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
@@ -156,6 +158,8 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
+  (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 
 ## 1.0.6
 

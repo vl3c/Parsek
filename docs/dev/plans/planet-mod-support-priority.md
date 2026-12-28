@@ -167,9 +167,13 @@ Downloads are CKAN lifetime totals (section 5).
 | Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |
 | PlanetShine | 0.72M | Works: tested in game by the owner (2026-12-24, README). |
 | Kopernicus Expansion | 0.39M | Expected to work for its looks; its wormholes are frozen on CKAN, and Kcalbeloh's wormhole is covered by rank 6. |
-| Rational Resources | 0.09M | Nothing to build expected: supply routes move resources by name. |
+| Rational Resources | 0.09M | Supply routes move resources by name; the second gas it gives every intake is still counted as cargo (todo ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO). |
 | Small total conversions (Beyond Home, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
 | Kerbol Origins | 0.04M | No public source found, so not supported (rule of 2026-12-28). |
+
+The README's table "Not supported yet" (owner, 2026-12-28) names other star systems and planet packs (ranks 1, 3, 4 and 6, but
+for the two packs that are done) and interstellar engines (rank 9) with the reason: "we may support them in the future
+but not yet". The PR that adds one takes it out of that table.
 
 ## 5. Suggested first step, and how popularity was measured
 
@@ -219,9 +223,9 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | Step | What the player sees today | Work | State |
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
-| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | waits for the owner's answer |
-| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | waits for the owner's go |
-| 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | waits for the owner's go |
+| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | decided 2026-12-28 (rule G9), on the simulator; the code is next |
+| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | go given 2026-12-28 |
+| 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
 | 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
 | 7 | README: the mods in the Supported Mods table | small | when steps 3 and 4 are on main |
@@ -230,6 +234,8 @@ Adding or removing a rescale in a game under way stays unsupported, as for every
 
 **For step 2.** Rule G5 (`docs/dev/route-and-loop-rules.md`) allows 100 m/s for aiming at a landing place, a launch site or a fixed direction. Other limits are
 speeds too: 1,000 m/s for a turned way in past another planet, and 700 m/s from which a burn far from any planet stays (a number of the build,
-not a ruling). The proposal is one rule for the three: they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is.
-Measured: with 160 instead of 100 the jumps at Minmus are gone in JNSQ and at 2.5 times. The 1,000 showed little effect, the 700 was not measured.
-The 2 m/s from which a station counts as moved stays. By the rules it goes into the simulator first.
+not a ruling). The owner, 2026-12-28: one rule for the three, they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is (G9).
+Measured on 406 made-up flights, each as a loop and as a route, how many are worse than in stock with the stock numbers and with the grown ones: JNSQ 29 and 25,
+2.5 times 10 and 4, 10 times 34 and 26. The 100 takes the jumps at Minmus away and a wait of 6.6 days at the edge before Gilly in JNSQ; the 1,000 some rare launches at 10 times;
+the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. One case gets worse: at 2.5 times a landing on Gilly then waits 5.8 days at the edge.
+The 2 m/s from which a station counts as moved stays.

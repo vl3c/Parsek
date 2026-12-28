@@ -11,7 +11,7 @@ namespace Parsek
     {
         /// <summary>
         /// Live half of the #16 item-7 disabled-slot supplement: resolves the vessels the
-        /// pure <see cref="ResolveDisabledSlotVesselsToStrip"/> names and <c>Die()</c>s them.
+        /// pure <see cref="ResolveDisabledSlotVesselsToStrip"/> names and removes them.
         /// The Unity walk stays here; the decision is pure and unit-tested.
         /// </summary>
         private static List<uint> StripDisabledSlotVessels(
@@ -50,23 +50,20 @@ namespace Parsek
                 if (v == null) continue;
                 string name = v.vesselName ?? "<unnamed>";
                 uint pid = v.persistentId;
-                // Stock contracts must not read the strip as the vessel being lost.
-                ParsekRemovalContractGuard.NoteRemoval(v, v.id, pid, "Re-Fly disabled-slot strip");
                 try
                 {
-                    using (SuppressionGuard.Crew())
-                    {
-                        v.Die();
-                    }
+                    // Its crew leaves it first and goes Available: Die() alone kills the crew of an
+                    // unloaded ship and leaves that of a loaded one Assigned to no ship, as in
+                    // FreeCrewOfRemovedVessels. The ship comes back with them at its recording's end.
+                    ClaimedVesselRemoval.Remove(
+                        new LiveClaimedVesselRemovalTarget(v, v.protoVessel, null), "Re-Fly disabled-slot strip");
                     killed.Add(pid);
                     killedNames.Add(name);
                 }
                 catch (Exception ex)
                 {
-                    ParsekRemovalContractGuard.OnRemovalFailed(
-                        v, v.state == Vessel.State.DEAD, pid, "Re-Fly disabled-slot strip");
                     ParsekLog.Warn(InvokeTag,
-                        $"Disabled-slot strip: Die() threw for v={pid} " +
+                        $"Disabled-slot strip: removal threw for v={pid} " +
                         $"name='{name}': {ex.Message}");
                 }
             }
