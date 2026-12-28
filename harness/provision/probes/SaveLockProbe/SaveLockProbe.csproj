@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test only: built and installed by harness/tools/save_without_parsek.py, never part of the mod. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="SaveLockProbe.cs" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(KSPDir)\KSP_x64_Data\Managed\UnityEngine.ScreenCaptureModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
