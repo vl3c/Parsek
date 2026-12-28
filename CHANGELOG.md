@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
+  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
@@ -26,6 +28,10 @@ Not released yet.
   and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **In a looped mission a depot you left and came back to stays in view in between,** unless the
+  real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
+- **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
+  cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
@@ -52,6 +58,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its
+  camera click leaves a watch alone. (EASY-VESSEL-SWITCH-SKIPS-GATES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
 - **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
@@ -124,6 +132,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
+  a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.
   (REWATCH-RETURN-READS-EVERY-RECORDING)
 - **Switching ships in a long career stalls less,** and Parsek writes far less to the log file.
@@ -160,6 +170,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
@@ -172,8 +184,14 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **A Station Science lab that switches its own lights no longer turns a look at the station into a
+  flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
+- **After a rewind, Station Science no longer offers a second first-time contract** for a result
+  your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
+- **A ship that came back after one rewind and was then lost outside flight stays lost** after the
+  next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 
 ## 1.0.6
 

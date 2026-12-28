@@ -87,8 +87,9 @@ namespace Parsek
                 internal MemberWindow(double startUT, double endUT) : this(startUT, endUT, double.NaN, null) { }
 
                 internal MemberWindow(double startUT, double endUT, double recordedEndUT, string nextRecordingId,
-                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN)
+                    double seamFromUT = double.NaN, double seamUntilUT = double.NaN, LoopStationApproachPlan stationTail = null)
                 {
+                    StationTail = stationTail;
                     StartUT = startUT;
                     EndUT = endUT;
                     RecordedEndUT = recordedEndUT;
@@ -98,10 +99,10 @@ namespace Parsek
                 }
 
                 internal MemberWindow Held(double seamFromUT, double seamUntilUT)
-                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT);
+                    => new MemberWindow(StartUT, EndUT, RecordedEndUT, NextRecordingId, seamFromUT, seamUntilUT, StationTail);
 
                 internal MemberWindow BeginningAt(double startUT)
-                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT);
+                    => new MemberWindow(System.Math.Min(EndUT, System.Math.Max(StartUT, startUT)), EndUT, RecordedEndUT, NextRecordingId, SeamFromUT, SeamUntilUT, StationTail);
 
                 internal double StartUT { get; }
                 internal double EndUT { get; }
@@ -112,6 +113,10 @@ namespace Parsek
 
                 /// <summary>The recording that takes over at the end of the tail, null when the flight ends there.</summary>
                 internal string NextRecordingId { get; }
+
+                /// <summary>The station of another mission that the tail is of; null for every ship of the flight. Its tail is
+                /// drawn only while the real one is gone (<see cref="IsStationTailHidden"/>).</summary>
+                internal LoopStationApproachPlan StationTail { get; }
 
                 /// <summary>The member's last sample and the first one of the recordings that take its ship over a moment
                 /// later (<see cref="SeamCarry"/>); NaN for a member that does not end at a seam.</summary>
@@ -245,6 +250,7 @@ namespace Parsek
                 PhaseAnchorUT = phaseAnchorUT;
                 OverlapCadenceSeconds = overlapCadenceSeconds;
                 this.memberWindows = memberWindows;
+                HasStationTails = HasStationTail(memberWindows);
                 RelaunchSchedule = relaunchSchedule;
                 ReaimPlan = reaimPlan;
                 ReaimSchedule = reaimSchedule;
@@ -314,6 +320,13 @@ namespace Parsek
                 StationApproach = stationApproach;
                 StationsAsRecorded = stationsAsRecorded;
                 OwnShips = ownShips;
+            }
+
+            private LoopUnit(in LoopUnit from, IReadOnlyDictionary<int, MemberWindow> memberWindows)
+            {
+                this = from;
+                this.memberWindows = memberWindows;
+                HasStationTails = HasStationTail(memberWindows);
             }
 
             private LoopUnit(in LoopUnit from, int rowsMovedBy)
@@ -755,6 +768,27 @@ namespace Parsek
                 nextRecordingId = has ? w.NextRecordingId : null;
                 return has;
             }
+
+            private static bool HasStationTail(IReadOnlyDictionary<int, MemberWindow> windows)
+            {
+                if (windows != null)
+                    foreach (KeyValuePair<int, MemberWindow> of in windows)
+                        if (of.Value.StationTail != null)
+                            return true;
+                return false;
+            }
+
+            /// <summary>Whether some member is a station of another mission that is drawn past the end of its recording.</summary>
+            internal bool HasStationTails { get; }
+
+            /// <summary>The station whose tail <paramref name="committedIndex"/> plays at <paramref name="loopUT"/>, past the end
+            /// of its recording; null for every other member and moment. Pure.</summary>
+            internal LoopStationApproachPlan StationTailAt(int committedIndex, double loopUT)
+                => HasStationTails && memberWindows.TryGetValue(committedIndex, out MemberWindow w) && loopUT > w.RecordedEndUT
+                    ? w.StationTail : null;
+
+            /// <summary>This unit, on the same clock, with its members drawn at other times. Pure.</summary>
+            internal LoopUnit WithMemberWindows(IReadOnlyDictionary<int, MemberWindow> windows) => new LoopUnit(this, windows);
 
             /// <summary>Earliest member's committed-recording index (owns the span clock).</summary>
             internal int OwnerIndex { get; }

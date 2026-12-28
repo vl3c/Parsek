@@ -27,6 +27,10 @@ namespace Parsek.Tests.LoopRules
         /// <summary>In how many recordings a docked stay is recorded in samples all through, as one flown at normal speed
         /// is; the second begins where a kerbal went outside. 0: on an orbit after the first seconds.</summary>
         internal static int SampledStays;
+        /// <summary>How long after its undock a station in orbit is recorded once more, for <see cref="AgainSeconds"/>, as when
+        /// the player switches back to it; 0: never. In between the flight knows nothing of it.</summary>
+        internal static double StationAgainAfter;
+        internal const double AgainSeconds = 20.0;
         // Two ships that undock on the ground push each other up, and until they stand again they count as flying.
         private const double HopSeconds = 1.0;
         // How far off the ship is when a base that it undocked from is no longer recorded.
@@ -129,6 +133,14 @@ namespace Parsek.Tests.LoopRules
                     Samples(beside, p.Body, p.EndUT, left, st.At, !st.OnGround, surface: st.OnGround, of: st);
                     if (st.OnGround) EndOnGround(beside, p, left, st);
                     else EndInOrbit(beside, p);
+                    if (StationAgainAfter > 0.0 && !st.OnGround)
+                    {
+                        double from = p.EndUT + StationAgainAfter;
+                        Recording again = Row(st.Name, st.Pid, st.LaunchGuid, p);
+                        Join(Branch(BranchPointType.VesselSwitchContinuation, from), beside, again);
+                        Samples(again, p.Body, from, from + AgainSeconds, st.At, false, of: st);
+                        EndInOrbit(again, p);
+                    }
                     // Stock gives the ship that leaves a new pid and a new launch id.
                     ship = Row(tree.TreeName, ShipPid + (uint)undocks, Id(id, 1000 + undocks), p);
                     Join(undock, null, ship);

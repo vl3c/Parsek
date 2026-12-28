@@ -15,7 +15,8 @@ namespace Parsek.Tests.LoopRules
     /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
     /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
     /// <c>modded-minor-planets</c> install), <c>forged-x25-NAME</c> (a flight of <see cref="ForgedFlights"/> in stock's planets 2.5
-    /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), and the flights of <see cref="ProbesToJool"/>.
+    /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), the flights of <see cref="ProbesToJool"/>
+    /// and those of <see cref="RetouchedFlights"/>.
     /// A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
@@ -52,6 +53,10 @@ namespace Parsek.Tests.LoopRules
         internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
             && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
 
+        /// <summary>The flights of <see cref="RetouchedFlights"/>: a forged one whose record holds one thing more.</summary>
+        internal static bool IsRetouched(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
+            && RetouchedFlights.Names.Contains(preset.Substring(Prefix.Length));
+
         internal static bool IsOldRoute(string preset) => preset.StartsWith(Prefix + OldRoute, StringComparison.Ordinal);
 
         internal static LoopWorld World(string preset) => IsRescaled(preset) ? RescaledFlights.World(RescaledFlights.TwoAndAHalf)
@@ -68,6 +73,8 @@ namespace Parsek.Tests.LoopRules
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
             if (IsProbesToJool(preset))
                 return ProbesToJool.Make(world, preset.Substring(Prefix.Length));
+            if (IsRetouched(preset))
+                return RetouchedFlights.Make(world, preset.Substring(Prefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
                 return ForgedFlights.Make(world, preset.Substring(Prefix.Length));
             throw new ArgumentException("not a forged preset: " + preset);
@@ -77,7 +84,8 @@ namespace Parsek.Tests.LoopRules
         internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
             : ForgeIds.TreeId(ForgedFlights.FromUT, (IsRescaled(preset) ? RescaledFlights.Get(RescaledName(preset)) : IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
-            ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
+            ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : IsRetouched(preset)
+            ? RetouchedFlights.Get(preset.Substring(Prefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 
         /// <summary>The save's clock: whole seconds, so it is the same on every machine.</summary>
         internal static double ClockUT(ForgedFlight f) => Math.Ceiling(f.EndUT) + SecondsAfterTheEnd;
@@ -206,7 +214,7 @@ namespace Parsek.Tests.LoopRules
             const string close = "\n\t\t}\n";
             int end = save.IndexOf(close, last, StringComparison.Ordinal) + close.Length;
             var nodes = new StringBuilder();
-            foreach (ForgedStation s in f.Stations)
+            foreach (ForgedStation s in f.Stations.Where(s => !s.Gone))
                 ScenarioWriter.WriteNode(nodes, StationVessel(preset, s, clock), "VESSEL", 2);
             return save.Insert(end, nodes.ToString().Replace("\r\n", "\n"));
         }

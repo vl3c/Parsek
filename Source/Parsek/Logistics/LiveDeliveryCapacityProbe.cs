@@ -92,6 +92,8 @@ namespace Parsek.Logistics
             this.vessel = vessel;
             this.isLoaded = isLoaded;
             this.partScope = EndpointPartScope.ForBranch(partScope, isLoaded, nameof(LiveDeliveryCapacityProbe));
+            // A mod may keep an unloaded ship's tanks to itself between two changes.
+            if (!isLoaded) BackgroundResourceBridge.Settle(vessel, nameof(LiveDeliveryCapacityProbe));
         }
 
         public double ProbeResourceFreeCapacity(string resourceName)

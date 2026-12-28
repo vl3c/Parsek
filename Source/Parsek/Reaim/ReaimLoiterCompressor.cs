@@ -30,6 +30,9 @@ namespace Parsek.Reaim
         // segments are the same orbit (identical period). A real maneuver shifts sma well past this
         // tolerance, so a genuine orbit change across a gap still ends the run.
         internal const double DefaultSameOrbitRelThreshold = 0.001;
+        // Laps counted with the first orbit's period are kept where the ship lands this close to where it was
+        // when they are left out: a mission whose laps are right within it keeps every launch it has.
+        internal const double KeptLapMissMeters = 100.0;
 
         /// <summary>
         /// Orbital period <c>2*pi*sqrt(a^3/mu)</c> in seconds for an ELLIPTICAL orbit (a &gt; 0, finite
@@ -58,6 +61,8 @@ namespace Parsek.Reaim
             public double PeriodSeconds;
             public long WholeRevs;
             public string BodyName;
+            /// <summary>Its laps are not counted by its first orbit (<see cref="CountAsFlown"/>).</summary>
+            public bool CountedAsFlown;
         }
 
         /// <summary>
@@ -67,13 +72,16 @@ namespace Parsek.Reaim
         /// (T_rep = the period from that first segment's a). Only runs with at least one whole
         /// revolution (snap-tolerant floor) are returned - a sub-period pass (a transfer arc) is never
         /// a loiter. Pure; <see cref="ComputeCuts"/> is a thin wrapper over this.
+        /// <paramref name="lapsAsFlown"/>: the laps of a run whose first orbit was not the one the ship stayed
+        /// on are counted over the whole run instead (<see cref="CountAsFlown"/>).
         /// </summary>
         internal static List<LoiterRun> DetectRuns(
             IReadOnlyList<OrbitSegment> segs,
             Func<string, double> bodyMu,
             double aStepRelThreshold = DefaultAStepRelThreshold,
             double contiguityEpsilonSeconds = DefaultContiguityEpsilonSeconds,
-            double sameOrbitRelThreshold = DefaultSameOrbitRelThreshold)
+            double sameOrbitRelThreshold = DefaultSameOrbitRelThreshold,
+            bool lapsAsFlown = false)
         {
             var runs = new List<LoiterRun>();
             if (segs == null || segs.Count == 0 || bodyMu == null)
@@ -138,6 +146,8 @@ namespace Parsek.Reaim
                     // integer number of periods (the seam-exactness requirement of section 2.1). A real
                     // partial revolution (remainder >> 1e-6 rev) is unaffected.
                     long wholeRevs = (long)Math.Floor(dur / tRep + 1e-6);
+                    bool countedAsFlown = lapsAsFlown && wholeRevs >= 2
+                        && CountAsFlown(segs, i, j, bodyMu(body), ref tRep, ref wholeRevs);
                     if (wholeRevs >= 1)
                     {
                         runs.Add(new LoiterRun
@@ -147,6 +157,7 @@ namespace Parsek.Reaim
                             PeriodSeconds = tRep,
                             WholeRevs = wholeRevs,
                             BodyName = body,
+                            CountedAsFlown = countedAsFlown,
                         });
                     }
                 }
@@ -155,6 +166,73 @@ namespace Parsek.Reaim
             }
 
             return runs;
+        }
+
+        /// <summary>
+        /// Counts the laps of the run <paramref name="first"/>..<paramref name="last"/> on the orbits they were flown on, for
+        /// a wait whose first orbit is one the ship left again at once: a centimetre off, over thousands of laps it adds up
+        /// to hundreds of metres, by which the ship then jumps where they are left out. The lap is the time in which all
+        /// laps but the last were really flown, divided by their number.
+        /// A launch may leave out any number of laps, all with this one length, so it is taken only where it is right within
+        /// <see cref="KeptLapMissMeters"/> between any two places of the run. Where the orbit really changed on the way no one
+        /// length is, and the first orbit's stays; so it does where it is right itself. False when it stays. Pure.
+        /// </summary>
+        private static bool CountAsFlown(
+            IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, ref double lapSeconds, ref long wholeRevs)
+        {
+            double missSeconds = KeptLapMissMeters * lapSeconds / (2.0 * Math.PI * segs[first].semiMajorAxis);
+            if (!(Math.Abs(SecondsOfLaps(segs, first, last, mu, wholeRevs - 1) - (wholeRevs - 1) * lapSeconds) > missSeconds))
+                return false;
+            long flown = (long)Math.Floor(LapsFlown(segs, first, last, mu) + 1e-6);
+            if (flown < 2)
+                return false;
+            double lap = SecondsOfLaps(segs, first, last, mu, flown - 1) / (flown - 1);
+            if (WorstMissSeconds(segs, first, last, mu, lap) > missSeconds)
+                return false;
+            lapSeconds = lap;
+            wholeRevs = flown;
+            return true;
+        }
+
+        // How far the run is ahead of laps of one length at most, less how far behind: the most that a stretch of whole laps
+        // of that length, from anywhere in the run to anywhere, misses by. It only turns where the orbit changes.
+        private static double WorstMissSeconds(IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, double lapSeconds)
+        {
+            double laps = 0.0, least = 0.0, most = 0.0;
+            for (int k = first; k <= last; k++)
+            {
+                double untilUT = OnOrbitUntilUT(segs, k, last);
+                laps += (untilUT - segs[k].startUT) / OrbitalPeriod(segs[k].semiMajorAxis, mu);
+                double off = untilUT - segs[first].startUT - laps * lapSeconds;
+                least = Math.Min(least, off);
+                most = Math.Max(most, off);
+            }
+            return most - least;
+        }
+
+        // Until when the ship is on an orbit of the run: the start of the next one. A gap between them counts with the first.
+        private static double OnOrbitUntilUT(IReadOnlyList<OrbitSegment> segs, int at, int last)
+            => at < last ? Math.Max(segs[at].startUT, segs[at + 1].startUT) : segs[last].endUT;
+
+        private static double LapsFlown(IReadOnlyList<OrbitSegment> segs, int first, int last, double mu)
+        {
+            double laps = 0.0;
+            for (int k = first; k <= last; k++)
+                laps += (OnOrbitUntilUT(segs, k, last) - segs[k].startUT) / OrbitalPeriod(segs[k].semiMajorAxis, mu);
+            return laps;
+        }
+
+        // How long after the run's start the ship has flown so many laps; past the run's end on its last orbit.
+        private static double SecondsOfLaps(IReadOnlyList<OrbitSegment> segs, int first, int last, double mu, double laps)
+        {
+            for (int k = first; ; k++)
+            {
+                double period = OrbitalPeriod(segs[k].semiMajorAxis, mu);
+                double here = (OnOrbitUntilUT(segs, k, last) - segs[k].startUT) / period;
+                if (k == last || laps <= here)
+                    return segs[k].startUT - segs[first].startUT + laps * period;
+                laps -= here;
+            }
         }
 
         /// <summary>
@@ -172,13 +250,19 @@ namespace Parsek.Reaim
             int keepRevs = DefaultKeepRevs,
             double aStepRelThreshold = DefaultAStepRelThreshold,
             double contiguityEpsilonSeconds = DefaultContiguityEpsilonSeconds,
-            double sameOrbitRelThreshold = DefaultSameOrbitRelThreshold)
+            double sameOrbitRelThreshold = DefaultSameOrbitRelThreshold,
+            bool lapsAsFlown = false)
+        {
+            return CutsOf(DetectRuns(
+                segs, bodyMu, aStepRelThreshold, contiguityEpsilonSeconds, sameOrbitRelThreshold, lapsAsFlown), keepRevs);
+        }
+
+        /// <summary>The cuts of <see cref="ComputeCuts"/> for runs detected already. Pure.</summary>
+        internal static List<GhostPlaybackLogic.LoopCut> CutsOf(List<LoiterRun> runs, int keepRevs = DefaultKeepRevs)
         {
             var cuts = new List<GhostPlaybackLogic.LoopCut>();
-            if (segs == null || segs.Count == 0 || bodyMu == null || keepRevs < 0)
+            if (keepRevs < 0)
                 return cuts;
-            List<LoiterRun> runs = DetectRuns(
-                segs, bodyMu, aStepRelThreshold, contiguityEpsilonSeconds, sameOrbitRelThreshold);
             for (int r = 0; r < runs.Count; r++)
             {
                 if (runs[r].WholeRevs > keepRevs)

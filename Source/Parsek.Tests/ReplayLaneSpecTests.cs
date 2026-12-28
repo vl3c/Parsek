@@ -33,7 +33,7 @@ namespace Parsek.Tests
             "missionconfig applied:", "SetLoopEnabled:", "FastForwardToEventUT:", "launchfromeditor ", "loadgame ",
             "ParsekTrackingStation initialized", "phase=GhostCreated", "Ghost map vessels put back",
             "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
-            "\\[FarWatch\\] ghost deviation",
+            "\\[FarWatch\\] ghost deviation", "\\[GhostSamples\\] sampling",
         };
         // Lines only the running game writes and no flown lane pins yet: the game's own source must hold the words.
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
@@ -44,7 +44,7 @@ namespace Parsek.Tests
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
             "V49G-minmus-ground-duna-player-loop.toml", "IR-5-mun-route-dispatch-delivery.toml",
-            "IR-6T-route-warp-in-tracking-station.toml", "V20K-jool-kerbin-ksc-arrival.toml",
+            "IR-6T-route-warp-in-tracking-station.toml", "V20K-jool-kerbin-ksc-arrival.toml", "CLG-5-stage-over-a-short-hole-followed.toml",
         };
 
         public ReplayLaneSpecTests()

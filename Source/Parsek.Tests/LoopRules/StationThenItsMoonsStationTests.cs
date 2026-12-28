@@ -97,12 +97,18 @@ namespace Parsek.Tests.LoopRules
         // catches: a launch for which every pass is closed, by the tilt of the first station or by the corner at the moon's edge,
         // and that leaves at once then: it jumped 2,177 km into Ike's space, 1 launch in 7 of the first of these flights.
         [Theory]
-        [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747)]
-        [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537)]
+        [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747, 0)]
+        [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747, 15)]
+        [InlineData(14700000.0, 211025.19984870459, 1.3682699280643229, 2656.97160535351, 76038.975017629084, 5094.790243047657, 1287238.5045919747, 30)]
+        [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537, 0)]
+        [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537, 15)]
+        [InlineData(10800000.0, 950852.46038197191, 1.2673502952639712, 2901.7911070779855, 25055.34406614273, 2479.9595116264932, 775538.55128378537, 30)]
         // Launch 25 waits for the moon alone. It was drawn docked with the station there all the same, and jumped 644 km off it.
-        [InlineData(15400000.0, 1011888.1725319141, 0.9921115229800862, 6884.9981779721556, 197175.76414028919, 6677.7959971492164, 1983858.1574539924)]
+        [InlineData(15400000.0, 1011888.1725319141, 0.9921115229800862, 6884.9981779721556, 197175.76414028919, 6677.7959971492164, 1983858.1574539924, 0)]
+        [InlineData(15400000.0, 1011888.1725319141, 0.9921115229800862, 6884.9981779721556, 197175.76414028919, 6677.7959971492164, 1983858.1574539924, 15)]
+        [InlineData(15400000.0, 1011888.1725319141, 0.9921115229800862, 6884.9981779721556, 197175.76414028919, 6677.7959971492164, 1983858.1574539924, 30)]
         public void EveryLaunchWaits_ThoughNoPassIsWithinTheLimits(
-            double fromUT, double height, double tilt, double stay, double moonHeight, double moonStay, double after)
+            double fromUT, double height, double tilt, double stay, double moonHeight, double moonStay, double after, int from)
         {
             ForgedFlight f = FlightForge.Forge(world, fromUT, Pad, Stop.Station("A", "Duna", height, tilt, 0.0, stay),
                 Stop.Station("B", "Ike", moonHeight, double.NaN, 0.0, moonStay), Stop.Orbit("Duna", after, 2));
@@ -110,16 +116,18 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = ForgedFlights.Play(world, f, false);
             Assert.True(l.Refusal == null, l.Refusal);
             Assert.NotNull(l.Unit.ReaimPlan?.NextStation);
-            const int launches = 45;
-            for (int i = 0; i < launches; i++)
+            // 45 launches, a third of them at a time: all of them took 8 s and up to 14 s on a slow machine.
+            const int launches = 15;
+            for (int i = from; i < from + launches; i++)
                 Assert.True(l.Unit.ArrivalTurnSource.SecondWait.Seconds(i) > 0.0, "launch " + i + " does not wait docked");
-            AuditResult audit = RuleAudit.Run(l, launches);
+            AuditResult audit = RuleAudit.Run(l, launches, LaunchTable.JustBefore(l.Unit, from));
+            Assert.Equal(Enumerable.Range(from, launches).Select(i => (long)i), audit.Launches.Select(a => a.Cycle));
             foreach (AuditRow r in audit.Of(LoopEventKind.Edge).Where(r => r.Event.Name.EndsWith("Ike")))
                 Assert.True(r.SphereFraction < 0.001, r.Event.Name + " of launch " + r.Launch + " by " + r.SphereFraction.ToString("F4", IC));
             Assert.All(audit.Launches, a => Assert.True(a.WorstJumpMeters < 20000.0,
                 "launch " + a.Cycle + " jumps " + a.WorstJumpMeters.ToString("F0", IC) + " m at " + a.WorstJumpReplayUT.ToString("F1", IC)));
             if (fromUT == 15400000.0)
-                Assert.Equal(new[] { 25 }, Enumerable.Range(0, launches).Where(i => l.Unit.ArrivalTurnSource.SecondWait.MissesTheNextStation(i)));
+                Assert.Equal(from == 15 ? new[] { 25 } : new int[0], Enumerable.Range(from, launches).Where(i => l.Unit.ArrivalTurnSource.SecondWait.MissesTheNextStation(i)));
         }
     }
 }

@@ -447,7 +447,7 @@ namespace Parsek
 
         /// <summary>
         /// Scans a tree's recordings for background vessel recordings that contain
-        /// ghosting-trigger events. A recording is a "background vessel" recording
+        /// ghosting-trigger events (<see cref="GhostingTriggerClassifier.ChangesTheVessel"/>). A recording is a "background vessel" recording
         /// if its VesselPersistentId differs from the tree's root lineage vessel PID.
         /// </summary>
         private static void ScanBackgroundEventClaims(
@@ -471,12 +471,12 @@ namespace Parsek
                 // made is never claimed by its own tree, however its recording ends.
                 if (rootLineagePids.Contains(rec.VesselPersistentId))
                 {
-                    if (GhostingTriggerClassifier.HasGhostingTriggerEvents(rec))
+                    if (GhostingTriggerClassifier.ChangesTheVessel(rec))
                         ownLineageWithTriggers++;
                     continue;
                 }
 
-                if (!GhostingTriggerClassifier.HasGhostingTriggerEvents(rec))
+                if (!GhostingTriggerClassifier.ChangesTheVessel(rec))
                     continue;
 
                 // Phase 7 of Rewind-to-Staging (design §3.3): suppress claims
