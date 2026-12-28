@@ -238,6 +238,21 @@ Read from its public source (linuxgurugamer/DangIt, GPL-3.0) in 0.7.21.1 after t
 - **Money, science and reputation** are not touched. The room for spare parts makes a part cost a little more at launch.
 - **Spare parts on a supply route.** With Community Resource Pack installed stock's transfer refuses them, so no route can carry them. Without it stock moves them by hand and a route does not (todo ROUTE-REFUSES-CARGO-STOCK-MOVES).
 
+## Oh Scrap! and ScrapYard (read on 2026-12-28)
+
+Oh Scrap! 2.2.0.0 needs ScrapYard and ModuleManager (both zer0Kerbal; released under MIT, the repositories are GPL-2.0 now). Read from their public source after the owner's question. The GitHub zip of Oh Scrap! has CKAN's hash, and its DLL differs from the tagged source only in translated texts and three settings nothing reads (built, decompiled and compared). CKAN takes ScrapYard 2.2.2.1 from SpaceDock only and no GitHub file of it was found; GitHub's 2.2.1.0-prerelease holds the same plugin by the mod's changelog (2.2.1.23), and that DLL equals its source. No Harmony, no network, files only in their own folders. Not flown with Parsek. No support is built.
+
+- **What they do.** Oh Scrap! gives parts a chance to fail, lower for a part type built often, higher for a used part. A solid booster of a type built for the first time has a 50% chance to go out at ignition. ScrapYard keeps recovered parts as an inventory for the editor and counts how often each type was built. Both save their lists in the game's save, and the state of each part with the part.
+- **Nothing fails on a replay, a loop, a supply route or an unloaded ship.** Only the ship being flown rolls (`UPFMUtils.CheckForFailures`), and a ghost has no part modules. In a far watch or a rewatch the active vessel is Parsek's camera, which has no part that can fail. In a near watch the player's own ship still rolls, and a failure drops the time warp.
+- **On the replay:** an engine or thruster that fails goes out (`Shutdown`, `rcsEnabled`), a cut chute is cut, a part that explodes is gone. Leaks, drained batteries, weak engines and stuck flaps have nothing of their own to show. A replayed relay whose antenna failed still counts at full power, because Parsek takes the power from the part type.
+- **A ship put back** has the failures, the part age and the part ids of its snapshot.
+- **Used parts after a rewind or a Re-Fly.** The inventory and the build counts go back with the save. Parts of a flight recovered after that date do not come back when the date passes, because a replayed recovery is no stock recovery. Parts a later flight used are in the inventory again. This is the rule for a mod's own progress (owner, 2026-12-23, `ModProgressKeeper`), not built for this mod.
+- **Parsek's own clean-up of a duplicate ship** goes through stock's recovery, so ScrapYard adds that ship's parts to the inventory.
+- **Money.** With ScrapYard's defaults no funds move. With its setting that overrides funds (off by default) it charges recovered parts, refunds used ones and pays for sold ones. Parsek keeps such money as stock left it, with no name. A part sold after the rewind date can then be sold again; a recovery keeps its row (todo MOD-CHARGE-HIDES-THE-RECOVERY, fixed). Leave the setting off, and Oh Scrap!'s "Override Stage Recovery" too.
+- **Without Contract Configurator** leave out `ScrapYard_ContractConfigurator.dll`, which needs it.
+- **Dang It! or Oh Scrap!, not both:** two mods would fail the same parts. Dang It! keeps everything with the ships, so a rewind loses nothing of it.
+- **What support would take:** a progress adapter for the inventory and the build counts, which must also take parts out (today's adapters only add), an install of its own and about two lanes.
+
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
 
