@@ -94,6 +94,8 @@ namespace Parsek.Patches
     /// <c>FlightEVA.SpawnEVA(Kerbal)</c>, the portrait's EVA both reach it). A refused EVA
     /// returns null before stock's hatch checks, <c>onAttemptEva</c> or any state change,
     /// which is stock's own "no EVA" result (an obstructed hatch returns null the same way).
+    /// A mod's cockpit hatch that starts an EVA without this method is refused by
+    /// <see cref="StockUiFlightCrewDecoration.OnAttemptEva"/>.
     /// </summary>
     [HarmonyPatch]
     internal static class FlightEvaSpawnBackstopPatch
