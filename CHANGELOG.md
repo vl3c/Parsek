@@ -14,6 +14,10 @@ Not released yet.
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
+  rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **Supply routes accept docks made with its latching arm ends and berthing rings.**
+  (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you

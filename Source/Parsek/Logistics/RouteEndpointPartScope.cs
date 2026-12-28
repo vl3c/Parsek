@@ -175,7 +175,7 @@ namespace Parsek.Logistics
         private const string Tag = RouteOrchestrator.Tag;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        internal const string DockingNodeModuleName = "ModuleDockingNode";
+        internal const string DockingNodeModuleName = DockingPortModules.StockModuleName;
         internal const string GrappleNodeModuleName = "ModuleGrappleNode";
 
         /// <summary>One part of the vessel reduced to what the cut reads.
@@ -756,7 +756,7 @@ namespace Parsek.Logistics
             node = default(DockNodeRecord);
             if (moduleValues == null) return false;
             bool isGrapple = string.Equals(moduleName, GrappleNodeModuleName, StringComparison.Ordinal);
-            bool isDockingPort = string.Equals(moduleName, DockingNodeModuleName, StringComparison.Ordinal);
+            bool isDockingPort = DockingPortModules.IsDockingPortName(moduleName);
             if (!isGrapple && !isDockingPort) return false;
 
             uint dockedPartUId = ParseUInt(moduleValues.GetValue("dockUId"));
@@ -944,11 +944,11 @@ namespace Parsek.Logistics
                 for (int m = 0; m < p.Modules.Count; m++)
                 {
                     PartModule module = p.Modules[m];
-                    if (module is ModuleDockingNode port)
+                    if (DockingPortModules.TryRead(module, out DockingPortModules.PortState port))
                     {
-                        if (port.vesselInfo == null) continue;
+                        if (port.VesselInfo == null) continue;
                         (nodes ?? (nodes = new List<DockNodeRecord>())).Add(new DockNodeRecord(
-                            i, port.dockedPartUId, true, port.vesselInfo.rootPartUId, 0u));
+                            i, port.DockedPartUId, true, port.VesselInfo.rootPartUId, 0u));
                     }
                     else if (module is ModuleGrappleNode claw)
                     {
