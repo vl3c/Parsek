@@ -677,6 +677,15 @@ Todo KER-SWITCH-TO-TARGET-SKIPS-GATES, Kerbal Engineer Redux 1.1.9.5 (jrbudda), 
 
 **Status:** xUnit-proven (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch` (1, FLIGHT, skips without the mod); lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`.
 
+## Flight and cockpit mods read on 2026-12-28
+Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
+
+- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button is the one gap (todo KAC-JUMP-TO-SHIP-SKIPS-GATES).
+- **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
+- **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
+- **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
+- **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
