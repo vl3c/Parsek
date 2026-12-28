@@ -233,8 +233,10 @@ namespace Parsek
                 string windowPathMemberId = null,
                 bool leavesOutBases = false,
                 LoopUnit[] parted = null,
-                double lapsLeftOutSeconds = 0.0)
+                double lapsLeftOutSeconds = 0.0,
+                Parsek.Reaim.SpeedLimits limits = default)
             {
+                Limits = limits;
                 LapsLeftOutSeconds = lapsLeftOutSeconds;
                 this.parted = parted;
                 OwnerIndex = ownerIndex;
@@ -502,6 +504,10 @@ namespace Parsek
             /// <summary>The whole laps left out before the span, for a loop that begins in orbit and lands on the first
             /// pass (<c>MissionLoopUnitBuilder.FirstPassLanding</c>); 0 on every other unit. Runtime-only, never persisted.</summary>
             internal double LapsLeftOutSeconds { get; }
+
+            /// <summary>The speeds its launches are aimed by (<c>LaunchPlanRequest.Limits</c>): a run finished on the timing of an
+            /// earlier release has those of the stock system. Runtime-only, never persisted.</summary>
+            internal Parsek.Reaim.SpeedLimits Limits { get; }
 
             /// <summary>The unit whose clock runs at <paramref name="ut"/>: the one that finishes
             /// <see cref="EarlierRun"/> until that run ends, or draws <see cref="ShipOnItsWay"/>, else this one. Pure.</summary>

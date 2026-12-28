@@ -64,7 +64,7 @@ namespace Parsek
         // The UT from which on the timing rules that came with 1.0.7 hold for this loop: whole laps before a landing are left
         // out (MissionLoopUnitBuilder.FirstPassLanding), docked time in orbit is (TurnedStationsLaunch), and a big burn far from
         // any planet is flown (Reaim.TourKeptBurn); an interval nobody set flies one ship at a time, and the flight's own ships
-        // are no stations (LaunchSettings). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
+        // are no stations (LaunchSettings), and the limits that are speeds grow with the home planet (Reaim.SpeedLimits). One date for all of them, stamped and moved as the one above. Later than LoopAnchorUT means the loop ran before: what is under way
         // then is finished by the timing of 1.0.6 (UnitTiming.AsOf106). NaN = unset, the rules hold from the start; saved
         // sparse as "loopRules107FromUT". Loops alone: never set on a route's backing mission.
         public double LoopRules107FromUT = double.NaN;
@@ -129,6 +129,10 @@ namespace Parsek
         // docks at one orbiting station, so its launches are counted from the chain base above when
         // they follow the station's passes (MissionLoopUnitBuilder.TimeByStationOverhead).
         public bool RouteLaunchesFromGround;
+
+        // Route-owned backing missions only (never saved): the route started since its speed limits grow with the home
+        // planet (Route.LimitsOfHome). LaunchSettings alone reads it.
+        internal bool RouteLimitsOfHome;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
@@ -297,6 +301,7 @@ namespace Parsek
             of.RouteLadderBaseDeferred = RouteLadderBaseDeferred;
             of.RouteLadderBuildUT = RouteLadderBuildUT;
             of.RouteLaunchesFromGround = RouteLaunchesFromGround;
+            of.RouteLimitsOfHome = RouteLimitsOfHome;
             of.SpanStartFloorUT = SpanStartFloorUT;
             of.DockedStayCuts = DockedStayCuts;
             of.DockedStayLeadCuts = DockedStayLeadCuts;

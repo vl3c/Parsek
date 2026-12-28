@@ -128,8 +128,9 @@ namespace Parsek
             if (!ran)
                 // The station readings a rebuild is asked by (StationLockMemo) are then those of the refused build.
                 return TryBuildOnItsClock(mission, Build, out unit, out memberArray);
-            if (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
-                : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT))
+            // The same launches may still be aimed by other limits, which would move the ship that is up.
+            if (unit.Limits.AreStock && (byStations ? SameTiming(before, unit) && TurnedWithStations(unit)?.LetsDockedStaysOut != true
+                : SameLaunchesFrom(before.At(fromUT), unit.At(fromUT), fromUT)))
                 return true;
             // Today's timing may send several at once too, on other days: those under way fly to their end first all the same.
             if (GhostPlaybackLogic.OverlapsItself(before.At(fromUT)))
@@ -234,9 +235,9 @@ namespace Parsek
                 && (!BuildUnseen(UnitTiming.Earlier(reserve: true), out earlier)
                     || !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)))
                 return true;
-            if (timedBy106
+            if (unit.Limits.AreStock && (timedBy106
                 ? FliesAlike(unit, earlier) && (!rulesOf107Too || AsManyAtOnce(earlier, unit))
-                : SameLaunchesFrom(earlier, unit, fromUT))
+                : SameLaunchesFrom(earlier, unit, fromUT)))
                 return true;
             bool TryKeepEarlier(out GhostPlaybackLogic.LoopUnit kept, out int[] members)
                 => since107 ? TryBuildOnItsClock(mission, BuildAsOf106, out kept, out members)
@@ -763,6 +764,8 @@ namespace Parsek
         {
             if (!double.IsNaN(m.RouteShipsFromUT))
                 sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+            if (m.RouteLimitsOfHome)
+                sb.Append("LH|");
             var ic = CultureInfo.InvariantCulture;
             if (m.LoopRules107FromUT > m.LoopAnchorUT)
                 sb.Append("R7:").Append(m.LoopRules107FromUT.ToString("R", ic)).Append('|');

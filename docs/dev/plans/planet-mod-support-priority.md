@@ -199,6 +199,12 @@ a good first step before any other star systems". Read from source and computed;
 | Rescale! 1.0.2.8 | Configs for Sigma Dimensions, public domain, 2.5 to 10.6 times | stock bodies, larger |
 | JNSQ 0.10.2 | Its own system of 32 bodies with stock names and new ones (Lindor, Nara, Hamek and others), its own ground, a day of 12 h and a year of 365 days with Kronometer | about 2.7 times stock. 4 GB on disk, 16 GB of memory recommended |
 
+| MRKI 2.0.0 (KerbalHub, asked for by the owner 2026-12-28) | The stock bodies made again: configs and textures, no program of its own. Needs Kopernicus Expansion, Sigma Dimensions and NiakoUtils (public source, 477 lines, only a smoother height map) | Kerbin 1,602 km, the size of JNSQ's; 24 h days, 12 months. Stock size and 4 times larger are options. 5 GB on disk |
+
+**MRKI**, read and computed, not flown: safe, nothing to build for it, and what is open for JNSQ is open there too. New beside JNSQ: Bop and Pol go round backwards, Minmus circles
+inside the Mun's orbit, Tylo has air; the bodies keep their stock names and the Space Center its place. Of 407 made-up loops and routes, with the grown limits: 372 as in stock, 7 better,
+22 worse, 6 cannot be made up. Never add it to a game under way. No lane of its own: the install of step 4 covers the size.
+
 KSRSS and the "real date" add-on for JNSQ have no public source and stay out. Speeds grow with the square root of the size: a low orbit round
 Kerbin is 1.6 times faster in JNSQ and 2.5 times larger stock, 3.2 times at 10 times.
 
@@ -233,5 +239,6 @@ speeds too: 1,000 m/s for a turned way in past another planet, and 700 m/s from 
 not a ruling). The owner, 2026-12-28: one rule for the three, they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is (G9).
 Measured on 406 made-up flights, each as a loop and as a route, how many are worse than in stock with the stock numbers and with the grown ones: JNSQ 29 and 25,
 2.5 times 10 and 4, 10 times 34 and 26. The 100 takes the jumps at Minmus away and a wait of 6.6 days at the edge before Gilly in JNSQ; the 1,000 some rare launches at 10 times;
-the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. One case gets worse: at 2.5 times a landing on Gilly then waits 5.8 days at the edge, as the same flight does in stock (4.2 days).
+the 700 a wait of 83 days of a flight past Eve that burns on the way to Moho. Two get worse, both at 2.5 times: a landing on Gilly then waits 5.8 days at the edge, as the same flight does in stock (4.2 days),
+and a loop to orbits of Laythe and Vall jumps at an edge (1.35 radii of that space), again as in stock (1.33).
 The 2 m/s from which a station counts as moved stays.

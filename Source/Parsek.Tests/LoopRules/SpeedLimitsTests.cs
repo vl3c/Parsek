@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
 
@@ -97,6 +98,99 @@ namespace Parsek.Tests.LoopRules
                 List<double> now = LaunchTable.First(l.Unit, 2).Select(x => x.UT).ToList();
                 Assert.Equal(old, now[0], 3);
                 Assert.Contains(now[1], today);
+            }
+        }
+
+        private static Dictionary<int, Vector3d> GhostsAt(ReplayProbe probe, double ut)
+            => probe.Flight(ut).Where(g => g.Placed).ToDictionary(g => g.Member, g => g.Pos);
+
+        // How far the ghosts of the run launched first are from where `was` has them, from a tenth of the way on.
+        private static double MostMoved(LoopFlight now, List<double> uts, List<Dictionary<int, Vector3d>> was)
+        {
+            now.SetUnit(now.Unit.At(uts[0]));
+            var probe = new ReplayProbe(now);
+            double most = 0.0;
+            for (int i = 0; i < uts.Count; i++)
+            {
+                Dictionary<int, Vector3d> at = GhostsAt(probe, uts[i]);
+                Assert.Equal(was[i].Keys.OrderBy(x => x), at.Keys.OrderBy(x => x));
+                foreach (KeyValuePair<int, Vector3d> ghost in was[i])
+                    most = Math.Max(most, (at[ghost.Key] - ghost.Value).magnitude);
+            }
+            return most;
+        }
+
+        private static List<double> TimesOfTheFirstRun(LoopFlight l, out double loadUT)
+        {
+            List<double> launches = LaunchTable.First(l.Unit, 2).Select(x => x.UT).ToList();
+            double lasts = l.Unit.SpanEndUT - l.Unit.SpanStartUT, from = loadUT = launches[0] + 0.1 * lasts;
+            return Enumerable.Range(0, 60).Select(i => from + 5.0 + i * 0.9 * lasts / 60.0).Where(ut => ut < launches[1]).ToList();
+        }
+
+        // catches: a loop that ran at the update, whose launch times the new limits leave as they are, with the ship that is up
+        // aimed anew, or whose next launches move.
+        [Theory]
+        [InlineData("jnsq:kerbin-bop-tylo-landing")]
+        [InlineData("2.5x:kerbin-ground-laythe-tylo-stations")]
+        [InlineData("jnsq:kerbin-ground-station-tilted")]
+        [InlineData("2.5x:kerbin-ground-station")]
+        [InlineData("2.5x:kerbin-orbit")]
+        [InlineData("jnsq:kerbin-mun-landing")]
+        public void ALoopsShipUnderWay_FliesOnAsItLeft(string name)
+        {
+            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
+            {
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name).Loop();
+                List<double> fresh = LaunchTable.First(l.Unit, 4).Select(x => x.UT).ToList();
+                l.Mission.LoopRules107FromUT = l.NowUT + 60.0 * Situations.YearSeconds;
+                l.SetUnit(l.Build().Unit.At(l.NowUT));
+                Assert.True(l.Unit.Limits.AreStock);
+                List<double> uts = TimesOfTheFirstRun(l, out double loadUT);
+                var probe = new ReplayProbe(l);
+                List<Dictionary<int, Vector3d>> was = uts.Select(ut => GhostsAt(probe, ut)).ToList();
+
+                l.Mission.LoopRules107FromUT = loadUT;
+                l = l.Reload(loadUT);
+                Assert.False(l.Unit.Limits.AreStock);
+                List<double> now = LaunchTable.First(l.Unit, 3).Select(x => x.UT).ToList();
+                Assert.All(now.Zip(fresh.Skip(1), (a, b) => Math.Abs(a - b)), late => Assert.InRange(late, 0.0, 1.0));
+                Assert.InRange(MostMoved(l, uts, was), 0.0, 1.0);
+            }
+        }
+
+        // catches: a supply route that ran before the update with other launches than its deliveries are counted by, or with its
+        // ship aimed anew; one made or started since that keeps the stock limits.
+        [Theory]
+        [InlineData("2.5x:kerbin-past-eve-duna-station")]
+        [InlineData("2.5x:kerbin-ground-laythe-tylo-stations")]
+        [InlineData("jnsq:kerbin-ground-station-tilted")]
+        public void ARouteThatRan_KeepsTheStockLimitsUntilItStartsAgain(string name)
+        {
+            using (LoopWorld w = WorldOf(RescaledFlights.SystemOf(name)))
+            {
+                RescaledFlights.Make(w, name).PutInStore();
+                LoopFlight l = LoopFlight.FromStore(w, name).AsRoute();
+                Assert.True(l.Refusal == null, l.Refusal);
+                Assert.False(l.Unit.Limits.AreStock);
+
+                l.Route.LimitsOfHome = false;
+                l.Mission = RouteBackingMission.BuildMission(l.Route, l.NowUT);
+                List<double> uts = TimesOfTheFirstRun(l.Build(), out double loadUT);
+                var probe = new ReplayProbe(l);
+                List<Dictionary<int, Vector3d>> was = uts.Select(ut => GhostsAt(probe, ut)).ToList();
+                List<double> launches = LaunchTable.First(l.Unit, 4).Select(x => x.UT).ToList();
+
+                l = l.Reload(loadUT);
+                Assert.True(l.Unit.Limits.AreStock);
+                Assert.Equal(launches, LaunchTable.First(l.Unit, 4).Select(x => x.UT).ToList());
+                Assert.InRange(MostMoved(l, uts, was), 0.0, 1.0);
+
+                RouteOrchestrator.RestartLoopObservation(l.Route, loadUT, shipsFlyOn: true);
+                Assert.False(l.Route.LimitsOfHome);
+                RouteOrchestrator.RestartLoopObservation(l.Route, loadUT);
+                Assert.True(l.Route.LimitsOfHome);
+                Assert.True(l.Reload(loadUT).Route.LimitsOfHome);
             }
         }
     }

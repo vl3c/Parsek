@@ -103,7 +103,7 @@ namespace Parsek
 
         // The units of the ships that part from the flight of `first`, which is left without their recordings. The run a loop
         // finishes on its earlier timing is flown by all of them on that one clock.
-        private static void AddPartedUnits(LaunchPlan launch, int firstOwner, in UnitTiming timing,
+        private static void AddPartedUnits(LaunchPlan launch, int firstOwner, in UnitTiming timing, in SpeedLimits limits,
             Dictionary<int, HashSet<uint>> hiddenPartPids, out GhostPlaybackLogic.LoopUnit[] units)
         {
             units = null;
@@ -124,7 +124,7 @@ namespace Parsek
                     owner, ship.MemberIndices, ship.SpanStartUT, ship.SpanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
                     launch.OverlapCadenceSeconds, ship.MemberWindows, ship.RelaunchSchedule, null, null,
                     renderSpanEndUT: renderEndUT, memberHiddenPartPids: hiddenPartPids,
-                    earlierRun: timing.EarlierRun?.WithRowsOf(owner, ship.MemberIndices, firstOwner)).WithRowsOf(owner, ship.MemberIndices, firstOwner));
+                    earlierRun: timing.EarlierRun?.WithRowsOf(owner, ship.MemberIndices, firstOwner), limits: limits).WithRowsOf(owner, ship.MemberIndices, firstOwner));
             }
             units = made.ToArray();
         }

@@ -819,7 +819,7 @@ namespace Parsek
                 foreach (LaunchPlan.PartedShip ship in launch.Parted)
                     ship.MemberWindows = WithSeams(WithDrawnTails(
                         ship.MemberWindows, structure, committed, indexById, ship.SpanEndUT + restSeconds, realStations, null, memberWindowByIndex), committed);
-            AddPartedUnits(launch, ownerIndex, timing, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
+            AddPartedUnits(launch, ownerIndex, timing, request.Limits, memberHiddenPartPids, out GhostPlaybackLogic.LoopUnit[] parted);
             if (parted != null)
             {
                 foreach (GhostPlaybackLogic.LoopUnit ship in parted)
@@ -901,7 +901,8 @@ namespace Parsek
                 leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
                     || stationLock.BasesLeftOut > 0,
                 parted: parted,
-                lapsLeftOutSeconds: timing.LapsLeftOutSeconds);
+                lapsLeftOutSeconds: timing.LapsLeftOutSeconds,
+                limits: request.Limits);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

@@ -133,6 +133,8 @@ namespace Parsek.Tests.SaveRoundTrip
                             "RouteShipsFromUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
                             "RouteLaunchesFromGround")
+                        .NotPersisted("which speed limits a supply route's launches are aimed by, copied from the route by BuildMission on a route-owned Mission that is never stored",
+                            "RouteLimitsOfHome")
                         .NotPersisted("clock the route's cursors count, copied from the route by BuildMission on a route-owned Mission that is never stored",
                             "EarlierCadenceSeconds", "EarlierPhaseAnchorUT"),
                 },

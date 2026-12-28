@@ -24,6 +24,7 @@ namespace Parsek
             FollowsEarlierRules = timing.EarlierRules;
             FollowsTimingOf106 = timing.IsOf106;
             KeepsFarBurns = MeetsMoonsBesideTheGround = LandsWithItsProbes = RidesPastMoons = !timing.IsOf106 && !mission.IsRouteOwned;
+            LimitsOfHome = !timing.EarlierRules && !timing.IsOf106 && (!mission.IsRouteOwned || mission.RouteLimitsOfHome);
             UntouchedFliesOneShip = LeavesOutOwnShips = KeepsEarlyBurns = KnowsLoneStands = !route && !timing.EarlierRules && !timing.IsOf106;
             ReservesLandingRoom = timing.ReservesLandingRoom;
             AnnouncesLaunches = !timing.IsTrial;
@@ -78,6 +79,11 @@ namespace Parsek
         /// <summary>The launches of 1.0.6, for a run that was under way when the rules of 1.0.7 came
         /// (<see cref="UnitTiming.AsOf106"/>): a loop from station to station stays docked at least as long as recorded.</summary>
         internal readonly bool FollowsTimingOf106;
+
+        /// <summary>The limits that are speeds grow with the home planet (<see cref="Reaim.SpeedLimits"/>). Off for the launches of
+        /// 1.0.6 and before, which knew no others, and for a supply route that has not started since (<see cref="Mission.RouteLimitsOfHome"/>):
+        /// its deliveries are counted by the launches it has.</summary>
+        internal readonly bool LimitsOfHome;
 
         /// <summary>A flight past other planets makes a big burn it made far from all of them (<see cref="Reaim.TourKeptBurn"/>).
         /// Off for the launches of 1.0.6, and for a supply route: its deliveries are counted by launches it has no

@@ -52,9 +52,9 @@ namespace Parsek
         public double LaunchNotBeforeUT;
 
         public IBodyInfo Bodies;
-        /// <summary>The speeds a launch may differ by, for this home planet; those of the stock system on the timing of 1.0.6,
-        /// which knew no others.</summary>
-        public SpeedLimits Limits => Settings.FollowsTimingOf106 || Settings.FollowsEarlierRules ? default : LimitsOf(Bodies);
+        /// <summary>The speeds a launch may differ by, for this home planet; those of the stock system where the launches are
+        /// still timed without them (<see cref="LaunchSettings.LimitsOfHome"/>).</summary>
+        public SpeedLimits Limits => Settings.LimitsOfHome ? LimitsOf(Bodies) : default;
 
         /// <summary>The same for a game with these bodies.</summary>
         internal static SpeedLimits LimitsOf(IBodyInfo bodies)

@@ -626,6 +626,7 @@ namespace Parsek.Logistics
                 StartWindowId = isStopStart ? analysis.StartWindowId : null,
                 EndWindowId = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId,
                 LoopAnchorUT = loopAnchorUT,
+                LimitsOfHome = true,
                 LastObservedLoopCycleIndex = -1,
                 // M5 (D3): a fresh route starts with the residual-modulo anchor
                 // unset - the first owed crossing on a windowed route adopts it

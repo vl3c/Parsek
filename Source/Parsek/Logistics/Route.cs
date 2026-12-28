@@ -926,6 +926,13 @@ namespace Parsek.Logistics
         /// </summary>
         public bool RunsTodaysTiming;
 
+        /// <summary>
+        /// True once the route has been made or started again since the limits that are speeds grow with the home planet
+        /// (route-and-loop-rules.md, G9). Saved (sparse, additive) with the cursors: they count launches by number, so a route
+        /// that ran before keeps the limits of stock, and with them its launches, until its next start.
+        /// </summary>
+        public bool LimitsOfHome;
+
         /// <summary>True when the save itself says that the cursors count today's launches: 1.0.5 wrote neither the
         /// flag nor a counted launch, and a run finished on its earlier clock writes neither.</summary>
         internal bool CountsTodaysLaunches => RunsTodaysTiming || CountsLaunchChain || HasCountedLaunch;
