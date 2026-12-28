@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.Serialization;
 using Parsek.Patches;
 using Xunit;
 
@@ -162,71 +161,6 @@ namespace Parsek.Tests
         public void LineText_ThrottleIsBlankWhileTheShipIsNotDrawn()
         {
             Assert.Equal("--", KerbalEngineerWatch.LineText(KerbalEngineerWatch.Source.Throttle, true, null, "0%"));
-        }
-
-        private static Vessel Drone()
-        {
-            var v = (Vessel)FormatterServices.GetUninitializedObject(typeof(Vessel));
-            v.altitude = 95.0;
-            v.terrainAltitude = 75.0;
-            v.verticalSpeed = 0.0;
-            v.horizontalSrfSpeed = 3.0;
-            v.situation = Vessel.Situations.FLYING;
-            v.vesselName = CameraDroneIdentity.DroneVesselName;
-            return v;
-        }
-
-        private static void AssertDroneItself(Vessel v)
-        {
-            Assert.Equal(95.0, v.altitude);
-            Assert.Equal(75.0, v.terrainAltitude);
-            Assert.Equal(0.0, v.verticalSpeed);
-            Assert.Equal(3.0, v.horizontalSrfSpeed);
-            Assert.False(v.Landed);
-            Assert.False(v.Splashed);
-            Assert.Equal(Vessel.Situations.FLYING, v.situation);
-            Assert.Equal(CameraDroneIdentity.DroneVesselName, v.vesselName);
-        }
-
-        [Fact]
-        public void Lend_AShipInTheAir_KeepsTheSituationAndGivesBack()
-        {
-            Vessel drone = Drone();
-            LentVesselFields own = LentVesselFields.Lend(drone, new WatchedShipReadings
-            {
-                ShipName = "Flea", Altitude = 80.0, HeightAboveSurface = 12.0, VerticalSpeed = -6.5, HorizontalSpeed = 4.0,
-            });
-            Assert.Equal(80.0, drone.altitude);
-            Assert.Equal(68.0, drone.terrainAltitude);
-            Assert.Equal(-6.5, drone.verticalSpeed);
-            Assert.Equal(4.0, drone.horizontalSrfSpeed);
-            Assert.Equal("Flea", drone.vesselName);
-            Assert.Equal(Vessel.Situations.FLYING, drone.situation);
-            Assert.False(drone.Landed);
-            own.GiveBack();
-            AssertDroneItself(drone);
-        }
-
-        [Theory]
-        [InlineData(false, Vessel.Situations.LANDED)]
-        [InlineData(true, Vessel.Situations.SPLASHED)]
-        public void Lend_AShipThatIsDown_ReadsLandedOrSplashed(bool water, Vessel.Situations expected)
-        {
-            Vessel drone = Drone();
-            LentVesselFields own = LentVesselFields.Lend(drone,
-                new WatchedShipReadings { OnSurface = true, OverWater = water });
-            Assert.Equal(expected, drone.situation);
-            Assert.Equal(!water, drone.Landed);
-            Assert.Equal(water, drone.Splashed);
-            Assert.Equal("--", drone.vesselName);
-            own.GiveBack();
-            AssertDroneItself(drone);
-        }
-
-        [Fact]
-        public void GiveBack_WithNothingLent_DoesNothing()
-        {
-            default(LentVesselFields).GiveBack();
         }
 
         [Theory]

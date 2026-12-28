@@ -143,8 +143,11 @@ namespace Parsek
 
         /// <summary>Fallback clip length when the prefab animation's own length is unreadable.</summary>
         internal const float DefaultDeployableClipSeconds = 3f;
-        internal const float MinDeployableClipSeconds = 0.25f;
-        internal const float MaxDeployableClipSeconds = 30f;
+        /// <summary>One physics step. A clip of a single frame (0.04 s: Raidernick's covers and panels that
+        /// come off) is over at once on the ship, and so on the ghost.</summary>
+        internal const float MinDeployableClipSeconds = 0.02f;
+        /// <summary>Room for the slowest clip read, a launch tower lift of Modular Launch Pads (100 s).</summary>
+        internal const float MaxDeployableClipSeconds = 120f;
 
         /// <summary>
         /// Clamps a prefab <c>AnimationState.length</c> into a plausible deployable-clip duration.
@@ -434,6 +437,7 @@ namespace Parsek
                     List<DeployableGhostInfo> clips = kvp.Value.clips;
                     for (int c = 0; c < clips.Count; c++)
                         ClearDeployableTransition(clips[c]);
+                    RestDeployClipHolds(clips);
                 }
             }
             state?.activeDeployableTransitions?.Clear();
@@ -651,6 +655,9 @@ namespace Parsek
                 if (precondition != GhostPartEventOutcome.Applied) return precondition;
             }
 
+            // The craft is being put into the state it was saved in: its clips' holds are a loaded one's.
+            bool atRest = immediate;
+
             // S6: ANY extend/retract opinion on a panel currently rendered broken un-hides it
             // first. The recorder emits DeployableRetracted on a repair precisely so this fires,
             // and putting it here rather than only in the Retracted arm means a recording whose
@@ -683,6 +690,7 @@ namespace Parsek
                 info.transitionDurationSeconds = double.NaN;
                 info.transitionEventUT = double.NaN;
                 info.currentDeployed = deployed;
+                if (atRest) RestDeployClipHolds(info.clips);
                 bool snapped = ApplyDeployableFraction(info, target);
                 if (snapped)
                     state.activeDeployableTransitions?.Remove(info);
@@ -705,6 +713,8 @@ namespace Parsek
                 // shows that end now.
                 if (surfaceReposed)
                     ApplyDeployableFraction(info, target);
+                if (info.clips != null)
+                    ReplayEndedDeployClipMotion(state, info, evt.ut);
                 // Historically `return info.transforms.Count > 0`, preserved exactly: a
                 // pose-carrying info already at the target counts as APPLIED (the ghost
                 // is in the state the event asks for), and a pose-less one is a
@@ -732,6 +742,8 @@ namespace Parsek
             info.transitionStartFraction = startFraction;
             info.transitionTargetFraction = target;
             info.currentDeployed = deployed;
+            if (info.clips != null)
+                ReleaseSameLayerClips(state, info, evt.ut, evt.ut);
 
             if (state.activeDeployableTransitions == null)
                 state.activeDeployableTransitions = new List<DeployableGhostInfo>();

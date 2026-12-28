@@ -82,6 +82,8 @@ namespace Parsek
                 CrewInventorySnapshot.CaptureFromLiveVessel(vessel, node);
                 // The crew's open flight log is on the roster too; its keys keep the live names.
                 CrewFlightLogSnapshot.CaptureFromLiveVessel(vessel, node);
+                // Kerbals a mod froze sit in no seat; note who is frozen in which part.
+                FrozenCrewReader.Capture(node, logContext);
                 cost.crewInventoryMs = LapMs(ref mark, ticksPerSecond);
                 // Live PART/crew= reflects whichever kerbal is physically seated, which
                 // after a SwapReservedCrewInFlight pass is a stand-in. Persisting the

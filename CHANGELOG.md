@@ -8,12 +8,24 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
+  upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
+- **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
+  doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
+  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
+  (STERLING-AND-SMALL-PACKS)
+- **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
+  A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
+  off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning
   rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **Supply routes accept docks made with its latching arm ends and berthing rings.**
@@ -22,6 +34,8 @@ Not released yet.
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
   gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
+- **DeepFreeze, USI Life Support: a frozen kerbal no longer counts as dead.** They stay aboard and
+  are still frozen when the ship comes back. (DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a
@@ -46,8 +60,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
-- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
-  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
+- **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
+  planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
@@ -142,6 +156,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
+  rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.

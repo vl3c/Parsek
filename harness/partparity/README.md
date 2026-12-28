@@ -54,12 +54,21 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | no |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
 | PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | no |
-| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, stowed, every skin) | no |
+| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | no |
 | PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
 | PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
 | PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
+| PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | no |
+| PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | no |
+| PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | no |
+| PP-81 | modded-sterling | `pp81`, `pp81pad` (PP-78's mods, effects) | no |
+| PP-82 | modded-raidernick | `pp82` (the seven Raidernick packs and FASA, stowed, every skin) | no |
+| PP-83 | modded-raidernick | `pp83` (PP-82's mods, deployed states) | no |
+| PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | no |
+| PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
+| PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |

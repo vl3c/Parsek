@@ -298,7 +298,7 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, SCN-1, TRJ-1, KER-1, EVS-1) is modded-restock
+    PP-100, PP-101, PP-105, PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -310,7 +310,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "ircanadarm", "irkinematics",
              "hullcamvds", "trajectories", "cameratools", "kerbalengineer",
              "easyvesselswitch",
-             "impact", "shabby", "conformaldecals"]
+             "impact", "shabby", "conformaldecals", "flexibledocking", "kerballoons"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -349,7 +349,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) are each modded-restock plus EXACTLY
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
@@ -367,7 +368,12 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
-                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
+                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
+                       "asteroidrecycling", "malemuterover", "usinuclearrockets", "soundingrockets",
+                       "animateddecouplers"],
+        "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
+                              "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
+                              "rnusprobes", "texturesunlimited", "fasa"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -383,7 +389,8 @@ class PartPackProfileTests(unittest.TestCase):
                             "CommunityResourcePack"},
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
-                       "000_TexturesUnlimited"},
+                       "000_TexturesUnlimited", "AnimatedDecouplers"},
+        "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
     }
 
     def _load(self, name):
@@ -568,6 +575,45 @@ class ModdedNerteaProfileTests(unittest.TestCase):
                              set(folders))
 
 
+class ModdedSterlingProfileTests(unittest.TestCase):
+    """modded-sterling (todo STERLING-AND-SMALL-PACKS, lanes PP-78 to PP-81) is modded-compat plus
+    EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs and what they need, each folder
+    owned by one pin."""
+
+    ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
+             "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
+             "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
+             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_modded_compat_plus_exactly_these_pins(self):
+        mc, st = self._load("modded-compat.toml"), self._load("modded-sterling.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], st["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [o["pin"] for o in st["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in st["optionalMods"][n:]))
+        self.assertEqual("modded-sterling", st["name"])
+        self.assertEqual("automation/modded-sterling", st["instanceDir"])
+        for key in set(mc) | set(st):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(mc.get(key), st.get(key), key)
+
+    def test_every_folder_has_one_owner_and_what_the_packs_need_is_there(self):
+        st = self._load("modded-sterling.toml")
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        folders = list(st["devSourcedMods"])
+        for opt in st["optionalMods"]:
+            folders += pins[opt["pin"]]["gamedataFolders"]
+        self.assertEqual(len(folders), len(set(folders)))
+        self.assertLessEqual({"SterlingSystems/Agency", "StagedAnimation", "CommunityCategoryKit",
+                              "CommunityResourcePack", "SystemHeat", "B9PartSwitch", "Waterfall",
+                              "ReStock"}, set(folders))
+
+
 class ModdedSitesProfileTests(unittest.TestCase):
     """modded-sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, lanes KKS-1 / KSW-1) is stock-minimal
     plus EXACTLY the two launch-site mods, the library one of them needs, KSC Enhanced with its
@@ -650,6 +696,31 @@ class ModdedTerrainProfileTests(unittest.TestCase):
             provlib.plan_pinned_mod_install(names[:5], compiler), compiler))
 
 
+class ModdedRangeProfileTests(unittest.TestCase):
+    """modded-range (todo PHYSICS-RANGE-EXTENDER-SUPPORT, lanes PP-98 and PP-99) is stock-minimal plus
+    EXACTLY Physics Range Extender."""
+
+    def test_it_adds_exactly_physics_range_extender_to_stock_minimal(self):
+        def load(name):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                return tomllib.load(fh)
+        sm, mr = load("stock-minimal.toml"), load("modded-range.toml")
+        self.assertEqual(["physicsrangeextender"], [o.get("pin") for o in mr["optionalMods"]])
+        self.assertTrue(mr["optionalMods"][0]["required"])
+        self.assertEqual("modded-range", mr["name"])
+        self.assertEqual("automation/modded-range", mr["instanceDir"])
+        for key in set(sm) | set(mr):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mr.get(key), key)
+
+    def test_the_pin_carries_ckans_digest_and_one_install_holds_it(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pin = tomllib.load(fh)["physicsrangeextender"]
+        self.assertEqual(("1.22.0", "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("physicsrangeextender", pin))
+
+
 class ModdedDiscoveryProfileTests(unittest.TestCase):
     """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
     ResearchBodies, the Contract Configurator it needs and the test contracts of lane CCR-1."""
@@ -711,6 +782,27 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
         for key in set(sm) | set(mb):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), mb.get(key), key)
+
+
+class ModdedCryoProfileTests(unittest.TestCase):
+    """modded-cryo (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is stock-minimal plus EXACTLY the two
+    mods that freeze kerbals and what they need."""
+
+    def test_it_adds_exactly_the_mods_and_their_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-cryo.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mc = loaded
+        self.assertEqual([("USILifeSupport", "usilifesupport"),
+                          ("BackgroundResources", "backgroundresources"), ("DeepFreeze", "deepfreeze")],
+                         [(o["name"], o.get("pin")) for o in mc["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mc["optionalMods"]))
+        self.assertEqual("modded-cryo", mc["name"])
+        self.assertEqual("automation/modded-cryo", mc["instanceDir"])
+        for key in set(sm) | set(mc):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mc.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

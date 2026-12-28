@@ -780,7 +780,7 @@ namespace Parsek
                 case PromotionModuleFamily.ControlSurface:
                     return FlightRecorder.TryClassifyControlSurfaceState(module, out _, out _);
                 case PromotionModuleFamily.AnimateGeneric:
-                    return module.moduleName == "ModuleAnimateGeneric"
+                    return IsAnimateGenericName(module.moduleName)
                         && FlightRecorder.TryClassifyAnimateGenericState(
                             module as ModuleAnimateGeneric, out _, out _);
                 default:

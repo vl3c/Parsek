@@ -29,6 +29,14 @@ namespace Parsek
             this.values = values;
         }
 
+        /// <summary>The value stock ends up with when a config writes a key twice: its loader sets the field
+        /// once per value (USI's nuclear engines write two positions).</summary>
+        internal static string LastValue(ConfigNode node, string key)
+        {
+            string[] values = node.GetValues(key);
+            return values == null || values.Length == 0 ? null : values[values.Length - 1];
+        }
+
         internal static GhostFxCurve Read(ConfigNode node, string valueName, float missing = 1f)
         {
             string[] lines = node != null ? node.GetValues(valueName) : null;
@@ -106,7 +114,7 @@ namespace Parsek
             emission = GhostFxCurve.Read(node, "emission");
             energy = GhostFxCurve.Read(node, "energy");
             speed = GhostFxCurve.Read(node, "speed");
-            if (RealChuteGhostSpecReader.TryParseVector3(node.GetValue("localScale"), out Vector3 scale))
+            if (RealChuteGhostSpecReader.TryParseVector3(GhostFxCurve.LastValue(node, "localScale"), out Vector3 scale))
                 localScale = scale;
         }
 
