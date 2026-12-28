@@ -26,7 +26,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost.
 - What happened: outside flight every loss of a put-back ship was taken for a failed spawn, because only a flight keeps when it saw the ship stand. No row was written, and after a rewind the ship came back and outlived its loss.
 - Stock can do it: `Vessel.CheckKill` runs under time warp in both scenes, for example on a ship whose orbit meets a moon.
-- Fix: Parsek notes when it puts a ship back (`PutBackShips`). Outside flight a loss is a failed spawn only within 5 s of that, or within 30 frames: stock first checks a new ship after 25 frames, which in time warp is far more than 5 s (decompiled `Vessel.PhysicsHoldExpired`). Any other loss writes its row at once. In flight nothing changes.
+- Fix: Parsek notes when it puts a ship back (`PutBackShips`). Outside flight a loss is a failed spawn only within 5 s of that, or within 60 frames: stock first checks a new ship after 25 frames, which in time warp is far more than 5 s (decompiled `Vessel.PhysicsHoldExpired`). Any other loss writes its row at once. In flight nothing changes.
 - Lane SOI-4 has two new cells: a put-back ship that rails warp takes into the Mun, and one put back under the ground in warp.
 
 ---

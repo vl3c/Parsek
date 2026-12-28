@@ -1627,7 +1627,7 @@ missingPartsAnnounced = "process: recording ids whose missing parts the player w
 name = "Parsek.PutBackShips"
 reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
 [type.fields]
-moments = "process: read only within 5 s or 30 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
+moments = "process: read only within 5 s or 60 frames of the entry and not by a clock behind it, and dropped by the next put-back after that"
 
 [[type]]
 name = "Parsek.SettledSceneNotices"

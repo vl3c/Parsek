@@ -254,7 +254,7 @@ namespace Parsek.InGameTests
                 double putBackUT = Planetarium.GetUniversalTime();
                 int putBackFrame = Time.frameCount;
                 uint pid = VesselSpawner.RespawnVessel(
-                    ProbeNode("put back", orbitOf(mun), ProbePart, VesselType.Probe), nameSource: rec);
+                    ProbeNode("put back " + cell, orbitOf(mun), ProbePart, VesselType.Probe), nameSource: rec);
                 InGameAssert.IsTrue(pid != 0u && FlightGlobals.FindVessel(pid, out ship) && ship != null,
                     "Parsek must have put the ship back");
                 rec.VesselSpawned = true;

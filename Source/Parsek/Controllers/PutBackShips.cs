@@ -13,13 +13,18 @@ namespace Parsek
     /// </summary>
     internal static class PutBackShips
     {
+        /// <summary>How long a ship put back can still die of the spawn itself; see
+        /// <c>VesselSpawner.SpawnDeathPhysicsWindowSeconds</c>, which is this in flight.</summary>
+        internal const double SpawnDeathSeconds = 5.0;
+
         /// <summary>
         /// Outside flight every ship is unloaded and only the ground half of stock's
         /// <c>Vessel.CheckKill</c> can destroy one, for the first time 25 frames after it was made
         /// (decompiled <c>Vessel.PhysicsHoldExpired</c>). In time warp that is long after
-        /// <see cref="VesselSpawner.SpawnDeathPhysicsWindowSeconds"/>, so these frames count too.
+        /// <see cref="SpawnDeathSeconds"/>, so these frames count too. More than 25 because the check
+        /// runs in the physics step, which at a high frame rate comes only every few frames.
         /// </summary>
-        internal const int FirstKillCheckFrames = 30;
+        internal const int FirstKillCheckFrames = 60;
 
         private static readonly Dictionary<uint, (double ut, int frame)> moments =
             new Dictionary<uint, (double ut, int frame)>();
@@ -44,7 +49,7 @@ namespace Parsek
         /// <summary>Pure half. A clock behind the put-back was turned back by a load.</summary>
         internal static bool IsFresh(double putBackUT, int putBackFrame, double ut, int frame)
             => ut >= putBackUT
-               && (ut - putBackUT < VesselSpawner.SpawnDeathPhysicsWindowSeconds
+               && (ut - putBackUT < SpawnDeathSeconds
                    || frame - putBackFrame <= FirstKillCheckFrames);
 
         private static int CurrentFrame() => FrameForTesting != null ? FrameForTesting() : UnityFrame();

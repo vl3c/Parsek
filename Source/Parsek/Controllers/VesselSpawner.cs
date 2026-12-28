@@ -601,7 +601,7 @@ namespace Parsek
         /// destroyed ship stays destroyed. Just over the G-force grace a spawn gets (240 physics
         /// frames, 4.8 s).
         /// </summary>
-        internal const double SpawnDeathPhysicsWindowSeconds = 5.0;
+        internal const double SpawnDeathPhysicsWindowSeconds = PutBackShips.SpawnDeathSeconds;
 
         /// <summary>
         /// Pure: <see cref="SpawnDeathPhysicsWindowSeconds"/>, cut short to three quarters of the
