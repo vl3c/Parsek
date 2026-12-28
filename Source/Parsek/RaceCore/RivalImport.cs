@@ -777,11 +777,15 @@ namespace Parsek
             Warn(Line(what, rival, seq, reason));
         }
 
-        private void Info(string what, RivalState rival, int seq, string reason)
+        private void Info(string line)
         {
-            string line = Line(what, rival, seq, reason);
             if (said.Add(line))
                 ParsekLog.Info(Tag, line);
+        }
+
+        private void Info(string what, RivalState rival, int seq, string reason)
+        {
+            Info(Line(what, rival, seq, reason));
         }
 
         private static string Line(string what, RivalState rival, int seq, string reason)
