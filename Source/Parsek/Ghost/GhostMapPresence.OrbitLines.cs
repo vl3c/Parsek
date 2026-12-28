@@ -171,19 +171,20 @@ namespace Parsek
                 || (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
                     && GhostPlaybackLogic.TryGetCirclingOrbit(committedIndex, rec, liveUT, sampleUT, loopUnits, out LoopCircling _)))
                 return null;
-            return AimedOrbitAmong(rec, drawn, sampleUT);
+            return AimedOrbitAmong(rec, drawn, sampleUT, GhostPlaybackLogic.OrbitsLeftOnOf(loopUnits, committedIndex, rec, liveUT, copyCycle));
         }
 
-        /// <summary><see cref="AimedOrbitAt"/> of a launch of <paramref name="rec"/> on the orbits <paramref name="drawn"/>. Pure.</summary>
-        internal static OrbitSegment? AimedOrbitAmong(Recording rec, List<OrbitSegment> drawn, double sampleUT)
+        /// <summary><see cref="AimedOrbitAt"/> of a launch of <paramref name="rec"/> on the orbits <paramref name="drawn"/>, which
+        /// begins its ways down on <paramref name="leftOn"/> (<see cref="OrbitAcrossShortHole.LeftOnOf"/>). Pure.</summary>
+        internal static OrbitSegment? AimedOrbitAmong(Recording rec, List<OrbitSegment> drawn, double sampleUT, List<OrbitSegment> leftOn = null)
         {
             int i = TrajectoryMath.FindOrbitSegmentIndex(drawn, sampleUT);
             if (i >= 0)
                 return TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
             // Over a moment the recording left out beside that orbit too.
-            if (OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside)
+            if (OrbitAcrossShortHole.TryFind(rec.TrackSections, drawn, sampleUT, out OrbitSegment acrossHole, out _, out int beside, leftOn)
                 && !ShortCheckpointBridge.IsShortCheckpointBridge(rec.TrackSections, beside))
-                return acrossHole;
+                return OrbitAcrossShortHole.OnTheMap(acrossHole, rec.TrackSections, beside, sampleUT);
             return OrbitAcrossShortHole.TryFind(rec, sampleUT, out _, out _, out _) ? NoOrbitOfItsOwn : (OrbitSegment?)null;
         }
 

@@ -1845,7 +1845,9 @@ ghost CommNet node's sample branch) no longer resolve the icon separately: both 
 and call nothing else. The rules, in order: nothing outside the recording's span, the tail
 included; the orbit tail, then the slide below; a moment of at most 0.5 s left out beside a recorded
 orbit is on that orbit (`OrbitAcrossShortHole`), or, for a launch on orbits of its own, on its own
-one there or else on the samples (`GhostMapPresence.NoOrbitOfItsOwn`); an `OrbitalCheckpoint` stretch is refused (a
+one there or else on the samples (`GhostMapPresence.NoOrbitOfItsOwn`), turned like the samples after
+it past a wait of the launch at the end of that orbit (`OrbitAcrossShortHole.OnTheMap`); an
+`OrbitalCheckpoint` stretch is refused (a
 conic phase, the stock icon's), except a short one between two other sections, at most
 `ShortCheckpointBridgeMaxSeconds` (2 s) from the end of the one before to the start of the one
 after, which the flat samples place across (`IsShortCheckpointBridge`, todo

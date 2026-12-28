@@ -1021,7 +1021,7 @@ namespace Parsek
             IPlaybackTrajectory flown, double playbackUT, out OrbitSegment orbit, out int orbitIndex)
             => OrbitAcrossShortHole.TryFind(
                 flown is Reaim.ReaimedTrajectory window ? window.Inner?.TrackSections : flown?.TrackSections,
-                flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _);
+                flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _, OrbitAcrossShortHole.LeftOnOf(flown));
 
         /// <summary>
         /// Every draw path asks here before it places a ghost by its flat points: over a short hole beside an orbit of

@@ -314,7 +314,7 @@ namespace Parsek
                 && !IsShortCheckpointBridge(rec.TrackSections, acrossHoleSection))
             {
                 plan.Source = PlacementSource.OrbitTail;
-                plan.Segment = acrossHole;
+                plan.Segment = OrbitAcrossShortHole.OnTheMap(acrossHole, rec.TrackSections, acrossHoleSection, ut);
                 plan.BodyName = acrossHole.bodyName;
                 return plan;
             }
