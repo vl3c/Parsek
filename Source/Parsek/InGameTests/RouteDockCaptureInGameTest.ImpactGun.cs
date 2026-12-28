@@ -37,7 +37,6 @@ namespace Parsek.InGameTests
             bool watchAfterSwitch = settings.autoRecordOnFirstModificationAfterSwitch;
             try
             {
-                settings.autoRecordOnFirstModificationAfterSwitch = true;
                 Vessel rig = null;
                 // The gun reads its projectile by title, which the editor writes on the part.
                 IEnumerator spawn = ctx.SpawnTwoPartRig(GunPart, "guns", VesselType.Probe, 40.0, v => rig = v,
@@ -63,6 +62,7 @@ namespace Parsek.InGameTests
 
                 for (int i = 0; i < guns.Count; i++)
                 {
+                    settings.autoRecordOnFirstModificationAfterSwitch = true;
                     ParsekFlightSplitBrancher.FiredShotRoute route = i == 0
                         ? ParsekFlightSplitBrancher.FiredShotRoute.Live
                         : ParsekFlightSplitBrancher.FiredShotRoute.Background;
@@ -98,12 +98,19 @@ namespace Parsek.InGameTests
                     ParsekLog.Info("TestRunner", "ImpactParts " + what + ": route=" + route + " name='" + own.VesselName
                         + "' points=" + own.Points.Count.ToString(IC) + " gunShipStillWhole=" + (core.vessel == ctx.ActiveVessel));
 
+                    // The rig ship flies with RCS and SAS on, and thrusters that steady it are a first change,
+                    // which would take the ship up live again before the second shot. Unwatched, it stays
+                    // in the background.
+                    settings.autoRecordOnFirstModificationAfterSwitch = false;
                     // The mod brings the focus back itself, but only after the shot has hit something.
                     FlightGlobals.ForceSetActiveVessel(ctx.ActiveVessel);
                     pause = Wait(1f);
                     while (pause.MoveNext()) yield return pause.Current;
                     InGameAssert.IsTrue(FlightGlobals.ActiveVessel == ctx.ActiveVessel, "the focus is back on the ship");
                     InGameAssert.IsTrue(guns.All(g => g != null && g.vessel == ctx.ActiveVessel), "the ship keeps its guns");
+                    InGameAssert.IsTrue(!ctx.Flight.IsRecording
+                        && ctx.Tree.BackgroundMap.ContainsKey(ctx.ActiveVessel.persistentId),
+                        "the ship is recorded in the background after " + what);
                 }
             }
             finally
