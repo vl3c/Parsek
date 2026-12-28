@@ -33,7 +33,7 @@ tier = "operator"
 # millisecond gate: they are the machine's. The numbers to read are lightMs with 6 replays at both distances.
 #
 # REACHABILITY OF THE SKIPS. The cells skip without their mod or out of orbit; this install has all
-# three and the host is in orbit: 4 / 0 and 1 / 0 predicted.
+# three and the host is in orbit: 4 / 0 and 1 / 0.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 PP-54's host and steps. 2 the
 # one wait is an explicit-UT WarpToUT on rails (FGV-1's sunlit window). 3 the dwells are ten seconds of
@@ -50,10 +50,11 @@ tier = "operator"
 # (`fx_exhaustLight_*`) of three real engines among the mod's. They are told apart since. The sweeps, the
 # lamps and the decouplers passed; lightMs 0.13, 0.91 and 1.42 at 4 m, 0.05, 0.13 and 0.13 at 40 m.
 # The pictures wait three seconds: a flame just come into the camera's view is still short.
+# GREEN, 2026-12-28_2336, attempt 1: the five engines' lights within 2% of the mod's.
 # =====================================================================================
 description = "(todo MOD-LIGHTS-ON-REPLAYS) the lights of Aviation Lights, Surface Mounted Lights and Engine Lighting Relit on replays beside the real parts on modded-lights: lamps, flash patterns, engine lights, decoupler flashes, a removed mod, and the frame time of many engine lights."
 instanceProfile = "modded-lights"
-tags = ["ingame-batch", "part-parity", "ghost-visual", "performance", "screenshots", "modded-lights", "PP-123"]
+tags = ["ingame-batch", "part-parity", "ghost-visual", "performance", "screenshots", "modded-lights", "flown", "PP-123"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

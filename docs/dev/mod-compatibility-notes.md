@@ -1475,7 +1475,7 @@ Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decom
 - A lamp's number is its module's place on the part plus 1 (`ModPartLamps`), as the live part, the snapshot and the prefab list them alike. Adding a module of the table above to `ModPartModuleTable` later moves no number.
 - Known gaps: an Aviation Lights lamp out of electricity goes dark on the real ship, with its switch still on, and burns on in the replay. The range and the beam a kerbal changes during the flight are not recorded.
 
-**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules); every lamp right beside the real one in PP-123's first flight (2026-12-28).
+**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules); every lamp right beside the real one in PP-123 (2026-12-28).
 
 ## Engine Lighting Relit
 
@@ -1488,7 +1488,7 @@ Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decom
 - Stock's own flame light stays out: older stock engines (Terrier, Swivel, Nerv and others with an `fx_exhaustLight_*` key) carry a second, weaker light in `FXGroup.lights`. The mod adds its light and leaves that one on. A replay has never drawn it, with or without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24).
 - Not replayed: the random flicker (its mean is drawn), the fade of an eighth of a second at cut-off, and the dimming in the inside view. The Space Center has no engine lights, on real ships or on ghosts.
 
-**Status:** xUnit-proven (`EngineLightTests`), decoupler flashes right in PP-123's flights, and the light of the Dawn and the Hammer within 1% of the mod's (2026-12-28); three stock engines wait for its third, which tells stock's own light from the mod's.
+**Status:** xUnit-proven (`EngineLightTests`), flown in PP-123 (2026-12-28): decoupler flashes as bright and wide as the mod's, and the light of five burning engines (Terrier, Swivel, Nerv, Dawn, Hammer) within 2% of its strength and range, in the same place and colour.
 
 ## IndicatorLights lamps on ghosts
 
