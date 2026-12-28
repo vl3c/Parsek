@@ -130,10 +130,14 @@ namespace Parsek
             PathTurn = turn;
         }
 
-        private LoopPathTurn PathTurnWith(StationTurn station)
+        private LoopPathTurn PathTurnWith(StationTurn station) => PathTurnWith(station, bodyName, daySeconds);
+
+        /// <summary>The path that turns with <paramref name="station"/>; one that stays where it was recorded in space for null.
+        /// Pure.</summary>
+        internal static LoopPathTurn PathTurnWith(StationTurn station, string bodyName, double daySeconds)
             => new LoopPathTurn(null, null, new Dictionary<string, Func<double, double>>(StringComparer.Ordinal)
             {
-                [bodyName] = offset => station.ShareOfTheGround(offset, daySeconds),
+                [bodyName] = offset => station?.ShareOfTheGround(offset, daySeconds) ?? 0.0,
             });
 
         /// <summary>
@@ -233,7 +237,7 @@ namespace Parsek
         // How long the ship stays docked past its recorded stay, or less than it (negative), for the first pass of the next
         // station at which the one it leaves takes it along. It is docked `offset` later than recorded and leaves out `mostCut`
         // seconds at most.
-        private static bool TryReadWait(in Leg leg, double offset, double mostCut, out double seconds)
+        internal static bool TryReadWait(in Leg leg, double offset, double mostCut, out double seconds)
         {
             seconds = 0.0;
             double from = offset - mostCut;
@@ -250,7 +254,7 @@ namespace Parsek
             return false;
         }
 
-        private static double WaitOf(double seconds) => Math.Abs(seconds) > SameInstantSeconds ? seconds : 0.0;
+        internal static double WaitOf(double seconds) => Math.Abs(seconds) > SameInstantSeconds ? seconds : 0.0;
 
         // `places`: where a launch saved earlier waits, by leg; null for the places of today.
         private StationsLaunch Make(double leaves, double[] waits, double[] places = null)
@@ -296,15 +300,19 @@ namespace Parsek
         /// <summary>True when a path that left <paramref name="offsetSeconds"/> later than recorded is turned by both as far, within
         /// <paramref name="radians"/>, with every station it leaves, and meets the one it ends at in the same place. Pure.</summary>
         internal static bool TurnAlike(TurnedStationsLaunch a, TurnedStationsLaunch b, double offsetSeconds, double radians)
+            => TurnAlike(a.legs, b.legs, offsetSeconds, radians);
+
+        /// <summary>The same of the ways of two flights. Pure.</summary>
+        internal static bool TurnAlike(Leg[] a, Leg[] b, double offsetSeconds, double radians)
         {
-            if (a.legs.Length != b.legs.Length)
+            if (a.Length != b.Length)
                 return false;
-            for (int i = 0; i < a.legs.Length; i++)
+            for (int i = 0; i < a.Length; i++)
                 if (Math.Abs(Math.IEEERemainder(
-                        a.legs[i].From.Radians(offsetSeconds) - b.legs[i].From.Radians(offsetSeconds), 2.0 * Math.PI)) > radians)
+                        a[i].From.Radians(offsetSeconds) - b[i].From.Radians(offsetSeconds), 2.0 * Math.PI)) > radians)
                     return false;
             // No path leaves the station a flight ends docked at.
-            Leg ends = a.legs[a.legs.Length - 1], end = b.legs[b.legs.Length - 1];
+            Leg ends = a[a.Length - 1], end = b[b.Length - 1];
             return (ends.To == null) == (end.To == null) && (ends.To == null
                 || Math.Abs(Math.IEEERemainder(ends.To.TurnToStation(offsetSeconds) - end.To.TurnToStation(offsetSeconds), 2.0 * Math.PI)) <= radians);
         }
@@ -325,8 +333,11 @@ namespace Parsek
         public override double LeftoverOrNaN(double offsetSeconds) => LeftoverAt(0, offsetSeconds);
 
         public override string ToString()
+            => Words(legs) + " flown=" + UsableShare.ToString("F3", CultureInfo.InvariantCulture);
+
+        /// <summary>The ways of a flight for a log line.</summary>
+        internal static string Words(Leg[] legs)
             => string.Join(" then ", Array.ConvertAll(legs, l => "from [" + l.From + "]" + (l.To != null ? " to [" + l.To + "]" : " on")
-                    + (l.MostCutSeconds > 0.0 ? " cut<=" + l.MostCutSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s" : "")))
-                + " flown=" + UsableShare.ToString("F3", CultureInfo.InvariantCulture);
+                    + (l.MostCutSeconds > 0.0 ? " cut<=" + l.MostCutSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s" : "")));
     }
 }

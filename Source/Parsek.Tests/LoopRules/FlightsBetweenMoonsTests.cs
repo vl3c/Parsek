@@ -125,10 +125,7 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(string.Format(IC, "every {0:F2} h", mean));
             Assert.True(mean <= 1.02 * before, string.Format(IC, "a launch every {0:F2} h", mean));
             AuditResult audit = RuleAudit.Run(l, 4);
-            // Known gap, older than this timing (todo LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP): 10 s after the undock from a high
-            // station the ship steps onto its own path.
-            bool stepsAfterTheUndock = from == "Bop" && to == "Tylo";
-            Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && (stepsAfterTheUndock || audit.WorstJump < 5.0), audit.Table());
+            Assert.True(audit.Worst(LoopEventKind.Dock) < 5.0 && audit.WorstJump < 5.0, audit.Table());
         }
 
         // catches: the interval the player has set lost when a station is pushed: the next ship left as soon as the last was back.

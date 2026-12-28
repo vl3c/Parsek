@@ -156,8 +156,8 @@ The todo file holds only open work; a finished entry is in the newest archive vo
 The order to take the open ones: `plans/plan-one-launch-planner.md` 4.2.
 
 - `ROUTES-FINISH-1-0-6`: what is left to build and test for routes.
-- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station done 2026-12-27).
-- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION`, `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
+- `ROUTE-DOCKED-TIME-IN-RUN`, `LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT`: docked time at stops in orbit (loops from station to station, and routes that go on to another station, done 2026-12-27).
+- `ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION` (between moons done 2026-12-27), `TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK`: small route bugs.
 - Loops and routes together: `LOOPS-FOLLOW-STATIONS`, `LOOPS-SHIP-AT-EVERY-WINDOW`, `MOON-TURN`,
   `LOOP-MOON-TOUR-DRIFTS`, `LOOP-STATIONS-OF-TWO-PLANETS`, `STATION-GROUND-STATION`, `LONGER-LOW-ORBIT`,
   `TILTED-MOON-STATION-FEW-LAUNCHES`, `REAIM-LANDING-ARRIVAL-TURN`, `FLYBY-SEAM-CENSUS-MISSES-JUMPS`,
@@ -344,6 +344,8 @@ Looped missions:
   refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
+- 2026-12-27 11:39 (card) "Turn the path at each dock": after a dock at a station in orbit a route's path to the next station is turned with the station it
+  leaves, as in loops: "Shorter stops on many routes, rarely 10 seconds; running routes get new delivery times once." Circling to save time stays. Built.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
 - Read from the 11:10 answer (2026-12-25, not a ruling of its own): cargo is delivered only by a ship that docks. A route with stations round

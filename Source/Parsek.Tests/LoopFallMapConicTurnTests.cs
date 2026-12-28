@@ -384,16 +384,21 @@ namespace Parsek.Tests
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");
             Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\");", anchor);
             Assert.Contains("TryConicWorldAtUT(drawnBefore, body,", anchor);
-            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);", anchor);
-            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\"),", anchor);
+            Assert.Contains("double poleTurn = afterAlone ? LegPoleTurnDegrees(rec, anchorSegments, segA, drawnAfter) : LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);", anchor);
+            Assert.Contains("OrbitSegment drawnAfter = AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\");", anchor);
+            Assert.Contains("TryConicWorldAtUT(drawnAfter, body,", anchor);
             Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
                 ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
             string headPublish = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
             Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\");", head);
             Assert.Contains("TryConicBodyRelativeAtUT(drawnBefore, body,", head);
-            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segs[beforeIdx], drawnBefore);", head);
-            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"head-publish\"),", head);
+            Assert.Contains("double poleTurn = afterAlone ? LegPoleTurnDegrees(rec, anchorSegments, segs[afterIdx], drawnAfter) : LegPoleTurnDegrees(rec, anchorSegments, segs[beforeIdx], drawnBefore);", head);
+            Assert.Contains("OrbitSegment drawnAfter = AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"head-publish\");", head);
+            Assert.Contains("TryConicBodyRelativeAtUT(drawnAfter, body,", head);
+            // The line and the head agree on which legs are laid on the orbit after them alone.
+            foreach (string side in new[] { anchor, head })
+                Assert.Contains("bool afterAlone = turnBack.LeavesTheOrbitBefore(leg.startUT, segs[beforeIdx].startUT);", side);
             Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))", headPublish);
 
             // The plain marker (option A) reads the same turn.

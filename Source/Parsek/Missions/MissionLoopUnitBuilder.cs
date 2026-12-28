@@ -711,6 +711,8 @@ namespace Parsek
                     ChooseLaunches(ref request, mission, asRecorded, out launch);
                 }
                 HoldByMoonStations(request, launch);
+                if (launch.RelaunchSchedule != null)
+                    launch.RelaunchSchedule.StopUTs = StopUTsOf(trip ?? readTrip, spanEndUT);
             }
 
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
@@ -794,6 +796,7 @@ namespace Parsek
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(request, launch);
             ChooseWindowPaths(request, launch);
+            AimWaysDown(launch.RelaunchSchedule, memberIndices, committed, tree, bodyInfo, mission);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the

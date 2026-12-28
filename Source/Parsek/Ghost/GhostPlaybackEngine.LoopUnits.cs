@@ -585,8 +585,7 @@ namespace Parsek
             bool approachDraw = approachFrame.IsActive;
             if (approachDraw)
             {
-                approachFrame.KnobShiftSeconds = bodyFixedShift;
-                bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
+                bodyFixedShift = ResolveApproachShiftSeconds(unit, i, ctx.currentUT, bodyFixedShift, ref approachFrame);
                 launchCut = launchCut?.TurnsAlone;
             }
             // (5e) A route's docking ship drawn in-tree relative to its start station: the

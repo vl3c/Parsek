@@ -1,6 +1,7 @@
 ActivePartPollSink                      core
 AfterAMoon                              core
 AimedApproach                           core
+AimedLeave                              core
 AnchorCandidateBuilder                  core
 AnchorCorrectionInterval                core
 AnchorFrameResolver                     core
@@ -351,6 +352,7 @@ ReFlyInvokeHold                         core
 ReFlyMergeDominance                     core
 ReFlyProvisionalBinding                 cut 3
 ReFlyProvisionalRetirement              core
+ReFlyReturnSave                         cut 3
 ReFlyRevertButtonGate                   cut 3
 ReFlyRevertDialog                       core
 ReFlySessionMarker                      core
@@ -550,6 +552,7 @@ StationLadderInput                      cut 1
 StationLap                              with LaunchStation
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
+StationLeaveCoast                       core
 StationLeaveInversion                   core
 StationLeftOrbit                        core
 StationLegOn                            cut 1
@@ -638,6 +641,7 @@ TreeDiscardService                      core
 TrimOfferCache                          core
 TrimOfferSearch                         core
 TripTiming                              core
+TurnedAfterDock                         cut 1
 TurnedStationsLaunch                    cut 1
 UndockStationHalf                       core
 UnfinishedFlightClassifier              core
@@ -657,5 +661,7 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
+WayDown                                 with WayDown
+WayDownCoast                            with WayDown
 WindowPathLaunches                      cut 1
 Work                                    cut 3

@@ -238,10 +238,7 @@ namespace Parsek.Tests.LoopRules
 
         private LoopFlight Fresh(bool route, params Stop[] stops)
         {
-            RecordingStore.ResetForTesting();
-            foreach (uint pid in world.StationPids.ToList())
-                world.RemoveStation(pid);
-            LoopFlight.ResetStores();
+            world.StandEmpty();
             return Fly(route, stops);
         }
 

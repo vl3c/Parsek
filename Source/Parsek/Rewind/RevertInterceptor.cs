@@ -359,7 +359,7 @@ namespace Parsek
                 return;
             }
 
-            RewindInvoker.StartInvoke(rp, slot);
+            RewindInvoker.StartInvoke(rp, slot, keepReturnSave: false);
             // A started invocation stays pending until its loaded scene consumes it; one that was
             // refused or failed leaves the player in this flight.
             if (!RewindInvokeContext.Pending)

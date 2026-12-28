@@ -587,10 +587,15 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare; read from the code and the log, OPEN]
+## ~~REFLY-FAILED-KEEPS-THE-OLD-WORLD: a Re-Fly that fails after its load leaves the save in the rewind point's world~~ DONE 2026-12-27, RF-31 not green yet: the game came back in `2026-12-28_0011`, one number of the lane was wrong [FILED 2026-12-27 with the entry above; Re-Fly, medium, rare]
 
-- What stays: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stay. The steps that bring such ships back (`ReconcileRestoredWorldAtReFlyStart`, `ApplyUnrecordedWorldVessels`, `ApplyRestoredWorldCarry`) run only after a started Re-Fly's marker, and the flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
-- Way out: before `StartInvoke` loads the point, save the running game to a file of its own; on a failure after the load, put that file back as persistent.sfs and load it, with the bundle the Re-Fly captured. That needs its own load kind in `LoadReconcilePolicy` and a lane, so it was not built with the entry above.
+- What stayed: the clock at the separation, without the two ships of the split and without ships and changes that came after the point and that no recording holds. The committed missions, the career ledger and the rewind points stayed. The flight's own first save writes that world to persistent.sfs before the failure is known (MRW-26: 1.7 s after the load, the failure at 10 s).
+- Fix: `StartInvoke` saves the running game to a file of its own before it loads the point (`ReFlyReturnSave`). After a failure `RewindInvoker.ReturnToGameBeforeReFly` writes that file over persistent.sfs and leaves for the Space Center like stock's quit without saving: a Cold save-file load, nothing of the failed flight committed or saved, one message there. No load kind of its own was needed. Contract: `docs/parsek-rewind-to-separation-design.md` 6.9.
+- A flight under way at the click is in that file as it was, so at the Space Center it is committed as after any other way out of a flight; its ship can be flown on. Its pilot is then reserved, so the career may get a stand-in.
+- Found by RF-31 (`2026-12-27_2337`): the failure recalculated the career in the world it was about to drop, which booked the ships launched since the separation as a loss of funds. That recalculation now runs only when the kept game cannot be put back.
+- Left as it was: a Restart of a running Re-Fly keeps no such file, because its running game belongs to the attempt it cancels. If that Restart fails after its load, the player stays at the separation (or, without a ship, goes to the Space Center there).
+- Cost: one more save of the game at each Re-Fly, beside a scene load.
+- Tests: `RewindFailureExitTests`. Lane RF-31 forces the failure (`InvokeRewind reflyFault=ship-missing`, armed seam only).
 
 ---
 
@@ -601,13 +606,13 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, no supported mod is known to; OPEN]
+## ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT: a ship in the background that another mod moves to a new orbit keeps the old one in its recording~~ [FOUND 2026-12-27 by lane PRB-1; recorder, low: needs a mod or a tool that moves unfocused ships, such as HyperEdit; FIXED 2026-12-27, flown green: PRB-1, `2026-12-27_2319`]
 
 - Seen (`2026-12-27_0423`): a released probe, coasting beside the recorded carrier, was put 20 km higher at UT 486.0. The real ship stayed right, its recording ended on the old orbit (sma 699797.6 instead of 719797.6).
-- Cause: `BackgroundRecorder` reads an on-rails ship's orbit when it opens a segment and again only at a warp change, a switch, an SOI change or a time jump. The commit read the right orbit and then healed it back to the last segment's (`ParsekFlight.PopulateTerminalOrbitFromLastSegment`), because an on-rails orbit keeps the epoch of its last change and so looks older than the segment's end.
-- Way out: compare the live orbit with the open segment's in `UpdateOnRails` at a low rate and re-capture on a real difference (`RecaptureOnRailsOrbit` exists for time jumps); a change of the guard alone would leave the drawn path wrong. Not built: ordinary flying, the stock cheat menu (active ship only) and warps do not reach it.
-- A warp of a single step makes no checkpoint either (`2026-12-27_0439`): stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, on the way up and on the way down, and `ShouldSkipDuplicateWarpCheckpointEvent` takes both for repeats. It matters only for a ship that was moved.
-- PRB-1 warps up to 10x after the move, over two rates on the way down, which re-reads the orbit.
+- Cause: `BackgroundRecorder` read an on-rails ship's orbit when it opened a segment and again only at a warp change, a switch, an SOI change or a time jump, and the commit healed the right end orbit back to the last segment's.
+- **Fix:** every 30 frames `UpdateOnRails` compares the live orbit with the open segment's and cuts the segment on a real difference (`BackgroundRecorder.MovedOrbit.cs`, more than 100 m now or a quarter turn on). An untouched on-rails orbit is the same to the last bit, so ordinary flights write what they did.
+- Left: a warp of a single step makes no checkpoint (`2026-12-27_0439`: stock sends the rate event while `TimeWarp.CurrentRate` still reads 1.0, and `ShouldSkipDuplicateWarpCheckpointEvent` takes it for a repeat); it mattered only for a moved ship. A landed ship that is put into orbit while nobody flies it is still not followed.
+- PRB-1 now waits 4 s at 1x after the move, before any warp re-reads the orbit.
 
 ---
 
@@ -648,11 +653,10 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves [FILED 2026-12-26 from the same log; far watch, visual, low; the owner's choice, OPEN]
+## ~~FAR-WATCH-PICTURE-ROLLS-IN-CLOSE-FLYBYS: the picture rolls when a watched ship passes close to a moon and again when it leaves~~ [FILED 2026-12-26 from the same log; far watch, visual; CLOSED 2026-12-27, the owner keeps it as it is]
 
 - Seen: at Bop the picture turned by 90 degrees and 1.8 s later by 96 back; at Laythe by 132 and 175, at Vall by 34.
-- It is the written rule (`design-far-watch.md`, taken from stock): below half the body's radius the picture is level with the horizon, above it with the stars.
-- Way out, if the owner wants it: stay on the stars for a pass that meets neither the air nor the ground.
+- It is the written rule, taken from stock: below half the body's radius the picture is level with the horizon, above it with the stars. On 2026-12-27 the owner was offered a picture that stays level with the stars in a pass that clears ground and air, and chose "Leave it as it is" (`design-far-watch.md` 7.7).
 
 ---
 
@@ -846,19 +850,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+## ~~LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path~~ [FIXED 2026-12-27; lane FFL-44, flown green in the night of 2026-12-27, leaves a station whose plane is a tenth of a degree off (2.4 km on its second launch); a stretched one needs a new lane; filed 2026-12-24; loops and routes, low]
 
 - The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
-- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
+- On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spread it over the recorded stretch beside the station, which is about ten seconds long.
+- Now the coast to a station is run backwards (`Missions/StationLeaveCoast.cs`, found for each launch in `Ghost/BesideStationPaths.Leaves.cs`): the first coast after the undock starts at the real station and joins the ship's own path a quarter to the whole of the way along it, for at most 100 m/s in all, over up to four coasts. What is flown before it (the seconds beside the station, a burn) moves along with the station. A flight that ends on that coast has nothing to come back to and flies on from the station as it is. Launch times, docks and landings are as before, and flight and map take the coast from the same place.
+- Measured on 15 made-up flights, 12 s after the undock: within 40 m of the station, 0.4 to 39 km before; no step over 5 m on flights where the ship stepped up to 129 km over to its path. Tests: `LeaveAStretchedStationTests`.
+- A ship on its way keeps its coast when the station is pushed or the loop is built again (`Missions/StationsLeft.cs`).
+- Log: `[StationApproach] coast from the station: rec=... undock=... gap=...m joins its own path at ut=... after N coast(s), X m/s`, or why there is none.
+- Still as before, over to the own path beside the station: a coast that would cost more than 100 m/s; a tour whose every launch has a path of its own, and a loop with several ships of one planet's flight at once (`LoopUnit.DrawsEachLaunch`, `UnitMemberOverlaps`); a flight that waits beside the station after its undock.
 
 ---
 
 ## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship steps onto its own path when it undocks from the second station of its flight [the 7 to 50 km FIXED 2026-12-25 (1.0.6), lane FFL-44 green; OPEN: the smaller steps below; mission loops, low]
 
 - 230 to 600 m on `station-direct-recorded`, `station-phasing-recorded` and `station-trio-recorded`: the real station's orbit is not quite the recorded one, and these flights recorded nothing beside the station to spread the difference over. Rows: `LeavesB` in `SituationMatrixTests`.
-- 0.3 to 3.2 km sideways in ten seconds from a station tilted by 0.1 degree or more (FFL-44): the station's plane is not turned with the flight. A made-up third station tilted by 20 degrees: up to 96 km.
-- 54 km round Eve (eccentricity 0.01) and 131 km round Kerbin (0.03) from a stretched second station; measured 2026-12-24, not looked at again since.
-- 52 to 84 km on most launches of a loop from a Bop base to a station 1,000 km over Tylo, about 10 s after the undock; not traced.
+- Where seconds were recorded beside the station, the ship now leaves on a coast aimed from it (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS, 2026-12-27). That takes away the 0.3 to 3.2 km sideways from a station tilted by 0.1 degree (FFL-44, not flown since), the 131 km round Kerbin from a stretched second station (0.03) and the 52 to 84 km of a loop from a Bop base to a station 1,000 km over Tylo. Not measured again: 54 km round Eve (0.01), and up to 96 km from a made-up third station tilted by 20 degrees, which may cost more than the 100 m/s allowed.
 - With the station moved or lost, the recorded docked pair steps by the changed stay in the middle of it (12 km on `station-trio-recorded`).
 - Rare: with near-identical orbits, where no launch meets the third station, a rebuild can choose another next launch (`LadderEvaluatePin` falls back to `LadderSearchLeg`). A run in the air that lasts years can be dropped when its station is moved (`LoopTryLaunchIn` skips its era).
 
@@ -1000,7 +1007,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The judge of the flight matrices (`Situations.Judge`) finds a ship that lets one pass of its next station go by, docked or before it starts, when both orbits are level and round. Between tilted or stretched stations only some passes can be flown and it does not know which, so a pass more is not found there.
 - Open, loops: a pair that waits for its stations at their recorded places keeps the stay (`station-stay-recorded` 9,800 s, `station-trio-recorded` 5,890 s), and so does a stay before or after a leg to a moon or planet (rows `S5Stay`).
 - Left, older than this fix: a loop of 1.0.5 on its own interval could have up to 20 of these ships under way side by side; at the update to 1.0.6 or later they all go at once, since only one run under way is finished for a loop from station to station.
-- Open, routes: a route already leaves whole laps out, so up to one lap is left, and the laps until the next station is in place (`kerbin-station-long-stay` 5,360 s, `slate-station-long-stay` 6,250 s, `havous-station-long-stay` 11,791 s, `zore-three-stations` 26,519 s). 10 seconds needs a path turned with the station the ship leaves, which `route-and-loop-rules.md` section 3 lists as open for routes.
+- Routes: a route leaves whole laps out, and since 2026-12-27 turns its path at the dock where that is sooner (ROUTE-DOCKED-TIME-IN-RUN).
 - Found by the first flight of FFL-109 (run `2026-12-27_0857`) and fixed: with the player on the station the ship stayed docked for the 60 hours after all. The place of the wait is worked out from the station's lap, which reads otherwise in its last digits from frame to frame for a loaded ship, and a launch already made was given back its wait only when that place was the same to the last digit (`TurnedStationsLaunch.Restore`). It is found by the docked stay it lies in now, and the ship waits where it did. Test: `TurnedStationsTests.WhileThePlayerIsOnTheStation_TheShorterStayIsKept`.
 - To see it in the game: lane FFL-109, the made-up flight `kerbin-station-long-stay` on two launches running (13,492 and 5,181 s docked at Station B, all docks and undocks at B and C beside the real stations).
 
@@ -1045,7 +1052,6 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - A Station A that stands still over the ground, or nearly (within about 300 m of the synchronous orbit), keeps the timing it had: a loop jumps up to 6,900 km there and a route lands 340 km beside its place. Proposed: turn the whole flight with Station A and let it wait in its low orbit before the landing (`LandingAfterLaps`).
 - With another ship of the mission left in orbit during a wait on the ground the flight keeps the timing it had (`another-ship-in-orbit`; a made-up route jumps 369 km on one launch of four; it reaches Station B since 2026-12-27, before it docked 5.5 km beside it, LOOP-BACK-TO-THE-SAME-STATION). A flight that parted from a ship by an undock no dock was recorded for is not read at all (`undock-without-recorded-dock`).
 - A Station A on a slightly stretched or tilted orbit passes the recorded place up to 870 m off, and the ship steps by that at the undock when nothing was recorded beside the station.
-- A landing after B, in a loop, ends its wait up to 4 km beside its way down when the last orbit is stretched (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
 - Not timed when the flight meets a third station.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -1070,11 +1076,22 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION: a supply route's ship under way between two moons jumps when a station round one of them is moved [FILED 2026-12-26 from the tests of MOON-TO-MOON-STATION-SELDOM; supply routes, low, OPEN]
+## ~~ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION~~: a supply route's ship under way between two moons jumped when a station round one of them was moved [FILED 2026-12-26 from the tests of MOON-TO-MOON-STATION-SELDOM; supply routes, low; FIXED 2026-12-27, not flown yet: unit tests only]
 
-- What was seen, with no game: Minmus station to Mun base and Mun station to Minmus station, a station moved on by 60 degrees of its orbit in the middle of a run. The drawn ship stands up to 3,900 and 7,700 km from where it was. Deliveries are not touched: a launch that has left keeps its time and its number.
-- Cause: the part of the flight at such a moon is turned by the station's orbit as it is read now (`MoonTour.StationClock`), also for a launch that has left. A loop finishes its run on the reading it left by (`FinishesItsRun`); a route has no such run beside its cursors.
-- Likely fix: keep the readings of the stations with the launches a route has under way, and turn those launches by them.
+- What was seen, with no game: Minmus station to Mun base and Mun station to Minmus station, a station moved on by 60 degrees of its orbit in the middle of a run. The drawn ship stood up to 3,900 and 7,700 km from where it was. Deliveries were not touched: a launch that has left keeps its time and its number.
+- Cause: the part of the flight at such a moon is turned by the station's orbit as it is read now (`MoonTour.StationClock`), also for a launch that has left. A loop finishes its run on the reading it left by (`FinishesItsRun`); a route had no such run.
+- Fix: a route keeps the reading its ship left by and draws the ship on it until its next dock (until its run ended, before the nudge fix under ROUTE-DOCKED-TIME-IN-RUN; `MissionLoopUnitBuilder.KeepsShipOnItsWay`, `LoopUnit.ShipOnItsWay`). Only what is drawn asks for it: launches, deliveries, cursors and holds read the route as before. A station up to 50 km from the place the ship left for is still docked with; farther off the ship comes in at that place and is at the real station from the dock on. A new reading that moves the path by less than 0.0003 rad is followed.
+- Station put back during the run: same path, and the ship docks with the real one. Off its orbit or gone: the route holds and shows no ship, as before.
+- Not saved: after a load or a change of scene the ship flies by the stations as they are then, as a loop does. A save key would have to hold each station's orbit.
+- Tests: `TourStationTests.AStationPushedOnTheWay_LeavesTheShipOnItsPath` (eight flights, all red without the fix), `AStationReadAnewOrPutBack_IsStillDockedWith`, `TourRouteTickTests.AStationPushedOnTheWay_ChangesNoDeliveryOfThatRun`.
+
+---
+
+## ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION: a supply route's ship under way between two planets jumps when a station of its run is moved [FOUND 2026-12-27 with the entry above, no game; supply routes, low, OPEN]
+
+- What was seen: the station moved on by 60 degrees of its orbit at 10% and at 40% of the run, the ship drawn at the same moment before and after. Launch site to a Duna station 42 and 197 km, Kerbin station to Duna station 23 and 85 km, Minmus station to Duna station 22 and 74 km, Mun station to Ike station 347 and 1,403 km. The launch keeps its time.
+- A route from the launch site straight up to a Kerbin station stands 15 km off near its dock, and its last way in is drawn stretched to the moved station (up to some 750 km).
+- Not looked into. `KeepsShipOnItsWay` takes only flights whose parts at a moon turn with a station there (`TurnsWithStations`); whether the same run can be kept for these flights is to be checked, with the waits and arrival times that such a route reads anew.
 
 ---
 
@@ -1105,17 +1122,29 @@ Steps that are left:
 
 - Up to 3 km as the ship leaves a Mun station after a docked stay and a landing (`kerbin-ground-mun-station-base`: the stretch beside the station ends at a recording cut 10 s after the undock, so `StationLeaveBlend.TryFindHandOver` finds no place).
 - 50 to 78 km right after the undock on some launches from a station tilted by some 3 degrees with no level low orbit after it, or stretched by 0.3 to 0.4.
-- Up to 1.4 km where a wait in a tilted orbit ends (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP). Without a low orbit before the landing the path is bent by up to 44 degrees at the edge of Minmus' space.
+- Without a low orbit before the landing the path is bent by up to 44 degrees at the edge of Minmus' space.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins [FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; computed, not looked at in the game; loops and supply routes, low; OPEN]
+## ~~LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP: a looped ship that waits in orbit for its landing place steps up to 14 km as its way down begins~~ [FIXED 2026-12-27, flown green in the night of 2026-12-27: FFL-67 and FFL-40; FILED 2026-12-24 from the flight matrix with LONGER-LOW-ORBIT; loops and supply routes]
 
-- Cause: `LandingWait` turns the way down about the planet's axis. That does not turn the tilt of the last orbit, 0.1 degrees for one flown level from the space center, so at the end of the wait the ship is beside its path: up to 2.3 km for one flown level (700 km from the planet's center), up to 14 km after a station on a tilted orbit (measured). The limit in the code is 2% of the orbit's radius (14 km). The landing itself is exact.
-- Fix idea: take the step out over the first coast of the way down, as `StationApproachCoast` aims the last coast before a dock.
-- Rows: `LandingStep` in `ForgedMatrixTests` (`kerbin-ground-orbit-stretched-station-landing`, loop; since 2026-12-25 `kerbin-ground-minmus-station-base`, both, 606 m, and the flights from a Minmus station to its ground and on, up to 433 m; once that station was pushed, up to 1.8 km on some launches, `MovedStationsOfAMoonTests`).
+- Cause, confirmed: `LandingWait` lets the wait end when the place where the way down began is within 2% of the orbit's radius, and the way down is then turned about the planet's axis alone. That does not turn the tilt or the stretch of the last orbit, so the ship stood beside its way down. The same step was at the end of a wait in a stretched or tilted low orbit round a moon (`LowOrbitWait`), before a way down and before a way up to a station.
+- Fix (`WayDownCoast`): each launch flies the way down from where the ship is. The braking burn right after the wait keeps its shape and moves along with the ship; the first coast after it (30 s or more, above the air) is made anew, from there to its recorded end, or to where the station is now when it leads to one. From there on, the air, the last burns and the landing are the recorded ones. It costs at most 100 m/s (5 to 24 m/s measured), else the recorded path is flown. A coast recorded as samples and not as an orbit takes the step a bit at each sample, up to the air or the last approach to the ground. Launches, waits and times are not changed. Recordings are not changed.
+- Measured in the matrix: at most 0.5 m where it was 2,283 m, 606 m, 433 m (`LandingStep` rows, now met), 1.4 km (a steep station), 1.8 km (a pushed station).
+- The map: a burn right after such a wait was pinned to the orbit before the wait, 12 to 63 km beside the ship for the 20 s of the burn, and burns that leave a low orbit after any wait up to 1,400 km. It is laid on the orbit after it now (`LoopTurnBack.LeavesTheOrbitBefore`).
+- Tests: `WayDownCoastTests`, `StationAndMoonGroundTests`, `ForgedMatrixTests`.
+- OPEN: a ship that brakes from its wait right down to the ground, with less than 30 s before the last approach and no coast, still steps (up to 1.2 km from a stretched orbit at Minmus, `down-stretched`). The Space Center draws the recorded path, so its ghost still steps there. A way down with a coast of less than 30 s between two burns is flown as recorded too, with the one step at the wait's end as before; so is one whose first coast of 30 s or more is too short to take the step up for 100 m/s.
+
+---
+
+## MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; OPEN]
+
+- What: the map's line and marker of a burn between two orbits are laid on those two orbits (`TryAnchorLegToConicSeam`). On a flight to a planet the two can be turned by different angles, and the burn is then stretched between them, for the 20 s it lasts.
+- Computed over all forged flights (`ComputeLegHead` against the flight ghost): 200 to 1,650 km at the arrival or departure burn of a tour (`kerbin-duna-orbit-and-back`, `kerbin-eve-orbit-duna-orbit-and-back`, `kerbin-bop-tylo-landing`, `mun-station-kerbin-station-duna-station`), very far for a burn in an orbit round the Sun (`kerbin-sun-orbit`, `kerbin-ground-sun-station`, `kerbin-duna-burn-round-the-sun`), and 0.1 to 0.7 km at some departures.
+- First step: look at one in the game. The Sun numbers may come from the test's own world and not from the map.
+- Fix idea: as `LoopTurnBack.LeavesTheOrbitBefore` does after a wait, lay the burn on the one orbit that has its own turn.
 
 ---
 
@@ -1375,9 +1404,17 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station 2026-12-27, OPEN for routes; logistics and missions, medium]
+## ROUTE-DOCKED-TIME-IN-RUN: time docked at a middle stop is replayed by a supply route and counted in one run's length and its cadence [FILED 2026-12-13 from owner ruling R15; ground stops DONE 2026-12-22 and 23 for routes and looped missions, every lane green; stops in ORBIT done for loops from station to station and FIXED for routes 2026-12-27, flown green: FFL-141, `2026-12-27_2308`; OPEN for the ground stops listed below; logistics and missions, low]
 
-- Stops in orbit (step 3 of `docs/dev/plans/plan-route-instant-docks.md`): routes leave whole laps out; the rest under one lap needs a path turned with the station, which the owner has not decided for routes. Looped missions from station to station leave out all but about one lap since 2026-12-27 (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT, which lists what stays open).
+- Stops in orbit, routes (owner, 2026-12-27 11:39: "Turn the path at each dock"; step 3 of `docs/dev/plans/plan-route-instant-docks.md`, section 9.6): a route left whole laps out, so it stayed docked, or circled after the undock, until both stations were back at their recorded places. From its first dock on it now flies the path turned with the station it leaves (`TurnedAfterDock`), on each launch where that ends the run sooner and keeps the ship docked no longer. The launch and the first leg are found as before.
+- Before and after, 40 launches each, docked on the average / between launches: `zore-three-stations` 21,335 -> 4,857 s / 72,523 -> 39,534 s; `slate-station-long-stay` 4,177 -> 2,254 / 20,279 -> 16,081; `havous-station-long-stay` 5,376 -> 3,683 / 30,393 -> 27,523; `kerbin-station-long-stay` 5,029 -> 3,875 / 21,065 -> 18,133; `kerbin-three-stations` 2,355 -> 1,431 / 18,405 -> 15,636; `kerbin-station-and-back` 600 -> 521 / 18,242 -> 17,482; `thatmo-three-stations` 2,080 -> 2,226 / 26,308 -> 25,567 (other launches, none of them docked longer).
+- At the update: the run under way ends on the times it was launched with, the launch announced after it keeps its time, and later ones turn. The route's saved launch holds its waits, so it needs no date (`LADDER_WAIT`, new optional key `turned`; an older build takes such a stay as recorded and loads the route).
+- Stays as it was, with the reason in the log (`afterDock=`): a first leg from the ground or from the start station (rules file, section 3, Open), a tilted next station the turned path does not meet, two stations on nearly one orbit, which pass each other too seldom (`station-stay-recorded`, `station-trio-recorded`), a stop on the ground or another body on the way, and a flight of which another ship flies on beside the docked one.
+- A station nudged by less than holds the route, during a run (found in review, fixed 2026-12-27 before any release): the ship was drawn to the end of the run by the reading it launched with, so a station it was docked at lost it by some 1,000 km after a nudge of 60 m, and the next one was missed by 2.7 km after 300 m; between moons a docked ship was up to 10 km off and the next dock up to 51 km after 100 m. That reading now counts for one way only, from an undock to the next dock (`MissionLoopUnitBuilder.TryGetWayUnderWay`), and a station within 50 km of its place is still met on it. Tests: `RouteTurnedAfterDockTests.ANudgedStation_IsStillDockedWith`, `TwoNudges_OneAfterTheOther`, `ANudge_ThenALoadOrARewind`.
+- The seconds a ship is late or early at a dock on a path turned with a station were taken as seconds of the planet's turning (review, fixed 2026-12-27 before any release): with the station before it lowered by 600 m the ship was 1.4 km off at the dock and jumped 0.9 km. Such a path turns with its station, so the engine now reads the turn at the instant it draws, as the map always did (`GhostPlaybackEngine.ResolveApproachShiftSeconds`). A ship that late was then still short of the port at the dock (350 m at 10 s), for its last stretch is too short to give the seconds back; it now makes them up beside the station from the meeting to the dock, at most 2.5 times as fast, and leaves its own orbit on its own time (`LoopStationAnchor.CatchesUpBeside`). Its lead begins 10 minutes before the meeting, or as much sooner as the leftover needs (`TurnedWayRampStartUT`), so a ship that is still on its way does not move when a station is nudged. Tests: `ANudgedStation_IsStillDockedWith`, `AStationPushedFar_IsReachedLate_WithoutAJumpAtTheDock`, `LoopStationAnchorTests.OnATurnedWay_*`.
+- Known limits of that: a nudge of the station ahead in the last 10 minutes before the dock makes the ship step once: up to 65 m for 300 m (105 m at the same moment on the recorded path); a ship too late to make its time up (about 20 s for an approach of 40 s, after a push that held the route) flies its last seconds into the stay, as on the recorded path; between moons, a nudge of the next station that carries it past the approach's limit by the time of the dock (300 m of orbit at Minmus, days ahead) is still missed, by 28 km when the ship was docked at the time (136 before) and 88 km when it was on its way (as before).
+- Open, for the owner: turn also where the run ends sooner but the stop is longer than circling makes it (rules file, section 4, Open).
+- Lane: FFL-141 (authored 2026-12-27, not flown): on `kerbin-three-stations` the first launch turns, leaves the second station 1,901 s after the dock instead of 7,287 (also after a save and a load while docked) and docks at the third at 119889.5 instead of 129783.8; the second launch does not turn. LSD-14 and LSD-18 have no turned launch: only their pattern of the first launch's log line changed, re-flight owed.
 - Kept as recorded, each with its reason in the log: a ground stop between two flights (`flight-before-and-after`), one whose run before it cannot be read (`run-before-unread`), re-aimed routes and station ladders; for looped missions also a mission that ends docked, a stop before a flight on a loop with no launch window, and a loop whose copies overlap (`overlapping-copies`). Rows `BaseStay` of the flight matrices.
 - A stage dropped before a stop and still falling while the docked time is left out jumps ahead in its fall by that time.
 - No flown recording has a ground dock before a launch to a station (LSD-15's fixture is derived), so the docked pair on the ground is not seen there.

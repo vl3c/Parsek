@@ -56,15 +56,15 @@ namespace Parsek.Tests
         }
 
         /// <summary>Every field of a value, to compare two loop units bit for bit. A recording, a tree
-        /// and a live source are named, not walked.</summary>
-        internal static string Describe(object value)
+        /// and a live source are named, not walked. <paramref name="except"/>: fields and auto-properties left out.</summary>
+        internal static string Describe(object value, params string[] except)
         {
             var sb = new StringBuilder();
-            Append(sb, value, new HashSet<object>());
+            Append(sb, value, new HashSet<object>(), except.Concat(except.Select(e => "<" + e + ">k__BackingField")).ToArray());
             return sb.ToString();
         }
 
-        private static void Append(StringBuilder sb, object o, HashSet<object> open)
+        private static void Append(StringBuilder sb, object o, HashSet<object> open, string[] except)
         {
             Type t = o?.GetType();
             if (o == null || t.IsPrimitive || t.IsEnum || o is string)
@@ -83,7 +83,7 @@ namespace Parsek.Tests
                 if (o is IEnumerable items)
                     foreach (object item in items)
                     {
-                        Append(sb, item, open);
+                        Append(sb, item, open, except);
                         sb.Append(',');
                     }
                 else
@@ -92,8 +92,10 @@ namespace Parsek.Tests
                         foreach (FieldInfo field in b.GetFields(BindingFlags.Instance | BindingFlags.Public
                                      | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).OrderBy(x => x.Name, StringComparer.Ordinal))
                         {
+                            if (except.Contains(field.Name))
+                                continue;
                             sb.Append(field.Name).Append('=');
-                            Append(sb, field.GetValue(o), open);
+                            Append(sb, field.GetValue(o), open, except);
                             sb.Append(';');
                         }
                 sb.Append(')');

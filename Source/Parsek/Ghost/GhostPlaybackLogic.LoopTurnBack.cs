@@ -309,8 +309,18 @@ namespace Parsek
         /// read through <paramref name="cache"/>: an entry is re-validated against its set's ids
         /// and section lists on every read and rebuilt when a member changed; the cache is
         /// cleared when the list or the unit set changes. Null for an index outside the list or
-        /// a null cache.
+        /// a null cache. <paramref name="liveUT"/> names the launch it is drawn on, which may be flown where it was recorded
+        /// (<see cref="LoopTurnBackBodies.AsRecorded"/>).
         /// </summary>
+        internal static LoopTurnBackBodies ResolveLoopTurnBackBodies(
+            LoopTurnBackBodiesCache cache, int index,
+            IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, double liveUT)
+        {
+            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+            return bodies?.PathTurn != null && UnitPathTurn(index, trajectories, units, liveUT) == null ? bodies.AsRecorded : bodies;
+        }
+
+        /// <summary>The same for a launch that turns its path, on a unit that has any.</summary>
         internal static LoopTurnBackBodies ResolveLoopTurnBackBodies(
             LoopTurnBackBodiesCache cache, int index,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
@@ -387,13 +397,15 @@ namespace Parsek
         /// <summary>
         /// How the path turns when the loop unit that times <paramref name="index"/> (its own, or the one of the
         /// member it rides as loop-synced debris) flies every launch turned with the planet
-        /// (<see cref="LoopTurnBackBodies.PathTurn"/>); null when it does not. Pure.
+        /// (<see cref="LoopTurnBackBodies.PathTurn"/>); null when it does not, or when the launch in the air at
+        /// <paramref name="liveUT"/> is one that does not (not a number: whichever launch does). Pure.
         /// </summary>
         internal static LoopPathTurn UnitPathTurn(
-            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units, double liveUT = double.NaN)
         {
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && (double.IsNaN(liveUT) || unit.Launches.TurnsItsPathAt(liveUT))
                 ? unit.Launches.PathTurnOf(trajectories != null && index >= 0 && index < trajectories.Count
                     ? trajectories[index]?.RecordingId : null) : null;
         }
@@ -695,7 +707,7 @@ namespace Parsek
         {
             double offset = liveUT - sampleUT;
             LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
-                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units, liveUT);
             LoopTurnBack turnBack = bodies == null
                 ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies, sampleUT);
             if (trajectories != null && index >= 0 && index < trajectories.Count)

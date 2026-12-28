@@ -23,7 +23,7 @@ tier = "operator"
 # the live station. 3. It goes into the wait round Minmus and out of it on the map, a long one and a short one.
 # NOT LOOKED AT: the landing at the base. No line tells where a ghost stands on the ground (row
 # `kerbin-ground-minmus-station-base` of `ForgedMatrixTests` holds the landing and the dock there). Where the wait round Minmus
-# ends the ship steps by 107 and 606 m (todo LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP).
+# ends the ship is 107 and 606 m beside its recorded place, and its first coast takes that up (`way down after the wait:` lines).
 # A RED MEANS: at the edge or the dock, the arrival is not timed to the station; at the wait round Minmus alone, that wait has
 # another length than the plan says; at its end on the map, the map and the flight read two clocks.
 #

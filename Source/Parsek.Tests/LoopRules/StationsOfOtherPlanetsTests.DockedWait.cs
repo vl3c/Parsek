@@ -35,10 +35,7 @@ namespace Parsek.Tests.LoopRules
         {
             foreach (bool route in new[] { false, true })
             {
-                RecordingStore.ResetForTesting();
-                foreach (uint pid in world.StationPids.ToList())
-                    world.RemoveStation(pid);
-                LoopFlight.ResetStores();
+                world.StandEmpty();
                 LoopFlight f = Fly(route, Pad(from), Station("K", from, altitude, tilt, stretch), Station("D", to, to == "Jool" ? 3000e3 : 100e3, 0.0, 0.0));
                 AuditResult audit = Audit(f);
                 Met(audit, route ? "route " : "loop ");
@@ -144,9 +141,8 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
             Assert.InRange(audit.Worst(LoopEventKind.Undock), 0.0, 5.0);
             Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, way + "jumps at an edge: " + audit.WorstEdgeFraction.ToString("F4", IC) + " spheres");
-            // A hair tilted or stretched it stands beside the turned path, which the ship crosses to after the undock (todo
-            // LOOP-LEAVES-A-STRETCHED-STATION-ACROSS).
-            Assert.True(audit.WorstJump < 2.0 * StationLap.MaxMissShare * 800e3, way + "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
+            // A hair tilted or stretched it stands beside the turned path, which the ship is back on after its first coast.
+            Assert.True(audit.WorstJump < Situations.JumpMeters, way + "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
             Assert.All(audit.Launches, l => Assert.Empty(l.Unplaced));
             Assert.All(audit.Rows, r => Assert.True(r.Reason == null, r.Event.Name + ": " + r.Reason));
         }

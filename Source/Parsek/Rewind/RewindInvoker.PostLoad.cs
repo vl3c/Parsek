@@ -9,6 +9,43 @@ namespace Parsek
     // The post-load phase: ConsumePostLoad, the abandoned restore attempt discard and the flight-ready probe, deferral and wait coroutine.
     internal static partial class RewindInvoker
     {
+        // One-shot automation fault (InvokeRewind reflyFault=ship-missing, todo
+        // REFLY-FAILED-KEEPS-THE-OLD-WORLD's live proof): the next Re-Fly waits for a ship no save
+        // holds, as it does when KSP does not load the slot's own. Taken by that Re-Fly's post-load
+        // phase, dropped when the Re-Fly does not start. Only an armed command seam arms it.
+        private const uint MissingShipPid = uint.MaxValue;
+        private static bool automationShipMissing;
+
+        /// <summary>Arms the fault above. Refused (Warn, false) unless the seam is armed.</summary>
+        internal static bool ArmAutomationShipMissingFault(bool seamArmed)
+        {
+            if (!seamArmed)
+            {
+                ParsekLog.Warn(InvokeTag, "Ship-missing fault arm refused: the command seam is not armed");
+                return false;
+            }
+            automationShipMissing = true;
+            ParsekLog.Info(InvokeTag, "Ship-missing fault armed: the next Re-Fly's ship never loads");
+            return true;
+        }
+
+        internal static bool TakeAutomationShipMissingFault()
+        {
+            bool taken = automationShipMissing;
+            automationShipMissing = false;
+            if (taken)
+                ParsekLog.Info(InvokeTag, "Ship-missing fault taken: this Re-Fly waits for a ship that is not in the save");
+            return taken;
+        }
+
+        // The slot's ship is known by its own id or by its root part's (SelectedSlotVesselIsPresent): neither may match.
+        internal static ReFlySlotPidSets OfAShipNoSaveHolds(ReFlySlotPidSets slot)
+        {
+            slot.SelectedVesselPids = new HashSet<uint> { MissingShipPid };
+            slot.SelectedRootPartPids = null;
+            return slot;
+        }
+
         internal static void ConsumePostLoad(ConfigNode loadedScenarioNode = null)
         {
             if (!RewindInvokeContext.Pending)
@@ -31,8 +68,10 @@ namespace Parsek
                 ParsekLog.Error(InvokeTag,
                     "ConsumePostLoad: context missing rp or slot — aborting");
                 ShowUserError("Rewind failed: invocation context corrupted");
+                ReFlyReturnSave.AskForReturn();
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+                ReturnOnceTheFlightHasLoaded();
                 return;
             }
 
@@ -117,6 +156,7 @@ namespace Parsek
                     FailAfterLoad($"Rewind failed: reconcile error ({ex.Message})", retireCutoffUT);
                     TryDeleteTemp(tempPath);
                     RewindInvokeContext.Clear();
+                    ReturnOnceTheFlightHasLoaded();
                     return;
                 }
             }
@@ -152,9 +192,12 @@ namespace Parsek
             // non-empty vessel list: the preserved fleet makes Vessels.Count > 0 true
             // before the slot's own vessel exists (#16 item 6).
             ReFlySlotPidSets readinessPids = BuildSlotPidSets(rp, slotIdx);
+            if (TakeAutomationShipMissingFault())
+                readinessPids = OfAShipNoSaveHolds(readinessPids);
             if (IsFlightReady(readinessPids))
             {
                 RunStripActivateMarker(rp, selected, sessionId, slotIdx, tempPath, retireCutoffUT);
+                ReturnOnceTheFlightHasLoaded();
             }
             else
             {
@@ -304,6 +347,7 @@ namespace Parsek
                     TryDeleteTemp(tempPath);
                     RewindInvokeContext.Clear();
                 }
+                ReturnOnceTheFlightHasLoaded();
                 return;
             }
 
@@ -339,12 +383,15 @@ namespace Parsek
 
         /// <summary>
         /// The one exit of a Re-Fly that fails after its save has loaded: tells the player, and
-        /// runs the recalculation a started Re-Fly runs, because the loaded world holds the rewind
-        /// point's older career and the game saves it soon after. Unless the marker was written
-        /// already (sessionLive in the log line) no session is left to discard (todo
+        /// sees to the recalculation a started Re-Fly runs, because the loaded world holds the
+        /// rewind point's older career and the game saves it soon after. Unless the marker was
+        /// written already (sessionLive in the log line) no session is left to discard (todo
         /// REWIND-FAILURE-LEFTOVERS). Call it before <see cref="RewindInvokeContext.Clear"/>, which
         /// drops the career the recalculation is checked against. Never throws: the caller's
-        /// cleanup follows it.
+        /// cleanup follows it, then the way back to the game before the Re-Fly
+        /// (<see cref="ReturnToGameBeforeReFly"/>) when that game was saved. The recalculation
+        /// then waits for that way back and runs only when it fails: checked against a world that
+        /// is about to be dropped, it would book the ships launched since as a loss of funds.
         /// </summary>
         private static void FailAfterLoad(string message, double retireCutoffUT)
         {
@@ -352,6 +399,8 @@ namespace Parsek
                 $"Re-Fly failed after its load: sess={RewindInvokeContext.SessionId ?? "<none>"} " +
                 $"sessionLive={ParsekScenario.Instance?.ActiveReFlySessionMarker != null} message='{message}'");
             ShowUserError(message);
+            if (ParsekScenario.Instance?.ActiveReFlySessionMarker == null)
+                ReFlyReturnSave.AskForReturn();
             // The loaded save already lacks the separation's other ships; with no session to
             // replay them, only the replay scope brings them back.
             if (ParsekScenario.Instance?.ActiveReFlySessionMarker == null)
@@ -360,9 +409,24 @@ namespace Parsek
                         RewindInvokeContext.SelectedOriginChildRecordingId)?.TreeId,
                     RewindInvokeContext.RewindPoint?.UT ?? double.NaN,
                     null, duringLoad: false, sessionEnd: "refly-failed-after-load");
+            EconomySnapshot? careerBefore = RewindInvokeContext.ReadbackPreRewind;
+            recalculationOfFailedReFly = () => RecalculateLedgerAfterInvokeLoad(retireCutoffUT, careerBefore);
+            if (ReFlyReturnSave.ReturnAsked)
+                ParsekLog.Info(InvokeTag, "Recalculation left out: the game before the Re-Fly is loaded next");
+            else
+                RunRecalculationOfFailedReFly();
+        }
+
+        /// <summary>The recalculation a failed Re-Fly still owes the world it leaves the player in, or null.</summary>
+        private static Action recalculationOfFailedReFly;
+
+        private static void RunRecalculationOfFailedReFly()
+        {
+            Action recalculation = recalculationOfFailedReFly;
+            recalculationOfFailedReFly = null;
             try
             {
-                RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
+                recalculation?.Invoke();
             }
             catch (Exception ex)
             {
@@ -400,7 +464,7 @@ namespace Parsek
                 FailAfterLoad("Rewind failed: the flight did not finish loading", retireCutoffUT);
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
-                LeaveFlightWithoutShip();
+                LeaveFailedReFly();
                 yield break;
             }
 
@@ -422,7 +486,92 @@ namespace Parsek
                 RewindInvokeContext.Clear();
             }
             // The action reports its own failures and returns, so this runs after every end of it.
+            LeaveFailedReFly();
+        }
+
+        /// <summary>The way out of a Re-Fly that failed after its load; no-op for one that started.</summary>
+        private static void LeaveFailedReFly()
+        {
+            if (ReturnToGameBeforeReFly())
+            {
+                recalculationOfFailedReFly = null;
+                return;
+            }
+            RunRecalculationOfFailedReFly();
             LeaveFlightWithoutShip();
+        }
+
+        internal const string GamePutBackMessage = "Rewind failed: the game is back as it was before the Re-Fly";
+
+        /// <summary>
+        /// Puts the game back as it was when the Re-Fly was clicked (todo
+        /// REFLY-FAILED-KEEPS-THE-OLD-WORLD): the save made then becomes persistent.sfs again and
+        /// the Space Center loads it as a save file, the way stock's quit without saving leaves a
+        /// flight. Nothing of the failed Re-Fly's world is committed or saved. False when no return
+        /// was asked for, or the file could not be put back: the player then keeps the rewind
+        /// point's world. Runs after <see cref="RewindInvokeContext.Clear"/>.
+        /// </summary>
+        internal static bool ReturnToGameBeforeReFly()
+        {
+            if (!ReFlyReturnSave.ReturnAsked || HighLogic.LoadedScene != GameScenes.FLIGHT)
+                return false;
+            if (!ReFlyReturnSave.PutBackAsPersistent())
+                return false;
+            PreRewindWorldCapture.Drop("the game before the Re-Fly is loaded");
+            using (SettledSceneNotices.SceneChangeFollows())
+                SettledSceneNotices.Post(GamePutBackMessage, SettledSceneNotices.AfterLoadSeconds);
+            ParsekFlight.LoadSpaceCenterFollowingTheSave("failed Re-Fly");
+            return true;
+        }
+
+        /// <summary>
+        /// For a failure inside <see cref="ParsekScenario.OnLoad"/>: the scene is still loading, so
+        /// the return waits for the flight, at most as long as a Re-Fly does. No-op unless a return
+        /// was asked for.
+        /// </summary>
+        private static void ReturnOnceTheFlightHasLoaded()
+        {
+            ParsekScenario scenario = ParsekScenario.Instance;
+            if (!ReFlyReturnSave.ReturnAsked)
+                return;
+            if (object.ReferenceEquals(null, scenario))
+            {
+                RunRecalculationOfFailedReFly();
+                return;
+            }
+            StartOnScenario(scenario, WaitForFlightAndReturn());
+        }
+
+        /// <summary>Test seam: when non-null, takes the return's wait instead of the scenario.</summary>
+        internal static Action<System.Collections.IEnumerator> StartReturnWaitForTesting;
+
+        private static void StartOnScenario(ParsekScenario scenario, System.Collections.IEnumerator wait)
+        {
+            if (StartReturnWaitForTesting != null)
+                StartReturnWaitForTesting(wait);
+            else
+                StartOnScenarioCore(scenario, wait);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void StartOnScenarioCore(ParsekScenario scenario, System.Collections.IEnumerator wait)
+        {
+            scenario.StartCoroutine(wait);
+        }
+
+        private static System.Collections.IEnumerator WaitForFlightAndReturn()
+        {
+            double waitStart = RealtimeSeconds();
+            int frame = 0;
+            do
+            {
+                frame++;
+                yield return null;
+            }
+            while (!IsFlightReadyWaitOver(frame, RealtimeSeconds() - waitStart)
+                && !IsFlightReady(default(ReFlySlotPidSets)));
+            LeaveFailedReFly();
         }
 
         internal const string ShipDidNotLoadMessage = "Rewind failed: the ship did not load, so the flight was closed";

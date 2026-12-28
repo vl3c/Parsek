@@ -315,6 +315,10 @@ namespace Parsek
         /// <summary>True for a stretched or tilted orbit, which the ship leaves at the recorded place alone.</summary>
         internal bool WholeLaps => recorded.HasValue;
 
+        /// <summary>True for a wait it leaves beside the recorded place, not on it: the ground is only near under it then
+        /// (<see cref="LandingWait.MaxGapMeters"/>).</summary>
+        internal bool LeavesBesideItsPlace => passes != null && !JoinsItsPlaces;
+
         /// <summary>True for one of <see cref="TryFindTilted"/>.</summary>
         internal bool JoinsItsPlaces { get; private set; }
 

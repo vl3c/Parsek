@@ -48,8 +48,8 @@ Not released yet.
   part of it. (REFLY-FIRST-PIECE-STAYS)
 - **Fly also works on a part you let go while its ship stood on the pad.** The game used to open a
   flight without a ship. (REFLY-PAD-SPLIT-NAN-ORBIT)
-- **A Re-Fly whose ship does not load takes you back to the Space Center** instead of leaving you in
-  an empty flight. (REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT)
+- **A Re-Fly that fails while it loads puts the game back as it was** and takes you to the Space
+  Center. (REFLY-FAILED-KEEPS-THE-OLD-WORLD)
 - **A ship you docked with no longer reads as destroyed with its crew dead** when you then discard
   the flight that docked. (DOCKED-PARTNER-OF-A-DROPPED-FLIGHT-READS-DELETED)
 - **A Re-Fly you merge before it recorded anything leaves no empty second row of the ship;** Fly
@@ -60,10 +60,16 @@ Not released yet.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
+- **A looped or route ship leaves a station on a slightly oval or tilted orbit from its side,** and
+  no longer slides 25 km sideways. (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS)
 - **A dropped stage no longer steps aside where its recorded path ends** and its predicted fall
   begins. (GHOST-STAGE-STEPS-ASIDE-AT-ITS-LAST-POINT)
 - **A looped ship no longer stays docked for days before it flies on to its next station:** it goes
   after about one lap, so it launches far more often. (LONG-DOCKED-STAY-IN-ORBIT-NOT-CUT)
+- **A supply ship between stations in orbit often leaves a stop sooner,** so a route delivers more
+  often. Delivery times change once. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A looped or supply ship no longer jumps up to 14 km** when it starts down to land after a wait
+  in orbit, and the map shows it there. (LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP)
 - **A ghost's orbit on the map is no longer turned round its planet** after you flew low over a
   planet in the same session. (TAIL-SEED-ZUP-TURN-ON-THE-MAP)
 - **A ship whose recording kept no final orbit appears on the orbit it last flew,** however long
@@ -76,6 +82,8 @@ Not released yet.
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
   in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
+- **A supply ship on its way between two moons no longer jumps** when you move a station there: it
+  flies on along its path. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
 - **A ghost in orbit no longer stands still for the last seconds of its recording.**
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
@@ -102,6 +110,8 @@ Not released yet.
   (LANDING-FROM-ORBIT-WAITS-TOO-MANY-LAPS)
 - **A replayed kerbal who leaves an outside seat is no longer shown twice for a moment,** in the
   seat and beside it. (SEAT-DISMOUNT-KERBAL-TWICE)
+- **A ship that another mod moves to a new orbit while you fly something else** is now replayed on
+  its new orbit. (UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT)
 - **In looped missions past other planets, ships no longer vanish, flash or sit in a wrong place,**
   and a stage dropped on the way is seen falling. (LOOP-SHIP-FLASHES-AT-A-SECTION-EDGE)
 - **The refund for launch clamps is booked when the game pays it,** without a "Kept your earned

@@ -69,8 +69,9 @@ namespace Parsek.Reaim
     // goes from its last sample over to its predicted fall, joins up.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
-        private readonly IPlaybackTrajectory inner;
-        private readonly List<OrbitSegment> segments;
+        // Written once more by WithLeave alone, on a copy nobody has seen yet.
+        private IPlaybackTrajectory inner;
+        private List<OrbitSegment> segments;
         private readonly List<PartEvent> partEventsOverride; // re-timed in-capture events (FIX #2), or null => delegate
         private readonly double arrivalTurnDeg;         // orbit-arrival turn (0 => terminal LAN delegated)
         private readonly TurnedBodies arrivalTurnBodies;
@@ -221,6 +222,21 @@ namespace Parsek.Reaim
                 terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
                 atEnd.WholeOn(inner.TerminalOrbitBody).TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
             }
+        }
+
+        /// <summary>The same window without the coast from a real station (<see cref="StationLeaveCoast"/>); null when it
+        /// has none.</summary>
+        internal ReaimedTrajectory WithoutLeave { get; private set; }
+
+        /// <summary>This window with the first coast after an undock aimed anew: <paramref name="leaving"/> in place of
+        /// <see cref="Inner"/> and <paramref name="orbits"/> of its own.</summary>
+        internal ReaimedTrajectory WithLeave(IPlaybackTrajectory leaving, List<OrbitSegment> orbits)
+        {
+            var window = (ReaimedTrajectory)MemberwiseClone();
+            window.inner = leaving;
+            window.segments = orbits;
+            window.WithoutLeave = this;
+            return window;
         }
 
         /// <summary>The recorded trajectory this window wraps (a Recording, or another window).</summary>

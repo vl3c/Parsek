@@ -122,6 +122,10 @@ namespace Parsek
         /// was built from; NaN when it does not know them (a station ladder, a lone station).</summary>
         internal double LastTimedEventUT { get; set; } = double.NaN;
 
+        /// <summary>The recorded instants by which a ship under way is on its way to a stop or docked there: the undock from its
+        /// first station (NaN: none), then the dock and the undock of each stop. Null when they were not read.</summary>
+        internal double[] StopUTs { get; set; }
+
         /// <summary>The docked time left out before the recorded instant <paramref name="ut"/>;
         /// 0 for a schedule without any. Pure.</summary>
         internal double StayCutSecondsBefore(double ut)

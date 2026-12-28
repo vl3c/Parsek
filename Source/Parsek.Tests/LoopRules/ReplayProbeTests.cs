@@ -205,7 +205,7 @@ namespace Parsek.Tests.LoopRules
             AssertInOrder(body, "UnitMemberOverlaps(", "DecideUnitMemberRenderAt(", "ApplyDescentMemberRenderOverride(", "ApplyDescentHandoffHide(",
                 "ClampTransferMemberHeadToLoiterGap(", "DecideUnitMemberBoundarySecondary(", "ApplyStationApproachBeforeHide(",
                 "HideUnitMemberOutsideWindow(", "TryHideUnitMemberBeforeActivation(", "SetCirclingScope(", "Launches.PlanetTurnSeconds(",
-                "LaunchCutShift(", "approachFrame.BodyFixedShiftSeconds");
+                "LaunchCutShift(", "ResolveApproachShiftSeconds(");
         }
 
         private static void AssertInOrder(string body, params string[] calls)
