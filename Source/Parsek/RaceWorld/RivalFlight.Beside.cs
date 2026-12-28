@@ -52,15 +52,20 @@ namespace Parsek
 
             /// <summary>Goes by the clock of the ship.</summary>
             internal bool ByShipsClock;
+            /// <summary>The way in along its orbit, and the ship's places beside it after that.</summary>
+            internal LoopStationApproachFrame? Way;
 
             // In the axes of the body's own transform, y up its axis, at a date: where the orbit has it at the first one, over the
             // ground of the second.
-            internal void At(double orbitUT, double ut, out Vector3d place, out Quaternion attitude)
+            internal void At(double orbitUT, double ut, out Vector3d place, out Quaternion attitude) => At(orbitUT, ut, out place, out attitude, out _);
+
+            internal void At(double orbitUT, double ut, out Vector3d place, out Quaternion attitude, out Vector3d itsSpeed)
             {
                 Vector3d at = Orbit.GetPositionAtUT(orbitUT), speed = Orbit.GetPositionAtUT(orbitUT + 0.5) - Orbit.GetPositionAtUT(orbitUT - 0.5);
                 double turned = TrajectoryMath.BoundaryFrame.RotationAngleDegAt(Turns, ut) * (Math.PI / 180.0), cos = Math.Cos(turned), sin = Math.Sin(turned);
                 place = OverTheGround(at, cos, sin);
-                Vector3 forward = (Vector3)OverTheGround(speed, cos, sin).normalized, up = (Vector3)place.normalized;
+                itsSpeed = OverTheGround(speed, cos, sin);
+                Vector3 forward = (Vector3)itsSpeed.normalized, up = (Vector3)place.normalized;
                 bool isKnown = ToItsPath.x != 0f || ToItsPath.y != 0f || ToItsPath.z != 0f || ToItsPath.w != 0f;
                 // As the scenes turn a ghost on an orbit (ParsekFlight.ComputeOrbitalRotation).
                 attitude = isKnown ? TrajectoryMath.PureMultiply(TrajectoryMath.PureLookRotation(forward, up), ToItsPath)
@@ -94,6 +99,8 @@ namespace Parsek
                 station.Then = then;
                 station.ThenOffset = new Vector3d(beside.ThenX, beside.ThenY, beside.ThenZ);
             }
+            if (beside.Along.Count > 1)
+                station.Way = new LoopStationApproachFrame { ReanchoredFrames = SamplesOf(beside.Along), BesideFrames = beside.Places.Count > 0 ? SamplesOf(beside.Places) : null };
             RivalFlight left = beside.RecordingId == null ? null : flights?.Invoke(header.PlayerId, beside.RecordingId);
             if (left == null)
                 return true;
@@ -115,6 +122,11 @@ namespace Parsek
                 station.ToItsPath = left.orbitSegments[left.orbitSegments.Count - 1].orbitalFrameRotation;
             return true;
         }
+
+        private static List<TrajectoryPoint> SamplesOf(List<StandingLoopPlace> places) => places.ConvertAll(p => new TrajectoryPoint
+        {
+            ut = p.RecordedUT, latitude = p.X, longitude = p.Y, altitude = p.Z, rotation = new Quaternion(p.RotationX, p.RotationY, p.RotationZ, p.RotationW),
+        });
 
         // The station a ship comes over from.
         private sealed class FromStation
@@ -224,17 +236,26 @@ namespace Parsek
                 : 1.0 - LoopStationAnchor.Smoothstep((recordedUT - beside.LeavesFromUT.Value) / (beside.LeavesUntilUT.Value - beside.LeavesFromUT.Value));
             at = Vector3d.zero;
             rotation = Quaternion.identity;
-            bool isOwnKnown = (there < 1.0 || still < 1.0) && (comesFrom != null
+            // Along the orbit the ship has the attitude it has on its own path. Docked it stands at the last of its places.
+            bool isOnItsWay = station.Way.HasValue && !isDocked;
+            bool isOwnKnown = (there < 1.0 || still < 1.0 || isOnItsWay) && (comesFrom != null
                 ? TryPlaceBeside(flown, ref part, comesFrom.Beside, comesFrom.Where, recordedUT, ut, false, bodies, null, out at, out rotation)
                 : TryOwnPath(flown, ref part, station, recordedUT, ut, bodies, out at, out rotation));
             if (there > 0.0 || !isOwnKnown)
             {
-                if (beside.Places.Count == 0)
+                if (beside.Places.Count == 0 && !station.Way.HasValue)
                     return false;
                 Vector3d ownPlace = at;
                 Quaternion ownAttitude = rotation;
-                station.At(station.ByShipsClock ? part.ClockUT(ut) : ut, ut, out Vector3d place, out Quaternion attitude);
+                station.At(station.ByShipsClock ? part.ClockUT(ut) : ut, ut, out Vector3d place, out Quaternion attitude, out Vector3d speed);
                 PlaceAt(beside.Places, recordedUT, out Vector3d offset, out Quaternion turned);
+                if (isOnItsWay)
+                {
+                    LoopStationApproachFrame way = station.Way.Value;
+                    way.PositionUT = recordedUT;
+                    if (!LoopStationAnchor.TryResolveAlongOrbit(way, place.xzy, speed.xzy, attitude, ownAttitude, out offset, out turned))
+                        return false;
+                }
                 if (isOwnKnown && still < 1.0)
                 {
                     // Where the station would be if the ship were on its own path.
@@ -275,6 +296,11 @@ namespace Parsek
             place = Vector3d.zero;
             attitude = Quaternion.identity;
             TrajectoryPoint? own = PoseAt(flown, recordedUT);
+            if (station.Aimed.HasValue && TryAttitudeOnOrbit(flown, station, part.Turn, recordedUT, ut, out attitude))
+            {
+                place = station.Turned(station.Aimed.Value.GetPositionAtUT(recordedUT), part.Turn, ut);
+                return true;
+            }
             if (!own.HasValue || own.Value.bodyName != station.BodyName)
                 return false;
             // A part that hurries moves each date by itself.
@@ -296,8 +322,31 @@ namespace Parsek
             return true;
         }
 
+        // Where the recording has no samples the ship has the attitude its recorded orbit was given.
+        private static bool TryAttitudeOnOrbit(RivalFlight flown, in BesideStation station, double turnDegrees, double recordedUT, double ut, out Quaternion attitude)
+        {
+            attitude = Quaternion.identity;
+            string body = station.BodyName;
+            int at = flown.orbitSegments.FindIndex(s => s.startUT <= recordedUT && s.endUT >= recordedUT && s.bodyName == body);
+            if (at < 0)
+                return false;
+            Quaternion toItsPath = flown.orbitSegments[at].orbitalFrameRotation;
+            if (toItsPath.x == 0f && toItsPath.y == 0f && toItsPath.z == 0f && toItsPath.w == 0f)
+                return false;
+            BallisticExtrapolator.TwoBodyOrbit on = station.Aimed.Value;
+            Vector3d forward = station.Turned(on.GetPositionAtUT(recordedUT + 0.5) - on.GetPositionAtUT(recordedUT - 0.5), turnDegrees, ut);
+            attitude = TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureLookRotation((Vector3)forward.normalized, (Vector3)station.Turned(on.GetPositionAtUT(recordedUT), turnDegrees, ut).normalized), toItsPath);
+            return true;
+        }
+
+        // At the station itself where nothing was recorded beside it.
         private static void PlaceAt(List<StandingLoopPlace> places, double ut, out Vector3d offset, out Quaternion rotation)
         {
+            offset = Vector3d.zero;
+            rotation = Quaternion.identity;
+            if (places.Count == 0)
+                return;
             int next = 0;
             while (next < places.Count && places[next].RecordedUT <= ut)
                 next++;

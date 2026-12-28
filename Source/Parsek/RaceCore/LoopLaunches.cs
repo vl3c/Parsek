@@ -275,12 +275,19 @@ namespace Parsek
         internal static bool IsSameBeside(StandingLoopBeside a, StandingLoopBeside b)
         {
             if (a.RecordingId != b.RecordingId || a.Orbit != b.Orbit || a.From != b.From || a.ByShipsClock != b.ByShipsClock || !IsSame(a.ComesFromUT, b.ComesFromUT) || !IsSame(a.ComesUntilUT, b.ComesUntilUT)
-                || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || a.Places.Count != b.Places.Count
+                || !IsSame(a.LeavesFromUT, b.LeavesFromUT) || !IsSame(a.LeavesUntilUT, b.LeavesUntilUT) || !IsSameWay(a.Places, b.Places) || !IsSameWay(a.Along, b.Along)
                 || a.Then.HasValue != b.Then.HasValue || (a.Then.HasValue && !IsSameOrbit(a.Then.Value, b.Then.Value)))
                 return false;
-            for (int i = 0; i < a.Places.Count; i++)
+            return true;
+        }
+
+        private static bool IsSameWay(List<StandingLoopPlace> a, List<StandingLoopPlace> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
             {
-                StandingLoopPlace p = a.Places[i], q = b.Places[i];
+                StandingLoopPlace p = a[i], q = b[i];
                 if (Math.Abs(p.RecordedUT - q.RecordedUT) > BesideSeconds || Math.Abs(p.X - q.X) > BesideMeters || Math.Abs(p.Y - q.Y) > BesideMeters || Math.Abs(p.Z - q.Z) > BesideMeters)
                     return false;
             }

@@ -38,7 +38,10 @@ namespace Parsek
         internal OrbitSegment? Then;
         internal double ThenX, ThenY, ThenZ;
         /// <summary>In order of date. Between two of them the ship is on the line; before the first and after the last it is
-        /// there. Empty for a ship that never leaves its own path.</summary>
+        /// there. Empty for a ship that never leaves its own path, and for one that comes in along the orbit up to the dock.</summary>
         internal readonly List<StandingLoopPlace> Places = new List<StandingLoopPlace>();
+        /// <summary>The way in along the station's orbit (<c>along</c>), up to the first of <see cref="Places"/>: x away from the planet,
+        /// y forward, z out of the plane of the orbit. The ship has the attitude of its own path there. Empty for none.</summary>
+        internal readonly List<StandingLoopPlace> Along = new List<StandingLoopPlace>();
     }
 }

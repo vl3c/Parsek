@@ -14,6 +14,7 @@ namespace Parsek
     //     leaves = <recorded date> <recorded date>
     //     then = <the station's orbit when the ship was recorded, as an orbit of the launch> <x> <y> <z beside it>
     //     at = <recorded date> <x> <y> <z> <the ship's attitude beside the station's: x y z w>
+    //     along = <recorded date> <x away from the planet> <y forward> <z out of the plane of the station's orbit>
     //   }
     // A part drawn from it has a sixth word, the number of the BESIDE from 1; with an orbit as its fifth, the samples of the
     // recording lie on that. A build that knows no such word leaves out the
@@ -25,6 +26,7 @@ namespace Parsek
         internal const string KeyLeaves = "leaves";
         internal const string KeyThen = "then";
         internal const string KeyAt = "at";
+        internal const string KeyAlong = "along";
         internal const string KeyClock = "clock";
         internal const string KeyFrom = "from";
         private const string ClockOfShip = "ship";
@@ -54,6 +56,8 @@ namespace Parsek
                 foreach (StandingLoopPlace p in beside.Places)
                     node.AddValue(KeyAt, string.Join(" ", Number(Rounded(p.RecordedUT)), Number(Rounded(p.X)), Number(Rounded(p.Y)), Number(Rounded(p.Z)),
                         Short(p.RotationX), Short(p.RotationY), Short(p.RotationZ), Short(p.RotationW)));
+                foreach (StandingLoopPlace p in beside.Along)
+                    node.AddValue(KeyAlong, string.Join(" ", Number(Rounded(p.RecordedUT)), Number(Rounded(p.X)), Number(Rounded(p.Y)), Number(Rounded(p.Z))));
             }
         }
 
@@ -106,12 +110,32 @@ namespace Parsek
                         RecordedUT = n[0], X = n[1], Y = n[2], Z = n[3], RotationX = (float)n[4], RotationY = (float)n[5], RotationZ = (float)n[6], RotationW = (float)n[7],
                     });
                 }
+                if (!TryReadAlong(of, beside, out reason))
+                    return false;
                 // Without a place beside the station it must be on its own path, moved with the station's.
-                if (beside.Places.Count == 0 && !(beside.Then.HasValue && beside.ComesFromUT.HasValue))
+                if (beside.Places.Count == 0 && beside.Along.Count == 0 && !(beside.Then.HasValue && beside.ComesFromUT.HasValue))
                     return Refuse(RaceLinkCodec.MissingPrefix + KeyAt, out reason);
                 ship.Besides.Add(beside);
             }
             return true;
+        }
+
+        private static bool TryReadAlong(ConfigNode node, StandingLoopBeside beside, out string reason)
+        {
+            reason = null;
+            foreach (string text in node.GetValues(KeyAlong))
+            {
+                string[] words = text.Split(' ');
+                if (words.Length != 4 || beside.Along.Count == MaxLoopPlaces)
+                    return Bad(KeyAlong, out reason);
+                if (!TryReadNumbers(KeyAlong, words, 0, 4, out double[] n, out reason))
+                    return false;
+                if (RacePayloadLimits.IsBad(n[1]) || RacePayloadLimits.IsBad(n[2]) || RacePayloadLimits.IsBad(n[3])
+                    || (beside.Along.Count > 0 && !(n[0] > beside.Along[beside.Along.Count - 1].RecordedUT)))
+                    return Bad(KeyAlong, out reason);
+                beside.Along.Add(new StandingLoopPlace { RecordedUT = n[0], X = n[1], Y = n[2], Z = n[3], RotationW = 1f });
+            }
+            return beside.Along.Count != 1 || Bad(KeyAlong, out reason);
         }
 
         private static bool TryReadThen(string text, StandingLoopBeside beside, out string reason)

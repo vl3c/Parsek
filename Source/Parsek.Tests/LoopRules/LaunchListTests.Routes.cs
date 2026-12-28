@@ -62,6 +62,8 @@ namespace Parsek.Tests.LoopRules
             "mun-minmus-stations-and-home", "kerbin-duna-station-ike-station", "kerbin-ground-laythe-tylo-stations", "mun-station-kerbin-station-duna-station",
             // Faster or slower on its way at every launch, to meet its station.
             "bdock-origin-redock-recorded", "bdock-redock-transfer-recorded", "bdock-station-flown-recorded", "station-trio-recorded",
+            // Led in along the orbit of their station.
+            "duna-depot-undocked", "duna-station-ike-recorded", "duna-station-landing-recorded", "duna-two-stations-recorded", "ike-station-recorded",
         };
 
         public static IEnumerable<object[]> EveryToldRoute() => ToldRoutes.Select(n => new object[] { n });
@@ -148,7 +150,7 @@ namespace Parsek.Tests.LoopRules
         private void InASave(string name, Action test)
         {
             asRoute = true;
-            forgedSave = name.EndsWith("-recorded", StringComparison.Ordinal) ? null : Path.Combine(Path.GetTempPath(), "parsek-route-" + Guid.NewGuid().ToString("N"));
+            forgedSave = Directory.Exists(Path.Combine(FixtureCorpus.HarnessSavesRoot(), name)) ? null : Path.Combine(Path.GetTempPath(), "parsek-route-" + Guid.NewGuid().ToString("N"));
             try
             {
                 test();
@@ -173,7 +175,6 @@ namespace Parsek.Tests.LoopRules
             => InASave(name, () => TheShipDocks_WithTheStationTheViewerSees(name));
 
         [Theory]
-        [InlineData("duna-depot-undocked", LaunchStretchReader.AlongItsOrbit)]
         [InlineData("duna-station-ike-station-kerbin-station", LaunchStretchReader.Tilted)]
         [InlineData("kerbin-past-eve-duna-station", LaunchStretchReader.Tour)]
         public void ARouteThatCannotBeSaid_IsLeftOut_AndLogged(string name, string why)

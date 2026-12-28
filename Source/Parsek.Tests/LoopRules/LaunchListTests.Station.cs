@@ -97,7 +97,8 @@ namespace Parsek.Tests.LoopRules
                     continue;
                 StandingLoopBeside beside = move.Flies.Besides[part.Beside - 1];
                 double recorded = part.RecordedUT + (part.Stands ? 0.0 : clock - from);
-                if (beside.Places.Count == 0 || beside.RecordingId == null || part.Orbit >= 0 || recorded < (beside.ComesUntilUT ?? double.NegativeInfinity) || recorded > (beside.LeavesFromUT ?? double.PositiveInfinity))
+                // Led in along the orbit it comes to the first of its places.
+                if (beside.Places.Count == 0 || (beside.Along.Count > 0 && recorded < beside.Places[0].RecordedUT) || beside.RecordingId == null || part.Orbit >= 0 || recorded < (beside.ComesUntilUT ?? double.NegativeInfinity) || recorded > (beside.LeavesFromUT ?? double.PositiveInfinity))
                     continue;
                 int next = beside.Places.FindIndex(p => p.RecordedUT > recorded);
                 StandingLoopPlace b = beside.Places[next < 0 ? beside.Places.Count - 1 : next], a = beside.Places[next < 0 ? beside.Places.Count - 1 : Math.Max(0, next - 1)];
@@ -141,6 +142,8 @@ namespace Parsek.Tests.LoopRules
         // A ship that waits on a parking orbit goes round as far beside it as its last sample was, 7.8 m here; it is told on it.
         // One comes over to a station that is 10 km from its own path.
         private static double Within(string fixture) => fixture == "depot-route-recorded" ? 5.0 : fixture == "station-trio-recorded" ? 3.0 : fixture == "minmus-station-recorded" ? 8.0
+            // Beside a coast hundreds of km from the station, before it is led in.
+            : fixture.StartsWith("duna-station-", StringComparison.Ordinal) || fixture == "duna-two-stations-recorded" || fixture == "ike-station-recorded" || fixture == "duna-depot-undocked" ? 1.5
             : fixture == "kerbin-ground-duna-station-base" || fixture == "kerbin-ground-station-duna-station-base" ? 2.0 : 1.0;
         // The map moves a ship that hurries in steps of a quarter of a second, as its owner's does.
         private double WithinOnMap(string fixture) => fixture == "minmus-station-recorded" ? 8.0 : rows.Any(r => r.Launches.Any(l => l.Hurries.Count > 0)) ? 300.0 : 1.0;
@@ -159,13 +162,17 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-station-flown-recorded")]
         [InlineData("station-stay-recorded")]
         [InlineData("station-trio-recorded")]
+        [InlineData("duna-station-ike-recorded")]
+        [InlineData("duna-station-landing-recorded")]
+        [InlineData("duna-two-stations-recorded")]
+        [InlineData("ike-station-recorded")]
         public void AFriendSeesEachShipAtHisStation_WhereItsOwnerDoes(string fixture)
         {
             Drawn drawn = FlyBeside(fixture);
             WriteWhatIsSaid();
             Assert.True(drawn.Worst <= Within(fixture) && drawn.WorstOnMap <= WithinOnMap(fixture) && drawn.WorstFading < 500.0, drawn.Worst + " m: " + drawn.Where);
             Assert.True(drawn.Places >= DrawnLaunches * DrawnDates / 2, "only " + drawn.Places + " places compared");
-            Assert.Contains(rows[0].LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.RecordingId != null && b.Places.Count > 0);
+            Assert.Contains(rows[0].LoopWays.SelectMany(w => w.Ships).SelectMany(s => s.Besides), b => b.RecordingId != null && b.Places.Count + b.Along.Count > 0);
         }
 
         /// <summary>The station as the viewer's game draws it: the ship docks with that one, to a tenth of a metre.</summary>
@@ -182,6 +189,10 @@ namespace Parsek.Tests.LoopRules
         [InlineData("bdock-station-flown-recorded")]
         [InlineData("station-stay-recorded")]
         [InlineData("station-trio-recorded")]
+        [InlineData("duna-station-ike-recorded")]
+        [InlineData("duna-station-landing-recorded")]
+        [InlineData("duna-two-stations-recorded")]
+        [InlineData("ike-station-recorded")]
         public void TheShipDocks_WithTheStationTheViewerSees(string fixture)
         {
             Drawn drawn = FlyBeside(fixture, loop => SeeTheStation(fixture, loop, 0.0));

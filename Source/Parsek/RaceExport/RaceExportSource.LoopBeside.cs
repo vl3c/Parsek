@@ -39,15 +39,17 @@ namespace Parsek
                 ComesFromUT = Known(side.ComesFromUT), ComesUntilUT = Known(side.ComesUntilUT), LeavesFromUT = Known(side.LeavesFromUT), LeavesUntilUT = Known(side.LeavesUntilUT),
                 Then = side.StationThen, ThenX = side.StationThenOffset.x, ThenY = side.StationThenOffset.y, ThenZ = side.StationThenOffset.z,
             };
-            foreach (PlaceBeside p in side.Places)
-                beside.Places.Add(new StandingLoopPlace
-                {
-                    RecordedUT = p.RecordedUT, X = p.Offset.x, Y = p.Offset.y, Z = p.Offset.z,
-                    RotationX = p.Rotation.x, RotationY = p.Rotation.y, RotationZ = p.Rotation.z, RotationW = p.Rotation.w,
-                });
+            beside.Places.AddRange(side.Places.ConvertAll(Told));
+            beside.Along.AddRange(side.Along.ConvertAll(Told));
             ship.Besides.Add(beside);
             return told.Count;
         }
+
+        private static StandingLoopPlace Told(PlaceBeside p) => new StandingLoopPlace
+        {
+            RecordedUT = p.RecordedUT, X = p.Offset.x, Y = p.Offset.y, Z = p.Offset.z,
+            RotationX = p.Rotation.x, RotationY = p.Rotation.y, RotationZ = p.Rotation.z, RotationW = p.Rotation.w,
+        };
 
         private static double? Known(double ut) => double.IsNaN(ut) ? (double?)null : ut;
     }
