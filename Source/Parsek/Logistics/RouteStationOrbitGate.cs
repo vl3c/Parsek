@@ -70,17 +70,6 @@ namespace Parsek.Logistics
         /// same way, and so do every one after that and the one it goes up to first on its way to another planet
         /// (<see cref="StationLoopCancel.TryGetRouteBackingFirstReading"/>).
         /// </summary>
-        internal static bool TryGetBlock(Route route, out int stopIndex, out StationLoopReading reading)
-        {
-            stopIndex = -1;
-            reading = default(StationLoopReading);
-            if (route == null || !route.IsLoopRoute)
-                return false;
-            return TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out stopIndex, out reading);
-        }
-
-        /// <summary>As <see cref="TryGetBlock(Route, out int, out StationLoopReading)"/>, with
-        /// the backing mission id the caller already holds.</summary>
         internal static bool TryGetBlock(
             Route route, string backingMissionId, out int stopIndex, out StationLoopReading reading)
         {
