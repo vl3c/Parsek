@@ -154,6 +154,151 @@ namespace Parsek.Tests
             AssertSame(onRot * relRot * Vector3.up, moveRot * holdingRot * Vector3.up);
         }
 
+        // ------------------------------------------------------ several walks: pieces of a small station
+        //
+        // Flat on x: ship part 1 at 0, its fixtures 2 (x=0, y=1), 3 (x=5) and 4 (x=9). The arm is
+        // 10-11-12 (base, joint, tip); it carries module 20-21, whose ring is 21. Every pose below is
+        // what the joints give; the joint of the arm turns 11, 12, 20 and 21 about 10.
+
+        private struct Stand { public Vector3 Pos; public Quaternion Rot; }
+
+        private static Dictionary<uint, Stand> JointPoses(float jointDegrees)
+        {
+            var poses = new Dictionary<uint, Stand>();
+            void Put(uint pid, float x, float y, bool swings)
+            {
+                Quaternion turn = swings ? Turn(0, 0, 1, jointDegrees) : Quaternion.identity;
+                Vector3 pivot = new Vector3(0, 1, 0);
+                poses[pid] = new Stand { Pos = pivot + turn * (new Vector3(x, y, 0) - pivot), Rot = turn };
+            }
+            Put(1, 0, 0, false);
+            Put(2, 0, 1, false);
+            Put(3, 5, 0, false);
+            Put(4, 9, 0, false);
+            Put(10, 0, 1, false);
+            Put(11, 0, 2, true);
+            Put(12, 0, 4, true);
+            Put(20, 0, 5, true);
+            Put(21, 0, 6, true);
+            return poses;
+        }
+
+        private static Dictionary<uint, List<uint>> Station() => new Dictionary<uint, List<uint>>
+        {
+            { 1, new List<uint> { 2, 3, 4 } },
+            { 2, new List<uint> { 10 } },
+            { 10, new List<uint> { 11 } },
+            { 11, new List<uint> { 12 } },
+            { 12, new List<uint> { 20 } },
+            { 20, new List<uint> { 21 } },
+        };
+
+        private static DockedEndSwitch On(uint holding, uint on, uint released) => new DockedEndSwitch
+        { HoldingPid = holding, OnPid = on, ReleasedPid = released, Pos = new Vector3(0, 1, 0), Rot = Quaternion.identity };
+
+        /// <summary>Plays the switches the way playback does and returns where every part stands.</summary>
+        private static Dictionary<uint, Stand> Play(float jointDegrees, params DockedEndSwitch[] switches)
+        {
+            Dictionary<uint, List<uint>> snapshot = Station(), tree = snapshot;
+            var arms = new GhostDockedArms();
+            foreach (DockedEndSwitch s in switches)
+            {
+                Dictionary<uint, List<uint>> next = GhostPlaybackLogic.RehangArm(tree, s.ReleasedPid, s.HoldingPid, s.OnPid);
+                Assert.NotNull(next);
+                GhostPlaybackLogic.SwitchLinks(arms, tree, s);
+                tree = next;
+            }
+            arms.pieces = GhostPlaybackLogic.BuildDockedPieces(snapshot, arms.released, arms.links);
+            Dictionary<uint, Stand> joints = JointPoses(jointDegrees);
+            var stands = new Dictionary<uint, Stand>(joints);
+            foreach (GhostDockedPiece piece in arms.pieces)
+            {
+                GhostPlaybackLogic.MoveDockedPiece(arms.pieces, piece, joints[piece.onPid].Pos, joints[piece.onPid].Rot,
+                    joints[piece.partPid].Pos, joints[piece.partPid].Rot);
+                foreach (uint pid in piece.partPids)
+                    stands[pid] = new Stand
+                    {
+                        Pos = piece.moveRot * joints[pid].Pos + piece.movePos,
+                        Rot = piece.moveRot * joints[pid].Rot,
+                    };
+            }
+            return stands;
+        }
+
+        private static void AssertStandsOn(Dictionary<uint, Stand> stands, uint pid, uint on)
+        {
+            AssertSame(stands[on].Pos + stands[on].Rot * new Vector3(0, 1, 0), stands[pid].Pos);
+            AssertSame(stands[on].Rot * Vector3.right, stands[pid].Rot * Vector3.right);
+        }
+
+        [Fact]
+        public void TheArmAndWhatItCarriesHangByTheRingThatHolds()
+        {
+            Dictionary<uint, Stand> stands = Play(30f, On(21, 3, 10));
+            AssertStandsOn(stands, 21, 3);
+            // The module stays, the base end swings with the joint.
+            AssertSame(new Vector3(5, 0, 0), stands[20].Pos);
+            AssertSame(Turn(0, 0, 1, -30f) * Vector3.up, stands[10].Rot * Vector3.up);
+        }
+
+        [Fact]
+        public void AModuleTheArmPutDownStaysWhenTheArmWalksOn()
+        {
+            // The ring 21 docks at 3 and the base lets go; the base docks at 4 and the tip lets go of 20.
+            DockedEndSwitch[] walk = { On(21, 3, 10), On(10, 4, 12) };
+            foreach (float joint in new[] { 0f, 30f, 75f })
+            {
+                Dictionary<uint, Stand> stands = Play(joint, walk);
+                AssertStandsOn(stands, 21, 3);
+                AssertSame(new Vector3(5, 0, 0), stands[20].Pos);
+                AssertStandsOn(stands, 10, 4);
+                // The arm itself still bends at its joint only.
+                Assert.Equal(1f, (stands[11].Pos - stands[10].Pos).magnitude, 1e-3f);
+                Assert.Equal(2f, (stands[12].Pos - stands[11].Pos).magnitude, 1e-3f);
+            }
+        }
+
+        [Fact]
+        public void AModuleTakenUpAgainGoesWithTheArm()
+        {
+            // As above, then the tip takes the module by 20 again and the ring 21 lets go of 3.
+            DockedEndSwitch[] walk = { On(21, 3, 10), On(10, 4, 12), On(20, 12, 21) };
+            Dictionary<uint, Stand> stands = Play(45f, walk);
+            AssertStandsOn(stands, 10, 4);
+            AssertStandsOn(stands, 20, 12);
+            Assert.Equal(1f, (stands[21].Pos - stands[20].Pos).magnitude, 1e-3f);
+
+            // The arm turns round once more: it now holds the module by a link recorded the other way.
+            stands = Play(45f, walk[0], walk[1], walk[2], On(21, 2, 10));
+            AssertStandsOn(stands, 21, 2);
+            AssertStandsOn(stands, 20, 12);
+        }
+
+        [Fact]
+        public void AnArmThatWalksBackStandsAsInTheSnapshot()
+        {
+            DockedEndSwitch home = On(10, 2, 21);
+            home.Pos = Vector3.zero;
+            Dictionary<uint, Stand> stands = Play(40f, On(21, 3, 10), home), joints = JointPoses(40f);
+            foreach (uint pid in joints.Keys) AssertSame(joints[pid].Pos, stands[pid].Pos);
+        }
+
+        [Fact]
+        public void AWalkThatStartsOverForgetsEverySwitch()
+        {
+            Dictionary<uint, List<uint>> snapshot = Station();
+            var state = new GhostPlaybackState
+            {
+                snapshotPartTree = snapshot,
+                partTree = GhostPlaybackLogic.RehangArm(snapshot, 10, 21, 3),
+                dockedArms = new GhostDockedArms(),
+            };
+            GhostPlaybackLogic.RestoreRoboticSpawnBaselines(state);
+            Assert.Null(state.dockedArms);
+            Assert.Null(state.snapshotPartTree);
+            Assert.Same(snapshot, state.partTree);
+        }
+
         [Fact]
         public void EverySwitchIsCarriedOverASplit()
         {

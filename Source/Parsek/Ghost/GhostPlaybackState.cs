@@ -169,8 +169,8 @@ namespace Parsek
         public string cachedAudioBodyName;                   // body name the cache was built for
         public Dictionary<ulong, RoboticGhostInfo> roboticInfos; // key = EncodeEngineKey(pid, moduleIndex)
         // Arms that changed the end they hang by (GhostPlaybackLogic.DockedEnds). Null until the
-        // first such event; kept across a restarted walk, which first moves each arm back.
-        internal List<GhostDockedArm> dockedArms;
+        // first such event, and again when the walk starts over.
+        internal GhostDockedArms dockedArms;
         public Dictionary<uint, DeployableGhostInfo> deployableInfos;
         public Dictionary<uint, WheelDamageGhostInfo> wheelDamageInfos;
         // S2: the deployable families with an interpolated stow<->deploy transition in flight this

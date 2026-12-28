@@ -625,7 +625,7 @@ A Breaking Ground servo turns a transform inside its part. An Infernal Robotics 
 - On the ghost the servo gets a joint frame at the part's snapshot pose. The part and all parts below it follow that frame through the machinery of the stock servos (`ServoFollowerPlanner`).
 - A locked, stalled or free servo needs nothing of its own: `commandedPosition` is what the mod itself places the parts by.
 
-Rotor mode (`RoboticSpin`). A servo in rotor mode turns up to about 500 times a minute, which four angles a second cannot show. It is recorded as a speed (`RoboticSpinRate`, signed turns a minute) with the angle where it starts and where it comes to rest. Below 60 a minute the angle is written again whenever a replay would be 10 degrees off.
+Rotor mode (`RoboticSpin`). A servo in rotor mode turns up to about 500 times a minute, which four angles a second cannot show. It is recorded as a speed (`RoboticSpinRate`, signed turns a minute) with the angle where it starts and where it comes to rest. Below 60 a minute the angle is written again whenever a replay would be 10 degrees off, and after a gap in the recording. The replay's angle depends on the time alone (`SpinAngleAt`), so it is the same after a jump in time, on a replay that starts in the middle, and in the second half of a cut recording.
 
 Known gaps. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part stands still, as in the game: it has no parent to move against. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The old Infernal Robotics (`MuMechToggle`) is another module and is not covered (owner, 2026-12-28).
 
@@ -644,14 +644,15 @@ Docks. None of the three ports derives from `ModuleDockingNode`, but their dock 
 |---|---|
 | `ConnectionProducerClassifier` | a latching end on a fixture, and two berthing rings, are a dock of kind `DockingPort`, so a supply route accepts the stop |
 | `RouteEndpointPartScope` | cuts a docked visitor off at such a seam, so cargo goes to the station's own tanks |
-| `DockingPortSeparation` | a spawned ship keeps clear of the ports it could grab at |
+| `DockingPortSeparation` | a clicked Undock of two ports joined in the editor counts as an undock, not as staging; these ports let go at the end of the frame, so the note holds half a second |
+| `FarWatchPathGatherer` | a far watch waits while a port of the player's ship is capturing another, as with stock ports |
 | `VesselSpawner` | a port whose partner is not on the spawned ship is set free, as for stock ports |
 
 The arm that walks. Docked at both ends, it lets go of one. `DockingHelper.UndockVessels` then keeps ONE ship: it turns the arm's part tree round and attaches it by the end that still holds. No undock event fires, but one attach joint breaks inside the call. The recorder used to read that break as a decoupling, and the arm vanished from the replay. Now:
 
 - `Patches/DockingHelperUndockPatch.cs` marks the call, and a joint break inside it is no part event.
 - It records one `DockedEndSwitched` (`Recording/DockedEndSwitch.cs`): the part that holds from now on, the part it holds on to, the part that let go, and how the first stands on the second.
-- The ghost keeps the part tree of its snapshot. After each joint write the whole arm is shifted so that the holding end stays where it stands (`GhostPlaybackLogic.DockedEnds`), so the same joint angles now swing the other end.
+- The ghost keeps the part tree of its snapshot. The links that let go cut it into bodies, and the recorded links say where each body stands: after the last joint write of a frame every body is moved as one so that its holding part stands as recorded (`GhostPlaybackLogic.DockedEnds`). The same joint angles now swing the other end, and a module the arm put down stays where it was put.
 
 Known gaps, none worth its own code today:
 

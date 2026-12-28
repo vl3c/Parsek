@@ -170,8 +170,6 @@ namespace Parsek
             ReactivateGhostPartHierarchyForLoopRewind(state);
             // Every arm back where a fresh build has it, before the servos are posed again.
             RestartDockedArms(state);
-            HoldDockedArms(state);
-            state.dockedArms = null;
 
             state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
             state.SetDecoupleSnapshot(snapshot);

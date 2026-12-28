@@ -51,7 +51,8 @@ namespace Parsek
                 lastUT = windowUT = ut;
                 lastAngle = angle;
                 turned = 0.0;
-                drift = 0.0;
+                // What it turned in the gap is unknown: a slow one says its angle again.
+                drift = moving ? double.PositiveInfinity : 0.0;
                 measuredRpm = 0f;
                 if (!moving)
                 {

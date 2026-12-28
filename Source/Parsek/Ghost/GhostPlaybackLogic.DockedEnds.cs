@@ -6,40 +6,60 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// One arm of a ghost that changed the end it hangs by (<see cref="DockedEndSwitch"/>): the arm's
-    /// objects under the part container and the shift that keeps its holding end in place.
+    /// A body of parts of a ghost whose joints alone no longer say where it stands: an arm that
+    /// changed the end it hangs by (<see cref="DockedEndSwitch"/>), or what such an arm put down.
+    /// Inside it everything keeps the poses the joints give; the whole body is moved so that
+    /// <see cref="partPid"/> stands on <see cref="onPid"/> as recorded.
     /// </summary>
-    internal sealed class GhostDockedArm
+    internal sealed class GhostDockedPiece
     {
-        /// <summary>The arm: what hung below the end that let go first, in the ghost's snapshot.</summary>
         internal HashSet<uint> partPids;
-        /// <summary>The arm's parts and the pivots of its Infernal Robotics joints, all direct
-        /// children of the part container.</summary>
-        internal List<Transform> members;
-        internal bool holds;
-        internal DockedEndSwitch current;
-        internal Transform holding;
+        /// <summary>The piece <see cref="onPid"/> is in; -1 for the ship itself, which never moves.</summary>
+        internal int onPiece = -1;
+        internal uint partPid;
+        internal uint onPid;
+        /// <summary>The part's pose in the frame of the part it stands on.</summary>
+        internal Vector3 relPos;
+        internal Quaternion relRot = Quaternion.identity;
+        /// <summary>From where the joints put the piece to where it stands (container frame).</summary>
+        internal Vector3 movePos;
+        internal Quaternion moveRot = Quaternion.identity;
+
+        // The ghost's objects, all direct children of the part container; the poses the joints gave them.
+        internal Transform part;
         internal Transform on;
-        /// <summary>The shift the members stand at now, against where their joints alone put them.</summary>
-        internal Vector3 shiftPos = Vector3.zero;
-        internal Quaternion shiftRot = Quaternion.identity;
-        /// <summary>The member no joint of the arm moves (the top part, or that part's pivot when it
-        /// is a servo itself) and the pose the last shift left it at. Standing elsewhere, it was posed
-        /// afresh by a joint that carries the whole arm, and no shift is on the arm any more.</summary>
-        internal Transform top;
-        internal Vector3 topPos;
-        internal Quaternion topRot = Quaternion.identity;
+        internal List<Transform> members;
+        internal Vector3[] jointPos;
+        internal Quaternion[] jointRot;
+    }
+
+    /// <summary>
+    /// The walked arms of one ghost: which links of its snapshot's part tree let go, which new ones
+    /// hold now, and the pieces that follow from the two. Derived from the whole of both after every
+    /// switch, so a second walk with fewer or more parts than the first needs nothing of its own.
+    /// </summary>
+    internal sealed class GhostDockedArms
+    {
+        /// <summary>Links of the snapshot's part tree that let go (<see cref="GhostPlaybackLogic.LinkKey"/>).</summary>
+        internal readonly List<ulong> released = new List<ulong>();
+        /// <summary>The recorded links that hold now.</summary>
+        internal readonly List<DockedEndSwitch> links = new List<DockedEndSwitch>();
+        /// <summary>From the ship outwards: a piece comes after the one it stands on.</summary>
+        internal List<GhostDockedPiece> pieces = new List<GhostDockedPiece>();
+        /// <summary>The parts stand where the pieces put them, not where the joints do.</summary>
+        internal bool placed;
     }
 
     // An arm that hangs by its other end (DockedEndSwitch). The ghost keeps the part tree of its
-    // snapshot: the joints go on moving the parts below them, and the whole arm is then moved as one
-    // body so that the end that holds stands where it was recorded on the part it holds. That is the
-    // pose the game has, because turning the tree round changes no joint's value.
+    // snapshot: the joints go on moving the parts below them, and every body of parts that hangs by
+    // another link than the snapshot's is then moved as one so that this link is as recorded. That is
+    // the pose the game has, because turning the tree round changes no joint's value.
+    //
+    // The joints read and write part poses, so before the first joint write of a frame every part goes
+    // back to its joint pose (LiftDockedArms), and after the last one the pieces are placed again
+    // (PlaceDockedArms). Both cost nothing while no joint moves.
     internal static partial class GhostPlaybackLogic
     {
-        private const float DockedArmPosEpsilon = 1e-5f;
-        private const float DockedArmRotEpsilon = 1e-6f;
-
         /// <summary>The walk starts over: every arm hangs as in the snapshot until its event.</summary>
         internal static void RestartDockedArms(GhostPlaybackState state)
         {
@@ -49,9 +69,8 @@ namespace Parsek
                 state.partTree = state.snapshotPartTree;
                 state.snapshotPartTree = null;
             }
-            if (state.dockedArms == null) return;
-            for (int i = 0; i < state.dockedArms.Count; i++)
-                state.dockedArms[i].holds = false;
+            LiftDockedArms(state);
+            state.dockedArms = null;
         }
 
         internal static GhostPartEventOutcome ApplyDockedEndSwitchEvent(GhostPlaybackState state, PartEvent evt)
@@ -63,74 +82,111 @@ namespace Parsek
                     $"Docked end switch unreadable: pid={evt.partPersistentId} details='{evt.partName ?? "(null)"}'");
                 return GhostPartEventOutcome.NoResolvedVisual;
             }
-            HashSet<uint> parts = CollectSubtree(state.partTree, s.ReleasedPid);
             Dictionary<uint, List<uint>> rehung = RehangArm(state.partTree, s.ReleasedPid, s.HoldingPid, s.OnPid);
             if (rehung == null)
             {
                 // A snapshot taken after the switch already hangs the arm by this end.
                 ParsekLog.VerboseRateLimited("GhostVisual", $"docked-end-not-below-{s.HoldingPid}",
                     $"Docked end switch not drawn: holding pid={s.HoldingPid} is not below released " +
-                    $"pid={s.ReleasedPid} in the ghost's part tree (armParts={parts.Count})");
+                    $"pid={s.ReleasedPid} in the ghost's part tree");
                 return GhostPartEventOutcome.NoInfoForPart;
             }
-            // What comes off with a part from here on goes by the arm's new end too.
-            if (state.snapshotPartTree == null) state.snapshotPartTree = state.partTree;
-            state.partTree = rehung;
-            return ApplyDockedEndSwitchCore(state, s, parts, evt.ut);
+            return ApplyDockedEndSwitchCore(state, s, rehung, evt.ut);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static GhostPartEventOutcome ApplyDockedEndSwitchCore(
-            GhostPlaybackState state, DockedEndSwitch s, HashSet<uint> parts, double eventUT)
+            GhostPlaybackState state, DockedEndSwitch s, Dictionary<uint, List<uint>> rehung, double eventUT)
         {
-            GhostDockedArm arm = FindDockedArm(state.dockedArms, s.ReleasedPid, s.HoldingPid);
-            bool built = arm == null;
-            if (built)
-            {
-                arm = new GhostDockedArm
-                {
-                    partPids = parts,
-                    members = CollectArmMembers(state, parts),
-                    top = FindArmTop(state, s.ReleasedPid),
-                };
-                if (arm.top != null)
-                {
-                    arm.topPos = arm.top.localPosition;
-                    arm.topRot = arm.top.localRotation;
-                }
-            }
-
-            Transform holding = GhostVisualBuilder.FindGhostPartTransform(state.ghost, s.HoldingPid);
-            Transform on = GhostVisualBuilder.FindGhostPartTransform(state.ghost, s.OnPid);
-            if (holding == null || on == null || holding.parent != on.parent)
-            {
-                ParsekLog.VerboseRateLimited("GhostVisual", $"docked-end-no-visual-{s.HoldingPid}",
-                    $"Docked end switch not drawn: holding pid={s.HoldingPid} drawn={holding != null} " +
-                    $"on pid={s.OnPid} drawn={on != null}");
-                return GhostPartEventOutcome.NoResolvedVisual;
-            }
-            if (built)
-            {
-                if (state.dockedArms == null) state.dockedArms = new List<GhostDockedArm>();
-                state.dockedArms.Add(arm);
-            }
-            arm.current = s;
-            arm.holding = holding;
-            arm.on = on;
-            arm.holds = true;
+            LiftDockedArms(state);
+            if (state.dockedArms == null) state.dockedArms = new GhostDockedArms();
+            GhostDockedArms arms = state.dockedArms;
+            SwitchLinks(arms, state.partTree, s);
+            // What comes off with a part from here on goes by the arm's new end too.
+            if (state.snapshotPartTree == null) state.snapshotPartTree = state.partTree;
+            state.partTree = rehung;
+            arms.pieces = BuildDockedPieces(state.snapshotPartTree, arms.released, arms.links);
+            int undrawn = BindDockedPieces(state, arms.pieces);
             ParsekLog.Verbose("GhostVisual", string.Format(CultureInfo.InvariantCulture,
-                "Docked end switched: holding pid={0} on pid={1} released pid={2} armParts={3} members={4} ut={5:F2} " +
-                "(vessel='{6}')", s.HoldingPid, s.OnPid, s.ReleasedPid, arm.partPids.Count, arm.members.Count,
-                eventUT, state.vesselName ?? "unknown"));
-            return GhostPartEventOutcome.Applied;
+                "Docked end switched: holding pid={0} on pid={1} released pid={2} pieces={3} undrawnPieces={4} " +
+                "parts={5} ut={6:F2} (vessel='{7}')", s.HoldingPid, s.OnPid, s.ReleasedPid, arms.pieces.Count,
+                undrawn, CollectSubtree(rehung, s.HoldingPid).Count, eventUT, state.vesselName ?? "unknown"));
+            return undrawn == 0 ? GhostPartEventOutcome.Applied : GhostPartEventOutcome.NoResolvedVisual;
         }
 
-        /// <summary>The arm both parts belong to, or null (the first switch of an arm).</summary>
-        internal static GhostDockedArm FindDockedArm(List<GhostDockedArm> arms, uint releasedPid, uint holdingPid)
+        /// <summary>A link between two parts, whichever of them is the parent.</summary>
+        internal static ulong LinkKey(uint a, uint b)
+            => a < b ? ((ulong)a << 32) | b : ((ulong)b << 32) | a;
+
+        /// <summary>
+        /// Books a switch: the link by which the released part hung in <paramref name="tree"/> (the
+        /// part tree until now) lets go, the recorded one holds. Pure.
+        /// </summary>
+        internal static void SwitchLinks(GhostDockedArms arms, Dictionary<uint, List<uint>> tree, DockedEndSwitch s)
         {
-            for (int i = 0; arms != null && i < arms.Count; i++)
-                if (arms[i].partPids.Contains(releasedPid) && arms[i].partPids.Contains(holdingPid)) return arms[i];
-            return null;
+            foreach (KeyValuePair<uint, List<uint>> kv in tree)
+            {
+                if (!kv.Value.Contains(s.ReleasedPid)) continue;
+                ulong key = LinkKey(kv.Key, s.ReleasedPid);
+                if (arms.links.RemoveAll(l => LinkKey(l.HoldingPid, l.OnPid) == key) == 0) arms.released.Add(key);
+                break;
+            }
+            arms.links.Add(s);
+        }
+
+        /// <summary>
+        /// The bodies of parts that stand on a recorded link, from the ship outwards: the snapshot's
+        /// part tree without the released links falls into bodies, and the recorded links join them
+        /// again. A link is followed either way round: an arm that turned round also turned the link
+        /// by which it holds what it carries. Pure.
+        /// </summary>
+        internal static List<GhostDockedPiece> BuildDockedPieces(
+            Dictionary<uint, List<uint>> snapshotTree, List<ulong> released, List<DockedEndSwitch> links)
+        {
+            var pieces = new List<GhostDockedPiece>();
+            if (snapshotTree == null) return pieces;
+            var joined = new Dictionary<uint, List<uint>>();
+            var children = new HashSet<uint>();
+            foreach (KeyValuePair<uint, List<uint>> kv in snapshotTree)
+                for (int i = 0; i < kv.Value.Count; i++)
+                {
+                    children.Add(kv.Value[i]);
+                    if (released.Contains(LinkKey(kv.Key, kv.Value[i]))) continue;
+                    AddChild(joined, kv.Key, kv.Value[i]);
+                    AddChild(joined, kv.Value[i], kv.Key);
+                }
+
+            // The ship is what still hangs together with a root of the snapshot.
+            var bodies = new List<HashSet<uint>> { new HashSet<uint>() };
+            foreach (uint pid in snapshotTree.Keys)
+                if (!children.Contains(pid)) bodies[0].UnionWith(CollectSubtree(joined, pid));
+            var open = new List<DockedEndSwitch>(links);
+            for (int b = 0; b < bodies.Count; b++)
+                for (int i = 0; i < open.Count; i++)
+                {
+                    DockedEndSwitch link = open[i];
+                    bool asRecorded = bodies[b].Contains(link.OnPid);
+                    if (!asRecorded && !bodies[b].Contains(link.HoldingPid)) continue;
+                    open.RemoveAt(i--);
+                    var piece = new GhostDockedPiece
+                    {
+                        onPiece = b - 1,
+                        partPid = asRecorded ? link.HoldingPid : link.OnPid,
+                        onPid = asRecorded ? link.OnPid : link.HoldingPid,
+                        relPos = link.Pos,
+                        relRot = link.Rot,
+                    };
+                    if (bodies.Exists(body => body.Contains(piece.partPid))) continue;
+                    if (!asRecorded)
+                    {
+                        piece.relRot = UnitQuaternionInverse(link.Rot);
+                        piece.relPos = -(piece.relRot * link.Pos);
+                    }
+                    piece.partPids = CollectSubtree(joined, piece.partPid);
+                    bodies.Add(piece.partPids);
+                    pieces.Add(piece);
+                }
+            return pieces;
         }
 
         /// <summary>A part and everything below it in a parent -> children map. Pure.</summary>
@@ -193,89 +249,111 @@ namespace Parsek
             children.Add(child);
         }
 
+        /// <summary>Finds the pieces' objects. Returns how many pieces cannot be placed.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static List<Transform> CollectArmMembers(GhostPlaybackState state, HashSet<uint> parts)
+        private static int BindDockedPieces(GhostPlaybackState state, List<GhostDockedPiece> pieces)
         {
-            var members = new List<Transform>();
-            foreach (uint pid in parts)
+            Transform container = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
+            int undrawn = 0;
+            for (int i = 0; i < pieces.Count; i++)
             {
-                Transform part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
-                if (part != null) members.Add(part);
+                GhostDockedPiece piece = pieces[i];
+                piece.members = new List<Transform>();
+                foreach (uint pid in piece.partPids)
+                {
+                    Transform member = GhostVisualBuilder.FindGhostPartTransform(state.ghost, pid);
+                    if (member != null && member.parent == container) piece.members.Add(member);
+                }
+                piece.jointPos = new Vector3[piece.members.Count];
+                piece.jointRot = new Quaternion[piece.members.Count];
+                piece.part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, piece.partPid);
+                piece.on = GhostVisualBuilder.FindGhostPartTransform(state.ghost, piece.onPid);
+                if (piece.part != null && piece.on != null
+                    && piece.part.parent == container && piece.on.parent == container) continue;
+                undrawn++;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"docked-end-no-visual-{piece.partPid}",
+                    $"Docked piece not placed: part pid={piece.partPid} drawn={piece.part != null} " +
+                    $"on pid={piece.onPid} drawn={piece.on != null}");
+                piece.part = null;
             }
-            if (state.roboticInfos == null) return members;
-            foreach (RoboticGhostInfo info in state.roboticInfos.Values)
-                if (info?.infernalJoint?.pivot != null && parts.Contains(info.partPersistentId))
-                    members.Add(info.infernalJoint.pivot);
-            return members;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Transform FindArmTop(GhostPlaybackState state, uint topPid)
-        {
-            if (state.roboticInfos != null)
-                foreach (RoboticGhostInfo info in state.roboticInfos.Values)
-                    if (info?.infernalJoint?.pivot != null && info.partPersistentId == topPid)
-                        return info.infernalJoint.pivot;
-            return GhostVisualBuilder.FindGhostPartTransform(state.ghost, topPid);
+            return undrawn;
         }
 
         /// <summary>
-        /// Puts every arm where its holding end says, and an arm that no longer (or not yet) hangs by
-        /// another end back where its joints put it. Runs after the last joint write of a frame; an
-        /// arm that already stands right costs one compare. An arm carried by a joint that is not its
-        /// own is posed afresh by that joint, which is why the shift is measured, never assumed.
+        /// Puts every part of the walked arms back where the joints left it. Called before anything
+        /// that poses a joint, whose reads and writes are in those poses.
         /// </summary>
-        internal static void HoldDockedArms(GhostPlaybackState state)
+        internal static void LiftDockedArms(GhostPlaybackState state)
         {
-            if (state?.dockedArms == null) return;
-            for (int i = 0; i < state.dockedArms.Count; i++)
-                HoldDockedArm(state.dockedArms[i]);
+            if (state?.dockedArms == null || !state.dockedArms.placed) return;
+            LiftDockedArmsCore(state.dockedArms);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void HoldDockedArm(GhostDockedArm arm)
+        private static void LiftDockedArmsCore(GhostDockedArms arms)
         {
-            Vector3 movePos;
-            Quaternion moveRot;
-            if (arm.top != null && !IsNoMove(arm.top.localPosition - arm.topPos,
-                    arm.top.localRotation * UnitQuaternionInverse(arm.topRot)))
-            {
-                arm.shiftPos = Vector3.zero;
-                arm.shiftRot = Quaternion.identity;
-            }
-            if (arm.holds)
-            {
-                if (arm.holding == null || arm.on == null) return;
-                ComputeDockedArmMove(arm.on.localPosition, arm.on.localRotation, arm.current.Pos, arm.current.Rot,
-                    arm.holding.localPosition, arm.holding.localRotation, out movePos, out moveRot);
-            }
-            else
-            {
-                moveRot = UnitQuaternionInverse(arm.shiftRot);
-                movePos = -(moveRot * arm.shiftPos);
-            }
-            if (IsNoMove(movePos, moveRot)) return;
+            arms.placed = false;
+            foreach (GhostDockedPiece piece in arms.pieces)
+                for (int i = 0; i < piece.members.Count; i++)
+                {
+                    Transform t = piece.members[i];
+                    if (t == null) continue;
+                    t.localPosition = piece.jointPos[i];
+                    t.localRotation = piece.jointRot[i];
+                }
+        }
 
-            for (int i = 0; i < arm.members.Count; i++)
+        /// <summary>Puts every walked arm on the end that holds it. Called after the last joint write.</summary>
+        internal static void PlaceDockedArms(GhostPlaybackState state)
+        {
+            if (state?.dockedArms == null || state.dockedArms.placed) return;
+            PlaceDockedArmsCore(state.dockedArms);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PlaceDockedArmsCore(GhostDockedArms arms)
+        {
+            // Every pose is read before the first one is written: a piece is worked out from joint poses.
+            for (int p = 0; p < arms.pieces.Count; p++)
             {
-                Transform t = arm.members[i];
-                if (t == null) continue;
-                t.localPosition = moveRot * t.localPosition + movePos;
-                t.localRotation = moveRot * t.localRotation;
+                GhostDockedPiece piece = arms.pieces[p];
+                for (int i = 0; i < piece.members.Count; i++)
+                {
+                    Transform t = piece.members[i];
+                    if (t == null) continue;
+                    piece.jointPos[i] = t.localPosition;
+                    piece.jointRot[i] = t.localRotation;
+                }
+                if (piece.part != null && piece.on != null)
+                    MoveDockedPiece(arms.pieces, piece, piece.on.localPosition, piece.on.localRotation,
+                        piece.part.localPosition, piece.part.localRotation);
             }
-            if (arm.holds)
+            foreach (GhostDockedPiece piece in arms.pieces)
+                for (int i = 0; i < piece.members.Count; i++)
+                {
+                    Transform t = piece.members[i];
+                    if (t == null) continue;
+                    t.localPosition = piece.moveRot * piece.jointPos[i] + piece.movePos;
+                    t.localRotation = piece.moveRot * piece.jointRot[i];
+                }
+            arms.placed = true;
+        }
+
+        /// <summary>
+        /// Works out a piece's move from the joint poses of its part and of the one it stands on; the
+        /// piece that one is in has been moved already. Pure.
+        /// </summary>
+        internal static void MoveDockedPiece(List<GhostDockedPiece> pieces, GhostDockedPiece piece,
+            Vector3 onPos, Quaternion onRot, Vector3 partPos, Quaternion partRot)
+        {
+            if (piece.onPiece >= 0)
             {
-                arm.shiftPos = moveRot * arm.shiftPos + movePos;
-                arm.shiftRot = Normalized(moveRot * arm.shiftRot);
+                GhostDockedPiece under = pieces[piece.onPiece];
+                onPos = under.moveRot * onPos + under.movePos;
+                onRot = under.moveRot * onRot;
             }
-            else
-            {
-                arm.shiftPos = Vector3.zero;
-                arm.shiftRot = Quaternion.identity;
-            }
-            if (arm.top == null) return;
-            arm.topPos = arm.top.localPosition;
-            arm.topRot = arm.top.localRotation;
+            ComputeDockedArmMove(onPos, onRot, piece.relPos, piece.relRot, partPos, partRot,
+                out piece.movePos, out piece.moveRot);
         }
 
         /// <summary>
@@ -288,13 +366,6 @@ namespace Parsek
         {
             moveRot = Normalized(onRot * relRot * UnitQuaternionInverse(holdingRot));
             movePos = onPos + onRot * relPos - moveRot * holdingPos;
-        }
-
-        private static bool IsNoMove(Vector3 pos, Quaternion rot)
-        {
-            // Of a rotation by a small angle, x, y and z are half of it; w cannot show it in a float.
-            return pos.sqrMagnitude < DockedArmPosEpsilon * DockedArmPosEpsilon
-                && rot.x * rot.x + rot.y * rot.y + rot.z * rot.z < DockedArmRotEpsilon * DockedArmRotEpsilon;
         }
 
         private static Quaternion Normalized(Quaternion q)

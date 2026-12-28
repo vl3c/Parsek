@@ -166,12 +166,66 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(350f, 10f, 1.0, 50f)]
-        [InlineData(-350f, -10f, 1.0, -50f)]
-        [InlineData(0f, 480f, 0.02, 57.6f)]
-        public void AGhostRotorTurnsAtTheRecordedRate(float from, float rpm, double seconds, float expected)
+        [InlineData(350.0, 10f, 1.0, 50f)]
+        [InlineData(-350.0, -10f, 1.0, -50f)]
+        [InlineData(0.0, 480f, 0.02, 57.6f)]
+        [InlineData(30.0, 10f, -5.0, 30f)]
+        public void AGhostRotorTurnsAtTheRecordedRate(double from, float rpm, double seconds, float expected)
         {
-            Assert.Equal(expected, GhostPlaybackLogic.AdvanceSpin(from, rpm, seconds), 0.01f);
+            Assert.Equal(expected, GhostPlaybackLogic.SpinAngleAt(from, rpm, 1000.0, 1000.0 + seconds), 0.01f);
+        }
+
+        private static RoboticGhostInfo Ghost(IEnumerable<PartEvent> recorded, double at)
+        {
+            var info = new RoboticGhostInfo
+            { partPersistentId = 500u, visualMode = RoboticVisualMode.Rotational, moduleName = InfernalRoboticsServo.ServoModuleName };
+            var state = new GhostPlaybackState { roboticInfos = new Dictionary<ulong, RoboticGhostInfo> { { Key, info } } };
+            foreach (PartEvent e in recorded.Where(e => e.ut <= at))
+                Assert.Equal(GhostPartEventOutcome.Applied, GhostPlaybackLogic.ApplyRoboticEvent(state, e, at));
+            return info;
+        }
+
+        private static double Apart(double a, double b) => Math.Abs(Math.IEEERemainder(a - b, 360.0));
+
+        [Fact]
+        public void AGhostBuiltInTheMiddleOfASlowSpinStandsAsTheRotorDid()
+        {
+            // One turn a minute: the recorder writes a start and one rate, and nothing more for minutes.
+            Poll();
+            Turn(1.0, 90.0);
+            Assert.InRange(events.Count, 2, 4);
+            Assert.InRange(Apart(Ghost(events, ut).currentValue, angle), 0.0, RoboticSpin.MaxDriftDegrees + 1.0);
+        }
+
+        [Fact]
+        public void AChangeOfSpeedCarriesTheAngleOn()
+        {
+            PartEvent Ev(double at, PartEventType type, float value) => new PartEvent
+            { ut = at, partPersistentId = 500, eventType = type, partName = "rotor", value = value };
+            var recorded = new List<PartEvent>
+            {
+                Ev(100, PartEventType.RoboticMotionStarted, 10f),
+                Ev(100, PartEventType.RoboticSpinRate, 5f),
+                Ev(102, PartEventType.RoboticSpinRate, 10f),
+            };
+            // 10 + 2 s at 30 deg/s + 1 s at 60 deg/s, whether the walk stopped in between or not.
+            Assert.Equal(130f, Ghost(recorded, 103).currentValue, 0.01f);
+            Assert.Equal(70f, Ghost(recorded, 102).currentValue, 0.01f);
+        }
+
+        [Fact]
+        public void ASlowSpinSaysItsAngleAgainAfterAGap()
+        {
+            Poll();
+            Turn(5.0, 3.0);
+            events.Clear();
+            ut += 30.0;
+            angle += 77.0;
+            Poll();
+            Turn(5.0, 1.0);
+            PartEvent said = events.First(e => e.eventType == PartEventType.RoboticPositionSample);
+            Assert.InRange(ut - said.ut, 0.0, 1.0);
+            Assert.InRange(Apart(Ghost(events, ut).currentValue, angle), 0.0, 1.0);
         }
 
         [Fact]
@@ -193,14 +247,21 @@ namespace Parsek.Tests
             PartEvent Ev(double at, PartEventType type, float value) => new PartEvent
             { ut = at, partPersistentId = 500, eventType = type, partName = "rotor", value = value };
             rec.PartEvents.Add(Ev(12, PartEventType.RoboticMotionStarted, 30f));
-            rec.PartEvents.Add(Ev(12, PartEventType.RoboticSpinRate, 240f));
-            rec.PartEvents.Add(Ev(40, PartEventType.RoboticMotionStopped, 90f));
+            rec.PartEvents.Add(Ev(12, PartEventType.RoboticSpinRate, 240.25f));
+            rec.PartEvents.Add(Ev(45, PartEventType.RoboticMotionStopped, 90f));
 
             Recording tail = RecordingOptimizer.SplitAtUT(rec, 30.0);
 
-            Assert.Equal(PartEventType.RoboticSpinRate, tail.PartEvents[0].eventType);
-            Assert.Equal(240f, tail.PartEvents[0].value);
-            Assert.Equal(PartEventType.RoboticMotionStopped, tail.PartEvents[1].eventType);
+            // 18 s at 240.25 RPM are 72 whole turns and 27 degrees, 10 s more 40 and 15.
+            Assert.Equal(new[] { PartEventType.RoboticPositionSample, PartEventType.RoboticSpinRate, PartEventType.RoboticMotionStopped },
+                tail.PartEvents.Select(e => e.eventType).ToArray());
+            Assert.Equal(57f, tail.PartEvents[0].value, 0.01f);
+            Assert.Equal(240.25f, tail.PartEvents[1].value);
+            Assert.All(tail.PartEvents.Take(2), e => Assert.Equal(30.0, e.ut));
+
+            // Cut again further on: the angle runs on from the seed.
+            Recording later = RecordingOptimizer.SplitAtUT(tail, 40.0);
+            Assert.Equal(72f, later.PartEvents[0].value, 0.01f);
         }
     }
 }

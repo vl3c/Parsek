@@ -596,6 +596,8 @@ namespace Parsek
             info.currentValue = info.spawnValue;
             info.hasSegment = false;
             info.spinRpm = 0f;
+            info.spinFromUT = 0.0;
+            info.spinFromAngle = 0.0;
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
                 info.active = false;
@@ -639,6 +641,7 @@ namespace Parsek
         /// </summary>
         internal static int RestoreRoboticSpawnBaselines(GhostPlaybackState state)
         {
+            RestartDockedArms(state);
             if (state?.roboticInfos == null || state.roboticInfos.Count == 0) return 0;
 
             int restored = 0;

@@ -192,6 +192,8 @@ namespace Parsek
                 if (kv.Value == null) continue;
                 kv.Value.hasSegment = false;
                 kv.Value.spinRpm = 0f;
+                kv.Value.spinFromUT = 0.0;
+                kv.Value.spinFromAngle = 0.0;
             }
         }
 
@@ -199,13 +201,15 @@ namespace Parsek
         /// Poses a servo inside its segment at <paramref name="ut"/>. Writes the transform only
         /// when the blended value changed, so the second call of a frame costs a compare.
         /// </summary>
-        internal static bool TryApplyRoboticSegmentPose(RoboticGhostInfo info, double ut)
+        internal static bool TryApplyRoboticSegmentPose(
+            RoboticGhostInfo info, double ut, GhostPlaybackState state = null)
         {
             if (info == null || !info.hasSegment || !IsInterpolatedRoboticMode(info.visualMode)) return false;
             float value = EvaluateRoboticSegment(
                 info.segStartUT, info.segStartValue, info.segEndUT, info.segEndValue, ut);
             if (value == info.currentValue) return false;
             info.currentValue = value;
+            LiftDockedArms(state);
             ApplyRoboticPose(info, value);
             if (!info.interpolationLogged)
             {

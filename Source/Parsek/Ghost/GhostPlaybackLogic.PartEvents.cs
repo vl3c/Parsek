@@ -124,6 +124,9 @@ namespace Parsek
                     tally = new GhostPartEventApplyTally();
                     trajectoryStartUT = rec.StartUT;
                 }
+                // Joint events in a row are posed on the lifted arm; a burst or a part that comes off
+                // is drawn where the part stands.
+                if (!IsRoboticEventType(evt.eventType)) PlaceDockedArms(state);
                 ApplyOnePartEvent(
                     tally,
                     state,
@@ -151,6 +154,7 @@ namespace Parsek
                 evtIdx++;
             }
 
+            PlaceDockedArms(state);
             FinishPartEventWalk(recIdx, state, evtIdx, audioPowerTouched, tally);
             // A deploy whose event is still ahead may already be moving: stock's motion ended at
             // the event. Armed here, posed by UpdateActiveDeployables below.

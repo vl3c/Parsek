@@ -119,6 +119,61 @@ namespace Parsek.Tests
             Assert.Equal(before, vessel.ToString());
         }
 
+        // The player's rule for routes: a berthing ring or a latching end counts as a docking port. Any
+        // other coupling is refused, and a joint that joins no two ships is no dock at all.
+        [Theory]
+        [InlineData("ModuleIRLEE", "ModuleIRGF", "DockingPort")]
+        [InlineData("ModuleIRBM", "ModuleIRBM", "DockingPort")]
+        [InlineData("ModuleDockingNode", "ModuleDockingNode", "DockingPort")]
+        [InlineData("ModuleIRLEE", "ModuleGrappleNode", "Grapple")]
+        [InlineData("ModuleIRLEE", null, "Unknown")]
+        [InlineData("ModuleIRAttachment", "ModuleIRGF", "Unknown")]
+        [InlineData("ModuleIRAttachment", "ModuleIRAttachment", "Unknown")]
+        [InlineData("ModuleIRServo_v3", "ModuleIRServo_v3", "Unknown")]
+        [InlineData("KASJointCableBase", "KASJointCableBase", "Unknown")]
+        public void WhatARouteTakesForADock(string from, string to, string expected)
+        {
+            Assert.Equal(expected, ConnectionProducerClassifier.ClassifyCore(
+                DockingPortModules.IsDockingPortName(from), DockingPortModules.IsDockingPortName(to),
+                from == "ModuleGrappleNode", to == "ModuleGrappleNode").ToString());
+        }
+
+        [Theory]
+        [InlineData("Captured")]
+        [InlineData("Latched")]
+        public void AnEndThatOnlyHoldsAShipIsNoDock(string state)
+        {
+            // "Captured" and "Latched" are a physics joint between two ships: no DOCKEDVESSEL is saved,
+            // and the scope takes a record without one for no seam.
+            var module = new ConfigNode("MODULE");
+            module.AddValue("name", "ModuleIRLEE");
+            module.AddValue("state", state);
+            module.AddValue("dockUId", "900");
+            Assert.True(RouteEndpointPartScope.TryReadDockNode(
+                "ModuleIRLEE", module, 3, out RouteEndpointPartScope.DockNodeRecord node));
+            Assert.False(node.HasVesselInfo);
+        }
+
+        [Fact]
+        public void ARouteDockIsReadFromTheGamesOwnCoupleAlone()
+        {
+            // Stock fires onPartCouple from Part.Couple, which makes one ship of two; a joint fires nothing.
+            var callers = new List<string>();
+            foreach (string file in System.IO.Directory.GetFiles(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek")), "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                if (file.Contains("InGameTests") || file.Contains(System.IO.Path.DirectorySeparatorChar + "obj")) continue;
+                string code = SourceTextCache.ReadAllText(file);
+                if (!code.Contains("ConnectionProducerClassifier.Classify(")) continue;
+                callers.Add(System.IO.Path.GetFileName(file));
+                int call = code.IndexOf("ConnectionProducerClassifier.Classify(", StringComparison.Ordinal);
+                int couple = code.IndexOf("void OnPartCouple(GameEvents.FromToAction<Part, Part> data)", StringComparison.Ordinal);
+                Assert.InRange(couple, 0, call);
+                Assert.DoesNotContain("\n        internal void ", code.Substring(couple + 10, call - couple - 10));
+            }
+            Assert.Equal(new[] { "ParsekFlightSplitBrancher.cs" }, callers);
+        }
+
         [Theory]
         [InlineData("ModuleIRLEE", "Latched", "Ready")]
         [InlineData("ModuleIRGF", "Latched", "Ready")]
