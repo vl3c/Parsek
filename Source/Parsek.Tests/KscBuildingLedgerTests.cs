@@ -395,6 +395,32 @@ namespace Parsek.Tests
             Assert.Equal(new[] { PadBuilding }, received);
         }
 
+        [Fact]
+        public void StructuresResetTogether_WritesEveryRepairBeforeOneRecalculation()
+        {
+            // A mod that rebuilds several buildings at once: a recalculation between two rows would
+            // find the second building intact with its collapse as the last word, and demolish it.
+            var recorder = new GameStateRecorder();
+            recorder.RecordBuildingTransitionForTesting(PadBuilding, false, 100.0, 0f, "test");
+            recorder.RecordBuildingTransitionForTesting(PadTank, false, 100.0, 0f, "test");
+            var rowsWhileReporting = new List<int>();
+            FacilityRepairCapture.StructuresReset += ids =>
+            {
+                foreach (string id in ids)
+                {
+                    recorder.RecordBuildingTransitionForTesting(id, true, 200.0, 0f, "test");
+                    rowsWhileReporting.Add(Ledger.Actions.Count(a => a.Type == GameActionType.FacilityRepair));
+                }
+            };
+
+            FacilityRepairCapture.ReportStructuresResetTogether("mod", new List<string> { PadBuilding, PadTank });
+
+            Assert.Equal(new[] { 0, 0 }, rowsWhileReporting);
+            Assert.Equal(2, Ledger.Actions.Count(a => a.Type == GameActionType.FacilityRepair));
+            Assert.Contains(logLines, l => l.Contains("KSC spending batch recorded") && l.Contains("rows=2"));
+            Assert.False(FacilityRepairCapture.IsScopeActive);
+        }
+
         // ================================================================
         // Timeline behaviour: rewind cutoff, load prune, tombstones
         // ================================================================
