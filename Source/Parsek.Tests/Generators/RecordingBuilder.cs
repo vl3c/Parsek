@@ -65,6 +65,7 @@ namespace Parsek.Tests.Generators
         private List<DeltaVSnapshot> deltaVSnapshots;
         private List<ScienceDataMove> scienceDataMoves;
         private List<CrewSeating> crewSeatings;
+        private List<CrewTakenOut> crewTakenOut;
         private List<ForeignAnchorRecord> foreignAnchors;
 
         // Default rotation for points that don't specify one explicitly
@@ -798,6 +799,16 @@ namespace Parsek.Tests.Generators
 
         internal List<CrewSeating> GetCrewSeatings() => crewSeatings;
 
+        /// <summary>Notes a kerbal a crew mod took out of the ship alive; a builder with none writes no
+        /// <c>CREW_TAKEN_OUT</c> node.</summary>
+        internal RecordingBuilder AddCrewTakenOut(double ut, string kerbal, string standIn = null)
+        {
+            CrewTakenOutList.Add(ref crewTakenOut, new CrewTakenOut { UT = ut, Kerbal = kerbal, StandIn = standIn });
+            return this;
+        }
+
+        internal List<CrewTakenOut> GetCrewTakenOut() => crewTakenOut;
+
         /// <summary>
         /// Adds a FOREIGN_ANCHOR entry (a live vessel outside the tree the recorder anchored a
         /// pid-only Relative section to), written through the production codec.
@@ -1193,6 +1204,7 @@ namespace Parsek.Tests.Generators
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
             CrewSeatingCodec.Serialize(node, crewSeatings);
+            CrewTakenOutCodec.Serialize(node, crewTakenOut);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);
@@ -1425,6 +1437,7 @@ namespace Parsek.Tests.Generators
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
             CrewSeatingCodec.Serialize(node, crewSeatings);
+            CrewTakenOutCodec.Serialize(node, crewTakenOut);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);

@@ -458,6 +458,8 @@ namespace Parsek
 
                 string rendererTransformName = renderer.transform.name;
                 bool anySlotChanged = false;
+                // Not in the list stock takes when the part awakes: the shroud is made after that.
+                if (IsDecouplerShroud(renderer.transform)) continue;
 
                 for (int mi = 0; mi < mats.Length; mi++)
                 {
@@ -569,6 +571,11 @@ namespace Parsek
 
             return totalApplied;
         }
+
+        /// <summary>Whether this is a shell of a Decoupler Shroud (<see cref="ProceduralPartCopy"/>). It has
+        /// no colliders on the live part.</summary>
+        internal static bool IsDecouplerShroud(Transform segment)
+            => segment.parent != null && segment.parent.name == ProceduralPartShape.ShroudObjectName;
 
         /// <summary>
         /// Stock <c>ModulePartVariants.OnAwake</c> (KSP 1.12.5, decompiled) leaves out of the
