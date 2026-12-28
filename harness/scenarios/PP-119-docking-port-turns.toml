@@ -46,7 +46,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # PP-47's warp: rails, explicit UT, into the sunlit half of the orbit.
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
-  { cmd = "RunTests",   args = { category = "DockingPortTurns" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests",   args = { category = "DockingPortTurns" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

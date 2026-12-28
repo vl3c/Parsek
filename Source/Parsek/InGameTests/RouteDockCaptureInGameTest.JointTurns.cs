@@ -17,7 +17,7 @@ namespace Parsek.InGameTests
         // Dock Rotate welds with a 4 s slide and removes the ports at its end.
         private const float WeldWaitSeconds = 7f;
 
-        [InGameTest(Category = JointTurnGhostTests.StockCategory, Scene = GameScenes.FLIGHT,
+        [InGameTest(Category = "DockingPortTurns", Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
             Description = "A docking port turned on the recorded ship and one turned on a ship in the background are both in the recording, each with the angle it was turned by")]
         public IEnumerator ATurnIsRecordedOnTheFlownShipAndInTheBackground()
@@ -59,7 +59,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        [InGameTest(Category = JointTurnGhostTests.DockRotateCategory, Scene = GameScenes.FLIGHT,
+        [InGameTest(Category = "DockRotate", Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
             Description = "Two ships welded by Dock Rotate stay whole in the recording: no part separates, and the two docking ports go without an explosion")]
         public IEnumerator AWeldIsNoSeparation()
