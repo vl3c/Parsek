@@ -198,6 +198,16 @@ each vessel) can undo that zero. The belt is `GhostVesselNeverLoadPatch`, a Pref
 itself is refused the same way. If a load still happens, `GhostVesselLoadedInertPatch` hardens
 the part, turns off its colliders and renderers. Not checked on a modded install yet.
 
+## Magico13's small mods, read on 2026-12-28
+Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4) after the owner's question; none was flown with Parsek.
+
+- **Tree Toppler 1.1.4.4.** A cheat that opens tech nodes without taking science. They are filed as free unlocks (todo MOD-FREE-TECH-UNLOCK-CHARGED). Its Lock All changes the node states without an event, so Parsek may open again the nodes its timeline holds.
+- **Editor Time 1.0.7.4.** Adds the real time spent in the VAB or SPH to the game's clock (`flightState.universalTime`). Parsek reads that clock, so later flights can start or end while the player builds; what is due happens in the next scene.
+- **Dated QuickSaves 1.2.5.2.** Renames quicksaves and adds its own timed saves. Parsek keeps the recording files every kept save names, and a Mission Rewatch copies the save folder first, so many kept saves cost disk space and time there.
+- **NIMBY 1.1.3.4.** Refuses a recovery far from the space center or a beacon ship, then runs stock's own button action, so Parsek's checks still apply. The Recover button on a space center marker is not covered by the mod.
+- **Ship Save Splicer 1.1.6.2.** An imported ship gets a new launch id and counts as a ship Parsek did not record. Kerbals it brings along appear without a hire; what a rewind does with them was not checked.
+- **Sensible Screenshot 1.2.5.6, Wwwwwwwww 1.1.4.4.** Screenshot file names, and a held walk key on EVA. Nothing to build.
+
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothing: a row carries what stock deducted. An upgrade row keeps the 1..3 tier (`toLevel`, from the normalized level) and, on a building whose number of levels is not the ledger's own, also its exact 0-based level and level count (`levelIndex`, `levelCount`). The facility patch raises the building to that exact level when it has that many levels, writes nothing when it does not and never lowers it, and two levels that share a tier are two purchases. A committed Mission Control upgrade ahead gives the contract limit of that exact level (`ContractSlotReservation.LimitAfterLevelChange`); the Administration strategy limit still reads the 1..3 tier. Money needs nothing else either: hires, death and recovery reputation go through the game variables it replaces.
 

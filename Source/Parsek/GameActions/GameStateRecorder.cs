@@ -763,6 +763,9 @@ namespace Parsek
         // Resource tracking for threshold checks
         private double lastFunds = double.NaN;
         private double lastScience = double.NaN;
+        /// <summary>UT of the last science charge stock's research path made and no tech event
+        /// has taken yet (<see cref="NoteTechCharge"/>); NaN for none.</summary>
+        private double untakenTechChargeUt = double.NaN;
         private float lastReputation = float.NaN;
 
         internal const double FundsThreshold = 100.0;
@@ -1209,6 +1212,7 @@ namespace Parsek
         {
             double oldScience = lastScience;
             lastScience = newScience;
+            NoteTechCharge(reason.ToString(), oldScience, newScience, Planetarium.GetUniversalTime());
 
             if (SuppressResourceEvents)
             {
