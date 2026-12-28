@@ -729,7 +729,7 @@ Todo FLEXIBLE-DOCKING-TUBE, version 8.0.1.1 (DMagic, now linuxgurugamer, MIT, ne
 - **Stock's port rotation** is off on these parts.
 - **Speeds.** The module moves by drawn frames, so the real tube is faster at 100 frames a second than at 50. The ghost runs at the speed of 60, or as fast as the recorded events follow each other when that is faster.
 
-**Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) and the parts beside their ghosts, lane PP-126 on `modded-parts`, authored 2026-12-28, never flown.
+**Status:** xUnit (`FlexoTubeTests`). In-game cells `FlexoTube` (2, FLIGHT, each skips without the mod) pass in lane PP-126 on `modded-parts` (run `2026-12-28_2123`), which also photographs the parts beside their ghosts. In the picture comparison, report only, all meshes pair and `dmFlexoTubeJr` passes, `dmFlexoTubeSr` warns (`event:color-blob-px:side-b=249`) and `dmFlexoTube` fails (`start:color-blob-px:side-a=377`). On `dmFlexoTube` the length, folds and end rings look the same and the shade differs slightly; the cause was not traced.
 
 ## KSP Tethers - EVA lines and cables between ships
 KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.

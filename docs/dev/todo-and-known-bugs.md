@@ -21,12 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## FLEXIBLE-DOCKING-TUBE: the tubes of the mod Flexible Docking stay in on replays [FILED 2026-12-28 from the owner's go ("yes to all, separate PRs", item 6 of the mod list); mods, ghosts, small to medium; BUILT 2026-12-28, unit tests, its flight PP-126 owed]
+## ~~FLEXIBLE-DOCKING-TUBE: the tubes of the mod Flexible Docking stay in on replays~~ [FILED 2026-12-28 from the owner's go ("yes to all, separate PRs", item 6 of the mod list); mods, ghosts, small to medium; DONE 2026-12-28, flown in PP-126]
 
 - The module `FlexoTube` is a subclass of stock's `ModuleDockingNode` that plays a clip and holds four more by code. Parsek knew neither, so a replayed tube stood in and a ship docked through one floated beside it.
 - Fix: the clip is a Deploy row and the head's shift and tilt a Pose row of the new kind `ClipPair` in `ModPartModuleTable`; no new event and no format change. What is recorded and drawn: `docs/dev/mod-compatibility-notes.md`, "Flexible Docking".
 - `RouteEndpointPartScope.TryReadDockNode` read a saved dock by the module name `ModuleDockingNode` alone, so a route stop through a tube lost the docked ship's own parts; it takes `FlexoTube` too.
-- The release zip was compared with the source on 2026-12-28 (the DLL by reading its decompiled code, not by a rebuild): no difference in behaviour. Owed: the first flight of PP-126.
+- The release zip was compared with the source on 2026-12-28 (the DLL by reading its decompiled code, not by a rebuild): no difference in behaviour. Lane PP-126 passed on its first flight (run `2026-12-28_2123`, both in-game tests).
+- Left as it is: in the report-only pictures the replayed `dmFlexoTube` (and by less `dmFlexoTubeSr`) has a slightly different shade, with the same shape and folds. The cause was not traced.
 
 ---
 

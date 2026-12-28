@@ -20,10 +20,10 @@ tier = "operator"
 # (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`. (7) Recording count pinned at 0.
 # (8) Tier: operator. (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-28): the split of each batch is regexed, the totals are exact.
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo FLEXIBLE-DOCKING-TUBE): part ghost parity of Flexible Docking on modded-parts: its three docking tubes out beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then a real tube that docks bent, undocks and goes in beside the ghosts of its own recording, and the docked ship put back with its tube as it was."
+# LIVE-PROVEN 2026-12-28 (2026-12-28_2123 PASS, 236 s): the FlexoTube batch is pinned whole.
+description = "LIVE-PROVEN 2026-12-28 (todo FLEXIBLE-DOCKING-TUBE): part ghost parity of Flexible Docking on modded-parts: its three docking tubes out beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then a real tube that docks bent, undocks and goes in beside the ghosts of its own recording, and the docked ship put back with its tube as it was."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-126"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-126", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -75,7 +75,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp126 elapsed=[0-9.]+s label=pp126 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FlexoTube scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=FlexoTube scene=FLIGHT",
   # A cell skips without its mod; this install carries it, so each must pass.
   "PASSED: FlexoTubeGhostTests\\.EveryNamedMemberAndClipExists ",
   "PASSED: FlexoTubeGhostTests\\.ABentTubeAndItsGhostsMatch ",
