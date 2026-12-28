@@ -294,7 +294,15 @@ namespace Parsek
             // Each run goes to the ship whose own window comes soonest after it: given out in any other order, a ship still
             // finishes a run at its window, and nothing leaves at that one.
             underWay.Sort((a, b) => a.UntilUT.CompareTo(b.UntilUT));
-            int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, (plan.LeaveFromUT - plan.Clock.PhaseAnchorUT) / window - Reaim.WindowPaths.MaxShiftWindows);
+            double fromWindow = (plan.LeaveFromUT - plan.Clock.PhaseAnchorUT) / window;
+            int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, fromWindow);
+            // The window whose even step is just over comes first where its ship can still fly it.
+            int[] withTheOpenOne = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, fromWindow - Reaim.WindowPaths.MaxShiftWindows);
+            if (ships.Length > 1 && withTheOpenOne[0] != ships[0]
+                && TryBuildShip(plan, withTheOpenOne[0], withTheOpenOne[0], null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
+                    transitedBodyRotationMode, forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit open, out _, asks: true) == null
+                && WindowStartUT(open) < plan.LeaveFromUT)
+                ships = withTheOpenOne;
             int dropped = Math.Max(0, underWay.Count - ships.Length), finishing = 0;
             var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
             for (int i = dropped; i < underWay.Count; i++)
@@ -334,12 +342,13 @@ namespace Parsek
         }
 
         // One further ship, on the rows of ship `row`, after the run it finishes first; the reason it cannot fly, null when it can.
+        // `asks`: only to see which window it leaves at, so nothing is kept of it.
         private static string TryBuildShip(
             ShipPlan plan, int ship, int row, GhostPlaybackLogic.EarlierLoopRun finishes, IReadOnlyList<RecordingTree> trees, IReadOnlyList<Recording> rows,
             Dictionary<string, int> indexById, double autoLoopIntervalSeconds, IBodyInfo bodyInfo,
             TransitedBodyRotationMode transitedBodyRotationMode, bool forceFaithful,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
-            out GhostPlaybackLogic.LoopUnit unit, out long firstLaunch)
+            out GhostPlaybackLogic.LoopUnit unit, out long firstLaunch, bool asks = false)
         {
             unit = default;
             firstLaunch = 0;
@@ -359,9 +368,7 @@ namespace Parsek
             double leaveFromUT = double.IsNaN(plan.LeaveFromUT) ? ShipsLeaveFrom(plan.Mission, recorded, window) : plan.LeaveFromUT;
             if (finishes != null)
                 leaveFromUT = Math.Max(leaveFromUT, finishes.UntilUT);
-            // A window's own path may leave after its even step. One that has left by then is gone past below.
-            double mayLeaveLater = plan.IsOf106 || LaunchSettings.For(plan.Mission).ShipsFollowTheFirst ? 0.0 : Reaim.WindowPaths.MaxShiftWindows * window;
-            double late = (leaveFromUT - mayLeaveLater - (recorded.PhaseAnchorUT + first * window))
+            double late = (leaveFromUT - (recorded.PhaseAnchorUT + first * window))
                 / (plan.Windows * window);
             long turns = double.IsNaN(late) ? 0 : (long)Math.Ceiling(late);
             if (turns < 0
@@ -419,9 +426,25 @@ namespace Parsek
                 return "not at its window";
             }
 
-            string refused = TryBuildFrom(
-                recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, finishes, ref first, ref firstLaunch, out unit);
-            if (plan.IsOf106 || TripTiming.KnowsItsStations(plan.Mission))
+            // Its window before that may still be open: the window's own path may leave after the even step. Where that launch is over
+            // too, this comes out at the next one like the build below.
+            string refused = "not asked";
+            if (!plan.IsOf106 && !LaunchSettings.For(plan.Mission).ShipsFollowTheFirst && (turns > 0 || recorded.EarlierRun != null)
+                && leaveFromUT - (recorded.PhaseAnchorUT + (first - plan.Windows) * window) <= Reaim.WindowPaths.MaxShiftWindows * window)
+            {
+                long open = first - plan.Windows, openLaunch = firstLaunch - plan.Ships;
+                refused = TryBuildFrom(
+                    recorded.PhaseAnchorUT + (open - 0.5) * window, leaveFromUT, finishes, ref open, ref openLaunch, out unit);
+                if (refused == null)
+                {
+                    first = open;
+                    firstLaunch = openLaunch;
+                }
+            }
+            if (refused != null)
+                refused = TryBuildFrom(
+                    recorded.PhaseAnchorUT + (first - 0.5) * window, leaveFromUT, finishes, ref first, ref firstLaunch, out unit);
+            if (asks || plan.IsOf106 || TripTiming.KnowsItsStations(plan.Mission))
                 return refused;
             if (refused != null)
             {
