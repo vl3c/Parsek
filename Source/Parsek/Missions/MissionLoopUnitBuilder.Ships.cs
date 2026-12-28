@@ -298,10 +298,23 @@ namespace Parsek
             int[] ships = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, fromWindow);
             // The window whose even step is just over comes first where its ship can still fly it.
             int[] withTheOpenOne = ShipsByNextWindow(plan.Ships, plan.Stride, plan.Windows, fromWindow - Reaim.WindowPaths.MaxShiftWindows);
-            if (ships.Length > 1 && withTheOpenOne[0] != ships[0]
-                && TryBuildShip(plan, withTheOpenOne[0], withTheOpenOne[0], null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
-                    transitedBodyRotationMode, forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit open, out _, asks: true) == null
-                && WindowStartUT(open) < plan.LeaveFromUT)
+            bool FliesTheOpenOne(int ship)
+            {
+                try
+                {
+                    return TryBuildShip(plan, ship, ship, null, trees, rows, indexById, autoLoopIntervalSeconds, bodyInfo,
+                            transitedBodyRotationMode, forceFaithful, supersedes, out GhostPlaybackLogic.LoopUnit open, out _, asks: true) == null
+                        && WindowStartUT(open) < plan.LeaveFromUT;
+                }
+                catch (Exception ex)
+                {
+                    // Its own build throws too then, and is caught there: the recorded flight goes on without further ships.
+                    ParsekLog.WarnRateLimited("Reaim", "open-window|" + plan.Mission.Id,
+                        $"MissionLoopUnit: mission='{plan.Mission.Name}' ship {ship} could not be asked for the open window: {ex.GetType().Name} {ex.Message}", 60.0);
+                    return false;
+                }
+            }
+            if (ships.Length > 1 && withTheOpenOne[0] != ships[0] && FliesTheOpenOne(withTheOpenOne[0]))
                 ships = withTheOpenOne;
             int dropped = Math.Max(0, underWay.Count - ships.Length), finishing = 0;
             var runs = new GhostPlaybackLogic.EarlierLoopRun[plan.Ships];
@@ -427,7 +440,8 @@ namespace Parsek
             }
 
             // Its window before that may still be open: the window's own path may leave after the even step. Where that launch is over
-            // too, this comes out at the next one like the build below.
+            // too, this comes out at the next one like the build below. 1.0.6 left that window out, so a launch in it from before the
+            // rules of 1.0.7 was never seen: a loop that ran by then would show a ship in the middle of it.
             string refused = "not asked";
             if (!plan.IsOf106 && !LaunchSettings.For(plan.Mission).ShipsFollowTheFirst && (turns > 0 || recorded.EarlierRun != null)
                 && leaveFromUT - (recorded.PhaseAnchorUT + (first - plan.Windows) * window) <= Reaim.WindowPaths.MaxShiftWindows * window)
@@ -435,6 +449,8 @@ namespace Parsek
                 long open = first - plan.Windows, openLaunch = firstLaunch - plan.Ships;
                 refused = TryBuildFrom(
                     recorded.PhaseAnchorUT + (open - 0.5) * window, leaveFromUT, finishes, ref open, ref openLaunch, out unit);
+                if (refused == null && open == first - plan.Windows && unit.Launches.LaunchUT(0) < plan.Mission.LoopRules107FromUT)
+                    refused = "left before the rules of 1.0.7";
                 if (refused == null)
                 {
                     first = open;

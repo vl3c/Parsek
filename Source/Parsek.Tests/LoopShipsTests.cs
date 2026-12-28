@@ -462,6 +462,62 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a loop that came from 1.0.5 to 1.0.6 between a window's even step and the launch on its own path. 1.0.6 sent no
+        // ship there. The update to 1.0.7 half a window later gave it one, in the middle of a flight that never began. With both
+        // updates at once the launch is still ahead and is flown.
+        [Fact]
+        public void LoopThatRanBefore_GetsNoShipThatLeftBeforeTheRulesOf107()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, "kerbin-jool-orbit", false);
+                RecordingTree tree = f.Trees.Single();
+                GhostPlaybackLogic.FlightShips On(double from106UT, double from107UT)
+                {
+                    Mission m = Loop(tree, 1.0, from106UT);
+                    m.LoopRules107FromUT = from107UT;
+                    world.BuildUT = from107UT;
+                    GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                        new[] { m }, f.Trees, f.Committed.ToList(), 30.0, world.Bodies, TransitedBodyRotationMode.Loose);
+                    Assert.True(set.Ships.TryGet(set.UnitsByOwner.Values.First(u => u.OwnerIndex < f.Committed.Count).OwnerIndex,
+                        out GhostPlaybackLogic.FlightShips ships));
+                    return ships;
+                }
+                // The launches of the further ships that belong to a window whose even step was over at `from`, up to `to`.
+                List<double> LeftOver(GhostPlaybackLogic.FlightShips ships, double from, double to)
+                {
+                    var found = new List<double>();
+                    for (int s = 1; s < ships.Count; s++)
+                        for (long n = 0; n < 3; n++)
+                        {
+                            double ut = ships[s].Launches.LaunchUT(n);
+                            if (ut >= from && ut < to && ships[s].PhaseAnchorUT + n * ships[s].CadenceSeconds < from)
+                                found.Add(ut);
+                        }
+                    return found;
+                }
+
+                GhostPlaybackLogic.FlightShips all = On(1.0, 1.0);
+                double window = all[0].ReaimSchedule.Value.SynodicPeriodSeconds;
+                int asked = 0, flown = 0;
+                for (int s = 0; s < all.Count; s++)
+                    for (long n = 1; n < 120 && asked < 12; n++)
+                    {
+                        double leavesUT = all[s].Launches.LaunchUT(n), late = leavesUT - (all[s].PhaseAnchorUT + n * all[s].CadenceSeconds);
+                        if (!(late > 7200.0))
+                            continue;
+                        asked++;
+                        double from106UT = leavesUT - 0.5 * late, from107UT = leavesUT + 0.5 * window;
+                        flown += LeftOver(On(from106UT, from106UT), from106UT, from107UT).Count;
+                        GhostPlaybackLogic.FlightShips ships = On(from106UT, from107UT);
+                        Assert.Null(ships[0].EarlierRun?.LoopOf106);
+                        Assert.Empty(LeftOver(ships, from106UT, from107UT));
+                    }
+                Assert.True(asked > 0, "no window leaves after its even step");
+                Assert.True(flown > 0, "no such window is flown with both updates at once: the test shows nothing");
+            }
+        }
+
         // The rows of the ships stand after the committed ones and follow them when a flight is committed.
         [Fact]
         public void PublishedRows_FollowTheCommittedList_AndShareNoId()
