@@ -705,6 +705,9 @@ namespace Parsek
         public int moduleIndex = -1;
         public List<Transform> surfaceTransforms = new List<Transform>();
         public List<Quaternion> neutralRotations = new List<Quaternion>();
+        /// <summary>A mod surface that is a flap or a spoiler too: the deflection goes on top of where this
+        /// pose stands. Null for a stock surface.</summary>
+        public ModPoseGhostInfo flap;
         public float rangeDegrees;
         public bool ignorePitch;
         public bool ignoreYaw;
@@ -1259,6 +1262,15 @@ namespace Parsek
         public float segStartValue;
         public double segEndUT;
         public float segEndValue;
+        /// <summary>
+        /// Rotational servos: the recorded speed of one that turns without end, in RPM of its value
+        /// (<c>PartEventType.RoboticSpinRate</c>); 0 for one that is posed by its recorded angles.
+        /// </summary>
+        public float spinRpm;
+        /// <summary>Where that spin counts from: the UT of its last recorded event and the angle then.
+        /// Read only while <see cref="spinRpm"/> is not 0.</summary>
+        public double spinFromUT;
+        public double spinFromAngle;
         /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
         public bool interpolationLogged;
         /// <summary>

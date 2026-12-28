@@ -5561,7 +5561,8 @@ way a player clicks them, and read the part's module state back.
 
 **Grammar.** `cmd=PartAction button=<undock|decouple|controlfrom|deploy|retract|startconverter|
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
-transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
+transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall|
+jettison>
 [part=<part name>]
 [converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
@@ -5663,6 +5664,8 @@ stock offers it on the active vessel only (`partaction-collect-not-active-vessel
 refuse `partaction-container-not-found` (driver-arg). `all=` is refused on both (one receiver). The receiving container is
 counted around the press: the applied line and payload add `dataBefore=<n> dataAfter=<m>`, and a press after which the
 receiver holds no more than before answers ERROR `partaction-science-not-moved` (KSP.log `partaction error reason=`).
+`button=jettison part=<name>` (2026-12-28, lane PP-93) presses the `Jettison` event of a shroud, the same name on stock's
+`ModuleJettison` and on Decoupler Shroud's `ModuleDecouplerShroud`; a shroud already thrown is `partaction-event-unavailable`.
 `button=takeall part=<name>` (2026-12-27, lane SDM-2) is the EVA kerbal's "Take Data (n)" on a pod or a science
 container of the vessel `pid=` names: the `ModuleScienceContainer`'s own `CollectDataExternalEvent`, the same event name
 as the experiment's. One press takes the data of EVERY `IScienceDataContainer` module on that part (KSP 1.12.5
@@ -5864,7 +5867,10 @@ Atmospheric branch), and `SpinVessel` only rotates.
 **Grammar.** `cmd=DriveVessel wheelThrottle=<f> seconds=<s>`, issued in FLIGHT. `wheelThrottle`
 is a finite invariant-culture float in [-1, 1] and not 0 (`drivevessel-throttle-arg-missing` /
 `-invalid`); `seconds` is GAME seconds in (0, 30] (`drivevessel-seconds-arg-missing` /
-`-invalid`). All four arg refusals are deterministic.
+`-invalid`). All four arg refusals are deterministic. An optional `maxSpeed=<m/s>` in (0, 10]
+(`drivevessel-maxspeed-arg-invalid`; 2026-12-28, lane RVR-36) holds the throttle only below that
+speed: a rover at 28 m/s spins round when the brakes go on, one at 6 m/s keeps its line, so it
+can be driven back to its place.
 
 **Behavior.** Refuses with no active vessel (`drivevessel-no-active-vessel`), a packed or unloaded
 one (`drivevessel-vessel-packed`), one not LANDED / SPLASHED / PRELAUNCH
@@ -5904,8 +5910,8 @@ hysteresis initializes SurfaceStationary.
 wheelThrottle=<t> seconds=<s> untilDocked=true [maxSpeed=<m/s>]` drives into a docking port on
 the surface. `untilDocked` is closed to the string `true` (`drivevessel-dock-arg-invalid`) and
 cannot pair with `settleBelow` (`drivevessel-dock-arg-conflict`); `maxSpeed` is a finite
-invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`), only with
-`untilDocked` (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
+invariant-culture float in (0, 1], default 0.25 (`drivevessel-maxspeed-arg-invalid`); a settle
+and a crash drive take none (`drivevessel-maxspeed-arg-unexpected`); all deterministic. The gate adds
 `drivevessel-no-docking-port` (no `ModuleDockingNode` on the vessel whose FSM state is `Ready`,
 gate-class). The callback holds the throttle at 0 while srfSpeed is above `maxSpeed` (stock's
 capture refuses a relative speed above `captureMaxRvel`, 0.3 m/s for the stock ports), and a

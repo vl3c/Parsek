@@ -1470,6 +1470,8 @@ namespace Parsek
             // 3d. Who sat where, the same way.
             if (absorbed.CrewSeatings != null && absorbed.CrewSeatings.Count > 0)
                 target.CrewSeatings = CrewSeatingList.Concat(target.CrewSeatings, absorbed.CrewSeatings);
+            if (absorbed.CrewTakenOutAlive != null && absorbed.CrewTakenOutAlive.Count > 0)
+                target.CrewTakenOutAlive = CrewTakenOutList.Concat(target.CrewTakenOutAlive, absorbed.CrewTakenOutAlive);
 
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
@@ -1953,6 +1955,7 @@ namespace Parsek
             second.DeltaVSnapshots = DeltaVSnapshotList.SplitAtUT(ref original.DeltaVSnapshots, splitUT);
             second.ScienceDataMoves = ScienceDataMoveList.SplitAtUT(ref original.ScienceDataMoves, splitUT);
             second.CrewSeatings = CrewSeatingList.SplitAtUT(ref original.CrewSeatings, splitUT);
+            second.CrewTakenOutAlive = CrewTakenOutList.SplitAtUT(ref original.CrewTakenOutAlive, splitUT);
 
             // 6. Partition TrackSections
             second.TrackSections = new List<TrackSection>(

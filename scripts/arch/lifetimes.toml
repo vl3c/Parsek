@@ -734,6 +734,11 @@ name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
 
+[[type]]
+name = "Parsek.GhostDecalCopies"
+default = "process"
+reason = "hidden copies of decal parts, each a pure function of its key (part, saved look fields, subtype and flag), capped at MaxCopies while no ghost uses them, and the use counter that orders them"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
@@ -1665,6 +1670,12 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.FerramChuteRead"
+reason = "the words Ferram's parachute module saves its state in"
+[type.fields]
+translatedWords = "process: read once from the installed mod; the game's language is fixed while it runs"
 
 [[type]]
 name = "Parsek.BackgroundResourceBridge"

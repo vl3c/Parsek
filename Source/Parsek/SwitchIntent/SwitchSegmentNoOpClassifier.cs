@@ -215,6 +215,14 @@ namespace Parsek
                 return false;
             }
 
+            // A crew mod took a kerbal out of the ship: he is free from then on, and only this
+            // visit says so. Dropped, the saved flight would keep him aboard for good.
+            if (segment.CrewTakenOutAlive != null && segment.CrewTakenOutAlive.Count > 0)
+            {
+                keepReason = "crew-taken-out";
+                return false;
+            }
+
             // A lab paid science while the segment was being recorded.
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
                 return false;
@@ -389,6 +397,18 @@ namespace Parsek
                     if (segment.FlagEvents[i].ut >= sinceUT)
                     {
                         keepReason = "flag-event";
+                        return false;
+                    }
+                }
+            }
+
+            if (segment.CrewTakenOutAlive != null)
+            {
+                for (int i = 0; i < segment.CrewTakenOutAlive.Count; i++)
+                {
+                    if (segment.CrewTakenOutAlive[i] != null && segment.CrewTakenOutAlive[i].UT >= sinceUT)
+                    {
+                        keepReason = "crew-taken-out";
                         return false;
                     }
                 }
@@ -673,6 +693,7 @@ namespace Parsek
                 // Robotic motion - meaningful unless the module is a wheel.
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
+                case PartEventType.RoboticSpinRate:
                     if (IsWheelRoboticEvent(evt, owner))
                     {
                         passive.WheelRobotic++;
