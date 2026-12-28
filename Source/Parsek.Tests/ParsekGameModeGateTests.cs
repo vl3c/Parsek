@@ -314,6 +314,8 @@ namespace Parsek.Tests
             "Parsek.Patches.CrewModMovePatch.Prefix",
             "Parsek.Patches.CrewModEditPatch.Prefix",
             "Parsek.Patches.CrewFreeIvaSeatPatch.Prefix",
+            "Parsek.Patches.EasyVesselSwitch.Switch",
+            "Parsek.Patches.EasyVesselSwitch.AllowFocusClick",
             "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
             "Parsek.Patches.KscVesselMarkerFlyPatch.Prefix",

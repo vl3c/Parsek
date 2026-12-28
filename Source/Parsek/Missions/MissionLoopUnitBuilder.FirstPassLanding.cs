@@ -42,7 +42,8 @@ namespace Parsek
                 first.startUT = startUT;
                 line[0] = first;
             }
-            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(line, request.Bodies.GravParameter);
+            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(
+                line, request.Bodies.GravParameter, lapsAsFlown: request.Settings.CountsLapsAsFlown);
             if (runs.Count == 0 || runs[0].BodyName != extraction.LaunchBodyName)
                 return double.NaN;
             ReaimLoiterCompressor.LoiterRun laps = runs[0];

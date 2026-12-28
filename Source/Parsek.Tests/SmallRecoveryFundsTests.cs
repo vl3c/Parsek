@@ -497,6 +497,64 @@ namespace Parsek.Tests
         }
 
         // ------------------------------------------------------------------
+        // A mod's own charge under the recovery reason
+        // ------------------------------------------------------------------
+
+        [Fact]
+        public void ModChargeBeforeThePayout_LeavesTheRequestWaiting_AndThePayoutIsTheRow()
+        {
+            // Stock runs the last listener first: the mod charges, then Parsek asks, then stock pays.
+            var id = RecoveredVesselIdentity.FromRawName("Hopper");
+            FireFundsChanged(100000.0, 97000.0, TransactionReasons.VesselRecovery, 5000.0);
+            LedgerOrchestrator.OnVesselRecoveryFunds(5000.0, id, quick: false, VesselType.Ship, payoutContext: null);
+            Assert.Empty(RecoveryRows());
+            Assert.Equal(1, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
+
+            RememberPayout("Hopper", VesselType.Ship, 5000.0, 97000.0, 5000.0);
+            FirePayout(97000.0, 102000.0, 5000.0);
+
+            Assert.Equal(5000f, Assert.Single(RecoveryRows()).FundsAwarded);
+            Assert.Equal(0, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
+        }
+
+        [Fact]
+        public void ModChargeAfterThePayout_IsNotTakenForIt()
+        {
+            var id = RecoveredVesselIdentity.FromRawName("Hopper");
+            FirePayout(97000.0, 102000.0, 5000.0);
+            FireFundsChanged(102000.0, 99000.0, TransactionReasons.VesselRecovery, 5000.0);
+            LedgerOrchestrator.OnVesselRecoveryFunds(5000.0, id, quick: false, VesselType.Ship, payoutContext: null);
+
+            Assert.Equal(5000f, Assert.Single(RecoveryRows()).FundsAwarded);
+        }
+
+        [Fact]
+        public void ModChargeWhileTheRequestWaits_DoesNotUseItUp()
+        {
+            var id = RecoveredVesselIdentity.FromRawName("Hopper");
+            LedgerOrchestrator.OnVesselRecoveryFunds(5000.0, id, quick: false, VesselType.Ship, payoutContext: null);
+            FireFundsChanged(100000.0, 97000.0, TransactionReasons.VesselRecovery, 5000.0);
+            Assert.Empty(RecoveryRows());
+
+            RememberPayout("Hopper", VesselType.Ship, 5000.0, 97000.0, 5000.0);
+            FirePayout(97000.0, 102000.0, 5000.0);
+
+            Assert.Equal(5000f, Assert.Single(RecoveryRows()).FundsAwarded);
+            Assert.Equal(0, LedgerOrchestrator.PendingRecoveryFundsCountForTesting);
+        }
+
+        [Fact]
+        public void ModCharge_IsNotTakenForThePayoutAtCommit()
+        {
+            // The commit-time producer uses the same finder, latest event first.
+            FirePayout(97000.0, 102000.0, 5000.0);
+            FireFundsChanged(102000.0, 99000.0, TransactionReasons.VesselRecovery, 5000.0);
+            Assert.True(LedgerRecoveryFundsPairing.TryFindRecoveryFundsEvent(
+                GameStateStore.Events, 5000.0, skipConsumed: false, out GameStateEvent matched, out _));
+            Assert.Equal(5000.0, matched.valueAfter - matched.valueBefore, 6);
+        }
+
+        // ------------------------------------------------------------------
         // No funds pool: no pairing request, no eviction Warn
         // ------------------------------------------------------------------
 

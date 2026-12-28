@@ -11,7 +11,8 @@ namespace Parsek.InGameTests
     /// <summary>
     /// The mod Crew Manifest and the kerbals the timeline holds (todo
     /// CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). Each step calls the mod's own method behind a button of
-    /// its windows; who is held comes from the test seams, so no committed flight is needed.
+    /// its windows; who is held comes from the test seams, so no committed flight is needed. The same
+    /// for a seat change of the mod FreeIva (todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
     /// </summary>
     public class CrewModInGameTests
     {
@@ -56,6 +57,63 @@ namespace Parsek.InGameTests
             foreach (GameAction a in Ledger.Actions)
                 if (a.Type == GameActionType.KerbalHire && a.KerbalName == name) return a;
             return null;
+        }
+
+        [InGameTest(Category = "FreeIvaSeat", Scene = GameScenes.FLIGHT,
+            Description = "FreeIva: a held kerbal who takes a seat in another part is put back in his own, and one who may move changes parts")]
+        public IEnumerator FreeIvaSeat_FollowsTheTransferRule()
+        {
+            MethodInfo move = CrewFreeIvaSeatPatch.ResolveMove(AccessTools.TypeByName);
+            if (CrewFreeIvaSeatPatch.Mod == null) InGameAssert.Skip("FreeIva is not installed");
+            InGameAssert.IsTrue(move != null, "FreeIva has no method that changes the seat");
+            object mod = move.IsStatic ? null : UnityEngine.Object.FindObjectOfType(CrewFreeIvaSeatPatch.Mod);
+            InGameAssert.IsTrue(move.IsStatic || mod != null, "FreeIva's addon is not running");
+            Part from = null, to = null;
+            foreach (Part p in FlightGlobals.ActiveVessel.parts)
+            {
+                if (p.internalModel == null) continue;
+                if (from == null && p.CrewCapacity == 1 && p.protoModuleCrew.Count == 1) from = p;
+                if (to == null && p.CrewCapacity > p.protoModuleCrew.Count
+                    && p.internalModel.seats.Exists(s => !s.taken)) to = p;
+            }
+            if (from == null || to == null) InGameAssert.Skip("needs a full one-seat part and a part with a free seat, both with a cabin");
+            ProtoCrewMember kerbal = from.protoModuleCrew[0];
+            InternalSeat own = kerbal.seat, other = to.internalModel.seats.Find(s => !s.taken);
+            if (own == null || kerbal.KerbalRef == null) InGameAssert.Skip("the kerbal is not drawn in his cabin");
+
+            int dialogs = 0;
+            Func<string, bool> savedHeld = StockUiFlightCrewDecoration.HeldKerbalProviderForTesting;
+            Func<uint, string, bool> savedContinues = StockUiFlightCrewDecoration.VesselContinuesProviderForTesting;
+            Action<string, string, string> savedDialog = CommittedActionDialog.TestHookForTesting;
+            try
+            {
+                CommittedActionDialog.TestHookForTesting = (title, reason, detail) => dialogs++;
+                StockUiFlightCrewDecoration.HeldKerbalProviderForTesting = name => name == kerbal.name;
+                StockUiFlightCrewDecoration.VesselContinuesProviderForTesting = (pid, guid) => false;
+                move.Invoke(mod, new object[] { kerbal, other });
+                InGameAssert.IsTrue(from.protoModuleCrew.Contains(kerbal) && !to.protoModuleCrew.Contains(kerbal),
+                    "a held kerbal changed parts");
+                InGameAssert.IsTrue(kerbal.seat == own && own.crew == kerbal && own.kerbalRef != null && !other.taken,
+                    "a held kerbal is not back in his own seat");
+                InGameAssert.AreEqual(1, dialogs, "the refused seat raises one dialog");
+                yield return new WaitForSeconds(SettleSeconds);
+
+                StockUiFlightCrewDecoration.HeldKerbalProviderForTesting = name => false;
+                move.Invoke(mod, new object[] { kerbal, other });
+                InGameAssert.IsTrue(to.protoModuleCrew.Contains(kerbal), "a free kerbal did not change parts");
+                yield return new WaitForSeconds(SettleSeconds);
+                move.Invoke(mod, new object[] { kerbal, own });
+                InGameAssert.IsTrue(from.protoModuleCrew.Contains(kerbal) && kerbal.seat == own, "the kerbal did not come back");
+                InGameAssert.AreEqual(1, dialogs, "an allowed seat raised a dialog");
+                yield return new WaitForSeconds(SettleSeconds);
+                ParsekLog.Info("TestRunner", "FreeIva seats: refused and allowed for '" + kerbal.name + "'");
+            }
+            finally
+            {
+                StockUiFlightCrewDecoration.HeldKerbalProviderForTesting = savedHeld;
+                StockUiFlightCrewDecoration.VesselContinuesProviderForTesting = savedContinues;
+                CommittedActionDialog.TestHookForTesting = savedDialog;
+            }
         }
 
         private static IEnumerator WaitUntil(Func<bool> done, string what)

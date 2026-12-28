@@ -150,12 +150,15 @@ namespace Parsek.Tests.LoopRules
             return today;
         }
 
-        /// <summary>What the file and the game disagree about, or null.</summary>
-        internal static string Against(string flight, SortedDictionary<OwnerAnswer, double> broken)
+        /// <summary>What the file and the game disagree about, or null. <paramref name="rowGoesOn"/>: these are not the row's last launches,
+        /// so a gap the file names may be missing here, and the file is written by the test that has the last ones.</summary>
+        internal static string Against(string flight, SortedDictionary<OwnerAnswer, double> broken, bool rowGoesOn = false)
         {
             SortedDictionary<string, string> today = Read();
             if (Environment.GetEnvironmentVariable(WriteEnv) == "1")
             {
+                if (rowGoesOn)
+                    return null;
                 if (broken.Count == 0)
                     today.Remove(flight);
                 else
@@ -164,7 +167,11 @@ namespace Parsek.Tests.LoopRules
                 return null;
             }
             today.TryGetValue(flight, out string line);
-            return Against(Parse(line), broken);
+            SortedDictionary<OwnerAnswer, double> known = Parse(line);
+            if (rowGoesOn)
+                foreach (OwnerAnswer notHere in known.Keys.Except(broken.Keys).ToList())
+                    known.Remove(notHere);
+            return Against(known, broken);
         }
 
         internal static SortedDictionary<OwnerAnswer, double> Parse(string line)

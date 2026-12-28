@@ -44,15 +44,15 @@ namespace Parsek
                 return LaunchRefusals.MeetsAStation;
             }
             MissionThroughLineView ships = MissionThroughLineBuilder.Build(request.Structure);
-            MissionTour Read(in LaunchPlanRequest of, bool keepsFarBurns, bool meetsMoonsBesideTheGround, out string why)
+            MissionTour Read(in LaunchPlanRequest of, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, out string why)
                 => MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
                     of.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null,
-                    keepsFarBurns, meetsMoonsBesideTheGround);
-            MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, out string reason);
+                    keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown);
+            MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, out string reason);
             if (tour == null)
                 return reason;
             if ((tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
-                tour.AsOf106 = Read(request, false, false, out _);
+                tour.AsOf106 = Read(request, false, false, false, out _);
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
                 // A supply route is one ship's; its other readers know no more than that one.
                 return MissionTour.ReasonTwoShips;

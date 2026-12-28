@@ -68,7 +68,12 @@ namespace Parsek.Tests
             public string SubmitChanges() => string.Empty;
         }
 
-        private class FreeIvaShape
+        private class FreeIvaRelease
+        {
+            public void MoveKerbalToSeat(ProtoCrewMember crewMember, InternalSeat newSeat) { }
+        }
+
+        private class FreeIvaNewer
         {
             internal static void MoveKerbalToSeat(ProtoCrewMember crewMember, InternalSeat newSeat) { }
         }
@@ -101,7 +106,17 @@ namespace Parsek.Tests
             Assert.Equal(typeof(ProtoCrewMember), move.GetParameters()[2].ParameterType);
             Assert.Equal("SubmitChanges", CrewModCompat.CrewManifestEdit.Resolve(typeof(EditorShape)).Name);
             Assert.True(new CrewModEditPatch.EditorFields(typeof(EditorShape)).CanRead);
-            Assert.NotNull(CrewFreeIvaSeatPatch.ResolveMove(typeof(FreeIvaShape)));
+        }
+
+        // catches: FreeIva's method found in one of its two places only (the release has it on the
+        // addon, the newer source on the static class, and both have both types).
+        [Fact]
+        public void FreeIvasSeatChange_IsFoundInTheReleaseAndInTheNewerSource()
+        {
+            Assert.Equal(typeof(FreeIvaRelease), CrewFreeIvaSeatPatch.ResolveMove(name =>
+                name == "FreeIva.KerbalIvaAddon" ? typeof(FreeIvaRelease) : typeof(OtherShape)).DeclaringType);
+            Assert.Equal(typeof(FreeIvaNewer), CrewFreeIvaSeatPatch.ResolveMove(name =>
+                name == "FreeIva.FreeIva" ? typeof(FreeIvaNewer) : typeof(OtherShape)).DeclaringType);
         }
 
         // catches: a changed signature patched with the wrong argument.
@@ -113,8 +128,8 @@ namespace Parsek.Tests
             Assert.Equal("CrewManifest.ManifestController.AddCrew", Assert.Single(missing));
             Assert.False(new CrewModEditPatch.EditorFields(typeof(OtherShape)).CanRead);
             Assert.False(new CrewModEditPatch.EditorFields(null).CanRead);
-            Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(typeof(OtherShape)));
-            Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(null));
+            Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(name => typeof(OtherShape)));
+            Assert.Null(CrewFreeIvaSeatPatch.ResolveMove(name => null));
         }
 
         [Fact]

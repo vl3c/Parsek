@@ -368,27 +368,37 @@ namespace Parsek.Patches
     /// <c>RemoveCrewmember</c> / <c>AddCrewmemberAt</c>, which no stock event can refuse (todo
     /// FREEIVA-SEAT-MOVES-A-HELD-KERBAL). When stock's Transfer would refuse him, the mod's method
     /// gets his own seat instead, the call it makes itself for "return to seat". Shape read from
-    /// version 0.2.20.2: <c>internal static void FreeIva.FreeIva.MoveKerbalToSeat(ProtoCrewMember,
-    /// InternalSeat)</c>.
+    /// release 0.2.20.2: <c>public void FreeIva.KerbalIvaAddon.MoveKerbalToSeat(ProtoCrewMember,
+    /// InternalSeat)</c>; the newer source has the same method as a static one of
+    /// <c>FreeIva.FreeIva</c>.
     /// </summary>
     [HarmonyPatch]
     internal static class CrewFreeIvaSeatPatch
     {
-        internal const string TypeName = "FreeIva.FreeIva";
+        internal const string AddonTypeName = "FreeIva.KerbalIvaAddon";
+        internal const string NewerTypeName = "FreeIva.FreeIva";
         internal const string MethodName = "MoveKerbalToSeat";
-        internal static readonly Type Mod = AccessTools.TypeByName(TypeName);
+        internal static readonly Type Mod = AccessTools.TypeByName(AddonTypeName);
 
-        internal static MethodInfo ResolveMove(Type mod)
+        /// <summary>The mod's method, in the release or where the newer source has it; null when it is
+        /// in neither.</summary>
+        internal static MethodInfo ResolveMove(Func<string, Type> typeByName)
         {
-            return mod != null
-                ? AccessTools.DeclaredMethod(mod, MethodName, new[] { typeof(ProtoCrewMember), typeof(InternalSeat) })
-                : null;
+            foreach (string name in new[] { AddonTypeName, NewerTypeName })
+            {
+                Type type = typeByName(name);
+                MethodInfo move = type != null
+                    ? AccessTools.DeclaredMethod(type, MethodName, new[] { typeof(ProtoCrewMember), typeof(InternalSeat) })
+                    : null;
+                if (move != null) return move;
+            }
+            return null;
         }
 
         static bool Prepare(MethodBase original)
         {
             if (Mod == null) return false;
-            bool known = ResolveMove(Mod) != null;
+            bool known = ResolveMove(AccessTools.TypeByName) != null;
             if (original != null) return known; // Harmony's second call, for the found method
             if (known)
                 ParsekLog.Info(CrewModCompat.Tag, "FreeIva found: version=" + Mod.Assembly.GetName().Version);
@@ -398,7 +408,7 @@ namespace Parsek.Patches
             return known;
         }
 
-        static MethodBase TargetMethod() => ResolveMove(Mod);
+        static MethodBase TargetMethod() => ResolveMove(AccessTools.TypeByName);
 
         static void Prefix(ProtoCrewMember __0, ref InternalSeat __1)
         {
