@@ -160,8 +160,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
-# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
-# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-background is stock-minimal plus Background Resource Processing, KSPBurst with its
+# compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
+# BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",

@@ -2244,7 +2244,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   Minor Planets Expansion, operator lanes OPM-10 to OPM-13 only), then `modded-terrain` (stock-minimal
   plus BurstPQS, operator lanes BPQ-1 and BPQ-2 only), then `modded-strategia` (stock-minimal plus ReStrategia,
   operator lanes SGA-1 / SGA-2 only), then `modded-background` (stock-minimal plus Background Resource
-  Processing, operator lane PP-130 only); inside that, spec file order. A test pins that every
+  Processing and BonVoyage, operator lanes PP-130 / PP-131 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local

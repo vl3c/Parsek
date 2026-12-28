@@ -214,7 +214,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-terrain (stock-minimal plus BurstPQS, operator lanes BPQ-1 and
 # BPQ-2 only), modded-strategia (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only)
-# and modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
+# and modded-background (stock-minimal plus Background Resource Processing and BonVoyage,
+# operator lanes PP-130 / PP-131 only)
 # are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",

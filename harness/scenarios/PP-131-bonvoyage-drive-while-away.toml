@@ -1,0 +1,146 @@
+schema = 1
+id = "PP-131-bonvoyage-drive-while-away"
+tier = "operator"
+# BonVoyage 1.5.1.4 (todo BONVOYAGE-DRIVES-NOT-RECORDED) on the install modded-background. NEVER
+# FLOWN: its first flight is a READING run.
+#
+# HOST: `miner-rover-autopilot`: "Mining Rover RC" (pid 110406740), a crewless rover landed west of
+# the KSC, with the mod's autopilot part, and `Observer Probe` in low Kerbin orbit, which keeps
+# FLIGHT possible after the rewind takes the rover away.
+#
+# THE STORY. The rover gets a drive order of about 3 km through the mod's own route finder, is
+# recorded for a while with it and committed; then Rewind-to-Launch and the rewound save on
+# the probe:
+#   * PUT BACK WITH AN ORDER: TimeJump past the recording's end. The mod makes its controllers only
+#     when a scene starts, so without Parsek's own one the rover would stand until the next scene.
+#   * THE DRIVE: some of it with the probe flown, the rest from the Space Center, so the mod makes a
+#     new controller in the middle of it. Four motors at 60 percent with the 80 percent penalty of an
+#     uncrewed autopilot give about 1.4 m/s: up to 2600 s, the warp goes to UT 5000.
+#   * THE VISIT: its Space Center marker's Fly, the drills out, commit. The drive is recorded before
+#     it, or in the hole of the flown-on recording, and the committed rows stay as they were.
+#   * THE REPLAY: the in-game cell draws the last 300 m of the drive beside the rover.
+description = "PP-131: with BonVoyage installed, a rover put back after a rewind with a drive order drives on at once, its drive is logged across a scene change, and committing the next visit records it: the replay rolls over the ground nose first and ends where the rover stands."
+instanceProfile = "modded-background"
+tags = ["mod-support", "bonvoyage", "rover", "rewind", "time-jump", "ksc-marker-fly", "PP-131"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-autopilot"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The order: the cell asks the mod for a route and starts the autopilot.
+  { cmd = "RunTests",            args = { category = "AwayDriveOrder" },                  expect = "OK", budget = 240 },
+  # A batch ends by loading the state from before it; the cell left a save with the order.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp131-ordered" },  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "120", maxRate = "1" },                    expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active rover; stop it (RC-6).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp131-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",            args = { name = "pp131-rewound" },                       expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "pp131-rewound" },  expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # PUT BACK WITH AN ORDER, past the recording's end.
+  { cmd = "TimeJump",            args = { ut = "400" },                                   expect = "OK", budget = 120 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp131-put-back-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  # THE DRIVE, first beside the flown probe, then from the Space Center.
+  { cmd = "WarpToUT",            args = { ut = "800", maxRate = "50" },                   expect = "OK", budget = 180 },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "pp131-space-center" },                 expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "5000", maxRate = "100" },                 expect = "OK", budget = 300 },
+  # Two of the mod's steps at 1x, so the end of the drive is seen.
+  { cmd = "WarpToUT",            args = { ut = "5005", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # THE VISIT.
+  { cmd = "MissionMark",         args = { label = "pp131-visit" },                        expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "${c1.rec0spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "5025", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "deploy", part = "MiniDrill", all = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "5045", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "pp131-recommitted-${c2.count}" },      expect = "OK" },
+  # THE REPLAY.
+  { cmd = "RunTests",            args = { category = "AwayDriveReplay" },                 expect = "OK", budget = 240 },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch", "fast-forward"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The first stay, the drive and the visit; one less when the visit flew the first one on.
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two one-cell batches in one flight: AwayDriveOrder's line is pinned whole, and AwayDriveReplay's cell must log PASSED by name"
+required = [
+  "\\[AwayDrive\\] BonVoyage found: version=1\\.5\\.1\\.4",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=AwayDriveOrder scene=FLIGHT",
+  "\\[TestRunner\\] Drive ordered: pid=110406740 ",
+  "\\[AwayDrive\\] Drive order of pid=110406740 changed at UT [0-9.]+: none -> ",
+  "MISSIONMARK label=pp131-committed-1-[0-9a-f]{32} ",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # Put back with its order, and a controller of its own.
+  "\\[AwayDrive\\] Controller made for a ship put back \\([A-Za-z]+\\): pid=[0-9]+ order=True",
+  "MISSIONMARK label=pp131-put-back-true-[1-9][0-9]* ",
+  # The drive: seen in flight, again after the scene change, and to its end.
+  "(?s)\\[AwayDrive\\] Drive logged from UT [45][0-9][0-9]\\.[0-9]: .*MISSIONMARK label=pp131-space-center .*\\[AwayDrive\\] Drive logged from UT [89][0-9][0-9]\\.[0-9]: .*\\[AwayDrive\\] Drive ended at UT [0-9.]+: pid=[0-9]+ driven=[2-5][0-9]{3} m points=[0-9]+ .*MISSIONMARK label=pp131-visit ",
+  "switchclick complete site=ksc targetPid=[0-9]+ targetName=Mining Rover RC [^\\r\\n]*switched=true",
+  # The commit of the visit records it.
+  "(?s)MISSIONMARK label=pp131-visit .*\\[AwayDrive\\] Drive recorded(?: inside rec=|: rec=)[0-9a-f]{32} vessel=\"Mining Rover RC\" [^\\r\\n]*points=[1-9][0-9]*.*MISSIONMARK label=pp131-recommitted-[23] ",
+  # Its verdict by name: one spec pins the batch line of its first batch only.
+  "\\[TestRunner\\] PASSED: [A-Za-z.]*TheReplayOfADrive_RollsOverTheGround ",
+  "\\[TestRunner\\] Drive replay: rec=[0-9a-f]{32} points=[0-9]+ ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Parsek\\]\\[WARN\\]\\[AwayDrive\\]",
+  # An exception with the mod at the top of its stack.
+  "\\[EXC [^\\n]*\\n\\s*BonVoyage\\.",
+  "partaction rejected",
+  "switchclick refused",
+  "invokerewindtolaunch refused",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+]
+
+[runtime]
+# Six loads (up to 300 s each), about 130 s at 1x, two warps, one jump, two cells.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

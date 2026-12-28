@@ -1014,6 +1014,17 @@ detail). Host of `MINE-11b-rover-ec-starved`. Built and drift-gated by
 `harness/tools/build_miner_rover_variants.py` (`--check`) and
 `harness/lib/test_miner_rover_variants.py`.
 
+## miner-rover-autopilot (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
+
+`miner-rover-landed` with one part appended to the miner: `BonVoyageModule`, the autopilot part of
+the mod BonVoyage, surface-attached on top of the FL-T200 (index 7) between the RTGs, without a
+drive order. Its PART block is the first RTG's with re-derived identities (seed
+`miner-rover-autopilot/part/v1`), the part cfg's mass and the mod's part module in place of the
+generator. Every other line of the miner, the `Observer Probe` and `loadmeta` are the base's. Only
+`modded-background` can load the rover. Host of `PP-131-bonvoyage-drive-while-away`. Built and
+drift-gated by `harness/tools/build_miner_rover_variants.py` (`--check`) and
+`harness/lib/test_miner_rover_variants.py`.
+
 ## gloops-airshow-hard (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gloops-airshow)
 
 `gloops-airshow`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except four

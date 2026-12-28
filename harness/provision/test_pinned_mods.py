@@ -284,6 +284,7 @@ class PinnedModArtifactTests(unittest.TestCase):
             "kopernicus": ("1.12.1-257", "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"),
             "backgroundresourceprocessing": (
                 "0.3.4", "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"),
+            "bonvoyage": ("1.5.1.4", "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"),
         }
         for key, (version, sha) in want.items():
             pin = self.pins[key]
@@ -296,7 +297,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         terrain, background = "modded-terrain.toml", "modded-background.toml"
         self.assertEqual({"burstpqs": [terrain], "kopernicus": [terrain],
                           "kspburst": [background, terrain], "kspburstcompiler": [background, terrain],
-                          "backgroundresourceprocessing": [background]}, holders)
+                          "backgroundresourceprocessing": [background], "bonvoyage": [background]}, holders)
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.

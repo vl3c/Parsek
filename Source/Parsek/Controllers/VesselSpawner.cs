@@ -493,6 +493,7 @@ namespace Parsek
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
                     "SpawnAtPosition");
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "SpawnAtPosition");
+                BonVoyageBridge.StartController(pv.vesselRef, "SpawnAtPosition");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
                 // persistentId, mark each rescued kerbal with the new vessel's
