@@ -1030,6 +1030,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FerramChute_IsOneCanopy_SemiAndFull_InTheAir()
+        {
+            var r = Enumerate(Part("parachuteSingle", "", Mod(2, "RealChuteFAR")));
+            Assert.Equal(new[] { "semi/air", "full/air" }, r.Cases.Select(Pair));
+            Assert.All(r.Cases, k => Assert.Equal("PreDeploy", k.StateOption.Action));
+            Assert.All(r.Cases, k => Assert.Equal(0, k.StateOption.Canopy));
+            Assert.All(r.Cases, k => Assert.Equal(2, k.StateOption.ModuleIndex));
+        }
+
+        [Fact]
         public void RealChute_IsNotCasedBesideAStockChute_NorWithNoCanopyNodes()
         {
             // The poller reads a RealChuteModule only on a part with no ModuleParachute.

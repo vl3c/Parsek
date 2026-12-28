@@ -1300,6 +1300,9 @@ namespace Parsek.TestCommands
             if (opt.Canopy >= 0)
                 sb.Append("depState[").Append(opt.Canopy.ToString(Ic)).Append("]=")
                   .Append(PartParityRealChute.CanopyState(part, opt.Canopy) ?? "null").Append(';');
+            // Ferram keeps its spoiler's target and its brake flag outside the KSPFields.
+            if (opt.Pose != null && opt.ModuleIndex < part.Modules.Count)
+                sb.Append(PartParityPoseRules.DescribeTarget(part.Modules[opt.ModuleIndex], opt.Pose));
             return sb.ToString();
         }
 

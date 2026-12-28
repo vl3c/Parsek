@@ -120,15 +120,15 @@ namespace Parsek.Tests
         [InlineData("Bottom, -1", false)]
         public void IsAttachNodeEmptyInSnapshot_Rows(string row, bool expected)
         {
-            Assert.Equal(expected, GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(Part(row), "bottom"));
+            Assert.Equal(expected, VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(Part(row), "bottom"));
         }
 
         [Fact]
         public void IsAttachNodeEmptyInSnapshot_FirstMatchingRowDecides()
         {
-            Assert.False(GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(
+            Assert.False(VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(
                 Part("top, -1", "bottom, 4"), "bottom"));
-            Assert.True(GhostVisualBuilder.IsAttachNodeEmptyInSnapshot(
+            Assert.True(VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(
                 Part("top, -1", "bottom, 4"), "top"));
         }
     }

@@ -270,7 +270,7 @@ namespace Parsek
                         if (persistentId != 0 && parseSnapshotBaselines)
                         {
                             ResolvePrefabCargoBayPairing(
-                                ap.partPrefab,
+                                ap.partPrefab, partNode,
                                 out float? cargoClosedPosition,
                                 out int cargoDeployModuleIndex,
                                 out bool cargoAllowDeployLimit,
@@ -418,7 +418,7 @@ namespace Parsek
         /// <see cref="ResolvePrefabCargoAnimateGeneric"/>).
         /// </summary>
         private static void ResolvePrefabCargoBayPairing(
-            Part prefab, out float? closedPosition, out int deployModuleIndex,
+            Part prefab, ConfigNode partNode, out float? closedPosition, out int deployModuleIndex,
             out bool allowDeployLimit, out bool revClampPercent)
         {
             closedPosition = null;
@@ -430,11 +430,11 @@ namespace Parsek
 
             try
             {
-                ModuleCargoBay cargo = prefab.FindModuleImplementing<ModuleCargoBay>();
+                RecordedCargoBay cargo = ResolveRecordedCargoBay(prefab, partNode);
                 if (cargo == null)
                     return;
                 closedPosition = cargo.closedPosition;
-                deployModuleIndex = cargo.DeployModuleIndex;
+                deployModuleIndex = cargo.deployModuleIndex;
                 ModuleAnimateGeneric anim = ResolvePrefabCargoAnimateGeneric(prefab, cargo);
                 if (anim != null)
                 {
@@ -462,11 +462,11 @@ namespace Parsek
         /// pairing and the ghost's pose sampling.
         /// </summary>
         private static ModuleAnimateGeneric ResolvePrefabCargoAnimateGeneric(
-            Part prefab, ModuleCargoBay cargoBay)
+            Part prefab, RecordedCargoBay cargoBay)
         {
             if (prefab == null || cargoBay == null)
                 return null;
-            int deployIdx = cargoBay.DeployModuleIndex;
+            int deployIdx = cargoBay.deployModuleIndex;
             ModuleAnimateGeneric animModule = (deployIdx >= 0 && deployIdx < prefab.Modules.Count)
                 ? prefab.Modules[deployIdx] as ModuleAnimateGeneric
                 : null;
@@ -1135,6 +1135,8 @@ namespace Parsek
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
             bool proceduralShape = !ReferenceEquals(prefab, stockPrefab);
+            bool dropSwitchedOff = proceduralShape
+                && ProceduralPartShape.KindOf(partNode) != ProceduralPartKind.DecouplerShroud;
             Transform modelRoot = FindModelRoot(prefab);
 
             // Dump full hierarchy for engine parts to diagnose missing nozzle/shroud meshes.
@@ -1357,7 +1359,7 @@ namespace Parsek
                     continue;
                 }
                 if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames)
-                    || (proceduralShape && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
+                    || (dropSwitchedOff && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
                 {
                     damagedSkipped++;
                     continue;
@@ -1529,8 +1531,9 @@ namespace Parsek
             bool hasAnimationGroupDeploy = TryGetAnimationGroupDeployAnimation(
                 prefab, out animationGroupDeployAnimName);
             string standaloneAnimateGenericAnimName;
+            RecordedCargoBay cargoBay = ResolveRecordedCargoBay(prefab, partNode);
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
-                prefab, out standaloneAnimateGenericAnimName);
+                prefab, cargoBay != null, out standaloneAnimateGenericAnimName);
             // The recorder writes no event for it where a mod's own deploy module plays its clip.
             if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
             {
@@ -1575,7 +1578,7 @@ namespace Parsek
             bool needsFullHierarchy =
                 prefab.FindModuleImplementing<ModuleDeployablePart>() != null ||
                 prefab.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null ||
-                prefab.FindModuleImplementing<ModuleCargoBay>() != null ||
+                cargoBay != null ||
                 AnimatedModulesNeedFullModelHierarchy(
                     hasRetractableLadder,
                     hasAnimationGroupDeploy,
@@ -1610,7 +1613,7 @@ namespace Parsek
                 modelRoot, modelNode.transform, cloneMap,
                 hasRetractableLadder, ladderAnimName, ladderAnimRootName,
                 hasAnimationGroupDeploy, animationGroupDeployAnimName,
-                hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
+                cargoBay, hasStandaloneAnimateGenericDeploy, standaloneAnimateGenericAnimName,
                 hasAeroSurfaceDeploy, aeroSurfaceConfig,
                 hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);

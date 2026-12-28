@@ -881,9 +881,11 @@ namespace Parsek.TestCommands
 
             // RealChute: PollRealChuteCanopies (the first RealChuteModule, on a part with no
             // ModuleParachute); semi and full per canopy, in the air, each canopy its own case.
+            // Ferram's chute goes the same way with its one canopy.
             int rc = FirstNamed(mods, ModuleRealChute);
+            int canopies = rc >= 0 ? RealChuteCanopyCount(mods[rc].Config) : 1;
+            if (rc < 0) rc = FirstNamed(mods, FerramChuteRead.ModuleName);
             if (rc < 0) return;
-            int canopies = RealChuteCanopyCount(mods[rc].Config);
             for (int c = 0; c < canopies; c++)
             {
                 foreach (string state in new[] { StateSemi, StateFull })

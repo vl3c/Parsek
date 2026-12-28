@@ -208,8 +208,10 @@ namespace Parsek
                 added++;
             }
             if (added == 0)
-                LogModPartMiss(partName, persistentId, row.moduleName,
-                    "no shroud panel on the ghost model");
+            {
+                if (!row.builtPanels)
+                    LogModPartMiss(partName, persistentId, row.moduleName, "no shroud panel on the ghost model");
+            }
             else
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-shroud-{partName}",
                     $"    Mod shroud '{partName}' pid={persistentId}: module={row.moduleName} panels={added}", 60.0);

@@ -506,6 +506,7 @@ namespace Parsek
             Dictionary<Transform, Transform> cloneMap,
             bool hasRetractableLadder, string ladderAnimName, string ladderAnimRootName,
             bool hasAnimationGroupDeploy, string animationGroupDeployAnimName,
+            RecordedCargoBay cargoBay,
             bool hasStandaloneAnimateGenericDeploy, string standaloneAnimateGenericAnimName,
             bool hasAeroSurfaceDeploy, SurfaceDeployConfig aeroSurfaceConfig,
             bool hasControlSurfaceDeploy, SurfaceDeployConfig controlSurfaceConfig,
@@ -616,7 +617,8 @@ namespace Parsek
             // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
             {
-                List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                // No clip is a bay's here: the part has none, or was recorded with Ferram.
+                List<DeployClipModule> several = WithoutCargoBay(CollectSeveralDeployModules(prefab));
                 if (several != null)
                     deployableInfo = BuildDeployClips(prefab, partNode, several, modelNodeTransform, persistentId, partName);
             }
@@ -694,7 +696,6 @@ namespace Parsek
             // Detect cargo bays (ModuleCargoBay + linked ModuleAnimateGeneric) — reuses DeployableGhostInfo
             if (deployableInfo == null)
             {
-                ModuleCargoBay cargoBay = prefab.FindModuleImplementing<ModuleCargoBay>();
                 if (cargoBay != null)
                 {
                     // Falls back to any ModuleAnimateGeneric when DeployModuleIndex does not
@@ -707,7 +708,7 @@ namespace Parsek
                         // through the same node pick and resolver the snapshot baseline uses,
                         // so the spawn pose and every later CargoBayOpened agree.
                         float? deployLimitStop = ResolveSnapshotCargoBayDeployLimitStop(
-                            FindSnapshotCargoAnimateGenericNode(partNode, cargoBay.DeployModuleIndex),
+                            FindSnapshotCargoAnimateGenericNode(partNode, cargoBay.deployModuleIndex),
                             animModule.allowDeployLimit, animModule.revClampPercent,
                             cargoBay.closedPosition);
                         var sampledStates = SampleCargoBayStates(
@@ -1727,7 +1728,7 @@ namespace Parsek
                         $"    Part '{partName}' pid={persistentId} ModuleJettison[{moduleIndex}] '{jettisonNameList}': " +
                         (hideReason != JettisonSpawnHideReason.None ? "starts hidden" : "starts shown") +
                         $" (reason={hideReason} bottomNode='{jettison.bottomNodeName}' " +
-                        $"bottomEmpty={IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
+                        $"bottomEmpty={VesselSnapshotOps.IsAttachNodeEmptyInSnapshot(partNode, jettison.bottomNodeName)} " +
                         $"ignoreNodes={jettison.ignoreNodes} isFairing={jettison.isFairing} " +
                         $"decoupleEnabled={jettison.decoupleEnabled} carrierIndex={moduleCarrierIndex} " +
                         $"transforms={moduleTransforms})", 60.0);
