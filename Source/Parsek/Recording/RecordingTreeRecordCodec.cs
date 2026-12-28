@@ -246,6 +246,9 @@ namespace Parsek
             // Who sat in which seat (additive; no node when the list is empty)
             CrewSeatingCodec.Serialize(recNode, rec.CrewSeatings);
 
+            // Who was taken out of the ship alive (additive; no node when the list is empty)
+            CrewTakenOutCodec.Serialize(recNode, rec.CrewTakenOutAlive);
+
             // Foreign anchors (additive; no node when the list is empty)
             ForeignAnchorList.Serialize(recNode, rec.ForeignAnchors);
 
@@ -1133,6 +1136,7 @@ namespace Parsek
             // Science data moves (additive; missing node = none)
             rec.ScienceDataMoves = ScienceDataMoveCodec.Deserialize(recNode, rec.RecordingId);
             rec.CrewSeatings = CrewSeatingCodec.Deserialize(recNode, rec.RecordingId);
+            rec.CrewTakenOutAlive = CrewTakenOutCodec.Deserialize(recNode, rec.RecordingId);
             rec.ForeignAnchors = ForeignAnchorList.Deserialize(recNode, rec.RecordingId);
 
             // Rewind-to-Staging (design section 5.5 + 9). Recordings without `mergeState`

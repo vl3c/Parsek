@@ -29,6 +29,7 @@ namespace Parsek
             mutated |= DeltaVSnapshotList.TrimPastUT(rec.DeltaVSnapshots, cutoffUT);
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
             mutated |= CrewSeatingList.TrimPastUT(rec.CrewSeatings, cutoffUT);
+            mutated |= CrewTakenOutList.TrimPastUT(rec.CrewTakenOutAlive, cutoffUT);
             mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
 
             if (!double.IsNaN(rec.ExplicitStartUT) && rec.ExplicitStartUT > cutoffUT)
