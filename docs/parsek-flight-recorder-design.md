@@ -1093,7 +1093,8 @@ their kerbals move too, by a movement worked out while they play.
   once they last 0.15 s. Both recorders share `EvaMotionPoll`; a kerbal on rails records none. Additive, no
   format bump: a build without a motion's number goes on with the motion before it.
 - **The event is for the eyes only.** It never keeps an idle visit, never moves the tail trim's last activity,
-  does not make a ship a ghost and has no row in the Log.
+  does not make a ship a ghost and has no row in the Log. The trim's list of such events carries no version
+  (14.1); adding this one re-organizes no older row, because no older row holds the event.
 - **What the ghost plays.** `KerbalMotionTimeline` turns the events into stretches, `KerbalMotionClips` names
   stock's clip for each with stock's fades, starts and speeds, and `KerbalPoseResolver` gives the clips, times and
   weights of one moment: a pure function of the time, so a loop, a jump and a rewound watch show the same pose.
