@@ -50,6 +50,8 @@ Not released yet.
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
+- **A miner with MKS, MOLE or Pathfinder drills goes on mining** when its recording has ended and
+  the real ship is back. (RENAMED-DRILL-STOPS-AFTER-A-REPLAY)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
@@ -156,6 +158,8 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
+  unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
