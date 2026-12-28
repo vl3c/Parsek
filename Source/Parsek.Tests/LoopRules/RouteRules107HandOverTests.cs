@@ -177,12 +177,22 @@ namespace Parsek.Tests.LoopRules
             Assert.True(nextUT >= endUT, nextUT.ToString("F0", IC));
         }
 
-        // Its ships can not end their runs on the old path yet (todo ROUTES-KEEP-RULES-OF-1-0-6), so the whole route keeps to it.
-        // catches: the ships of such a route on the new path at the update; a dock of either lost or paid twice; such a route on
-        // the old path for good, though it was started again.
-        [Fact]
-        public void ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain()
+        private static double LaunchUT(GhostPlaybackLogic.FlightShips ships, long launch, out GhostPlaybackLogic.LoopUnit unit)
         {
+            Assert.True(ships.TryGetShip(launch, out int ship, out long cycle), "no ship flies launch " + launch);
+            unit = ships[ship];
+            return unit.Launches.LaunchUT(cycle);
+        }
+
+        // catches: the ships under way on the new path at the update; a dock of either lost or paid twice; a window with two ships or
+        // none; ships that never take the new path; another count of the launches after a load, and so docks paid again.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoShipsUnderWay_EndTheirRunsAsTheyLeft_AndEveryLaterOneTurns(bool reloads)
+        {
+            GhostPlaybackLogic.FlightShips before = null, after = null;
+            double updateUT = 0.0;
             // The docks of four flights' time, by a route saved by 1.0.6 and loaded with two ships under way, or by one left alone.
             List<double> Docks(bool update)
             {
@@ -192,10 +202,15 @@ namespace Parsek.Tests.LoopRules
                 RouteStore.AddRoute(route);
                 RouteOrchestrator.SetClockRate(1000.0);
                 double firstUT = GhostPlaybackLogic.NextLoopLaunchUT(RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value, 1.0), clock = firstUT - 1e6;
+                int ticks = 0;
                 void Fly(double toUT)
                 {
                     for (; clock < toUT; clock += 5e5)
+                    {
                         RouteOrchestrator.Tick(clock, env);
+                        if (reloads && after != null && ++ticks % 40 == 0)
+                            route = Load(Saved(), clock);
+                    }
                 }
                 Fly(firstUT + 2e6);
                 GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, clock).Value;
@@ -207,31 +222,214 @@ namespace Parsek.Tests.LoopRules
                 Fly(secondUT + 1e6);
                 for (int ship = 0; ship < 2; ship++)
                     Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit.Ships[ship], clock, out _, out _), "ship " + ship + " is not under way");
+                before = before ?? RouteOrchestrator.ResolveLoopUnit(route, clock).Value.Ships;
                 if (update)
                 {
                     Assert.True(double.IsNaN(route.LoopRules107FromUT) && !double.IsNaN(route.ShipsFromUT), "no save of 1.0.6 with several ships");
+                    updateUT = clock;
                     route = Load(Saved(), clock);
-                    Assert.True(double.IsNaN(route.LoopRules107FromUT));
-                    unit = RouteOrchestrator.ResolveLoopUnit(route, clock).Value;
-                    Assert.Null(unit.EarlierRun);
-                    Assert.Equal(2, unit.Ships.Count);
-                    for (int ship = 0; ship < 2; ship++)
-                        Assert.False(unit.Ships[ship].ReaimPlan.Value.LandingTurnEligible, "ship " + ship + " is on another path");
+                    Assert.Equal(clock, route.LoopRules107FromUT);
+                    after = RouteOrchestrator.ResolveLoopUnit(route, clock).Value.Ships;
                 }
                 Fly(firstUT + 4.0 * (firstEndUT - firstUT));
-                List<double> docks = Delivered();
-                if (update)
-                {
-                    RouteOrchestrator.RestartLoopObservation(route, clock);
-                    Assert.Equal(clock, route.LoopRules107FromUT);
-                    Assert.True(RouteOrchestrator.ResolveLoopUnit(route, clock).Value.ReaimPlan.Value.LandingTurnEligible);
-                }
-                return docks;
+                Assert.Equal(update ? updateUT : double.NaN, route.LoopRules107FromUT);
+                return Delivered();
             }
 
             List<double> alone = Docks(false), updated = Docks(true);
-            Assert.True(alone.Count >= 4, string.Join(" ", alone.Select(d => d.ToString("F0", IC))));
-            Assert.Equal(alone.Select(d => d.ToString("F0", IC)), updated.Select(d => d.ToString("F0", IC)));
+            Assert.Equal(2, after.Count);
+            Assert.Equal(4, after.Clocks);
+            double window = LaunchUT(before, 1, out _) - LaunchUT(before, 0, out _);
+            for (long launch = 0; launch < 8; launch++)
+            {
+                double was = LaunchUT(before, launch, out _), now = LaunchUT(after, launch, out GhostPlaybackLogic.LoopUnit flies);
+                bool left = was <= updateUT;
+                Assert.Equal(!left, flies.ReaimPlan.Value.LandingTurnEligible);
+                Assert.True(left ? was == now : Math.Abs(now - was) < 0.2 * window, string.Format(IC, "launch {0}: {1:F0} was {2:F0}", launch, now, was));
+                // What the scenes draw: the ship in the air is the one that left, on its own path.
+                GhostPlaybackLogic.LoopUnit drawn = after[(int)(launch % 2)].At(now + 1.0);
+                Assert.Equal(now, GhostPlaybackLogic.LastLoopLaunchUT(drawn, now + 1.0), 1);
+                Assert.Equal(!left, drawn.ReaimPlan.Value.LandingTurnEligible);
+            }
+            string Text(List<double> docks) => string.Join(" ", docks.Select(d => d.ToString("F0", IC)));
+            Assert.True(alone.Count >= 4, Text(alone));
+            Assert.True(alone.Count == updated.Count, Text(alone) + " | " + Text(updated));
+            Assert.Equal(alone.Take(2), updated.Take(2));
+            for (int i = 2; i < alone.Count; i++)
+                Assert.InRange(updated[i] - alone[i], -0.3 * window, 0.3 * window);
+        }
+
+        // A wait of 400 laps round Kerbin that begins with an orbit the ship left again at once: a lap counted there is a
+        // millisecond longer than those it flew.
+        private Route AfterALongWait(params Stop[] then)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, new[] { Stop.Orbit("Kerbin", 100e3, 400) }.Concat(then).ToArray());
+            f.Name = "waits long";
+            RetouchedFlights.LeaveTheFirstOrbitAtOnce(f);
+            f.PutInStore();
+            return Of(LoopFlight.FromStore(world, f.Name));
+        }
+
+        // catches: a ship that jumps by the third of a second its laps were counted too long; a route that counts them so for good.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ARouteThatWaitedLong_EndsItsRunAsItLeft_ThenCountsItsLapsAsFlown(bool andHome)
+        {
+            Route route = andHome ? AfterALongWait(Stop.Orbit("Duna", 80e3, 3), Stop.Orbit("Kerbin", 100e3, 2)) : AfterALongWait(Stop.Orbit("Duna", 80e3, 2));
+            GhostPlaybackLogic.LoopUnit old = RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value;
+            double lasts = old.SpanEndUT - old.SpanStartUT, launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, 3.0 * lasts), loadUT = launchUT + 0.02 * lasts;
+            route = SaveAt106AndLoad(route, old, loadUT);
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+            Assert.Equal(launchUT, GhostPlaybackLogic.LastLoopLaunchUT(unit.At(loadUT), loadUT), 6);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(unit.At(loadUT), loadUT, out _, out double endUT));
+            RouteOrchestrator.SetClockRate(1000.0);
+            RouteOrchestrator.Tick(loadUT, env);
+            RouteOrchestrator.Tick(endUT + 1.0, env);
+            Assert.Equal(1, Delivered().Count);
+            unit = RouteOrchestrator.ResolveLoopUnit(route, endUT + 1.0).Value;
+            double nextUT = GhostPlaybackLogic.NextLoopLaunchUT(unit, endUT), wasUT = GhostPlaybackLogic.NextLoopLaunchUT(old, endUT - 10.0);
+            Assert.True(Math.Abs(nextUT - wasUT) > 0.05 && Math.Abs(nextUT - wasUT) < 2.0, string.Format(IC, "{0:F3} was {1:F3}", nextUT, wasUT));
+        }
+
+        // catches: a ship on its way to Jool that is gone or somewhere else after the update; a window with no ship, or with two;
+        // later ones that keep the old laps; a dock lost or paid twice.
+        [Theory]
+        [InlineData(0.002)]
+        [InlineData(0.5)]
+        [InlineData(0.998)]
+        public void FourShipsUnderWay_EndTheirRunsAsTheyLeft_AndTheNextOnesCountTheirLapsAsFlown(double into)
+        {
+            Route route = AfterALongWait(Stop.Orbit("Jool", 2000e3, 2));
+            route.ShipsFromUT = route.LoopAnchorUT;
+            route.CachedLoopUnit = null;
+            GhostPlaybackLogic.LoopUnit oldFlight = RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value;
+            GhostPlaybackLogic.FlightShips old = oldFlight.Ships;
+            Assert.Equal(4, old.Count);
+            double window = LaunchUT(old, 1, out _) - LaunchUT(old, 0, out _), loadUT = LaunchUT(old, 7, out _) + into * window;
+            route = SaveAt106AndLoad(route, oldFlight, loadUT);
+            GhostPlaybackLogic.LoopUnit flight = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
+            GhostPlaybackLogic.FlightShips now = flight.Ships;
+            Assert.Equal(oldFlight.PhaseAnchorUT, flight.PhaseAnchorUT, 3);
+            // The ship of a window where either timing has it off already is as the player saw it announced.
+            for (long launch = 0; launch < 20; launch++)
+            {
+                double was = LaunchUT(old, launch, out _), isNow = LaunchUT(now, launch, out _), off = Math.Abs(isNow - was);
+                Assert.True(was <= loadUT ? off == 0.0 : off > 0.05 && off < 2.0, string.Format(IC, "launch {0}: {1:F3} was {2:F3}", launch, isNow, was));
+            }
+            List<double> UnderWay(GhostPlaybackLogic.FlightShips ships, double ut) => Enumerable.Range(0, ships.Count)
+                .Where(s => GhostPlaybackLogic.TryGetRunUnderWay(ships[s].At(ut), ut, out _, out _))
+                .Select(s => GhostPlaybackLogic.LastLoopLaunchUT(ships[s].At(ut), ut)).OrderBy(l => l).ToList();
+            Assert.True(UnderWay(now, loadUT).Count >= 3, "too few ships");
+            for (double ut = loadUT; ut < loadUT + 6.0 * window; ut += window / 7.0)
+            {
+                List<double> was = UnderWay(old, ut), are = UnderWay(now, ut);
+                Assert.True(was.Count == are.Count && was.Zip(are, (x, y) => Math.Abs(x - y)).All(d => d < 2.0), string.Format(IC, "at {0:F0} [{1}] are [{2}]", ut,
+                    string.Join(", ", was.Select(x => x.ToString("F1", IC))), string.Join(", ", are.Select(x => x.ToString("F1", IC)))));
+            }
+            RouteOrchestrator.SetClockRate(1000.0);
+            long docked = RouteLoopClock.DockCycleIndexAt(oldFlight, route.RecordedDockUT, loadUT);
+            double untilUT = loadUT + 5.5 * window;
+            for (double ut = loadUT; ut < untilUT; ut += window / 7.0)
+            {
+                RouteOrchestrator.Tick(ut, env);
+                RouteOrchestrator.Tick(ut, env);
+            }
+            RouteOrchestrator.Tick(untilUT, env);
+            Assert.Equal(RouteLoopClock.DockCycleIndexAt(oldFlight, route.RecordedDockUT, untilUT) - docked, Delivered().Count);
+            Assert.Equal(Delivered().Count, Delivered().Distinct().Count());
+        }
+
+        // catches: a time jump over the update's last old run, an F9, a pause or a restart that loses a dock of a route with several
+        // ships, pays one twice, or puts a ship on the other path.
+        [Theory]
+        [InlineData("jump")]
+        [InlineData("back")]
+        [InlineData("pause")]
+        [InlineData("restart")]
+        public void FourShips_KeepTheirCount_WhateverThePlayerDoes(string what)
+        {
+            Route route = AfterALongWait(Stop.Orbit("Jool", 2000e3, 2));
+            route.ShipsFromUT = route.LoopAnchorUT;
+            route.CachedLoopUnit = null;
+            GhostPlaybackLogic.LoopUnit oldFlight = RouteOrchestrator.ResolveLoopUnit(route, 1.0).Value;
+            double window = LaunchUT(oldFlight.Ships, 1, out _) - LaunchUT(oldFlight.Ships, 0, out _), loadUT = LaunchUT(oldFlight.Ships, 7, out _) + 0.5 * window;
+            route = SaveAt106AndLoad(route, oldFlight, loadUT);
+            RouteOrchestrator.SetClockRate(1000.0);
+            long At(double ut) => RouteLoopClock.DockCycleIndexAt(RouteOrchestrator.ResolveLoopUnit(route, ut).Value, route.RecordedDockUT, ut);
+            long before = At(loadUT);
+            void Fly(double from, double until)
+            {
+                for (double ut = from; ut < until; ut += window / 7.0)
+                    RouteOrchestrator.Tick(ut, env);
+                RouteOrchestrator.Tick(until, env);
+            }
+            Fly(loadUT, loadUT + 1.2 * window);
+            double endUT = loadUT + 9.0 * window;
+            switch (what)
+            {
+                case "jump":
+                    for (int i = 0; i < 20; i++)
+                        RouteOrchestrator.Tick(endUT, env);
+                    break;
+                case "back":
+                    ConfigNode save = Saved();
+                    Fly(loadUT + 1.2 * window, loadUT + 4.0 * window);
+                    route = Load(save, loadUT + 1.2 * window);
+                    RouteEventLog.ResetForTesting();
+                    before = At(loadUT + 1.2 * window);
+                    Fly(loadUT + 1.2 * window, endUT);
+                    break;
+                case "pause":
+                    Assert.True(RouteOrchestrator.TryPause(route, loadUT + 1.2 * window));
+                    Fly(loadUT + 1.2 * window, loadUT + 3.0 * window);
+                    int whilePaused = Delivered().Count;
+                    Assert.True(RouteOrchestrator.TryActivate(route, loadUT + 3.0 * window));
+                    RouteEventLog.ResetForTesting();
+                    before = At(loadUT + 3.0 * window);
+                    Assert.True(whilePaused <= 2, whilePaused.ToString(IC));
+                    Fly(loadUT + 3.0 * window, endUT);
+                    break;
+                default:
+                    RouteEventLog.ResetForTesting();
+                    RouteOrchestrator.RestartLoopObservation(route, loadUT + 1.2 * window);
+                    before = -1;
+                    Fly(loadUT + 1.2 * window, endUT);
+                    break;
+            }
+            Assert.Equal(At(endUT) - before, Delivered().Count);
+            Assert.True(Delivered().Count >= 2);
+            GhostPlaybackLogic.FlightShips ships = RouteOrchestrator.ResolveLoopUnit(route, endUT).Value.Ships;
+            Assert.Equal(4, ships.Count);
+            Assert.Equal(what == "restart", double.IsNaN(ships.PhaseAnchorBeforeUT));
+        }
+
+        // catches: the big burn round the Sun left out for good on a route from before the update; one that has it under way.
+        [Fact]
+        public void ARoutePastEve_MakesTheBigBurnRoundTheSun_FromItsNextLaunchOn()
+        {
+            ForgedFlights.Make(world, "kerbin-past-eve-burn-moho").PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, "kerbin-past-eve-burn-moho");
+            Route route = Of(l);
+            LoopFlight Built(double ut)
+            {
+                LoopFlight.ForgetBuilds();
+                l.NowUT = ut;
+                l.Mission = RouteBackingMission.BuildMission(route, ut);
+                l.Build();
+                Assert.True(l.Refusal == null, l.Refusal);
+                return l;
+            }
+            LaunchTable.Launch old = LaunchTable.First(Built(1.0).Unit, 1)[0];
+            double loadUT = old.UT + 0.4 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+            route = SaveAt106AndLoad(route, l.Unit, loadUT);
+            LoopCheckReport report = LoopCheck.Run(Built(loadUT), 3);
+            Assert.Equal(old.UT, report.Launches.Single(x => x.Launch == 1).LaunchUT, 3);
+            string Told(int launch) => string.Join("; ", report.Of("A2").Where(x => x.Launch == launch && x.Verdict == CheckVerdict.Fault).Select(x => x.What));
+            Assert.Contains("is not made", Told(1));
+            Assert.Equal("", Told(2) + Told(3));
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(l.Unit, loadUT, out _, out double endUT));
+            Assert.True(report.Launches.Single(x => x.Launch == 2).LaunchUT >= endUT);
         }
 
         // Under way on the launch after the first, at that part of it, on 1.0.6.
@@ -355,12 +553,11 @@ namespace Parsek.Tests.LoopRules
             => Assert.Equal(expected, RouteLoadReconcile.RulesOf107From(
                 new Route { LoopAnchorUT = anchorUT, LoopRules107FromUT = savedUT }, clockUT));
 
-        // catches: a route of 1.0.6 with several ships that gets a date at the load; one of 1.0.7 with several that loses its own.
+        // catches: several ships under way read as a reason to give a route no date.
         [Theory]
-        [InlineData(double.NaN, double.NaN)]
-        [InlineData(100.0, 100.0)]
+        [InlineData(double.NaN, 500.0)]
         [InlineData(300.0, 300.0)]
-        public void WithSeveralShips_OnlyADateItHasIsKept(double savedUT, double expected)
+        public void WithSeveralShips_TheDateIsTheSame(double savedUT, double expected)
             => Assert.Equal(expected, RouteLoadReconcile.RulesOf107From(
                 new Route { LoopAnchorUT = 100.0, LoopRules107FromUT = savedUT, ShipsFromUT = 200.0 }, 500.0));
 
