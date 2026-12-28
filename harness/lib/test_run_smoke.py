@@ -89,7 +89,7 @@ class FakeRuntime(run.Runtime):
                  analyzer_fail_calls=0, produced_parsed=True, inject_noop=False,
                  render_manifest_text=None, ghost_lifecycle_log_text=None,
                  analyzer_red=False, launch_files=None, part_parity_source=None,
-                 produced_save_files=None):
+                 produced_save_files=None, ghost_samples_text=None):
         self.mode = mode
         # Files the "game" writes at launch, {instance-relative path: text}: the race
         # shared-folder cells use it to stand for the game writing into ${raceShared}.
@@ -112,6 +112,7 @@ class FakeRuntime(run.Runtime):
         # scene-exit / teardown flush lands. Writing it before run_attempt would
         # place it ahead of the stage rotation and would test nothing about the
         # artifact this attempt produced.
+        self.ghost_samples_text = ghost_samples_text
         self.render_manifest_text = render_manifest_text
         # HARNESS-INJECT-FAILS-OPEN seam: when True, run_inject exits 0 having
         # written NOTHING - the measured `--no-build`-against-a-never-built-assembly
@@ -214,6 +215,10 @@ class FakeRuntime(run.Runtime):
             with open(os.path.join(cwd, run.RENDER_MANIFEST_FILENAME),
                       "w", encoding="utf-8") as fh:
                 fh.write(self.render_manifest_text)
+        if self.ghost_samples_text is not None:
+            with open(os.path.join(cwd, hlib.GHOST_SAMPLES_FILENAME),
+                      "a", encoding="utf-8") as fh:
+                fh.write(self.ghost_samples_text)
         if self.ghost_lifecycle_log_text is not None:
             with open(os.path.join(cwd, "KSP.log"), "a", encoding="utf-8") as fh:
                 fh.write(self.ghost_lifecycle_log_text)
@@ -4235,6 +4240,25 @@ class AlwaysCollectAndContactSheetSmokeTests(unittest.TestCase):
         with open(os.path.join(run.RESULTS_DIR, "%s.json" % result["runId"]),
                   "r", encoding="utf-8") as fh:
             self.assertTrue(json.load(fh)["artifacts"]["renderManifest"])
+
+    def test_the_spec_key_arms_the_ghost_samples_and_their_file_is_kept(self):
+        result, rt = self._run("pass")
+        self.assertNotIn(hlib.GHOST_SAMPLES_ENV, rt.last_launch_env)
+        self.assertFalse(result["artifacts"]["ghostSamples"])
+        # What an older run left must not be the start of this one's: the sampler appends.
+        old = os.path.join(self.instance, hlib.GHOST_SAMPLES_FILENAME)
+        with open(old, "w", encoding="utf-8") as fh:
+            fh.write("old\n")
+        spec = _make_spec(self.template, 30, 600)
+        spec["runtime"]["ghostSamples"] = "all"
+        rt = FakeRuntime("pass", ghost_samples_text='{"k":"meta"}\n')
+        result = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                 prior_boot_crashed=False, logger=self.logger)
+        self.assertEqual("all", rt.last_launch_env.get(hlib.GHOST_SAMPLES_ENV))
+        self.assertTrue(result["artifacts"]["ghostSamples"])
+        with open(os.path.join(run.RESULTS_DIR, "%s_shots" % result["runId"],
+                               hlib.GHOST_SAMPLES_FILENAME), encoding="utf-8") as fh:
+            self.assertEqual('{"k":"meta"}\n', fh.read())
 
     def test_render_manifest_copy_is_bounded(self):
         """The copy is byte-bounded like the KSP.log leg: an oversize export keeps

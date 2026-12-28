@@ -83,6 +83,7 @@ namespace Parsek
                 outcome.TurnedCompanions.Clear();
                 outcome.TurnedRiderIds.Clear();
                 outcome.DeclinedCompanionId = outcome.DeclinedRiderId = null;
+                outcome.NeedsRulesOf107 = false;
             }
             else if (station.HaveCandidate)
                 without = station.Reason ?? station.State.ToString();
@@ -233,6 +234,8 @@ namespace Parsek
             public Func<double, double, double> DegreesOf;
             public Func<double, double> PathDegreesOf;
             public Func<double, double, double> WaitSecondsOf;
+            /// <summary><see cref="LandingTurnHold.Terms.LandsEverySeconds"/>.</summary>
+            public double LandsEverySeconds;
             /// <summary>What has to be in place at the moon as well.</summary>
             public LandingTurnHold.PlaceAtMoon Place;
             /// <summary><see cref="LandingTurnHold.Terms.WaitsInOrbit"/>.</summary>

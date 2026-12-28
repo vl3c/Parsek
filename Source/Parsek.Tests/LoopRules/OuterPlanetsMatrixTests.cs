@@ -120,7 +120,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-sarnus-moon-and-back").Refused("MissingRouteProof"),
             Row(Situations.LongWait, Loop, "slate-station-long-stay"),
-            Row(Situations.LongWait, Route, "slate-station-long-stay").Gap(S5Stay, Wait(6250)),
+            Row(Situations.LongWait, Route, "slate-station-long-stay").Gap(S5Stay, Wait(5560)),
             Row(Situations.PlanetToTiltedMoon, Loop, "wal-tal-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "wal-tal-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToTiltedMoon, Loop, "wal-station-tal-station").Meets(),

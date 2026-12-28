@@ -62,7 +62,7 @@ namespace Parsek
         private readonly Vector3d edgePosition;
         private readonly Vector3d edgeVelocity;
 
-        public double StartUT => Arrives ? JointUT : CrossingUT;
+        public double StartUT => Carrier != null ? Parted.UT : Arrives ? JointUT : CrossingUT;
         public double EndUT => Arrives ? CrossingUT : JointUT;
         /// <summary>The ship's speed against the moon at the edge.</summary>
         public double EdgeSpeed => edgeVelocity.magnitude;
@@ -129,10 +129,11 @@ namespace Parsek
         /// the coast itself and the planet's side of it differ from that, <paramref name="tilt"/> how the part at the moon
         /// is turned besides, before all of that (<see cref="StationOverhead.TiltAt"/>), <paramref name="planetTilt"/> how
         /// everything flown round the planet is, the coast with it: <paramref name="aim"/> is what that turn makes the coast of.
+        /// <paramref name="carrier"/>: the coast of <see cref="Carrier"/> on that launch.
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
-            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null, TrajectoryMath.AxisTurn? planetTilt = null)
+            out Aim aim, MoonLaunch.Way way = default, TrajectoryMath.AxisTurn? tilt = null, TrajectoryMath.AxisTurn? planetTilt = null, Aim? carrier = null)
         {
             aim = default;
             Vector3d edgePosition = tilt?.Rotate(this.edgePosition) ?? this.edgePosition;
@@ -143,6 +144,8 @@ namespace Parsek
             double sideTurn = moonSideTurnRadians - pathTurnRadians;
             Vector3d edge = Turn(moonPosition, -pathTurnRadians) + Turn(edgePosition, sideTurn);
             Vector3d wanted = Turn(moonVelocity, -pathTurnRadians) + Turn(edgeVelocity, sideTurn);
+            if (Carrier != null)
+                return TryAimFrom(carrier, edge, wanted, ref aim);
             Vector3d beforeTheBurn = default;
             if (Burn != null)
             {
@@ -269,6 +272,11 @@ namespace Parsek
             };
             if (Burn != null)
                 numbers.AddRange(Burn.Numbers());
+            if (Carrier != null)
+            {
+                numbers.AddRange(new[] { Parted.UT, Parted.Position.x, Parted.Position.y, Parted.Position.z, Parted.Velocity.x, Parted.Velocity.y, Parted.Velocity.z });
+                numbers.AddRange(Carrier.Numbers());
+            }
             return numbers.ToArray();
         }
 
@@ -287,6 +295,7 @@ namespace Parsek
             return (Arrives ? "to" : GoesFree ? "freeFrom" : "from") + " ship=" + Ship.ToString(ic) + " burnUT=" + JointUT.ToString("F1", ic)
                 + " edgeUT=" + CrossingUT.ToString("F1", ic)
                 + (Burn == null ? "" : " keepsBurnUT=" + Burn.UT.ToString("F1", ic) + " of=" + Burn.Recorded.magnitude.ToString("F1", ic) + "m/s")
+                + (Carrier == null ? "" : " letGoBy=" + Carrier.Ship.ToString(ic) + " at=" + Parted.UT.ToString("F1", ic))
                 + " burn<=" + DearestBurn.ToString("F1", ic) + "m/s";
         }
     }

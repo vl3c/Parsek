@@ -3,7 +3,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // The launches of a loop or route whose ships are aimed again at a moon on the way
-    // (LaunchTimings.TryGetAimedLaunch) or at the place their station has now (StationApproachCoast):
+    // (LaunchTimings.TryGetAimedLaunch), at the place their station has now (StationApproachCoast) or, from beside it,
+    // at the ground they land on (WayDownCoast):
     // each has orbits of its own on the coasts there, as every window of a re-aimed transfer does. Flight and map ask here, so both draw the same ones.
     internal static partial class GhostPlaybackLogic
     {
@@ -18,7 +19,7 @@ namespace Parsek
             offsetSeconds = double.NaN;
             cycle = copyCycle;
             IStationCoast toStation = StationCoastOf(unit);
-            if (!unit.Launches.AimsItsCoasts && toStation == null)
+            if (!AimsEachLaunch(unit))
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
@@ -28,7 +29,7 @@ namespace Parsek
                 aim = moon.Of(launch);
                 offsetSeconds = launch.OffsetSeconds;
             }
-            aim = toDock?.After(aim) ?? aim;
+            aim = unit.Launches.WithWaysDown(cycle, toDock?.After(aim) ?? aim, ref offsetSeconds);
             return aim != null;
         }
 
@@ -82,6 +83,7 @@ namespace Parsek
                 return rec;
             Recording aimed = TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
                 ? aim.DrawnRecording(rec, offsetSeconds) : rec;
+            aimed = LeaveOf(units, memberIndex, liveUT, copyCycle)?.ViewOf(rec, aimed) ?? aimed;
             return units.BesideStations?.Drawn(units, memberIndex, unit, rec, aimed, liveUT, copyCycle, headUT) ?? aimed;
         }
 
@@ -90,7 +92,7 @@ namespace Parsek
         internal static IPlaybackTrajectory RecordedOfAimedLaunch(
             LoopUnitSet units, int memberIndex, IPlaybackTrajectory slotTrajectory)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && AimsEachLaunch(unit)
-                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : slotTrajectory;
+                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : StationLeaveCoast.Without(slotTrajectory);
 
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
@@ -99,10 +101,11 @@ namespace Parsek
 
         /// <summary>True when a launch of the unit may be aimed again (<see cref="TryGetAimedLaunch"/>).</summary>
         internal static bool AimsEachLaunch(in LoopUnit unit)
-            => unit.Launches.AimsItsCoasts || StationCoastOf(unit) != null;
+            => unit.Launches.AimsItsCoasts || unit.Launches.AimsItsWaysDown || StationCoastOf(unit) != null;
 
         internal static bool DrawsOwnOrbits(LoopUnitSet units, int memberIndex)
-            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && DrawsOwnOrbits(unit);
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
+                && (DrawsOwnOrbits(unit) || units.BesideStations?.LeavesAStation(memberIndex) == true);
 
         /// <summary>
         /// Puts the aimed coasts of the launch in the air into <paramref name="trajectories"/>, for the

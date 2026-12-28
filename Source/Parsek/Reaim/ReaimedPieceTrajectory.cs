@@ -45,6 +45,10 @@ namespace Parsek.Reaim
         /// (<see cref="CoastBridgePlayback"/>); null when the piece has none.</summary>
         internal List<OrbitSegment> CoastBridges { get; set; }
 
+        /// <summary>The same piece without the coast from a real station (<see cref="StationLeaveCoast"/>); null when it
+        /// has none.</summary>
+        internal IPlaybackTrajectory WithoutLeave { get; set; }
+
         /// <summary>The transfer window's angle this window turned the piece's inertial data by.</summary>
         internal double TurnDeg => turnDeg;
 

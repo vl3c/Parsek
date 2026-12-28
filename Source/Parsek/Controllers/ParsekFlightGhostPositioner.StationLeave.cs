@@ -21,6 +21,9 @@ namespace Parsek
         /// stretch beside it.</summary>
         internal Func<Recording, double, bool?> VisitsLiveStationForTesting;
 
+        /// <summary>Test seam: the game's clock.</summary>
+        internal double? LiveUTForTesting;
+
         bool IStationLeavePositioner.TryGetStationLeaveSection(
             IPlaybackTrajectory traj, double ut, out int sectionIndex, out TrackSection section)
         {

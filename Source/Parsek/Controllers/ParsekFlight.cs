@@ -863,6 +863,9 @@ namespace Parsek
         // Camera follow (watch mode) — extracted to WatchModeController
         internal WatchModeController watchMode;
         internal FarWatchController farWatch;
+        // The ghost sampler of an automation run (GhostSampleLog.EnvVarName), null in every other game.
+        private readonly GhostSampler ghostSampler = GhostSampler.Create();
+        internal WatchModeController WatchModeForSampler => watchMode;
         // The watch warp cap (design-far-watch.md 8.6): near and far watch alike.
         private WatchWarpCapController watchWarpCap;
         internal WatchModeController WatchMode => watchMode;
@@ -1520,6 +1523,7 @@ namespace Parsek
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
             watchMode.SampleScreenMarkers();
+            ghostSampler?.Sample(this);
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -3393,6 +3397,19 @@ namespace Parsek
             SceneExitInterceptor.s_AllowNextLoadScene = true;
             SceneExitInterceptor.s_AllowNextLoadSceneDestination = GameScenes.SPACECENTER;
             HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>
+        /// Leaves the flight for the Space Center the way a quit without saving does, for a caller
+        /// that has just written the game to load to persistent.sfs
+        /// (<see cref="RewindInvoker.ReturnToGameBeforeReFly"/>): the flight is dropped with its
+        /// world, nothing is committed or saved, and the load is Cold. No merge dialog: this path
+        /// passes the scene-exit interceptor with its own token.
+        /// </summary>
+        internal static void LoadSpaceCenterFollowingTheSave(string cause)
+        {
+            SceneExitInterceptor.ArmFollowTheSave(GameScenes.SPACECENTER, cause);
+            LoadSpaceCenterPastTheSceneExitInterceptor(cause);
         }
 
         /// <summary>

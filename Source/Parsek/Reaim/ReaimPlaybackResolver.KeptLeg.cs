@@ -88,11 +88,11 @@ namespace Parsek.Reaim
                     if (NeedsAnotherWayToTheMoon(plan, window, landing, aimed, arrivalTurnDeg))
                     {
                         // As between planets: the path kept may not be one that arrives later.
-                        if (arrivesLaterSeconds > 0.0)
+                        if (arrivesLaterSeconds > 0.0 && plan.PassedMoons == null)
                             (shell, cornerDeg) = (ownShell, double.NaN);
-                        MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
-                            burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
-                        aimed = arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn;
+                        bool took = MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
+                            burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, ref arrivesLaterSeconds, ref cornerDeg);
+                        aimed = took ? arrivesLaterSeconds > 0.0 && !landing.TurnsTheWayIn : aimed;
                     }
                     if (NeedsATurnToWaitDocked(plan, arrivalTurnDeg))
                         arrivalTurnDeg = NextToNoTurnDeg;

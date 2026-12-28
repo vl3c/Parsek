@@ -893,6 +893,9 @@ KNOWN_TODO_KEY = "todo"
 # Optional: narrows a known divergence to the mismatch lines whose key starts
 # with this text (e.g. one milestone path), so the rest of the facet still gates.
 KNOWN_ITEM_KEY = "key"
+# Optional: the entry covers at most this many items per pair, and only items the candidate has
+# and the reference lacks (a new stand-in, whose name differs in every run). Not with KNOWN_ITEM_KEY.
+KNOWN_ADDED_KEY = "added"
 
 CAREER_COMPARE_BLOCK_KEYS: Tuple[str, ...] = (
     GATING_KEY, PAIRS_KEY, KNOWN_KEY, MIN_COMPARED_KEY, TOLERANCES_KEY,
@@ -964,7 +967,8 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                     errs.append("%s: must be a table" % p)
                     continue
                 extra = sorted(k for k in entry
-                               if k not in (KNOWN_FACET_KEY, KNOWN_TODO_KEY, KNOWN_ITEM_KEY))
+                               if k not in (KNOWN_FACET_KEY, KNOWN_TODO_KEY, KNOWN_ITEM_KEY,
+                                            KNOWN_ADDED_KEY))
                 if extra:
                     errs.append("%s: unknown key(s) %s" % (p, extra))
                 facet = entry.get(KNOWN_FACET_KEY)
@@ -974,6 +978,13 @@ def validate_career_compare_expectations(block: Any) -> List[str]:
                 item = entry.get(KNOWN_ITEM_KEY)
                 if item is not None and (not isinstance(item, str) or not item.strip()):
                     errs.append("%s.%s: must be a non-empty string" % (p, KNOWN_ITEM_KEY))
+                added = entry.get(KNOWN_ADDED_KEY)
+                if added is not None:
+                    if not isinstance(added, int) or isinstance(added, bool) or added < 1:
+                        errs.append("%s.%s: %r must be a positive int" % (p, KNOWN_ADDED_KEY, added))
+                    if item is not None:
+                        errs.append("%s: %s and %s do not go together"
+                                    % (p, KNOWN_ITEM_KEY, KNOWN_ADDED_KEY))
                 if facet in FACETS:
                     ident = (facet, item if isinstance(item, str) else None)
                     if ident in seen:
@@ -1101,6 +1112,9 @@ def _known_match(known: Dict[Tuple[str, Optional[str]], str], facet: str,
     return (facet, None) if (facet, None) in known else None
 
 
+ADDED_LINE_END = ": ref=missing cand=present"
+
+
 def evaluate_career_compare(expectations: Optional[Dict],
                             inputs: Sequence[PairInput]) -> CareerCompareResult:
     """Compare every declared pair and fold the results into one row. REPORT
@@ -1109,11 +1123,14 @@ def evaluate_career_compare(expectations: Optional[Dict],
     gating = block.get(GATING_KEY) is True
     # (facet, key prefix or None) -> todo id
     known: Dict[Tuple[str, Optional[str]], str] = {}
+    added_max: Dict[str, int] = {}
     for entry in block.get(KNOWN_KEY) or []:
         if isinstance(entry, dict) and entry.get(KNOWN_FACET_KEY) in FACETS:
             item = entry.get(KNOWN_ITEM_KEY)
             item = item if isinstance(item, str) and item.strip() else None
             known[(entry[KNOWN_FACET_KEY], item)] = str(entry.get(KNOWN_TODO_KEY) or "")
+            if entry.get(KNOWN_ADDED_KEY) is not None:
+                added_max[entry[KNOWN_FACET_KEY]] = entry[KNOWN_ADDED_KEY]
     minc = {k: v for k, v in (block.get(MIN_COMPARED_KEY) or {}).items()
             if k in FACETS and isinstance(v, int) and not isinstance(v, bool)}
     tols = block.get(TOLERANCES_KEY) or {}
@@ -1138,8 +1155,13 @@ def evaluate_career_compare(expectations: Optional[Dict],
         for err in cmp.parse_errors:
             problems.append("[%s] parse error %s" % (label, err))
         for facet in FACETS:
+            added = 0
             for m in cmp.mismatches.get(facet, []):
                 hit = _known_match(known, facet, m)
+                if hit == (facet, None) and facet in added_max:
+                    added += m.endswith(ADDED_LINE_END)
+                    if not m.endswith(ADDED_LINE_END) or added > added_max[facet]:
+                        hit = None
                 if hit is not None:
                     known_lines.append("[%s] %s" % (label, m))
                     known_hit[hit] += 1

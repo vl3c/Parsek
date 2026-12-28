@@ -776,6 +776,21 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   braking burn and the approach move along with it (`StationApproachCoast`, drawn through
   `IAimedLaunch` like an aimed trip to a moon). It changes the ship's speed by at most 100 m/s, all
   aimed coasts together; with no coast, or beyond that, the approach's hand-over takes up what it can.
+- **The ship leaves from where the station is** (loops and routes; todo LOOP-LEAVES-A-STRETCHED-STATION-ACROSS):
+  the same run backwards. A station on a slightly stretched or tilted orbit stands some km beside its place on
+  the turned recording, and the seconds recorded beside it are too few to slide over. The first coast after the
+  undock is aimed so that it starts at the real station and ends on the ship's own path
+  (`StationLeaveCoast`, at most 100 m/s over up to four coasts); the seconds before it, and a burn, move along
+  with the station. When the flight ends on that coast it is flown on from the station, at no cost.
+  - It is put last on whatever path the launch has (as recorded, aimed at a moon or a station, a re-aimed
+    window), by `GhostPlaybackLogic.LeaveOf`: the flight scene through `SubstituteLeaves`, the map through
+    `ResolveEffectiveMapOrbitSegments` and `DrawnRecording`. A new reader of a launch's path takes it from one of these.
+  - It moves no clock: launches, waits, docks and landings are those without it, and it joins the path at least
+    a second before the next wait, because a ship that waits goes round on the orbit it is on.
+  - The station is looked at again until the undock. From there on the launch keeps its coast, also when the loop
+    is built anew (`StationsLeft`, dropped on a load from the main menu).
+  - Without it (too dear, no coast, a tour with a path for each launch, overlapping ships) `StationLeaveBlend`
+    takes the ship over to its own path beside the station, as before.
 - **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
   comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
   ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before
@@ -791,6 +806,9 @@ flight is part of the flight, and a later Fly in the same tree is the player's o
   the clock it was started with (`MissionLoopUnitBuilder.FinishesItsRun`). What it flew is kept
   for the session alone: a load in the middle of exactly such a run forgets it and the ship
   moves to the new clock once.
+  A supply route between moons, or one that turns its path at each dock, keeps its launches and its cursors and
+  draws the ship under way on the path it left on, until its next dock (`MissionLoopUnitBuilder.KeepsShipOnItsWay`),
+  for the session alone as well. Docked, the ship is drawn by the stations as they are now.
 - **Ghosts recorded beside the station** are placed beside the recorded one while it is read as
   recorded (`LoopUnitSet.IsStationAsRecorded`, asked by
   `ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver`), never beside the moved real

@@ -934,7 +934,7 @@ namespace Parsek.Tests
                 "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "liveWorld: true",
                 "ParsekScenario.ApplyUnrecordedWorldVessels(",
-                "RecalculateLedgerAfterInvokeLoad(retireCutoffUT)");
+                "RecalculateLedgerAfterInvokeLoad(retireCutoffUT, RewindInvokeContext.ReadbackPreRewind)");
             AssertInOrder(
                 MethodBodyOf(ReadParsekSource("Rewind", "RewindInvoker.StripActivate.cs"),
                     "private static void RecalculateLedgerAfterInvokeLoad("),

@@ -131,6 +131,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -399,6 +400,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -552,6 +554,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -780,6 +783,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -965,6 +969,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -1157,6 +1162,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -1342,6 +1348,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -1527,6 +1534,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -1719,6 +1727,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -1905,6 +1914,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -2090,6 +2100,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -2275,6 +2286,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -2468,6 +2480,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -2661,6 +2674,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -2847,6 +2861,7 @@
       lastConfirmedEnvironment=Atmospheric
       pendingEnvironment=Atmospheric
       pendingStartUT=0
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -3044,6 +3059,7 @@
       lastConfirmedEnvironment=ExoBallistic
       pendingEnvironment=ExoBallistic
       pendingStartUT=200
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -3230,6 +3246,7 @@
       lastConfirmedEnvironment=ExoBallistic
       pendingEnvironment=ExoBallistic
       pendingStartUT=200
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -3416,6 +3433,7 @@
       lastConfirmedEnvironment=ExoBallistic
       pendingEnvironment=ExoBallistic
       pendingStartUT=200
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -3614,6 +3632,7 @@
       lastConfirmedEnvironment=ExoBallistic
       pendingEnvironment=ExoBallistic
       pendingStartUT=200
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False

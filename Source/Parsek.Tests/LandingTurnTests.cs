@@ -301,22 +301,26 @@ namespace Parsek.Tests
             Assert.Equal(OrbitArrivalTurn.ReasonNoRoom, Decide(i));
         }
 
+        // catches: a landing past a moon that waits at the edge and is drawn through the planet (todo
+        // LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET), or a run of 1.0.6 that changes under way.
         [Fact]
-        public void Eligibility_MoonPass_KeepsTodaysLook()
+        public void Eligibility_MoonPass_Turns_ButNotOnTheTimingOf106()
         {
-            var i = Inputs(EligibleLine());
-            i.ConstrainedMoonCount = 1;
-            Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, Decide(i));
-
+            var moon = Inputs(EligibleLine());
+            moon.ConstrainedMoonCount = 1;
             // The transfer member passes Ike after the arrival (a flyby conic).
             Line pass = EligibleLine();
             pass.Tm.OrbitSegments.Add(Seg("Ike", 1500.0, 1600.0));
-            Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, Decide(Inputs(pass)));
-
             // A later piece has a body-fixed sample on Ike.
             Line frames = EligibleLine();
             frames.Descent.TrackSections[0].frames.Insert(1, Pt("Ike", 1600.0));
-            Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, Decide(Inputs(frames)));
+            foreach (OrbitArrivalTurn.LandingEligibilityInputs of106 in new[] { moon, Inputs(pass), Inputs(frames) })
+            {
+                Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, Decide(of106));
+                OrbitArrivalTurn.LandingEligibilityInputs now = of106;
+                now.TurnsPastMoons = true;
+                Assert.Null(Decide(now));
+            }
         }
 
         [Fact]
@@ -636,6 +640,9 @@ namespace Parsek.Tests
             ulong a = ReaimWindowDigest.Compute(segs, plan, sched);
             Assert.NotEqual(a, ReaimWindowDigest.Compute(segs, turned, sched));
             Assert.NotEqual(a, ReaimWindowDigest.Compute(segs, declined, sched));
+            var past = turned;
+            past.PassedMoons = new[] { "Ike" };
+            Assert.NotEqual(ReaimWindowDigest.Compute(segs, turned, sched), ReaimWindowDigest.Compute(segs, past, sched));
         }
 
         // ================================================================== the fixture shapes
@@ -1123,17 +1130,17 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The moon-pass landing (duna-one, through Ike) keeps today's look by owner ruling, with
-        /// the reason; no source, so every clock is today's.
+        /// The moon-pass landing (duna-one, through Ike) turns like every other landing, and its ships are aimed
+        /// at Ike, which comes round with the landing place.
         /// </summary>
         [Fact]
-        public void DunaOne_MoonPassLanding_KeepsTodaysLook()
+        public void DunaOne_MoonPassLanding_Turns()
         {
             OrbitDepartureTurn.SwitchOffForTesting = true; // the unit's launch end turns
             OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("duna-one-recorded");
-            Assert.False(u.Plan.LandingTurnEligible);
-            Assert.Equal(OrbitArrivalTurn.ReasonMoonPass, u.Plan.LandingTurnDecline);
-            Assert.Null(u.Unit.ArrivalTurnSource);
+            Assert.True(u.Plan.LandingTurnEligible, u.Plan.LandingTurnDecline);
+            Assert.Equal(new[] { "Ike" }, u.Plan.PassedMoons);
+            Assert.NotNull(u.Unit.ArrivalTurnSource);
         }
 
         /// <summary>Moho's day is 56 Kerbin days: every launch turns its way in to the ground, so none waits
@@ -1294,7 +1301,7 @@ namespace Parsek.Tests
             logLines.Clear();
             OrbitArrivalTurnFixtureTests.BuildUnit("duna-one-recorded");
             Assert.Contains(logLines, l => l.Contains("[Reaim]")
-                && l.Contains("landing turn not eligible reason=moon-pass (Kerbin->Duna): today's landing look"));
+                && l.Contains("landing turn ELIGIBLE (Kerbin->Duna)") && l.Contains(" passes=Ike"));
         }
     }
 }

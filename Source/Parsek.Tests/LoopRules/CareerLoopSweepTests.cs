@@ -16,6 +16,7 @@ namespace Parsek.Tests.LoopRules
     /// PARSEK_LOOP_SWEEP_OUT   the folder for part-i-of-n.jsonl and part-i-of-n.txt
     /// PARSEK_LOOP_SWEEP_PART  i/n, i from 0: every n-th mission from the i-th on (default 0/1)
     /// PARSEK_LOOP_SWEEP_ONLY  mission numbers, comma separated (default all)
+    /// PARSEK_LOOP_SWEEP_LAUNCHES how many launches of each loop are checked (default 3)
     /// PARSEK_LOOP_SWEEP_TRACE from,to,step[,body[,ship]]: instead of the checks, every ghost of the first launch in that recorded time,
     ///                         with its height over its own body or over the one named
     /// PARSEK_LOOP_SWEEP_LOG   1: the product's own log of the build goes into the text too
@@ -98,7 +99,7 @@ namespace Parsek.Tests.LoopRules
                     LoopCheck.Trace(flight, Var("TRACE"), text);
                     return;
                 }
-                LoopCheckReport report = LoopCheck.Run(flight);
+                LoopCheckReport report = LoopCheck.Run(flight, int.Parse(Var("LAUNCHES") ?? "3", CultureInfo.InvariantCulture));
                 report.WriteJson(json, number);
                 text.WriteLine(report.Row(key) + string.Format(CultureInfo.InvariantCulture, ", {0:F1} s", took.Elapsed.TotalSeconds));
                 text.Write(report.Details());
@@ -116,7 +117,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The save's own clock, stations, names and mission settings.
-        private static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
+        internal static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
         {
             OptimizerRepeatPassSweepTests.LoadFixture(save);
             foreach (RecordingTree tree in RecordingStore.CommittedTrees.Where(t => t.BranchPoints.Exists(b => b.Type == BranchPointType.Undock)))
@@ -140,7 +141,7 @@ namespace Parsek.Tests.LoopRules
         private static IEnumerable<ConfigNode> AllNodes(ConfigNode under, string name)
             => under.GetNodes().SelectMany(c => c.name == name ? new[] { c } : AllNodes(c, name));
 
-        private static LoopFlight Looped(LoopWorld world, string tree, Dictionary<string, Mission> missions, double now)
+        internal static LoopFlight Looped(LoopWorld world, string tree, Dictionary<string, Mission> missions, double now)
         {
             LoopFlight f = LoopFlight.FromStore(world, "career", tree);
             f.NowUT = now;

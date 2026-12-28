@@ -26,6 +26,14 @@ namespace Parsek.Tests
             "SpaceObjectGhostVisual::Attach",          // the generated rock
         };
 
+        /// <summary>Methods that copy what a kerbal holds, from a prefab of its own. A dresser is asked for the renderers of a
+        /// part and changes a kerbal's suit alone (<c>RaceLookDresser</c>): a golf club has no color of a player.</summary>
+        private static readonly HashSet<string> HeldProps = new HashSet<string>
+        {
+            "GhostKerbalProps::CopyMeshes",
+            "GhostKerbalFlag::Build",
+        };
+
         private static bool AddsModelRenderer(MethodBase m)
             => m.DeclaringType == typeof(GameObject) && m.Name == nameof(GameObject.AddComponent)
                 && m.IsGenericMethod
@@ -53,7 +61,7 @@ namespace Parsek.Tests
                     for (int add = calls.FindIndex(AddsModelRenderer); add >= 0;
                         add = calls.FindIndex(add + 1, AddsModelRenderer))
                     {
-                        if (GeneratedMeshes.Contains(name)) continue;
+                        if (GeneratedMeshes.Contains(name) || HeldProps.Contains(name)) continue;
                         sites.Add(name);
                         int set = calls.FindIndex(add, SetsMaterials);
                         if (set < 0 || set + 1 >= calls.Count || !IsApply(calls[set + 1])) bad.Add(name);

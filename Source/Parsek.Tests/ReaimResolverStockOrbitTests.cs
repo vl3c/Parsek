@@ -500,7 +500,7 @@ namespace Parsek.Tests
         [Fact]
         public void AnArrivalTheTurnDoesNotCover_SaysSo()
         {
-            Subject s = Load("duna-one-recorded");
+            Subject s = Load("eve-gilly-recorded");
             Assert.False(s.Plan.OrbitArrivalTurnEligible || s.Plan.LandingTurnEligible);
             var lines = new List<string>();
             List<OrbitSegment> on = Build(s, 0, TransferFoldPolicy.WhereSmaller, lines);

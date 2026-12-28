@@ -7,8 +7,10 @@ SURFACE CHANGE 2026-12-27, the cargo of a supply route (owner rulings, `supply-r
 todo SUPPLY-ROUTE-PARTS-FILL-THE-STATION; seen in the pictures of GUI-20 to GUI-22, which cut a long
 part name off, so the name column went from 250 to 330 wide). In a route's details (3.6),
 Basic and Advanced, one row per delivered item under the `Delivers each run:` line: a tick with the
-item and its recorded amount, and for a stored part `Spaces: - 1 +`. An item left out also leaves
-the `Delivers` line and cell. Four hold texts join: a part at its number of spaces and all cargo left
+item and its recorded amount, and for a stored part `Slots: - 1 +` (first `Spaces:`; the owner asked the same day for "Slots", for a
+hover that says they are inventory slots, and for the number centred between `-` and `+`; the Every
+and Priority numbers are centred too). An item left out also leaves
+the `Delivers` line and cell. Four hold texts join: a part at its number of slots and all cargo left
 out, full and compact. No window, dialog, message or column.
 
 SURFACE CHANGE 2026-12-27, a supply flight is offered without Seal (owner ruling, todo ROUTE-NOT-OFFERED-OPEN-REFLY): in the
@@ -27,6 +29,12 @@ bodies go on to the one the last orbit is around.
 SURFACE CHANGE 2026-12-27, Fly and Seal on a ship that let another one undock (todo
 MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY). No new control: the Missions row of such a ship shows the
 two buttons its own row in the Recordings tab already had.
+
+SURFACE CHANGE 2026-12-27, a failed Re-Fly puts the game back (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD):
+one screen message producer joins (3.14, **109** producers, was 108), no window, dialog, overlay or
+control. `Rewind failed: the game is back as it was before the Re-Fly` (`RewindInvoker.ReturnToGameBeforeReFly`), shown at the
+Space Center through `SettledSceneNotices`, once per Re-Fly that failed after its load. The message of the next
+note is left for a game that could not be put back.
 
 SURFACE CHANGE 2026-12-27, a failed Re-Fly with no ship (todo REFLY-FAILED-LEAVES-A-SHIPLESS-FLIGHT):
 one screen message producer joins (3.14, **108** producers, was 107), no window, dialog, overlay or
@@ -1712,10 +1720,10 @@ stop's cargo in visit order instead, a stop's pickup before its delivery: `Picks
 154.4 LiquidFuel at B.`, `Picks up each run: 154.4 LiquidFuel at B, then delivers 200.0
 LiquidFuel to A.`; `FormatRouteCargoLine`), the cargo rows (since 2026-12-27, `DrawCargoRows` over
 `UI/RouteCargoPresentation.cs`, cached with the legibility: per delivering stop the resources by name,
-then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Spaces: - 1 +`; with more than
+then the part types, `[x] LiquidFuel 200.0` and `[x] 2x EVA Science Kit   Slots: - 1 +`; with more than
 one delivering stop a line `At <stop>:` leads each stop's rows. Tick hover `Ticked: each run delivers
-this. Untick to leave it out.`; Spaces hover `How many inventory spaces this part may fill at the
-destination. Runs stop adding it at this number.`; `-` greys at one space, `+` at 99, both while the
+this. Untick to leave it out.`; Slots hover, on the label and on the number, `Inventory slots this part may fill at the
+destination. Runs stop adding it when it fills this many.`; `-` greys at one slot, `+` at 99, both while the
 item is left out, each with its reason; everything greys in a Mission Rewatch), the next run (`Next launch window on
 <date>; arrives <duration> later.`), the dated hold (`Last run held on <date>: <clause>.`,
 yellow; the date is `Route.LastHoldUT`, the LAST check, so it names the last held run, never
@@ -2530,6 +2538,7 @@ Two have left (117, 2026-12-24, todo LOOPED-DOCK-LIVE-STATION): the loop pair `L
 the two messages of `ParsekRaceCheatHold`, in a race save only.
 One has left (118, 2026-12-26, todo STASH-BUTTON-BECOMES-FLY): `Cannot stash ...`, with its button.
 One has joined (119, 2026-12-27): a failed Re-Fly that closed a flight with no ship (`RewindInvoker.LeaveFlightWithoutShip`).
+One has joined (120, 2026-12-27): a failed Re-Fly that put the game back (`RewindInvoker.ReturnToGameBeforeReFly`).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2552,7 +2561,7 @@ One has joined (119, 2026-12-27): a failed Re-Fly that closed a flight with no s
 | Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun landing: day 30 beats your day 42`, `Mun landing is yours: day 31 beats Bogdan's day 40`, `Mun landing is yours now: day 42`, `Bogdan now holds Mun landing: day 50`, `Bogdan matched your day 42 on Mun landing: you share its points`, `You share Mun landing with Bogdan: day 42`, `Bogdan no longer shares Mun landing with you`; more than two things at once (these and the first dates of the next row) become one line for each player: `Bogdan: 5 milestones, 2 taken from you` (`Bogdan: 5 milestones while you were away, ...` after a load), and for what the player did `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...`). In the color of the one player who did it (R7-10). The time of day joins when both dates are on one day. Never in flight |
 | Multiplayer, a first date | the same 1 | when a sync brings another player's first date with points for a milestone, in that player's color: `Bogdan: Mun landing, day 31 (2nd)` (owner, 2026-12-26); not beside a change of hands that names the same date, not at a newcomer's first sync, once for each, none after the end. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
-| Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game`, `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
+| Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game` (none after the end date, Q-16), `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race load rule | 1 (`Patches/RaceSaveLoadGuardPatch.cs`) | multiplayer design 7.16: `Not loaded: that save is from before the flight of <ship> was merged, and other players may have seen it. To fly earlier, use Rewind.`, `Not loaded: a multiplayer game loads only a save made during a flight that is not merged yet.`, or `Not loaded: that save is not of this multiplayer game.`; the game goes on as it was |
 | Race cheats | 2 (`ParsekRaceCheatHold`) | `KSP's cheats are off in a multiplayer game.`, one per refused control, the same one again only after 2 s; `KSP's cheats were on. They are off in this multiplayer game.`, one per scene that found one on |

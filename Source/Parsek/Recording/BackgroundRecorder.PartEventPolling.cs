@@ -109,7 +109,8 @@ namespace Parsek
         ///                                       DeployableBroken, ShroudJettisoned, LightOn / LightOff, ThermalAnimation*,
         ///                                       ModuleSpinStarted / Stopped, ModuleClipPlayed,
         ///                                       ModulePoseSet
-        ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded
+        ///     [x] CheckEvaState               - EvaJetpackDeployed / EvaJetpackStowed / EvaRagdollStarted / EvaRagdollEnded /
+        ///                                       EvaMotionChanged
         ///                                       (jetpack THRUST is flight-only by nature: a background
         ///                                        kerbal receives no input, so the edge never fires. That
         ///                                        is parity with reality, not a coverage gap.)
@@ -247,6 +248,8 @@ namespace Parsek
                     ParsekLog.Verbose("BgRecorder", $"Part event: {ragdollEvt.Value.eventType} '{partName}' " +
                         $"pid={p.persistentId} (bg vessel {state.vesselPid}, eva)");
                 }
+
+                EvaMotionPoll.Poll(eva, p.persistentId, partName, ut, state.evaMotionTracks, treeRec.PartEvents, "BgRecorder");
             }
         }
 
@@ -261,7 +264,12 @@ namespace Parsek
                 if (p == null) continue;
 
                 var light = p.FindModuleImplementing<ModuleLight>();
-                if (light == null) continue;
+                if (light == null)
+                {
+                    PartStatePoller.PollRemovedLamp(p, state.lightsOn, state.blinkingLights,
+                        state.lightBlinkRates, reusableEventBuffer, ut, BindPollSink(state, treeRec));
+                    continue;
+                }
 
                 var evt = FlightRecorder.CheckLightTransition(
                     p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, state.lightsOn, ut);

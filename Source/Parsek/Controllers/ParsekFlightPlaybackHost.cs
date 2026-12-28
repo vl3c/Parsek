@@ -20,8 +20,6 @@ namespace Parsek
             this.host = host;
         }
 
-        /// <summary>Above this altitude, skip the per-frame terrain clamp (no terrain risk in flight).</summary>
-        const double TerrainClampAltitudeLimit = 10000;
 
 
         private GhostPlaybackState previewGhostState;
@@ -786,7 +784,9 @@ namespace Parsek
 
                 Vector3d pos = e.ghost.transform.position;
                 double alt = body.GetAltitude(pos);
-                if (alt > TerrainClampAltitudeLimit) continue;
+                if (alt > DistanceThresholds.GhostFlight.TerrainClampLeastCeilingMeters
+                    && alt > DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling(
+                        OrbitClearance.ResolveMaxTerrainAltitude(body))) continue;
 
                 double lat = body.GetLatitude(pos);
                 double lon = body.GetLongitude(pos);
@@ -2783,7 +2783,10 @@ namespace Parsek
                 substituted += SubstituteLaunchPath(unit, currentUT, cachedTrajectories);
                 GhostPlaybackLogic.SubstituteAimedLaunch(unit, currentUT, cachedTrajectories);
                 if (!unit.IsReaim || unit.MemberIndices == null)
+                {
+                    GhostPlaybackLogic.SubstituteLeaves(host.Lane.cachedLoopUnits, unit, currentUT, cachedTrajectories);
                     continue;
+                }
                 long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
 
                 for (int m = 0; m < unit.MemberIndices.Length; m++)
@@ -2809,6 +2812,7 @@ namespace Parsek
                     }
                 }
                 substituted += SubstituteLaterPieces(unit, currentUT, cachedTrajectories);
+                GhostPlaybackLogic.SubstituteLeaves(host.Lane.cachedLoopUnits, unit, currentUT, cachedTrajectories);
             }
             if (substituted > 0)
                 ParsekLog.VerboseRateLimited("Reaim", "sub-summary",
@@ -2850,7 +2854,9 @@ namespace Parsek
                 || double.IsNaN(reaimSubstitutionUT)
                 || !host.Lane.cachedLoopUnits.TryGetUnitForMember(index, out GhostPlaybackLogic.LoopUnit unit))
                 return slotTraj;
-            return SelectReaimCopyTrajectory(unit, index, slotTraj, reaimSubstitutionUT, copyCycle);
+            return GhostPlaybackLogic.LeavingTrajectory(host.Lane.cachedLoopUnits, index,
+                SelectReaimCopyTrajectory(unit, index, StationLeaveCoast.Without(slotTraj), reaimSubstitutionUT, copyCycle),
+                reaimSubstitutionUT, copyCycle);
         }
 
         /// <summary>
@@ -2895,17 +2901,13 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, IPlaybackTrajectory piece, long window, out long windowIndex)
         {
             windowIndex = -1;
-            if (!TurnsPieces(unit))
+            if (!GhostPlaybackLogic.TurnsPieces(unit))
                 return piece;
             return Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                 unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                 unit.LaterPieceTransferSegments, piece, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                 window, out windowIndex);
         }
-
-        private static bool TurnsPieces(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.SubstitutesPieces && unit.ReaimSchedule.HasValue
-                && unit.LaterPieceTransferSegments != null && !string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId);
 
         // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN) and
         // the launch pieces of a turned departure, dropped stages included (they are not unit members, but
@@ -2915,14 +2917,35 @@ namespace Parsek
         internal static int SubstituteLaterPieces(
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
-            if (!TurnsPieces(unit))
-                return 0;
+            int besideTheShip = SubstituteLetGo(unit, currentUT, trajectories);
+            if (!GhostPlaybackLogic.TurnsPieces(unit))
+                return besideTheShip;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
-            return SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
+            return besideTheShip + SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
                 + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories)
                 + SubstitutePieces(unit, unit.ReaimPlan.Value.ClimbPieces, transferKey, window, trajectories);
+        }
+
+        // The stages and debris a ship let go on a coast aimed at a moon it passes (GhostPlaybackLogic.LetGoBesideItsShip).
+        private static int SubstituteLetGo(
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
+        {
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            if (!GhostPlaybackLogic.TryGetPassedMoonAim(unit, window, out Parsek.Reaim.IMoonWindowAim aim, out double turnDeg))
+                return 0;
+            int put = 0;
+            for (int i = 0; i < trajectories.Count; i++)
+            {
+                IPlaybackTrajectory recorded = trajectories[i];
+                IPlaybackTrajectory beside = GhostPlaybackLogic.LetGoBesideItsShip(unit, i, recorded, aim, turnDeg);
+                if (ReferenceEquals(beside, recorded))
+                    continue;
+                trajectories[i] = beside;
+                put++;
+            }
+            return put;
         }
 
         private static int SubstitutePieces(

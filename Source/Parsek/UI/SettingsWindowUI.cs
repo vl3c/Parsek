@@ -729,7 +729,7 @@ namespace Parsek
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(new GUIContent("Ghost audio",
-                "Volume for ghost audio: engines, RCS, events. 0% = muted."),
+                "Volume for ghost audio: engines and explosions. 0% = muted."),
                 GUILayout.Width(85));
             float newAudioVol = GUILayout.HorizontalSlider(s.ghostAudioVolume, 0f, 1f);
             GUILayout.Label(

@@ -28,6 +28,39 @@ namespace Parsek
             return unit.Launches.TryGetActive(liveUT, out long cycle) ? cycle : -1;
         }
 
+        /// <summary>Whether the pieces of a turned flight that are no members of the unit take a window's turn too. Pure.</summary>
+        internal static bool TurnsPieces(in LoopUnit unit)
+            => unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.SubstitutesPieces && unit.ReaimSchedule.HasValue
+                && unit.LaterPieceTransferSegments != null && !string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId);
+
+        /// <summary>How the coasts of a landing past a moon are aimed in a window, and by how much its path is turned there. False
+        /// for every other loop and for a window that is flown as recorded.</summary>
+        internal static bool TryGetPassedMoonAim(in LoopUnit unit, long window, out Parsek.Reaim.IMoonWindowAim aim, out double turnDeg)
+        {
+            aim = null;
+            turnDeg = 0.0;
+            if (unit.ReaimPlan?.PassedMoons == null || unit.ReaimPlan.Value.MoonAim == null || unit.ArrivalTurnSource == null)
+                return false;
+            turnDeg = unit.ArrivalTurnSource.TurnDegrees(window);
+            aim = turnDeg != 0.0 ? unit.ReaimPlan.Value.MoonAimIn(window) : null;
+            return aim != null;
+        }
+
+        /// <summary>
+        /// The stages and debris of a landing past a moon that rode with the ship when it let them go on its aimed coast. They are
+        /// no unit members, so only this puts them beside it, unless they are turned as pieces: that does it too, and twice is a
+        /// step too far. <paramref name="recorded"/> itself for everything else.
+        /// </summary>
+        internal static IPlaybackTrajectory LetGoBesideItsShip(
+            in LoopUnit unit, int index, IPlaybackTrajectory recorded, Parsek.Reaim.IMoonWindowAim aim, double turnDeg)
+        {
+            if (recorded == null || recorded.LoopSyncParentIdx < 0 || System.Array.IndexOf(unit.MemberIndices, index) >= 0
+                || System.Array.IndexOf(unit.MemberIndices, recorded.LoopSyncParentIdx) < 0
+                || (TurnsPieces(unit) && unit.ReaimPlan.Value.TryGetSubstitutedPiece(recorded.RecordingId, out _, out _, out _)))
+                return recorded;
+            return aim.TrajectoryOf(recorded, turnDeg) ?? recorded;
+        }
+
         /// <summary>
         /// One rate-limited line per recording while a re-aim window's ghost is drawn on its
         /// recorded launch (<see cref="Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt"/>). The primary

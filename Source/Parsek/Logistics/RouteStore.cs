@@ -76,6 +76,21 @@ namespace Parsek.Logistics
         /// <summary>Read-only view of dormant routes.</summary>
         internal static IReadOnlyList<Route> DormantRoutes => dormantRoutes;
 
+        /// <summary>
+        /// Every route a flight already has: the committed ones, and the dormant ones, which come back by
+        /// themselves. A flight is offered as a candidate only when none of these repeats it: a second route
+        /// made of it would take the dormant one's place for good (<see cref="MaterializeDueDormantRoutes"/>).
+        /// </summary>
+        internal static IReadOnlyList<Route> CommittedAndDormantRoutes()
+        {
+            if (dormantRoutes.Count == 0)
+                return committedRoutes;
+            var all = new List<Route>(committedRoutes.Count + dormantRoutes.Count);
+            all.AddRange(committedRoutes);
+            all.AddRange(dormantRoutes);
+            return all;
+        }
+
         // -----------------------------------------------------------------
         // M6 candidate intent helper: dismissed route-candidate trees.
         // -----------------------------------------------------------------

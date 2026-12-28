@@ -45,7 +45,7 @@ namespace Parsek
         /// </summary>
         internal static string FormatLiveOnlyIncome(GameAction action)
         {
-            string reason = action.IncomeReason ?? "unknown";
+            string reason = ModMoneyScope.DisplayReason(action.IncomeReason) ?? "unknown";
             switch (action.Type)
             {
                 case GameActionType.KerbalHire:
@@ -90,7 +90,7 @@ namespace Parsek
                 string liveOnly = FormatLiveOnlyIncome(action);
                 if (liveOnly != null)
                     return liveOnly;
-                return GetDescriptionCore(action, currentMode) + " (" + action.IncomeReason + ")";
+                return GetDescriptionCore(action, currentMode) + " (" + ModMoneyScope.DisplayReason(action.IncomeReason) + ")";
             }
             return GetDescriptionCore(action, currentMode);
         }

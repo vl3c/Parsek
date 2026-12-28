@@ -92,6 +92,7 @@ namespace Parsek
             MoonStandsOverGroundForTesting = null;
             CirclingBodyForTesting = null;
             CirclingMemberPidForTesting = null;
+            StationsLeft.Forget();
             SceneStationLiveQuery.Shared.ResetForTesting();
         }
 

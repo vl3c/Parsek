@@ -236,12 +236,14 @@ namespace Parsek.Patches
                 return false;
             if (ReFlyAwardTagging.IsSessionLive())
             {
-                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                    "{0} of unloaded vessel '{1}' pid={2} stays with the Re-Fly attempt",
-                    node, vesselName ?? "", pid));
+                // Once for the ship: every node of every body asks.
+                ParsekLog.VerboseRateLimited(Tag, "refly-keeps|" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "{0} of unloaded vessel '{1}' pid={2} stays with the Re-Fly attempt",
+                        node, vesselName ?? "", pid));
                 return false;
             }
-            GameStateRecorder.EnterClockCauseScope(string.Format(CultureInfo.InvariantCulture,
+            GameStateRecorder.EnterQuietClockCauseScope(string.Format(CultureInfo.InvariantCulture,
                 "{0} of unloaded vessel '{1}' pid={2}, which the live flight does not record",
                 node, vesselName ?? "", pid));
             return true;
@@ -250,7 +252,7 @@ namespace Parsek.Patches
         internal static void Exit(bool entered)
         {
             if (entered)
-                GameStateRecorder.ExitClockCauseScope("progress of a vessel the live flight does not record");
+                GameStateRecorder.ExitQuietClockCauseScope("progress of a vessel the live flight does not record");
         }
     }
 

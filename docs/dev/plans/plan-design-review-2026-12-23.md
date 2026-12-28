@@ -3,6 +3,7 @@
 Status 2026-12-23: PAUSED by Vlad ("we need to pause this until we finish the implementation and
 updating work in the other threads"). NOTHING below is approved. Every numbered item carries the mark
 **NEEDS VLAD'S DECISION** and nothing of it is built, not even a small one, before he answers it.
+Answered since: item 12 (2026-12-28, his own request, outside the review).
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each
 finding was checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for
@@ -44,7 +45,7 @@ agent work with tests, M several files with a lane, L a design of its own.
 | 9 | Does a loop keep the end it had when Loop was ticked? | S9-G2 | Yes | M | **NEEDS VLAD'S DECISION** |
 | 10 | Is your own ship no longer listed as left behind after a station visit? | S5-G2 | Yes, both halves | M | **NEEDS VLAD'S DECISION** |
 | 11 | Does "Docked" end when the joined ships leave together? | S11-G1 | Yes | M | **NEEDS VLAD'S DECISION** |
-| 12 | Do replayed kerbals stand, walk and run? | S14-G2 | Yes, on the ground | M to L | **NEEDS VLAD'S DECISION** |
+| 12 | Do replayed kerbals stand, walk and run? | S14-G2 | Yes, on the ground | M to L | **YES 2026-12-28: every animation, built** |
 | 13 | Does a jump name the first alarm it passes? | X1-G4 | Yes, one line in the existing question | S to M | **NEEDS VLAD'S DECISION** |
 | 14 | Do later alarms survive a rewind? | X1-G3 | Yes, those not tied to a ship | M | **NEEDS VLAD'S DECISION** |
 | 15 | Does a route come back running if it was running? | S7-G2 | Yes | S | Re-Fly: **yes** (2026-12-27). Plain rewind: **NEEDS VLAD'S DECISION** |
@@ -251,7 +252,11 @@ re-flyable. His words are in `../supply-routes-index.md` 5.4. The rest of this i
 
 ### 12. Replayed kerbals glide in one pose (S14-G2)
 
-**NEEDS VLAD'S DECISION**
+**YES, 2026-12-28.** Vlad: "build all kerbal animations kits and use them as well as you can, so the kerbals
+don't look just like T pose meshes everywhere, but have some animations for experiments, walking, running,
+jumping, ladders, planting flags etc. and also other cases i might have missed". Built as todo
+KERBAL-REPLAY-ANIMATIONS (design: flight recorder 4.16); it goes past the proposal below: a new event records what
+he does, and ladders, water and floating move too.
 
 - Proposed rule: on the ground a replayed kerbal stands, walks or runs, chosen from his speed. Ladders,
   water and floating keep today's pose. Nothing new is recorded, so old flights gain it too.

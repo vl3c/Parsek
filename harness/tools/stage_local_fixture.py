@@ -160,7 +160,26 @@ def _human(size: int) -> str:
     return "%d B" % size
 
 
-def stage(source: str, leaf: str, keep_quicksaves: bool, force: bool) -> int:
+def without_routes(text: str) -> Tuple[str, int]:
+    """The save without its supply routes, and how many there were: a flight that has a route cannot be looped by hand."""
+    out, depth, routes = [], None, 0
+    for line in text.splitlines(keepends=True):
+        word = line.strip()
+        if depth is None and word == "ROUTES":
+            depth = 0
+        elif depth is None:
+            out.append(line)
+        else:
+            routes += word == "ROUTE" and depth == 1
+            depth += {"{": 1, "}": -1}.get(word, 0)
+            if depth == 0 and word == "}":
+                depth = None
+    if depth is not None:
+        raise ValueError("the ROUTES node of the save does not end")
+    return "".join(out), routes
+
+
+def stage(source: str, leaf: str, keep_quicksaves: bool, force: bool, drop_routes: bool = False) -> int:
     reason = validate_leaf(leaf)
     if reason:
         sys.stderr.write("--as %r is %s\n" % (leaf, reason))
@@ -194,6 +213,14 @@ def stage(source: str, leaf: str, keep_quicksaves: bool, force: bool) -> int:
         shutil.copy2(src, dst)
         total += os.path.getsize(dst)
 
+    if drop_routes:
+        staged = os.path.join(target, "persistent.sfs")
+        with open(staged, encoding="utf-8", newline="") as fh:
+            text, routes = without_routes(fh.read())
+        with open(staged, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+        sys.stdout.write("supply routes taken out of the staged copy: %d\n" % routes)
+
     # Provenance, written as a SIBLING file rather than inside the fixture: the staged
     # directory is copytree'd into the KSP instance verbatim, and a stray file in a save
     # folder is the kind of thing that shows up in a diff of a produced save later.
@@ -203,6 +230,8 @@ def stage(source: str, leaf: str, keep_quicksaves: bool, force: bool) -> int:
         fh.write("files: %d copied, %d skipped\n" % (len(copy), len(skipped)))
         fh.write("bytes: %d\n" % total)
         fh.write("quicksaves: %s\n" % ("kept" if keep_quicksaves else "dropped"))
+        if drop_routes:
+            fh.write("supply routes: taken out\n")
 
     sys.stdout.write("staged %s -> %s\n" % (os.path.abspath(source), target))
     sys.stdout.write("  %d file(s), %s (%d skipped)\n"
@@ -269,6 +298,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     help="drop quicksave / backup .sfs files and their .loadmeta "
                          "siblings (keeps persistent.sfs, persistent.loadmeta and "
                          "every Parsek/ sidecar)")
+    ap.add_argument("--drop-routes", action="store_true",
+                    help="take the supply routes out of the staged copy, so that their flights can be looped by hand")
     ap.add_argument("--force", action="store_true",
                     help="replace an existing staged fixture of the same name")
     args = ap.parse_args(list(argv) if argv is not None else None)
@@ -284,7 +315,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stderr.write("both --from <save dir> and --as <leaf> are required "
                          "(or use --list / --remove)\n")
         return 2
-    return stage(args.source, args.leaf, not args.no_quicksaves, args.force)
+    return stage(args.source, args.leaf, not args.no_quicksaves, args.force, args.drop_routes)
 
 
 if __name__ == "__main__":
