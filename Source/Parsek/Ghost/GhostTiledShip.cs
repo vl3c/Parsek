@@ -152,6 +152,10 @@ namespace Parsek
         internal Vessel.Situations Situation { get; private set; }
         internal ulong Key { get; private set; }
 
+        /// <summary>What the reduced look of a far ghost switched off, null at full looks: tiles that are
+        /// ready only then join it.</summary>
+        internal List<Renderer> Reduced { get; set; }
+
         private GhostTileShieldTag[] tags;
         private readonly List<Tiles> tiles = new List<Tiles>();
         private readonly List<Material> glowMaterials = new List<Material>(); // by shield, null until it glows
@@ -247,6 +251,11 @@ namespace Parsek
         private void Ask()
         {
             if (asked || Links == null) return;
+            if (Array.TrueForAll(tags, tag => tag == null))
+            {
+                enabled = false; // the mod is not installed: the ghost has no shield part, and nothing lays tiles
+                return;
+            }
             asked = true;
             if (Key == 0)
             {
@@ -288,6 +297,12 @@ namespace Parsek
                         cold = renderers[0].sharedMaterials,
                     };
                     tiles.Add(laid);
+                    foreach (MeshRenderer r in renderers)
+                    {
+                        if (Reduced == null || !r.enabled) continue;
+                        r.enabled = false;
+                        Reduced.Add(r);
+                    }
                     PaintSoot(laid, 0f);
                     Show(laid);
                 }

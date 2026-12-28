@@ -768,6 +768,8 @@ namespace Parsek
                 state.fidelityDisabledRenderers.Add(renderers[i]);
             }
             state.fidelityReduced = true;
+            GhostTiledShip tiled = state.ghost.GetComponentInChildren<GhostTiledShip>(true);
+            if (tiled != null) tiled.Reduced = state.fidelityDisabledRenderers;
             ParsekLog.Verbose("Visual",
                 $"ReduceFidelity: disabled {state.fidelityDisabledRenderers.Count}/{renderers.Length} renderers, "
                 + $"anchorDist={RenderingZoneManager.FormatDistanceForLog(state.lastDistance)}");
@@ -793,6 +795,8 @@ namespace Parsek
                 }
                 ParsekLog.Verbose("Visual", $"RestoreGhostFidelity: re-enabled {restored} renderers");
                 state.fidelityDisabledRenderers = null;
+                GhostTiledShip tiled = state.ghost != null ? state.ghost.GetComponentInChildren<GhostTiledShip>(true) : null;
+                if (tiled != null) tiled.Reduced = null;
                 // A smoke trail the air-density fade hid while fidelity was reduced is among the
                 // re-enabled renderers; hide it again (the fade only writes on a level change).
                 if (state.engineInfos != null)

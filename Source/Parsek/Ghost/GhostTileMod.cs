@@ -20,7 +20,7 @@ namespace Parsek
         {
             "LoadTextures", "ParseRamp", "SetupVisuals", "ConvertAblator", "RequestBuild", "ApplyChar", "GlowColor",
             "ClassicCaps", "CoverOfParent", "UsedFraction", "glowRamp", "glowFlatColor", "ramp", "finishModule",
-            "ablator", "hosts", "ablativeResource", "gate", "finished", "running", "activeJob", "blocked", "targets", "lastResult",
+            "ablator", "hosts", "areaLimited", "ablativeResource", "gate", "finished", "running", "activeJob", "blocked", "targets", "lastResult",
             "coveredArea", "smoothHull", "smoothHullInit", "weathering", "surfaceCache", "lastJob", "seats",
             "tileTemplate", "jointTemplate", "backTemplate", "carbonTemplate", "classicTemplate",
         };
@@ -32,6 +32,10 @@ namespace Parsek
 
         private readonly Type shield;
         private readonly Type host;
+        // Read while a failed build is cleared away, which must not fail in turn: checked in the constructor.
+        private readonly FieldInfo activeJob;
+        private readonly FieldInfo cancelled;
+        private readonly FieldInfo seats;
         private readonly Dictionary<string, MemberInfo> found = new Dictionary<string, MemberInfo>();
 
         internal readonly Func<Vector3, Vector3, bool, float> DirectionFactor;
@@ -48,6 +52,14 @@ namespace Parsek
             DirectionFactor = Bind<Func<Vector3, Vector3, bool, float>>(weathering, "DirectionFactor");
             HeatStep = Bind<Func<float, float, float>>(weathering, "HeatStep");
             HeatAmount = Bind<Func<float, float>>(weathering, "HeatAmount");
+            foreach (string name in ShieldMembers) Member(shield, name);
+            foreach (string name in HostMembers) Member(host, name);
+            activeJob = Member(shield, "activeJob") as FieldInfo;
+            cancelled = activeJob == null ? null : Member(activeJob.FieldType, "Cancelled") as FieldInfo;
+            seats = Member(shield, "seats") as FieldInfo;
+            if (activeJob == null || activeJob.IsStatic || cancelled?.FieldType != typeof(bool) || cancelled.IsStatic
+                || seats == null || !seats.IsStatic)
+                throw new MissingMemberException(shield.Name, "activeJob, Cancelled or seats");
         }
 
         private static T Bind<T>(Type type, string method) where T : class
@@ -119,10 +131,13 @@ namespace Parsek
             return job;
         }
 
+        /// <summary>Whether the player gave the shield an area; one without tiles its whole part.</summary>
+        internal bool AreaLimited(PartModule module) => Get<bool>(module, "areaLimited");
+
         internal void Cancel(PartModule module)
         {
-            object job = Get(module, "activeJob");
-            if (job != null) ((FieldInfo)Member(job.GetType(), "Cancelled")).SetValue(job, true);
+            object job = activeJob.GetValue(module);
+            if (job != null) cancelled.SetValue(job, true);
         }
 
         /// <summary>Hangs the finished tiles on the pieces they lie on, as the mod does in flight.</summary>
@@ -225,9 +240,9 @@ namespace Parsek
         /// <summary>The mod notes once per scene which hull a glued part sits on; Parsek's own go again.</summary>
         internal void ForgetSeats(IEnumerable<Part> parts)
         {
-            if (!(((FieldInfo)Member(shield, "seats")).GetValue(null) is IDictionary seats)) return;
+            if (!(seats.GetValue(null) is IDictionary known)) return;
             foreach (Part part in parts)
-                if (!ReferenceEquals(part, null)) seats.Remove(part);
+                if (!ReferenceEquals(part, null)) known.Remove(part);
         }
     }
 }

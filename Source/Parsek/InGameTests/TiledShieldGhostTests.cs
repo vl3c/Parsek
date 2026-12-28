@@ -238,7 +238,7 @@ namespace Parsek.InGameTests
             Transform realRoot = real.rootPart.transform;
             Transform ghostRootPart = GhostVisualBuilder.FindGhostPartTransform(ghostRoot, real.rootPart.persistentId);
             List<MeshRenderer> wanted = shields.SelectMany(HostsOf).ToList(), shown = tiles.ShownTiles();
-            string Names(IEnumerable<MeshRenderer> of) => string.Join(" ", of.Select(r => r.transform.parent.name).OrderBy(n => n, StringComparer.Ordinal));
+            string Names(IEnumerable<MeshRenderer> of) => string.Join(" ", of.Select(PieceOf).OrderBy(n => n, StringComparer.Ordinal));
             ParsekLog.Info(Tag, "real tiles on: " + Names(wanted) + "; ghost tiles on: " + Names(shown));
             InGameAssert.AreEqual(wanted.Count, shown.Count, "as many pieces of hull carry tiles");
             Transform flap = GhostVisualBuilder.FindGhostPartTransform(ghostRoot, real.parts[FinAt].persistentId);
@@ -249,24 +249,36 @@ namespace Parsek.InGameTests
             foreach (MeshRenderer own in wanted)
             {
                 Vector3 at = Middle(own, realRoot);
-                MeshRenderer twin = shown.OrderBy(r => r.transform.parent.name == own.transform.parent.name ? 0 : 1)
+                MeshRenderer twin = shown.OrderBy(r => PieceOf(r) == PieceOf(own) ? 0 : 1)
                     .ThenBy(r => (Middle(r, ghostRootPart) - at).sqrMagnitude).First();
                 float apart = (Middle(twin, ghostRootPart) - at).magnitude;
                 worst = Mathf.Max(worst, apart);
                 int realVertices = VerticesOf(own), ghostVertices = VerticesOf(twin);
                 string what = string.Format(IC, "tiles on {0}: real {1} vertices, ghost {2}, {3:F4} m apart",
-                    own.transform.parent.name, realVertices, ghostVertices, apart);
+                    PieceOf(own), realVertices, ghostVertices, apart);
                 ParsekLog.Info(Tag, what);
-                InGameAssert.IsTrue(own.transform.parent.name == twin.transform.parent.name && apart < 0.02f
+                InGameAssert.IsTrue(PieceOf(own) == PieceOf(twin) && apart < 0.02f
                     && Mathf.Abs(realVertices - ghostVertices) <= 0.02f * realVertices, what);
                 Material a = own.sharedMaterials[0], b = twin.sharedMaterials[0];
                 InGameAssert.AreEqual(a.shader.name, b.shader.name, "the tiles' shader");
                 foreach (string t in a.GetTexturePropertyNames())
-                    InGameAssert.AreEqual(a.GetTexture(t), b.GetTexture(t), "the tiles' picture " + t);
+                    InGameAssert.AreEqual(PictureOf(a.GetTexture(t)), PictureOf(b.GetTexture(t)), "the tiles' picture " + t);
             }
             ParsekLog.Info(Tag, string.Format(IC, "real and ghost tiles alike: pieces={0} tiles={1} worst={2:F4} shader='{3}'",
                 shown.Count, tiles.Set.shields.Sum(s => s.tiles), worst, shown[0].sharedMaterial.shader.name));
         }
+
+        /// <summary>The piece of hull below the tiles. A part's own object has another name on a ghost.</summary>
+        private static string PieceOf(MeshRenderer tiles)
+        {
+            Transform piece = tiles.transform.parent;
+            Part part = piece.GetComponent<Part>();
+            return part != null ? "ghost_part_" + part.persistentId.ToString(IC) : piece.name;
+        }
+
+        // By name and size: each shield makes its own one-pixel pictures for the slots a pattern leaves out.
+        private static string PictureOf(Texture picture)
+            => picture == null ? "none" : string.Format(IC, "{0} {1}x{2}", picture.name, picture.width, picture.height);
 
         private static bool HasParent(Transform t, string name)
         {
@@ -351,8 +363,11 @@ namespace Parsek.InGameTests
             try
             {
                 GhostTiledShip tiles = TilesOf(ghost.Build.root);
+                GhostPlaybackLogic.ReduceGhostFidelity(ghost.State);
                 IEnumerator laid = UntilLaid(tiles);
                 while (laid.MoveNext()) yield return laid.Current;
+                InGameAssert.IsTrue(tiles.ShownTiles().Count > 0 && tiles.ShownTiles().All(r => !r.enabled), "tiles that come to a far ghost are not drawn");
+                GhostPlaybackLogic.RestoreGhostFidelity(ghost.State);
                 Transform PartOf(int index) => GhostVisualBuilder.FindGhostPartTransform(ghost.Build.root, PidOf(index));
                 Transform tank = PartOf(TankAt), bay = PartOf(BayAt), fin = PartOf(FinAt);
                 List<MeshRenderer> On(Transform part) => tiles.ShownTiles().Where(r => r.transform.IsChildOf(part)).ToList();
@@ -486,17 +501,24 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
-            Description = "A ghost at the Space Center wears the tiles of its ship too")]
+            Description = "A ghost at the Space Center wears the tiles of its ship too, and a second shield on a tank that is covered stays empty")]
         public IEnumerator TilesAtTheSpaceCenter()
         {
             AvailablePart shield = Shield();
             int vessels = FlightGlobals.Vessels.Count, parts = Part.allParts.Count;
-            GhostCoOrbitalRig.LiveGhost ghost = GhostOf(Ship(shield, new uint[] { 1, 2, 3, 4, 5, 6, 7 }));
+            ConfigNode ship = Ship(shield, new uint[] { 1, 2, 3, 4, 5, 6, 7 });
+            int second = ship.GetNodes("PART").Length;
+            ConfigNode again = ship.GetNodes("PART")[TankShield].CreateCopy();
+            again.SetValue("persistentId", PidOf(second).ToString(IC), true);
+            ship.AddNode(again);
+            GhostCoOrbitalRig.LiveGhost ghost = GhostOf(ship);
             try
             {
                 GhostTiledShip tiles = TilesOf(ghost.Build.root);
                 IEnumerator laid = UntilLaid(tiles);
                 while (laid.MoveNext()) yield return laid.Current;
+                InGameAssert.IsTrue(tiles.Set.shields.All(s => (s.tiles > 0) == (s.partIndex != second)),
+                    "all shields have tiles but the second one on the tank");
                 List<MeshRenderer> shown = tiles.ShownTiles();
                 InGameAssert.IsTrue(shown.Count >= 3 && shown.All(r => VerticesOf(r) > 0), "every shield has tiles: " + shown.Count.ToString(IC));
                 ParsekLog.Info(Tag, string.Format(IC, "tiles at the Space Center: pieces={0} tiles={1}",

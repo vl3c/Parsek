@@ -133,8 +133,6 @@ namespace Parsek
             "sets={0} pooled={1} waiting={2} working={3}", sets.Count, pooled, waiting.Count,
             instance != null && instance.job != null);
 
-        internal static bool Idle => waiting.Count == 0 && (instance == null || instance.job == null);
-
         /// <summary>The ship's tiles, null until they are made (the ship is told).</summary>
         internal static GhostTileSet Request(GhostTiledShip ship)
         {
@@ -420,7 +418,8 @@ namespace Parsek
             {
                 if (shield.models != null || shield.requested || MustWait(shield)) continue;
                 shield.requested = true;
-                if (shield.copy.parent == null) shield.models = new List<GhostTileModel>(); // hangs on nothing: no tiles
+                if (shield.copy.parent == null || StaysEmpty(shield))
+                    shield.models = new List<GhostTileModel>(); // hangs on nothing, or the hull is taken: no tiles
                 else OnStage(() =>
                 {
                     if (!mod.Request(shield.module)) throw new InvalidOperationException("the mod gave the build up");
@@ -432,12 +431,26 @@ namespace Parsek
         private bool MustWait(GhostTileShield shield)
         {
             foreach (GhostTileShield other in job.set.shields)
-                if (other != shield && other.models == null && GhostTilePlan.WaitsFor(
-                        job.ship.Links[shield.partIndex].Parent, shield.copy.persistentId,
-                        job.ship.Links[other.partIndex].Parent, other.copy.persistentId))
+                if (other.models == null && IsOlder(other, shield)) return true;
+            return false;
+        }
+
+        /// <summary>The mod's own rule for two shields on one hull, of which one covers all of it. Outside
+        /// flight it looks for the other shield in the editor's ship alone and would lay both.</summary>
+        private bool StaysEmpty(GhostTileShield shield)
+        {
+            if (HighLogic.LoadedSceneIsFlight) return false;
+            foreach (GhostTileShield other in job.set.shields)
+                if (other.models?.Count > 0 && IsOlder(other, shield)
+                    && !(mod.AreaLimited(shield.module) && mod.AreaLimited(other.module)))
                     return true;
             return false;
         }
+
+        private bool IsOlder(GhostTileShield other, GhostTileShield shield)
+            => other != shield && GhostTilePlan.WaitsFor(
+                job.ship.Links[shield.partIndex].Parent, shield.copy.persistentId,
+                job.ship.Links[other.partIndex].Parent, other.copy.persistentId);
 
         // The copies are active, with colliders and all, for the length of this call only.
         private void OnStage(Action work)
