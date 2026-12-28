@@ -3,7 +3,7 @@ id = "RACE-54-extra-entries"
 tier = "operator"
 # =====================================================================================
 # THE SCORING TABLE'S EXTRA ENTRIES, FLOWN (multiplayer R7-15; design docs/dev/design-competitive-multiplayer.md 7.9
-# "Extra entries"; docs/dev/plans/multiplayer/r7-owner-review.md). AUTHORED 2026-12-28; flown once without the grounds.
+# "Extra entries"; docs/dev/plans/multiplayer/r7-owner-review.md). AUTHORED 2026-12-28; flown twice, no entry missing in the second.
 #
 # WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
 #   one place  In Ana's save and in Bob's stock draws Kerbin's green monolith at the same spot, and it stands there: the save
@@ -24,7 +24,9 @@ tier = "operator"
 #              sub-orbit. At the first level the runway and the pad are tagged `Runway` and `LaunchPad` alone, and the grounds `KSC`,
 #              so each entry needs a landing of its own (run 2026-12-28_1940: the first two did not bring the third).
 #   anomaly    The active ship can be controlled and comes within the object's range, which may be as little as 100 m: the lane
-#              hangs it 60 m over `Monolith01`, where stock's ease-in lets it down a few metres in 3 s.
+#              hangs it 60 m over `Monolith01`, where stock's ease-in lets it down a few metres in 3 s. It goes to
+#              75 km over the object first: the way there brings five steps of the distance record, and paid in the tenth of a second in
+#              which the way down cuts the recording they trip the ledger's check (todo EARNINGS-CHECK-CUT-IN-MERGED-PAY).
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race54LaneLogTests (xUnit) plays these steps with two saves and a shared
 # folder on the disk through the game's own setup, exchange, import and seam formatters, and matches every pattern below.
@@ -46,10 +48,10 @@ tier = "operator"
 # firsts RCB-1's. That no word names the anomaly is LadderAchievementsTests': a marked date brings no message, so this lane
 # could not see one. The sets (all moons, flags on worlds) and the other worlds' anomalies are flown by nobody.
 #
-# TIME. One boot, two new games, one load, one editor and one launch: 140 to 170 s expected, by RACE-6 without its rewatch.
+# TIME. One boot, two new games, one load, one editor and one launch: 145 to 175 s expected, by RACE-6 without its rewatch.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-6 has no landing, and a moved space center needs the second player
-# to fly; (2) six explicit-UT waits, 3 to 15 s, each keyed on a mark; (3)-(5) no burns or coasts; (6) every step is
+# to fly; (2) seven explicit-UT waits, 3 to 15 s, each keyed on a mark; (3)-(5) no burns or coasts; (6) every step is
 # deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was; (8) operator, as every
 # race lane; (9) flight_efficiency.py after a flight.
 # =====================================================================================
@@ -69,7 +71,7 @@ sharedFolder = "empty"
 [driver]
 kind = "seam"
 # Budgets: 2 LoadGame and 2 RaceSetup 300 each, 2 RunTests 120, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
-# 6 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 3120; runtime 3420 adds the reads and FlushAndQuit.
+# 7 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 3240; runtime 3540 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
 
@@ -95,6 +97,9 @@ steps = [
   { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "pad", alt = "75000" }, expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race54-b-in-space" }, label = "space",       expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "${space.ut+5}", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "Monolith01", alt = "75000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race54-b-over-anomaly" }, label = "over",    expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${over.ut+3}", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "CheatTeleport",    args = { op = "position-direct", body = "Kerbin", at = "Monolith01", alt = "60" }, expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race54-b-at-anomaly" }, label = "anomaly",   expect = "OK" },
   { cmd = "WarpToUT",         args = { ut = "${anomaly.ut+3}", maxRate = "1" },              expect = "OK", budget = 120 },
@@ -153,7 +158,7 @@ required = [
   "NearestAnomaly: slot=0 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=1 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=2 name=\\S+ meters=\\d{5,7}\\s[\\s\\S]*?NearestAnomaly: slot=3 name=\\S+ meters=\\d{5,7}\\s",
 
   # ---- stock completes each of them, where it was flown ----
-  "MISSIONMARK label=race54-b-in-space ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=Monolith01 alt=60 [\\s\\S]*?Game state: MilestoneAchieved 'POIKerbinMonolith01' [\\s\\S]*?MISSIONMARK label=race54-b-on-runway ut=",
+  "MISSIONMARK label=race54-b-over-anomaly ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=Monolith01 alt=60 [\\s\\S]*?Game state: MilestoneAchieved 'POIKerbinMonolith01' [\\s\\S]*?MISSIONMARK label=race54-b-on-runway ut=",
   "MISSIONMARK label=race54-b-at-anomaly ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=runway alt=0 [\\s\\S]*?Game state: MilestoneAchieved 'RunwayLanding' [\\s\\S]*?MISSIONMARK label=race54-b-back-on-pad ut=",
   "MISSIONMARK label=race54-b-on-runway ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=pad alt=0 [\\s\\S]*?Game state: MilestoneAchieved 'LaunchPadLanding' [\\s\\S]*?MISSIONMARK label=race54-b-on-grounds ut=",
   "MISSIONMARK label=race54-b-back-on-pad ut=[\\s\\S]*?cheatteleport position: [^\\n]* body=Kerbin at=grounds alt=0 [\\s\\S]*?Game state: MilestoneAchieved 'KSCLanding' [\\s\\S]*?MISSIONMARK label=race54-b-flew ut=",
@@ -172,7 +177,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 3420
+budgetSeconds = 3540
 
 [retry]
 policy = "none"

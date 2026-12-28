@@ -3550,13 +3550,26 @@ Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `S
 
 ---
 
+## EARNINGS-CHECK-CUT-IN-MERGED-PAY: the commit's money check reports a mismatch when a flight is cut within 0.1 s of a payout [FILED 2026-12-28 from RACE-54, run `2026-12-28_2113_RACE-54-extra-entries`; OPEN; log only, no money is wrong; single player too, belongs on main]
+
+- Seen: at the commit `[WARN] Earnings reconciliation (funds): store delta=240000.0 vs ledger emitted delta=144000.0` over [2.7,10.8] and its mirror `0.0 vs 96000.0` over [10.8,30.1], each with
+  its `[ERROR] Science reconcile dump (commit)`. An anomaly was paid at ut 10.80 and five steps of the distance record at 10.82, the very moment at which the optimizer cut the flight in two.
+- Cause: `GameStateStore.AddEvent` merges the funds, science and reputation events of one reason that come within `ResourceCoalesceEpsilon` (0.1 s), and the merged event keeps the first one's time.
+  The milestones are not merged. `RetagEventsForSplitSecondHalf` moves what is at or after the cut to the second piece, so the later milestone goes there and all of its pay stays with the first.
+  `ReconcileEarningsWindow` then compares each piece alone. The two differences are equal and opposite.
+- What it can hit: any flight whose cut falls within 0.1 s after a payout, such as reaching space or another world together with a record. A lane that forbids `[Parsek][ERROR]` turns red on it.
+- Fix idea: when two pieces of one tree commit meet at a cut and their differences cancel out, log one Verbose line for the pair. A pair that does not cancel out must still warn, and so must a single piece.
+- RACE-54 avoids it since: it gets the distance records before the move that cuts the recording.
+
+---
+
 ## MP-EXTRA-MILESTONES: achievements as extra entries of the scoring table [BUILT 2026-12-28, unit tests green; OPEN: lane RACE-54 to be flown green; multiplayer R7-15, design 7.9 "Extra entries"]
 
 What: 23 rows, 683 points, beside the 93 rows, which are unchanged: the first anomaly on each of 15 worlds, landings at the own space center, runway and pad,
 all moons of Kerbin and of Jool, flags on 5, 10 and 14 worlds (`RaceCore/LadderAchievements.cs`, `RaceSets.cs`). A new game's green monoliths stand where the race id puts them, the same for every player.
 
 First flight (2026-12-28_1940): the anomaly and the landings on the runway and the pad complete at a moved space center; they do not bring the space center landing, which stock gives for the
-grounds alone at the first level. The hover says so now and the lane lands there too.
+grounds alone at the first level. The hover says so now and the lane lands there too. Second flight (_2113): all five entries came; red on EARNINGS-CHECK-CUT-IN-MERGED-PAY alone.
 
 Checked by RACE-54: the landings at a moved space center, the green monolith of Kerbin in one place in two saves, no other anomaly within 10 km of a pad (Kerbin's
 `Monolith00`, about 2.1 km from stock's pad, is left out for that), and one anomaly and the landings read in the other player's save. Not to be flown: the sets and the other worlds' anomalies.

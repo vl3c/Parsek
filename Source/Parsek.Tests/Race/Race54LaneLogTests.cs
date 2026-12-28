@@ -68,6 +68,7 @@ namespace Parsek.Tests.Race
             Begin(inFlight: true);
             Label("race54-b-on-pad");
             MoveTo("pad", 75000, "race54-b-in-space", "ReachedSpace");
+            MoveTo("Monolith01", 75000, "race54-b-over-anomaly", "RecordsDistance");
             MoveTo("Monolith01", 60, "race54-b-at-anomaly", "POIKerbinMonolith01");
             MoveTo("runway", 0, "race54-b-on-runway", "RunwayLanding");
             MoveTo("pad", 0, "race54-b-back-on-pad", "LaunchPadLanding");
