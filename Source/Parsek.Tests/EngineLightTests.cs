@@ -173,14 +173,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheBudget_FollowsTheFrameBefore_AndForgetsAPause()
+        public void TheBudget_FollowsTheFrameBefore_AndIsNeverExceeded()
         {
             bool[] Frame(int frame) => new[] { 40.0, 10.0, 30.0, 20.0 }
                 .Select(d => EngineLightBudget.Allows(d, 8, frame)).ToArray();
-            Assert.Equal(new[] { true, true, true, true }, Frame(1000));
+            // No frame before to go by: the first ones drawn get what fits.
+            Assert.Equal(new[] { true, true, true, false }, Frame(1000));
             Assert.Equal(new[] { false, true, true, true }, Frame(1001));
             Assert.Equal(new[] { false, true, true, true }, Frame(1002));
-            Assert.Equal(new[] { true, true, true, true }, Frame(1010));
+            Assert.Equal(new[] { true, true, true, false }, Frame(1010));
+            // Ghosts at one and the same distance do not all slip in.
+            for (int frame = 1020; frame < 1023; frame++)
+                Assert.Equal(3, Enumerable.Range(0, 6).Count(_ => EngineLightBudget.Allows(25.0, 8, frame)));
         }
 
         [Theory]
