@@ -2999,7 +2999,7 @@ The flight of `refly-autopilot` lasts 145.000000000016 s and its loop repeats ev
 `OverlapCadenceSeconds` (`MissionLoopUnitBuilder.WholePeriods.cs`) comes out 1.6e-11 s under the flight, and
 `GhostPlaybackLogic.UnitMemberOverlaps` takes the loop for one whose ships overlap. The engine then plays it on the path for
 overlapping ships (`UpdateUnitMemberSelfOverlap`), and in a multiplayer game its launches are not told to the others
-(`shorter-than-the-flight`): they see that flight once. By the numbers the ships overlap for far less than a frame; not
+(`shorter-than-the-flight`, held by `LaunchListTests.ALoopThatCannotBeSaid_IsLeftOut_AndNoLaunchOfItIsAskedFor`): they see that flight once. By the numbers the ships overlap for far less than a frame; not
 looked at in the game.
 
 Likely fix, not tried: never let the rounded period be under the flight, as `MissionLoopUnitBuilder.StaticCuts.cs` does

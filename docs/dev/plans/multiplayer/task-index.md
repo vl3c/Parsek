@@ -1,6 +1,6 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 249 tasks are merged into `multiplayer` and 11 spikes are
+In progress: work resumed on 2026-12-21. 238 tasks are merged into `multiplayer` and 11 spikes are
 flown; 18 are left, in 19 pull requests (the total row of section A, checked against the merged pull requests on
 2026-12-28). One of the 18 is merged in part (R4-11; section A). The other counts, the waves and the chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
 rows of section A and the merged pull requests.
