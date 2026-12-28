@@ -40,6 +40,7 @@ namespace Parsek.Tests
             { "Parsek.GhostVisualBuilder::CreateSoftCircleTexture new Texture2D x1", "registered by its dust and jetpack callers; the explosion caches one" },
             { "Parsek.GhostVisualBuilder::GenerateFairingConeMesh new Mesh x1", "registered by BuildFairingVisual" },
             { "Parsek.GhostVisualBuilder::GetFairingPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per part and variant" },
+            { "Parsek.GhostVisualBuilder::GetPaintedPanelMaterial new Material x1", "fairingPanelMaterialCache, shared per look" },
             { "Parsek.MapMarkerRenderer::EnsureResources new Texture2D x1", "not a ghost's: one map icon" },
             { "Parsek.ParsekUI::CreateRuleLineStyle new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.ParsekUI::MakeOpaqueCopy new Texture2D x1", "not a ghost's: a window style" },

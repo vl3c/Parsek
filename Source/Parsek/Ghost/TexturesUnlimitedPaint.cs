@@ -38,7 +38,7 @@ namespace Parsek
     /// </summary>
     internal sealed class TexturesUnlimitedPaint : IGhostPaintReader
     {
-        internal const string SwitchModule = "KSPTextureSwitch";
+        internal const string SwitchModule = ProceduralPartShape.PaintModuleName;
         internal const string VariantModule = "TUPartVariant";
 
         internal const string SwitchSetKey = "currentTextureSet";
@@ -258,26 +258,22 @@ namespace Parsek
                 if (v.Value.SetName == null) continue;
                 object set = FindSet(v.Key, v.Value.ModelShader ? FindModelShaderSetMethod : FindSetMethod, v.Value.SetName);
                 if (set == null) continue;
-                object data = ((Array)ProceduralPartCopy.FieldOf(set.GetType(), MaterialsField).GetValue(set)).GetValue(0);
-                Call(data, "apply", panel, false);
-                Call(data, "applyRecoloring", panel, ColoursOf(set, v.Value.Colours));
+                object data = ((Array)ModMembers.FieldOf(set.GetType(), MaterialsField).GetValue(set)).GetValue(0);
+                ModMembers.Call(data, "apply", panel, false);
+                ModMembers.Call(data, "applyRecoloring", panel, ColoursOf(set, v.Value.Colours));
             }
         }
 
-        private static void Call(object target, string method, params object[] args)
-            => (ProceduralPartCopy.MethodOf(target.GetType(), method, args)
-                ?? throw new MissingMethodException(target.GetType().Name, method)).Invoke(target, args);
-
         private static Array ColoursOf(object set, string saved)
         {
-            var own = (Array)ProceduralPartCopy.FieldOf(set.GetType(), DefaultColoursField).GetValue(set);
+            var own = (Array)ModMembers.FieldOf(set.GetType(), DefaultColoursField).GetValue(set);
             return saved == null ? own : ParseColours(own.GetType().GetElementType(), saved);
         }
 
         private static void Enable(object set, Transform root, string savedColours, GhostPaintCopy copy)
         {
             Material[] before = copy.FirstMaterials();
-            Call(set, EnableMethod, root, ColoursOf(set, savedColours), false);
+            ModMembers.Call(set, EnableMethod, root, ColoursOf(set, savedColours), false);
             if (ReplacesMaterials(set)) copy.MarkReplaced(before);
         }
 
@@ -294,7 +290,7 @@ namespace Parsek
         // "create" gives the mesh a new material, "update" writes on the one it has.
         private static bool ReplacesMaterials(object set)
         {
-            foreach (object data in (Array)ProceduralPartCopy.FieldOf(set.GetType(), MaterialsField).GetValue(set))
+            foreach (object data in (Array)ModMembers.FieldOf(set.GetType(), MaterialsField).GetValue(set))
                 if (string.Equals(Text(data, "mode"), "update", StringComparison.OrdinalIgnoreCase)) return false;
             return true;
         }
@@ -307,7 +303,7 @@ namespace Parsek
             object container = Field(module, SetListField);
             if (container == null) throw new MissingFieldException(SwitchModule, SetListField);
             object found = null;
-            foreach (object set in (Array)ProceduralPartCopy.FieldOf(container.GetType(), SetListField).GetValue(container))
+            foreach (object set in (Array)ModMembers.FieldOf(container.GetType(), SetListField).GetValue(container))
             {
                 if (set == null) return null;
                 if (found == null && Text(set, "name") == setName) found = set;
@@ -358,7 +354,7 @@ namespace Parsek
         }
 
         private static object Field(object target, string name)
-            => ProceduralPartCopy.FieldOf(target.GetType(), name)?.GetValue(target);
+            => ModMembers.FieldOf(target.GetType(), name)?.GetValue(target);
 
         private static string Text(object target, string name) => Field(target, name) as string;
     }

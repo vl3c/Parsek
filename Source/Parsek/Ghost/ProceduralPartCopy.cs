@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using static Parsek.ModMembers;
 
 namespace Parsek
 {
@@ -25,8 +26,6 @@ namespace Parsek
     {
         private const string Tag = "GhostVisual";
         internal const int MaxCopies = 200;
-        private const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public
-            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
         private sealed class Entry
         {
@@ -402,44 +401,5 @@ namespace Parsek
 
         private static PartModule Required(Part copy, string moduleName)
             => Find(copy, moduleName) ?? throw new MissingMemberException(moduleName);
-
-        internal static FieldInfo FieldOf(Type type, string name)
-        {
-            for (; type != null; type = type.BaseType)
-            {
-                FieldInfo f = type.GetField(name, AnyInstance);
-                if (f != null) return f;
-            }
-            return null;
-        }
-
-        private static object Get(object target, string field)
-            => target == null ? null : FieldOf(target.GetType(), field)?.GetValue(target);
-
-        private static void Set(object target, string field, object value)
-            => FieldOf(target.GetType(), field)?.SetValue(target, value);
-
-        /// <summary>The most derived method of a name whose parameters take <paramref name="args"/>, public
-        /// or not; an override is found on the derived type first.</summary>
-        internal static MethodInfo MethodOf(Type type, string name, object[] args)
-        {
-            for (; type != null; type = type.BaseType)
-                foreach (MethodInfo m in type.GetMethods(AnyInstance))
-                {
-                    if (m.Name != name) continue;
-                    ParameterInfo[] p = m.GetParameters();
-                    bool fits = p.Length == args.Length;
-                    for (int i = 0; fits && i < p.Length; i++) fits = p[i].ParameterType.IsInstanceOfType(args[i]);
-                    if (fits) return m;
-                }
-            return null;
-        }
-
-        private static void Call(object target, string method, params object[] args)
-        {
-            MethodInfo m = MethodOf(target.GetType(), method, args);
-            if (m == null) throw new MissingMethodException(target.GetType().Name, method);
-            m.Invoke(target, args);
-        }
     }
 }

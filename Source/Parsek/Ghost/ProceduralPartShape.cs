@@ -43,6 +43,9 @@ namespace Parsek
         internal const string ShroudModuleName = "ModuleDecouplerShroud";
         internal const string DecouplerSizeModuleName = "ModuleDecouplerScaler";
 
+        /// <summary>The module of Textures Unlimited that holds a part's skin and colours.</summary>
+        internal const string PaintModuleName = "KSPTextureSwitch";
+
         /// <summary>The object a hidden copy's shroud hangs under; the shroud row of
         /// <see cref="ModPartModuleTable"/> finds it by this. It is the mod's own name in English, by which
         /// the parity sweep pairs the shells with the real ones. The mod's name follows the game's language,
@@ -159,7 +162,7 @@ namespace Parsek
             {
                 string moduleName = modules[i].GetValue("name");
                 if (moduleName == ShroudModuleName ? !shroud
-                    : moduleName != TexturesUnlimitedPaint.SwitchModule && !ShapesPart(kind, moduleName)) continue;
+                    : moduleName != PaintModuleName && !ShapesPart(kind, moduleName)) continue;
                 any |= KindOfModule(moduleName) == kind;
                 key.Append('|').Append(moduleName);
                 foreach (ConfigNode.Value v in modules[i].values)

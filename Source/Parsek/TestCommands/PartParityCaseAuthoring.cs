@@ -546,7 +546,7 @@ namespace Parsek.TestCommands
         {
             foreach (PartModule m in part.Modules)
                 if (m != null && m.moduleName == module && occurrence-- == 0)
-                    return Convert.ToString(ProceduralPartCopy.FieldOf(m.GetType(), field)?.GetValue(m), Ic);
+                    return Convert.ToString(ModMembers.FieldOf(m.GetType(), field)?.GetValue(m), Ic);
             return null;
         }
 

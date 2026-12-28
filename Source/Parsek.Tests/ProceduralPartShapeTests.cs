@@ -257,14 +257,14 @@ namespace Parsek.Tests
         public void Reflection_FindsOverridesAndPrivateBaseMembers()
         {
             var shape = new Shape();
-            ProceduralPartCopy.MethodOf(typeof(Shape), "UpdateShape", new object[] { true }).Invoke(shape, new object[] { true });
-            ProceduralPartCopy.MethodOf(typeof(Shape), "Setup", new object[0]).Invoke(shape, new object[0]);
+            ModMembers.MethodOf(typeof(Shape), "UpdateShape", new object[] { true }).Invoke(shape, new object[] { true });
+            ModMembers.MethodOf(typeof(Shape), "Setup", new object[0]).Invoke(shape, new object[0]);
             Assert.Equal(101, shape.Built);
-            Assert.Null(ProceduralPartCopy.MethodOf(typeof(Shape), "UpdateShape", new object[0]));
-            Assert.Null(ProceduralPartCopy.MethodOf(typeof(Shape), "Missing", new object[0]));
-            FieldInfo f = ProceduralPartCopy.FieldOf(typeof(Shape), "built");
+            Assert.Null(ModMembers.MethodOf(typeof(Shape), "UpdateShape", new object[0]));
+            Assert.Null(ModMembers.MethodOf(typeof(Shape), "Missing", new object[0]));
+            FieldInfo f = ModMembers.FieldOf(typeof(Shape), "built");
             Assert.Equal(101, f.GetValue(shape));
-            Assert.Null(ProceduralPartCopy.FieldOf(typeof(Shape), "missing"));
+            Assert.Null(ModMembers.FieldOf(typeof(Shape), "missing"));
         }
 
         // ----- the sweep's shapes -----
