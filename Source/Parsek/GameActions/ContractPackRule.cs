@@ -59,8 +59,8 @@ namespace Parsek
         /// <summary>
         /// Pure: the committed accepts the loaded game does not show. Those after
         /// <paramref name="nowUT"/>, and, with <paramref name="liveGuids"/> (null when the
-        /// contract patch has nothing waiting), the reached ones whose guid the game lacks and
-        /// that are open now or were completed.
+        /// contract patch has nothing waiting), the reached ones whose guid the game has not held
+        /// since the last patch and that are open now or were completed.
         /// </summary>
         internal static List<Holder> SelectNotInTheGame(IList<Holder> accepts, double nowUT, ICollection<string> liveGuids)
         {
@@ -157,14 +157,25 @@ namespace Parsek
             return peak;
         }
 
+        /// <summary>One key the pack marks unique (a <c>uniquenessCheck</c>).</summary>
+        internal sealed class UniqueKey
+        {
+            /// <summary>True for a contract type name it is compared with.</summary>
+            internal Func<string, bool> Covers;
+            /// <summary>True when only open contracts count (<c>CONTRACT_ACTIVE</c>,
+            /// <c>GROUP_ACTIVE</c>), false when finished ones do too (<c>_ALL</c>).</summary>
+            internal bool OnlyWhileOpen;
+        }
+
         /// <summary>
         /// Pure: the committed future accept that holds a value the pack allows once, or null.
-        /// <paramref name="uniqueKeys"/> maps each key the pack marks unique over finished
-        /// contracts too (<c>CONTRACT_ALL</c>, <c>GROUP_ALL</c>) to the contract types it is
-        /// compared with; <paramref name="values"/> are the judged contract's values as text.
+        /// <paramref name="values"/> are the judged contract's values as text. A key that is
+        /// unique among open contracts only is held by an accept that would be open together with
+        /// the judged contract, which stays open from <paramref name="nowUT"/> to
+        /// <paramref name="releaseUT"/> as in <see cref="FindLimitHolder"/>.
         /// </summary>
-        internal static Holder FindUniqueHolder(IDictionary<string, Func<string, bool>> uniqueKeys,
-            IDictionary<string, string> values, IList<Holder> future, out string reason)
+        internal static Holder FindUniqueHolder(IDictionary<string, UniqueKey> uniqueKeys,
+            IDictionary<string, string> values, IList<Holder> future, double nowUT, double releaseUT, out string reason)
         {
             reason = null;
             if (uniqueKeys == null || values == null || future == null)
@@ -174,16 +185,18 @@ namespace Parsek
                 Holder f = future[i];
                 if (f.UniqueData == null)
                     continue;
-                foreach (KeyValuePair<string, Func<string, bool>> key in uniqueKeys)
+                bool openTogether = f.StartUT < releaseUT && f.EndUT > nowUT;
+                foreach (KeyValuePair<string, UniqueKey> key in uniqueKeys)
                 {
                     string mine;
                     string theirs;
                     if (!values.TryGetValue(key.Key, out mine) || string.IsNullOrEmpty(mine)
                         || !f.UniqueData.TryGetValue(key.Key, out theirs)
                         || !string.Equals(mine.Trim(), theirs, StringComparison.Ordinal)
-                        || !key.Value(f.TypeName))
+                        || !key.Value.Covers(f.TypeName)
+                        || (key.Value.OnlyWhileOpen && !openTogether))
                         continue;
-                    reason = "unique " + key.Key + "=" + theirs;
+                    reason = "unique " + key.Key + "=" + theirs + (key.Value.OnlyWhileOpen ? " among open contracts" : "");
                     return f;
                 }
             }

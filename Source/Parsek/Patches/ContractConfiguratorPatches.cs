@@ -353,9 +353,25 @@ namespace Parsek.Patches
             return p.Length > 0 && typeof(Contract).IsAssignableFrom(p[0].ParameterType) ? method : null;
         }
 
+        // Before CC reads its counts of completed contracts.
+        static void Prefix()
+        {
+            if (ParsekGameModeGate.CheckInert("ContractPackOfferPatch.Prefix")) return; // S9 game-mode gate
+            try
+            {
+                ContractPackLive.Instance?.RecountCompletedIfOwed();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(ContractPackRule.Tag, "recount-prefix",
+                    "making Contract Configurator count its completed contracts again threw (" + ex.Message + ")");
+            }
+        }
+
         static void Postfix(object __instance, Contract __0, MethodBase __originalMethod, ref bool __result)
         {
-            if (!__result || __0 == null) return;
+            // Parsek's own contract patch judges the offers itself.
+            if (!__result || __0 == null || GameStateRecorder.IsReplayingActions) return;
             if (ParsekGameModeGate.CheckInert("ContractPackOfferPatch.Postfix")) return; // S9 game-mode gate
             ContractPackLive pack = ContractPackLive.Instance;
             if (pack == null) return;

@@ -286,18 +286,38 @@ namespace Parsek.Tests
         [Fact]
         public void UniqueValue_HeldByACommittedAccept()
         {
-            var keys = new Dictionary<string, Func<string, bool>> { { "target", t => t == "A" } };
+            var keys = new Dictionary<string, ContractPackRule.UniqueKey> { { "target", new ContractPackRule.UniqueKey { Covers = t => t == "A" } } };
             var future = List(Held(G1, "A", 1000, Never, new Dictionary<string, string> { { "target", "CelestialBody:Mun" } }),
                 Held(G2, "A", 1000), Held(G3, "B", 1000, Never, new Dictionary<string, string> { { "target", "CelestialBody:Ike" } }));
             string reason;
             Func<string, ContractPackRule.Holder> find = value => ContractPackRule.FindUniqueHolder(
-                keys, new Dictionary<string, string> { { "target", value } }, future, out reason);
+                keys, new Dictionary<string, string> { { "target", value } }, future, Now, Never, out reason);
 
             Assert.Equal(G1, find("CelestialBody:Mun").Guid);
             Assert.Null(find("CelestialBody:Duna"));
             Assert.Null(find("CelestialBody:Ike"));
             Assert.Null(find(""));
-            Assert.Null(ContractPackRule.FindUniqueHolder(keys, new Dictionary<string, string>(), future, out reason));
+            Assert.Null(ContractPackRule.FindUniqueHolder(keys, new Dictionary<string, string>(), future, Now, Never, out reason));
+        }
+
+        // catches: a value that is unique among open contracts taken while the committed
+        // contract with it is open, or refused when the two are never open together.
+        [Fact]
+        public void UniqueAmongOpenContracts_HeldOnlyWhileBothAreOpen()
+        {
+            var values = new Dictionary<string, string> { { "target", "CelestialBody:Mun" } };
+            string reason;
+            Func<ContractPackRule.Holder, double, bool, ContractPackRule.Holder> find = (committed, release, onlyWhileOpen) =>
+                ContractPackRule.FindUniqueHolder(new Dictionary<string, ContractPackRule.UniqueKey>
+                {
+                    { "target", new ContractPackRule.UniqueKey { Covers = t => t == "A", OnlyWhileOpen = onlyWhileOpen } }
+                }, values, List(committed), Now, release, out reason);
+
+            Assert.NotNull(find(Held(G1, "A", 1000, Never, values), Never, true));
+            Assert.NotNull(find(Held(G1, "A", 1000, Never, values), 1001, true));
+            Assert.Null(find(Held(G1, "A", 1000, Never, values), 1000, true));
+            Assert.Null(find(Held(G1, "A", 400, Now, values, completed: true), Never, true));
+            Assert.NotNull(find(Held(G1, "A", 1000, Never, values), 1000, false));
         }
 
         [Fact]
@@ -363,6 +383,8 @@ namespace Parsek.Tests
 
             FakePreLoader.Instance.Offered.Add(judged);
             Assert.True(live.HasPlace(type, judged, Timeline()));
+            FakePreLoader.Instance.Offered.Add(new FakeConfiguredContract(type, G3, Contract.State.Withdrawn));
+            Assert.True(live.HasPlace(type, judged, Timeline()));
             FakePreLoader.Instance.Offered.Add(new FakeConfiguredContract(type, G3, Contract.State.Offered));
             Assert.False(live.HasPlace(type, judged, Timeline()));
         }
@@ -401,6 +423,43 @@ namespace Parsek.Tests
             Assert.Equal(Contract.State.Offered, kept.ContractState);
         }
 
+        // catches: every offer of a type withdrawn because each one counts the others, when the
+        // committed accept takes only one place.
+        [Fact]
+        public void WithdrawRefusedOffers_LeavesAsManyAsStillHaveAPlace()
+        {
+            ContractPackLive live = Live();
+            var type = new FakeContractType("Tour") { maxSimultaneous = 2 };
+            var first = new FakeConfiguredContract(type, G2, Contract.State.Offered);
+            var second = new FakeConfiguredContract(type, G3, Contract.State.Offered);
+            FakePreLoader.Instance.Offered.AddRange(new[] { first, second });
+            Commit(G1, "Tour", 1000);
+
+            Assert.Equal(1, live.WithdrawRefusedOffers(Timeline()));
+            Assert.Equal(Contract.State.Withdrawn, first.ContractState);
+            Assert.Equal(Contract.State.Offered, second.ContractState);
+        }
+
+        // catches: the withdrawal never running in the game, because the contract patch runs
+        // inside the replay guard.
+        [Fact]
+        public void SettleContractPack_InsideTheReplayGuard_Withdraws()
+        {
+            ContractPackLive.InstanceForTesting = Live();
+            var type = new FakeContractType("Program") { maxSimultaneous = 1 };
+            var refused = new FakeConfiguredContract(type, G2, Contract.State.Offered);
+            FakePreLoader.Instance.Offered.Add(refused);
+            Commit(G1, "Program", 1000);
+
+            using (SuppressionGuard.ResourcesAndReplay())
+                KspStatePatcher.SettleContractPack(new HashSet<Guid>(), new HashSet<Guid>(), double.NaN);
+            Assert.Equal(Contract.State.Offered, refused.ContractState);
+            using (SuppressionGuard.ResourcesAndReplay())
+                KspStatePatcher.SettleContractPack(new HashSet<Guid>(), new HashSet<Guid>(), Now);
+            Assert.Equal(Contract.State.Withdrawn, refused.ContractState);
+            Assert.Contains(logLines, l => l.Contains("[ContractPack]") && l.Contains("withdrew the offer 'Program'"));
+        }
+
         // catches: a group's limit (Strategia allows one program of a family) read off the type alone.
         [Fact]
         public void HasPlace_AParentGroupsLimitCountsItsOtherTypes()
@@ -429,7 +488,16 @@ namespace Parsek.Tests
             Commit(G1, "Survey", 1000, unique: "String:Mun");
 
             Assert.True(live.HasUniqueValues(type, judged, Timeline()));
-            type.uniquenessChecks["target"] = FakeUniqueness.CONTRACT_ACTIVE;
+            type.uniquenessChecks["target"] = FakeUniqueness.NONE;
+            Assert.True(live.HasUniqueValues(type, judged, Timeline()));
+            foreach (FakeUniqueness scope in new[] { FakeUniqueness.CONTRACT_ACTIVE, FakeUniqueness.GROUP_ACTIVE })
+            {
+                type.uniquenessChecks["target"] = scope;
+                Assert.False(live.HasUniqueValues(type, judged, Timeline()));
+            }
+            // Its deadline ends it before the committed contract opens.
+            ContractPackLive.DaySecondsForTesting = () => 100;
+            type.deadline = 5f;
             Assert.True(live.HasUniqueValues(type, judged, Timeline()));
             type.uniquenessChecks["target"] = FakeUniqueness.CONTRACT_ALL;
             Assert.False(live.HasUniqueValues(type, judged, Timeline()));
@@ -464,8 +532,27 @@ namespace Parsek.Tests
         [Fact]
         public void RecountCompleted_ClearsThePacksCounts()
         {
-            Live().RecountCompleted();
+            ContractPackLive live = Live();
+            live.RecountCompletedIfOwed();
+            Assert.Equal(0, FakeConfiguredContract.Cleared);
+            live.RecountCompleted();
             Assert.Equal(1, FakeConfiguredContract.Cleared);
+            live.RecountCompletedIfOwed();
+            Assert.Equal(1, FakeConfiguredContract.Cleared);
+        }
+
+        // catches: a once-only contract offered again in the moment between its completion and
+        // stock filing it among the finished ones, also in a career that never rewound.
+        [Fact]
+        public void RecountCompleted_WaitsUntilStockFiledTheCompletedContract()
+        {
+            ContractPackLive live = Live();
+            var type = new FakeContractType("Once") { maxCompletions = 1 };
+            var completed = new FakeConfiguredContract(type, G1, Contract.State.Completed);
+
+            Assert.False(live.CanRecount(new List<Contract> { null, completed }));
+            Assert.True(live.CanRecount(new List<Contract> { new FakeConfiguredContract(type, G2, Contract.State.Active) }));
+            Assert.True(live.CanRecount(null));
         }
 
         // ---------------------------------------------------------------- the patch

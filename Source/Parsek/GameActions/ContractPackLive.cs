@@ -190,18 +190,20 @@ namespace Parsek
 
         /// <summary>
         /// The uniqueness door, after CC allowed the contract: false when a committed future
-        /// accept already has a value the pack allows once per career.
+        /// accept already has a value the pack allows once per career, or once among the
+        /// contracts open together.
         /// </summary>
         internal bool HasUniqueValues(object contractType, Contract contract, PackTimeline timeline)
         {
             if (!IsJudged(contract, timeline))
                 return true;
-            Dictionary<string, Func<string, bool>> keys = UniqueKeysOf(contractType);
+            Dictionary<string, ContractPackRule.UniqueKey> keys = UniqueKeysOf(contractType);
             if (keys.Count == 0)
                 return true;
             string reason;
             ContractPackRule.Holder holder = ContractPackRule.FindUniqueHolder(
-                keys, UniqueValuesOf(contract, keys.Keys), timeline.NotInTheGame, out reason);
+                keys, UniqueValuesOf(contract, keys.Keys), timeline.NotInTheGame, timeline.NowUT,
+                ReleaseUT(contractType, timeline), out reason);
             return holder == null || Refuse((string)typeName.GetValue(contractType), contract, holder, reason, timeline.NowUT);
         }
 
@@ -272,13 +274,19 @@ namespace Parsek
             return getContractType.Invoke(null, new object[] { contractTypeName });
         }
 
+        /// <summary>Completed pack contracts, those stock has still to file among the finished
+        /// ones included.</summary>
         private int CountCompleted(Func<string, bool> covers)
         {
-            List<Contract> finished = ContractSystem.Instance != null ? ContractSystem.Instance.ContractsFinished : null;
+            ContractSystem system = ContractSystem.Instance;
+            return system == null ? 0 : CountCompleted(system.ContractsFinished, covers) + CountCompleted(system.Contracts, covers);
+        }
+
+        private int CountCompleted(List<Contract> contracts, Func<string, bool> covers)
+        {
             int count = 0;
-            for (int i = 0; finished != null && i < finished.Count; i++)
-                if (finished[i] != null && finished[i].ContractState == Contract.State.Completed
-                    && IsPackContract(finished[i]) && covers(TypeNameOf(finished[i])))
+            for (int i = 0; contracts != null && i < contracts.Count; i++)
+                if (IsCompleted(contracts[i]) && covers(TypeNameOf(contracts[i])))
                     count++;
             return count;
         }
@@ -294,7 +302,11 @@ namespace Parsek
                     AddOpen(open, current[i], judged, timeline);
             IList offered = OfferedList();
             for (int i = 0; offered != null && i < offered.Count; i++)
-                AddOpen(open, offered[i] as Contract, judged, timeline);
+            {
+                var contract = offered[i] as Contract;
+                if (contract != null && contract.ContractState == Contract.State.Offered)
+                    AddOpen(open, contract, judged, timeline);
+            }
             return open;
         }
 
@@ -342,11 +354,11 @@ namespace Parsek
             return preLoader != null ? preLoaderContracts.GetValue(preLoader) as IList : null;
         }
 
-        /// <summary>The keys the pack marks unique over finished contracts too, each with the
-        /// contract types it is compared with (CC's <c>MeetExtendedRequirements</c>).</summary>
-        private Dictionary<string, Func<string, bool>> UniqueKeysOf(object contractType)
+        /// <summary>The keys the pack marks unique, each with the contract types it is compared
+        /// with (CC's <c>MeetExtendedRequirements</c>).</summary>
+        private Dictionary<string, ContractPackRule.UniqueKey> UniqueKeysOf(object contractType)
         {
-            var keys = new Dictionary<string, Func<string, bool>>(StringComparer.Ordinal);
+            var keys = new Dictionary<string, ContractPackRule.UniqueKey>(StringComparer.Ordinal);
             var checks = typeUniqueness.GetValue(contractType) as IDictionary;
             if (checks == null)
                 return keys;
@@ -354,10 +366,18 @@ namespace Parsek
             foreach (DictionaryEntry check in checks)
             {
                 string scope = check.Value.ToString();
-                if (scope == "CONTRACT_ALL")
-                    keys[(string)check.Key] = other => string.Equals(other, name, StringComparison.Ordinal);
-                else if (scope == "GROUP_ALL")
-                    keys[(string)check.Key] = other => SameGroup(TypeNamed(other), contractType);
+                Func<string, bool> covers;
+                if (scope == "CONTRACT_ALL" || scope == "CONTRACT_ACTIVE")
+                    covers = other => string.Equals(other, name, StringComparison.Ordinal);
+                else if (scope == "GROUP_ALL" || scope == "GROUP_ACTIVE")
+                    covers = other => SameGroup(TypeNamed(other), contractType);
+                else
+                    continue;
+                keys[(string)check.Key] = new ContractPackRule.UniqueKey
+                {
+                    Covers = covers,
+                    OnlyWhileOpen = scope == "CONTRACT_ACTIVE" || scope == "GROUP_ACTIVE"
+                };
             }
             return keys;
         }
@@ -417,46 +437,74 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Withdraws the offers CC still lists that the two doors refuse, with stock's own <c>Contract.Withdraw</c>, as CC does at its
-        /// next look at each of them: a player who opens Mission Control right after a rewind
-        /// never meets one. Returns how many.
+        /// Withdraws the offers CC still lists that the two doors refuse, with stock's own
+        /// <c>Contract.Withdraw</c>, as CC does at its next look at each of them: a player who
+        /// opens Mission Control right after a rewind never meets one. One at a time, because
+        /// each withdrawn offer leaves its place to the next. Returns how many.
         /// </summary>
         internal int WithdrawRefusedOffers(PackTimeline timeline)
         {
             IList offered = OfferedList();
             if (offered == null || offered.Count == 0 || timeline == null)
                 return 0;
-            var refused = new List<Contract>();
-            for (int i = 0; i < offered.Count; i++)
+            // A copy: CC takes a withdrawn offer off its list itself, on stock's onFinished.
+            var offers = new List<Contract>();
+            foreach (object item in offered)
+                if (item is Contract offer && offer.ContractState == Contract.State.Offered)
+                    offers.Add(offer);
+            int withdrawn = 0;
+            foreach (Contract contract in offers)
             {
-                var contract = offered[i] as Contract;
-                object type = contract != null && contract.ContractState == Contract.State.Offered
-                    ? contractTypeOf.GetValue(contract, null)
-                    : null;
-                if (type != null && !(HasPlace(type, contract, timeline) && HasUniqueValues(type, contract, timeline)))
-                    refused.Add(contract);
-            }
-            // CC takes a withdrawn offer off its list itself, on stock's onFinished.
-            foreach (Contract contract in refused)
-            {
+                object type = contractTypeOf.GetValue(contract, null);
+                if (type == null || (HasPlace(type, contract, timeline) && HasUniqueValues(type, contract, timeline)))
+                    continue;
                 contract.Withdraw();
+                withdrawn++;
                 ParsekLog.Info(ContractPackRule.Tag,
                     $"withdrew the offer '{contract.Title}' (guid={contract.ContractGuid} type={TypeNameOf(contract)}): a contract " +
                     "the timeline accepts later takes its place");
             }
-            return refused.Count;
+            return withdrawn;
         }
 
         /// <summary>
         /// Makes CC count completed contracts again. It counts once per scene, so without this a
         /// contract Parsek files as completed when the clock reaches it, or takes back out, would
         /// not count until the next scene: a once-only contract would be offered again, and a
-        /// contract that needs the other one could be failed.
+        /// contract that needs the other one could be failed. CC counts the finished contracts,
+        /// and stock files a completed one there a moment after it completed: until then CC's own
+        /// count, which already has it, stays, and the recount is owed
+        /// (<see cref="RecountCompletedIfOwed"/>).
         /// </summary>
         internal void RecountCompleted()
         {
-            if (clearCompletedCounts != null)
-                clearCompletedCounts.Invoke(null, null);
+            recountOwed = true;
+            RecountCompletedIfOwed();
+        }
+
+        private bool recountOwed;
+
+        /// <summary>Does the recount that waited for stock to file a completed contract. Called
+        /// before each look CC takes at its limits.</summary>
+        internal void RecountCompletedIfOwed()
+        {
+            if (!recountOwed || clearCompletedCounts == null)
+                return;
+            if (!CanRecount(ContractSystem.Instance != null ? ContractSystem.Instance.Contracts : null))
+                return;
+            recountOwed = false;
+            clearCompletedCounts.Invoke(null, null);
+        }
+
+        /// <summary>False while a completed pack contract is still in stock's open list.</summary>
+        internal bool CanRecount(List<Contract> current)
+        {
+            return current == null || !current.Exists(IsCompleted);
+        }
+
+        private bool IsCompleted(Contract contract)
+        {
+            return contract != null && contract.ContractState == Contract.State.Completed && IsPackContract(contract);
         }
     }
 }
