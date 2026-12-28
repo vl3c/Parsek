@@ -127,6 +127,9 @@ namespace Parsek.TestCommands
         /// button's <c>active</c> flag only when the part menu opens or the container's own store
         /// changes, so the applier refreshes it first, as opening the menu does.</summary>
         TakeAll,
+        /// <summary>"Jettison" on a shroud: the event is named the same on stock's
+        /// <c>ModuleJettison</c> and on Decoupler Shroud's <c>ModuleDecouplerShroud</c>.</summary>
+        Jettison,
         /// <summary>Any other button of the part's right-click menu, by its event name
         /// (<c>event=</c>): one a mod adds to the part itself or to a module of its own
         /// (DeepFreeze's "Freeze &lt;kerbal&gt;", USI's <c>CryoFreeze</c>).</summary>
@@ -462,6 +465,7 @@ namespace Parsek.TestCommands
         internal const string TakeDataToken = "takedata";
         internal const string CollectAllToken = "collectall";
         internal const string TakeAllToken = "takeall";
+        internal const string JettisonToken = "jettison";
         internal const string MenuToken = "menu";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
@@ -520,7 +524,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken, TakeAllToken, MenuToken,
+            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, MenuToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -702,6 +706,7 @@ namespace Parsek.TestCommands
                 case TakeDataToken: kind = PartActionKind.TakeData; return null;
                 case CollectAllToken: kind = PartActionKind.CollectAll; return null;
                 case TakeAllToken: kind = PartActionKind.TakeAll; return null;
+                case JettisonToken: kind = PartActionKind.Jettison; return null;
                 case MenuToken: kind = PartActionKind.Menu; return null;
                 default: return ButtonArgInvalidReason;
             }
@@ -740,6 +745,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.TakeData: return TakeDataToken;
                 case PartActionKind.CollectAll: return CollectAllToken;
                 case PartActionKind.TakeAll: return TakeAllToken;
+                case PartActionKind.Jettison: return JettisonToken;
                 case PartActionKind.Menu: return MenuToken;
                 default: return "unknown";
             }
@@ -1185,6 +1191,9 @@ namespace Parsek.TestCommands
                 // ModuleTestSubject: [KSPEvent] public void RunTestEvent(), "Run Test", live
                 // only while an accepted part-test contract has this part under test.
                 case PartActionKind.RunTest: return new[] { "RunTestEvent" };
+                // ModuleJettison: [KSPEvent(guiActive = true, guiName = "#autoLOC_6001456")]
+                // public void Jettison() (KSP 1.12.5 decompiled).
+                case PartActionKind.Jettison: return new[] { "Jettison" };
                 // ModuleScienceExperiment: [KSPEvent(guiActiveUnfocused = true,
                 // externalToEVAOnly = true, guiActive = false)] CollectDataExternalEvent(),
                 // the EVA kerbal's "Take Data" (KSP 1.12.5 decompiled).
