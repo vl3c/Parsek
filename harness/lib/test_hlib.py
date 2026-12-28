@@ -4309,7 +4309,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H27-diagnostics":           ("Diagnostics", 6, "FLIGHT"),
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
-        "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
+        # 2026-12-28: three more (the volume of a ghost's explosions), interim until flown.
+        "H30-ghost-audio":           ("GhostAudio", 12, "FLIGHT"),
         "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
@@ -5260,7 +5261,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # lane the set was read by nothing, and every branch that added a lane wrote the same
     # line of it: CommittedBatchTallySourceSyncTests gates such a lane's `total=`, and its row
     # in docs/dev/autotest-status/ says that the split is still open.
-    INTERIM_PIN_IDS: set = set()
+    # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
+    # more GhostAudio cells, `total=12` literal with the split regexed). It leaves on its next flight.
+    INTERIM_PIN_IDS: set = {"H30-ghost-audio"}
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
     # Membership is DISCOVERED from disk and then compared for set equality against

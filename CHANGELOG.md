@@ -44,6 +44,8 @@ Not released yet.
   (DEEPFREEZE-THAW-READS-AS-A-RESCUE)
 - **The main Parsek window no longer flickers while you scroll or click in another Parsek window.**
   (MAIN-WINDOW-BLINKS-WHILE-SCROLLING)
+- **Ghost explosions in flight follow the Ghost audio setting,** and 0% mutes them. They were as
+  loud as real ones. (GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING)
 - **A finished Re-Fly no longer makes another ship of the same mission disappear,** crew included.
   (REFLY-MERGE-LOSES-A-SHIP)
 - **A ship you re-flew comes back after a rewind,** also when its old flight had lasted longer.

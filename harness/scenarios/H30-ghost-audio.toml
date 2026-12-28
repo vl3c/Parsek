@@ -90,7 +90,7 @@ count = { min = 274, max = 274 }
 # pattern and evaluate_expectations requires it to match, so the PASS means the
 # runner printed this line TOKEN FOR TOKEN - the whole pre-flight derivation
 # below held.
-#  - total=9 is ATTRIBUTE-EXACT: 9 [InGameTest(Category = "GhostAudio")]
+#  - total=9 was ATTRIBUTE-EXACT: 9 [InGameTest(Category = "GhostAudio")]
 #    declarations. Kept in sync by CommittedBatchTallySourceSyncTests.
 #  - skipped=1 is ATTRIBUTE-DERIVED: exactly one declaration
 #    (KscExplosionFallbackAudio_FireAndForgetSourceSurvivesGhostDestroy) is
@@ -103,7 +103,10 @@ count = { min = 274, max = 274 }
 #  - passed=8 follows.
 #  - scene=FLIGHT is the gloops-airshow Focusable route, MEASURED by H13 / H5 /
 #    S1.4 on this exact fixture.
-required  = ["BATCH_COMPLETE v1 total=9 passed=8 failed=0 skipped=1 category=GhostAudio scene=FLIGHT"]
+#  - 2026-12-28: three more cells (GhostExplosionVolumeInGameTests, the volume of a
+#    ghost's explosions): total=12. passed= is open until the first flight; it can be
+#    10 where the machine has no audio output to measure.
+required  = ["BATCH_COMPLETE v1 total=12 passed=[1-9][0-9]* failed=0 skipped=[12] category=GhostAudio scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

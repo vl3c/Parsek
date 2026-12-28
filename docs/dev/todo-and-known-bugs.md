@@ -44,10 +44,14 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
-## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
+## ~~GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too~~ [FOUND 2026-12-28 by reading, not seen in the game; low; FIXED 2026-12-28, lane H30, not flown yet]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
-- Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
+- Fix: stock still draws and plays the explosion. `GhostExplosionVolume` remembers the entries ghosts put in `FXMonger`'s queue, and right after `FXMonger.LateUpdate` has played them (`FxMongerGhostVolumePatch`) it multiplies the volume of their AudioSources by the setting, in the same frame. At 100% nothing changes, and a breakup of many parts sounds like stock's, only quieter.
+- Stock joins blasts within 10 m into one. One that a real part takes part in stays at stock's volume, as does another mod's blast without a part.
+- The first direction noted here (stock's explosion as a silent copy plus Parsek's own one-shot) was dropped: Parsek's one-shot uses its own clips and one sound a ghost, so a breakup would sound different.
+- Unity's manual does not say that a volume set after `PlayOneShot` counts for the clip under way. A cell of its own measures it (`OneShotUnderWay_FollowsTheVolumeSetAfterIt`); if it fails, the fix does not work.
+- Not checked: whether stock's water splash effect, which a ghost also uses, brings a sound of its own. `FXMonger` plays none for it.
 - The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
 
 ---
