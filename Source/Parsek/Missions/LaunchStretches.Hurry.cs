@@ -66,7 +66,7 @@ namespace Parsek
         {
             if (!handOverEnds.TryGetValue(index, out double end))
             {
-                double applied = ApproachAt(index, unit.Launches.LaunchUT(launch) + EdgeSeconds, unit.SpanStartUT).AppliedLeftoverSeconds;
+                double applied = ApproachAt(index, unit.Launches.LaunchUT(launch) + EdgeSeconds, unit.SpanStartUT + EdgeSeconds).AppliedLeftoverSeconds;
                 handOverEnds[index] = end = LoopStationAnchor.HandOverEndOf(plan, applied, plan.MeetingUT, plan.HandOverEndUT, plan.DockUT);
             }
             return end;
