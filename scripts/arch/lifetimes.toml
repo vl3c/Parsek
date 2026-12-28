@@ -99,7 +99,6 @@ default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
 [type.fields]
 BodiesForTesting = "test-hook"
-BridgeBodiesForTesting = "test-hook"
 shown = "scene: filled anew by LoopTails.Show in every frame before anything is drawn"
 
 [[type]]
@@ -1209,6 +1208,16 @@ name = "Parsek.SessionMerger"
 reason = "the commit merge of a tree's sections; pure but for the live body radius read"
 [type.fields]
 LiveBodyRadiusReaderForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.GhostExplosionVolume"
+reason = "which of the explosions stock plays this frame are a ghost's"
+[type.fields]
+ghostBlasts = "process: the FXMonger queue entries ghosts made since its last LateUpdate, which empties the list; an entry of a queue that is gone is never met again"
+playedNow = "scoped: filled before and emptied after one FXMonger.LateUpdate, and emptied before the next"
+firstPlayedNow = "scoped: set before one FXMonger.LateUpdate and read after it"
+queueField = "process: cached FieldInfo of a stock field"
+warned = "process: one warning in a session"
 
 [[type]]
 name = "Parsek.StockExplosionPrefabCache"
