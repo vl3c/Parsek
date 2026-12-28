@@ -8,7 +8,10 @@ instanceDir = "automation/modded-sites"     # created by CLONE
 # small folder of test sites kept in this repository (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, plan
 # docs/dev/plans/launch-site-mod-support-priority.md ranks 1 and 2; owner go 2026-12-22). KSC
 # Switcher leaves the space center at its stock spot unless the save names another site, so one
-# install hosts both mods' lanes.
+# install hosts both mods' lanes. KSC Enhanced, a pack of Kerbal Konstructs buildings beside the
+# stock space center, and the three model packs it needs came on 2026-12-28 (owner: "i will install
+# KSC Enhanced in my steam game, add support for it"); their four zips are never downloaded here
+# (`seedOnly` in pins.toml), so seed the shared cache once per machine.
 #
 # EVERY other key is stock-minimal's: test_provlib.ModdedSitesProfileTests asserts it.
 devSourcedMods = [
@@ -38,12 +41,36 @@ required = true
 pin = "kscswitcher"
 reason = "Owner go 2026-12-22: KSC Switcher 2.2.0.0 moves the space center, pinned in pins.toml; lane KSW-1."
 
+[[optionalMods]]
+name = "KSCEnhanced"
+required = true
+pin = "kscenhanced"
+reason = "Owner request 2026-12-28: launch pads, a runway and buildings beside the KSC; lanes KSCE-1 and KSCE-2."
+
+[[optionalMods]]
+name = "OSSNTR"
+required = true
+pin = "stockalikestructures"
+reason = "KSC Enhanced's CKAN-declared dependency (the helipad and other models)."
+
+[[optionalMods]]
+name = "OrdinaryKonstruction"
+required = true
+pin = "ordinarykonstruction"
+reason = "KSC Enhanced's CKAN-declared dependency (roads and houses)."
+
+[[optionalMods]]
+name = "TundraSpaceCenter"
+required = true
+pin = "tundraspacecenter"
+reason = "KSC Enhanced's CKAN-declared dependency (pads and towers)."
+
 # Committed in this repository, not downloaded: copied from harness/provision/<repoFolder>.
 [[optionalMods]]
 name = "ParsekTestLaunchSites"
 required = true
 repoFolder = "gamedata/ParsekTestLaunchSites"
-reason = "The test pads and the second space center the two lanes use."
+reason = "The test pads and the second space center lanes KKS-1 and KSW-1 use."
 
 # Same settings as stock-minimal; see that profile for the reasons.
 [settings]

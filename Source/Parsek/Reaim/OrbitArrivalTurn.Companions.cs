@@ -55,14 +55,30 @@ namespace Parsek.Reaim
             double first = FirstDataUT(r);
             if (double.IsNaN(first) || first <= arr + RiderReleaseAfterArrivalSlackSeconds)
                 return CompanionReleasedBeforeArrival;
-            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
+            // The playback retires a stage beyond its last orbit only when it is recorded against a parent.
+            double until = r.IsDebris && r.ParentAnchorRecordingId != null && i.StagesMayLeaveFromUT.HasValue
+                ? i.StagesMayLeaveFromUT.Value : double.PositiveInfinity;
+            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf), untilUT: until))
                 return CompanionLeavesTarget;
-            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.IsBesideItsStation))
+            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders, i.FollowsAnchorsThroughSplits, i.IsBesideItsStation))
                 return CompanionRelativeAnchor;
             if (HasUnrecordedCoastAfter(r, target, arr, refOf))
                 return CompanionCoastHole;
             turned = true;
             return null;
+        }
+
+        /// <summary>
+        /// <paramref name="orbits"/> of a dropped stage without the predicted ones at the end that lie outside
+        /// <paramref name="bodies"/>, the space a landing turns: they are the recorded ones round the Sun, and the stage would
+        /// jump there from the turned way out. The same list where it does not leave. Pure.
+        /// </summary>
+        internal static List<OrbitSegment> EndsWhereItLeaves(List<OrbitSegment> orbits, TurnedBodies bodies)
+        {
+            int keep = orbits?.Count ?? 0;
+            while (keep > 0 && orbits[keep - 1].isPredicted && !bodies.Covers(orbits[keep - 1].bodyName))
+                keep--;
+            return keep == (orbits?.Count ?? 0) ? orbits : orbits.GetRange(0, keep);
         }
 
         /// <summary>

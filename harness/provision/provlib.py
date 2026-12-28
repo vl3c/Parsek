@@ -1325,6 +1325,9 @@ class PinnedArtifact:
     url: Optional[str]
     sha256: Optional[str]
     name: str
+    # The pin's ``seedOnly``: the zip comes from the shared cache alone (``--seed-cache-from``) and
+    # DOWNLOAD never fetches the URL, which only records where the release was published.
+    seed_only: bool = False
 
 
 def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
@@ -1504,7 +1507,7 @@ def pinned_mod_artifacts(pins: Dict, profile: Dict) -> List[PinnedArtifact]:
     for _name, key in profile_pinned_mods(profile):
         pin = (pins or {}).get(key, {}) or {}
         out.append(PinnedArtifact(key, pin.get("downloadUrl"), pin.get("sha256"),
-                                  "%s release zip" % key))
+                                  "%s release zip" % key, bool(pin.get("seedOnly"))))
     return out
 
 
@@ -1516,7 +1519,7 @@ def all_pinned_artifacts(pins: Dict) -> List[PinnedArtifact]:
         pin = pins.get(key)
         if isinstance(pin, dict) and pin.get("kind") == PINNED_MOD_KIND:
             out.append(PinnedArtifact(key, pin.get("downloadUrl"), pin.get("sha256"),
-                                      "%s release zip" % key))
+                                      "%s release zip" % key, bool(pin.get("seedOnly"))))
     return out
 
 

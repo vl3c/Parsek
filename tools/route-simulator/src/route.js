@@ -520,9 +520,9 @@ function byPlanet(l, due) {
   if (o) Object.assign(o, { L: a, Tp: p.T, at: p.at });
   return o && [{ ...r, l: u, due }, { ...o, l: v, due: a }];
 }
-// To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
-// is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that touches the moon's orbit
-// where the moon is. How the moon bends the path is not worked out: the ship leaves it on the way down to the station.
+// To a station round a planet, or to its ground, by a slingshot past one of its moons (l.past): the moon has to be in place
+// on arrival, so this is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that
+// touches the moon's orbit where the moon is. How the moon bends the path is not worked out: the ship leaves it on the way down to the station.
 function bySling(l, due) {
   const m = O[l.past],
     p = O[m.par];
@@ -547,9 +547,11 @@ function bySling(l, due) {
       { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
     ];
     l.v[0].c.tof = l.c.tof;
-    if (loops()) {
-      const d = Y.o.w - TAU / m.T;
-      c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau) - m.l0 - Math.PI, d), m: m.n, s: Y });
+    const d = Y.o.w - TAU / m.T;
+    // the ground of a planet that turns once in a lap of the moon (Duna and Ike) is in place whenever the moon is
+    l.still = TAU / Math.abs(d) > YEARS;
+    if (loops() && !l.still) {
+      c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau + Y.dn) - Y.sd - m.l0 - Math.PI, d), m: m.n, s: Y });
     }
   }
   const [u, v] = l.v,
@@ -557,11 +559,12 @@ function bySling(l, due) {
   if (!r) return null;
   const G = r.dock,
     E = G + v.c.tau,
-    w = ((m.l0 + (TAU * G) / m.T + Math.PI - l.ang(v.Y.o, E)) / TAU) * v.Y.o.T,
-    b = fit(v.Y.o.T, v.c.lb[0], v.c.lb[1], w);
+    T = v.Y.o.T,
+    w = ((m.l0 + (TAU * G) / m.T + Math.PI + v.Y.sd - l.ang(v.Y.o, E + v.Y.dn)) / TAU) * T,
+    b = fit(T, v.c.lb[0], v.c.lb[1], l.still && Math.abs(near(w, T)) < 1e-3 * T ? 0 : w);
   return [
     { ...r, l: u, due },
-    { ...flown(G, G, E, NO, b, 0, 0), l: v, due: G },
+    { ...flown(G, G, E, NO, b, v.Y.dn, 0), l: v, due: G },
   ];
 }
 // A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the

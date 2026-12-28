@@ -23,6 +23,9 @@ namespace Parsek
             /// <summary>When it ends, or passes the moon's edge.</summary>
             public double UntilUT;
             public bool PassesTheEdge;
+            /// <summary>It does nothing more than coast to here: then it burns, comes into the air or passes into another
+            /// space.</summary>
+            public double CoastsUntilUT;
             /// <summary>Its record ends while it coasts.</summary>
             public bool EndsInFlight;
             /// <summary>Of a rider with an orbit: that orbit, and where it was against the other ship at <see cref="FromUT"/>.</summary>
@@ -70,6 +73,47 @@ namespace Parsek
                 position = from + (ut - a.ut) / (b.ut - a.ut) * (to - from);
                 return true;
             }
+
+            /// <summary>Its samples from the instant it was let go until it is on an orbit of its own: as far from the other ship as
+            /// recorded, wherever that one is on its new coast <paramref name="carrier"/>. Not those that are metres beside a ship,
+            /// which go where it is. The list itself when none is moved. Pure.</summary>
+            internal List<TrajectoryPoint> BesideTheCarrier(
+                List<TrajectoryPoint> samples, List<TrackSection> flatIn, in MoonBend.Aim carrier, in BodyRotation planet, bool besideAShip = false)
+            {
+                List<TrajectoryPoint> result = null;
+                for (int i = 0; samples != null && i < samples.Count; i++)
+                {
+                    TrajectoryPoint p = samples[i];
+                    if (!IsBefore(p.ut, besideAShip) || !(p.ut <= On.EndUT)
+                        || (flatIn != null && FlatPointFrameDispatch.Classify(flatIn, p, out _) != FlatPointFrame.BodyFixed)
+                        || !TryCarrierAt(p.ut, planet, out Vector3d was) || !On.TryStateOn(carrier, p.ut, out Vector3d now, out _)
+                        || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                            StoredFrame(p, planet) + (now - was), planet, p.ut, out double lat, out double lon, out double alt))
+                        continue;
+                    p.latitude = lat;
+                    p.longitude = lon;
+                    p.altitude = alt;
+                    (result = result ?? new List<TrajectoryPoint>(samples))[i] = p;
+                }
+                return result ?? samples;
+            }
+
+            /// <summary>The same for its sections.</summary>
+            internal List<TrackSection> BesideTheCarrier(List<TrackSection> sections, in MoonBend.Aim carrier, in BodyRotation planet)
+            {
+                List<TrackSection> result = null;
+                for (int i = 0; sections != null && i < sections.Count; i++)
+                {
+                    TrackSection s = sections[i];
+                    if (s.referenceFrame == ReferenceFrame.Relative)
+                        s.bodyFixedFrames = BesideTheCarrier(s.bodyFixedFrames, null, carrier, planet, besideAShip: true);
+                    else
+                        s.frames = BesideTheCarrier(s.frames, null, carrier, planet);
+                    if (!ReferenceEquals(s.frames, sections[i].frames) || !ReferenceEquals(s.bodyFixedFrames, sections[i].bodyFixedFrames))
+                        (result = result ?? new List<TrackSection>(sections))[i] = s;
+                }
+                return result ?? sections;
+            }
         }
 
         // Two samples of a coasting ship this close say where it was between them to a metre or two.
@@ -87,18 +131,18 @@ namespace Parsek
         // Every ship of the flight that could ride along, by itself.
         private static Dictionary<uint, Rider> FindRiders(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, Dictionary<uint, List<ShipOrbit>> orbits,
-            Dictionary<uint, List<KeyValuePair<double, double>>> flown, in BodyRotation planet)
+            Dictionary<uint, List<KeyValuePair<double, double>>> flown, in Ways ways)
         {
             var found = new Dictionary<uint, Rider>();
             foreach (uint ship in flown.Keys)
-                if (TryReadRider(trip, pieces, orbits, flown, ship, planet, out Rider rider))
+                if (TryReadRider(trip, pieces, orbits, flown, ship, ways, out Rider rider))
                     found[ship] = rider;
             return found;
         }
 
         private static bool TryReadRider(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, Dictionary<uint, List<ShipOrbit>> orbits,
-            Dictionary<uint, List<KeyValuePair<double, double>>> flown, uint ship, in BodyRotation planet, out Rider rider)
+            Dictionary<uint, List<KeyValuePair<double, double>>> flown, uint ship, in Ways ways, out Rider rider)
         {
             rider = null;
             string planetName = trip.PlanetName;
@@ -113,19 +157,20 @@ namespace Parsek
             if (first == null || last.TerminalStateValue == TerminalState.Docked || last.TerminalStateValue == TerminalState.Boarded)
                 return false;
             double parts = first.StartUT, end = last.EndUT;
-            if (!TryFindCarrier(pieces, orbits, flown, first, parts, out uint carrier))
+            if (!TryFindCarrier(pieces, orbits, flown, first, parts, ways, out uint carrier))
                 return false;
             double edge = double.NaN;
             foreach (MoonTrip.Crossing c in trip.ShipCrossings)
                 if (c.Ship == ship && c.UT > parts && !(c.UT >= edge))
                     edge = c.UT;
-            var read = new Rider { Ship = ship, Carrier = carrier, PartsUT = parts, FromUT = end, UntilUT = end };
+            var read = new Rider { Ship = ship, Carrier = carrier, PartsUT = parts, FromUT = end, UntilUT = end, CoastsUntilUT = double.PositiveInfinity };
             if (edge <= end)
             {
                 read.UntilUT = edge;
                 read.PassesTheEdge = true;
             }
-            if (!TryReadCoast(orbits[ship], read) || (read.PassesTheEdge && !read.Coast.HasValue))
+            bool mayStopCoasting = ways.RidersComeDown && !read.PassesTheEdge;
+            if (!TryReadCoast(orbits[ship], read, mayStopCoasting) || (read.PassesTheEdge && !read.Coast.HasValue))
                 return false;
             // A fall to the ground, or to its end at the planet, has to come down where it was recorded.
             read.EndsInFlight = !read.PassesTheEdge && (last.TerminalStateValue == null
@@ -133,7 +178,7 @@ namespace Parsek
             // On the way to the moon it holds the ship to its path until they part: the burn that aims it comes after that.
             if (!read.PassesTheEdge && !read.EndsInFlight && ComesToTheMoonAfter(trip, carrier, parts))
                 return false;
-            if (!TryReadTheCarrier(pieces, orbits[carrier], read, planetName))
+            if (!TryReadTheCarrier(pieces, orbits[carrier], read, planetName, mayStopCoasting))
                 return false;
             if (read.Coast.HasValue)
             {
@@ -143,7 +188,7 @@ namespace Parsek
                     return false;
                 read.Parting = new MoonBend.Parting(read.FromUT, own - at, ownMoves - moves);
             }
-            if (!KnowsWhereItWas(pieces, read, planetName, planet))
+            if (!KnowsWhereItWas(pieces, read, planetName, ways.Planet))
                 return false;
             rider = read;
             return true;
@@ -158,15 +203,21 @@ namespace Parsek
             return next.HasValue && !string.Equals(next.Value.To, trip.PlanetName, StringComparison.Ordinal);
         }
 
-        // Its one orbit round the planet until it ends or passes the edge. False when it flies more than one: it burned.
-        private static bool TryReadCoast(List<ShipOrbit> orbits, Rider read)
+        // Its one orbit round the planet until it ends or passes the edge. When it flies more than one it burned: false, unless it may
+        // stop coasting.
+        private static bool TryReadCoast(List<ShipOrbit> orbits, Rider read, bool mayStopCoasting)
         {
             foreach (ShipOrbit o in orbits)
             {
                 if (o.Segment.startUT >= read.UntilUT - SameInstantSeconds)
                     break;
                 if (!o.AtPlanet || (read.Coast is OrbitSegment coast && !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(coast, o.Segment)))
-                    return false;
+                {
+                    if (!mayStopCoasting || !read.Coast.HasValue)
+                        return false;
+                    read.CoastsUntilUT = o.Segment.startUT;
+                    return true;
+                }
                 if (read.Coast.HasValue)
                     continue;
                 read.Coast = o.Segment;
@@ -175,8 +226,9 @@ namespace Parsek
             return true;
         }
 
-        // Where the other ship was from the parting on. False when the one let go does more than coast.
-        private static bool TryReadTheCarrier(IReadOnlyList<MoonTrip.Piece> pieces, List<ShipOrbit> carrierOrbits, Rider read, string planetName)
+        // Where the other ship was from the parting on. False when the one let go does more than coast, and may not.
+        private static bool TryReadTheCarrier(
+            IReadOnlyList<MoonTrip.Piece> pieces, List<ShipOrbit> carrierOrbits, Rider read, string planetName, bool mayStopCoasting)
         {
             uint ship = read.Ship, carrier = read.Carrier;
             double parts = read.PartsUT;
@@ -188,7 +240,11 @@ namespace Parsek
                     TrackSection s = rec.TrackSections[i];
                     if (rec.VesselPersistentId == ship && s.environment != SegmentEnvironment.ExoBallistic
                         && s.startUT < read.UntilUT - SameInstantSeconds && s.endUT > read.FromUT + SameInstantSeconds)
-                        return false;
+                    {
+                        if (!mayStopCoasting || !(s.startUT > read.FromUT))
+                            return false;
+                        read.CoastsUntilUT = Math.Min(read.CoastsUntilUT, s.startUT);
+                    }
                     if (rec.VesselPersistentId == carrier && s.referenceFrame == ReferenceFrame.Absolute && s.frames != null
                         && s.startUT <= read.FromUT + SameInstantSeconds && s.endUT >= parts - SameInstantSeconds)
                         read.CarrierSamples.AddRange(s.frames.FindAll(p => p.bodyName == planetName
@@ -241,13 +297,15 @@ namespace Parsek
         // The ship it is recorded to come from, else the one ship that is beside it when it begins.
         private static bool TryFindCarrier(
             IReadOnlyList<MoonTrip.Piece> pieces, Dictionary<uint, List<ShipOrbit>> orbits,
-            Dictionary<uint, List<KeyValuePair<double, double>>> flown, Recording first, double partsUT, out uint carrier)
+            Dictionary<uint, List<KeyValuePair<double, double>>> flown, Recording first, double partsUT, in Ways ways, out uint carrier)
         {
             carrier = 0;
             uint ship = first.VesselPersistentId;
             foreach (MoonTrip.Piece piece in pieces)
                 if (first.ParentAnchorRecordingId != null && piece.Recording?.RecordingId == first.ParentAnchorRecordingId)
                     carrier = piece.Recording.VesselPersistentId;
+            if (carrier == 0 && first.ParentAnchorRecordingId != null && ways.ShipOf != null && flown.ContainsKey(ways.ShipOf(first.ParentAnchorRecordingId)))
+                carrier = ways.ShipOf(first.ParentAnchorRecordingId);
             double nearest = TogetherMeters;
             if (carrier == 0)
                 foreach (uint other in flown.Keys)
@@ -314,6 +372,21 @@ namespace Parsek
             return others;
         }
 
+        // When a ship that comes from the moon has to be on its recorded path at the latest for those it lets go on the way to be back
+        // on theirs before they do more than coast; not a number when none of them asks for it.
+        private static double BackForItsRiders(Dictionary<uint, Rider> riders, in MoonTrip.Crossing crossing, string planetName)
+        {
+            double latest = double.NaN;
+            if (riders != null && string.Equals(crossing.To, planetName, StringComparison.Ordinal))
+                foreach (Rider r in riders.Values)
+                    if (r.Carrier == crossing.Ship && r.PartsUT > crossing.UT && r.Coast.HasValue && !r.PassesTheEdge && !r.EndsInFlight)
+                    {
+                        double back = Math.Min(r.CoastsUntilUT, r.UntilUT);
+                        latest = back >= latest ? latest : back;
+                    }
+            return latest;
+        }
+
         // The first time `ship` comes to the moon after it parted from another one on that one's new coast.
         private static bool RidesTo(Dictionary<uint, Rider> riders, in MoonTrip.Crossing crossing, List<MoonBend> aimed, out Rider rider)
         {
@@ -367,6 +440,8 @@ namespace Parsek
                         reason = "a ship parts from another one that was let go on the way to the moon";
                 if (beside.Exists(s => s.Key == rider.Ship && s.Value.endUT > rider.FromUT + SameInstantSeconds && s.Value.startUT < until - SameInstantSeconds))
                     reason = "a ship flies beside another one on the way to the moon";
+                if (rider.Coast.HasValue && until > rider.CoastsUntilUT + SameInstantSeconds)
+                    reason = "a ship that was let go on the way does more than coast before it is back on its recorded path";
                 if (reason != null)
                     return false;
                 if (bends.Exists(b => b.Ship == rider.Ship && b.Carrier == on) || !rider.Coast.HasValue || !(rider.FromUT < until))
