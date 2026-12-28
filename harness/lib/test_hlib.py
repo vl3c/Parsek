@@ -8279,6 +8279,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "MainWindow": 1,
             "EscClose": 7,
         }),
+        # The bodies and the ground of the install with planets 2.5 times larger.
+        "PP-136-rescaled-pad-flag-commit": ("FLIGHT", {
+            "SystemBodies": 1,
+            "TerrainClearance": 7,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8297,7 +8302,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # LEFT the same day on its green flight, pinned whole.
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # PP-136 ENTERED on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT), never flown: 7 / 0 predicted for
+    # TerrainClearance, whose sixth cell has guards on the live ground. It leaves on its first green flight.
+    INTERIM_PIN_IDS: set = {"PP-136-rescaled-pad-flag-commit"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
