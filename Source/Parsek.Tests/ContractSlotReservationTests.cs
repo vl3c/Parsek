@@ -243,6 +243,94 @@ namespace Parsek.Tests
             Assert.Equal(1, f.FreeSlotsForNewAcceptNow);
         }
 
+        // Mission Control limits of two CustomBarnKit configs: several levels share a 1..3 tier.
+        private static readonly int[] SixLevelLimits = { 1, 2, 4, 7, 12, int.MaxValue };
+        private static readonly int[] FourLevelLimits = { 2, 4, 8, int.MaxValue };
+
+        /// <summary>A change to 0-based <paramref name="index"/> on a Mission Control with as
+        /// many levels as <paramref name="limits"/>, its tier read as the converter reads it.</summary>
+        private static GameAction OwnLevel(double ut, int index, int[] limits, bool downgrade = false)
+        {
+            string mc = ContractSlotReservation.MissionControlFacilityId;
+            GameAction row = Upgrade(ut, mc, StockFacilityLevels.LedgerLevelFromNormalized(
+                mc, GameStateFacilityRecorder.NormalizedLevel(index, limits.Length - 1)));
+            row.FacilityLevelIndex = index;
+            row.FacilityLevelCount = limits.Length;
+            row.FacilityDowngrade = downgrade;
+            return row;
+        }
+
+        /// <summary>Forecast with a mod's own limits, asked by tier and by exact level the way
+        /// the live rule asks them: at a normalized level.</summary>
+        private static ContractSlotForecast ForecastWith(int[] limits, int now, GameAction[] rows, int active)
+        {
+            int top = limits.Length - 1;
+            return ContractSlotReservation.Forecast(
+                Index(rows), Enumerable.Range(0, active).Select(i => new ContractSlotHolder("a" + i, 0.0, double.NaN)), now, 100.0,
+                tier => limits[(int)Math.Round((tier - 1) / 2.0 * top)],
+                (level, count) =>
+                {
+                    Assert.Equal(limits.Length, count);
+                    return limits[level];
+                });
+        }
+
+        [Theory]
+        [InlineData(1, 2)]
+        [InlineData(2, 4)]
+        [InlineData(3, 7)]
+        [InlineData(4, 12)]
+        [InlineData(5, int.MaxValue)]
+        public void OnABuildingWithItsOwnLevels_AnUpgradeGivesTheLimitOfThatLevel(int index, int expected)
+        {
+            var entry = Index(OwnLevel(300, index, SixLevelLimits)).FutureEntriesOfKind(CommittedFutureKind.FacilityUpgrade, 100.0).Single();
+
+            Assert.Equal(6, entry.FacilityLevelCount);
+            Assert.Equal(expected, ContractSlotReservation.LimitAfterLevelChange(
+                1, entry, tier => -1, (level, count) => SixLevelLimits[level]));
+        }
+
+        [Fact]
+        public void OnABuildingWithItsOwnLevels_ALaterLevelIsNotTakenForTheTopOne()
+        {
+            // Level 5 of 6 shares tier 3 with the unlimited top level, but holds 12: six now and
+            // six later fill it, so a contract accepted now takes the last one's slot.
+            var rows = new List<GameAction> { OwnLevel(300, 4, SixLevelLimits) };
+            for (int i = 0; i < 6; i++) rows.Add(Accept(400 + i, "c" + i));
+
+            Assert.True(ForecastWith(SixLevelLimits, 7, rows.ToArray(), 6).BlocksNewAcceptNow);
+        }
+
+        [Fact]
+        public void OnABuildingWithItsOwnLevels_ALaterLevelIsNotTakenForASmallerOne()
+        {
+            // Level 4 of 6 holds 7; read by its tier it held 4 and refused this accept.
+            var rows = new List<GameAction> { OwnLevel(300, 3, SixLevelLimits) };
+            for (int i = 0; i < 3; i++) rows.Add(Accept(400 + i, "c" + i));
+
+            Assert.False(ForecastWith(SixLevelLimits, 4, rows.ToArray(), 3).BlocksNewAcceptNow);
+        }
+
+        [Fact]
+        public void OnABuildingWithItsOwnLevels_ARebuildLowersTheLimitToThatLevel()
+        {
+            // Rebuilt to level 2 of 4 (4 slots, its tier read 8): two now and two later fill it.
+            var rows = new[] { OwnLevel(300, 1, FourLevelLimits, true), Accept(400, "c"), Accept(410, "d") };
+
+            Assert.True(ForecastWith(FourLevelLimits, 8, rows, 2).BlocksNewAcceptNow);
+        }
+
+        [Fact]
+        public void AStockBuilding_NeverAsksForItsOwnLevels()
+        {
+            var entry = Index(Upgrade(300, ContractSlotReservation.MissionControlFacilityId, 2))
+                .FutureEntriesOfKind(CommittedFutureKind.FacilityUpgrade, 100.0).Single();
+
+            Assert.Equal(0, entry.FacilityLevelCount);
+            Assert.Equal(7, ContractSlotReservation.LimitAfterLevelChange(
+                2, entry, tier => 7, (level, count) => throw new InvalidOperationException()));
+        }
+
         [Fact]
         public void StockLevelThreeLimit_IntMaxValue_DoesNotOverflow()
         {

@@ -758,20 +758,23 @@ Done:
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.
+- **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
+  flown on the Mun. Together with Parallax it is not flown yet.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
   TUFX, Deferred, Distant Object Enhancement, PlanetShine, Chatterer and Lonapse. Watch and Mission
   Rewatch got fixes for the ground of Parallax and the skies of Scatterer, EVE and Deferred.
 - **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6).
-- **Career** - rewards a mod pays are kept once across a rewind.
+- **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
+  Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
   date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
 - **ResearchBodies** - after a rewind a found planet is hidden again until the date it was found,
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
@@ -786,7 +789,7 @@ Textures Unlimited, interstellar engines.
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars (unless
-players ask).
+players ask), Kerbal Powers Armory (weapons) and, for now, Kerbal Powers Interstellar (owner, 2026-12-28).
 
 Left out, nothing built and not tested (owner, 2026-12-16): Kerbalism, Realism Overhaul with RP-1 and
 Real Fuels, KSP Interstellar Extended, BDArmory. Principia is recommended as unsupported. Life support

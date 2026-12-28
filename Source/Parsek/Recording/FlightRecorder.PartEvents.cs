@@ -1926,6 +1926,7 @@ namespace Parsek
             jetpackDeployedParts.Clear();
             thrustingJetpackParts.Clear();
             ragdollParts.Clear();
+            evaMotionTracks.Clear();
             evaThrustFrameCounts.Clear();
             evaThrustRunStartUTs.Clear();
             lightsOn.Clear();

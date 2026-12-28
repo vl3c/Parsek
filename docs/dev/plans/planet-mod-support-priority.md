@@ -58,6 +58,8 @@ Safe by design, no fix needed: recording cuts version 4 judge "this coast meets 
 frozen stock body table, and a body whose name, radius or SOI does not match it is reached only
 by a real SOI change (`Recording/SplitRuleV4.Facts.cs`, `docs/dev/design-split-rule-v4.md` 3.1).
 In a modded or rescaled system that gives fewer cuts at transfer burns, never a wrong cut.
+CORRECTED 2026-12-28 for rescaled systems: the code compares only the name, so a larger Kerbin is taken for the stock
+one and a wrong cut is possible (section 6, step 3).
 CORRECTED 2026-12-21 by running the judge on made-up flights: a body missing from the table is not
 reached by its SOI change either and no burn around it is cut, and a body the pack moves (Eeloo) can
 give a wrong cut. Cuts only decide how a flight is divided into rows.
@@ -75,7 +77,7 @@ Downloads are CKAN lifetime totals (section 5).
 | - | ResearchBodies: planets hidden until found (owner go 2026-12-22, ahead of the ranks below) | 0.11M | DONE, lane RBD-1: replays find nothing, its money is counted once, and finds and research come back at their own date after a rewind | Done |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
 | 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
-| 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Stock names on bigger planets; fewer row cuts at transfer burns (safe); to measure: ascent and landing replays | Medium, measure first |
+| 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Looked into 2026-12-28, section 6: over 9 in 10 computed loops and routes behave as in stock; rows can be cut in the wrong place, and some moon loops jump | Medium, five steps |
 | 6 | Packs with other stars: Kcalbeloh System (with Singularity), Extrasolar Planets Beyond Kerbol (no public source found, so not supported), Real Exoplanets, Grannus Expansion | 0.31M / 0.11M / 0.05M / 0.04M | Replayed solar panels face Kerbol; Kcalbeloh's wormhole crossing not checked; map drawing 29 light-years out not checked | Small for panels, medium for the rest |
 | 7 | Custom Asteroids | 0.10M | Changes where asteroids and comets appear; not tried with Parsek's asteroid and comet handling | Small, measure only |
 | 8 | Sigma Binary | 0.09M | Two planets orbit an unseen centre body; map lines and loop timing not tried with it | Small, measure only |
@@ -105,9 +107,7 @@ Downloads are CKAN lifetime totals (section 5).
    shells), so its missions first need body numbers read from the game.
 4. Galileo's Planet Pack. Its own test install: launch from Gael, Space Center replays and Space
    Center supply routes on Gael, calendar from rank 2.
-5. Rescaled systems. One install with JNSQ or Sigma Dimensions at 2.5x: launch to orbit and a Mun
-   landing replay. Optional later: give split rule version 4 a live body table (a new rule
-   version, never an edit of version 4).
+5. Rescaled systems. Next in line since 2026-12-28 (owner); the steps are in section 6.
 6. Packs with other stars. Replayed solar panels and smoke lighting read the nearest star, or
    the star Kopernicus marks as current (to check in Kopernicus' source), instead of
    `Planetarium.fetch.Sun`. Read how Kcalbeloh's wormholes move a ship: if they go through
@@ -185,3 +185,51 @@ totals, so older mods rank higher than their current use. A mod installed as a d
 every mod that needs it (RSS DateTimeFormatter, KSC Switcher and Singularity come in with their
 packs), Real Solar System's count includes Realism Overhaul players, and installs from SpaceDock,
 CurseForge or GitHub (Principia) are not counted.
+
+## 6. Rescaled systems, looked into on 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT)
+
+The owner, 2026-12-28: "we should also in parallel look into how we can support JNSQ and other rescales, seems like
+a good first step before any other star systems". Read from source and computed; nothing was flown.
+
+**What the mods do.** All public source.
+
+| Mod | What it is | Size of the system |
+| --- | --- | --- |
+| Sigma Dimensions 0.11.7 | A Kopernicus plugin of 60 KB that scales whatever system is installed, by numbers in a config | any |
+| Rescale! 1.0.2.8 | Configs for Sigma Dimensions, public domain, 2.5 to 10.6 times | stock bodies, larger |
+| JNSQ 0.10.2 | Its own system of 32 bodies with stock names and new ones (Lindor, Nara, Hamek and others), its own ground, a day of 12 h and a year of 365 days with Kronometer | about 2.7 times stock. 4 GB on disk, 16 GB of memory recommended |
+
+KSRSS and the "real date" add-on for JNSQ have no public source and stay out. Speeds grow with the square root of the size: a low orbit round
+Kerbin is 1.6 times faster in JNSQ and 2.5 times larger stock, 3.2 times at 10 times.
+
+**What works as it is** (read in the code): home world, calendar, sizes, air, warp limits, launch sites and their safety
+zones, first-time records, heat effects, and every orbit and landing of a replay come from the running game. The computed loops
+and routes, 406 made-up flights each as a loop and as a route, against the same flight in stock:
+
+| System | As in stock | Better | Worse | Cannot be made up there |
+| --- | --- | --- | --- | --- |
+| Stock, 2.5 times larger | 384 | 8 | 10 | 4 |
+| Stock, 10 times larger | 364 | 4 | 34 | 4 |
+| JNSQ | 366 | 9 | 29 | 2 |
+
+62 of these loops and routes are tests (`RescaledMatrixTests`, with the worlds in `RescaledTable` and `JnsqTable`).
+
+**What does not, and the steps:**
+
+| Step | What the player sees today | Work | State |
+| --- | --- | --- | --- |
+| 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
+| 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | waits for the owner's answer |
+| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | waits for the owner's go |
+| 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | waits for the owner's go |
+| 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
+| 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
+| 7 | README: the mods in the Supported Mods table | small | when steps 3 and 4 are on main |
+
+Adding or removing a rescale in a game under way stays unsupported, as for every planet pack: saved flights keep the orbits of the old sizes.
+
+**For step 2.** Rule G5 (`docs/dev/route-and-loop-rules.md`) allows 100 m/s for aiming at a landing place, a launch site or a fixed direction. Other limits are
+speeds too: 1,000 m/s for a turned way in past another planet, and 700 m/s from which a burn far from any planet stays (a number of the build,
+not a ruling). The proposal is one rule for the three: they grow with the speed of a low orbit round the home planet, so stock stays exactly as it is.
+Measured: with 160 instead of 100 the jumps at Minmus are gone in JNSQ and at 2.5 times. The 1,000 showed little effect, the 700 was not measured.
+The 2 m/s from which a station counts as moved stays. By the rules it goes into the simulator first.
