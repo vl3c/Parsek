@@ -206,10 +206,12 @@ namespace Parsek.InGameTests
             Description = "Every field and button Parsek reads from these mods' modules is on the module, so none is dropped in silence")]
         public void EveryFieldParsekReadsIsThere()
         {
+            // Not asked for: pitchAngleMultiplier, pitchAngleOffset and pitchMinWhenBelowHorizon, which are in
+            // the mod's source but not yet in its 0.7 release; without them the ghost tilts as 0.7 does.
             var tilt = new[]
             {
-                "pitchPivotName", "pitchRotationAxis", "pitchAngleSign", "pitchMin", "pitchMax", "pitchAngleMultiplier",
-                "pitchAngleOffset", "pitchTrackSpeed", "pitchMinWhenBelowHorizon", "trackYawBeforePitch", "yawAlignThreshold",
+                "pitchPivotName", "pitchRotationAxis", "pitchAngleSign", "pitchMin", "pitchMax",
+                "pitchTrackSpeed", "trackYawBeforePitch", "yawAlignThreshold",
             };
             var converter = new[]
             {

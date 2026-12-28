@@ -646,6 +646,7 @@ Known gaps:
 - The real fuel cell of Sterling Systems keeps pulsing after it stopped until it is folded; the replay stops with it.
 - Not drawn: the heat glow of `ModuleSystemHeatAnimateHeat` on parts without a radiator, the strobes of Sterling's printers, the colour bands of RealBattery, and what Textures Unlimited draws (CKAN asks for it with six of the seven Raidernick packs).
 - `AnimatedEngine` lights its engine only once the clip has come part of the way; on the replay the clip starts with the flame.
+- Raidernick's Venera 1 (`rn_venera1`) has a stock solar panel beside a `BDFSanimateGeneric` of its own. The stock panel owns the part's deploy events, so the second clip is not recorded.
 - A part repainted in flight keeps the paint it was launched with, as with Firespitter.
 - Two module names in Sterling's 0.7 configs are in no plugin of that release, so those parts do nothing in the game either: `ModuleAnimateActiveSecondary` (three parts), and `ModuleDualAxisDeployableRadiator` (one radiator), whose source is public already and which Parsek reads once a release brings it.
 

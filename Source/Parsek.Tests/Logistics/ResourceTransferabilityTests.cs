@@ -33,6 +33,7 @@ namespace Parsek.Tests.Logistics
         public void Dispose()
         {
             ResourceTransferability.ResetForTesting();
+            EnergyResources.LookupOverrideForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }

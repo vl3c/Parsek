@@ -45,7 +45,6 @@ namespace Parsek.Logistics
         internal static void ResetForTesting()
         {
             DefinitionLookupOverrideForTesting = null;
-            EnergyResources.LookupOverrideForTesting = null;
             nullLibraryFallbackLogged = false;
         }
 
