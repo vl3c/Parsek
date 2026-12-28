@@ -5567,6 +5567,16 @@ class MotionJudgeTests(unittest.TestCase):
                 self.assertEqual(pp.VERDICT_FAIL, cv.verdict, cv.reasons)
                 self.assertTrue(any(r.startswith(reason) for r in cv.reasons), cv.reasons)
 
+    def test_a_duration_the_frames_cannot_tell_is_left_out(self):
+        # A panel that opens in 0.2 s, photographed every 0.25 s: the ghost's 0.09 s reads as half.
+        timing = {"real": {"t10": 0.028, "t90": 0.254}, "ghost": {"t10": 0.007, "t90": 0.108}}
+        coarse = [{"realS": 0.25 * k} for k in range(9)]
+        self.assertFalse(pp.motion_ratio_resolved(timing, coarse))
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.05 * k} for k in range(9)]))
+        # Nothing to go by: judged as before.
+        self.assertTrue(pp.motion_ratio_resolved(None, coarse))
+        self.assertTrue(pp.motion_ratio_resolved(timing, [{"realS": 0.0}, {"realS": None}]))
+
     def test_the_lag_line_scales_with_the_real_motion(self):
         # A 1 s lag on a 6 s motion (T_real = t98 - t02 = 5.76 s) is under its line,
         # max(0.5, 0.25 x 5.76 = 1.44) s, and over half of it.

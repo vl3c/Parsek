@@ -642,7 +642,7 @@ namespace Parsek
                 // property of the clip, and a clip that produced no usable transform deltas for
                 // one family is still the right duration for the family that does resolve. The
                 // key is per PART, so a multi-family part is last-write-wins - bounded by the
-                // [0.25, 30] s clamp, and the family that actually resolves samples last.
+                // clip clamp, and the family that actually resolves samples last.
                 float clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
                 animationClipLengthCache[partKey] = clipSeconds;
                 // Per clip too: a part with several deploy modules reads each clip's own length.

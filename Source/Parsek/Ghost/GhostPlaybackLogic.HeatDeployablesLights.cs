@@ -143,7 +143,9 @@ namespace Parsek
 
         /// <summary>Fallback clip length when the prefab animation's own length is unreadable.</summary>
         internal const float DefaultDeployableClipSeconds = 3f;
-        internal const float MinDeployableClipSeconds = 0.25f;
+        /// <summary>One physics step. A clip of a single frame (0.04 s: Raidernick's covers and panels that
+        /// come off) is over at once on the ship, and so on the ghost.</summary>
+        internal const float MinDeployableClipSeconds = 0.02f;
         /// <summary>Room for the slowest clip read, a launch tower lift of Modular Launch Pads (100 s).</summary>
         internal const float MaxDeployableClipSeconds = 120f;
 

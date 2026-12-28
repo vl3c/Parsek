@@ -4487,11 +4487,26 @@ def _fmt3(v: Optional[float]) -> str:
     return "null" if v is None else "%.3f" % v
 
 
+def motion_ratio_resolved(timing: Optional[Dict], frames: Sequence[Dict]) -> bool:
+    """Whether the frames can tell the two durations apart: the real craft and the ghost differ in
+    their 10 to 90 % time by more than the widest gap between two frames of the real motion. A panel
+    that opens in 0.2 s photographed every 0.26 s has no measured duration. True when any number is
+    missing, so an unreadable sidecar is judged as before."""
+    spans = [_motion_diff(_num(((timing or {}).get(side) or {}).get("t90")),
+                          _num(((timing or {}).get(side) or {}).get("t10"))) for side in ("real", "ghost")]
+    difference = _motion_diff(spans[0], spans[1])
+    times = [_num(f.get("realS")) for f in frames]
+    if difference is None or len(times) < 2 or any(t is None for t in times):
+        return True
+    return abs(difference) > max(b - a for a, b in zip(times, times[1:]))
+
+
 def judge_motion(sidecar: Dict) -> MotionJudgement:
     """The H.3 levels over one motion case's sidecar.
 
     ``fail``: ``motion-not-modelled``; ``motion-snap``; ``|lagS| > max(0.5 s, 0.25 T_real)``;
-    ``durationRatio`` outside [0.6, 1.67]; ``curveShapeDev > 0.30``; a servo's
+    ``durationRatio`` outside [0.6, 1.67], when the frames can tell the two durations apart
+    (:func:`motion_ratio_resolved`); ``curveShapeDev > 0.30``; a servo's
     ``angleMaxDevDeg > max(5 deg, 0.15 x sweep)``; a ``lagS`` or ``durationRatio`` left
     unmeasured while the real moved and the ghost did not read not-modelled (the ghost never
     crossed a level the real crossed); on ``robotics`` and ``control-surface`` only, the last
@@ -4576,7 +4591,7 @@ def judge_motion(sidecar: Dict) -> MotionJudgement:
             raise_to(VERDICT_FAIL, "lagS=%.3f>%.3f" % (lag, lag_line))
         elif abs(lag) > MOTION_WARN_FRACTION * lag_line:
             raise_to(VERDICT_WARN, "lagS=%.3f>%.3f" % (lag, MOTION_WARN_FRACTION * lag_line))
-    if ratio is not None:
+    if ratio is not None and motion_ratio_resolved(timing, frames):
         if motion_duration_fails(ratio):
             raise_to(VERDICT_FAIL, "durationRatio=%.3f" % ratio)
         elif ratio < MOTION_DURATION_RATIO_WARN_MIN or ratio > MOTION_DURATION_RATIO_WARN_MAX:
