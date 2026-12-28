@@ -327,21 +327,23 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-16 The game goes on after a win: stages
 
-- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After the messages one hour before the end and at the end.
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After the messages one hour before the end and at the end, and
+  before the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
 - **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19f.
 - **To build,** in this order:
-  1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included. It answers which ends have passed,
-     which one runs now and which standing of each player counts for each. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
+  1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included, made into one line of ends by the rules of 7.10 ("Two at once"). It answers which ends have passed,
+     which one runs now, which standing of each player counts for each and who has not synced since the last. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
      `RaceSync.Import`, `RivalImport`, `RaceBoardPresentation`, `SpaceRaceText.TimeLeft`, `RaceJoinForm`, `RaceEndNotices.CurrentEnd`).
-  2. `STAGES` and `stopped` in `StandingCodec`: optional keys, the same `raceFormat`. An extension that is heard of is a change that makes a share.
+  2. `STAGES`, `COUNTS` and `stopped` in `StandingCodec`: optional keys, the same `raceFormat`. An extension that is heard of is a change that makes a share.
      The first sync after an end writes a share with a note of its own.
-  3. `RaceFinal` for each end: the points at the end, and the points gained since the one before. The counted standings come from COUNTED once a
+  3. `RaceFinal` for each end: the points at the end, and the points gained since the end before it in the line. The counted standings come from COUNTED once a
      stage is closed. `RacePlayerRecord.BeforeEnd`, `RivalState.BeforeEnd` and `KeepRule.LastBeforeEnd` hold one standing today and then
      one for each end. All of them are kept for good, and a newcomer fetches them.
-  4. `RaceMessages.Since` is silent while a final board exists; that becomes "while no stage runs". `RaceTold.End` is kept for each end, by its UTC stamp.
+  4. `RaceMessages.Since` tells only the final result while a final board exists; that becomes "while no stage runs". `RaceTold.End` is kept for each end, by its UTC stamp.
   5. The dialog (`RaceSetupDialog`'s popup and `Choice` rows), "What next..." in `SpaceRaceWindowUI.DrawEnd`, and the stages in the Ranking tab.
   6. The exception in `.claude/CLAUDE.md`, `AGENTS.md` and `design-gui-inventory.md` section 8, the user guide and the window pictures.
-- **Proof:** unit tests of the function over the cases of 7.10, two PCs with the files in any order among them; a lane of two players over two ends.
+- **Proof:** unit tests of the function over the cases of 7.10, each with the files arriving in every order on two PCs, and among them: a counting share that arrives after a
+  newer one, a clock set back between two extensions, a stopped player who comes back offline; a lane of two players over two ends.
 - **The points balance** (a model with assumed hours for each mission, not game code). The owner's case: Ana wins the first stage with Duna and back (281
   points), and Bogdan's fly-by of Jool and its five moons (360) comes in after the end. Stage 2, Ana to Bogdan:
 
