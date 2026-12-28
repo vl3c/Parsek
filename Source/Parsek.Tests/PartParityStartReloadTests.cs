@@ -32,6 +32,31 @@ namespace Parsek.Tests
         public void AnUnreadableRamp_IsNotHeld() => Assert.False(PartParityRampHold.MovedByLoad(true, true, float.NaN));
 
         [Theory]
+        [InlineData("True", true, true)]
+        [InlineData("False", true, false)]  // Knes: turned on 14 s after the snapshot
+        [InlineData("True", false, false)]
+        [InlineData("False", false, true)]
+        [InlineData(null, true, true)]
+        public void OnlyASwitchTheSnapshotHeld_IsLoaded(string then, bool now, bool loaded)
+            => Assert.Equal(loaded, PartParityRampHold.SwitchStoodInSnapshot(then, now));
+
+        [Fact]
+        public void TheSnapshotSwitch_IsReadByModuleOrdinal()
+        {
+            var part = new ConfigNode("PART");
+            foreach (string[] m in new[] { new[] { "ModuleEnginesFX", "x" }, new[] { "ModuleColorChanger", "True" }, new[] { "ModuleColorChanger", "False" } })
+            {
+                ConfigNode node = part.AddNode("MODULE");
+                node.AddValue("name", m[0]);
+                node.AddValue("animState", m[1]);
+            }
+            Assert.Equal("True", PartParityRampHold.SnapshotAnimState(part, "ModuleColorChanger", 0));
+            Assert.Equal("False", PartParityRampHold.SnapshotAnimState(part, "ModuleColorChanger", 1));
+            Assert.Null(PartParityRampHold.SnapshotAnimState(part, "ModuleColorChanger", 2));
+            Assert.Null(PartParityRampHold.SnapshotAnimState(null, "ModuleColorChanger", 0));
+        }
+
+        [Theory]
         [InlineData(0.3f, true, 0.025f, 4.0, 0.4f)]
         [InlineData(0.3f, true, 0.025f, 0.0, 0.3f)]
         [InlineData(0.99f, true, 0.025f, 4.0, 1f)]

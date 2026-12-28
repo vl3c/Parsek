@@ -735,7 +735,7 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
-  ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
+  ReStock+, Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); ships and motors that
@@ -756,7 +756,10 @@ Done:
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
-  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. The
+  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
+  1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
+  Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
+  Nuclear and Sounding Rockets, HabTech Robotics, and ReStock's ore converters. The
   parts were compared with their ghosts; no whole flight with these packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
@@ -787,13 +790,12 @@ Done:
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-background`, `modded-cryo`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-background`, `modded-cryo`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
 
-- **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
-  check of the part packs that probably work already, and RealPlume as a job of its own.
+- **Parts** - RealPlume's plumes, a job of its own.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
 (section 8 of the part list below), and ships built away from the space center with

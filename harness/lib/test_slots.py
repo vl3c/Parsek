@@ -44,8 +44,8 @@ class PortTests(unittest.TestCase):
         # modded-bluedog and, after a gap, modded-discovery, modded-procedural and
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
-        # modded-minor-planets above them; 50460 and 50480 are taken by PR 3945's two
-        # installs, the later ones are above those; 50540 is modded-starship's and 50600 taken by
+        # modded-minor-planets above them, then modded-sterling, modded-raidernick,
+        # modded-terrain, modded-strategia and the later ones; 50540 is modded-starship's and 50600 taken by
         # other open work).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
@@ -60,8 +60,8 @@ class PortTests(unittest.TestCase):
                           "modded-stations": 50380, "modded-usi": 50400,
                           "stock-nofixes": 50420,
                           "modded-minor-planets": 50440,
-                          "modded-terrain": 50500,
-                          "modded-strategia": 50520,
+                          "modded-sterling": 50460, "modded-raidernick": 50480,
+                          "modded-terrain": 50500, "modded-strategia": 50520,
                           "modded-range": 50560, "modded-ferram": 50580,
                           "modded-background": 50620,
                           "modded-cryo": 50700})
@@ -81,6 +81,10 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-discovery-2"), ("modded-discovery", 2))
         self.assertEqual(slots.krpc_ports("modded-usi", 1), (50400, 50401))
         self.assertEqual(slots.parse_slot_name("modded-usi-2"), ("modded-usi", 2))
+        self.assertEqual(slots.krpc_ports("modded-sterling", 1), (50460, 50461))
+        self.assertEqual(slots.parse_slot_name("modded-sterling-2"), ("modded-sterling", 2))
+        self.assertEqual(slots.krpc_ports("modded-raidernick", 1), (50480, 50481))
+        self.assertEqual(slots.parse_slot_name("modded-raidernick-2"), ("modded-raidernick", 2))
         self.assertEqual(slots.krpc_ports("modded-terrain", 1), (50500, 50501))
         self.assertEqual(slots.parse_slot_name("modded-terrain-2"), ("modded-terrain", 2))
         self.assertEqual(slots.krpc_ports("modded-range", 1), (50560, 50561))

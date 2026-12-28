@@ -34,6 +34,24 @@ namespace Parsek.Tests
             => Assert.Equal(expected, PartParityFxDriver.NozzleOf(index, nozzles, inPrefab, underModel));
 
         [Fact]
+        public void APartOfTwoRcsModules_IsJudgedByTheTestedModulesNozzlesAlone()
+        {
+            const uint pid = 100000;
+            var first = new RcsGhostInfo { partPersistentId = pid, moduleIndex = 0 };
+            var second = new RcsGhostInfo { partPersistentId = pid, moduleIndex = 1 };
+            var infos = new Dictionary<ulong, RcsGhostInfo>
+            {
+                { FlightRecorder.EncodeEngineKey(pid, 0), first },
+                { FlightRecorder.EncodeEngineKey(pid, 1), second },
+            };
+            Assert.Same(first, PartParityFxDriver.RcsInfoUnderTest(infos, pid, 0));
+            Assert.Same(second, PartParityFxDriver.RcsInfoUnderTest(infos, pid, 1));
+            Assert.Null(PartParityFxDriver.RcsInfoUnderTest(infos, pid, 2));
+            Assert.Null(PartParityFxDriver.RcsInfoUnderTest(infos, pid + 1, 0));
+            Assert.Null(PartParityFxDriver.RcsInfoUnderTest(null, pid, 0));
+        }
+
+        [Fact]
         public void Structure_PairsByNameAndParent_AndNamesWhatDiffers()
         {
             const string a = "fx_flame<thrust pos=(0.00,0.00,0.00) dir=(0.0,1.0,0.0) scale=(1.00,1.00,1.00) size=1.00 speed=10.00";
