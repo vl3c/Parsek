@@ -170,6 +170,10 @@ Not released yet.
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a
   long career. (KEI-SCIENCE-RECALC-PER-RESULT)
+- **A Station Science lab that switches its own lights no longer turns a look at the station into a
+  flight,** and no longer holds the station for it. (ANIMATED-LIGHT-COUNTS-AS-AN-ACTION)
+- **After a rewind, Station Science no longer offers a second first-time contract** for a result
+  your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
 

@@ -1890,7 +1890,7 @@ function IsIntermediateChainLink(chains, recording):
 
 **Does NOT trigger ghosting:**
 
-*Cosmetic:* toggling lights, animations without physical effect.
+*Cosmetic:* toggling lights, animations without physical effect. A mod part whose lights are an animation clip is recorded as a deploy so that the replay shows it, and counts as lights here and in the no-op check of Section 5.4 (`LightOnlyClips`, a list of parts whose clip was read to move nothing).
 
 *Observation:* switching focus to the vessel, switching focus away, camera movement, map view, recording the vessel's background trajectory, SAS mode changes, minor orbital perturbation from physics settling.
 
