@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN: a ship Parsek put back and that is destroyed at the Space Center or in the Tracking Station is not remembered as lost~~ [FOUND 2026-12-28 by reading; career timeline; rare in stock, common with an orbit decay mod; FIXED 2026-12-28, lane SOI-4]
+
+- The rule (recorder design 12.9.6): a ship that was destroyed stays destroyed; after a rewind it is a ghost until the moment it was lost.
+- What happened: outside flight every loss of a put-back ship was taken for a failed spawn, because only a flight keeps when it saw the ship stand. No row was written, and after a rewind the ship came back and outlived its loss.
+- Stock can do it: `Vessel.CheckKill` runs under time warp in both scenes, for example on a ship whose orbit meets a moon.
+- Fix: Parsek notes when it puts a ship back (`PutBackShips`). Outside flight a loss is a failed spawn only within 5 s of that, or within 60 frames: stock first checks a new ship after 25 frames, which in time warp is far more than 5 s (decompiled `Vessel.PhysicsHoldExpired`). Any other loss writes its row at once. In flight nothing changes.
+- Lane SOI-4 has two new cells: a put-back ship that rails warp takes into the Mun, and one put back under the ground in warp.
+
+---
+
 ## ~~REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; with crew respawn off they can die before it comes back~~ [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; Re-Fly, crew, high; FIXED 2026-12-28, PR 3984, lane RF-32]
 
 - What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
@@ -144,6 +154,19 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
+## ~~BACKGROUND-RESOURCE-PROCESSING: the mod Background Resource Processing changes the tanks of ships nobody flies, and Parsek did not know~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 0.3.4; BUILT 2026-12-28, unit tests, lane PP-130 live-proven the same day (`2026-12-28_1852`)]
+
+The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
+
+- **A supply route read old amounts.** The saved tanks are as old as the last change of a rate, days sometimes, so a route waited for cargo that was there. Every route read and write of an unloaded ship settles that ship first (the constructors of the two probes and the two writers), and after a write the mod takes over the new amounts and works out its rates again, or a drill that stopped on full tanks never starts again. A ship that unloads gets its new tanks linked at once.
+- **A Parsek time jump counted as production time.** `ConverterJumpPolicy.Apply` now takes the jumped span out of the mod's clock too.
+- **A ship put back from a recording came with the mod's state of the last game save** and under old part ids. The snapshot now gets the state of its own moment (or none), the spawn carries it to the new part ids, and the spans jumped before the spawn are taken out.
+- **The far watch's camera part was refused,** because the mod adds its module to every ship (`CameraDrone.AllowedModVesselModules`).
+- Checked, nothing to do: a depot that fills by itself is no proof of cargo flown there, because the mod does nothing on a loaded ship and a dock window is read on loaded ships. Routes still ignore electric charge.
+- Not covered: Kerbalism's own background work (the mod refuses to run beside it, and Kerbalism is not supported).
+
+---
+
 ## KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP: welding two docked ships with USI Konstruction reads as a separation, so the replay loses one half [FOUND 2026-12-28 by reading the mod's source and decompiled KSP, not seen in the game; mod support, low; owner go 2026-12-28, after the current bug fixes; OPEN]
 
 - Why: `NodeUtilities.SwapLinks` gives the part behind the second port its new parent, then calls `PartJoint.DestroyJoint`, which fires `onPartJointBreak` before anything else. `FlightRecorder.OnPartJointBreak` finds a parent and the part's own attach joint, and records a Decoupled event. The deferred check finds no new vessel (`WithinSegment`) and keeps the event; `ApplyDecoupledPartEvent` hides the part and everything behind it.
@@ -234,6 +257,15 @@ Flown 2026-12-28: PP-93 (`2026-12-28_1720`, in-game cells 3 of 3), PP-94 (`2026-
 Corrected sweep flown: PP-93 (`2026-12-28_1754`, 54 of 54), PP-94 (`2026-12-28_1757`), PP-49 (`2026-12-28_1800`, 120 of 121). PP-49's last case shows a fault of the two mods together, not of the replay: on a loaded save the shroud floats 0.4 m above Procedural Parts' decoupler (see that section). The case now uses a length without it: `2026-12-28_1834`, 121 of 121.
 
 Known gaps: that section.
+
+---
+
+## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 green 2026-12-28; mod support, low]
+
+- Easy Vessel Switch 2.3, `EasyVesselSwitch.Controller.HandleVesselSelection`: with Alt held, a click on a part calls `FlightGlobals.ForceSetActiveVessel` for its ship. No Re-Fly check and no merge / discard step. A ghost, a far watch and a Mission Rewatch are covered (`GhostVesselForceSwitchPatch`, `CameraDroneSwitchTokenPatch`).
+- `HandleCameraFocusSelection`: with O held, a click makes a part the camera's target, also during a watch.
+- Fix: the call in the mod's own method is replaced by `EasyVesselSwitch.Switch`, which gives it the gates of the `[` / `]` keys, whose stock call it is: `ReFlySwitchGate`, the vessel switching lock, `TryTakePreSwitch`, else the mod's own switch, with no intent armed. In a near watch the click ends the watch first, as in a far watch. The camera click is skipped while a watch holds the camera, as HullcamVDS is. Another shape of the mod: one warning, and it works as before.
+- Compatibility notes: "Easy Vessel Switch".
 
 ---
 
@@ -414,12 +446,11 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 
 ---
 
-## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
+## ~~KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light; ghosts, visual, low; DONE, PR 3986]
 
-- What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
-- What happens: none of the code that gives a ghost its lights covers a kerbal. His lamp is `KerbalEVA.headLamp`, switched with `lampOn` (decompiled `KerbalEVA`, saved as `lightOn`). No recorder reads it.
-- Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
-- Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
+- Was: no recorder read `KerbalEVA.lampOn`, and nothing gave the ghost the lamp's light; the small flares on the helmet were drawn whether it was on or off.
+- Fixed: each change is a `LightOn` / `LightOff` of the kerbal's part, from both recorders (`PartStatePoller.PollKerbalLamp`), and the ghost's lamp object, a copy of the suit's own light with its flares, is switched by them (`GhostVisualBuilder.BuildKerbalLampInfo`). Older recordings show the lamp as their snapshot saved it (`lampOn`). Beyond 1000 m the light is off and the flares stay, so many kerbals cost little. Design: `docs/parsek-flight-recorder-design.md` 4.16.
+- Left: a helmet taken off is not shown (stock saves `isHelmetEnabled`), so a replayed kerbal always wears it, with his lamp. Proven by EVA-28 (night, on and off) and EVA-27's new cell, both green 2026-12-28.
 
 ## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
 
@@ -432,20 +463,24 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
 - It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
 
-## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; OPEN]
+## ~~ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, medium since the Station Science reading of the same day; FIXED 2026-12-28, unit tests and flight PP-108]
 
 - What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
 - What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
 - Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
 - Station Science needs no other mod for it: in its default Auto mode a lab switches its lights off when its ship loads, on again when it works, and off when it stops. Each switch is an event after the recording's start, so a visit to a station with a working lab is probably kept and claims the station, though the player did nothing. Not with SystemHeat, whose patch leaves the labs dark.
-- Fix idea: treat the clip as a light in both classifiers when the part carries a known light owner (`StationScienceModule`, `SampleAnalyzer`; today listed only in `PartParityStateRules.LightsOwnerModules`), looked up in the recording's snapshot as `CountConvertersOnPart` does. Unit tests, and the visit once in a lane without SystemHeat.
+- Fix: `LightOnlyClips` names the four parts of Station Science whose clip changes only the glow color (read from the model files) and takes only the part's first `ModuleAnimateGeneric`, so a part that also moves, another clip on the lab or a part no snapshot shows still counts. `SwitchSegmentNoOpClassifier` skips it (`lightClips=` in the log) and the chain walker asks `GhostingTriggerClassifier.ChangesTheVessel`. The recorder, the replay and the optimizer's own check (`HasGhostingTriggerEvents`) are unchanged, so no committed recording is cut or joined anew.
+- Left: another mod whose lights are a clip needs its parts named in `LightOnlyClips`. A lab that stops by itself still keeps the visit through its converter event (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE).
+- Tests: `StationScienceTests` (red before the fix). Flown: lane PP-108-lab-lights-visit-discarded (green 2026-12-28, `2026-12-28_1822`), a visit to a ship with a Spectrometron (on `modded-parts`; its SystemHeat patch stops the lights of the three labs, not those of this part).
 
-## STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE: after a rewind the 30 times first-time pay of a Station Science contract can be earned twice [FOUND 2026-12-28 by reading Station Science 2.6.2.1, not seen in the game; mod support, contracts, medium; OPEN]
+## ~~STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE: after a rewind the 30 times first-time pay of a Station Science contract can be earned twice~~ [FOUND 2026-12-28 by reading Station Science 2.6.2.1, not seen in the game; mod support, contracts, medium; FIXED 2026-12-28, unit tests]
 
 - What should happen: a goal the committed future already accepts is not offered a second time before that date (`docs/parsek-game-actions-and-resources-recorder-design.md` 3.15 step 8).
 - What happens: the first contract per experiment and planet pays 30 times the funds and twice the science and reputation. "First" means that no finished contract of the pair is in the game. The player finishes one, rewinds to before it was offered, and the mod can offer the pair as first again; both pay. With the contract already offered or active at the rewind point the mod itself refuses a second.
 - Cause: the twin rule sees neither identity. Stock's `ContractID` is different every time, because the mod's parameters build it from `GetHashCode()`, and `ContractGoalKey` covers three stock types only.
-- Fix idea: a goal key for `StnSciContract` (experiment and planet, saved as `experimentType` / `targetBody`), only while no contract of the pair is finished. That offer comes once per career, as the owner's rule of 2026-10-27 asks; a later repeat at normal pay keeps no key and is never blocked. Unit tests are enough.
+- Fix: a goal key for `StnSciContract` (experiment and planet), read through the mod's public getters and only while no completed contract of the pair is in the game, the mod's own test for the bonus. So the first offer stays out until the committed accept is past, and a repeat at normal pay has no key on either side and is never blocked. Only offers are held back; nothing earned changes.
+- Left: an accept filed before this version has no key and holds nothing back.
+- Tests: `StationScienceTests` (red before the fix), `ModUpdateCheckTests`.
 
 ## ~~BARN-KIT-CONTRACT-SLOTS-BY-TIER: with a mod that adds Mission Control levels, a later upgrade is read with the contract limit of another level~~ [FOUND 2026-12-28 by reading CustomBarnKit 1.1.23.1, not seen in the game; mod support, low; FIXED 2026-12-28, unit tests]
 
@@ -620,6 +655,21 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - Tests: `LedgerWalkRowLinesTests`, `RowLinesOffTests` in `harness/lib/test_ledgeraudit.py`.
 
 ---
+
+## ~~MOD-CHARGE-HIDES-THE-RECOVERY: a recovery has no row on the timeline when a mod charges funds for it in the same moment~~ [FOUND 2026-12-28 by reading ScrapYard after the owner's question on Oh Scrap!, shown by a unit test, not seen in the game; career with mods, low; FIXED 2026-12-28, unit tests]
+
+- What should happen: stock's payout of a recovery is one `FundsEarning(Recovery)` row, filed under its flight.
+- What happened: ScrapYard, with its setting that overrides funds (off by default), charges each recovered part under `TransactionReasons.VesselRecovery`. Stock runs the last listener first, so with ScrapYard's added after Parsek's the charge came before `ParsekScenario.OnVesselRecovered`. `LedgerRecoveryFundsPairing.TryAddVesselRecoveryFundsAction` paired the request with the charge, skipped it as "zero or negative recovery value" and dropped the request. Stock's payout followed and nothing waited for it.
+- Result: the money stayed as a nameless pool adjustment, not tied to the flight, so a Re-Fly that replaces the flight would not take it back.
+- Oh Scrap!'s "Override Stage Recovery" (off by default) charges under the same reason.
+- Fix: a change that is not a gain pairs with no request and leaves it waiting (`LedgerRecoveryFundsPairing.IsGain`). A commit that finds only a charge writes no row (`HasRecoveryChargeNear`), as before. Stock's own payout is never negative, and a zero change is not recorded.
+- Tests: the four `SmallRecoveryFundsTests.ModCharge*` cells, `AddVesselRecoveryCostActionsCharacterizationTests` (V03, V04), `GameStateRecorderLedgerTests.OnVesselRecoveryFunds_NonPositiveDelta_WritesNoRowAndLeavesTheRequestWaiting`.
+
+## SCRAPYARD-PARTS-LOST-AFTER-A-REWIND: with ScrapYard, used parts recovered after the rewind date do not return, and parts a later flight used can be used again [FOUND 2026-12-28 by reading the mod's source after the owner's question on Oh Scrap!, not seen in the game; mod support, low; OPEN, needs the owner's go]
+
+- What should happen: a mod's own progress goes back with a rewind and each piece returns on its date (owner, 2026-12-23; game actions design 3.16).
+- What happens: ScrapYard keeps its inventory (`PartInventory`) and its build counts (`PartTracker`) in its scenario node, which a rewind takes from the older save. No adapter puts them back.
+- Fix idea: an `IModProgressAdapter` with one row for each part stored or taken and each build. `MergeIntoLive` only adds today; a part a later flight takes must leave the inventory on that date.
 
 ## KRASH-PRACTICE-JOINS-THE-TIMELINE: a practice flight of the mod KRASH is committed like a real one [FOUND 2026-12-28 by reading the mod's source, stock and our code after the owner's question, not seen in the game; mod support; OPEN, needs the owner's go]
 
@@ -884,12 +934,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, flown green 2026-12-28: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
 
-- Mission 54 still went through Duna after the fix below, for two reasons of its own, FIXED 2026-12-28 for loops, unit tests and the career computed: its probe is recorded against the first of the ship's recordings, which the ship had since flown on from (`relative-anchor`), and the predicted path of a stage it dropped leaves Duna, but only after the flight is over (`leaves-target`). Either one kept the whole landing unturned. Now the ship is followed through its later recordings (`LandingEligibilityInputs.FollowsAnchorsThroughSplits`), and such a stage turns with the landing and its fall ends at the edge of Duna's space (`StagesMayLeaveFromUT`, `OrbitArrivalTurn.EndsWhereItLeaves`). A supply route does not get these two cases yet (`LaunchSettings.LandsWithItsProbes`; every other landing past a moon turns on routes too): its deliveries are counted by launches, so OPEN: routes take this, the ride-along below and every other loop rule of 1.0.7 together, in a change of their own, from their next launch on (owner, 2026-12-23 21:04). Until then they keep the dates and the path they had. And a loop under way at the update ends its run unturned (`ReaimMissionPlan.LandsWithItsProbes`). Tests: `LandingCompanionTests.AProbeThatNamesAnEarlierRecording_*`, `LandingTurnTests.AReleaseRecordedAgainstTheShip_*`, `ATurnedStageThatLeaves_EndsAtTheEdge`.
-- Mission 54 then still missed Ike by up to 0.26 of its space on three launches of nine, and left it with a corner of 20 degrees on two: the relay it lets go 6 minutes after Ike held it to its recorded path until they part, and that way is too short. FIXED 2026-12-28 for loops: what is let go after the moon goes along on the new coast (`MoonBends.Rider`, the way PR 3932 does it round Kerbin; `LaunchSettings.RidesPastMoons`, `MoonBends.Ways.RidersComeDown`), and the ship is back on its recorded path before any of them burns or comes down. Where that cannot be aimed, the ship is held to its path as before. In flight the pieces that are no members of the loop are put beside the ship by `ParsekFlightPlaybackHost.SubstituteLetGo`, except a stage that is turned as a piece of the landing (one let go before the moon that passes it too): that already puts it there, and twice drew it 36 km off (`AStageLetGoBeforeTheMoon_IsBesideItsShip`).
-- Computed for mission 54, nine launches: Ike met on every one; at most 6 m/s on the way to it and 16 to 175 m/s on the way from it; the ship, its probe, the relay and the stage that lands end on their recorded places to 0.1 m; ship and relay part at 2.3 m/s as recorded; the ship passes 346 km over Ike as recorded and nothing goes under the ground of Duna or Ike. A stage dropped before Ike only coasts on and goes wherever Ike sends it ("Rare alignments", line 10): it stays in orbit, 60 to 407 km over Duna at its lowest (recorded 163), always above the air, which ends at 50 km. Tests: `PastAMoonLandingTests.WhatIsLetGoAfterTheMoon_*`, `ARoute_IsBackOnItsRecordedPathBeforeItLetsAnythingGo`.
+- Mission 54 still went through Duna after the fix below, for two reasons of its own, FIXED 2026-12-28 for loops, unit tests and the career computed: its probe is recorded against the first of the ship's recordings, which the ship had since flown on from (`relative-anchor`), and the predicted path of a stage it dropped leaves Duna, but only after the flight is over (`leaves-target`). Either one kept the whole landing unturned. Now the ship is followed through its later recordings (`LandingEligibilityInputs.FollowsAnchorsThroughSplits`), and such a stage turns with the landing and its fall ends at the edge of Duna's space (`StagesMayLeaveFromUT`, `OrbitArrivalTurn.EndsWhereItLeaves`). A supply route takes both, and the ride-along below, since 2026-12-28 (ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON). And a loop under way at the update ends its run unturned (`ReaimMissionPlan.LandsWithItsProbes`). Tests: `LandingCompanionTests.AProbeThatNamesAnEarlierRecording_*`, `LandingTurnTests.AReleaseRecordedAgainstTheShip_*`, `ATurnedStageThatLeaves_EndsAtTheEdge`.
+- Mission 54 then still missed Ike by up to 0.26 of its space on three launches of nine, and left it with a corner of 20 degrees on two: the relay it lets go 6 minutes after Ike held it to its recorded path until they part, and that way is too short. FIXED 2026-12-28: what is let go after the moon goes along on the new coast (`MoonBends.Rider`, the way PR 3932 does it round Kerbin; `LaunchSettings.RidesPastMoons`, `MoonBends.Ways.RidersComeDown`), and the ship is back on its recorded path before any of them burns or comes down. Where that cannot be aimed, the ship is held to its path as before. In flight the pieces that are no members of the loop are put beside the ship by `ParsekFlightPlaybackHost.SubstituteLetGo`, except a stage that is turned as a piece of the landing (one let go before the moon that passes it too): that already puts it there, and twice drew it 36 km off (`AStageLetGoBeforeTheMoon_IsBesideItsShip`).
+- Computed for mission 54, nine launches: Ike met on every one; at most 6 m/s on the way to it and 16 to 175 m/s on the way from it; the ship, its probe, the relay and the stage that lands end on their recorded places to 0.1 m; ship and relay part at 2.3 m/s as recorded; the ship passes 346 km over Ike as recorded and nothing goes under the ground of Duna or Ike. A stage dropped before Ike only coasts on and goes wherever Ike sends it ("Rare alignments", line 10): it stays in orbit, 60 to 407 km over Duna at its lowest (recorded 163), always above the air, which ends at 50 km. Tests: `PastAMoonLandingTests.WhatIsLetGoAfterTheMoon_*`.
 - Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
 - Cause, confirmed: `OrbitArrivalTurn.DecideLandingEligibilityCore` (`Reaim/OrbitArrivalTurn.Landing.cs`) refused every landing with something recorded at a moon of the target after the arrival (`moon-pass`), so the arc round the Sun was solved to the centre of the planet and drawn up to there. On `duna3-landing-stock` 320 km under the ground and Ike missed by 5.65 of its spheres; the same at Kerbin past the Mun or Minmus (600 km under the ground).
-- Fix: such a landing turns like any other, with the orbits round the moon in the turn. Its place on the ground comes first. Ike turns with Duna's ground, so it is then nearly in place, and small burns to and from it (at most 102 and 172 m/s on the two committed flights) take up the rest. The Mun, Minmus and Gilly are in place for a few turns only, so the ship arrives up to one lap of the moon later on one that has both (`Reaim/PassedMoonClock.cs`, `Missions/MissionLoopUnitBuilder.PassedMoon.cs`). The laps cut between the moon and the landing are whole days of the planet (`DestinationLoiterTrim`), so up to 10 laps stay. Of all committed fixtures only `duna3-landing-stock` and `duna-one-recorded` change. A loop that already runs finishes its run as it was (`Mission.LoopRules107FromUT`); a supply route takes the new times at the update.
+- Fix: such a landing turns like any other, with the orbits round the moon in the turn. Its place on the ground comes first. Ike turns with Duna's ground, so it is then nearly in place, and small burns to and from it (at most 102 and 172 m/s on the two committed flights) take up the rest. The Mun, Minmus and Gilly are in place for a few turns only, so the ship arrives up to one lap of the moon later on one that has both (`Reaim/PassedMoonClock.cs`, `Missions/MissionLoopUnitBuilder.PassedMoon.cs`). The laps cut between the moon and the landing are whole days of the planet (`DestinationLoiterTrim`), so up to 10 laps stay. Of all committed fixtures only `duna3-landing-stock` and `duna-one-recorded` change. A loop that already runs finishes its run as it was (`Mission.LoopRules107FromUT`); a supply route does too since 2026-12-28 (ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON).
 - Left, by design of the build: a launch on which the moon and the landing place never fit within a lap of the moon, a flight past two or more moons, and one past a moon of a moon are turned for the landing place alone. The landing is exact and nothing goes through the planet, but the ship steps to the moon and back at the edge of its space (made-up flight past Minmus and the Mun: 37 and 10 of their spaces, as before).
 - Looked at with it: the other way round. A flight out of an orbit round Duna past Ike (`duna-orbit-past-ike-kerbin-landing`) never went through the planet; Ike is up to 0.13 of its space off there, as in FLYBY-SEAM-CENSUS-MISSES-JUMPS. Not changed.
 - A loop that already runs finishes its run as it was, also one switched on in 1.0.5 whose run is still in the air after both updates (`TryBuildOnItsClock` asks for the loop as 1.0.6 had it, with the run it was finishing itself; the same hole was in the laps left out before a landing). Tests: `PastAMoonLandingTests.ARunOf105_*`.
@@ -1702,12 +1752,21 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon [FOUND 2026-12-28 by reading the code, not measured, no game; supply routes, medium, OPEN: closed by the change that gives routes the loop rules of 1.0.7]
+## ~~ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon~~ [FOUND 2026-12-28 by reading the code, shown by a test the same day; supply routes, medium; FIXED 2026-12-28, lane FFL-146 green for one ship under way; a route with several ships keeps the old path for now: ROUTES-KEEP-RULES-OF-1-0-6]
 
-- A route's landing past a moon is turned since LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET. A loop finishes the run it was in as it was (`Mission.LoopRules107FromUT`); a route saves no such date and `RouteBackingMission.BuildMission` sets none, so `TryBuildOnItsClock` has no run to keep and the ship under way is on the new path at once.
+- A route's landing past a moon is turned since LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET. A loop finishes the run it was in as it was (`Mission.LoopRules107FromUT`); a route had no such date, so the ship under way was on the new path at once. No delivery was lost or paid twice.
 - Rule (owner, 2026-12-23 21:04): "A run already under way is finished as it was started."
-- By the same reading nothing is lost or paid twice: deliveries are counted by launches, and the interval and the first launch stay. Not measured either.
-- Fix, planned: one saved date on the route for all the rules of 1.0.7. The test comes first and has to fail on the main of today.
+- Fix: a route saves the same date (sparse key `loopRules107FromUT`, no format bump) and hands it to its backing mission. The run under way ends as it left and is paid once, through the hand-over built for 1.0.5 (`RouteOrchestrator.SettleHandOver`); `MissionLoopUnitBuilder.TryBuildOnItsClock` no longer stops at a clock that stayed the same. A route made or started again on 1.0.7 has no older run. Going back to an earlier save moves the date back (`RouteLoadReconcile.RulesOf107From`).
+- With the date, routes also take the other landings and moons of 1.0.7: a landing past Ike with its probe or stage, what is let go after Ike, and Ike on a flight past several planets (`LaunchSettings.LandsWithItsProbes`, `RidesPastMoons`, `MeetsMoonsBesideTheGround`).
+- Tests: `RouteRules107HandOverTests`; FFL-146 loads a save of 1.0.6 with a route under way past Ike. What is left: ROUTES-KEEP-RULES-OF-1-0-6.
+
+---
+
+## ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet [FILED 2026-12-28; supply routes, medium, OPEN: the next change, after the loops' own laps and ships are in]
+
+- Left out: a big burn far from every planet (`LaunchSettings.KeepsFarBurns`, LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon (`KeepsEarlyBurns`), a lone vessel in orbit that is no stop (`KnowsLoneStands`), and laps counted as flown. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
+- **Known gap, for part 2 of the routes to remove:** a route that 1.0.6 saved with several ships gets no rule of 1.0.7 at all: it keeps its old landing past a moon until part 2 or until it is started again (found in review, 2026-12-28). It flies on as it did: nothing jumps, and its landings stay as wrong as they were. The load gives it no date (`RouteLoadReconcile.RulesOf107From`), and `LaunchSettings` turns the rules off for a route without one. The reason: the route saved the clock of all its ships (`backingCadenceSeconds` is the time between two launches), and `TryBuildOnItsClock` compares it with a loop of one ship, so with a date every ship under way would be on the new path at once. Recognising the clock is not enough: `CursorClock` would then count one ship's launches with cursors that count all of them, and a dock could be lost. Fix with the runs of several ships of the loops (`RunsOf106`), then give such a route its date too, and test that every window has its ship and every dock is paid once. Until then: `RouteRules107HandOverTests.ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain`.
+- Stays different by ruling: real stations only, circling between stations, stops of 10 seconds (`UntouchedFliesOneShip` and `LeavesOutOwnShips` are for loops).
 
 ---
 

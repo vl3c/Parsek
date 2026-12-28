@@ -902,6 +902,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # `eva2-lko-crewed` with a Decoupler Shroud module on Kerbal X's TD-25 (harness/tools/
         # build_eva2_lko_shroud.py, the PP-93 / PP-94 host). Inherits the node.
         "eva2-lko-shroud": True,
+        # `eva2-lko-crewed` with a Station Science Spectrometron on its probe
+        # (harness/tools/build_eva2_lko_spectrometer.py, the PP-108 host). Inherits the node.
+        "eva2-lko-spectrometer": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/

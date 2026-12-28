@@ -1,0 +1,92 @@
+schema = 1
+id = "PP-108-lab-lights-visit-discarded"
+# =====================================================================================
+# PP-108: A LOOK AT A STATION SCIENCE SHIP IS THROWN AWAY THOUGH ITS LIGHTS SWITCH BY THEMSELVES.
+# LIVE-PROVEN 2026-12-28 on its first flight (`2026-12-28_1822`, PASS attempt 1, 149 s; todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION; branch
+# `claude/project-thread-nohbgn`; docs/dev/mod-compatibility-notes.md "Station Science").
+#
+# THE FAULT. The mod's labs and its Spectrometron switch their own lights with a stock
+# ModuleAnimateGeneric. A recording stores that as DeployableExtended / DeployableRetracted, a
+# part unfolding or folding, so a visit in which the player did nothing was kept as a flight
+# (`noOp=False reason=part-event:DeployableExtended`). `LightOnlyClips` names those parts.
+#
+# HOST. `eva2-lko-spectrometer` (harness/tools/build_eva2_lko_spectrometer.py): S0.12's orbiting
+# Kerbal X Probe (pid 2614652043, no crew, in no tree) with a Spectrometron, saved while its lights
+# come on. They finish 10 s after the ship loads (DeployableExtended); the mod finds them lit
+# with nothing to analyze and switches them off by itself within 2 s (DeployableRetracted, a
+# second later). `modded-parts` has the mod already. Its SystemHeat patch stops the lights of the
+# three labs but not those of the Spectrometron.
+#
+# SHAPE. FLY-3's Tracking Station Fly (the ship must load for its lights to run), then S0.12's
+# exit to the Space Center, whose no-op check decides. The wait outlasts both switches
+# (test_eva2_lko_spectrometer.py holds the sum).
+#
+# READING A RED. No `Part event:` line for StnSciSpectro is the fixture's or the mod's (did the part
+# load, did its clip play on), never Parsek's. Both lines with `noOp=False` is the fault.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: no lane visits a ship
+# with a part of the mod. 2 one WarpToUT with an explicit UT at 1x: a clip plays on frame time.
+# 3 dwell: 38.8 s, of which about 13 s are the two switches and the rest covers the Tracking Station
+# and the flight load; the first flight left 34 s after the second switch, kept as margin. 4/5 no burns, no coasts. 6 retry "none".
+# 7 exact count 0. 8 tier operator (modded install). 9 149 s wall. Takes no mouse
+# and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-28 (`2026-12-28_1822`, PASS attempt 1, 149 s; todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION). On eva2-lko-spectrometer, Fly from the Tracking Station to the orbiting Kerbal X Probe with a Station Science Spectrometron, whose lights switch on and off by themselves; nothing is done, and the exit to the Space Center throws the visit away."
+instanceProfile = "modded-parts"
+tags = ["PP-108", "station-science", "modded-parts", "switch-segment", "stock-click", "tracking-station-fly", "noop-discard", "flown", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-spectrometer"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },       expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" },  expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoMerge", value = "true" },            expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", vessel = "Kerbal X Probe" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",                 args = { ut = "460", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                                  expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                       expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["switch-segment", "switch-segment-noop-discard"]
+D14 = ["kerbin", "sandbox", "scene-ts", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[SwitchSegment\\] created intentId=\\S+ .*focusedPid=2614652043 focusedName='Kerbal X Probe' reason=TrackingStationFly",
+  "switchclick complete site=ts targetPid=2614652043 targetName=Kerbal X Probe intentId=\\S+ route=stock-fly-control activeVesselPid=2614652043 switched=true",
+  # The lights went on and off by themselves, in this order, during the visit.
+  "(?s)\\[SwitchSegment\\] created intentId=.*?Part event: DeployableExtended 'StnSciSpectro' pid=\\d+ midx=\\d+ \\(anim-generic\\).*?Part event: DeployableRetracted 'StnSciSpectro' pid=\\d+ midx=\\d+ \\(anim-generic\\)",
+  # The check read both as lights, and nothing else stood against the discard.
+  "IsNoOpSegment: no-op despite passive signals rec=[^\\n]* lightClips=2 ",
+  "TryClassifyActiveSwitchSegmentNoOp: sessionId=[0-9a-f-]{36} segId=[0-9a-f-]{36} disposition=Standalone subtreeCount=1 hasDescendants=False noOp=True reason=no-op",
+  "TryAutoDiscardNoOpSwitchSegment: no-op switch segment \\(Standalone\\) detected dest=SPACECENTER - discarding without commit",
+  "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=[0-9.]+s",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "noOp=False",
+  "Committed tree '",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
