@@ -383,6 +383,7 @@ guards = [
 "Parsek.ParsekFlight::OnCrewOnEva(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewOnEva"], status = "exempt", reason = "the drone has no crew, so no EVA leaves it (audit C, adjacent subscribers)" }
 "Parsek.ParsekFlight::OnNewVesselCreatedForGroundPart(Vessel)" = { events = ["onNewVesselCreated"], status = "guard" }
 "Parsek.ParsekFlight::OnStageActivate(int32)" = { events = ["onStageActivate"], status = "guard" }
+"Parsek.ParsekFlight::OnVesselCreateForGunShot(Vessel)" = { events = ["onVesselCreate"], status = "exempt", reason = "takes only a vessel whose root part carries the KineticImpactor module of a mod's gun shot; the drone and the ghost map vessels carry none" }
 "Parsek.ParsekFlight::OnVesselGoOffRails(Vessel)" = { events = ["onVesselGoOffRails"], status = "guard" }
 "Parsek.ParsekFlight::OnVesselGoOnRails(Vessel)" = { events = ["onVesselGoOnRails"], status = "guard" }
 "Parsek.ParsekFlight::OnVesselLoaded(Vessel)" = { events = ["onVesselLoaded"], status = "guard" }

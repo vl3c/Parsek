@@ -156,6 +156,8 @@ Not released yet.
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
   your timeline accepts later, so no advance is paid twice. (STRATEGIA-SUPPORT)
+- **With Impact!, the shots of its gun are now seen flying on a replay,** and its large spectrometer
+  unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
