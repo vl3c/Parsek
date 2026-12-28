@@ -1367,14 +1367,37 @@ namespace Parsek
                 return;
             }
 
-            // Only care about Unowned -> Crew transitions (rescue pickup)
-            if (fromType != ProtoCrewMember.KerbalType.Unowned || toType != ProtoCrewMember.KerbalType.Crew)
+            string name = pcm?.name ?? "";
+            if (!IsRescuePickup(name, fromType, toType, pcm.rosterStatus))
                 return;
 
-            string name = pcm?.name ?? "";
             string trait = pcm?.experienceTrait?.TypeName ?? "Pilot";
             RecordKerbalRescued(name, trait, Planetarium.GetUniversalTime(),
                 ResolveRescueCarrierRecordingIdLive(pcm));
+        }
+
+        /// <summary>
+        /// True when a type change is a rescue pickup: Unowned -> Crew of a living kerbal. Stock
+        /// makes that change only in <c>RecoverAsset.OnParameterStateChange</c> (decompiled KSP
+        /// 1.12.5), for a kerbal who is aboard or recovered. The mod DeepFreeze keeps a frozen
+        /// kerbal Unowned and Dead and turns him back into Crew while he still reads Dead, for a
+        /// thaw and for a death in the freezer alike: he was the player's all along.
+        /// <paramref name="status"/> is the roster status at the change, which the
+        /// <c>ProtoCrewMember.type</c> setter announces before it stores the new type.
+        /// </summary>
+        internal static bool IsRescuePickup(string name, ProtoCrewMember.KerbalType fromType,
+            ProtoCrewMember.KerbalType toType, ProtoCrewMember.RosterStatus status)
+        {
+            if (fromType != ProtoCrewMember.KerbalType.Unowned || toType != ProtoCrewMember.KerbalType.Crew)
+                return false;
+            if (status == ProtoCrewMember.RosterStatus.Dead)
+            {
+                ParsekLog.Info("GameStateRecorder",
+                    $"Unowned -> Crew change of '{name}' is no rescue: his roster status is Dead " +
+                    "(a mod thaws or loses a kerbal it had frozen)");
+                return false;
+            }
+            return true;
         }
 
         /// <summary>

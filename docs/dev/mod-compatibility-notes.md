@@ -69,7 +69,8 @@ audit 2026-11-04, tensions T3-T5, `docs/dev/done/research/replay-theory-audit-20
 
 ## Kerbal Konstructs and KSC Switcher (launch sites)
 Supported from 1.0.6 (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, tested with Kerbal Konstructs 1.12.3.0
-and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). The player rules are in
+and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1; KSC Enhanced 2.0.0 since
+1.0.7, lanes KSCE-1 and KSCE-2). The player rules are in
 `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and the supply routes design,
 "Launch sites".
 
@@ -86,11 +87,35 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   so Parsek records a site's name only for a ship standing on that site's body.
 - **KSC Switcher moves the scenery**, not the names: "LaunchPad" and "Runway" stay, their spawn points
   move. Parsek reads the spawn points (`LiveHomeSpaceCenter`).
-- **Opening a site is paid as a cheat.** Kerbal Konstructs charges `OpenCost` with
-  `Funding.AddFunds(-cost, TransactionReasons.Cheating)`. Parsek files that as a pink Cheat row, which
-  a rewind keeps and charges again at its date. The site itself stays open through a rewind: the mod
-  reads its scenario node only on the first load after the main menu (`KerbalKonstructsSettings.OnLoad`
-  returns while `KerbalKonstructs.gameTime` is set). So it is paid once, and is open a little early.
+- **Opening a site.** Kerbal Konstructs charges `OpenCost` with
+  `Funding.AddFunds(-cost, TransactionReasons.Cheating)` right after `LaunchSiteManager.OpenLaunchSite`,
+  in the same button of `BaseManager` or `BaseBossFlight`, and refunds `CloseValue` the same way. Until
+  1.0.6 that was a Cheat row. Now the two windows open a `ModMoneyScope` and the money is filed as
+  `Kerbal Konstructs: <site>`, counted once across a rewind (`Patches/KerbalKonstructsPatches.cs`). The
+  site itself stays open through a rewind: the mod reads its scenario node only on the first load after
+  the main menu (`KerbalKonstructsSettings.OnLoad` returns while `KerbalKonstructs.gameTime` is set). So
+  it is paid once, and is open a little early. Cheating counts as the mod's money only inside a scope
+  that says so (`takesCheatReason`), so a cheat made while the window is open stays a cheat.
+- **A recovery near an open site pays twice.** `KerbalKonstructs.OnProcessRecoveryProcessing` runs after
+  stock's payout and adds the difference to the open site's recovery value under `VesselRecovery` when that
+  site is nearer than the KSC. Parsek files the second amount as `Kerbal Konstructs: recovery of <ship>`,
+  one group per launch (the reason ends in the ship's launch id, which the player is not shown).
+- **Copies of stock buildings keep the stock ground names.** Kerbal Konstructs can place a copy of any
+  stock building (KSC Enhanced's pads and runway are copies). Its colliders carry the original's tag, and
+  stock writes that tag into `landedAt` on contact (`Vessel.SetLandedAt`), so a plane on "KSC Runway 2"
+  reads "Runway". `FlightRecorder.ChooseStartSite`: a fresh rollout takes the site the launch went to; any
+  other start takes the added site whose spawn point is within 50 m, before a stock ground name. Two stock
+  rules still read the tag and are the mod's own limit: a ship left on a copied pad can count as standing
+  on the stock one when the next rocket is launched there.
+- **Destroyed copies.** Such a building's id is the placed object's Guid plus `_<n>`, a building of the
+  mod's own the Guid alone (`AddedBuildings`); the Timeline names it by its site, else its model. Opening a
+  site and the mod's "repair all" stand a destroyed building up through `DestructibleBuilding.Reset()`,
+  which fires no event, so Parsek files the repair itself; without it the next recalculation knocked the
+  building down again.
+- **KSC Enhanced 2.0.0** (MIT, configs only) adds Launch Pad 2, Launch Pad 3, KSC Runway 2, KSC - Large
+  Helipad 1 and other buildings around the stock space center, which stays where it is. In a career the
+  sites start closed. Needs StockalikeStructures (GameData `OSSNTR`), OrdinaryKonstruction and
+  TundraSpaceCenter: models and textures, no code.
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
@@ -707,6 +732,16 @@ Read from their public source (`linuxgurugamer/Magico13_Modlets`, release 1.5.4)
 - **NIMBY 1.1.3.4.** Refuses a recovery far from the space center or a beacon ship, then runs stock's own button action, so Parsek's checks still apply. The Recover button on a space center marker is not covered by the mod.
 - **Ship Save Splicer 1.1.6.2.** An imported ship gets a new launch id and counts as a ship Parsek did not record. Kerbals it brings along appear without a hire; what a rewind does with them was not checked.
 - **Sensible Screenshot 1.2.5.6, Wwwwwwwww 1.1.4.4.** Screenshot file names, and a held walk key on EVA. Nothing to build.
+
+## DeepFreeze - frozen kerbals
+DeepFreeze Updated 1.33.0.3 (linuxgurugamer, after JPLRepo's original; CC-BY-NC-SA 4.0) adds freezer parts that take a kerbal out of his seat and keep him outside the crew lists. Read, nothing copied.
+
+- Not supported yet: a kerbal still frozen when a recording ends counts as dead for good (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). A flight that thaws everyone before it ends, or ends with the ship recovered, is booked right, unless the ship undocked or dropped something while a kerbal was frozen.
+- A thaw is not booked as a rescue (todo DEEPFREEZE-THAW-READS-AS-A-RESCUE).
+- Replays are left alone: they carry no freezer module, and the mod knows its ships by their guid.
+- It needs BackgroundResources, which CKAN lists for KSP 1.8 at most; the DLL comes with the TAC Life Support release.
+
+**Status:** read from the public source; both plugins in the GitHub release were compared with a build of that source and are the same code. Not flown.
 
 ## Crew Light (read on 2026-12-28)
 Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
