@@ -30,8 +30,11 @@ namespace Parsek
         /// <summary>True when the coasts to and from a moon it only passes are aimed (<see cref="TourPlan.MoonOnlyPassed"/>).</summary>
         internal bool MeetsAMoonOnlyPassed { get; private set; }
 
+        /// <summary>True when the coasts to and from the moon it passes after its launch are aimed (<see cref="TourPlan.MoonPastTheLaunchSite"/>).</summary>
+        internal bool MeetsAMoonPastTheLaunchSite { get; private set; }
+
         /// <summary>True for a flight whose launches 1.0.6 worked out otherwise.</summary>
-        internal bool ChangedSince106 => Plan.FarBurns.Count > 0 || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed;
+        internal bool ChangedSince106 => Plan.FarBurns.Count > 0 || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed || MeetsAMoonPastTheLaunchSite;
         /// <summary>The bodies it was read against, for its search.</summary>
         internal TourBodyMemo Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
@@ -260,7 +263,7 @@ namespace Parsek
                 if (plan.MoonToAimAt(i, known, out bool atItsOwnTime) is string moon)
                     AimAt(i, moon, atItsOwnTime, tour, committed, bodies);
                 else if (meetsMoonsBesideTheGround && plan.MoonBesideTheGround(i, known) is string beside
-                    && AimAt(i, beside, true, tour, committed, bodies, withTheGround: true))
+                    && AimAt(i, beside, true, tour, committed, bodies, passesWithThePlanet: true))
                 {
                     tour.MeetsAMoonBesideTheGround = true;
                     // The launches of one flight are kept by this, and a supply route has them without the aim.
@@ -272,12 +275,18 @@ namespace Parsek
                     tour.MeetsAMoonOnlyPassed = true;
                     tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -i - 1);
                 }
+                else if (meetsMoonsBesideTheGround && plan.MoonPastTheLaunchSite(i, known) is string atHome
+                    && AimAt(i, atHome, true, tour, committed, bodies, passesWithThePlanet: false, limitsTheLaunch: false))
+                {
+                    tour.MeetsAMoonPastTheLaunchSite = true;
+                    tour.DigestWithoutStations = ReaimWindowDigest.Mix(tour.DigestWithoutStations, -plan.Pieces.Count - 1);
+                }
             }
             return tour;
         }
 
         private static bool AimAt(
-            int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool withTheGround = false)
+            int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
         {
             TourPiece piece = tour.Plan.Pieces[at];
             var there = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
@@ -285,7 +294,7 @@ namespace Parsek
                 if (member.Value.StartUT < tour.Plan.UntilUT(at))
                     there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, tour.Plan.UntilUT(at)));
             MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, tour.Plan.FromUT(at), MoonArrivalAim.MoonPart.TurnsWithPath,
-                there, committed, new List<Recording>(), tour.Members, bodies, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: withTheGround ? true : (bool?)null);
+                there, committed, new List<Recording>(), tour.Members, bodies, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
             // The new coast takes as long as the recorded one, so nothing may be left out on it.
             if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
             {
@@ -293,7 +302,7 @@ namespace Parsek
                 aim = null;
             }
             if (aim != null)
-                tour.Plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees));
+                tour.Plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees, limitsTheLaunch));
             else
                 ParsekLog.InfoRateLimited("Mission", "tour-moon|" + moon + "|" + reason,
                     $"MissionLoopUnit: the way to and from {moon} is turned with the way past {piece.Planet} and not aimed: {reason}", 60.0);

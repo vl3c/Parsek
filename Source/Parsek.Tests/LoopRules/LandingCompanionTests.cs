@@ -301,6 +301,65 @@ namespace Parsek.Tests.LoopRules
             Holds(l, 1, Shown(l, Over(release, park.EndUT - 60.0)));
         }
 
+        // A probe let go on the way down that names the ship by its first recording, on a landing that passes no moon.
+        // catches: the landing of a supply route turned too, and the ship of a loop under way at the update moved to the turned path.
+        [Fact]
+        public void AProbeThatNamesAnEarlierRecording_TurnsTheLandingOfALoop_FromItsNextLaunchOn()
+        {
+            ForgedFlight f = Make("kerbin-duna-direct-landing");
+            List<Recording> ship = ShipRows(f);
+            Assert.True(ship.Count > 1, "the ship is stored in one recording");
+            for (int i = 0; i < ship.Count; i++)
+            {
+                ship[i].ChainId = "ship-chain";
+                ship[i].ChainIndex = i;
+            }
+            double down = f.Pieces.Last().StartUT + 5.0;
+            Assert.True(ship[0].EndUT < down, "the first recording holds the landing too");
+            Recording probe = LetGo(f, down)[0];
+            TrackSection rest = probe.TrackSections[0], against = rest;
+            against.referenceFrame = ReferenceFrame.Relative;
+            against.anchorRecordingId = ship[0].RecordingId;
+            against.endUT = rest.startUT = down + 0.5;
+            against.bodyFixedFrames = null;
+            against.checkpoints = null;
+            against.frames = new List<TrajectoryPoint>
+            {
+                new TrajectoryPoint { ut = down, bodyName = "Duna", latitude = 1.0, rotation = UnityEngine.Quaternion.identity },
+                new TrajectoryPoint { ut = down + 0.5, bodyName = "Duna", latitude = 2.0, rotation = UnityEngine.Quaternion.identity },
+            };
+            probe.TrackSections[0] = rest;
+            probe.TrackSections.Insert(0, against);
+
+            LoopFlight l = Looped(f);
+            Mission m = l.Mission;
+            m.LoopRules107FromUT = m.LoopAnchorUT;
+            l.Build();
+            ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
+            Assert.True(plan.LandingTurnEligible, plan.LandingTurnDecline);
+            Assert.True(plan.LandsWithItsProbes);
+            Assert.Null(plan.PassedMoons);
+
+            m.IsRouteOwned = true;
+            l.Build();
+            Assert.False(l.Unit.ReaimPlan.Value.LandingTurnEligible);
+            Assert.Contains(OrbitArrivalTurn.CompanionRelativeAnchor, l.Unit.ReaimPlan.Value.LandingTurnDecline);
+            m.IsRouteOwned = false;
+
+            m.LoopRules107FromUT = m.LoopAnchorUT + 2e9;
+            l.Build();
+            GhostPlaybackLogic.LoopUnit old = l.Unit.EarlierRun.Unit;
+            double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out double endUT));
+            double loadUT = launchUT + 0.6 * (endUT - launchUT);
+            m.LoopRules107FromUT = loadUT;
+            l.Build();
+            Assert.Equal(endUT, l.Unit.EarlierRun.UntilUT, 2);
+            Assert.False(l.Unit.At(loadUT).ReaimPlan.Value.LandingTurnEligible);
+            Assert.Equal(launchUT, GhostPlaybackLogic.LastLoopLaunchUT(l.Unit.At(loadUT), loadUT), 1);
+            Assert.True(l.Unit.At(endUT + 1.0).ReaimPlan.Value.LandingTurnEligible);
+        }
+
         /// <summary>Two ships that split on the way in and both land, straight from it.</summary>
         [Theory]
         [InlineData("kerbin-duna-direct-landing", "Duna", false)]
