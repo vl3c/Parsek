@@ -219,6 +219,27 @@ namespace Parsek.Tests
             Assert.False(CrewModCompat.HasHireRow(null, Jeb));
         }
 
+        // catches: renaming a kerbal in the middle of the recorded flight, who would then be missing at its end.
+        [Fact]
+        public void TheFlightBeingRecorded_NamesWhoStartedAboardAndWhoWasTakenOut()
+        {
+            var ship = new ConfigNode("VESSEL");
+            ship.AddNode("PART").AddValue("crew", Jeb);
+            var recordings = new[]
+            {
+                new Recording { RecordingId = "empty" },
+                new Recording
+                {
+                    RecordingId = "ship", GhostVisualSnapshot = ship,
+                    CrewTakenOutAlive = new List<CrewTakenOut> { new CrewTakenOut { UT = 5, Kerbal = Bill } },
+                },
+            };
+            Assert.True(CrewModCompat.IsNamedByRecordings(recordings, Jeb));
+            Assert.True(CrewModCompat.IsNamedByRecordings(recordings, Bill));
+            Assert.False(CrewModCompat.IsNamedByRecordings(recordings, "Bob Kerman"));
+            Assert.False(CrewModCompat.IsNamedByRecordings(null, Jeb));
+        }
+
         [Fact]
         public void ThePick_PassesOverTheHeldOnes()
         {

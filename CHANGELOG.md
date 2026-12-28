@@ -47,7 +47,9 @@ Not released yet.
 - **Tech a mod unlocks for free no longer costs you science,** now or later, for example with Tree
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
-  RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+  RasterPropMonitor, or float to a seat in another part. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Crew Manifest is supported:** it can't seat, move or rename a kerbal a later flight needs, and a
+  kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
   with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.

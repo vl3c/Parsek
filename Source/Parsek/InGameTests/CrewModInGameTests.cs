@@ -118,7 +118,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(HireRow(second.name) == null, "a kerbal of the roster was filed as made");
 
                 // Fill Vessel with nobody free makes a kerbal, who gets his row.
-                StockUiFlightCrewDecoration.HeldKerbalProviderForTesting = name => name != pilot.name && name != scientist.name;
+                StockUiFlightCrewDecoration.HeldKerbalProviderForTesting = name => free.Exists(k => k.name == name);
                 Press("FillVessel");
                 InGameAssert.AreEqual(2, lab.protoModuleCrew.Count, "Fill Vessel made nobody");
                 ProtoCrewMember made = lab.protoModuleCrew[0] == scientist ? lab.protoModuleCrew[1] : lab.protoModuleCrew[0];

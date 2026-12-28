@@ -869,6 +869,17 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[crewmanifest]
+# Crew Manifest 6.5.2 (linuxgurugamer, MIT): fills, moves and edits the crew of the ship on the pad
+# (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). It needs ToolbarController, ClickThroughBlocker (dev
+# install) and SpaceTuxLibrary (pinned here), and has no parts. 29702 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.5.2"
+downloadUrl = "https://github.com/linuxgurugamer/CrewManifest/releases/download/6.5.2/CrewManifest-1.12.5-6.5.2.zip"
+sha256 = "fc1cb2170acbc8bfe6da82836567931164ac38dae8c01dc812d9d9aab5c79dc1"
+gamedataFolders = ["CrewManifest"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

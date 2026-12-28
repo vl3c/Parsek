@@ -110,7 +110,8 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Does the timeline know this kerbal by his name: a committed flight or a stand-in's place
-        /// (<see cref="KerbalsModule.ShouldBlockDismissal"/>), or a hire row? Under another name he
+        /// (<see cref="KerbalsModule.ShouldBlockDismissal"/>), a hire row, or the flight being
+        /// recorded now? Under another name he
         /// would be free although he is held, and a rewind would bring him back a second time.
         /// </summary>
         internal static bool IsOnTimeline(string kerbalName)
@@ -119,7 +120,28 @@ namespace Parsek.Patches
             if (OnTimelineProviderForTesting != null) return OnTimelineProviderForTesting(kerbalName);
             KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
             return (kerbals != null && kerbals.ShouldBlockDismissal(kerbalName))
-                || HasHireRow(EffectiveState.ComputeELS(), kerbalName);
+                || HasHireRow(EffectiveState.ComputeELS(), kerbalName)
+                || IsNamedByRecordings(RecordedNow(), kerbalName);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IEnumerable<Recording> RecordedNow()
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            RecordingTree tree = flight != null ? flight.ActiveTreeForSerialization : null;
+            return tree != null ? tree.Recordings.Values : null;
+        }
+
+        /// <summary>Pure: did this kerbal start one of these recordings aboard, or was he taken out of
+        /// its ship?</summary>
+        internal static bool IsNamedByRecordings(IEnumerable<Recording> recordings, string kerbalName)
+        {
+            if (recordings == null) return false;
+            foreach (Recording rec in recordings)
+                if (rec != null && (CrewTakenOutList.Contains(rec.CrewTakenOutAlive, kerbalName)
+                    || VesselSnapshotOps.ExtractCrewNamesFromSnapshot(rec.GhostVisualSnapshot).Contains(kerbalName)))
+                    return true;
+            return false;
         }
 
         /// <summary>Pure: does a hire row name this kerbal?</summary>
