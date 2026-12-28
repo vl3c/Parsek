@@ -22,10 +22,11 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator.
 # (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-28 in a session with no KSP).
-description = "AUTHORED 2026-12-28, never flown (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-28 (2026-12-28_1737 PASS at dbe51ae0, 20 of 20 cases), as the testing
+# session reported it.
+description = "LIVE-PROVEN 2026-12-28 (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-100"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-100"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

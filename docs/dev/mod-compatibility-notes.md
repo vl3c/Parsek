@@ -764,7 +764,7 @@ Rotor mode (`RoboticSpin`). A servo in rotor mode turns up to about 500 times a 
 
 Known gaps. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part stands still, as in the game: it has no parent to move against. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The old Infernal Robotics (`MuMechToggle`) is another module and is not covered (owner, 2026-12-28).
 
-**Status:** xUnit-proven (`InfernalRoboticsServoTests`, `RoboticSpinTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle. Rotor mode: a cell of `InfernalArms`, lane PP-101, not flown yet.
+**Status:** xUnit-proven (`InfernalRoboticsServoTests`, `RoboticSpinTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle. Both flown again 2026-12-28 with the packs below installed, same results. Rotor mode: a cell of `InfernalArms`, lane PP-101, green 2026-12-28.
 
 ## Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics
 Todo INFERNAL-ROBOTICS-CONNECTION-PACKS. IR-ConnectionSystem 1.0.13, DockingFunctions 1.0.11, IR-Canadarm 1.0.3 and IR-Kinematics 1.0.307, read 2026-12-28 from their source; the released DLLs were decompiled and agree on every name Parsek uses.
@@ -793,10 +793,11 @@ Known gaps, none worth its own code today:
 
 - `ModuleIRAttachment` takes hold of any part, and the mod itself forgets the docked ship on the next load. A route refuses such a stop (kind `Unknown`); the replay shows the parts right.
 - The status lamps on the latching parts keep the colour of the snapshot.
+- A lamp or camera stuck to the side of a servo rides the servo part. After a walk the mod turns that part with its other half, so the lamp should change halves in the game and not on the replay. Read from the source, not seen in the game.
 - A rewind that removes the ship an arm was latched to leaves the arm's end waiting for a partner that is gone; the mod's own menu frees it.
 - HabTech2's arms get these ports from a patch of ConnectionSystem. The two are not on one test install together, so that pair is read, not flown.
 
-**Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Neither flown yet.
+**Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
 
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.

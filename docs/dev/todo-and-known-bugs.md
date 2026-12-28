@@ -21,14 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## INFERNAL-ROBOTICS-CONNECTION-PACKS: the packs of Infernal Robotics Next: ConnectionSystem, Canadarm, Kinematics [owner go 2026-12-28 "nevermind the old one, support the new oness"; BUILT 2026-12-28, not flown]
+## INFERNAL-ROBOTICS-CONNECTION-PACKS: the packs of Infernal Robotics Next: ConnectionSystem, Canadarm, Kinematics [owner go 2026-12-28 "nevermind the old one, support the new oness"; BUILT and flown green 2026-12-28; one small gap OPEN]
 
 Read from the source of all four mods and their library DockingFunctions, checked against the released DLLs. Facts and rules: `docs/dev/mod-compatibility-notes.md`, "Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics".
 
 - ~~A walking arm vanished from its replay.~~ Letting go of one end breaks an attach joint inside one ship, and the recorder wrote a `Decoupled` event for it. Recordings made before the fix keep that event.
 - ~~A servo in rotor mode was recorded as four angles a second,~~ which looked wrong when fast and grew the recording. It is recorded as a speed.
 - ~~A supply route refused a stop docked with a latching end or a berthing ring,~~ and the parts of a visitor docked that way counted as the station's.
-- Left: fly PP-100 and PP-101, and PP-47 and PP-48 again (their install gained two mods and the KAS cells' rig helper was split). Then pin PP-101's `passed=`.
+- Flights of 2026-12-28, as the testing session reported them: PP-100 (`_1737`), PP-47 (`_1742`) and PP-48 (`_1746`, with the known KAS-CH1-HASP-POSE) PASS at dbe51ae0. PP-101 failed first (`_1739`: the walked arm's bent hinge read 50 degrees off), then passed 3 of 3 at 436ad38f (`_1807`). Only the test changed in between: after a walk the mod exchanges the hinge's two halves and turns the servo part with the other one, so the test now compares the halves the player sees, and photographs them beside the replay.
+- OPEN, small, read from the source and not seen in the game: a lamp or camera stuck to the side of a servo rides the servo part, so after a walk it should go with the other half in the game but not on the replay. Fix: at the switch take such side parts off the servo's followers and hang them on the next servo towards the first end; undo it when the loop starts over.
+- For a later look: the arm is only about 45 pixels high in PP-101's pictures; a closer camera would show more.
 - Limits that stay, with the reason for each, are listed in the notes.
 
 ---

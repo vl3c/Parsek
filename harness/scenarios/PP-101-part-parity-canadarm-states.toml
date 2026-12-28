@@ -33,10 +33,14 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator.
 # (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-28 in a session with no KSP).
-description = "AUTHORED 2026-12-28, never flown (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part with a deployed or lit state beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only); then a grapple dock, a walking arm and a rotor as in-game cells."
+# FLIGHTS, as the testing session reported them. 2026-12-28_1739 at dbe51ae0: PARSEK-FAIL, the
+# walking arm's bent hinge read 50 degrees off. The cell compared the hinge PART, and after the
+# walk the mod turns that part with its other half. The cell now compares the two drawn halves
+# (the replay code did not change): 2026-12-28_1807 at 436ad38f PASS, 3 of 3, LIVE-PROVEN.
+# The two walking arm lines below were added after that flight, from its log lines.
+description = "LIVE-PROVEN 2026-12-28 (todo INFERNAL-ROBOTICS-CONNECTION-PACKS): part ghost parity of IR-Canadarm on modded-parts: every part with a deployed or lit state beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only); then a grapple dock, a walking arm and a rotor as in-game cells."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "infernal-robotics", "PP-101"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "infernal-robotics", "flown", "PP-101"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -88,12 +92,16 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp101 elapsed=[0-9.]+s label=pp101 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # Three cells; the split is pinned whole off the first green flight.
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=InfernalArms scene=FLIGHT",
+  # Three cells, pinned whole off 2026-12-28_1807.
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=InfernalArms scene=FLIGHT",
   # A cell skips without its mods; this install carries them all, so each must pass.
   "PASSED: RouteDockCaptureInGameTest\\.ALatchingEndDocksAnotherShip ",
   "PASSED: RouteDockCaptureInGameTest\\.AWalkingArmStandsOnItsOtherEnd ",
   "PASSED: InfernalRoboticsGhostTests\\.ASpinningRotorAndItsGhostMatch ",
+  # The walked arm was photographed beside its ghost from all three sides.
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] InfernalArms pictures: label=ir-walk-end written=3 ",
+  # A loop that starts over puts the arm back on its first end.
+  "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] InfernalArms walking arm, start of the next loop: worst [0-9.]+ m [0-9.]+ deg, misses=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
