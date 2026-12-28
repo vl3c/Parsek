@@ -56,6 +56,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; step 1 BUILT and flown; step 2 OPEN]
+
+- Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".
+- Step 1, built: his eyes are one more stop on V (`WatchKerbalView`, `GhostKerbalHead`), his own head, helmet and neck ring left out of the picture. Design: `docs/dev/design-far-watch.md` 7.11. Lane EVA-29, green.
+- Step 2, open: V goes kerbal by kerbal and the view follows the chosen one between cabins, out of the hatch, onto a seat and aboard. Known traps: `GhostCabinSpec.SameCabin` and `WatchMountedCamera.SameCameraAs` do not look at who the viewer is; a recorded seat names a stand-in by the kerbal he stands in for; at an EVA the watch stays with the ship.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
@@ -65,6 +73,22 @@ An entry that is only partly done stays here with what is left, and its full tex
 - OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. DECIDED 2026-12-28: the 100, 700 and 1,000 m/s grow with the home planet's orbit speed (rule G9), on the simulator now, the game next. Measured over the 406 flights, each as a loop and as a route, worse than stock before and after: JNSQ 29 and 25, 2.5 times 10 and 4, 10 times 34 and 26. The one that gets worse: a landing on Gilly at 2.5 times waits 5.8 days at the edge.
 - OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); two rare launches (Laythe and Tylo at 2.5 times, Moho past Eve at 10 times).
 - Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
+
+---
+
+## ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO: a supply route counts the air in a ship's intakes as cargo when a mod adds IntakeAtm [FOUND 2026-12-28 by reading Rational Resources; the rule proven with a throwaway unit test, not seen in the game; supply routes with mods, small; OPEN]
+
+- What should happen: air in the intakes is never cargo (`docs/parsek-logistics-supply-routes-design.md`, "EC and IntakeAir deltas -> ignored").
+- What happens: only the name `IntakeAir` is left out (`ResourceTransferability.IsAlwaysIgnored`). Community Resource Pack has a second one, `IntakeAtm`, with the same weight and transfer mode, and `IntakeLqd` for sea water. Mk2 Expansion and Near Future Aeronautics (both supported) and Rational Resources give every intake in the game a tank of `IntakeAtm`, stock intakes too; Karbonite, Freight Transport Technologies and KARE do so on parts of their own.
+- What the player can meet: a ship that undocks from an orbital depot with empty intakes and lands with an intake at a base in an atmosphere. Stock empties an intake in vacuum and fills it in air (`ModuleResourceIntake.FixedUpdate`, decompiled). The run then ends with air it did not start with, and the route can be refused as cargo gained with no recorded source, or because its amounts do not add up.
+- Proven on main b17da599. `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept` with `IntakeAtm` in place of `IntakeAir` fails: the air stays in the gains. A delivery window of 50 LiquidFuel with 3 units of the air drained from the ship and gained by the base: with `IntakeAir` the delivery is the fuel alone and `ComputeFlowClosure` closes, with `IntakeAtm` the 3 units are delivered cargo and the flow does not close. `AnalyzeRecording_IntakeAirDrift_StillEligible` passes with either name, so its twin proves nothing.
+- Fix idea: `IntakeAtm` and `IntakeLqd` join `IntakeAir` by name. Not by "what an intake gathers", since a mod's water intake can fill a tank the player delivers, and not by the rule for mod energies of PR 3945 (weightless and not transferable), which these two do not meet. That PR moves the rule to `EnergyResources`, so build it after it merges. Tests: the two cases above.
+
+## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
+- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
 
 ---
 
@@ -184,10 +208,15 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 ---
 
-## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
+## ~~GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too~~ [FOUND 2026-12-28 by reading, not seen in the game; low; FIXED 2026-12-28, live-proven the same day by lane H30 (`2026-12-28_1650`)]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
-- Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
+- Fix: stock still draws and plays the explosion. `GhostExplosionVolume` remembers the entries ghosts put in `FXMonger`'s queue, and right after `FXMonger.LateUpdate` has played them (`FxMongerGhostVolumePatch`) it multiplies the volume of their AudioSources by the setting, in the same frame. At 100% nothing changes, and a breakup of many parts sounds like stock's, only quieter.
+- Stock's `VolumeController` on the effect sets the source's volume back to `SHIP_VOLUME` in its `Start`, one frame later (decompiled). The first flight of H30 found it (`2026-12-28_1645`: turned down, then read at 1.00). The fix does what that `Start` does itself, pitch included, and disables the script before it runs.
+- Stock joins blasts within 10 m into one. One that a real part takes part in stays at stock's volume. Another mod's blast without a part does too, unless it joins one a ghost made first.
+- The first direction noted here (stock's explosion as a silent copy plus Parsek's own one-shot) was dropped: Parsek's one-shot uses its own clips and one sound a ghost, so a breakup would sound different.
+- Unity's manual does not say that a volume set after `PlayOneShot` counts for the clip under way. It does: H30 measures it (`OneShotUnderWay_FollowsTheVolumeSetAfterIt`: the output falls to 0.25 of what it was at volume 0.25).
+- Not checked: whether stock's water splash effect, which a ghost also uses, brings a sound of its own. `FXMonger` plays none for it.
 - The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
 
 ---

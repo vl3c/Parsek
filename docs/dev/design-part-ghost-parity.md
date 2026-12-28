@@ -4095,7 +4095,9 @@ world-space particles is to be re-read on that build.
 ### G.1 Inventory
 
 Every effect a ghost draws that is not the stock part's own EFFECTS, with what stock draws in the
-same situation. Rows 1 to 8 are as read on 2026-11-26, before the fixes Y1 to Y5 and Y7: G.8 and the
+same situation. The sound of rows 1 and 2 is stock's own, turned down to the Ghost audio setting in the
+frame it starts (`GhostExplosionVolume`, 2026-12-28). Stock's `VolumeController` on that effect, which would
+set the volume again one frame later, is disabled there; a blast a real part shares is not touched. Rows 1 to 8 are as read on 2026-11-26, before the fixes Y1 to Y5 and Y7: G.8 and the
 "as built" notes in G.7 say what a ghost draws now.
 
 | # | Ghost effect | Built / triggered at | When the ghost draws it | Stock in the same situation | Differs (from reading) |
