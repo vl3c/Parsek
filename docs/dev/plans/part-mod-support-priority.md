@@ -227,7 +227,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 0.23M | BUILT 2026-12-24 (todo STATION-PACKS, install `modded-stations`, lanes PP-62 to PP-65; what replays and the gaps: compatibility notes, "Station, shuttle and surface part packs") |
 | USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold, at the frame cost of stock wheels |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | READ 2026-12-28 (same section). Joint Reinforcement: nothing to build. Ferram replaces every stock parachute, flap and spoiler module with its own, so none of them moves on a replay, and a dropped stage under its parachutes is taken for a crash (todo FERRAM-CHUTES-AND-FLAPS) |
-| Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS, needs the owner's go) |
+| Losket (marks, no parts) | not looked up | READ 2026-12-28 (compatibility notes, "Losket"). No clash found; replays show clean parts (todo LOSKET-MARKS-ON-REPLAYS; owner's go 2026-12-28 for all three marks, after the current bug fixes) |
 | RealPlume | 1.10M | In work, a job of its own (section 9) |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
