@@ -320,6 +320,7 @@ namespace Parsek
                         if (synth.sunTrackers[i] == null) continue;
                         synth.sunTrackers[i].currentAngleDegrees = 0f;
                         synth.sunTrackers[i].hasAimed = false;
+                        if (synth.sunTrackers[i].pitch != null) synth.sunTrackers[i].pitch.angleDegrees = 0f;
                     }
                 }
             }

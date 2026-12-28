@@ -22407,7 +22407,9 @@ class PartParitySweepSourceSyncTests(unittest.TestCase):
             ({"label": "pp1", "op": "Run"}, "op-arg-invalid"),
             ({"label": "pp1", "filter": ""}, "filter-arg-invalid"),
             ({"label": "pp1", "filter": "a/b"}, "filter-arg-invalid"),
-            ({"label": "pp1", "filter": "x" * 129}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "x" * 2049}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "a,,b"}, "filter-arg-invalid"),
+            ({"label": "pp1", "filter": "a,"}, "filter-arg-invalid"),
             ({"label": "pp1", "source": "Squad,,ReStock"}, "source-arg-invalid"),
             ({"label": "pp1", "source": "Sq uad"}, "source-arg-invalid"),
             ({"label": "pp1", "skins": "base"}, "skins-arg-invalid"),
@@ -23050,7 +23052,7 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                                               "state cases: states=all contexts=none install=61 (a=1)"),
         "PP-68-part-parity-usi-motion.toml": ("pp68", {"motion": "all"}, {"motion": "all"}, 2,
                                               "motion cases: motion=all contexts=none install=61 (a=1)"),
-        "PP-69-part-parity-usi-fx.toml": ("pp69", {"fx": "all"}, {}, 3,
+        "PP-69-part-parity-usi-fx.toml": ("pp69", {"fx": "all"}, {}, 4,
                                           "fx cases: fx=all contexts=none install=61 (a=1)"),
     }
 
@@ -23087,6 +23089,93 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
                 self.assertEqual(["UsiParts"] if label == "pp67" else [], batch)
                 self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
+
+
+class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
+    """PP-78 to PP-81 on modded-sterling and PP-82 to PP-85 on modded-raidernick (todo
+    STERLING-AND-SMALL-PACKS): one lane per kind of sweep over the packs of an install,
+    report-only."""
+
+    STERLING = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes"
+    RAIDERNICK = ("RN_Soviet_Rockets,RN_US_Rockets,RN_Soyuz,RN_Salyut,RN_Skylab,RN_Soviet_Probes,"
+                  "RN_US_Probes,FASA")
+    KINDS = (("stowed", "skins", None), ("states", "states", "state"),
+             ("motion", "motion", "motion"), ("fx", "fx", "fx"))
+    # The sweeps cut to picked parts: one part per kind of effect, and 25 moving launch pad parts.
+    PICKED_PARTS = {"pp80pad": 25, "pp81": 58, "pp85": 62}
+    # Install -> first lane number, (label suffix, source), run steps per kind and label, batch.
+    INSTALLS = {
+        "sterling": (78, (("", STERLING), ("pad", "ModularLaunchPads")),
+                     ((3, 2), (3, 4), (4, 3), (4,)), ("SterlingParts", 7)),
+        "raidernick": (82, (("", RAIDERNICK),), ((2,), (3,), (4,), (4,)), ("RaidernickParts", 4)),
+    }
+
+    def test_each_lane_sweeps_its_packs_in_resumable_steps(self):
+        for install, (first, groups, runs, (category, cells)) in self.INSTALLS.items():
+            for i, (kind, argument, counts) in enumerate(self.KINDS):
+                name = "PP-%d-part-parity-%s-%s.toml" % (first + i, install, kind)
+                picked = groups[:1] if kind == "fx" else groups
+                with self.subTest(lane=name):
+                    self._check(name, install, "pp%d" % (first + i), picked, runs[i], argument,
+                                counts, category if kind == "states" else None, cells)
+
+    def _check(self, name, install, base, groups, runs, argument, counts, category, cells):
+        spec = load_spec(name)
+        self.assertEqual("modded-" + install, spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual([base + suffix for suffix, _ in groups], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        required = spec["expectations"]["logContracts"]["required"]
+        lines = []
+        for (suffix, source), count in zip(groups, runs):
+            label = base + suffix
+            sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
+                      and s["args"]["label"] == label]
+            self.assertEqual("reset", sweeps[0]["args"]["op"])
+            self.assertEqual(count, len(sweeps[1:]))
+            # Modular Launch Pads has 3600 B9 choices: its stowed parts stand in the base one.
+            value = "default" if suffix and argument == "skins" else "all"
+            for step in sweeps[1:]:
+                self.assertEqual(540, step["budget"])
+                args = dict(step["args"])
+                if label in self.PICKED_PARTS:
+                    parts = args.pop("filter").split(",")
+                    self.assertEqual(self.PICKED_PARTS[label], len(set(parts)))
+                    self.assertEqual(sweeps[1]["args"], step["args"])
+                else:
+                    self.assertEqual(source, args.pop("source"))
+                self.assertEqual({"label": label, "op": "run", argument: value,
+                                  "controls": "true", "maxSeconds": "480"}, args)
+            lines.append("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                         "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                         "setupFaults=0 controls=ok wall=301.4" % (label, label))
+            lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s "
+                         "elapsed=301.4s label=%s done=true next=78" % (label, label))
+        if counts is not None:
+            lines.append("[Parsek][INFO][PartParity] %s cases: %s=all contexts=none install=61 (a=1)"
+                         % (counts, argument))
+        batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+        self.assertEqual([category] if category else [], batch)
+        if category:
+            lines.append("BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s "
+                         "scene=FLIGHT" % (cells, cells, category))
+        self.assertEqual(len(lines), len(required))
+        for pin, line in zip(required, lines):
+            self.assertRegex(line, pin)
+        self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_the_batches_have_the_pinned_number_of_cells(self):
+        for category, cells, name in (("SterlingParts", 7, "SterlingPartGhostTests.cs"),
+                                      ("RaidernickParts", 4, "RaidernickPartGhostTests.cs")):
+            with open(os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", name),
+                      encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertIn('Category = "%s"' % category, text)
+            self.assertEqual(cells, text.count("[InGameTest("), category)
 
 
 class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):

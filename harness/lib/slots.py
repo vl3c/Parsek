@@ -54,6 +54,8 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-usi": 50400,
     "stock-nofixes": 50420,
     "modded-minor-planets": 50440,
+    "modded-sterling": 50460,
+    "modded-raidernick": 50480,
     "modded-terrain": 50500,
     "modded-strategia": 50520,
     "modded-range": 50560,

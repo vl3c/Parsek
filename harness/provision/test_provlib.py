@@ -349,7 +349,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-paint
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69), modded-raidernick (todo
+    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-paint
     (todo TEXTURES-UNLIMITED-SUPPORT, PP-142, PP-143, PP-157 and PP-158) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -368,7 +369,12 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-stations": ["habtech2", "planetsideexploration", "shuttleorbiterkit",
                             "universalstorage2", None],
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
-                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
+                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
+                       "asteroidrecycling", "malemuterover", "usinuclearrockets", "soundingrockets",
+                       "animateddecouplers"],
+        "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
+                              "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
+                              "rnusprobes", "texturesunlimited", "fasa"],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
     }
@@ -386,7 +392,8 @@ class PartPackProfileTests(unittest.TestCase):
                             "CommunityResourcePack"},
         "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
                        "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
-                       "000_TexturesUnlimited"},
+                       "000_TexturesUnlimited", "AnimatedDecouplers"},
+        "modded-raidernick": {"BahaSP", "000_TexturesUnlimited", "FASA"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
     }
@@ -571,6 +578,45 @@ class ModdedNerteaProfileTests(unittest.TestCase):
         self.assertLessEqual({"CommunityResourcePack", "DeployableEngines", "DynamicBatteryStorage",
                               "SystemHeat", "SpaceDust", "CryoTanks", "B9PartSwitch", "Waterfall"},
                              set(folders))
+
+
+class ModdedSterlingProfileTests(unittest.TestCase):
+    """modded-sterling (todo STERLING-AND-SMALL-PACKS, lanes PP-78 to PP-81) is modded-compat plus
+    EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs and what they need, each folder
+    owned by one pin."""
+
+    ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
+             "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
+             "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
+             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_is_modded_compat_plus_exactly_these_pins(self):
+        mc, st = self._load("modded-compat.toml"), self._load("modded-sterling.toml")
+        n = len(mc["optionalMods"])
+        self.assertEqual(mc["optionalMods"], st["optionalMods"][:n])
+        self.assertEqual(self.ADDED, [o["pin"] for o in st["optionalMods"][n:]])
+        self.assertTrue(all(o["required"] for o in st["optionalMods"][n:]))
+        self.assertEqual("modded-sterling", st["name"])
+        self.assertEqual("automation/modded-sterling", st["instanceDir"])
+        for key in set(mc) | set(st):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(mc.get(key), st.get(key), key)
+
+    def test_every_folder_has_one_owner_and_what_the_packs_need_is_there(self):
+        st = self._load("modded-sterling.toml")
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        folders = list(st["devSourcedMods"])
+        for opt in st["optionalMods"]:
+            folders += pins[opt["pin"]]["gamedataFolders"]
+        self.assertEqual(len(folders), len(set(folders)))
+        self.assertLessEqual({"SterlingSystems/Agency", "StagedAnimation", "CommunityCategoryKit",
+                              "CommunityResourcePack", "SystemHeat", "B9PartSwitch", "Waterfall",
+                              "ReStock"}, set(folders))
 
 
 class ModdedSitesProfileTests(unittest.TestCase):

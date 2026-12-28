@@ -61,6 +61,26 @@ namespace Parsek.TestCommands
         internal static bool MovedByLoad(bool useRate, bool animState, float ramp)
             => useRate && !float.IsNaN(ramp) && Math.Abs(ramp - LoadedRamp(animState)) > StandingEpsilon;
 
+        /// <summary>
+        /// Whether the start-route ghost's snapshot, taken near the ignition, already held the switch
+        /// the module has now. If not (a slow setter turned it on since: Knes' engines after 14 s), a
+        /// load at the snapshot would have begun at the old end and run on as the live part did, so
+        /// there is nothing to load. A snapshot that does not say counts as the same.
+        /// </summary>
+        internal static bool SwitchStoodInSnapshot(string snapshotAnimState, bool animState)
+            => !bool.TryParse(snapshotAnimState, out bool then) || then == animState;
+
+        /// <summary><c>animState</c> of the snapshot part's <paramref name="ordinal"/>-th module of
+        /// that name, or null.</summary>
+        internal static string SnapshotAnimState(ConfigNode snapshotPart, string moduleName, int ordinal)
+        {
+            if (snapshotPart == null) return null;
+            int seen = 0;
+            foreach (ConfigNode m in snapshotPart.GetNodes("MODULE"))
+                if (m.GetValue("name") == moduleName && seen++ == ordinal) return m.GetValue("animState");
+            return null;
+        }
+
         /// <summary>Where the ramp stands <paramref name="seconds"/> after <paramref name="ramp"/>:
         /// toward its end at <c>animRate</c> a second, stopping there (stock's own step).</summary>
         internal static float RampAfter(float ramp, bool animState, float animRate, double seconds)
@@ -71,18 +91,22 @@ namespace Parsek.TestCommands
 
         internal static string Flag(int moved) => FlagReloadedPrefix + moved.ToString(Ic);
 
-        /// <summary>The colour changers of a live part whose ramp a load would move, none written
-        /// yet. <paramref name="unreadable"/>: the field is not there, so nothing can be said.</summary>
-        internal static List<PartParityRampHold> Find(Part part, double ut, out bool unreadable)
+        /// <summary>The colour changers of a live part whose ramp a load of
+        /// <paramref name="snapshotPart"/> would move, none written yet. <paramref name="unreadable"/>: the field is not there, so nothing can be said.</summary>
+        internal static List<PartParityRampHold> Find(Part part, ConfigNode snapshotPart, double ut, out bool unreadable)
         {
             unreadable = false;
             var list = new List<PartParityRampHold>();
             if (part == null || part.Modules == null) return list;
             FieldInfo f = RampField();
             if (f == null) { unreadable = true; return list; }
+            var ordinals = new Dictionary<string, int>();
             foreach (PartModule pm in part.Modules)
             {
                 if (!(pm is ModuleColorChanger cc)) continue;
+                ordinals.TryGetValue(pm.moduleName, out int ordinal);
+                ordinals[pm.moduleName] = ordinal + 1;
+                if (!SwitchStoodInSnapshot(SnapshotAnimState(snapshotPart, pm.moduleName, ordinal), cc.animState)) continue;
                 float ramp = (float)f.GetValue(cc);
                 if (MovedByLoad(cc.useRate, cc.animState, ramp)) list.Add(new PartParityRampHold(cc, f, ramp, ut));
             }

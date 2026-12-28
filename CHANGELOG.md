@@ -8,6 +8,12 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
+  doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
+  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
+  (STERLING-AND-SMALL-PACKS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
@@ -150,6 +156,8 @@ Not released yet.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
   (GHOST-STOWED-LAMP-LENS-LIT)
+- **The game's altimeter, speeds and throttle show the ship you watch** from far away or in a
+  rewatch, not the camera. (WATCH-ALTIMETER-READS-THE-CAMERA)
 - **Kerbal Engineer shows the ship you watch from far away and in a Mission Rewatch,** or "--" where
   a replay has no number, such as delta-v. (KER-NUMBERS-OF-THE-CAMERA)
 - **Coming back from a rewatch takes much less time** in a career with many recordings.

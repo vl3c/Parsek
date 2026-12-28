@@ -138,7 +138,7 @@ namespace Parsek.InGameTests
         private static void CaptureLine(object __instance, string value)
         {
             drawn[__instance.GetType().FullName.Replace(ReadoutPrefix, "")] = value;
-            if (CameraDrone.IsActive() && KerbalEngineerWatch.TryReadWatchedShip(out WatchedShipReadings ship))
+            if (CameraDrone.IsActive() && LentVesselFields.TryRead(out WatchedShipReadings ship))
                 worstAltitudeError = Math.Max(worstAltitudeError, Math.Abs(FlightGlobals.ActiveVessel.altitude - ship.Altitude));
         }
 

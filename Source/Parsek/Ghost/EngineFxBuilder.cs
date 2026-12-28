@@ -139,16 +139,26 @@ namespace Parsek
             entry.transformName = transformName;
             entry.modelName = modelNode.GetValue("modelName") ?? string.Empty;
             entry.groupName = groupName;
-            entry.rawLocalRotation = modelNode.GetValue("localRotation");
+            entry.rawLocalRotation = GhostFxCurve.LastValue(modelNode, "localRotation");
 
             // ModelMultiParticleFX, ModelParticleFX and SmokeScreen's node all read localPosition;
             // localOffset is PREFAB_PARTICLE's key, and one written here (Ven's LV-T15) does nothing.
             // The node of an older SmokeScreen, whose code was not checked, still takes either key.
-            string localPosition = modelNode.GetValue("localPosition");
+            string localPosition = GhostFxCurve.LastValue(modelNode, "localPosition");
             if (string.IsNullOrEmpty(localPosition) && nodeType == "MODEL_MULTI_PARTICLE_PERSIST")
                 localPosition = modelNode.GetValue("localOffset");
             GhostVisualBuilder.TryParseVector3(localPosition, out entry.localPos);
             return true;
+        }
+
+        /// <summary>
+        /// Leaves the mounts stock nests a model effect under: a MODEL_PARTICLE has one, the first of its
+        /// name (<c>ModelParticleFX.OnInitialize</c>, FindModelTransform, KSP 1.12.5), also when a variant
+        /// switched that one off; every other kind has all of them.
+        /// </summary>
+        internal static void KeepStockMounts<T>(string nodeType, List<T> mounts)
+        {
+            if (nodeType == "MODEL_PARTICLE" && mounts.Count > 1) mounts.RemoveRange(1, mounts.Count - 1);
         }
 
         internal static bool TryReadPrefabParticleConfigEntry(
@@ -193,7 +203,8 @@ namespace Parsek
         /// <summary>
         /// Reads effect group names referenced by a single engine module.
         /// Returns the set of EFFECTS group names this module uses (for per-module filtering).
-        /// Empty set means no filtering (base ModuleEngines without named effects).
+        /// Empty set means the module names none (see <see cref="PlaysNoEffectsGroup"/> for the
+        /// plain stock module, which plays none).
         /// </summary>
         internal static HashSet<string> GetModuleEffectGroupNames(ModuleEngines engine)
         {
@@ -208,6 +219,17 @@ namespace Parsek
             if (!string.IsNullOrEmpty(engineFX.directThrottleEffectName)) result.Add(engineFX.directThrottleEffectName);
             return result;
         }
+
+        /// <summary>
+        /// Whether an engine module of this type plays no EFFECTS group at all. Stock's plain
+        /// <c>ModuleEngines</c> drives only the part's legacy <c>fx_*</c> groups
+        /// (<c>SetupFXGroups</c>); <c>Part.Effect</c> is called by <c>ModuleEnginesFX</c> alone. An
+        /// EFFECTS node on such a part belongs to another module (its thrusters, a vernier), so the
+        /// ghost must not draw it as this engine's flame. A subclass of its own may play whatever it
+        /// likes, so only the exact stock type counts.
+        /// </summary>
+        internal static bool PlaysNoEffectsGroup(System.Type engineType)
+            => engineType == typeof(ModuleEngines);
 
         /// <summary>
         /// Logs the FX emission direction relative to ground for a placed FX instance.
@@ -785,6 +807,7 @@ namespace Parsek
                 var (nodeType, transformName, modelName, mmpLocalPos, mmpLocalRot, groupName, fxCurves) = modelFxEntries[f];
 
                 var fxTransforms = GhostVisualBuilder.FindTransformsRecursive(prefab.transform, transformName);
+                KeepStockMounts(nodeType, fxTransforms);
                 // Stock nests an instance under every mount, the other variants' included.
                 Transform firstMount = fxTransforms.Count > 0 ? fxTransforms[0] : null;
                 // #242c: exclude transforms under disabled variant GameObjects
@@ -1427,7 +1450,13 @@ namespace Parsek
                 FloatCurve emissionCurve = null;
                 FloatCurve speedCurve = null;
 
-                if (effectsNode != null)
+                if (effectsNode != null && engine != null && PlaysNoEffectsGroup(engine.GetType()))
+                {
+                    LogHotPathVerbose($"effects-foreign-{partName}-{moduleIndex}",
+                        $"'{partName}' midx={moduleIndex}: plain ModuleEngines, " +
+                        $"{effectsNode.CountNodes} EFFECTS groups left to the part's other modules");
+                }
+                else if (effectsNode != null)
                 {
                     ConfigNode[] allGroups = effectsNode.GetNodes();
                     string[] allGroupNames = BuildGroupNames(allGroups);

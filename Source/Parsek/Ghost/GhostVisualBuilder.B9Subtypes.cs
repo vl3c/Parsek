@@ -91,7 +91,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Puts the shown subtypes' textures and material floats on the cloned renderers' first
+        /// Puts the shown subtypes' textures, material floats and colours on the cloned renderers' first
         /// material (B9 writes <c>renderer.material</c>). A renderer's property belongs to the first
         /// module that changes it, as B9's aspect lock has it; within a module the last rule wins.
         /// Whether a texture is replaced reads the material the clone has before any rule, which on a
@@ -137,6 +137,7 @@ namespace Parsek
                         owner[rule.ShaderProperty] = m;
                         if (copy == null) copy = GhostAssetOwner.CopyMaterial(slots[0], ghost);
                         if (texture != null) copy.SetTexture(rule.ShaderProperty, texture);
+                        else if (rule.Color.HasValue) copy.SetColor(rule.ShaderProperty, rule.Color.Value);
                         else copy.SetFloat(rule.ShaderProperty, rule.Value);
                         written++;
                     }

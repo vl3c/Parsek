@@ -713,7 +713,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled|shaped|painted]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled|shaped|painted]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 
@@ -1515,7 +1515,7 @@ One case, in order (the 4.2 steps keep their order; new steps marked):
    `PartParity`) with the tracking sets of step 2, at the live UT, so the events are the ones
    `FlightRecorder` would append. Done = the family's done signal (D.1), then the existing settle
    rule (no `Animation` on the part playing, 0.5 s). Timeout = `min(20 s, 2 x clip / |speed| + 2 s)`
-   from the part's own Animation, a clip longer than that its own length + 2 s up to 45 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
+   from the part's own Animation, a clip longer than that its own length + 2 s up to 55 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
    signal that reached the target while the poll emitted no event is the flag `state-not-recorded`.
 5. Records, ghosts (D.5), framing and views as 4.2, records read AFTER the state is reached.
 6. NEW: teardown destroys everything the press threw off (below), in the wave teardown and in
@@ -3108,6 +3108,9 @@ the start route is now the part as a load leaves it.
   view's start pair, real and start ghost, is photographed again. The ramp is put back where it would
   stand by then (in a `finally`), and one whole frame runs before the light and FX reads. No ramp to
   move: the case is captured as before.
+- Only a switch the ghost's own snapshot already held is loaded (2026-12-28, PP-81): the snapshot is
+  from the ignition, and Knes' slow setter turns `animState` on 14 s later. A load at the snapshot
+  would have begun cold and run on as the live part did, so such a ramp is left alone.
 - The files: a FIFTH body atlas row `real-start`, the flag `start-route-reloaded:<ramps>`, and the
   views' `start` blocks measured from that row; event route, stowed reference and FX atlas unchanged.
   Flag and row go together or the sweep is INVALID(parity-instrument) (`start_reload_problem`, every
@@ -7117,7 +7120,7 @@ module, starting guesses re-pinned from the reading runs against the controls, n
 
 | Level | Rule |
 | --- | --- |
-| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67]; `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
+| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67], judged (here and at warn) only when the two t90 - t10 differ by more than the widest gap between two frames up to the real t90, because a panel that opens in 0.2 s and is photographed every 0.26 s has no measured duration (2026-12-28, PP-84); `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
 | `warn` | each numeric line at half its distance from the ideal value (lag, `curveShapeDev` and the servo angle at half their lines, `durationRatio` outside [0.8, 1.25]); `motion-stepped`; the new families' last frame at warn |
 | `error` | a P6 setup fault (`action-failed`, `state-timeout`, ...), a contradicting press proof (a servo, driven through its field, may carry `action` null when it `reached` its target), no `motion` or `timing` block, fewer than 5 frames, no real frame reaching 0.9 inside the window, or a last frame with no same-time picture (the window rule failed; outside a setup fault each of these also makes the sidecar incomplete, so an armed sweep reads INVALID(incomplete), never PASS over it) |
 
