@@ -728,6 +728,25 @@ Known gaps. A servo in rotor mode is recorded as positions four times a second f
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
 
+## Starship Expansion Project and Starship Launch Expansion - flaps, tower arms, booster
+Todo STARSHIP-EXPANSION-REPLAY. Read 2026-12-28 from both repositories (ship mod commit 6d9953f, tower mod 2ae58f0). Both are all rights reserved in their art and plugins, so nothing of them is in this repository.
+
+| Module | Recorded | On the replay |
+|---|---|---|
+| `ModuleSEPControlSurface` (14 flaps) | the deploy angle while `deploy` is on, 0 otherwise | turns there at `actuatorSpeed`, between the ends of `ctrlSurfaceRange`; steers from the ghost's own turning, as stock control surfaces do |
+| `ModuleSLEAnimate` (arms, trolleys, pushers, stabilizers) | `ExtensionLimit`, and `ExtensionSpeed` as a pose of its own | the clip runs to the target at the speed the module gives it; parts that aim at the arms follow |
+| `ModuleEngineStartupTimer` | nothing | `engineStartup` counts seconds from the part's first ignition, up to 10 |
+| `ModuleSEPEngineSwitch` | nothing | `EngineMode` is half the number of the first engine of its list that runs |
+| `ModuleSEPProceduralEngineGUI` | nothing | engines and covers off in the saved `State` are hidden |
+
+- Both pose rows write at most four events a second (`ModPoseRow.spacingSeconds`), because a slider or an axis key moves the target in small steps. The last place is always written.
+- A Waterfall controller of type `custom` that nothing sets is 0 in the game. Parsek reads it so only on a part with one of the mod's two controller modules; on any other part the setter is unknown and the effect stays left out.
+- A ship caught by the arms does not dock. Stock counts it as Landed, so no supply route can end there.
+
+Known gaps. The arms move on a replay only when the tower belongs to the recorded flight: a tower of an earlier flight is another ship. The Raptors' outward splay, a plume colour switched in flight, engines taken off in flight, and flaps told in flight to ignore pitch, yaw or roll are not followed.
+
+**Status:** xUnit-proven (`StarshipPoseTests`, `StarshipBoosterTests`). Lanes PP-121 and PP-122 on the install `modded-starship`, not flown yet.
+
 ## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
 Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
 

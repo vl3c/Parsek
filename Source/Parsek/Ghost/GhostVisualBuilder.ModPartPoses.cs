@@ -25,14 +25,27 @@ namespace Parsek
                 for (int i = 0; i < row.poses.Length; i++)
                 {
                     ModPoseRow pose = row.poses[i];
-                    if (!ModPartPoses.HasPose(pose, module)) continue;
+                    if (pose.kind == ModPoseKind.ClipSpeed || !ModPartPoses.HasPose(pose, module)) continue;
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
-                    ModPoseGhostInfo info = BindModPose(
-                        pose, module, left, modelRoot, modelNode, cloneMap, out string missing);
+                    string missing;
+                    ModPoseGhostInfo info = pose.kind == ModPoseKind.Clip
+                        ? BindModPoseClip(pose, module, prefab, modelRoot, modelNode, cloneMap, out missing)
+                        : BindModPose(pose, module, left, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
-                        LogModPartMiss(partName, persistentId, row.moduleName, $"no transform '{missing}'");
+                        LogModPartMiss(partName, persistentId, row.moduleName,
+                            $"no {(pose.kind == ModPoseKind.Clip ? "clip" : "transform")} '{missing}'");
                         continue;
+                    }
+                    if (info.clip != null && i + 1 < row.poses.Length && row.poses[i + 1].kind == ModPoseKind.ClipSpeed)
+                        info.speedOrdinal = first + i + 1;
+                    if (pose.steerField != null)
+                    {
+                        info.steerRange = Math.Max(ModPartPoses.ParseTarget(saved?.GetValue(pose.steerField))
+                            ?? ModPartPoses.ParseTarget(ModPartMember.ReadText(module, pose.steerField)) ?? 0f, 0f);
+                        info.ignorePitch = IsTrueText(saved?.GetValue("ignorePitch"));
+                        info.ignoreYaw = IsTrueText(saved?.GetValue("ignoreYaw"));
+                        info.ignoreRoll = IsTrueText(saved?.GetValue("ignoreRoll"));
                     }
                     info.partPersistentId = persistentId;
                     info.ordinal = first + i;
@@ -72,6 +85,45 @@ namespace Parsek
                 && TrajectoryMath.PureRotateVector(rotation, new Vector3(1f, 0f, 0f)).x < -0.01f;
         }
 
+        /// <summary>A pose that is a place in one of the model's clips; null when the model lacks the clip
+        /// or it moves nothing.</summary>
+        private static ModPoseGhostInfo BindModPoseClip(
+            ModPoseRow pose, object module, Part prefab, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            string name = missing = ModPartMember.ReadText(module, pose.transformField);
+            ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), name);
+            ModClipGhostInfo clip = samples == null ? null
+                : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+            if (clip == null || clip.transforms.Count == 0) return null;
+            // Held: the clip's own start is a pose too, and not the model's rest.
+            clip.kind = ModClipKind.Held;
+            var info = new ModPoseGhostInfo { clip = clip, transform = clip.transforms[0].t };
+            ResolveModPoseClipScale(
+                pose, module, samples.seconds, out info.clipFull, out info.unitsPerSpeed, out info.unitsPerSecond);
+            info.spawnUnitsPerSecond = info.unitsPerSecond;
+            info.maxValue = info.clipFull;
+            info.minValue = 0.0;
+            return info;
+        }
+
+        /// <summary>Pure over the module: the target that means a clip's end, and the target units a second
+        /// for each unit of the module's speed and at its full speed.</summary>
+        internal static void ResolveModPoseClipScale(
+            ModPoseRow pose, object module, float clipSeconds,
+            out double full, out double unitsPerSpeed, out double atFullSpeed)
+        {
+            full = 100.0;
+            double fullSpeed = 100.0;
+            if (ModPartPoses.ReadFlag(module, pose.unitsFlag))
+            {
+                if (ModPartMember.TryReadFloat(module, pose.fullField, out float limit) && limit > 0f) full = limit;
+                if (ModPartMember.TryReadFloat(module, pose.fullSpeedField, out float speed) && speed > 0f) fullSpeed = speed;
+            }
+            atFullSpeed = clipSeconds > 0f ? ResolveModPoseRate(pose, module) * full / clipSeconds : 0.0;
+            unitsPerSpeed = atFullSpeed / fullSpeed;
+        }
+
         private static ModPoseGhostInfo BindModPose(
             ModPoseRow pose, object module, bool left, Transform modelRoot, Transform modelNode,
             Dictionary<Transform, Transform> cloneMap, out string missing)
@@ -87,6 +139,12 @@ namespace Parsek
                 if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
                 info.anglesPerDegree = axis * (left ? -pose.sign : pose.sign);
                 if (pose.kind == ModPoseKind.Turn) info.before = source.localRotation;
+                if (pose.kind == ModPoseKind.TurnInParent) info.after = source.localRotation;
+                if (ModPartMember.TryReadRange(module, pose.rangeField, out Vector2 range))
+                {
+                    info.minValue = range.x;
+                    info.maxValue = range.y;
+                }
                 Transform rest = pose.restField == null ? null
                     : FindNamedModelTransform(modelRoot, ModPartMember.ReadText(module, pose.restField));
                 if (rest != null) info.baseAngles = rest.localRotation.eulerAngles;

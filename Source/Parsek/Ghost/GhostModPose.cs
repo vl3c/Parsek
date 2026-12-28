@@ -18,10 +18,28 @@ namespace Parsek
         /// <summary>The pose's place among all poses of the part (<see cref="ModPartPoses.FirstOrdinal"/>).</summary>
         public int ordinal;
         public Transform transform;
+        /// <summary>Clip: the module's clip on this ghost, and the target that means its end. The angles
+        /// and the two ends are not used.</summary>
+        public ModClipGhostInfo clip;
+        public double clipFull = 1.0;
+        /// <summary>Clip: <see cref="unitsPerSecond"/> for each unit of the recorded speed, whose own ordinal
+        /// is <see cref="speedOrdinal"/>; -1 for a pose of one speed.</summary>
+        public double unitsPerSpeed;
+        public int speedOrdinal = -1;
+        /// <summary>The part's other pieces that aim at what the pose moves, set again after each write.</summary>
+        public List<LookAtConstraintGhostInfo> lookAtConstraints;
         /// <summary>Slide: the two ends are used and the angles are not.</summary>
         public bool slides;
         /// <summary>The rotation the angle is added to: the rest of a Turn, else none.</summary>
         public Quaternion before = Quaternion.identity;
+        /// <summary>The rotation applied before the angle: the rest of a TurnInParent, else none.</summary>
+        public Quaternion after = Quaternion.identity;
+        /// <summary>The angles the module stops at.</summary>
+        public double minValue = double.MinValue, maxValue = double.MaxValue;
+        /// <summary>The most degrees of steering added while the target is not 0; 0 for none.</summary>
+        public float steerRange;
+        public bool ignorePitch, ignoreYaw, ignoreRoll;
+        public float steer;
         public Vector3 baseAngles;
         /// <summary>The Euler angles of a target of one degree, the side of the ship included.</summary>
         public Vector3 anglesPerDegree;
@@ -32,6 +50,7 @@ namespace Parsek
 
         /// <summary>The start snapshot's target, which a restarted event walk goes back to.</summary>
         public float spawnTarget;
+        public double spawnUnitsPerSecond = 1.0;
 
         public double target;
         public double segmentStartUT;
@@ -60,6 +79,39 @@ namespace Parsek
             p.target = target;
         }
 
+        /// <summary>Pure: a clip's speed changes at <paramref name="ut"/>, from where it stands.</summary>
+        internal static void SetModPoseSpeed(ModPoseGhostInfo p, float speed, double ut)
+        {
+            SendModPose(p, p.target, ut, snap: false);
+            p.unitsPerSecond = p.unitsPerSpeed * speed;
+        }
+
+        /// <summary>Pure: what the module shows at <paramref name="ut"/>: the pose's own value with the
+        /// steering, between the angles it stops at.</summary>
+        internal static double ModPoseShownAt(ModPoseGhostInfo p, double ut) => ModPoseShown(p, ModPoseValueAt(p, ut));
+
+        private static double ModPoseShown(ModPoseGhostInfo p, double value)
+            => Math.Min(Math.Max(value + p.steer, p.minValue), p.maxValue);
+
+        /// <summary>
+        /// Steering, which is not recorded: like a stock control surface's
+        /// (<see cref="DriveSynthesizedControlSurfaces"/>) it follows the ghost's own turning, in air and
+        /// while the part is out. Shown with the next write.
+        /// </summary>
+        private static void SteerModPoses(
+            SynthesizedMotionGhostInfos synth, Vector3 rate, bool inAtmosphere, double deltaSeconds)
+        {
+            for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
+            {
+                ModPoseGhostInfo p = synth.modPoses[i];
+                if (p.steerRange <= 0f) continue;
+                float bodyRate = (p.ignorePitch ? 0f : rate.x) + (p.ignoreYaw ? 0f : rate.y) + (p.ignoreRoll ? 0f : rate.z);
+                float target = inAtmosphere && p.target != 0.0
+                    ? ComputeSynthDeflectionDegrees(bodyRate, ControlSurfaceGainDegPerDegPerSec, p.steerRange) : 0f;
+                p.steer = SlewTowardDegrees(p.steer, target, SynthDeflectionSlewDegPerSec, deltaSeconds);
+            }
+        }
+
         private static List<ModPoseGhostInfo> ModPosesOf(GhostPlaybackState state)
             => state?.synthesizedMotionInfos?.modPoses;
 
@@ -68,7 +120,10 @@ namespace Parsek
         {
             List<ModPoseGhostInfo> poses = ModPosesOf(state);
             for (int i = 0; poses != null && i < poses.Count; i++)
+            {
                 SendModPose(poses[i], poses[i].spawnTarget, 0.0, snap: true);
+                poses[i].unitsPerSecond = poses[i].spawnUnitsPerSecond;
+            }
         }
 
         /// <summary>The start snapshot's saved targets. The real part runs there from its rest after a load,
@@ -83,9 +138,13 @@ namespace Parsek
                 if (p.partPersistentId != pid) continue;
                 p.spawnTarget = 0f;
                 for (int n = 0; baseline.modPoseTargets != null && n < baseline.modPoseTargets.Count; n++)
+                {
                     if (baseline.modPoseTargets[n].Key == p.ordinal) p.spawnTarget = baseline.modPoseTargets[n].Value;
+                    if (baseline.modPoseTargets[n].Key == p.speedOrdinal)
+                        p.unitsPerSecond = p.spawnUnitsPerSecond = p.unitsPerSpeed * baseline.modPoseTargets[n].Value;
+                }
                 SendModPose(p, p.spawnTarget, 0.0, snap: true);
-                WriteModPose(p, p.spawnTarget);
+                WriteModPose(p, ModPoseShown(p, p.spawnTarget));
                 applied++;
             }
             return applied;
@@ -98,9 +157,15 @@ namespace Parsek
         {
             List<ModPoseGhostInfo> poses = ModPosesOf(state);
             if (poses == null) return GhostPartEventOutcome.NoFamilyState;
-            ModPoseGhostInfo p = poses.Find(
-                x => x.partPersistentId == evt.partPersistentId && x.ordinal == evt.moduleIndex);
+            ModPoseGhostInfo p = poses.Find(x => x.partPersistentId == evt.partPersistentId
+                && (x.ordinal == evt.moduleIndex || x.speedOrdinal == evt.moduleIndex));
             if (p == null) return GhostPartEventOutcome.NoInfoForPart;
+            if (p.ordinal != evt.moduleIndex)
+            {
+                if (p.unitsPerSecond == p.unitsPerSpeed * evt.value) return GhostPartEventOutcome.AlreadyInState;
+                SetModPoseSpeed(p, evt.value, evt.ut);
+                return GhostPartEventOutcome.Applied;
+            }
             if (p.target == evt.value) return GhostPartEventOutcome.AlreadyInState;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
             return GhostPartEventOutcome.Applied;
@@ -112,7 +177,7 @@ namespace Parsek
             int moved = 0;
             for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
             {
-                double value = ModPoseValueAt(synth.modPoses[i], currentUT);
+                double value = ModPoseShownAt(synth.modPoses[i], currentUT);
                 if (value == synth.modPoses[i].writtenValue) continue;
                 WriteModPose(synth.modPoses[i], value);
                 moved++;
@@ -128,8 +193,10 @@ namespace Parsek
             int restored = 0;
             for (int i = 0; synth.modPoses != null && i < synth.modPoses.Count; i++)
             {
-                if (synth.modPoses[i].writtenValue == synth.modPoses[i].spawnTarget) continue;
-                WriteModPose(synth.modPoses[i], synth.modPoses[i].spawnTarget);
+                synth.modPoses[i].steer = 0f;
+                double value = ModPoseShown(synth.modPoses[i], synth.modPoses[i].spawnTarget);
+                if (synth.modPoses[i].writtenValue == value) continue;
+                WriteModPose(synth.modPoses[i], value);
                 restored++;
             }
             return restored;
@@ -145,7 +212,9 @@ namespace Parsek
 
         /// <summary>Pure: the local rotation of a pose that turns, at an angle.</summary>
         internal static Quaternion ModPoseRotation(ModPoseGhostInfo p, double value)
-            => TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value));
+            => TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value)),
+                p.after);
 
         /// <summary>Pure: the local position of a pose that slides, at a share of the way.</summary>
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
@@ -155,6 +224,19 @@ namespace Parsek
         private static void WriteModPose(ModPoseGhostInfo p, double value)
         {
             p.writtenValue = value;
+            PoseModPart(p, value);
+            ApplyLookAtConstraints(p.lookAtConstraints);
+        }
+
+        /// <summary>Unity half: the transforms of a pose at a value, without what follows them.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void PoseModPart(ModPoseGhostInfo p, double value)
+        {
+            if (p.clip != null)
+            {
+                WriteModClip(p.clip, value / p.clipFull);
+                return;
+            }
             if (p.transform == null) return;
             if (!p.slides)
             {

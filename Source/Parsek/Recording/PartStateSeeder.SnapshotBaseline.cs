@@ -596,7 +596,9 @@ namespace Parsek
         {
             for (int i = 0; row.poses != null && i < row.poses.Length; i++)
             {
-                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                ModPoseRow pose = row.poses[i];
+                float? target = ModPartPoses.ReadTarget(pose, module.GetValue(pose.targetField),
+                    pose.whileFlag != null ? module.GetValue(pose.whileFlag) : null);
                 if (!target.HasValue) continue;
                 if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
                 baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));

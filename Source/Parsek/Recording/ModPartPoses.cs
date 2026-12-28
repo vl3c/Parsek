@@ -16,6 +16,13 @@ namespace Parsek
         Turn,
         /// <summary>From one named transform's place to another's.</summary>
         Slide,
+        /// <summary>The angle about the axis of the transform's parent, before the transform's own rest.</summary>
+        TurnInParent,
+        /// <summary>A clip the module stops where the target says; the clip is
+        /// <see cref="ModPoseRow.transformField"/>.</summary>
+        Clip,
+        /// <summary>No pose: how fast the <see cref="Clip"/> before it runs. Its target is that speed.</summary>
+        ClipSpeed,
     }
 
     /// <summary>
@@ -28,6 +35,8 @@ namespace Parsek
         internal ModPoseKind kind;
         /// <summary>The target: the same name live and saved. Signed degrees, or for a Slide a bool.</summary>
         internal string targetField;
+        /// <summary>The saved bool without which the target is 0. Null for none.</summary>
+        internal string whileFlag;
         /// <summary>The config field naming the moved transform. A module that leaves it empty has no such pose.</summary>
         internal string transformField;
 
@@ -37,6 +46,17 @@ namespace Parsek
         internal string axisField;
         /// <summary>The angle written for a target of one degree.</summary>
         internal float sign = 1f;
+
+        /// <summary>The config field with the least and the greatest angle the module turns to. Null for none.</summary>
+        internal string rangeField;
+        /// <summary>The config field with the most degrees the module adds to a target that is not 0 while it
+        /// steers. The steering is not recorded, the ghost's comes from its own turning. Null for none.</summary>
+        internal string steerField;
+
+        /// <summary>Clip: the config fields with the target and with the speed that mean all of it, both 100
+        /// for a module whose <see cref="unitsFlag"/> is off.</summary>
+        internal string fullField, fullSpeedField;
+        internal string unitsFlag;
 
         /// <summary>Slide: the config fields naming the two ends.</summary>
         internal string fromField, toField;
@@ -59,6 +79,9 @@ namespace Parsek
 
         /// <summary>How long a new target must stand before it counts. The event keeps the moment it began.</summary>
         internal double settleSeconds;
+        /// <summary>The least time between two events of a target a slider or an axis key moves in small
+        /// steps. The last one is always written.</summary>
+        internal double spacingSeconds;
         /// <summary>The config bool of a module that sets this target by itself, from the speed.</summary>
         internal string automaticFlag;
         /// <summary>The live bool of a module that moves nothing in this install.</summary>
@@ -72,9 +95,17 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
-        /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, and since when; NaN for none.</summary>
+        /// <summary><see cref="ModPoseRow.whileFlag"/>'s member; null for none.</summary>
+        internal ModPartMember whileOn;
+        /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, or held back by
+        /// <see cref="ModPoseRow.spacingSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
         internal double pendingSinceUT = double.NaN;
+        internal double lastWrittenUT = double.NaN;
+
+        /// <summary>The target now; null when it cannot be read.</summary>
+        internal float? Read(object module)
+            => ModPartPoses.ReadTarget(row, target.ReadText(module), whileOn?.ReadText(module));
     }
 
     /// <summary>The recorder's side of <see cref="ModPoseRow"/>, called by <see cref="ModPartModulePoll"/>.</summary>
@@ -112,13 +143,14 @@ namespace Parsek
                 ModPoseRow pose = row.poses[i];
                 if (!HasPose(pose, module) || ReadFlag(module, pose.offFlag)) continue;
                 ModPartMember target = ModPartMember.Resolve(module, pose.targetField);
-                if (target == null)
+                ModPartMember whileOn = ModPartMember.Resolve(module, pose.whileFlag);
+                if (target == null || (pose.whileFlag != null && whileOn == null))
                 {
-                    failure = pose.targetField;
+                    failure = target == null ? pose.targetField : pose.whileFlag;
                     continue;
                 }
                 if (entries == null) entries = new List<ModPartPoseEntry>();
-                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target });
+                entries.Add(new ModPartPoseEntry { ordinal = i, row = pose, target = target, whileOn = whileOn });
             }
             return entries;
         }
@@ -132,6 +164,14 @@ namespace Parsek
                 && !float.IsNaN(number) && !float.IsInfinity(number) ? number : (float?)null;
         }
 
+        /// <summary>Pure: a row's target from the live or saved texts of its two members.</summary>
+        internal static float? ReadTarget(ModPoseRow row, string raw, string whileRaw)
+        {
+            if (row.whileFlag == null) return ParseTarget(raw);
+            float? on = ParseTarget(whileRaw);
+            return on == 0f ? 0f : on.HasValue ? ParseTarget(raw) : null;
+        }
+
         /// <summary>Stores a target; the rest is the absence of one.</summary>
         internal static void SetTarget(Dictionary<ulong, float> targets, ulong key, float target)
         {
@@ -143,6 +183,7 @@ namespace Parsek
         /// Pure over the entry and the targets: the event one reading writes, if any. A target that flips
         /// and flips back within <see cref="ModPoseRow.settleSeconds"/> writes none, and one that stands is
         /// dated at the moment it was first seen, which the recorders' stable sort by UT puts in its place.
+        /// One held back by <see cref="ModPoseRow.spacingSeconds"/> is dated when it is written.
         /// </summary>
         internal static PartEvent? CheckTarget(
             ModPartPoseEntry entry, float? read, uint pid, string partName, Dictionary<ulong, float> targets, double ut)
@@ -155,7 +196,19 @@ namespace Parsek
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
-            if (entry.row.settleSeconds <= 0.0) return Write(entry, read.Value, pid, partName, targets, ut);
+            if (entry.row.settleSeconds <= 0.0)
+            {
+                // A clock that went back (a load) holds nothing back.
+                double since = ut - entry.lastWrittenUT;
+                if (!(since >= 0.0 && since < entry.row.spacingSeconds))
+                {
+                    entry.pendingSinceUT = double.NaN;
+                    return Write(entry, read.Value, pid, partName, targets, ut);
+                }
+                entry.pendingTarget = read.Value;
+                entry.pendingSinceUT = ut;
+                return null;
+            }
             if (double.IsNaN(entry.pendingSinceUT) || entry.pendingTarget != read.Value)
             {
                 entry.pendingTarget = read.Value;
@@ -179,6 +232,7 @@ namespace Parsek
             Dictionary<ulong, float> targets, double ut)
         {
             SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, entry.ordinal), target);
+            entry.lastWrittenUT = ut;
             return new PartEvent
             {
                 ut = ut, partPersistentId = pid, eventType = PartEventType.ModulePoseSet, partName = partName,
@@ -193,7 +247,7 @@ namespace Parsek
             int away = 0;
             for (int i = 0; targets != null && e.poses != null && i < e.poses.Count; i++)
             {
-                float? target = ParseTarget(e.poses[i].target.ReadText(e.module));
+                float? target = e.poses[i].Read(e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;

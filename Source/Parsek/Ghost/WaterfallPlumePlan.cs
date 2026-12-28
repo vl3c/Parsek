@@ -18,6 +18,12 @@ namespace Parsek
         EngineEvent,
         /// <summary>A custom controller a part module of the engine sets (<see cref="PulseEnginePlan"/>).</summary>
         Pushed,
+        /// <summary>A custom controller holding the seconds since the part's first ignition, up to 10
+        /// (<see cref="WaterfallCustomInputs"/>).</summary>
+        RunTime,
+        /// <summary>A custom controller holding half the number of the first running engine of a list
+        /// (<see cref="WaterfallCustomInputs"/>).</summary>
+        EngineMode,
         /// <summary>RCSController: one value a thruster nozzle.</summary>
         Rcs,
         /// <summary>AtmosphereDensityController.</summary>
@@ -28,7 +34,8 @@ namespace Parsek
         Random,
         /// <summary>RemapController: another controller through a curve.</summary>
         Remap,
-        /// <summary>GimbalController: a ghost's nozzle swing is not read, so it stays centred at 0.</summary>
+        /// <summary>Always 0. GimbalController: a ghost's nozzle swing is not read. Also a custom
+        /// controller nothing sets.</summary>
         Rest,
         /// <summary>LightController: a lamp's module, built by the light effect path instead.</summary>
         Light,
@@ -42,6 +49,8 @@ namespace Parsek
         public string name = "";
         public WaterfallPlumeInput input;
         public string engineId = "";
+        /// <summary>EngineMode: the engines of the list, in order.</summary>
+        public string[] engineIds;
         public string thrusterTransformName = "";
         public float responseRateUp = 100f;
         public float responseRateDown = 100f;
@@ -221,7 +230,8 @@ namespace Parsek
         internal static bool IsEngineInput(WaterfallPlumeInput input)
             => input == WaterfallPlumeInput.Throttle || input == WaterfallPlumeInput.Thrust
                || input == WaterfallPlumeInput.EngineOn || input == WaterfallPlumeInput.EngineEvent
-               || input == WaterfallPlumeInput.Pushed;
+               || input == WaterfallPlumeInput.Pushed || input == WaterfallPlumeInput.RunTime
+               || input == WaterfallPlumeInput.EngineMode;
 
         private static WaterfallControllerPlan ParseController(ConfigNode node, WaterfallPlumeInput input)
         {
@@ -267,11 +277,12 @@ namespace Parsek
         /// B9PartSwitch subtype (null without one): its TEMPLATE or EFFECT nodes replace the
         /// module's own of that kind, as <c>ModuleWaterfallFX.OnLoad</c> has it.
         /// <paramref name="pushed"/> names the custom controllers an engine's own module sets, each
-        /// with that engine's id.
+        /// with that engine's id; <paramref name="custom"/> answers for the part's other ones, null when
+        /// it is not known who sets them.
         /// </summary>
         internal static WaterfallPlumeModulePlan ParseModule(
             ConfigNode module, ConfigNode switched, Func<string, ConfigNode> findTemplate,
-            IDictionary<string, string> pushed = null)
+            IDictionary<string, string> pushed = null, WaterfallCustomInputs custom = null, bool firstModule = true)
         {
             var plan = new WaterfallPlumeModulePlan();
             if (module == null) return plan;
@@ -285,6 +296,11 @@ namespace Parsek
                 {
                     c.input = WaterfallPlumeInput.Pushed;
                     c.engineId = engineId;
+                }
+                else if (input == WaterfallPlumeInput.Unmodelled && custom != null
+                    && WaterfallCustomInputs.IsCustom(module.nodes[i]))
+                {
+                    custom.Resolve(c, firstModule);
                 }
                 if (IndexOf(plan.controllers, c.name) >= 0) continue;
                 plan.controllers.Add(c);

@@ -91,6 +91,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AStarshipFlap_IsPressedByItsAction_FromStowed()
+        {
+            PartParityStateOption o = States(Part("p", Mod(0, ModPartModuleTable.StarshipFlapModuleName,
+                "transformName", "ActuateMesh"))).Cases.Single(c => c.StateOption.Family == PartParityStateRules.FamilyModulePose).StateOption;
+            Assert.Equal(("ToggleDeployAction", true, 50f), (o.Action, o.ActionIsKspAction, o.Pose.Target));
+            Assert.Equal(new[] { "deploy=False", "deployAngle=50" },
+                PartParityPoseRules.AuthoredValues(o).Select(v => v.Key + "=" + v.Value));
+        }
+
+        // The tower part's six modules: a case each, none for the speeds, and the ordinals count both.
+        [Fact]
+        public void ATowerArm_IsSentHalfItsWay_ByItsSlider()
+        {
+            string tower = ModPartModuleTable.StarshipTowerModuleName;
+            List<PartParityStateOption> cases = States(Part("p",
+                    Mod(0, tower, "AnimationName", "Trolleys", "MaxExtension", "65"),
+                    Mod(1, tower, "AnimationName", "Right", "MaxExtension", "113.5")))
+                .Cases.Where(c => c.StateOption.Family == PartParityStateRules.FamilyModulePose).Select(c => c.StateOption).ToList();
+            Assert.Equal(new[] { (0, 32.5f), (2, 56.75f) }, cases.Select(o => (o.Pose.Ordinal, o.Pose.Target)));
+            Assert.All(cases, o => Assert.Equal(("ExtensionLimit", false), (o.Action, o.ActionIsKspAction)));
+            Assert.Equal(new[] { "ExtensionLimit=0" },
+                PartParityPoseRules.AuthoredValues(cases[0]).Select(v => v.Key + "=" + v.Value));
+        }
+
+        [Fact]
         public void AnOrdinalCountsThePosesOfTheModulesBefore()
         {
             PartParityStateEnumeration r = States(Part("p", F86Wing(),
@@ -125,11 +150,11 @@ namespace Parsek.Tests
         public void EveryPoseTheRecorderKeeps_HasAPress()
         {
             int poses = 0;
-            foreach (string name in new[] { Wing, Brake, Tilt })
-                foreach (ModPoseRow pose in ModPartModuleTable.RowsOf(name).Single(r => r.family == ModPartStateFamily.Pose).poses)
+            foreach (ModPartModuleRow row in ModPartModuleTable.Rows.Where(r => r.family == ModPartStateFamily.Pose))
+                foreach (ModPoseRow pose in row.poses.Where(p => p.kind != ModPoseKind.ClipSpeed))
                 {
                     poses++;
-                    Assert.NotNull(PartParityPoseRules.FindPress(name, pose.targetField));
+                    Assert.NotNull(PartParityPoseRules.FindPress(row.moduleName, pose.targetField));
                 }
             Assert.Equal(PartParityPoseRules.Presses.Length, poses);
         }

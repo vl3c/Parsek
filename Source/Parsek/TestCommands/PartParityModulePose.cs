@@ -17,7 +17,8 @@ namespace Parsek.TestCommands
         /// <summary>With <see cref="Module"/>, names the row's pose (<see cref="ModPoseRow.targetField"/>).</summary>
         internal string TargetField;
 
-        /// <summary>The module's own KSPAction, what an action group key does.</summary>
+        /// <summary>The module's own KSPAction, what an action group key does. Null for a target the player
+        /// moves with a slider: the press writes it.</summary>
         internal string Action;
 
         /// <summary>One press moves the target by one step: pressed until the target stands still.</summary>
@@ -25,6 +26,10 @@ namespace Parsek.TestCommands
 
         /// <summary>The config field with the target the press ends at; null for a flag (1).</summary>
         internal string EndField;
+
+        /// <summary>The share of <see cref="EndField"/> the press ends at, or without that field the target
+        /// itself.</summary>
+        internal float EndValue = 1f;
 
         /// <summary>The module's own clock: how far the pose is, in the target's units.</summary>
         internal string CurrentField;
@@ -102,6 +107,17 @@ namespace Parsek.TestCommands
                 NeedsActiveVessel = true,
                 Authored = new[] { "invertSet", "True", "invertRotation", "False" },
             },
+            new PartParityPosePress
+            {
+                Module = ModPartModuleTable.StarshipFlapModuleName, TargetField = "deployAngle",
+                Action = "ToggleDeployAction", EndValue = 50f, CurrentField = "deflection",
+                Authored = new[] { "deployAngle", "50" },
+            },
+            new PartParityPosePress
+            {
+                Module = ModPartModuleTable.StarshipTowerModuleName, TargetField = "ExtensionLimit",
+                EndField = "MaxExtension", EndValue = 0.5f, CurrentField = "ExtendedCurrent",
+            },
         };
 
         /// <summary>The frame rate the ghost replays a per-frame module at.</summary>
@@ -145,8 +161,8 @@ namespace Parsek.TestCommands
                 for (int s = 0; s < row.poses.Length; s++)
                 {
                     ModPoseRow pose = row.poses[s];
-                    if (string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
-                    if (!Stands(part, m, pose.transformField, pose.fromField, pose.toField))
+                    if (pose.kind == ModPoseKind.ClipSpeed || string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
+                    if (pose.kind != ModPoseKind.Clip && !Stands(part, m, pose.transformField, pose.fromField, pose.toField))
                     {
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoPose));
                         continue;
@@ -175,7 +191,8 @@ namespace Parsek.TestCommands
 
         /// <summary>The target a press ends at; 0 when its config cannot be read.</summary>
         internal static float EndTarget(PartParityPosePress press, Func<string, string> readText)
-            => press.EndField == null ? 1f : ModPartPoses.ParseTarget(readText(press.EndField)) ?? 0f;
+            => press.EndField == null ? press.EndValue
+                : (ModPartPoses.ParseTarget(readText(press.EndField)) ?? 0f) * press.EndValue;
 
         private static PartParityStateOption Option(PartParityStateModule m, ModPoseRow row, PartParityPosePress press,
             int ordinal, float target, bool left)
@@ -183,7 +200,7 @@ namespace Parsek.TestCommands
             {
                 Family = PartParityStateRules.FamilyModulePose, Module = m.Name, ModuleIndex = m.Index,
                 ModuleIndices = new List<int> { m.Index }, State = PartParityStateRules.StateDeployed,
-                Action = press.Action, ActionIsKspAction = true,
+                Action = press.Action ?? press.TargetField, ActionIsKspAction = press.Action != null,
                 Pose = new PartParityPoseOption { Row = row, Press = press, Ordinal = ordinal, Left = left, Target = target },
             };
 
@@ -205,7 +222,9 @@ namespace Parsek.TestCommands
             if (ModPartModuleTable.TryGetRow(option.Module, ModPartStateFamily.Pose, out ModPartModuleRow row))
                 foreach (ModPoseRow pose in row.poses)
                 {
-                    Put(values, pose.targetField, pose.kind == ModPoseKind.Slide ? "False" : "0");
+                    if (pose.whileFlag != null) Put(values, pose.whileFlag, "False");
+                    else if (pose.kind != ModPoseKind.ClipSpeed)
+                        Put(values, pose.targetField, pose.kind == ModPoseKind.Slide ? "False" : "0");
                     Put(values, pose.automaticFlag, "False");
                     Put(values, pose.leftKnownFlag, "True");
                     Put(values, pose.leftFlag, option.Pose.Left ? "True" : "False");
@@ -294,7 +313,9 @@ namespace Parsek.TestCommands
     {
         internal PartModule Module;
 
+        /// <summary>The moved transform; null for a clip, whose place the module's own clock says.</summary>
         internal Transform Moved;
+        internal string ClipClock;
         internal float PressedTarget = float.NaN;
 
         /// <summary>The press, then one per frame.</summary>
@@ -400,7 +421,8 @@ namespace Parsek.TestCommands
             PartParityPoseOption o = run.Option.Pose;
             var p = new PartParityPoseRun { Module = ModuleOf(part, run.Option) };
             run.Pose = p;
-            p.Moved = MovedTransform(part, p.Module, o);
+            if (o.Row.kind == ModPoseKind.Clip) p.ClipClock = o.Press.CurrentField;
+            else p.Moved = MovedTransform(part, p.Module, o);
             if (p.Module != null && o.Press.NeedsActiveVessel) p.Tick = PartParityActiveVesselTick.Attach(p.Module, wc.CaseId);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: pose ordinal={o.Ordinal.ToString(CultureInfo.InvariantCulture)} " +
                 $"{run.Option.Module}.{o.Row.targetField} moves '{(p.Moved != null ? p.Moved.name : "<none>")}' left={(o.Left ? "true" : "false")} " +
@@ -425,17 +447,19 @@ namespace Parsek.TestCommands
             => string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
 
         private static float? ReadTarget(PartModule module, PartParityPoseOption o)
-            => ModPartPoses.ParseTarget(ModPartMember.ReadText(module, o.Row.targetField));
+            => ModPartPoses.ReadTarget(o.Row, ModPartMember.ReadText(module, o.Row.targetField),
+                ModPartMember.ReadText(module, o.Row.whileFlag));
 
-        /// <summary>The module's KSPAction; refused when the pose is not at its rest or did not leave it.</summary>
+        /// <summary>The module's KSPAction, or its slider's value; refused when the pose is not at its rest or did not leave it.</summary>
         internal static string Press(PartParityStateRun run, out string detail)
         {
             PartParityPoseOption o = run.Option.Pose;
             PartParityPoseRun p = run.Pose;
-            BaseAction action = p?.Module != null ? p.Module.Actions[o.Press.Action] : null;
-            if (action == null)
+            BaseAction action = p?.Module != null && o.Press.Action != null ? p.Module.Actions[o.Press.Action] : null;
+            BaseField slider = p?.Module != null && o.Press.Action == null ? p.Module.Fields[o.Press.TargetField] : null;
+            if (action == null && slider == null)
             {
-                detail = "no KSPAction " + o.Press.Action;
+                detail = o.Press.Action != null ? "no KSPAction " + o.Press.Action : "no field " + o.Press.TargetField;
                 return PartParityStateRules.ActionMissing;
             }
             float? before = ReadTarget(p.Module, o);
@@ -448,7 +472,11 @@ namespace Parsek.TestCommands
             {
                 Sample(p, Planetarium.GetUniversalTime());
                 int presses = PartParityPoseRules.PressUntilStill(o.Press.Repeat, () => ReadTarget(p.Module, o),
-                    () => action.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate)));
+                    () =>
+                    {
+                        if (slider != null) slider.SetValue(o.Target, p.Module);
+                        else action.Invoke(new KSPActionParam(KSPActionGroup.None, KSPActionType.Activate));
+                    });
                 p.PressedTarget = ReadTarget(p.Module, o) ?? float.NaN;
                 detail = $"{o.Row.targetField}={PartParityPoseRules.F(p.PressedTarget)} presses={presses.ToString(CultureInfo.InvariantCulture)}";
                 if (Math.Abs(p.PressedTarget - o.Target) < ModPartPoses.TargetEpsilon) return PartParityStateRules.ActionInvoked;
@@ -471,6 +499,11 @@ namespace Parsek.TestCommands
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void Sample(PartParityPoseRun p, double ut)
         {
+            if (p.ClipClock != null && ModPartMember.TryReadFloat(p.Module, p.ClipClock, out float at))
+                p.Samples.Add(new PartParityPoseSample
+                {
+                    UT = ut, Position = new double[] { at, 0.0, 0.0 }, Rotation = new double[] { 0.0, 0.0, 0.0, 1.0 },
+                });
             if (p.Moved == null) return;
             Vector3 pos = p.Moved.localPosition;
             Quaternion rot = p.Moved.localRotation;
@@ -535,8 +568,8 @@ namespace Parsek.TestCommands
         {
             ModPoseGhostInfo p = GhostPose(state, pid, o);
             if (p == null || p.transform == null) return;
-            if (p.slides) p.transform.localPosition = GhostPlaybackLogic.ModPosePosition(p, o.Target);
-            else p.transform.localRotation = GhostPlaybackLogic.ModPoseRotation(p, o.Target);
+            GhostPlaybackLogic.PoseModPart(p, o.Target);
+            GhostPlaybackLogic.ApplyLookAtConstraints(p.lookAtConstraints);
         }
     }
 }

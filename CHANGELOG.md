@@ -12,6 +12,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole
+  booster plume, and engines you took off stay off. (STARSHIP-EXPANSION-REPLAY)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a

@@ -700,14 +700,14 @@ namespace Parsek
                     Append(PollClip(e.clips[c], e.module, e.part.persistentId, partName, sets, ut), e, sink);
                 for (int n = 0; e.poses != null && n < e.poses.Count; n++)
                     Append(ModPartPoses.CheckTarget(
-                        e.poses[n], ModPartPoses.ParseTarget(e.poses[n].target.ReadText(e.module)),
+                        e.poses[n], e.poses[n].Read(e.module),
                         e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
             }
         }
 
         /// <summary>
-        /// Writes every pose target still waiting out its <see cref="ModPoseRow.settleSeconds"/>, dated where
-        /// it began. For the hand-over to the background recorder, which takes the live target as known.
+        /// Writes every pose target still waiting (<see cref="ModPoseRow.settleSeconds"/>,
+        /// <see cref="ModPoseRow.spacingSeconds"/>), dated where it was seen. For the hand-over to the background recorder, which takes the live target as known.
         /// </summary>
         internal static void WritePendingPoses(
             List<ModPartModuleEntry> cached, Dictionary<ulong, float> poseTargets, PartPollSink sink)

@@ -29,7 +29,12 @@ namespace Parsek
                 for (int c = 0; c < set.controllers.Length; c++)
                 {
                     WaterfallPlumeController controller = set.controllers[c];
-                    if (WaterfallPlumePlan.IsEngineInput(controller.plan.input))
+                    if (controller.engineModuleIndices != null)
+                    {
+                        BindPlumeEngines(state, set.partPersistentId, controller);
+                        if (Array.Exists(controller.engines, e => e != null)) bound++; else unbound++;
+                    }
+                    else if (WaterfallPlumePlan.IsEngineInput(controller.plan.input))
                     {
                         if (controller.engineModuleIndex >= 0 && state.engineInfos != null)
                             state.engineInfos.TryGetValue(FlightRecorder.EncodeEngineKey(
@@ -49,6 +54,15 @@ namespace Parsek
             ParsekLog.Verbose("GhostWaterfallPlume",
                 $"Waterfall plumes bound: ghost \"{state.vesselName}\" sets={state.waterfallPlumes.sets.Count} " +
                 $"controllers={bound} unbound={unbound} pulseEngines={state.waterfallPlumes.pulses.Count}");
+        }
+
+        private static void BindPlumeEngines(GhostPlaybackState state, uint pid, WaterfallPlumeController controller)
+        {
+            controller.engines = new EngineGhostInfo[controller.engineModuleIndices.Length];
+            for (int i = 0; i < controller.engines.Length; i++)
+                if (controller.engineModuleIndices[i] >= 0 && state.engineInfos != null)
+                    state.engineInfos.TryGetValue(FlightRecorder.EncodeEngineKey(
+                        pid, controller.engineModuleIndices[i]), out controller.engines[i]);
         }
 
         /// <summary>

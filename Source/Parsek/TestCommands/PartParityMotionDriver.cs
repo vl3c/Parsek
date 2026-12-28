@@ -1674,8 +1674,9 @@ namespace Parsek.TestCommands
             if (m.Option.Kind == PartParityMotionRules.KindSurface && m.Module is ModuleControlSurface cs)
                 surface = PartParityMotionRules.SurfacePredictedSeconds(SurfaceDeployAngleDeg(cs), cs.actuatorSpeed, cs.displaceVelocity);
             if (m.Option.Kind == PartParityMotionRules.KindPose && m.Module != null)
-                surface = PartParityPoseRules.RunSeconds(m.Option.StateOption.Pose.Target,
-                    GhostVisualBuilder.ResolveModPoseRate(m.Option.StateOption.Pose.Row, m.Module));
+                surface = m.Option.StateOption.Pose.Row.kind == ModPoseKind.Clip ? m.GhostClipS
+                    : PartParityPoseRules.RunSeconds(m.Option.StateOption.Pose.Target,
+                        GhostVisualBuilder.ResolveModPoseRate(m.Option.StateOption.Pose.Row, m.Module));
             double t = PartParityMotionPlan.ChoosePredicted(m.Option.Kind, playing, servo, surface, LongestClipSeconds(part), out string source);
             // A mod's gear that folds without a clip: the ghost knows how long the module takes.
             if (source != "playing-clip" && m.Option.Family == PartParityMotionRules.FamilyModDeploy && only == null
