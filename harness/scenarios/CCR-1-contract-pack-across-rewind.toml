@@ -4,10 +4,14 @@ tier = "operator"
 # =====================================================================================
 # CCR-1: CONTRACTS OF A CONTRACT PACK (CONTRACT CONFIGURATOR) ACROSS A REWIND-TO-LAUNCH.
 # Todo STRATEGIA-SUPPORT, first part (owner go 2026-12-28, "Full support, contract packs
-# first"). AUTHORED 2026-12-28. First full run 2026-12-28_1350: everything
-# it reached held (copy 1 withdrawn, both accepted contracts back once, no advance paid twice), but
-# it rewound 6 s after the accepts, before the mod had started its own contract, so the batch
-# skipped two of three cells (PARSEK-FAIL, a lane fault). Not green yet.
+# first"). AUTHORED 2026-12-28, LIVE-PROVEN the same day: `2026-12-28_1401` PASS attempt 1 (e10cfaab,
+# DLL 247560901170), batch 3/3, funds 548,132 before the rewind and at the end. The run before it
+# (`2026-12-28_1350`) was a lane fault: it rewound 6 s after the accepts, before the mod had started
+# its own contract, and two of the three cells skipped.
+#
+# NOT COVERED: a moment after the rewind when the mod could start ParsekTestProgram and only
+# Parsek's rule stops it. The rule refused it at UT 100, but no ParsekTestOffer was open then, so the
+# mod's own requirement failed too. `ContractPackRuleTests` cover that case.
 #
 # THE PLAYER'S STORY. A career with a contract pack accepts two of its contracts at the Space
 # Center, and the pack starts a third on its own because the first is open, as Strategia's
@@ -55,7 +59,7 @@ tier = "operator"
 description = "CCR-1 (contract packs x Rewind-to-Launch, owner go 2026-12-28): on career-pad-craft with Contract Configurator and three one-at-a-time test contracts, accept two at the Space Center after a committed launch and let the mod accept the third itself, then rewind to the launch. The other copy that was on offer at the launch must be withdrawn, no second copy offered or accepted, and once the clock passes the dates again each contract is open once under its own guid, with no advance paid twice. Flies on modded-discovery only."
 instanceProfile = "modded-discovery"
 tags = ["CCR-1", "contract-configurator", "modded-discovery", "career", "contracts", "contract-twin",
-        "rewind-to-launch", "ledger", "ingame-batch"]
+        "rewind-to-launch", "ledger", "ingame-batch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/career-pad-craft"
@@ -107,7 +111,8 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["funds", "contracts", "recalc-engine", "ksp-state-patcher", "action-blocking"]
+D9  = ["rewind-to-launch"]
 D14 = ["career", "scene-ksc"]
 
 [expectations]
@@ -132,7 +137,7 @@ required = [
   "(?s)MISSIONMARK label=ccr1-rewind .*?\\[ContractPack\\] 'ParsekTestOffer' not offered \\(guid=[0-9a-f-]{36} state=Withdrawn\\) at ut=[0-9.]+: type ParsekTestOffer maxSimultaneous=1 open=1 ",
   # The kept offer leaves the mod's own list when the timeline accepts it.
   "(?s)MISSIONMARK label=ccr1-cross .*?\\[ContractPack\\] took the offered copy of 'Parsek test kept offer' ",
-  "(?s)MISSIONMARK label=ccr1-cross .*?BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=0 category=ContractPack scene=SPACECENTER",
+  "(?s)MISSIONMARK label=ccr1-cross .*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ContractPack scene=SPACECENTER",
   "\\[ContractPackTest\\] open once live check passed: types=3",
   "\\[ContractPackTest\\] recalculation live check passed: funds=",
   "savegame name=persistent folder=.+ saved=true",
