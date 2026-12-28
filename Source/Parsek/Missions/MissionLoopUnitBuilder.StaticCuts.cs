@@ -202,8 +202,7 @@ namespace Parsek
                         phaseAnchorUT + lead, phasePeriod, FirstLaunchFloorUT(mission, spanEndUT));
                 double cadence = RequestedCadence(mission, played);
                 if (phaseLocked)
-                    // The quantizer forgives a 1e-9 shortfall; the played run must not.
-                    cadence = Math.Max(QuantizeCadenceToMultipleOfP(cadence, phasePeriod), played);
+                    cadence = QuantizeCadenceToMultipleOfP(cadence, phasePeriod);
                 effectiveCadence = cadence;
                 effectiveOverlapCadence = cadence;
             }
