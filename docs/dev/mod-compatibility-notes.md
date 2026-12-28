@@ -688,7 +688,7 @@ Todo KAC-JUMP-TO-SHIP-SKIPS-GATES, Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, 
 
 **Log** (tag `KerbalAlarmClock`): `Kerbal Alarm Clock found: version=`, `Kerbal Alarm Clock Jump to Ship targetPid= route= modSwitches= intentArmed=` (flight), `... targetPid= scene= decision=` (elsewhere).
 
-**Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, not flown yet.
+**Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, live-proven `2026-12-28_1518`.
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.

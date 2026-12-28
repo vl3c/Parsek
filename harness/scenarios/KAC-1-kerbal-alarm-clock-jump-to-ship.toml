@@ -3,7 +3,8 @@ id = "KAC-1-kerbal-alarm-clock-jump-to-ship"
 # =====================================================================================
 # KAC-1: KERBAL ALARM CLOCK'S "JUMP TO SHIP" BUTTON TAKES PARSEK'S SWITCH RULES.
 # AUTHORED 2026-12-28 (branch `claude/project-thread-l6dh7y`, todo KAC-JUMP-TO-SHIP-SKIPS-GATES;
-# docs/dev/mod-compatibility-notes.md "Kerbal Alarm Clock"). NEVER FLOWN.
+# docs/dev/mod-compatibility-notes.md "Kerbal Alarm Clock").
+# LIVE-PROVEN on its first flight, `2026-12-28_1518` (e2525a9da).
 #
 # THE HOST. KER-1's: `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X Probe`
 # pid 2614652043 16 m beside it) on `modded-parts`, which pins the mod.
@@ -29,9 +30,9 @@ id = "KAC-1-kerbal-alarm-clock-jump-to-ship"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-28, todo KAC-JUMP-TO-SHIP-SKIPS-GATES). On eva2-lko-crewed with Kerbal Alarm Clock, the mod's Jump to Ship between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; from the Tracking Station it opens the probe's flight with a standalone segment."
+description = "LIVE-PROVEN 2026-12-28 (todo KAC-JUMP-TO-SHIP-SKIPS-GATES). On eva2-lko-crewed with Kerbal Alarm Clock, the mod's Jump to Ship between Kerbal X and the probe beside it is refused in a Re-Fly, switches with a new segment while recording, and back after the segment left behind is decided; from the Tracking Station it opens the probe's flight with a standalone segment."
 instanceProfile = "modded-parts"
-tags = ["KAC-1", "kerbal-alarm-clock", "modded-parts", "vessel-switch", "alarm-jump", "scene-trackstation", "ingame-batch", "D1", "kerbin", "sandbox"]
+tags = ["KAC-1", "kerbal-alarm-clock", "modded-parts", "vessel-switch", "alarm-jump", "scene-trackstation", "ingame-batch", "flown", "D1", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
