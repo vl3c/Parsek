@@ -10,6 +10,8 @@ Not released yet.
 
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **Moldavite Machines' supply tanks show their coloured bands on replays.**
+  (GHOST-B9-COLOUR-BY-NAME)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.

@@ -534,6 +534,8 @@ namespace Parsek.Tests
         [InlineData("#FF000080", 1f, 0f, 0f, 128 / 255f)]
         [InlineData("1, 0.5,0", 1f, 0.5f, 0f, 1f)]
         [InlineData("0 0.25 1 0.5", 0f, 0.25f, 1f, 0.5f)]
+        [InlineData("red", 1f, 0f, 0f, 1f)]
+        [InlineData("ResourceColorLiquidFuel", 0.749f, 0.655f, 0.376f, 1f)]
         public void AColour_IsReadAsB9ReadsIt(string text, float r, float g, float b, float a)
         {
             Assert.True(GhostB9Subtypes.TryParseColor(text, out UnityEngine.Color c));
@@ -545,13 +547,36 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(null)]
-        [InlineData("red")]
+        [InlineData("RED")]
+        [InlineData("NoSuchColour")]
         [InlineData("#12345")]
         [InlineData("#GG0000")]
         [InlineData("213, 213, 213, 255")]
         [InlineData("1,1")]
-        public void AColourB9Refuses_OrAName_IsNotRead(string text)
+        public void AColourB9Refuses_IsNotRead(string text)
             => Assert.False(GhostB9Subtypes.TryParseColor(text, out _));
+
+        [Fact]
+        public void AMoldaviteSupplyTank_ShowsTheThreeBandsOfItsContents()
+        {
+            // mmgh-tank-125's "Sustenance" contents (Patches/B9PS.cfg, 1.5.1) name stock's XKCDColors.
+            string[] names = { "Avocado", "Ocean", "BabyBlue" };
+            Color[] expected = { XKCDColors.Avocado, XKCDColors.Ocean, XKCDColors.BabyBlue };
+            var part = new ConfigNode("PART");
+            ConfigNode s = B9Module(part, "supplySwitch").AddNode("SUBTYPE");
+            s.AddValue("name", "sst-combo");
+            for (int i = 0; i < names.Length; i++)
+            {
+                ConfigNode m = s.AddNode("MATERIAL");
+                m.AddValue("transform", "chkr" + i);
+                m.AddNode("COLOR").AddValue("color", names[i]);
+            }
+            B9ModuleSelection shown = GhostB9Subtypes.Resolve(part, null)[0];
+            Assert.True(shown.Modelled);
+            Assert.Equal(expected, shown.MaterialRules.Select(r => r.Color.Value));
+            Assert.All(shown.MaterialRules, r => Assert.Equal("_Color", r.ShaderProperty));
+            Assert.Equal(3, new HashSet<Color>(expected).Count);
+        }
 
         [Fact]
         public void AMaterialRule_PicksByTransform_ByBaseTransformAndBelow_OrEverything()

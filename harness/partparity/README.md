@@ -63,6 +63,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | no |
 | PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | no |
 | PP-81 | modded-sterling | `pp81`, `pp81pad` (PP-78's mods, effects) | no |
+| PP-109 | modded-sterling | `pp109` (Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, stowed, every skin), `pp109st` (deployed states), `pp109mo` (motion) | no |
+| PP-110 | modded-sterling | `pp110` (PP-109's mods, effects) | no |
+| PP-111 | modded-sterling | `pp111` (the engines of Mk2 Lobes that need air, over the KSC) | no |
 | PP-82 | modded-raidernick | `pp82` (the seven Raidernick packs and FASA, stowed, every skin) | no |
 | PP-83 | modded-raidernick | `pp83` (PP-82's mods, deployed states) | no |
 | PP-84 | modded-raidernick | `pp84` (PP-82's mods, motion) | no |
