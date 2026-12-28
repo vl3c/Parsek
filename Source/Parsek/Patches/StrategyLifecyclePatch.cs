@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
 
 namespace Parsek.Patches
@@ -99,6 +101,40 @@ namespace Parsek.Patches
                 ParsekLog.Warn(Tag,
                     $"Deactivate postfix threw while capturing strategy lifecycle: {ex}");
             }
+        }
+    }
+
+    /// <summary>
+    /// Keeps <see cref="StrategyStockCallScope"/> open while stock's <c>Activate()</c> or
+    /// <c>Deactivate()</c> runs. The postfix runs before the capture postfixes above, so the
+    /// recalculation they start for the outermost call patches strategies again; the finalizer
+    /// closes the scope when stock or a mod throws.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class StrategyStockCallScopePatch
+    {
+        internal static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Strategies.Strategy), nameof(Strategies.Strategy.Activate));
+            yield return AccessTools.Method(typeof(Strategies.Strategy), nameof(Strategies.Strategy.Deactivate));
+        }
+
+        [HarmonyPriority(Priority.First)]
+        internal static void Prefix(out int __state)
+        {
+            __state = StrategyStockCallScope.Enter();
+        }
+
+        [HarmonyPriority(Priority.First)]
+        internal static void Postfix(int __state)
+        {
+            StrategyStockCallScope.Restore(__state);
+        }
+
+        internal static Exception Finalizer(Exception __exception, int __state)
+        {
+            StrategyStockCallScope.Restore(__state);
+            return __exception;
         }
     }
 }

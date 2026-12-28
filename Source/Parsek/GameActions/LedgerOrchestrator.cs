@@ -577,17 +577,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Maps Administration facility level to active strategy slot count.
-        /// KSP stock values: Level 1 = 1, Level 2 = 3, Level 3 = 5.
+        /// Maps Administration facility level to active strategy slot count
+        /// (<see cref="StrategySlotLimits"/>; stock 1 / 3 / 5).
         /// </summary>
         internal static int GetStrategySlots(int level)
         {
-            switch (level)
-            {
-                case 1: return 1;   // Level 1 (unupgraded)
-                case 2: return 3;   // Level 2
-                default: return 5;  // Level 3+
-            }
+            return StrategySlotLimits.ForLevel(level);
         }
 
         // ================================================================

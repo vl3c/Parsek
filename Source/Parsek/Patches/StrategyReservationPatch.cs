@@ -146,7 +146,15 @@ namespace Parsek.Patches
             {
                 var s = system.Strategies[i];
                 if (s?.Config == null || s.Config.Name != strategyId) continue;
-                return new double[] { s.InitialCostFunds, s.InitialCostScience, s.InitialCostReputation };
+                var replaced = StrategiaStrategies.ReplacedLevel(s, system.Strategies);
+                if (replaced == null)
+                    return new double[] { s.InitialCostFunds, s.InitialCostScience, s.InitialCostReputation };
+                return new double[]
+                {
+                    StrategiaStrategies.NetCost(s.InitialCostFunds, replaced.InitialCostFunds),
+                    StrategiaStrategies.NetCost(s.InitialCostScience, replaced.InitialCostScience),
+                    StrategiaStrategies.NetCost(s.InitialCostReputation, replaced.InitialCostReputation)
+                };
             }
             return null;
         }
@@ -361,8 +369,7 @@ namespace Parsek.Patches
             var result = new List<StrategyTagInfo>(system.Strategies.Count);
             for (int i = 0; i < system.Strategies.Count; i++)
             {
-                var s = system.Strategies[i];
-                result.Add(new StrategyTagInfo(s?.Config?.Name, s?.Config != null ? s.GroupTags : null));
+                result.Add(StrategiaStrategies.Describe(system.Strategies[i]));
             }
             return result;
         }
@@ -387,9 +394,11 @@ namespace Parsek.Patches
         private static int ReadLiveSlotLimit()
         {
             var admin = Administration.Instance;
-            if (admin != null) return admin.MaxActiveStrategies;
-            return GameVariables.Instance.GetActiveStrategyLimit(
-                ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.Administration));
+            int limit = admin != null
+                ? admin.MaxActiveStrategies
+                : GameVariables.Instance.GetActiveStrategyLimit(
+                    ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.Administration));
+            return StrategySlotLimits.Usable(limit, StrategiaStrategies.ReservedSlots());
         }
 
         private static string StrategyTitle(string strategyId)
