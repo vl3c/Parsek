@@ -185,12 +185,16 @@ namespace Parsek.Tests
         [InlineData(TerminalState.Destroyed)]
         [InlineData(TerminalState.Docked)]
         [InlineData(null)]
-        public void TakenOut_IsFree_HoweverTheShipEnds(TerminalState? terminal)
+        public void TakenOut_IsNeverLost_HoweverTheShipEnds(TerminalState? terminal)
         {
             Recording rec = Flight("f", new[] { Jeb, Bill }, new[] { Jeb }, terminal);
             rec.CrewTakenOutAlive = new List<CrewTakenOut> { Out(150, Bill) };
-            Assert.Equal(KerbalEndState.Recovered, EndOf(rec, Bill));
-            Assert.NotEqual(KerbalEndState.Recovered, EndOf(rec, Jeb));
+            Assert.Equal(KerbalEndState.Unknown, EndOf(rec, Bill));
+
+            KerbalsModule module = Walk(rec);
+            Assert.True(module.IsReservedAt(Bill, 199));
+            Assert.False(module.IsReservedAt(Bill, 201));
+            Assert.True(module.IsReservedAt(Jeb, 201));
         }
 
         [Fact]
@@ -230,6 +234,10 @@ namespace Parsek.Tests
             Assert.False(module.IsReservedAt(Bill, 301));
             Assert.True(module.IsReservedAt(Bill, 250));
             Assert.True(module.IsReservedAt(Jeb, 301));
+            // The ship came home without him.
+            second.TerminalStateValue = TerminalState.Recovered;
+            Assert.False(Walk(first, second).IsReservedAt(Bill, 301));
+            second.TerminalStateValue = TerminalState.Landed;
 
             second.CrewTakenOutAlive = null;
             second.CrewEndStates = null;

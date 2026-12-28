@@ -661,9 +661,10 @@ namespace Parsek
         internal List<CrewSeating> CrewSeatings;
 
         // The kerbals a crew mod took out of the ship alive and put nowhere else, in UT order;
-        // null = none. Read by the crew end states and holds (KerbalsModule): such a kerbal is free from
-        // then on, not lost. The idle-visit check keeps a visit that has one. CrewTakenOutTracker writes it straight into the tree
-        // recording; saved as the optional CREW_TAKEN_OUT metadata node (CrewTakenOutCodec).
+        // null = none. Read by the crew end states and holds (KerbalsModule): such a kerbal is not
+        // lost, and free once the recording is over. The idle-visit check keeps a visit that has one.
+        // CrewTakenOutTracker writes it straight into the tree recording; saved as the optional
+        // CREW_TAKEN_OUT metadata node (CrewTakenOutCodec).
         internal List<CrewTakenOut> CrewTakenOutAlive;
 
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no

@@ -258,6 +258,33 @@ namespace Parsek.Tests
             AssertRespawnPending(WalkJeb(200.0), "in session");
         }
 
+        // catches: the replaced flight's note that a crew mod took him out of the ship freeing him
+        // from the new flight, which ended earlier with him aboard.
+        [Fact]
+        public void ReplacedFlightTookHimOut_TheReFlyThatKeptHimAboardHoldsHim()
+        {
+            UseRespawnOn();
+            var tree = InstallOriginalFlight(TerminalState.Destroyed, KerbalEndState.Dead);
+            Recording origin = tree.Recordings["rec_pod"];
+            origin.CrewTakenOutAlive = new List<CrewTakenOut> { new CrewTakenOut { UT = 45.0, Kerbal = Jeb } };
+            origin.CrewEndStates = null;
+            origin.CrewEndStatesResolved = false;
+            Migrate();
+            Assert.Equal(KerbalEndState.Unknown, CrewRows("rec_pod").Single().KerbalEndStateField);
+            tree.AddOrReplaceRecording(Flight("rec_fork", "tree_g", new[] { RewindUT, 38.0, 42.0 },
+                TerminalState.Landed, KerbalEndState.Aboard));
+            RecordingStore.AddCommittedInternal(tree.Recordings["rec_fork"]);
+            Migrate();
+            ParsekScenario scenario;
+            MergeReFly(out scenario);
+
+            foreach (string phase in new[] { "in session", "after a reload", "after two" })
+            {
+                if (phase != "in session") Migrate();
+                Assert.True(double.IsPositiveInfinity(WalkJeb(500.0).ReservedUntilUT), "freed " + phase);
+            }
+        }
+
         // catches: the next load's re-derivation filing a fresh, untombstoned Aboard row
         // on the superseded TIP (the RW-7 save: act_... recordingId=<TIP> endState=Aboard
         // ut=<TIP start>), which made the death permanent again after every load.

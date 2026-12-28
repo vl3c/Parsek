@@ -736,9 +736,12 @@ namespace Parsek
 
         /// <summary>
         /// A kerbal a crew mod took out of the ship alive (<see cref="Recording.CrewTakenOutAlive"/>)
-        /// is free at the end of the recording, whatever became of the ship and of his seat after
-        /// that, so he reads Recovered: held until then, and not lost. The end snapshot has the last
-        /// word when it still names him in a ship that is there: he is aboard. A mod whose kerbal
+        /// was not aboard for whatever became of the ship and of his seat after that, so he is not
+        /// lost: this recording's answer is Unknown, as for one a split child carried away, and the
+        /// walk ends that hold with the recording (<see cref="CollectTakenOutClosures"/>). Not
+        /// Recovered: a recovery is something the flight earned and would seal its Re-Fly. The end
+        /// snapshot has the last word when it still names him in a ship that is there: he is aboard.
+        /// A crew that came home with the ship keeps its answer. A mod whose kerbal
         /// stays with the ship without a seat (a frozen one) is decided here too, never in
         /// <see cref="InferCrewEndState"/>. Pure.
         /// </summary>
@@ -750,13 +753,13 @@ namespace Parsek
             string recordingIdForLog)
         {
             int at = CrewTakenOutList.IndexOf(takenOut, crewName);
-            if (at < 0 || inferred == KerbalEndState.Recovered
+            if (at < 0 || inferred == KerbalEndState.Recovered || inferred == KerbalEndState.Unknown
                 || (inferred == KerbalEndState.Aboard && endCrew != null && endCrew.Contains(crewName)))
                 return inferred;
             ParsekLog.Verbose(Tag,
                 $"InferCrewEndState: crew='{crewName}' recording='{recordingIdForLog}' was taken out of the ship " +
-                $"alive at ut={takenOut[at].UT.ToString("F2", CultureInfo.InvariantCulture)} -> Recovered (not {inferred})");
-            return KerbalEndState.Recovered;
+                $"alive at ut={takenOut[at].UT.ToString("F2", CultureInfo.InvariantCulture)} -> Unknown (not {inferred})");
+            return KerbalEndState.Unknown;
         }
 
         private static List<string> ExtractRawCrewFromRecording(Recording rec)

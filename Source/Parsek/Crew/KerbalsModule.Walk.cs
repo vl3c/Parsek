@@ -71,7 +71,7 @@ namespace Parsek
             int rawCrewRecordings = 0;
             int rawCrewMembers = 0;
             var kscRetiredEndUTs = new Dictionary<string, double>(StringComparer.Ordinal);
-            var takenOutByRecording = new Dictionary<string, List<CrewTakenOut>>(StringComparer.Ordinal);
+            var takenOutByRecording = new Dictionary<string, Recording>(StringComparer.Ordinal);
             for (int i = 0; i < recordings.Count; i++)
             {
                 examined++;
@@ -117,7 +117,7 @@ namespace Parsek
                 }
                 NoteRecordedSeats(rec, rawCrew);
                 if (rec.CrewTakenOutAlive != null)
-                    takenOutByRecording[rec.RecordingId] = rec.CrewTakenOutAlive;
+                    takenOutByRecording[rec.RecordingId] = rec;
 
                 // Count chains that contain a looping segment (diagnostic only)
                 if (isLoop && isChain && !string.IsNullOrEmpty(chainId))
@@ -179,7 +179,7 @@ namespace Parsek
             {
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {takenOutClosures.ToString(CultureInfo.InvariantCulture)} kerbal(s) taken out of a " +
-                    "ship alive end the holds of the earlier parts of that flight");
+                    "ship alive are free once that recording is over");
             }
 
             if (kscRetiredEndUTs.Count > 0)
@@ -659,16 +659,18 @@ namespace Parsek
         /// <summary>
         /// Crew side of a kerbal a crew mod took out of his ship alive
         /// (<see cref="Recording.CrewTakenOutAlive"/>): for every
-        /// <see cref="GameActionType.KerbalAssignment"/> row that reads him Recovered on the
-        /// recording that carries the entry, adds a closure owned by that recording at the
-        /// entry's UT, flagged <see cref="RecoveryClosure.IsTakenOut"/>. His own row ends by
-        /// itself; the closure ends the open holds of the earlier parts of the same flight, which
-        /// no <see cref="GameActionType.KerbalRecovered"/> row ever will.
-        /// <see cref="RecoveryClosesHold"/> scopes it like a recovery. Returns the closures added. Pure.
+        /// <see cref="GameActionType.KerbalAssignment"/> row of a recording that carries the entry
+        /// and does not say he is aboard or dead, adds a closure owned by that recording at its
+        /// EndUT, flagged <see cref="RecoveryClosure.IsTakenOut"/>. It ends that row's open hold and
+        /// those of the earlier parts of the same flight, which no
+        /// <see cref="GameActionType.KerbalRecovered"/> row ever will.
+        /// <see cref="RecoveryClosesHold"/> scopes it like a recovery. The rows are the effective
+        /// ones: a flight a Re-Fly replaced has none and closes nothing. Returns the closures
+        /// added. Pure.
         /// </summary>
         internal static int CollectTakenOutClosures(
             IReadOnlyList<GameAction> actions,
-            IReadOnlyDictionary<string, List<CrewTakenOut>> takenOutByRecording,
+            IReadOnlyDictionary<string, Recording> takenOutByRecording,
             Dictionary<string, List<RecoveryClosure>> into)
         {
             if (actions == null || into == null || takenOutByRecording == null || takenOutByRecording.Count == 0)
@@ -679,12 +681,13 @@ namespace Parsek
             {
                 var a = actions[i];
                 if (a == null || a.Type != GameActionType.KerbalAssignment
-                    || a.KerbalEndStateField != KerbalEndState.Recovered) continue;
+                    || (a.KerbalEndStateField != KerbalEndState.Unknown
+                        && a.KerbalEndStateField != KerbalEndState.Recovered)) continue;
                 if (string.IsNullOrEmpty(a.KerbalName) || string.IsNullOrEmpty(a.RecordingId)) continue;
-                List<CrewTakenOut> takenOut;
-                if (!takenOutByRecording.TryGetValue(a.RecordingId, out takenOut)) continue;
-                int at = CrewTakenOutList.IndexOf(takenOut, a.KerbalName);
-                if (at < 0 || !seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
+                Recording rec;
+                if (!takenOutByRecording.TryGetValue(a.RecordingId, out rec)
+                    || !CrewTakenOutList.Contains(rec.CrewTakenOutAlive, a.KerbalName)
+                    || !seen.Add(a.KerbalName + "|" + a.RecordingId)) continue;
 
                 List<RecoveryClosure> list;
                 if (!into.TryGetValue(a.KerbalName, out list))
@@ -695,7 +698,7 @@ namespace Parsek
                 list.Add(new RecoveryClosure
                 {
                     OwnerRecordingId = a.RecordingId,
-                    RecoveryUT = takenOut[at].UT,
+                    RecoveryUT = rec.EndUT,
                     IsTakenOut = true,
                 });
                 added++;

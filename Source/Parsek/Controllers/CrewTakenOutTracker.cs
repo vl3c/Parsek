@@ -10,8 +10,8 @@ namespace Parsek
     /// (<see cref="Recording.CrewTakenOutAlive"/>), so that he does not read as lost: the crew end states
     /// know only who sits in the ship at its start and at its end. Stock never does this; crew mods do
     /// (Crew Manifest on the ground, Ship Manifest in orbit too). It reads the crew of the loaded ships
-    /// about once a second and on the frame after stock reports a changed crew, as
-    /// <see cref="CrewSeatingTracker"/> does.
+    /// about once a second, which is what finds the removal: neither mod fires stock's crew event. A
+    /// reported change is read on the next frame, as <see cref="CrewSeatingTracker"/> does.
     /// <para>
     /// Stock 1.12.5: <c>Part.RemoveCrewmember</c> sets the kerbal Available, and every stock move (EVA,
     /// boarding, transfer) seats him again in the same call, which makes him Assigned. A kerbal who
