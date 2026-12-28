@@ -91,6 +91,7 @@ namespace Parsek
                 $"converters={sets.activeConverterParts.Count} damagedWheels={sets.damagedWheelParts.Count} spinning={(sets.spinningParts != null ? sets.spinningParts.Count : 0)} " +
                 $"modClips={(sets.modClipLevels != null ? sets.modClipLevels.Count : 0)} " +
                 (sets.modPoseTargets != null && sets.modPoseTargets.Count > 0 ? $"modPoses={sets.modPoseTargets.Count} " : "") +
+                (sets.modLamps != null && sets.modLamps.Count > 0 ? $"modLamps={sets.modLamps.Count} " : "") +
                 $"evaJetpack={sets.jetpackDeployedParts.Count} evaRagdoll={sets.ragdollParts.Count}");
         }
 
@@ -887,6 +888,25 @@ namespace Parsek
                 }
             }
 
+            // modLamps: the lamp's number as moduleIndex, its LightOn value.
+            if (sets.modLamps != null && sets.modLamps.Count > 0)
+            {
+                var lampKeys = new List<ulong>(sets.modLamps.Keys);
+                lampKeys.Sort();
+                for (int k = 0; k < lampKeys.Count; k++)
+                {
+                    FlightRecorder.DecodeEngineKey(lampKeys[k], out uint pid, out int lamp);
+                    float value = sets.modLamps[lampKeys[k]];
+                    events.Add(new PartEvent
+                    {
+                        ut = startUT, partPersistentId = pid, eventType = PartEventType.LightOn,
+                        partName = NameFor(pid), value = value, moduleIndex = lamp,
+                    });
+                    ParsekLog.Verbose(logTag, $"Seed event: LightOn pid={pid} lamp={lamp} " +
+                        $"part='{NameFor(pid)}' value={value.ToString("0.##", CultureInfo.InvariantCulture)}");
+                }
+            }
+
             // realChuteCanopyStates: the same rule per canopy, the canopy index as moduleIndex.
             if (sets.realChuteCanopyStates != null && sets.realChuteCanopyStates.Count > 0)
             {
@@ -1336,6 +1356,9 @@ namespace Parsek
         /// <summary>The target of each mod pose away from its rest (<see cref="PartEventType.ModulePoseSet"/>),
         /// keyed <see cref="FlightRecorder.EncodeEngineKey"/>(pid, pose ordinal).</summary>
         public Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
+        /// <summary>The numbered lamps that are lit (<see cref="ModPartLamps"/>), keyed
+        /// <see cref="FlightRecorder.EncodeEngineKey"/>(pid, lamp number), with their LightOn value.</summary>
+        public Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         public Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
         public HashSet<ulong> activeEngineKeys = new HashSet<ulong>();
         public Dictionary<ulong, float> lastThrottle = new Dictionary<ulong, float>();

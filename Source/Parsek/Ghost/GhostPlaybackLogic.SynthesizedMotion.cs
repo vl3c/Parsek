@@ -308,6 +308,7 @@ namespace Parsek
             }
 
             restored += RestoreModSpins(synth);
+            ForgetSpawnModLamps(state);
             restored += RestoreModClips(synth);
             restored += RestoreModPoses(synth);
 

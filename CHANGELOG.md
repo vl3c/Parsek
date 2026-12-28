@@ -46,6 +46,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Aviation Lights and Surface Mounted Lights shine on replays:** each lamp flashes or burns as it
+  did, and each side of a 4-way lamp on its own. (MOD-LIGHTS-ON-REPLAYS)
 - **A lamp that fails with Dang It! goes dark on the replay too.** It stayed lit.
   (LOST-LAMP-STAYS-LIT)
 - **A kerbal thawed from a DeepFreeze freezer no longer shows as rescued** in the Timeline.

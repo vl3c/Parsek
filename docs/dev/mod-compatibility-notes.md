@@ -1077,6 +1077,22 @@ from the decompiled Waterfall 0.11:
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
 
+## Aviation Lights and Surface Mounted Lights
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled releases (Aviation Lights /L 4.2.1.2, Surface Mounted Lights 1.19), which agree. Both only add parts and light modules: nothing in either touches a save, a ship's state or the timeline.
+
+| Module | Recorded | Drawn |
+| --- | --- | --- |
+| `ModuleNavLight` (Aviation Lights) | `navLightSwitch`, one event per switch | a light made at `LightOffset`, with the colour, `Intensity`, `Range` and rhythm the ship saved; the lenses of `LensTransform`; the flashes from the playback time (`NavLampLit`) |
+| `ModuleLightEva` (Surface Mounted Lights, and by its patch every stock lamp) | as a stock lamp, lamp 0 | as a stock lamp, with the saved `lightRangeOverride` and `spotAngleOverride` when above 0 |
+| `ModuleMultiPointSurfaceLight` (its 4-way lamp, four of them) | `isOn` of each side | each side's own light; the shared lens shows the side switched last, as the real one does |
+
+- `ModuleNavLight` starts every pattern with its dark time. Double flash is dark, lit, dark for the lit time, lit; interval is dark and lit for the same `Interval`. The lens is black when dark and is tinted with the light's colour.
+- A lamp's number is its module's place on the part plus 1 (`ModPartLamps`), as the live part, the snapshot and the prefab list them alike. Adding a module of the table above to `ModPartModuleTable` later moves no number.
+- Known gaps: an Aviation Lights lamp out of electricity goes dark on the real ship, with its switch still on, and burns on in the replay. The range and the beam a kerbal changes during the flight are not recorded.
+
+**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules).
+
 ## IndicatorLights lamps on ghosts
 
 IndicatorLights (read in 1.8.3) adds small lamp models to stock parts. Each model's material carries a

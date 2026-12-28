@@ -684,6 +684,9 @@ namespace Parsek
             // A nozzle keeps heating or cooling between events, and cools in a recording with none.
             GhostPlaybackLogic.UpdateNozzleGlows(state, ut);
 
+            // A flashing lamp flashes between events, and in a recording with none.
+            GhostPlaybackLogic.UpdateModLamps(state, ut);
+
             // The part an EVA kerbal holds while placing it: recorded as segment events, not part
             // events, so it runs here on every visible frame like the drivers above. The builder
             // is a cached delegate (no per-frame allocation).

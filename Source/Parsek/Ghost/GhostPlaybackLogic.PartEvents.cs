@@ -67,6 +67,7 @@ namespace Parsek
             {
                 // A warm nozzle cools in a recording with no events (the KSC path reaches only here).
                 UpdateNozzleGlows(state, currentUT);
+                UpdateModLamps(state, currentUT);
                 return;
             }
             if (state.ghost == null)
@@ -182,6 +183,7 @@ namespace Parsek
             UpdateParachuteCanopyAim(state, currentUT);
             // Same again: a pure function of the recorded UTs, so a second call writes nothing.
             UpdateNozzleGlows(state, currentUT);
+            UpdateModLamps(state, currentUT);
         }
 
         /// <summary>
@@ -485,10 +487,11 @@ namespace Parsek
                         ApplyHeatStateWithOutcome(state, evt, HeatLevel.Cold));
                     break;
                 case PartEventType.LightOn:
-                    RecordLightPowerEvent(tally, state, evt, on: true);
-                    break;
                 case PartEventType.LightOff:
-                    RecordLightPowerEvent(tally, state, evt, on: false);
+                    if (TryApplyModLampEvent(state, evt, trajectoryStartUT, out GhostPartEventOutcome lampOutcome))
+                        tally.Record(evt.eventType, GhostPartEventSurface.Light, evt.partPersistentId, lampOutcome);
+                    else
+                        RecordLightPowerEvent(tally, state, evt, on: evt.eventType == PartEventType.LightOn);
                     break;
                 case PartEventType.LightBlinkEnabled:
                     tally.Record(
