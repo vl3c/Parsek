@@ -235,6 +235,8 @@ namespace Parsek.Tests
         [InlineData("FloaterModule", "isDeployed=True|buoyancyPercentageWhenDeployed=100", "On")]
         [InlineData("LifeBoat", "isDeployed=False|isUnsealed=False", "Off")]
         [InlineData("USIAnimation", "isDeployed=True|partialDeployCostPaid=0", "On")]
+        [InlineData("Spectrometer", "deployed=True", "On")]
+        [InlineData("Spectrometer", "deployed=False", "Off")]
         [InlineData("KSPWheelBase", "persistentState=DEPLOYING", "On")]
         [InlineData("KSPWheelBase", "persistentState=RETRACTED", "Off")]
         [InlineData("KSPWheelBase", "persistentState=BROKEN", "On")]
@@ -710,6 +712,26 @@ namespace Parsek.Tests
             Assert.Equal(0f, GhostFillClips.Position(null, "Fuel", 1.0, 1.0, _ => 0f));
         }
 
+        // ------------------------------------------------------------- clips beside a stock deploy
+
+        [Theory]
+        // The dish of Raidernick's Venera 1, whose model stands open.
+        [InlineData("BDFSanimateGeneric", "reverseAnimation=False", 0f)]
+        [InlineData("BDFSanimateGeneric", "reverseAnimation=True", 1f)]
+        [InlineData("BDFSanimateGeneric", "animTime=1", float.NaN)]
+        // A wheel's clip is the retraction.
+        [InlineData("FSwheel", "deploymentState=Deployed", 0f)]
+        [InlineData("FSwheel", "deploymentState=Retracted", 1f)]
+        // A one-shot clip that has not played leaves the model alone.
+        [InlineData("BDAnimatedDec", "isDecoupled=False", float.NaN)]
+        [InlineData("BDAnimatedDec", "isDecoupled=True", 1f)]
+        public void AClipBesideAStockDeploy_StandsAsSaved(string moduleName, string saved, float expected)
+        {
+            Assert.True(ModPartModuleTable.TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row));
+            Assert.Equal(expected, GhostVisualBuilder.ClipPositionFromSave(row, Node("MODULE", "name=" + moduleName + "|" + saved)));
+            Assert.Equal(float.NaN, GhostVisualBuilder.ClipPositionFromSave(row, null));
+        }
+
         // ------------------------------------------------------------- B9 rules, nozzles, masks
 
         [Theory]
@@ -745,6 +767,11 @@ namespace Parsek.Tests
             Assert.True(ModPartModuleTable.TryGetEngineClipRow("ModuleDeployableEngine", out ModEngineClipRow row));
             Assert.Equal("EngineAnimationName", row.clipField);
             Assert.Equal(new[] { "ShroudOpen" }, row.clipNames);
+            Assert.False(row.everyAnimation);
+            // Read in BDAnimationModules: SetUpAnimation takes every animation of the name, not the first
+            // (the bars and the bell of the IUS nozzle).
+            Assert.True(ModPartModuleTable.TryGetEngineClipRow("AnimatedEngine", out row));
+            Assert.True(row.everyAnimation);
         }
 
         [Fact]

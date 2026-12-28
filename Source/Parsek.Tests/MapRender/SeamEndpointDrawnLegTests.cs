@@ -62,12 +62,13 @@ namespace Parsek.Tests
         [Fact]
         public void ACoastStoredInTwoPieces_ReadsAsAnotherLeg_WhenComparedPieceByPiece()
         {
-            // The reading before the fix: the joined leg keeps the first piece's epoch.
+            // The reading before the fix: the joined leg keeps the orbit of the piece flown longest, and the other piece has another.
             Recording rec = Load("pol-orbit-recorded");
-            OrbitSegment piece = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, 29202289.2).Value;
             OrbitSegment drawn = TrajectoryMath.FindOrbitSegment(MapRenderProbe.DrawnLegs(rec), 29202289.2).Value;
-            Assert.False(MapRenderProbe.AreSameConicElements(drawn, piece));
-            Assert.Null(MapRenderProbe.ResolveSeamSeedKind(drawn, piece, rec.OrbitSegments, mayBeReaimed: false));
+            OrbitSegment[] pieces = rec.OrbitSegments.Where(o => o.startUT >= drawn.startUT && o.endUT <= drawn.endUT).ToArray();
+            Assert.Equal(2, pieces.Length);
+            OrbitSegment other = Assert.Single(pieces, p => !MapRenderProbe.AreSameConicElements(drawn, p));
+            Assert.Null(MapRenderProbe.ResolveSeamSeedKind(drawn, other, rec.OrbitSegments, mayBeReaimed: false));
         }
 
         [Theory]

@@ -16,27 +16,21 @@ namespace Parsek
     internal sealed class WatchCabinView
     {
         private const string Tag = "CameraFollow";
-        // InternalCamera: its lens at rest and the ends of its zoom, in shares of that lens.
+        // InternalCamera's lens at rest.
         private const float FallbackLensDegrees = 60f;
-        private const float ZoomInShare = 0.333f;
-        private const float ZoomOutShare = 2f;
         // InternalSpaceOverlay.Setup: stock's other camera of the internal space.
         private const int CabinLayers = (1 << 16) | (1 << 20);
         private const float CabinCameraDepth = 2f;
         // The flight camera while stock shows an IVA.
         private const float FlightNearClip = 0.1f;
         private const float CabinFarClip = 100f;
-        // InternalCamera.orbitFactor, and the share of a second's turn its arrow keys make.
-        private const float LookFactor = 20f;
-        private const float KeyLookFactor = 20f;
 
         // Interiors that would not build; left out of V's round for the rest of the scene.
         private readonly HashSet<string> unusableInteriors = new HashSet<string>(StringComparer.Ordinal);
 
         private GhostCabin cabin;
         private Camera camera;
-        private float pitch, yaw;
-        private bool looking;
+        private readonly WatchHeadLook look = new WatchHeadLook();
         private bool orbitSpeed;
         private bool orbitSpeedRead;
 
@@ -61,11 +55,8 @@ namespace Parsek
                 ModuleIndex = WatchMountedCamera.CabinModuleIndex,
                 Name = GhostCabinRules.ViewName(cabin),
                 Cabin = cabin,
-                FovStart = lens,
-                FovMin = lens * ZoomInShare,
-                FovMax = lens * ZoomOutShare,
                 NearClip = FlightNearClip
-            };
+            }.WithEyeLens(lens);
         }
 
         private string UsableInterior(string partName)
@@ -75,7 +66,7 @@ namespace Parsek
         }
 
         // InternalCamera.initialZoom: the lens stock's IVA opens with, a mod's or player's one included.
-        private static float ReadRestLens()
+        internal static float ReadRestLens()
         {
             InternalCamera stock = InternalCamera.Instance;
             FieldInfo field = typeof(InternalCamera).GetField("initialZoom", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -84,12 +75,7 @@ namespace Parsek
         }
 
         /// <summary>A newly chosen cabin opens with the head straight.</summary>
-        internal void ResetLook()
-        {
-            pitch = 0f;
-            yaw = 0f;
-            looking = false;
-        }
+        internal void ResetLook() => look.Reset();
 
         /// <summary>
         /// The cabin and its camera stand ready for <paramref name="entry"/>: kept for the same
@@ -149,68 +135,32 @@ namespace Parsek
             position = Vector3.zero;
             rotation = Quaternion.identity;
             if (cabin == null || !cabin.Alive || camera == null || FlightGlobals.ActiveVessel == null) return false;
-            cabin.Place(part, Quaternion.Euler(pitch, yaw, 0f), out Vector3 eye, out Quaternion eyeTurn, out position, out rotation);
+            cabin.Place(part, look.Turn, out Vector3 eye, out Quaternion eyeTurn, out position, out rotation);
             camera.transform.position = eye;
             camera.transform.rotation = eyeTurn;
             camera.fieldOfView = fov;
             return true;
         }
 
-        /// <summary>
-        /// The head's turn from the player's input: the right mouse button held as on the watch
-        /// camera, the camera keys, and stock's reset key. The keys are read past the camera lock
-        /// the mounted view holds itself.
-        /// </summary>
+        /// <summary>The head's turn from the player's input, inside stock's limits.</summary>
         internal void StepLook(bool pointerOverWindow)
         {
-            if (FlightDriver.Pause) return;
-            float speed = GameSettings.VAB_CAMERA_ORBIT_SENS * LookFactor;
-            if (Input.GetMouseButtonDown(1)) looking = !pointerOverWindow;
-            else if (!Input.GetMouseButton(1)) looking = false;
-            float pitchStep = 0f, yawStep = 0f;
-            if (looking)
-            {
-                yawStep += Input.GetAxis("Mouse X") * speed;
-                pitchStep -= Input.GetAxis("Mouse Y") * speed;
-            }
-            if (!InputFocusGuard.IsTextFieldFocused())
-            {
-                float keyStep = speed * KeyLookFactor * Time.unscaledDeltaTime;
-                if (GameSettings.CAMERA_ORBIT_UP.GetKey(true)) pitchStep -= keyStep;
-                if (GameSettings.CAMERA_ORBIT_DOWN.GetKey(true)) pitchStep += keyStep;
-                if (GameSettings.CAMERA_ORBIT_LEFT.GetKey(true)) yawStep -= keyStep;
-                if (GameSettings.CAMERA_ORBIT_RIGHT.GetKey(true)) yawStep += keyStep;
-                if (GameSettings.CAMERA_RESET.GetKeyDown(true)) ResetLook();
-            }
-            TurnHead(pitchStep, yawStep);
+            ReadLookLimits(out float minPitch, out float maxPitch, out float maxYaw);
+            look.Step(pointerOverWindow, minPitch, maxPitch, maxYaw);
         }
 
         internal bool TryTurnHeadToLimit(string direction, out float newPitch, out float newYaw)
         {
-            const float Far = 360f;
-            bool known = true;
-            switch (direction)
-            {
-                case "up": TurnHead(-Far, 0f); break;
-                case "down": TurnHead(Far, 0f); break;
-                case "left": TurnHead(0f, -Far); break;
-                case "right": TurnHead(0f, Far); break;
-                case "ahead": ResetLook(); break;
-                default: known = false; break;
-            }
-            newPitch = pitch;
-            newYaw = yaw;
-            return known;
+            ReadLookLimits(out float minPitch, out float maxPitch, out float maxYaw);
+            return look.TryTurnToLimit(direction, minPitch, maxPitch, maxYaw, out newPitch, out newYaw);
         }
 
-        internal void TurnHead(float pitchStep, float yawStep)
+        private static void ReadLookLimits(out float minPitch, out float maxPitch, out float maxYaw)
         {
-            if (pitchStep == 0f && yawStep == 0f) return;
             InternalCamera stock = InternalCamera.Instance;
-            GhostCabinRules.StepLook(ref pitch, ref yaw, pitchStep, yawStep,
-                stock != null ? stock.minPitch : -30f, stock != null ? stock.maxPitch : 60f, stock != null ? stock.maxRot : 60f);
-            ParsekLog.VerboseRateLimited(Tag, "watch-cabin-look", string.Format(CultureInfo.InvariantCulture,
-                "Watch cabin view head turned: pitch={0:F1} yaw={1:F1}", pitch, yaw), 1.0);
+            minPitch = stock != null ? stock.minPitch : -30f;
+            maxPitch = stock != null ? stock.maxPitch : 60f;
+            maxYaw = stock != null ? stock.maxRot : 60f;
         }
 
         /// <summary>This frame's values on the instruments, from the replayed ship alone.</summary>
@@ -263,7 +213,7 @@ namespace Parsek
         }
 
         // The strongest engine a throttle controls; a solid rocket burns whatever the lever says.
-        private static float ReadThrottle(GhostPlaybackState state)
+        internal static float ReadThrottle(GhostPlaybackState state)
         {
             float throttle = 0f;
             if (state.engineInfos != null)

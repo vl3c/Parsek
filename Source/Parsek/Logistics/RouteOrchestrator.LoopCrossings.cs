@@ -175,9 +175,16 @@ namespace Parsek.Logistics
                 ClampCursorsOntoEarlierClock(route, unit, clockUT);
             else
             {
+                // A route of 1.0.5 that takes today's clock as it is has no run of 1.0.6 to finish. The launches of a flight
+                // past several planets are told apart by the date itself.
+                bool of105 = !route.CountsTodaysLaunches && !double.IsNaN(route.TrueWindowsFromUT);
                 ReconcileCursorClock(route, unit, clockUT);
                 if (route.HasBackingClock || route.CountsTodaysLaunches)
+                {
+                    if (of105 && !unit.DrawsEachLaunch)
+                        route.LoopRules107FromUT = route.LoopAnchorUT;
                     route.SettleOnTodaysTiming();
+                }
             }
 
             // The resolve just read the backing mission's station (on a rebuild): one screen

@@ -21,6 +21,12 @@ namespace Parsek
                 if (!ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Pose, out ModPartModuleRow row)) continue;
                 PartModule module = prefab.Modules[m];
                 int first = ModPartPoses.FirstOrdinal(names, m);
+                if (Array.Exists(row.poses, p => p.kind == ModPoseKind.ClipPair))
+                {
+                    AddClipPairs(row, first, modelRoot, modelNode, cloneMap, persistentId, partName,
+                        ProceduralPartCopy.CacheName(prefab), ref poses);
+                    continue;
+                }
                 ConfigNode saved = FindModuleNode(partNode, names[m], CountNamed(names, names[m], m));
                 for (int i = 0; i < row.poses.Length; i++)
                 {
@@ -28,7 +34,7 @@ namespace Parsek
                     if (!ModPartPoses.HasPose(pose, module)) continue;
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
                     ModPoseGhostInfo info = BindModPose(
-                        pose, module, left, modelRoot, modelNode, cloneMap, out string missing);
+                        pose, module, saved, left, prefab.transform, modelRoot, modelNode, cloneMap, out string missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName, $"no transform '{missing}'");
@@ -38,6 +44,14 @@ namespace Parsek
                     info.ordinal = first + i;
                     if (poses == null) poses = new List<ModPoseGhostInfo>();
                     poses.Add(info);
+                    ControlSurfaceGhostInfo steering = BuildModSteering(pose, module, saved, info);
+                    if (steering != null)
+                    {
+                        if (synth == null) synth = new SynthesizedMotionGhostInfos();
+                        if (synth.controlSurfaces == null) synth.controlSurfaces = new List<ControlSurfaceGhostInfo>();
+                        steering.moduleIndex = m;
+                        synth.controlSurfaces.Add(steering);
+                    }
                     ParsekLog.VerboseRateLimited("GhostVisual", $"mod-pose-{partName}-{info.ordinal}-{left}",
                         string.Format(CultureInfo.InvariantCulture,
                             "    Mod pose '{0}' pid={1}: module={2} pose={3} {4} moves '{5}' at {6:F2}/s left={7}",
@@ -49,6 +63,78 @@ namespace Parsek
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modPoses = poses;
         }
+
+        /// <summary>The poses of a module that holds its clips in pairs. A pair the model lacks a clip of is left
+        /// out whole, with one line.</summary>
+        private static void AddClipPairs(
+            ModPartModuleRow row, int first, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName, string partKey,
+            ref List<ModPoseGhostInfo> poses)
+        {
+            var infos = new ModPoseGhostInfo[row.poses.Length];
+            for (int i = 0; i < infos.Length; i++)
+            {
+                ModPoseRow pose = row.poses[i];
+                ModClipSamples samples = GetModClipSamples(modelRoot, partKey, pose.clipName);
+                ModClipGhostInfo clip = samples == null ? null
+                    : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+                if (clip == null)
+                {
+                    LogModPartMiss(partName, persistentId, row.moduleName, $"clip '{pose.clipName}' moves nothing");
+                    continue;
+                }
+                infos[i] = new ModPoseGhostInfo
+                {
+                    partPersistentId = persistentId, ordinal = first + i, clip = clip.transforms, writtenValue = 0.0,
+                    unitsPerSecond = pose.rate, backUnitsPerSecond = pose.backRate > 0f ? pose.backRate : double.NaN,
+                    clipRest = pose.restValue / pose.clipFrames, clipPerUnit = 1.0 / pose.clipFrames,
+                };
+            }
+            for (int i = 0; i < infos.Length; i++)
+            {
+                ModPoseGhostInfo info = infos[i], partner = infos[row.poses[i].partner];
+                if (info == null || partner == null) continue;
+                info.partner = partner;
+                if (i < row.poses[i].partner) JoinClipPair(info, partner);
+                if (poses == null) poses = new List<ModPoseGhostInfo>();
+                poses.Add(info);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"mod-pose-{partName}-{info.ordinal}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Mod pose '{0}' pid={1}: module={2} pose={3} {4} clip='{5}' moves {6} transform(s) at {7:F0}/s",
+                        partName, persistentId, row.moduleName, info.ordinal, row.poses[i].kind, row.poses[i].clipName,
+                        info.clip.Count, info.unitsPerSecond), 60.0);
+            }
+        }
+
+        /// <summary>
+        /// Pure: gives the two clips of a pair the same transforms in the same order. One that only one of them
+        /// moves stands, in the other, where the first has it at the rest of both.
+        /// </summary>
+        internal static void JoinClipPair(ModPoseGhostInfo a, ModPoseGhostInfo b)
+        {
+            var from = new List<ModClipTransform>(b.clip);
+            var joined = new List<ModClipTransform>();
+            foreach (ModClipTransform m in a.clip)
+            {
+                int at = from.FindIndex(x => ReferenceEquals(x.t, m.t));
+                joined.Add(at >= 0 ? from[at] : Standing(m, a));
+                if (at >= 0) from.RemoveAt(at);
+            }
+            foreach (ModClipTransform m in from)
+            {
+                a.clip.Add(Standing(m, b));
+                joined.Add(m);
+            }
+            b.clip = joined;
+        }
+
+        private static ModClipTransform Standing(ModClipTransform m, ModPoseGhostInfo mover) => new ModClipTransform
+        {
+            t = m.t, rest = m.rest, samples = new[]
+            {
+                GhostPlaybackLogic.ModClipPoseAt(m.samples, GhostPlaybackLogic.ModPoseClipPosition(mover, 0.0)),
+            },
+        };
 
         private static int CountNamed(List<string> names, string name, int before)
         {
@@ -73,19 +159,20 @@ namespace Parsek
         }
 
         private static ModPoseGhostInfo BindModPose(
-            ModPoseRow pose, object module, bool left, Transform modelRoot, Transform modelNode,
-            Dictionary<Transform, Transform> cloneMap, out string missing)
+            ModPoseRow pose, object module, ConfigNode saved, bool left, Transform part, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap, out string missing)
         {
             string name = ModPartMember.ReadText(module, pose.transformField);
             missing = name;
             Transform ghost = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out Transform source);
             if (ghost == null) return null;
             var info = new ModPoseGhostInfo { transform = ghost, slides = pose.kind == ModPoseKind.Slide };
-            info.unitsPerSecond = ResolveModPoseRate(pose, module);
+            info.unitsPerSecond = ResolveModPoseRate(pose, module, saved);
             if (!info.slides)
             {
                 if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
-                info.anglesPerDegree = axis * (left ? -pose.sign : pose.sign);
+                bool round = left || pose.roundWhenXPointsBack && Vector3.Dot(source.right, part.right) <= 0f;
+                info.anglesPerDegree = axis * ((round ? -pose.sign : pose.sign) * ModPoseShare(pose, module));
                 if (pose.kind == ModPoseKind.Turn) info.before = source.localRotation;
                 Transform rest = pose.restField == null ? null
                     : FindNamedModelTransform(modelRoot, ModPartMember.ReadText(module, pose.restField));
@@ -122,10 +209,51 @@ namespace Parsek
         private static Transform FindNamedModelTransform(Transform modelRoot, string name)
             => string.IsNullOrEmpty(name) ? null : FindTransformRecursive(modelRoot, name);
 
-        /// <summary>Pure over the module: how fast the pose moves, in degrees or shares of its way a second.</summary>
-        internal static double ResolveModPoseRate(ModPoseRow pose, object module)
+        /// <summary>Pure over the module: the share of its target a transform turns by.</summary>
+        internal static float ModPoseShare(ModPoseRow pose, object module)
+            => pose.shareField != null && ModPartMember.TryReadFloat(module, pose.shareField, out float share) ? share : 1f;
+
+        /// <summary>A number the player sets per part: from the saved part, else the module's own.</summary>
+        private static bool TryReadSaved(ConfigNode saved, object module, string field, out float value)
+        {
+            float? read = field == null ? null : ModPartPoses.ParseTarget(saved?.GetValue(field));
+            value = read ?? 0f;
+            return read.HasValue || field != null && ModPartMember.TryReadFloat(module, field, out value);
+        }
+
+        /// <summary>Pure over the module and its saved node: the steering of a mod's control surface, driven
+        /// like a stock one's; null when the row has none or the part steers with nothing.</summary>
+        internal static ControlSurfaceGhostInfo BuildModSteering(
+            ModPoseRow pose, object module, ConfigNode saved, ModPoseGhostInfo flap)
+        {
+            if (!TryReadSaved(saved, module, pose.steerRangeField, out float range)) return null;
+            range = Math.Abs(range * ModPoseShare(pose, module));
+            bool Ignores(string field) => !TryReadSaved(saved, module, field, out float share) || Math.Abs(share) < 0.01f;
+            var steering = new ControlSurfaceGhostInfo
+            {
+                partPersistentId = flap.partPersistentId, rangeDegrees = range, flap = flap,
+                ignorePitch = Ignores(pose.steerPitchField), ignoreYaw = Ignores(pose.steerYawField),
+                ignoreRoll = Ignores(pose.steerRollField),
+            };
+            if (range < 0.01f || steering.ignorePitch && steering.ignoreYaw && steering.ignoreRoll) return null;
+            steering.surfaceTransforms.Add(flap.transform);
+            steering.neutralRotations.Add(flap.before);
+            return steering;
+        }
+
+        /// <summary>Pure over the module and its saved node (null: the module alone): how fast the pose
+        /// moves, in degrees or shares of its way a second.</summary>
+        internal static double ResolveModPoseRate(ModPoseRow pose, object module, ConfigNode saved = null)
         {
             double rate = pose.rate;
+            if (pose.reachField != null)
+            {
+                bool other = TryReadSaved(saved, module, pose.otherReachFlag, out float on) ? on != 0f
+                    : ModPartPoses.ReadFlag(module, pose.otherReachFlag);
+                return TryReadSaved(saved, module, pose.reachField, out float reach) && reach != 0f
+                    && ModPartMember.TryReadFloat(module, other ? pose.otherReachSecondsField : pose.reachSecondsField,
+                        out float seconds) && seconds > 0f ? Math.Abs(reach) / seconds : rate;
+            }
             if (pose.rateField != null && ModPartMember.TryReadFloat(module, pose.rateField, out float factor) && factor > 0f)
                 rate *= factor;
             return rate;

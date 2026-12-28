@@ -245,7 +245,7 @@ on drift or partial failure.
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
   `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `stock-nofixes`,
-  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume` and `modded-avalanche`.
+  `modded-minor-planets`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-ferram`, `modded-background`, `modded-cryo` and `modded-avalanche`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -457,7 +457,7 @@ registry dimension stays `modded-compat`'s.
 `modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus twenty
 pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
 Near Future packs, DMagic Orbital Science and Kerbal Planetary Base Systems (both 2026-12-22), SCANsat with
-KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), appended after modded-restock's own, and its own `instanceDir`
+KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), Impact! (2026-12-28), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is
@@ -539,7 +539,9 @@ mods whose parts take the shape the player gives them, each pinned: Procedural P
 Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; its example craft stay in
 the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
-50320. Lanes PP-49 and PP-50.
+50320. Lanes PP-49 and PP-50. Since 2026-12-28 it also carries Decoupler Shroud 0.9.2 (todo
+DECOUPLER-SHROUD-SUPPORT, zip 1 MB; its library SpaceTuxLibrary comes with modded-restock), lanes PP-93
+and PP-94.
 
 `modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
 packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
@@ -598,6 +600,29 @@ ReStock: RealPlume's configs for the stock engines stand down beside StockWaterf
 ReStock engines other settings. Zips 40 MB. `test_provlib.ModdedRealPlumeProfileTests` asserts every
 other key equal to stock-minimal's. kRPC port base 50640. Lanes PP-86 and PP-87.
 
+`modded-terrain.toml` (2026-12-28, todo BURSTPQS-SUPPORT) is `stock-minimal` plus BurstPQS 1.0.36 and what
+it needs: KSPBurst 1.7.4.15, the Burst compiler 1.7.4, Kopernicus 257 and KSPTextureLoader 1.0.47, each
+pinned, and the dev install's ModularFlightIntegrator. KSPBurst's plugins and its compiler are two zips
+that write into the one folder `000_KSPBurst`, so their pins own single entries of it, files too
+(`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
+unpacks into the instance's `PluginData` on the first boot after a provision.
+`test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50500. Lanes BPQ-1 and BPQ-2.
+
+`modded-range.toml` (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT) is `stock-minimal` plus one pinned mod,
+Physics Range Extender 1.22.0 (23 KB, no dependencies) with its own default settings, 100 km. It is an
+install of its own because the mod changes the load ranges of every ship of every save flown on it.
+`test_provlib.ModdedRangeProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50560. Lanes PP-98 and PP-99.
+
+`modded-ferram.toml` (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS) is `modded-restock` plus Ferram Aerospace
+Research 0.17.0.13 and what it needs: KSPBurst without its compiler (Ferram's jobs run uncompiled) and
+`999_Scale_Redist.dll` off the TweakScale Rescaled zip, all pinned; ModularFlightIntegrator and
+KSPCommunityFixes are the dev install's. Ferram changes the flight model of every ship, so no other install
+carries it, and RealChute stays off this one. `test_provlib.ModdedFerramProfileTests` asserts every other key
+equal to modded-restock's. kRPC port base 50580; kRPC does not see Ferram's parachutes. Lanes FERR-1, FERR-2,
+PP-88 and PP-90.
+
 `modded-avalanche.toml` (2026-12-28, todo PASIPHAE-AVALANCHE) is `stock-minimal` plus the dev install's
 B9PartSwitch and Waterfall, and SmokeScreen 2.9.1.0, Shabby 0.4.2, Community Resource Pack 112.0.1,
 Avalanche 1.0.7 and Pasiphae Launch Systems 0.6.1, each pinned. An install of its own because Avalanche
@@ -617,6 +642,25 @@ is there, and replaces the ground of Eeloo. kRPC port base 50440. Lanes OPM-10 t
 repository folder `ParsekTestMinorPlanetsTextures` (2026-12-25), three wrong texture names of release 1.1.1 put
 right: without it Kopernicus' "Missing Textures" window stays open in flight and locks the controls under the
 pointer, which refused OPM-13's warp (`2026-12-25_0138`, INVALID driver-gate). Take it out with a newer pin.
+
+`modded-strategia.toml` (2026-12-28, todo STRATEGIA-SUPPORT) is `stock-minimal` plus three pinned mods:
+ReStrategia 2.0.0 and the CustomBarnKit 1.1.23.1 and Contract Configurator 2.14.0.0 it needs. It is a
+profile of its own because the mod removes stock's strategies, which the strategy lanes on
+`stock-minimal` use. `test_provlib.ModdedStrategiaProfileTests` asserts every other key equal to
+stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
+
+`modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
+Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
+`modded-terrain`, each pinned: the install for mods that change ships while the player is away.
+`test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
+base 50620. Lane PP-130.
+
+`modded-cryo.toml` (2026-12-28, todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD) is `stock-minimal` plus three
+pinned mods: DeepFreeze Updated 1.33.0.3, the Background Resources 0.18.0.0 it needs (out of the TAC Life
+Support zip) and USI Life Support 112.0.1, whose pin brings USITools and the Community Resource Pack. It is
+a profile of its own because USI Life Support makes every crew need supplies and changes stock parts.
+`test_provlib.ModdedCryoProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
+50700. Lane FRZ-1.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -647,7 +691,8 @@ it (Scatterer, EVE volumetric clouds, Parallax, TUFX, Firefly, ReStock, Waterfal
 rest), so the render lanes of todo RENDER-PROBE-WHITE-MASK can fly where the owner sees
 the white mask; no other profile carries Scatterer or EVE. The provisioned copy is
 PERMANENT (owner, 2026-12-03): it is kept for later mod-compatibility testing, and
-nothing tears it down or removes it automatically (`--remove` refuses copy 1 by design,
+nothing tears it down or removes it automatically (`--remove` refuses copy 1 and
+`--remove-finished-profile` refuses this profile, both by design,
 no tool deletes a copy on its own, a full run provisions only the profiles its plan
 flies). Five profile keys, all optional and absent from every other profile
 (`test_base_install.SteamMirrorProfileTests` pins that), make it work; a profile without
@@ -1041,7 +1086,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-realplume 50640, modded-avalanche 50720) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-realplume 50640, modded-cryo 50700, modded-avalanche 50720) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision
@@ -1074,6 +1119,13 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   tree, so the delete can never follow a junction into the dev install. It logs
   to stdout only, since the instance's `provision-log.txt` is being deleted.
   `--remove` with `--repair` is refused.
+- **A finished profile's own copy (`--remove-finished-profile`; owner, 2026-12-28:
+  "yes, if they're disposable").** The one option that deletes copy 1, for the owner's
+  cleanup command; a test session never passes it. Same guards as above, no other
+  option beside it but `--dry-run`, and `EC-PRE` for `provlib.ALWAYS_KEPT_PROFILES`
+  (stock-minimal, steam-mirror, modded-parts). Whether a profile is finished is the
+  cleanup command's list, not decided here. The gain is small: 3.44 GB of
+  each copy are hard links to the dev install, so a copy frees 0.3 to 3 GB.
 
 ## Edge Cases
 

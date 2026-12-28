@@ -524,7 +524,8 @@ namespace Parsek
                     }
                     else if (!TryPositionRelativeSectionAtPlaybackUT(
                                  i, traj, state, playbackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
+                                 out usedBodyFixedPrimary)
+                             && !TryPositionAcrossShortHole(i, window, state, playbackUT))
                     {
                         positioner.InterpolateAndPosition(i, traj, state, playbackUT, suppressVisualFx);
                     }
@@ -540,7 +541,8 @@ namespace Parsek
                     }
                     else if (!TryPositionRelativeSectionAtPlaybackUT(
                                  i, traj, state, playbackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
+                                 out usedBodyFixedPrimary)
+                             && !TryPositionAcrossShortHole(i, window, state, playbackUT))
                     {
                         positioner.PositionAtPoint(i, traj, state, traj.Points[0]);
                     }
@@ -551,7 +553,7 @@ namespace Parsek
                 }
                 else if (traj.HasOrbitSegments)
                 {
-                    positioner.PositionFromOrbit(i, traj, state, playbackUT);
+                    PositionOnOrbitsAlone(i, window, traj, state, playbackUT);
                 }
                 CarryRoundCirclingOrbit(i, traj, state, playbackUT);
             }
@@ -688,6 +690,9 @@ namespace Parsek
             // events, so it runs here on every visible frame like the drivers above. The builder
             // is a cached delegate (no per-frame allocation).
             GhostHeldPart.Apply(state, traj, ut, HeldPartVisualBuilder);
+
+            // Kerbals move between events, and in recordings without any.
+            GhostKerbalAnimator.Apply(state, traj, ut, GhostPlaybackLogic.ReplayWouldPlant);
         }
 
         /// <summary>The FX teardown of a suppressed frame in <see cref="ApplyFrameVisuals"/>:

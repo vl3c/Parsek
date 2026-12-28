@@ -2,17 +2,20 @@ schema = 1
 id = "PP-81-part-parity-sterling-fx"
 tier = "operator"
 # PART GHOST PARITY OF STERLING SYSTEMS, LAUNCH PADS AND SMALLER PACKS, EFFECTS (todo
-# STERLING-AND-SMALL-PACKS). Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar
-# Industries, Rational Resources Parts and Knes: every part with its plume, puffs, glow or
-# lamp on a held test stand beside its Parsek ghost in LKO on the modded-sterling install
-# (harness/provision/profiles/modded-sterling.toml).
+# STERLING-AND-SMALL-PACKS). Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
+# Rational Resources Parts and Knes on the modded-sterling install
+# (harness/provision/profiles/modded-sterling.toml): parts with a plume, puffs, glow or
+# lamp on a held test stand beside their Parsek ghosts in LKO. Munar Industries has no
+# part with an effect.
 #
-# The sweep's `source=` filter is the first path segment of a part's model url. The part and
-# case counts below were read from the configs, not from a sweep, so compare the manifest's
-# case list with the packs on the first flight.
+# ONE PART PER KIND OF EFFECT. About 147 parts of these packs have an effect; `filter=`
+# names 58 of them, about 107 cases: one part for every distinct set of particle effects,
+# Waterfall templates, engine count and heat or colour modules found in the configs, two
+# where six or more parts share it. `source=` is not used: some of Rational Resources'
+# parts draw stock models, and the source is the first path segment of the model url.
 #
-# SIZING. About 120 parts with an engine, thruster, heat glow or lamp, a few cases each at 3
-# to 10 s. A run step stops itself after its `maxSeconds` and the next one resumes where it
+# SIZING. About 8 s a case with the controls (PP-85's first flight), so about 20 minutes.
+# A run step stops itself after its `maxSeconds` and the next one resumes where it
 # stopped; a step after the sweep is done answers at once. If the last step of a label
 # answers `done=false` the run reads INVALID(parity-incomplete): add run steps, never a
 # longer step.
@@ -28,8 +31,9 @@ tier = "operator"
 # at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar Industries, Rational Resources Parts and Knes on modded-sterling: every plume, thruster puff, heat glow and lamp light beside its Parsek ghost in LKO, over 7 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN 2026-12-28: first run 2026-12-28_2056, 63 of 94 cases match, 22 fail; with the faults of the
+# replay it showed fixed, run 2026-12-28_2232: PASS, 75 match, 8 fail (limits, todo entry).
+description = "PASS 2026-12-28 (run 2026-12-28_2232, todo STERLING-AND-SMALL-PACKS): part ghost parity of Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Rational Resources Parts and Knes on modded-sterling: one part for each kind of plume, thruster puff, heat glow and lamp light (58 parts) beside its Parsek ghost in LKO, over 4 resumable PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-81"]
 
@@ -52,15 +56,10 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
   # Time-boxed steps over one selection.
   { cmd = "PartParitySweep", args = { label = "pp81", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", source = "SterlingSystems,FuelTanksPlus,MunarIndustries,RationalResourcesParts,Knes", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  # Modular Launch Pads.
-  { cmd = "PartParitySweep", args = { label = "pp81pad", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp81pad", op = "run", source = "ModularLaunchPads", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", filter = ".Knes.Cora.Engine.SL,.Knes.Diamant.Aileron.B,.Knes.Diane.Engine.125,.Knes.L3S.L140,.Knes.L3S.L33.Engine,.Knes.L3S.P120E,.Knes.L3S.PAL,.Knes.L3S.PAP,.Knes.L3S.Separatron,.Knes.Mireille.Engine.09375,.Knes.Topaze.Booster.0625,.Knes.Veronique.Engine.03125,.Knes.Vesta.Engine.0625,.Knes.mrk.Pod.Rescue,.Knes.mrk.SM.Rescue,.Knes.mrk.Thruster,AM.MLP.ShuttleLauncherTSM,Knes.Booster.P80,Knes.Engine.EPS,Knes.Engine.Vulcain,Knes.Engine.Zebulon,Knes.EscapeTower.Small,Knes.Hermes,Knes.Hermes.Engine.Mk91,Knes.Hermes.Gear,Knes.Hermes.HRM,Knes.MonoProp.Engine.srf,Knes.Service.Module.Viking.09375,Knes.Utility.SafeSystem.1875,RREngineFOOF-250b,RREngineMAPT0,RREngineMET,RREngineNERVA-R,RREngineNTJ1,RREngineSFRJ,RREngineSRB.RT10,RRRCSQuadCold,TPdecoupler3m,rr.hydroscoop.temp,strl-eng-062-thnj-01,strl-eng-1000-bcam,strl-eng-125-thnsh-01,strl-eng-250-thnozbell,strl-eng-375-ccgc,strl-eng-375-mcf,strl-eng-375-ocgc,strl-eng-500-icf,strl-eng-sq-thnf-01,strl-lum-test,strl-preh-375,strl-rad-lfr-sta06,strl-rad-lfr-sta07,strl-rcs-062-thnj-01,strl-rcs-062-thnr-01,strl-shl-wrap-mk3adap,strl-shl-wrap-mk3cockpit,strl-util-pad-375,strl-util-pad-500", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", filter = ".Knes.Cora.Engine.SL,.Knes.Diamant.Aileron.B,.Knes.Diane.Engine.125,.Knes.L3S.L140,.Knes.L3S.L33.Engine,.Knes.L3S.P120E,.Knes.L3S.PAL,.Knes.L3S.PAP,.Knes.L3S.Separatron,.Knes.Mireille.Engine.09375,.Knes.Topaze.Booster.0625,.Knes.Veronique.Engine.03125,.Knes.Vesta.Engine.0625,.Knes.mrk.Pod.Rescue,.Knes.mrk.SM.Rescue,.Knes.mrk.Thruster,AM.MLP.ShuttleLauncherTSM,Knes.Booster.P80,Knes.Engine.EPS,Knes.Engine.Vulcain,Knes.Engine.Zebulon,Knes.EscapeTower.Small,Knes.Hermes,Knes.Hermes.Engine.Mk91,Knes.Hermes.Gear,Knes.Hermes.HRM,Knes.MonoProp.Engine.srf,Knes.Service.Module.Viking.09375,Knes.Utility.SafeSystem.1875,RREngineFOOF-250b,RREngineMAPT0,RREngineMET,RREngineNERVA-R,RREngineNTJ1,RREngineSFRJ,RREngineSRB.RT10,RRRCSQuadCold,TPdecoupler3m,rr.hydroscoop.temp,strl-eng-062-thnj-01,strl-eng-1000-bcam,strl-eng-125-thnsh-01,strl-eng-250-thnozbell,strl-eng-375-ccgc,strl-eng-375-mcf,strl-eng-375-ocgc,strl-eng-500-icf,strl-eng-sq-thnf-01,strl-lum-test,strl-preh-375,strl-rad-lfr-sta06,strl-rad-lfr-sta07,strl-rcs-062-thnj-01,strl-rcs-062-thnr-01,strl-shl-wrap-mk3adap,strl-shl-wrap-mk3cockpit,strl-util-pad-375,strl-util-pad-500", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", filter = ".Knes.Cora.Engine.SL,.Knes.Diamant.Aileron.B,.Knes.Diane.Engine.125,.Knes.L3S.L140,.Knes.L3S.L33.Engine,.Knes.L3S.P120E,.Knes.L3S.PAL,.Knes.L3S.PAP,.Knes.L3S.Separatron,.Knes.Mireille.Engine.09375,.Knes.Topaze.Booster.0625,.Knes.Veronique.Engine.03125,.Knes.Vesta.Engine.0625,.Knes.mrk.Pod.Rescue,.Knes.mrk.SM.Rescue,.Knes.mrk.Thruster,AM.MLP.ShuttleLauncherTSM,Knes.Booster.P80,Knes.Engine.EPS,Knes.Engine.Vulcain,Knes.Engine.Zebulon,Knes.EscapeTower.Small,Knes.Hermes,Knes.Hermes.Engine.Mk91,Knes.Hermes.Gear,Knes.Hermes.HRM,Knes.MonoProp.Engine.srf,Knes.Service.Module.Viking.09375,Knes.Utility.SafeSystem.1875,RREngineFOOF-250b,RREngineMAPT0,RREngineMET,RREngineNERVA-R,RREngineNTJ1,RREngineSFRJ,RREngineSRB.RT10,RRRCSQuadCold,TPdecoupler3m,rr.hydroscoop.temp,strl-eng-062-thnj-01,strl-eng-1000-bcam,strl-eng-125-thnsh-01,strl-eng-250-thnozbell,strl-eng-375-ccgc,strl-eng-375-mcf,strl-eng-375-ocgc,strl-eng-500-icf,strl-eng-sq-thnf-01,strl-lum-test,strl-preh-375,strl-rad-lfr-sta06,strl-rad-lfr-sta07,strl-rcs-062-thnj-01,strl-rcs-062-thnr-01,strl-shl-wrap-mk3adap,strl-shl-wrap-mk3cockpit,strl-util-pad-375,strl-util-pad-500", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp81", op = "run", filter = ".Knes.Cora.Engine.SL,.Knes.Diamant.Aileron.B,.Knes.Diane.Engine.125,.Knes.L3S.L140,.Knes.L3S.L33.Engine,.Knes.L3S.P120E,.Knes.L3S.PAL,.Knes.L3S.PAP,.Knes.L3S.Separatron,.Knes.Mireille.Engine.09375,.Knes.Topaze.Booster.0625,.Knes.Veronique.Engine.03125,.Knes.Vesta.Engine.0625,.Knes.mrk.Pod.Rescue,.Knes.mrk.SM.Rescue,.Knes.mrk.Thruster,AM.MLP.ShuttleLauncherTSM,Knes.Booster.P80,Knes.Engine.EPS,Knes.Engine.Vulcain,Knes.Engine.Zebulon,Knes.EscapeTower.Small,Knes.Hermes,Knes.Hermes.Engine.Mk91,Knes.Hermes.Gear,Knes.Hermes.HRM,Knes.MonoProp.Engine.srf,Knes.Service.Module.Viking.09375,Knes.Utility.SafeSystem.1875,RREngineFOOF-250b,RREngineMAPT0,RREngineMET,RREngineNERVA-R,RREngineNTJ1,RREngineSFRJ,RREngineSRB.RT10,RRRCSQuadCold,TPdecoupler3m,rr.hydroscoop.temp,strl-eng-062-thnj-01,strl-eng-1000-bcam,strl-eng-125-thnsh-01,strl-eng-250-thnozbell,strl-eng-375-ccgc,strl-eng-375-mcf,strl-eng-375-ocgc,strl-eng-500-icf,strl-eng-sq-thnf-01,strl-lum-test,strl-preh-375,strl-rad-lfr-sta06,strl-rad-lfr-sta07,strl-rcs-062-thnj-01,strl-rcs-062-thnr-01,strl-shl-wrap-mk3adap,strl-shl-wrap-mk3cockpit,strl-util-pad-375,strl-util-pad-500", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -84,8 +83,6 @@ required = [
   # then the seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp81 op=run ok=true label=pp81 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp81 elapsed=[0-9.]+s label=pp81 done=(true|false) ",
-  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp81pad op=run ok=true label=pp81pad done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
-  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp81pad elapsed=[0-9.]+s label=pp81pad done=(true|false) ",
   # The step planned an orbit run of its kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
 ]
@@ -94,8 +91,8 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets come to 3900 s; the rest is the slower boot of the modded install.
-budgetSeconds = 4680
+# The step budgets come to 2700 s; the rest is the slower boot of the modded install.
+budgetSeconds = 2940
 
 [retry]
 policy = "none"

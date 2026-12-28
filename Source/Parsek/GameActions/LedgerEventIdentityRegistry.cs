@@ -489,7 +489,7 @@ namespace Parsek
                     + "test ONCEPERPART / BODYANDSITUATION and science collection) or, owner ruling 2026-10-27 "
                     + "(CONTRACT-TWIN-GUID-SEEDED-TYPES), the same goal key of a guid-seeded type stock offers once "
                     + "per career (ContractGoalKey: exploration milestones, Significant plant flag body, comet "
-                    + "sample comet; repeatable types carry none)"),
+                    + "sample comet, Station Science's first contract per experiment and body; repeatable types carry none)"),
                 Enforced(GameActionType.ContractComplete, null, "contract guid, one outcome ever (re-accept does not reopen it)",
                     LedgerIdentityRule.FirstWins,
                     "ContractsModule.ProcessComplete (once ever; not after a deadline, fail or cancel)")

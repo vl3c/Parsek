@@ -408,6 +408,11 @@ namespace Parsek
                 ParsekLog.Info("Scenario", "OnVesselSwitching: far-watch drone hand-over, vessel switch flag not armed");
                 return;
             }
+            if (BorrowedFocus.IsModMove(to))
+            {
+                ParsekLog.Verbose("Scenario", "OnVesselSwitching: focus borrowed by a mod, vessel switch flag not armed");
+                return;
+            }
             TryArmVesselSwitchFlag(from?.vesselName, to?.vesselName, UnityEngine.Time.frameCount);
         }
 

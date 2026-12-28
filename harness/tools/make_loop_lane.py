@@ -36,15 +36,24 @@ def _parsed(sfs_text):
 
 
 def tree_of(sfs_text, recordings):
-    """The tree that holds these recordings: names repeat in a career, recording ids do not."""
+    """The tree that holds these recordings: names repeat in a career, recording ids do not. One that the load of the save cuts in
+    two has a second half with an id that no file holds."""
     res = _parsed(sfs_text)
     if not res.ok:
         raise ValueError(res.error)
-    for sc in res.root.first("GAME").nodes_named("SCENARIO"):
-        for t in sc.nodes_named("RECORDING_TREE"):
-            if set(recordings) <= {r.value("recordingId") for r in t.nodes_named("RECORDING")}:
-                return t.value("id")
-    raise ValueError("no tree of the save holds the recordings of the mission")
+    found = [t.value("id") for sc in res.root.first("GAME").nodes_named("SCENARIO") for t in sc.nodes_named("RECORDING_TREE")
+             if set(recordings) & {r.value("recordingId") for r in t.nodes_named("RECORDING")}]
+    if len(found) != 1:
+        raise ValueError("%s tree of the save holds the recordings of the mission" % ("more than one" if found else "no"))
+    return found[0]
+
+
+def unnamed(sfs_text, spec):
+    """The recordings a lane starts a watch on that the save does not hold: every load of the save cuts them anew, under another id."""
+    asked = [st["args"]["rec"] for st in tomllib.loads(spec)["driver"]["steps"] if st["cmd"] == "FarWatch" and st.get("args", {}).get("rec")]
+    held = {r.value("recordingId") for sc in _parsed(sfs_text).root.first("GAME").nodes_named("SCENARIO")
+            for t in sc.nodes_named("RECORDING_TREE") for r in t.nodes_named("RECORDING")}
+    return sorted(set(asked) - held)
 
 
 def rewatch_refused(save_dir, sfs_text, tree):
@@ -174,6 +183,8 @@ def main(argv=None):
             why = loop_refused(text, one.tree) if not one.route else None
             wrong += ["mission %d cannot be looped: %s" % (one.mission.number, why)] if why else []
         if text:
+            wrong += ["it watches recording %s, which is not in the save: the game cuts that recording as it loads the save, under a new id "
+                      "every time. Load the save in the game once, save it there and stage that one" % rec for rec in unnamed(text, spec)]
             why = focus_in_the_way(text, lane)
             wrong += [why] if why else []
         for w in wrong:

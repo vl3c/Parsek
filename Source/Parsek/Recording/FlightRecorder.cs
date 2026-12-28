@@ -163,6 +163,9 @@ namespace Parsek
         private HashSet<uint> thrustingJetpackParts = new HashSet<uint>();
         /// <summary>S4: pids whose KerbalEVA is ragdolled.</summary>
         private HashSet<uint> ragdollParts = new HashSet<uint>();
+        /// <summary>The motion last recorded per kerbal pid. Empty at a recording's start, so its first poll
+        /// writes the motion the kerbal is in (<see cref="EvaMotionPoll"/>); no seed, no rails diff.</summary>
+        private readonly Dictionary<uint, EvaMotionTrack> evaMotionTracks = new Dictionary<uint, EvaMotionTrack>();
         /// <summary>
         /// S4: consecutive frames each pid has read JetpackIsThrusting == true. Recorder-local
         /// bookkeeping for the debounce, NOT part state, so it deliberately does not join
@@ -1827,7 +1830,7 @@ namespace Parsek
         public void OnVesselGoOnRails(Vessel v)
         {
             if (!IsRecording) return;
-            if (v != FlightGlobals.ActiveVessel)
+            if (v != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "on-rails-other-vessel",
                     $"OnVesselGoOnRails: ignoring non-active vessel (pid={v?.persistentId})");
@@ -2032,7 +2035,7 @@ namespace Parsek
         public void OnVesselGoOffRails(Vessel v)
         {
             if (!IsRecording) return;
-            if (v != FlightGlobals.ActiveVessel)
+            if (v != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "off-rails-other-vessel",
                     $"OnVesselGoOffRails: ignoring non-active vessel (pid={v?.persistentId})");
@@ -2114,7 +2117,7 @@ namespace Parsek
         public void OnVesselSOIChanged(GameEvents.HostedFromToAction<Vessel, CelestialBody> data)
         {
             if (!IsRecording) return;
-            if (data.host != FlightGlobals.ActiveVessel)
+            if (data.host != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "soi-other-vessel",
                     $"OnVesselSOIChanged: ignoring non-active vessel (pid={data.host?.persistentId})");
@@ -2179,12 +2182,12 @@ namespace Parsek
         public void OnVesselWillDestroy(Vessel v)
         {
             if (!IsRecording) return;
-            if (FlightGlobals.ActiveVessel == null)
+            if (BorrowedFocus.FlownVessel() == null)
             {
                 ParsekLog.Verbose("Recorder", "OnVesselWillDestroy: no active vessel — skipping");
                 return;
             }
-            if (v != FlightGlobals.ActiveVessel) return;
+            if (v != BorrowedFocus.FlownVessel()) return;
             if (v.persistentId != RecordingVesselId) return;
 
             // Finalize in-progress orbit segment if on rails

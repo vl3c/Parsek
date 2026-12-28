@@ -134,6 +134,8 @@ namespace Parsek
         // placement's LoopTurnBack. Never persisted.
         internal StartStationPhase startStationPhase;
         public Dictionary<uint, List<uint>> partTree;
+        // The snapshot's own tree while partTree carries an arm that changed ends, else null.
+        internal Dictionary<uint, List<uint>> snapshotPartTree;
         // Y4: the snapshot the ghost was built from (the one partTree is read from), and its part
         // tree and attach nodes, read on the first recorded joint break only; the last decouple
         // burst drawn, so an omni decoupler's several joints burst once.
@@ -166,6 +168,9 @@ namespace Parsek
         public CelestialBody cachedAudioBody;                // cached body for atmosphere lookup (avoid per-frame Find)
         public string cachedAudioBodyName;                   // body name the cache was built for
         public Dictionary<ulong, RoboticGhostInfo> roboticInfos; // key = EncodeEngineKey(pid, moduleIndex)
+        // Arms that changed the end they hang by (GhostPlaybackLogic.DockedEnds). Null until the
+        // first such event, and again when the walk starts over.
+        internal GhostDockedArms dockedArms;
         public Dictionary<uint, DeployableGhostInfo> deployableInfos;
         public Dictionary<uint, WheelDamageGhostInfo> wheelDamageInfos;
         // S2: the deployable families with an interpolated stow<->deploy transition in flight this
@@ -367,6 +372,11 @@ namespace Parsek
         // The last build of this part and variant drew nothing: not retried until the part changes.
         public bool heldPartBuildFailed;
         public double heldPartShownSampleUT = double.NaN;
+        // The ghost's kerbals (GhostKerbalAnimator, design section 4.16), found on its first visible
+        // frame; the rigs are components of the ghost and die with it.
+        internal GhostKerbal[] ghostKerbals;
+        /// <summary>The ghost is one kerbal on EVA, not a vessel with one aboard.</summary>
+        internal bool kerbalAlone;
         public bool hadVisibleRenderersLastFrame; // true after the ghost produced visible mesh on the previous frame
         public int appearanceCount;              // increments every time the ghost becomes visibly rendered again
         public bool initialRelativeActivationHiddenPrimed;
@@ -432,6 +442,7 @@ namespace Parsek
             cachedAudioBodyName = null;
             wheelGroundContact = default;
             roboticInfos = null;
+            dockedArms = null;
             deployableInfos = null;
             wheelDamageInfos = null;
             activeDeployableTransitions = null;
@@ -456,6 +467,8 @@ namespace Parsek
             evaJetpackDeployed = false;
             evaJetpackThrusting = false;
             evaRagdoll = false;
+            ghostKerbals = null;
+            kerbalAlone = false;
             heatInfos = null;
             nozzleGlows = null;
             nozzlePoses = null;

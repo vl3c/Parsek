@@ -146,6 +146,7 @@ namespace Parsek
                         $"in PART[{p.ToString(CultureInfo.InvariantCulture)}] and takes it ({contextForLog ?? "no-context"})");
                 }
             }
+            seated += FrozenCrewSnapshot.RenameKerbals(snapshot, name => TakeStandInOf(seatsToGive, name));
             CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
             snapshot.RemoveNodes(SeatedStandInNodeName);
             return seated;
@@ -445,6 +446,9 @@ namespace Parsek
                 }
             }
 
+            rewritten += FrozenCrewSnapshot.RenameKerbals(snapshot, ResolveOriginal,
+                (standIn, owner) => RecordSeatedStandIn(snapshot, owner, standIn));
+
             // The captured crew inventories are keyed by the seat's name, so they follow
             // the same reverse map: the seat (and what its occupant carried) belongs to
             // the original kerbal. Not counted in the return value (crew entries only).
@@ -686,6 +690,14 @@ namespace Parsek
                         result[crew[i]] = pid;
                 }
             }
+            foreach (KeyValuePair<string, uint> frozen in FrozenCrewSnapshot.NamesWithPartPids(snapshot))
+            {
+                var name = new List<string> { frozen.Key };
+                if (replacements != null)
+                    ReverseMapCrewNames(name, replacements, null);
+                if (!result.ContainsKey(name[0]))
+                    result[name[0]] = frozen.Value;
+            }
             return result;
         }
 
@@ -731,6 +743,34 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 $"InferCrewEndState: crew='{crewName}' recording='{recordingIdForLog}' left through a " +
                 "split child before the end -> Unknown (not Dead)");
+            return KerbalEndState.Unknown;
+        }
+
+        /// <summary>
+        /// A kerbal a crew mod took out of the ship alive (<see cref="Recording.CrewTakenOutAlive"/>)
+        /// was not aboard for whatever became of the ship and of his seat after that, so he is not
+        /// lost: this recording's answer is Unknown, as for one a split child carried away, and the
+        /// walk ends that hold with the recording (<see cref="CollectTakenOutClosures"/>). Not
+        /// Recovered: a recovery is something the flight earned and would seal its Re-Fly. The end
+        /// snapshot has the last word when it still names him in a ship that is there: he is aboard.
+        /// A crew that came home with the ship keeps its answer. A kerbal who stays with the ship
+        /// without a seat (a frozen one) is no case here: the end crew names him
+        /// (<see cref="FrozenCrewSnapshot"/>). Pure.
+        /// </summary>
+        internal static KerbalEndState ApplyTakenOutAlive(
+            string crewName,
+            KerbalEndState inferred,
+            HashSet<string> endCrew,
+            List<CrewTakenOut> takenOut,
+            string recordingIdForLog)
+        {
+            int at = CrewTakenOutList.IndexOf(takenOut, crewName);
+            if (at < 0 || inferred == KerbalEndState.Recovered || inferred == KerbalEndState.Unknown
+                || (inferred == KerbalEndState.Aboard && endCrew != null && endCrew.Contains(crewName)))
+                return inferred;
+            ParsekLog.Verbose(Tag,
+                $"InferCrewEndState: crew='{crewName}' recording='{recordingIdForLog}' was taken out of the ship " +
+                $"alive at ut={takenOut[at].UT.ToString("F2", CultureInfo.InvariantCulture)} -> Unknown (not {inferred})");
             return KerbalEndState.Unknown;
         }
 
@@ -1273,6 +1313,7 @@ namespace Parsek
                     state = KerbalEndState.Dead;
                 }
                 state = ApplySplitDeparture(name, state, endCrewSet, carriedAway, rec.RecordingId);
+                state = ApplyTakenOutAlive(name, state, endCrewSet, rec.CrewTakenOutAlive, rec.RecordingId);
                 rec.CrewEndStates[name] = state;
 
                 switch (state)
@@ -1376,7 +1417,7 @@ namespace Parsek
         /// <summary>
         /// The kerbals of <paramref name="rec"/>'s start crew (slot owner names, as the crew end
         /// states key them) whose death the recording itself carries, independent of its ending,
-        /// read from its end snapshot: he is gone from it and no split child carried him away, or
+        /// read from its end snapshot: he is gone from it, no split child carried him away and no mod took him out alive, or
         /// the part it names as his seat was destroyed (owner ruling Q6b). With no end snapshot
         /// nothing is read: the start seat says nothing about where he sat when a part died (he
         /// may have moved), so no death is inferred from it. A death decided only by the ending
@@ -1415,7 +1456,7 @@ namespace Parsek
                 string name = startingCrew[i];
                 if (!endCrewSet.Contains(name))
                 {
-                    if (!carriedAway.Contains(name))
+                    if (!carriedAway.Contains(name) && !CrewTakenOutList.Contains(rec.CrewTakenOutAlive, name))
                         result.Add(name);
                     continue;
                 }

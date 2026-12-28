@@ -276,7 +276,7 @@ namespace Parsek.TestCommands
         internal const int MaxMaxSeconds = 480;
         internal const int MaxShards = 64;
         internal const int MaxLimit = 100000;
-        internal const int MaxFilterLength = 128;
+        internal const int MaxFilterLength = 2048;
 
         internal const string DefaultSkinName = "default";
         internal const string DefaultState = "stowed";
@@ -799,17 +799,30 @@ namespace Parsek.TestCommands
             return true;
         }
 
-        /// <summary>A glob over part names: 1..<see cref="MaxFilterLength"/> chars of
-        /// <c>[A-Za-z0-9._-]</c> plus the wildcards <c>*</c> and <c>?</c>.</summary>
+        /// <summary>A csv of globs over part names, at most <see cref="MaxFilterLength"/> chars and no
+        /// empty item: each glob is <c>[A-Za-z0-9._-]</c> plus the wildcards <c>*</c> and
+        /// <c>?</c>.</summary>
         internal static bool IsValidFilter(string raw)
         {
             if (string.IsNullOrEmpty(raw) || raw.Length > MaxFilterLength) return false;
-            for (int i = 0; i < raw.Length; i++)
+            foreach (string item in raw.Split(','))
             {
-                char c = raw[i];
-                if (!(IsIdChar(c) || c == '*' || c == '?')) return false;
+                if (item.Length == 0) return false;
+                for (int i = 0; i < item.Length; i++)
+                {
+                    char c = item[i];
+                    if (!(IsIdChar(c) || c == '*' || c == '?')) return false;
+                }
             }
             return true;
+        }
+
+        /// <summary>Whether a part name matches any glob of the filter.</summary>
+        internal static bool FilterSelects(string filter, string part)
+        {
+            foreach (string glob in (filter ?? DefaultFilter).Split(','))
+                if (GlobMatch(glob, part ?? string.Empty)) return true;
+            return false;
         }
 
         /// <summary>A non-empty csv of source names (<c>[A-Za-z0-9._-]</c>, no empty item);
@@ -1174,7 +1187,7 @@ namespace Parsek.TestCommands
                 foreach (var c in cases)
                 {
                     if (c == null) continue;
-                    if (!GlobMatch(args.Filter ?? DefaultFilter, c.Part ?? string.Empty)) continue;
+                    if (!FilterSelects(args.Filter, c.Part)) continue;
                     if (args.Sources != null && !SourceSelected(args.Sources, c.Source)) continue;
                     if (!PartParitySkinRules.Selected(c, args.Skins)) continue;
                     kept.Add(c);

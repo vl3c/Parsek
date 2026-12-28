@@ -704,7 +704,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 ## 7. The seam verb
 
-`PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
+`PartParitySweep label=<label> [op=reset|run] [filter=<csv of globs>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
 [maxSeconds=<60..480>] [settleProbe=true|false]`
 
@@ -1799,6 +1799,11 @@ BUILT (S7, 2026-11-22): `Source/Parsek/TestCommands/PartParityAirContext.cs`, th
   REALCHUTE-LIBRARY-ROOT-SCALE-AND-ROLL). The air controls keep the Mk16: on this install
   it is a one-canopy RealChute part, so `ctl-state-events-dropped-air` is its canopy 0 at semi
   and `ctl-real-vs-real` photographs it stowed (the arm press drives `ModuleParachute` only).
+- Ferram Aerospace Research (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS; install `modded-ferram`,
+  lane PP-88). A `RealChuteFAR` part is cased like a RealChute part with one canopy (`-m<module>c0`
+  where a tiebreak is needed). The module is its own canopy: its `deployAltitude`, `PreDeploy()`,
+  `staged` / `armed` (it has no `wait`), `canopyName` and `invertCanopy` stand for RealChute's
+  fields (`PartParityRealChute`).
 
 ### D.5 The ghost side: three ghosts per state case
 
@@ -2236,6 +2241,13 @@ PP-33 names other sources and plans none.
 | `FSwing` slat (`leadingEdgeExtended`) | `toggleLeadingEdgeAction` | 1 | `OnUpdate`, 0.01 of the way a frame | the side authored, `autoDeployLeadingEdge` off |
 | `FSairBrake` (`targetAngle`) | `toggleAirBrakeAction` | `deployedAngle` (45) | `FixedUpdate`, 1 deg a tick | the active vessel |
 | `FSVTOLrotator` (`targetAngle`) | `toggleVTOLAction` | `deployedAngle` (90) | `FixedUpdate`, 1 deg a tick | the active vessel, the inversion authored |
+| `FARControllableSurface` flap (`AoAdesiredFlap`, Ferram) | `IncreaseDeflect`, again until the target stands still (3 presses) | `maxdeflectFlap` | `FixedUpdate`, 10 s to the full angle | a ship that can be controlled, `isFlap` authored at step 0 |
+| `FARControllableSurface` spoiler (the same pose, word `spoiler`) | `ActivateSpoiler` | minus `maxdeflectFlap` | `FixedUpdate`, 0.75 s to the full angle | a ship that can be controlled, `isSpoiler` authored |
+
+Ferram (2026-12-28, todo FERRAM-CHUTES-AND-FLAPS, lane PP-90) works its target out only in
+`FixedUpdate`, so the press then calls the module's own method for it, which moves nothing. A pose can
+have more than one press: each makes a case, the second with its word after the ordinal
+(`deployed-m0p0spoiler`).
 
 The press is always the module's own KSPAction, never a write to its target field: what is proven is
 what a player's key does.
@@ -2254,7 +2266,8 @@ The active vessel. The air brake and the tilting engine return from `FixedUpdate
 `PartParityActiveVesselTick`, a component on the part, calls the module's own `FixedUpdate` once a
 physics tick with `FlightGlobals.fetch.activeVessel` set to the case vessel for that one call and put
 back in a `finally` (decompiled: `Vessel.isActiveVessel` compares `FlightGlobals.ActiveVessel`, which
-returns that field). No event fires. One Info line per case says so, and a throw stops the ticks
+returns that field). Ferram's surface asks for `Part.isControllable` instead, and the same component
+sets the vessel's private `isControllable` for the call. No event fires. One Info line per case says so, and a throw stops the ticks
 with a Warn. Unity's own call of the same method goes on and moves nothing. `OnUpdate` needs none of
 this: stock's `Part.Update` runs it for every started part of a loaded vessel.
 
@@ -3086,6 +3099,9 @@ the start route is now the part as a load leaves it.
   view's start pair, real and start ghost, is photographed again. The ramp is put back where it would
   stand by then (in a `finally`), and one whole frame runs before the light and FX reads. No ramp to
   move: the case is captured as before.
+- Only a switch the ghost's own snapshot already held is loaded (2026-12-28, PP-81): the snapshot is
+  from the ignition, and Knes' slow setter turns `animState` on 14 s later. A load at the snapshot
+  would have begun cold and run on as the live part did, so such a ramp is left alone.
 - The files: a FIFTH body atlas row `real-start`, the flag `start-route-reloaded:<ramps>`, and the
   views' `start` blocks measured from that row; event route, stowed reference and FX atlas unchanged.
   Flag and row go together or the sweep is INVALID(parity-instrument) (`start_reload_problem`, every
@@ -4099,7 +4115,9 @@ world-space particles is to be re-read on that build.
 ### G.1 Inventory
 
 Every effect a ghost draws that is not the stock part's own EFFECTS, with what stock draws in the
-same situation. Rows 1 to 8 are as read on 2026-11-26, before the fixes Y1 to Y5 and Y7: G.8 and the
+same situation. The sound of rows 1 and 2 is stock's own, turned down to the Ghost audio setting in the
+frame it starts (`GhostExplosionVolume`, 2026-12-28). Stock's `VolumeController` on that effect, which would
+set the volume again one frame later, is disabled there; a blast a real part shares is not touched. Rows 1 to 8 are as read on 2026-11-26, before the fixes Y1 to Y5 and Y7: G.8 and the
 "as built" notes in G.7 say what a ghost draws now.
 
 | # | Ghost effect | Built / triggered at | When the ghost draws it | Stock in the same situation | Differs (from reading) |
@@ -7097,7 +7115,7 @@ module, starting guesses re-pinned from the reading runs against the controls, n
 
 | Level | Rule |
 | --- | --- |
-| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67]; `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
+| `fail` | `motion-not-modelled`; `motion-snap`; `|lagS| > max(0.5 s, 0.25 T_real)` (T_real = real t98 - t02); `durationRatio` outside [0.6, 1.67], judged (here and at warn) only when the two t90 - t10 differ by more than the widest gap between two frames up to the real t90, because a panel that opens in 0.2 s and is photographed every 0.26 s has no measured duration (2026-12-28, PP-84); `curveShapeDev > 0.30`; servos `angleMaxDevDeg > max(5 deg, 0.15 x sweep)` (sweep: the largest `|realClock - realClock[0]|` over the frames); `lagS` or `durationRatio` not measured while the real moved and the ghost is not `motion-not-modelled` (the ghost never crossed a level the real crossed); on the two new families only (servos, control surfaces), the last frame judged by the P6 picture and structure rules (its same-time blocks and the case's `structure`, `judge_route`) |
 | `warn` | each numeric line at half its distance from the ideal value (lag, `curveShapeDev` and the servo angle at half their lines, `durationRatio` outside [0.8, 1.25]); `motion-stepped`; the new families' last frame at warn |
 | `error` | a P6 setup fault (`action-failed`, `state-timeout`, ...), a contradicting press proof (a servo, driven through its field, may carry `action` null when it `reached` its target), no `motion` or `timing` block, fewer than 5 frames, no real frame reaching 0.9 inside the window, or a last frame with no same-time picture (the window rule failed; outside a setup fault each of these also makes the sidecar incomplete, so an armed sweep reads INVALID(incomplete), never PASS over it) |
 

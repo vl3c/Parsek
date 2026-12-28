@@ -16,7 +16,7 @@ Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
 `mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
 `minmus-crossing-stack`, `mun-fall-target-stack`, `root-autostrut-stack`,
-`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `eva2-lko-spectrometer`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -860,6 +860,23 @@ UT 421.19, 70 km at UT 546.2. The other seat holds engineer Bill Kerman in place
 empty inventory. Built and drift-gated by `harness/tools/build_eva2_lko_descent.py` (`--check`)
 and `harness/lib/test_eva2_lko_descent.py`; no `AddOns/`. Host of
 `EVA-25-cut-keeps-removed-part-off`.
+
+## frozen-crew-lko (GAME Mode = SANDBOX, 1 VESSEL, derived from eva2-lko-crewed)
+
+`FRZ Sleeper Ship` (pid 2710601000, active) on the source's 93 x 106 km orbit and clock: its Mk1-3 pod with
+20,000 charge, a DeepFreeze `CRY-1300Freezer` and a USI Life Support `USILS.CryoTank250` under it. Bob sits in
+the pod, Jebediah and Valentina in the freezer, Bill in the cryo tank, all awake. Opens only on an install
+with both mods (`modded-cryo`). Built and drift-gated by `harness/tools/build_frozen_crew_lko.py` (`--check`)
+and `harness/lib/test_frozen_crew_lko.py`; no `AddOns/`. Host of `FRZ-1-frozen-crew-across-rewind`.
+
+## eva2-lko-spectrometer (GAME Mode = SANDBOX, derived from eva2-lko-crewed)
+
+The source byte for byte, except its `Title` and the crewless `Kerbal X Probe` (pid 2614652043),
+which gains a 14th part: Station Science's Spectrometron (`StnSciSpectro`) on the free top node of its
+root decoupler, saved while its lights come on (`animTime = 0`, `animSpeed = 0.1`: lit 10 s after the
+ship loads, then switched off by the mod). It needs the mod, so it flies on `modded-parts`. Built and
+drift-gated by `harness/tools/build_eva2_lko_spectrometer.py` (`--check`) and
+`harness/lib/test_eva2_lko_spectrometer.py`; no `AddOns/`. Host of `PP-108-lab-lights-visit-discarded`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 

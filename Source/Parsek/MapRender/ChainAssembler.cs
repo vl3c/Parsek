@@ -73,7 +73,8 @@ namespace Parsek.MapRender
             // CoalesceSameOrbitFragments may return its input BY REFERENCE on the no-merge fast path, so
             // this list must stay read-only - never mutate it). The
             // re-aimed override arrives already coalesced upstream (ReaimSegmentAssembler.ReplaceHeliocentricLeg
-            // -> CoalesceSameOrbitFragments); re-coalescing is idempotent, so keep the call on both branches
+            // -> CoalesceSameOrbitFragments); re-coalescing changes it only where two joined runs come to lie
+            // within the tolerance of each other (seen in no recording), so keep the call on both branches
             // for byte-identical structure.
             List<OrbitSegment> orbitSegs =
                 TrajectoryMath.CoalesceSameOrbitFragments(orbitSegmentsSource) ?? new List<OrbitSegment>();

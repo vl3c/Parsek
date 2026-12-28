@@ -164,6 +164,17 @@ namespace Parsek.Tests
             Assert.Same(effects, PristinePartFxResolver.ReadEffectsNode(part));
         }
 
+        private sealed class ModEngine : ModuleEngines { }
+
+        [Fact]
+        public void PlaysNoEffectsGroup_OnlyTheExactStockModuleEngines()
+        {
+            Assert.True(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModuleEngines)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModuleEnginesFX)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(typeof(ModEngine)));
+            Assert.False(EngineFxBuilder.PlaysNoEffectsGroup(null));
+        }
+
         [Fact]
         public void FilterEffectGroups_MatchingModuleGroups_ReturnsOnlySelectedGroups()
         {
