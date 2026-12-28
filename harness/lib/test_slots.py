@@ -45,8 +45,7 @@ class PortTests(unittest.TestCase):
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
         # modded-minor-planets above them; 50460 and 50480 are taken by PR 3945's two
-        # installs, modded-terrain is above those, 50520 and 50540 are
-        # left to PRs 3954 and 3960, which add an install each).
+        # installs, the later ones are above those; 50540 is modded-starship's and 50580 Ferram's).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -61,6 +60,7 @@ class PortTests(unittest.TestCase):
                           "stock-nofixes": 50420,
                           "modded-minor-planets": 50440,
                           "modded-terrain": 50500,
+                          "modded-strategia": 50520,
                           "modded-range": 50560})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
