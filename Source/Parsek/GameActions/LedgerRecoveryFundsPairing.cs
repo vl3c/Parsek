@@ -157,6 +157,39 @@ namespace Parsek
             return e.valueAfter > e.valueBefore;
         }
 
+        /// <summary>
+        /// True when a recovery-reason change that is not a gain lies in the pairing window
+        /// for this vessel (named for it, or named for none).
+        /// </summary>
+        internal static bool HasRecoveryChargeNear(
+            IReadOnlyList<GameStateEvent> events,
+            double ut,
+            RecoveredVesselIdentity identity)
+        {
+            if (events == null)
+                return false;
+
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                GameStateEvent e = events[i];
+                if (e.eventType == GameStateEventType.FundsChanged
+                    && e.key == LedgerOrchestrator.VesselRecoveryReasonKey
+                    && Math.Abs(e.ut - ut) <= LedgerOrchestrator.VesselRecoveryEventEpsilonSeconds
+                    && !RecoveryPayoutContextStore.IsNotPayoutFundsEventDetail(e.detail)
+                    && !IsGain(e)
+                    && (!identity.HasName
+                        || RecoveryEventSatisfiesIdentityMode(
+                            e, identity, RecoveryEventIdentityMatchMode.RequireMatchingIdentity)
+                        || RecoveryEventSatisfiesIdentityMode(
+                            e, identity, RecoveryEventIdentityMatchMode.RequireNoIdentity)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static bool TryFindRecoveryFundsEventCore(
             IReadOnlyList<GameStateEvent> events,
             double ut,
