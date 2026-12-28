@@ -79,15 +79,16 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 
 ---
 
-## REFLY-START-STRANDS-THE-OTHER-SHIPS-CREW: a Re-Fly removes the other crewed ship and leaves its kerbals without one; on Moderate or Hard they can die [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial, not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
+## REFLY-STRANDED-CREW-CAN-DIE: a Re-Fly leaves the kerbals of the mission's other ship without a ship; on Moderate or Hard they can die before it comes back [FOUND 2026-12-28 by reading the code after the owner's question on Kerbal Memorial; the Missing half was seen in 2026-04, the death was not seen in the game; Re-Fly, crew, high if confirmed; OPEN]
 
-- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard (`docs/parsek-rewind-to-separation-design.md`); its removal is silent.
-- What the code does: `PostLoadStripper.StripVessel` and the disabled-slot strip (`RewindInvoker.SlotStrip.cs`) call `Vessel.Die()` with the crew still aboard, under `SuppressionGuard.Crew` only. That guard hides the events from Parsek; it does not protect the kerbals. No crew rescue runs on the Re-Fly start (`CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly).
-- A loaded ship (decompiled 1.12.5): its kerbals stay Assigned with no ship. Stock's next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). After that `ProtoCrewMember.CheckRespawnTimer` kills them when `MissingCrewsRespawn` is off (Moderate and Hard). The end spawn rescues a Missing kerbal, but takes a Dead one off the ship.
-- An unloaded ship: `Vessel.Die()` calls `MurderCrew()`, so they are Dead at once and a career pays the reputation loss. Whether a sibling is ever unloaded at the strip is not checked; right after a separation it stands beside the flown ship.
-- Same two faults as RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA (its suborbital half) and CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW, both fixed on their own paths only.
-- Not covered: the `refly-split-crewed-*` fixtures have crew respawn on, so Bill and Bob come back Assigned either way.
-- To do: confirm it first, a Re-Fly beside a crewed ship on a save with crew respawn off, one save early in the Re-Fly and more than 2000 s before the other ship's recording ends. Then remove both kinds of ship through `ClaimedVesselRemoval.Remove`, which takes the crew off and sets them Available.
+- What should happen: the ship you do not fly again comes back at the end of its recording with its crew aboard.
+- What the code does: before the load, `RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly` takes every other ship of the separation out of the save, but leaves its kerbals in the roster as Assigned. Nothing frees them on a Re-Fly start: `CrewReservationManager.RescueOrphanedCrew` runs on a plain rewind, a stock revert and Discard Re-Fly only.
+- Stock (decompiled 1.12.5): the next save sets them Missing for 2000 s (`KerbalRoster.ValidateAssignments`). A scene load after that (`KerbalRoster.Init` -> `CheckRespawnTimer`) kills them when `MissingCrewsRespawn` is off (Moderate and Hard).
+- Then the end spawn takes a Dead kerbal off the ship, and with all of its crew dead gives the ship up for good (`VesselSpawner.TryAbandonEndOfRecordingSpawnForDeadCrew`). A Missing kerbal is rescued there (#608 / #609), so only the death does harm.
+- It needs: crew respawn off, a save in the Re-Fly, and a scene load more than 2000 s after that save but before the other ship's recording ends.
+- Side case: a ship of a DISABLED slot is not in the scrub's map and is removed by `Vessel.Die()` after the load (`RewindInvoker.SlotStrip.cs`), which leaves its crew the same way, and for an unloaded ship kills them at once (`MurderCrew`), as in CHAIN-GHOSTING-KILLS-UNLOADED-CLAIMED-CREW.
+- Same fault as the suborbital half of RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, fixed for a removed EVA only.
+- To do: confirm it with the conditions above. Then free the kerbals left without a ship after the Re-Fly load, as the plain rewind does (their reservation keeps them out of the crew lists), and remove a disabled slot's ship through `ClaimedVesselRemoval.Remove`.
 
 ---
 
