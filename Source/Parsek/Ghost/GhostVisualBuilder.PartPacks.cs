@@ -355,6 +355,72 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Poses the clip of each mod module the recorder leaves out, because a stock deploy module owns
+        /// the part's deploy events (<see cref="FlightRecorder.StockPosesDeploy"/>), as the snapshot saved
+        /// it: the model alone may stand open (the dish of the Raidernick packs' Venera 1). A press during
+        /// the recording is not followed.
+        /// </summary>
+        private static void PoseClipsBesideStockDeploy(
+            Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
+            DeployableGhostInfo deployable, HeatGhostInfo heatInfo, LightGhostInfo lightInfo,
+            List<ColorChangerGhostInfo> colorChangerInfos)
+        {
+            if (!FlightRecorder.StockPosesDeploy(prefab)) return;
+            HashSet<Material> materials = null;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null
+                    || !ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                    || !row.ownClip || ModPartModulePoll.IsOneWay(row, module)) continue;
+                int ordinal = 0;
+                for (int i = 0; i < m; i++)
+                    if (prefab.Modules[i] != null && prefab.Modules[i].moduleName == module.moduleName) ordinal++;
+                float position = SavedClipPosition(row, FindModuleNode(partNode, module.moduleName, ordinal));
+                if (float.IsNaN(position)) continue;
+                string clip = ResolveModPartClipName(row, module);
+                ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clip);
+                if (materials == null)
+                {
+                    materials = new HashSet<Material>(
+                        CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
+                    AddDeployColorMaterials(deployable, materials);
+                }
+                ModClipGhostInfo info = samples != null
+                    ? BindModClip(samples, modelRoot, modelNode, cloneMap, materials) : null;
+                // What the recorded deploy moves stays its own.
+                info?.transforms.RemoveAll(
+                    moved => deployable?.transforms != null && deployable.transforms.Exists(own => own.t == moved.t));
+                if (info == null || (info.transforms.Count == 0 && info.colors.Count == 0))
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName, $"clip '{clip}' moves nothing");
+                    continue;
+                }
+                info.kind = ModClipKind.Held;
+                GhostPlaybackLogic.WriteModClip(info, position);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"saved-clip-{partName}-{m}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Saved clip '{0}' pid={1}: module={2} clip='{3}' at {4:F0}, beside the part's stock deploy, " +
+                        "transforms={5} colors={6}", partName, persistentId, module.moduleName, clip, position,
+                        info.transforms.Count, info.colors.Count), 60.0);
+            }
+        }
+
+        /// <summary>Pure: where a deploy row's clip stands by the module's saved state: one of its two ends;
+        /// NaN when nothing readable was saved, and for a one-shot clip that has not played, which leaves
+        /// the model as it is.</summary>
+        internal static float SavedClipPosition(ModPartModuleRow row, ConfigNode moduleNode)
+        {
+            switch (row.Classify(moduleNode?.GetValue(row.stateField)))
+            {
+                case ModPartStateRead.On: return row.deployedTime;
+                case ModPartStateRead.Off: return row.clipStartsState ? float.NaN : row.StowedTime;
+                default: return float.NaN;
+            }
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static float ReadResourceDensity(string resourceName)
         {

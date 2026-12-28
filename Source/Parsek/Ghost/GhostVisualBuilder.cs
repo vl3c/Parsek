@@ -1687,6 +1687,9 @@ namespace Parsek
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
             if (hasModPartModules)
+                PoseClipsBesideStockDeploy(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
                 PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
                     heatInfo, lightInfo, colorChangerInfos);
             if (hasModPartModules)
