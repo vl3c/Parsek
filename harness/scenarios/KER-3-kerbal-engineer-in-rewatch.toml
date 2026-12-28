@@ -3,7 +3,8 @@ id = "KER-3-kerbal-engineer-in-rewatch"
 # =====================================================================================
 # KER-3: KERBAL ENGINEER IN A MISSION REWATCH, FROM THE PAD INTO THE CLIMB.
 # AUTHORED 2026-12-28 (branch `claude/project-thread-v4xnn9`, todo KER-NUMBERS-OF-THE-CAMERA;
-# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux"). NOT FLOWN YET.
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux").
+# LIVE-PROVEN on its first flight, `2026-12-28_1709` (06469b61).
 #
 # WHY BESIDE KER-2. A rewatch starts with the ship on the pad, 20 m under the camera drone, which
 # itself never lands: the mod must read "Landed" and the ship's height, then the climb.
@@ -26,9 +27,9 @@ id = "KER-3-kerbal-engineer-in-rewatch"
 # 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET (todo KER-NUMBERS-OF-THE-CAMERA). A recorded Jumping Flea launch with Kerbal Engineer Redux, then its Mission Rewatch: the mod shows the watched ship landed on the pad in the countdown and climbing after it, with '--' for what needs the real ship."
+description = "LIVE-PROVEN 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA). A recorded Jumping Flea launch with Kerbal Engineer Redux, then its Mission Rewatch: the mod shows the watched ship landed on the pad in the countdown and climbing after it, with '--' for what needs the real ship."
 instanceProfile = "modded-parts"
-tags = ["KER-3", "kerbal-engineer", "modded-parts", "far-watch", "rewatch", "ingame-batch", "kerbin", "sandbox"]
+tags = ["KER-3", "kerbal-engineer", "modded-parts", "far-watch", "rewatch", "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b1-pad-craft"

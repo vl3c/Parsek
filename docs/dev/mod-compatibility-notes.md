@@ -835,6 +835,7 @@ Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Eng
 - A Vessel readout of a later version that is not on the list of path readouts shows "--".
 - While the camera follows no ship (the first ticks of a watch, the seconds after its end), every line about a ship is "--".
 - A ship on the ground shows its speeds over the ground between two ticks (`GroundSpeeds`), not the drone's follow velocity, which is a free fall through both points and reads `g dt / 2` downward for a parked ship (98 m/s at 1000x on Kerbin).
+- On the pad in a Rewatch the mod reads the ship's altitude (74.6 m), as when you fly it there, while stock's altimeter reads the camera's (84.8 m): todo WATCH-ALTIMETER-READS-THE-CAMERA.
 - Landed or splashed is read from the recorded section (`WatchedShipReadings.IsOnSurface`), with the same impact and rendezvous readouts hidden as for a real landed ship.
 - In a career the mod shows itself for a ship with an Engineer or an Engineer part; the watched ship's snapshot is asked (`IsDisplayable`). The Tracking Station level counts as before.
 - In the Tracking Station the mod keeps its reference vessel in a static. A replay's map vessel comes and goes, so a reference that is gone is dropped and the mod takes the ship in focus.
@@ -845,7 +846,7 @@ Todos KER-SWITCH-TO-TARGET-SKIPS-GATES and KER-NUMBERS-OF-THE-CAMERA, Kerbal Eng
 
 **Log** (tag `KerbalEngineer`): `Kerbal Engineer found: version=`, `Kerbal Engineer Switch to Target targetPid= route= modSwitches= intentArmed=`, `readouts show the watched ship rec= vessel=`, `readouts blank: the camera follows no ship`, `readouts back on the ship flown`, `watched ship lent: alt= height= vertical= horizontal= onSurface= water=` (verbose), `career access of the watched ship rec= shown= engineerCounts=`, `Tracking Station reference dropped`.
 
-**Status:** the button: xUnit (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch`, lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452`. The readouts: xUnit (`KerbalEngineerWatchTests`), in-game cell `KerbalEngineerWatch` (lane KER-2, far watch) and lane KER-3 (Mission Rewatch), not flown yet; the career rule and the Tracking Station reference by unit test and reading only.
+**Status:** the button: xUnit (`KerbalEngineerSwitchPatchTests`), in-game cell `KerbalEngineerSwitch`, lane KER-1 on `modded-parts`, live-proven `2026-12-25_1452` and again on `2026-12-28_1712`. The readouts: xUnit (`KerbalEngineerWatchTests`), in-game cell `KerbalEngineerWatch` (lane KER-2, far watch) and lane KER-3 (Mission Rewatch), live-proven `2026-12-28_1705` and `2026-12-28_1709`; the career rule and the Tracking Station reference by unit test and reading only.
 
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.

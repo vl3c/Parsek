@@ -3,7 +3,8 @@ id = "KER-2-kerbal-engineer-in-far-watch"
 # =====================================================================================
 # KER-2: IN A FAR WATCH KERBAL ENGINEER SHOWS THE WATCHED SHIP, OR "--".
 # AUTHORED 2026-12-28 (branch `claude/project-thread-v4xnn9`, todo KER-NUMBERS-OF-THE-CAMERA;
-# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux"). NOT FLOWN YET.
+# docs/dev/mod-compatibility-notes.md "Kerbal Engineer Redux").
+# LIVE-PROVEN `2026-12-28_1705` (06469b61); its first flight skipped the cell, see the status file.
 #
 # THE HOST. FW-20's, with its geometry: `refly-a-recorded`, the Jumping Flea (pid 2905720181) on
 # the pad and the looped Kerbal X ascent past 200 km from relaunchUt+169. The install is
@@ -26,9 +27,9 @@ id = "KER-2-kerbal-engineer-in-far-watch"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET (todo KER-NUMBERS-OF-THE-CAMERA). On refly-a-recorded with Kerbal Engineer Redux, a far watch of the looped Kerbal X ascent from the Jumping Flea on the pad: the mod shows the watched ship's name, altitude, speeds, situation and apoapsis and '--' for what needs the real ship, and the Flea's own numbers before and after."
+description = "LIVE-PROVEN 2026-12-28 (todo KER-NUMBERS-OF-THE-CAMERA). On refly-a-recorded with Kerbal Engineer Redux, a far watch of the looped Kerbal X ascent from the Jumping Flea on the pad: the mod shows the watched ship's name, altitude, speeds, situation and apoapsis and '--' for what needs the real ship, and the Flea's own numbers before and after."
 instanceProfile = "modded-parts"
-tags = ["KER-2", "kerbal-engineer", "modded-parts", "far-watch", "loop-playback", "ingame-batch", "kerbin"]
+tags = ["KER-2", "kerbal-engineer", "modded-parts", "far-watch", "loop-playback", "ingame-batch", "flown", "kerbin"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/refly-a-recorded"
