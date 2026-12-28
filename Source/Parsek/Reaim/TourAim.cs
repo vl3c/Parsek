@@ -22,6 +22,8 @@ namespace Parsek.Reaim
         /// (<see cref="BrokenPlaneTransfer"/>), and the bend itself.</summary>
         internal Vector3d[] Hinge;
         internal BrokenPlaneTransfer.Legs[] Bend;
+        /// <summary>Where the burns of the arcs that keep one are; their two arcs are in <see cref="Bend"/>. Null without any.</summary>
+        internal BurnPlace[] Burns;
         /// <summary>True for a piece whose arc coming in ends where it meets the sphere, not where the turned
         /// recorded way in begins: that point is behind the planet.</summary>
         internal bool[] JumpsIn;
@@ -55,7 +57,7 @@ namespace Parsek.Reaim
     }
 
     /// <summary>Solves the arcs of a <see cref="TourPlan"/> for given times. Pure over its bodies.</summary>
-    internal sealed class TourAimer
+    internal sealed partial class TourAimer
     {
         // The turned edge points move with the turns and the turns with the arcs. They are solved in turn until no
         // point moves by a metre more; the points move an arc's ends by thousandths of its length, so that takes
@@ -119,6 +121,7 @@ namespace Parsek.Reaim
                 tilt[i - 1] = KeptFirstLeg.BendDegrees(normal[i - 1], normal[i]) * Math.PI / 180.0;
                 rollBack[i - 1] = AxisTurn.Shortest(normal[i - 1], normal[i]);
             }
+            ReadBurns();
         }
 
         internal double ExitUT(double[] anchors, int piece) => anchors[piece] + Plan.Pieces[piece].StaySeconds;
@@ -262,9 +265,10 @@ namespace Parsek.Reaim
         /// <summary>
         /// For each arc the direction it had best bend in, zero for none: the one that leaves the least over at the two
         /// pieces next to it, its own bend counted. With <paramref name="everyArcBends"/> zero is no choice where a
-        /// bend can be had: for a launch whose edges do not settle (<see cref="Aim"/>).
+        /// bend can be had: for a launch whose edges do not settle (<see cref="Aim"/>). The places of <paramref name="burns"/> are moved
+        /// to where they fit best too.
         /// </summary>
-        internal Vector3d[] ChooseHinges(double[] anchors, bool everyArcBends = false)
+        internal Vector3d[] ChooseHinges(double[] anchors, bool everyArcBends = false, BurnPlace[] burns = null)
         {
             int arcs = Plan.Arcs.Count;
             var hinge = new Vector3d[arcs];
@@ -275,6 +279,15 @@ namespace Parsek.Reaim
                 {
                     if (Plan.Arcs[a].Stay != null)
                         continue;
+                    if (Plan.Arcs[a].Burn != null)
+                    {
+                        double leavesUT = ExitUT(anchors, a);
+                        MoveTheBurn(a, PlaceOf(a, leavesUT), PlaceOf(a + 1, anchors[a + 1]), anchors[a + 1] - leavesUT, Into(a, arriving), OutOf(a + 1, leaving),
+                            CloseSteps, ref burns[a], out Ends ends);
+                        leaving[a] = ends.Leaving;
+                        arriving[a] = ends.Arriving;
+                        continue;
+                    }
                     int arc = a;
                     double exitUT = ExitUT(anchors, a), seconds = anchors[a + 1] - exitUT;
                     Planets[a].StateAt(exitUT, out Vector3d r1, out Vector3d p1);
@@ -340,9 +353,9 @@ namespace Parsek.Reaim
         /// the turned recorded points on the edges, else between the centres, which is much the same speeds for a
         /// fraction of the work. Null when an arc has no solution, or the edges do not settle.
         /// </summary>
-        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0)
+        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0, BurnPlace[] burns = null)
         {
-            var aim = new TourAim((double[])anchors.Clone());
+            var aim = new TourAim((double[])anchors.Clone()) { Burns = (BurnPlace[])burns?.Clone() };
             int arcs = Plan.Arcs.Count;
             var leaving = new Vector3d?[arcs];
             var arriving = new Vector3d?[arcs];
@@ -384,7 +397,14 @@ namespace Parsek.Reaim
                     settled &= !edgeToEdge || ((aim.StartPos[a] - startWas).magnitude < EdgeSettledMetres
                         && (aim.EndPos[a] - endWas).magnitude < EdgeSettledMetres);
                     aim.Hinge[a] = hinges[a];
-                    if (!Solve(a, aim.StartPos[a], aim.EndPos[a], anchors[a + 1] - ExitUT(anchors, a), hinges[a],
+                    if (Plan.Arcs[a].Burn != null)
+                    {
+                        if (!SolveOverTheBurn(a, aim.StartPos[a], aim.EndPos[a], anchors[a + 1] - ExitUT(anchors, a), burns[a], out aim.Bend[a]))
+                            return null;
+                        aim.StartVel[a] = aim.Bend[a].V1;
+                        aim.EndVel[a] = aim.Bend[a].V2;
+                    }
+                    else if (!Solve(a, aim.StartPos[a], aim.EndPos[a], anchors[a + 1] - ExitUT(anchors, a), hinges[a],
                             out aim.StartVel[a], out aim.EndVel[a], out aim.Bend[a]))
                         return null;
                     leaving[a] = aim.StartVel[a] - fromVel[a];
@@ -406,7 +426,7 @@ namespace Parsek.Reaim
             {
                 if (Plan.Arcs[a].Stay != null)
                     continue;
-                aim.SpeedMisfit += (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
+                aim.SpeedMisfit += Plan.Arcs[a].Burn != null ? Math.Abs(BurnMisfit(a, aim.Bend[a])) : (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.Bend[a].BendDeg);
                 Misfit(leaving[a].Value, Plan.Pieces[a], Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
                 Misfit(arriving[a].Value, Plan.Pieces[a + 1], Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
@@ -665,13 +685,14 @@ namespace Parsek.Reaim
                 : Wrap180(turnDeg + BearingDeg(MoonPlace(piece, tie.Body, tie.RecordedUT))
                 - BearingDeg(MoonPlace(piece, tie.Body, anchorUT + Plan.Pieces[piece].PlayedSinceAnchor(tie.RecordedUT))));
 
-        private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece] != null && !tie.IsExact;
+        // A moon that has no say in the launch is measured as one the ship is not aimed at, or the day it leaves would change.
+        private bool IsAimedAt(int piece, in TourTie tie) => Plan.MoonAims[piece]?.LimitsTheLaunch == true && !tie.IsExact;
 
         /// <summary>True when no moon is out of reach of the burn a ship may make on its coasts to and from it.</summary>
         internal bool ReachesItsMoons(TourAim aim)
         {
             for (int i = 0; i < Plan.Pieces.Count; i++)
-                if (Plan.MoonAims[i] != null && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
+                if (Plan.MoonAims[i] != null && Plan.MoonAims[i].LimitsTheLaunch && !Plan.MoonAims[i].CoastsOf(Plan.Pieces[i], aim.AnchorUT[i]).Meets(aim.TurnDeg[i]))
                     return false;
             return true;
         }

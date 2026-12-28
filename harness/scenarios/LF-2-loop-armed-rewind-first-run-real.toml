@@ -273,13 +273,19 @@ required  = [
   # asteroid 6.15e9 m away: `Physics->Beyond`, and the completion read `ghostWasActive=False`).
   # The claim is the ENGINE's: the first run is built and placed as an ordinary ghost, which
   # the pre-fix engine never did (it skipped the member as `unit-span-clock-unresolved`).
-  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*?\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=0 beforeFirstInstance=1 \\[owner=#0 members=1 (?:(?!Loop units live at UT=)[\\s\\S])*?phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created[\\s\\S]*?PlaybackCompleted index=0 vessel=Mining Rover RC ghostWasActive=(?:True|False) pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*?Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*?MISSIONMARK label=lf2-firstrun-count-1-pid-\\1-spawned-true [\\s\\S]*?MISSIONMARK label=lf2-flightseam-count-1-pid-\\1-spawned-true ",
+  # EITHER LINE proves it (2026-12-27, run `2026-12-27_1946`): `MeshSpawned` comes only when all
+  # 27 parts fit into the engine's 4 ms build budget of ONE frame. When the build is split over
+  # frames (24/27 there), the next frame finds the ghost placed and hides it by distance before
+  # the mesh is done, and `GuardSkip ... reason=hidden-by-zone_distance=` is the engine's line for
+  # that. It is written on the ORDINARY in-range path only (`GhostPlaybackEngine.RenderInRangeGhost`,
+  # after the first spawn); a loop copy's reads `loop-hidden-by-zone`.
+  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*?\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=0 beforeFirstInstance=1 \\[owner=#0 members=1 (?:(?!Loop units live at UT=)[\\s\\S])*?(?:phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created|phase=GuardSkip [^\\r\\n]*ghostIndex=0 [^\\r\\n]*reason=hidden-by-zone_distance=[0-9]+m vessel=Mining_Rover_RC )[\\s\\S]*?PlaybackCompleted index=0 vessel=Mining Rover RC ghostWasActive=(?:True|False) pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*?Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*?MISSIONMARK label=lf2-firstrun-count-1-pid-\\1-spawned-true [\\s\\S]*?MISSIONMARK label=lf2-flightseam-count-1-pid-\\1-spawned-true ",
   # The loop itself goes on after the first run: the unit is live before the first-run mark.
   "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*?scene=Flight: live=0 beforeFirstInstance=1 [\\s\\S]*?\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=1 beforeFirstInstance=0(?:(?!MISSIONMARK label=lf2-flightseam)[\\s\\S])*?MISSIONMARK label=lf2-firstrun-count",
   # The render witness on its own, independent of the new log line: after the rewind the
   # first-run ghost is built BEFORE its ordinary completion (the pre-fix engine built nothing
   # until the loop's first copy, after the first run's completion).
-  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created[\\s\\S]*PlaybackCompleted index=0 vessel=Mining Rover RC [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*MISSIONMARK label=lf2-firstrun-count",
+  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*(?:phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created|phase=GuardSkip [^\\r\\n]*ghostIndex=0 [^\\r\\n]*reason=hidden-by-zone_distance=[0-9]+m vessel=Mining_Rover_RC )[\\s\\S]*PlaybackCompleted index=0 vessel=Mining Rover RC [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*MISSIONMARK label=lf2-firstrun-count",
   # Rewind #2 with the loop armed strips it again.
   "MISSIONMARK label=lf2-rewound2-count-1-pid-0-spawned-false ",
   # THE CLAIM: 1x Space Center time re-spawns the first run exactly once (through the ordinary

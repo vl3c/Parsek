@@ -68,7 +68,7 @@ namespace Parsek.Tests.Race
         {
             string text = SpecText(lane);
             return Regex.Match(text, "from = \"fixtures/race-overlay/(.+)\"").Groups[1].Value
-                + "/slot" + Regex.Match(text, "(?m)^slot = (.+)$").Groups[1].Value;
+                + "/slot" + Regex.Match(text, "(?m)^slot = ([0-9]+)").Groups[1].Value;
         }
 
         private static RaceLink Link(string lane, out ConfigNode mark) => RaceOverlayTests.Link(Overlay(lane), out mark);

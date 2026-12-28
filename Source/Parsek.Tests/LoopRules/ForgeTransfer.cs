@@ -13,7 +13,7 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal sealed class ForgeTransfer
     {
-        internal enum NodeKind { Start, Pass, End }
+        internal enum NodeKind { Start, Pass, End, Burn }
 
         /// <summary>Where the ship is when it burns to leave: an orbit, or the top of a climb from a turning ground.</summary>
         internal sealed class StartOrbit
@@ -54,6 +54,9 @@ namespace Parsek.Tests.LoopRules
             /// <summary>When the ship burns, passes or arrives. Of a start inside its own sphere it is the time wanted, and the
             /// nearest time the orbit points the right way is used.</summary>
             internal double UT;
+
+            /// <summary>Of a burn on the way: where, round the common body.</summary>
+            internal Vector3d Place;
 
             internal Vector3d VIn, VOut;
             internal ForgeConic In, Out;
@@ -155,13 +158,25 @@ namespace Parsek.Tests.LoopRules
                 r1 = p + top.Pos;
                 normal = Vector3d.Cross(p, v).normalized;
             }
+            else if (a.Kind == NodeKind.Burn)
+            {
+                r1 = a.Place;
+                v1 = a.VIn;
+                normal = Vector3d.Cross(r1, v1).normalized;
+            }
             else
             {
                 a.Start.At(sky, t1, out r1, out v1);
                 normal = Vector3d.Cross(r1, v1).normalized;
             }
 
-            if (ins.Count == 0)
+            if (b.Kind == NodeKind.Burn)
+            {
+                if (!ForgeSky.TryArc(sky.Mu(common), r1, t1, b.Place, b.UT, normal, out mid)) { Why = "no arc round " + common; return false; }
+                b.In = mid;
+                b.VIn = mid.Vel(b.UT);
+            }
+            else if (ins.Count == 0)
             {
                 // To an orbit round the common body: the ship leaves so that this place is the far end of its way and the
                 // wanted radius the other end.
@@ -221,7 +236,7 @@ namespace Parsek.Tests.LoopRules
         {
             double mu = sky.Mu(n.Body), edge = sky.Soi(n.Body);
             // A speed too low to cross the edge says nothing about the way before it has nearly settled.
-            if (Turns < 40 && n.Kind != NodeKind.Pass)
+            if (Turns < 40 && n.Kind != NodeKind.Pass && n.Kind != NodeKind.Burn)
             {
                 double rp = n.Kind == NodeKind.End ? n.Rp : n.Start.Conic.Pos(n.UT).magnitude, slowest = 1.01 * Math.Sqrt(2.0 * mu * rp / (edge * (edge + rp)));
                 if (inEdge != null && n.VIn.magnitude < slowest) n.VIn *= slowest / n.VIn.magnitude;
@@ -229,6 +244,7 @@ namespace Parsek.Tests.LoopRules
             }
             switch (n.Kind)
             {
+                case NodeKind.Burn: return true;
                 case NodeKind.Start:
                     if (outEdge == null) return true;
                     // The place of the burn decides the lowest radius and the plane, and both decide the place.

@@ -420,7 +420,8 @@ the updates below record how each verb arrived.
 > framing set: index=... distance=... pitchDeg=... headingDeg=...` read back from the camera
 > before stock's own pitch clamp runs. The framing is not stored in the watch controller's
 > per-mode camera state, so a later automatic camera-mode change can restore that mode's
-> remembered distance.
+> remembered distance. In a Mission Rewatch the verb frames the ghost already watched and refuses
+> any other `REJECTED far-watch-active` (EVA-27, 2026-12-28); a plain far watch refuses it outright.
 
 > Update (ships at every window, 2026-12-24): `EnterWatchMode` also takes `rec=<recording id>`,
 > as `FarWatch op=start` / `op=markermenu` / `op=iconmenu` do, and on all of them `rec=` and
@@ -727,6 +728,13 @@ the updates below record how each verb arrived.
 > (multiplayer R1-28), `all` when left out. New refusals `mods-missing`, `mods-not-allowed`, `mods-mixed`
 > and `content-table-missing`, new payload keys `mods` and, of a join, `gameModsChanged`. Contract in
 > `#### RaceSetup`.
+
+> Update (`InvokeRewind reflyFault=ship-missing`, 2026-12-27): no new verb. `InvokeRewind` gains an
+> OPTIONAL `reflyFault=ship-missing` that makes the Re-Fly wait for a ship no save holds
+> (`RewindInvoker.ArmAutomationShipMissingFault`, armed seam only, taken by that Re-Fly's post-load
+> phase), so lane RF-31 can fly a Re-Fly that fails after its load; the step then ends
+> `ERROR rewind-failed`. Absent, nothing changes. Any other value is
+> `REJECTED msg=refly-fault-arg-invalid`. Mirrored by `InvokeRewindFaultSourceSyncTests`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
@@ -1780,7 +1788,7 @@ route with two or more stops shows between ticks: a one-stop run is dispatched a
 in one tick.
 
 **`cargo`** (added 2026-12-27) is a cargo row of the route's details: its tick (`deliver=`) and its
-`Spaces: - N +` stepper (`spaces=`), either or both, through the click body the window uses
+`Slots: - N +` stepper (`spaces=`), either or both, through the click body the window uses
 (`RouteCargoConfig`). It works in every route status, a ship under way included, and answers with
 `stop`, `item`, `isPart`, `deliver` and `spaces` as they are afterwards. The settings read back
 through `ListHandles kind=routes` (`route<i>cargo`).
@@ -5766,14 +5774,18 @@ way a player clicks them, and read the part's module state back.
 stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|activate|explode|chute|
 transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|takedata|collectall|takeall>
 [part=<part name>]
-[converter=<ConverterName>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
+[converter=<ConverterName>] [experiment=<experimentID>] [all=true] [pid=<persistentId>] [partPid=<part persistentId>]
 [resource=<R>] [expectSnapshot=true|false rec=<recordingId> tolerance=<abs>]`, issued in FLIGHT. `button=` REQUIRED, closed,
 case-sensitive (`partaction-button-arg-missing` / `-arg-invalid`); `part=` is the part's runtime
 name (dot form, `Decoupler.1`), REQUIRED for every button but `undock`
 (`partaction-part-arg-missing`), OPTIONAL for `undock`; `converter=` OPTIONAL and only for
 `startconverter` / `stopconverter` (on any other button `partaction-converter-arg-unexpected`):
 it keeps the converter modules whose `BaseConverter.ConverterName` equals it (exact, ordinal), so
-a part with several converters (the Convert-O-Tron's four) names one; `all=` OPTIONAL, closed to
+a part with several converters (the Convert-O-Tron's four) names one; `experiment=` OPTIONAL and only
+for `experiment` (on any other button `partaction-experiment-arg-unexpected`): it keeps the
+`ModuleScienceExperiment` whose `experimentID` equals it, so an EVA kerbal, whose part carries the
+surface sample and every EVA kit experiment, names one, and an id no module on the named part
+carries is `partaction-experiment-not-found`; `all=` OPTIONAL, closed to
 the string `true` (any other value, a TOML bool included since step args are sent with
 `str(value)`, is `partaction-all-arg-invalid`), allowed on every button but `undock`,
 `decouple` and `controlfrom`, whose one press reshapes or re-points the vessel

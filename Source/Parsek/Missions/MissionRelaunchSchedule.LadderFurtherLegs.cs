@@ -44,6 +44,7 @@ namespace Parsek
         // At the station of further leg `leg`.
         private double LadderFurtherError(in LadderLaunch launch, int leg)
             => launch.Meeting != null ? launch.Meeting.LeftoverAtLaterDock(leg + 2)
+                : launch.TurnedWaits != null ? LadderTurnedError(launch, leg + 1)
                 : LadderFurtherError(launch, ladder.FurtherLegs[leg].Station);
 
         private double LadderFurtherError(in LadderLaunch launch, in StationLadderStrict station)

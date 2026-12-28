@@ -44,7 +44,8 @@ class PortTests(unittest.TestCase):
         # modded-bluedog and, after a gap, modded-discovery, modded-procedural and
         # modded-nertea; modded-b9aero and modded-stations at the bases their brief of
         # 2026-12-24 gave them, stock-nofixes and
-        # modded-minor-planets above them).
+        # modded-minor-planets above them; 50460 and 50480 are taken by PR 3945's two
+        # installs, modded-terrain and modded-strategia are above those).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -57,7 +58,9 @@ class PortTests(unittest.TestCase):
                           "modded-b9aero": 50360,
                           "modded-stations": 50380, "modded-usi": 50400,
                           "stock-nofixes": 50420,
-                          "modded-minor-planets": 50440})
+                          "modded-minor-planets": 50440,
+                          "modded-terrain": 50500,
+                          "modded-strategia": 50520})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))
@@ -74,6 +77,8 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-discovery-2"), ("modded-discovery", 2))
         self.assertEqual(slots.krpc_ports("modded-usi", 1), (50400, 50401))
         self.assertEqual(slots.parse_slot_name("modded-usi-2"), ("modded-usi", 2))
+        self.assertEqual(slots.krpc_ports("modded-terrain", 1), (50500, 50501))
+        self.assertEqual(slots.parse_slot_name("modded-terrain-2"), ("modded-terrain", 2))
         self.assertEqual(slots.krpc_ports("stock-nofixes", 1), (50420, 50421))
         self.assertEqual(slots.parse_slot_name("stock-nofixes-2"), ("stock-nofixes", 2))
         self.assertEqual(slots.krpc_ports("modded-restock", 1), (50060, 50061))

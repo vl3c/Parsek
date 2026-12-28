@@ -939,6 +939,7 @@ class PartParitySourceSyncTests(unittest.TestCase):
                            ("AtlasKeys", pp.ATLAS_KEYS), ("ViewKeys", pp.VIEW_KEYS),
                            ("StructureKeys", pp.STRUCTURE_KEYS),
                            ("RendererRefKeys", pp.RENDERER_REF_KEYS),
+                           ("RenderedDiffKeys", pp.RENDERED_DIFF_KEYS),
                            ("TransformDiffKeys", pp.TRANSFORM_DIFF_KEYS),
                            ("SetupKeys", pp.SETUP_KEYS), ("ManifestKeys", pp.MANIFEST_KEYS),
                            ("ControlKeys", pp.CONTROL_KEYS),
@@ -3807,6 +3808,12 @@ class FxJudgeTests(unittest.TestCase):
         c = pp.judge_case(_fx_case(event={"flame": FX_DARK})[0])
         self.assertEqual(pp.VERDICT_FAIL, c.verdict)
         self.assertEqual({"event:%s:flame:fx-missing" % v for v in pp.FX_VIEWS}, set(c.reasons))
+        # A Waterfall plume the ghost keeps switched off: the mesh difference is no finding of its
+        # own (an engine that is off has it too), the dark picture of a burning engine is.
+        doc = _fx_case(event={"flame": FX_DARK})[0]
+        doc["structure"] = dict(doc["structure"], renderedDiffers=[
+            {"key": "model/plume", "field": "rendered", "real": "true", "ghost": "false", "nonVisual": "fx"}])
+        self.assertEqual(pp.VERDICT_FAIL, pp.judge_case(doc).verdict)
 
     def _faint(self, real_px, ghost_px, context="air"):
         """A case whose smoke is a one-sample smear on each side: an envelope, no core."""

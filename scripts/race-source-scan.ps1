@@ -30,10 +30,13 @@ $raceControllerPattern = 'ParsekRace*.cs'
 # string over the active code after `#endif`. Every other directive word is refused too.
 $raceAllowedDirectives = @('region', 'endregion', 'pragma', 'nullable')
 
-$script:rlSpecial = [char[]]@('/', "'", '"', '$', '@', '{', '}', '#')
+# Outside a hole a brace is plain code.
+$script:rlSpecial = [char[]]@('/', "'", '"', '$', '@', '#')
 # In a hole the brackets and ':' matter too: a ':' outside every bracket starts the format
 # clause, which is literal text up to the closing '}'.
 $script:rlHoleSpecial = [char[]]@('/', "'", '"', '$', '@', '{', '}', '#', '(', ')', '[', ']', ':')
+# What ends a run of plain text inside a string literal.
+$script:rlLiteralSpecial = [char[]]@('\', '"', '{', '}', [char]10)
 $script:raceTypeRefRe = [regex]::new('(?<![A-Za-z0-9_.])([A-Z][A-Za-z0-9_]*)\s*\.')
 $script:raceAliasRe = [regex]::new('^\s*(?:global\s+)?using\s+@?([A-Za-z_][A-Za-z0-9_]*)\s*=')
 
@@ -89,13 +92,15 @@ function Invoke-RaceLexCode([bool]$InHole) {
         $next = $t.IndexOfAny($special, $script:rlI)
         if ($next -lt 0) { $next = $t.Length }
         if ($next -gt $script:rlI) {
-            [void]$script:rlM.Append($t, $script:rlI, $next - $script:rlI)
-            [void]$script:rlK.Append($t, $script:rlI, $next - $script:rlI)
+            # Never Append(text, start, count): PowerShell picks the char[] overload and copies the whole file for it.
+            $run = $t.Substring($script:rlI, $next - $script:rlI)
+            [void]$script:rlM.Append($run)
+            [void]$script:rlK.Append($run)
             $script:rlI = $next
             continue
         }
         $c = $t[$script:rlI]
-        $n = Get-RaceAt ($script:rlI + 1)
+        if (($script:rlI + 1) -lt $t.Length) { $n = $t[$script:rlI + 1] } else { $n = [char]0 }
         if ($c -ceq [char]'#' -and (Test-RaceAtLineStart $script:rlI)) {
             $w = $script:rlI + 1
             while ($w -lt $t.Length -and ($t[$w] -ceq [char]32 -or $t[$w] -ceq [char]9)) { $w++ }
@@ -150,7 +155,8 @@ function Invoke-RaceLexCode([bool]$InHole) {
                 return
             }
         }
-        Add-RaceBoth $c
+        [void]$script:rlM.Append($c)
+        [void]$script:rlK.Append($c)
         $script:rlI++
     }
     if ($InHole) { throw (New-RaceLexError 'an unterminated interpolation hole') }
@@ -211,8 +217,17 @@ function Invoke-RaceLexString {
     while ($true) {
         $p = $script:rlI
         if ($p -ge $t.Length) { throw (New-RaceLexError 'an unterminated string literal') }
+        # A run of plain text is blanked in one step, not with a call for each character.
+        $next = $t.IndexOfAny($script:rlLiteralSpecial, $p)
+        if ($next -lt 0) { $next = $t.Length }
+        if ($next -gt $p) {
+            [void]$script:rlM.Append([char]32, $next - $p)
+            [void]$script:rlK.Append($t.Substring($p, $next - $p))
+            $script:rlI = $next
+            continue
+        }
         $c = $t[$p]
-        $n = Get-RaceAt ($p + 1)
+        if (($p + 1) -lt $t.Length) { $n = $t[$p + 1] } else { $n = [char]0 }
         if ((-not $verbatim) -and $c -ceq [char]92) {
             if (($p + 1) -ge $t.Length -or $n -ceq [char]10) { throw (New-RaceLexError 'an escape at the end of a line') }
             Add-RaceBlank $c

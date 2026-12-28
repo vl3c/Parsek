@@ -93,6 +93,7 @@ namespace Parsek
 
         internal override MoonTurn Moon => moon;
         internal override string Name => "moon round trip";
+        internal override IEnumerable<LowOrbitWait> LowOrbitWaits => Array.ConvertAll(ways.All(), way => way?.LowOrbit);
 
         /// <summary>The share of the station's laps a launch can be taken on, of those asked (0 to 1).</summary>
         internal double UsableShare { get; private set; }

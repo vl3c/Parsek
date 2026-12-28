@@ -236,6 +236,7 @@ const oldMoons = (shift, C2) => {
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. At every station after that it waits docked for whole laps until the next one is in place (oldLaps).
+// Where the path turned with the station the ship leaves gets there sooner and keeps it docked no longer, it flies that (oldTurnedOn).
 // `up`: the shift of a turned launch from the ground (oldTurned), whose first trip is flown as recorded.
 function oldCircling(R, d, up = 0) {
   const o = [];
@@ -245,6 +246,11 @@ function oldCircling(R, d, up = 0) {
       turn = (up * R.P[0].o.w) / l.Y.o.w,
       sh = i ? pd - R.legs[i - 1].e0 + (i > 1 && oldNext(R) ? oldLaps(l, pd - R.legs[i - 1].e0 - turn) : 0) : up;
     let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
+    const t = r && i && !up && oldTurnedOn(l, pd, r);
+    if (t) {
+      o.push(t);
+      return;
+    }
     if (!r) {
       const climb = l.kind == "hop" ? 0 : l.X.up,
         dn = l.kind == "hop" ? 0 : l.Y.dn,
@@ -268,6 +274,16 @@ function oldCircling(R, d, up = 0) {
     o.push(r);
   });
   return o;
+}
+// Trip l on a path turned with the station the ship docked at `pd`, from the first time after a stop of 10 seconds that the next one stands to it
+// as recorded. Nothing when `r`, circling, docks as soon or leaves the station sooner.
+function oldTurnedOn(l, pd, r) {
+  if (l.kind != "same" || l.X.g || l.Y.g) return null;
+  const q = Math.abs(1 / l.X.o.T - 1 / l.Y.o.T);
+  if (q * l.X.o.T < 1e-7) return null;
+  const sh = Math.ceil((pd + 10 - l.s0) * q - 1e-9) / q;
+  if (l.e0 + sh > r.dock - 1 || l.s0 + sh > r.L + 1e-6) return null;
+  return { l, due: 0, x: 0, n: 0, Tp: r.Tp, nb: 0, L: l.s0 + sh, G: l.s0 + sh + l.X.up, dock: l.e0 + sh, E: l.e0 + sh - l.Y.dn, off: 0, miss: 0 };
 }
 // The time in whole laps docked at the station of trip l that bring the next one within a 120th of its lap of its recorded
 // place, `late` seconds behind it without them. 0 when 1,024 laps do not: the trip is then flown as recorded.
@@ -858,7 +874,7 @@ const GAME = {
     st: "Built for a route round one body. A looped mission that starts at the first station waits until both line up, and never circles.",
   },
   "next-station": {
-    old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel. When the path turned with the station it leaves gets there sooner and the ship stays docked no longer, it waits docked for that instead, at least 10 seconds.",
     st: "Built for a route round one body. A looped mission waits docked at every station for the next one, and never circles; of a stay longer than a lap it leaves out all but one lap first. While docked the ship stands on the real station's port and leaves from there, for routes and looped missions (not in flights recorded without a place beside the station).",
   },
   "orbit-to-landing": {
@@ -911,7 +927,7 @@ const GAME = {
     st: "Built: no lap is left out or added while the lander is away.",
   },
   "past-a-far-moon": {
-    st: "Built for one moon passed before a level station round its planet. The picture shows the path past the moon in a simple form.",
+    st: "Built for one moon passed before a level station round its planet, or before a landing on it. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
     old: "Turns every part near a planet and aims the paths round the Sun anew, for a launch that fits cleanly. This picture still shows the older game: flown as recorded, with the planets where they happen to be.",
@@ -1023,12 +1039,15 @@ function today(R, l, i, text) {
     return "As recorded. After added or left out laps it first circles until its place is under it: less than a lap in a level orbit.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// a way in past a moon, then down to the ground of its planet
+const PASSES =
+  "Turns the way in so that the ship lands on its place, and meets the moon with a small burn on the way to it and one on the way from it. Past a moon that goes round at its own pace it arrives up to one lap of the moon later.";
 // what the table of the page says about trip i: today's rule, and how much of the ideal one is built
 function game(R, l, i, id) {
   const { old = "Not worked out.", st } = GAME[id],
     ground = oldByGround(R);
   return {
-    old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
+    old: l.past && l.Y.g ? PASSES : !GAME[id].old || l.tour ? old : today(R, l, i, old),
     st: ground && i < 2
       ? "Built, for looped missions too, for a flight from one station by the ground to another. A third station is not timed."
       : oldDown(R)

@@ -92,7 +92,7 @@ namespace Parsek.Tests.LoopRules
             flight.NowUT += laterSeconds;
             flight.AsRoute();
             Assert.True(flight.Refusal == null, flight.Refusal);
-            At(Set(), flight.NowUT);
+            At(flight.EveryUnit, flight.NowUT);
             source = Source();
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Parsek.Logistics;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
@@ -437,6 +438,16 @@ namespace Parsek.Tests
             finally { Dump(numbers ?? new Numbers()); }
             AssertFlight(n);
             AssertRuns(n);
+            AssertTheLaneReadsTheLaunchLine("LSD-14-route-round-trip-docked-wait.toml", lines);
+        }
+
+        /// <summary>The lane's pattern for the line of the first launch, less the marks round it, finds that line as the code writes it.</summary>
+        internal static void AssertTheLaneReadsTheLaunchLine(string lane, List<string> lines)
+        {
+            const string launch = "Route station ladder: ";
+            string pattern = Assert.Single(DepartureTurnLaneSyncTests.Patterns(DepartureTurnLaneSyncTests.ReadSpec(lane), "required"), p => p.Contains(launch));
+            pattern = pattern.Substring(pattern.IndexOf(launch, StringComparison.Ordinal));
+            Assert.True(lines.Any(l => Regex.IsMatch(l, pattern)), pattern + "\n" + string.Join("\n", lines.Where(l => l.Contains(launch))));
         }
 
         // STY-0's flight `2026-12-23_0128`, from its log.

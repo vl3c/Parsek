@@ -33,7 +33,8 @@ namespace Parsek
         /// <summary>The recorded dates between which it goes back to its own path.</summary>
         internal double? LeavesFromUT, LeavesUntilUT;
         /// <summary>For a launch aimed at where the station is now (<c>then</c>): the orbit the station was on when the ship was
-        /// recorded, read at the recorded dates, and the station's place less that, in the frame of the orbits. On its own path
+        /// recorded, read at the recorded dates, and the station's place less that, in the frame of the orbits. With no station's
+        /// recording it is the ship that let this one go, or the orbit it comes down from. On its own path
         /// the ship is moved along then: it is as far from the station as it was. Null for a path that is only turned.</summary>
         internal OrbitSegment? Then;
         internal double ThenX, ThenY, ThenZ;

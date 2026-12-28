@@ -31,10 +31,10 @@ namespace Parsek
         /// The hand-over of a loop that sent copies of its flight one after the other and now flies one ship at a time:
         /// every ship under way at <paramref name="fromUT"/> flies to its end, no other one leaves meanwhile, and the first
         /// launch of today's timing comes when the last of them is over. A loop whose copies are no even row keeps the clock it
-        /// has, <paramref name="before"/>, until it is switched on again: a ship is never dropped.
+        /// has (<paramref name="TryKeepEarlier"/>) until it is switched on again: a ship is never dropped.
         /// </summary>
         private static bool TryFinishAllShips(
-            Mission mission, UnitBuild Build, in UnitTiming before, in GhostPlaybackLogic.LoopUnit earlier, double fromUT,
+            Mission mission, UnitBuild Build, EarlierBuild TryKeepEarlier, in GhostPlaybackLogic.LoopUnit earlier, double fromUT,
             out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
         {
             double step = earlier.OverlapCadenceSeconds, span = GhostPlaybackLogic.PlayedSpanSeconds(earlier);
@@ -59,7 +59,7 @@ namespace Parsek
             }
             return fits
                 ? Build(UnitTiming.From(untilUT, new GhostPlaybackLogic.EarlierLoopRun(flying, untilUT, untilUT)), out unit, out memberArray)
-                : Build(before, out unit, out memberArray);
+                : TryKeepEarlier(out unit, out memberArray);
         }
 
         /// <summary>

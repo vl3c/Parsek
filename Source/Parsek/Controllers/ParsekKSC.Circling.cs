@@ -24,7 +24,7 @@ namespace Parsek
             if (!shift.IsNone && (tailTurnLookup == null
                     || !tailTurnLookup(circling.Orbit.bodyName, shift, out turn)))
                 return true;
-            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, mu, turn, out LoopCirclingCarry carry))
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, mu, turn, out LoopCirclingCarry carry, drawsTheRecording: true))
                 return true;
             pose.WorldPos = carry.Place(bodyPos, pose.WorldPos);
             pose.WorldRot = carry.Turn(pose.WorldRot);

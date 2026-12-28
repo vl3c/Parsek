@@ -223,6 +223,13 @@ namespace Parsek.Reaim
             TourArc arc = plan.Arcs[a];
             double leftUT = aim.AnchorUT[a] + plan.Pieces[a].StaySeconds, arrivesUT = aim.AnchorUT[a + 1];
             plan.Pieces[a].LeadOut?.Fly(bodies.Find(plan.Pieces[a].Planet), aim.Turn[a], leftUT, plan.Root, drawn);
+            if (arc.Burn != null)
+            {
+                double burnsUT = leftUT + aim.Bend[a].HingeSeconds;
+                AddSide(plan, arc.Burn.Before, arc.Burn.FromUT, aim.StartPos[a], aim.StartVel[a], leftUT, burnsUT, cuts, waits, drawn);
+                AddSide(plan, arc.Burn.After, arc.EndUT, aim.Bend[a].HingePos, aim.Bend[a].HingeVelOut, burnsUT, arrivesUT, cuts, waits, drawn);
+                return;
+            }
             double longer = arrivesUT - leftUT - arc.Seconds;
             double from = arc.StartUT, liveMinusRecorded = leftUT - arc.StartUT;
             if (longer < 0.0)
@@ -244,6 +251,29 @@ namespace Parsek.Reaim
                 }
             }
             AddStretch(plan, aim, a, leftUT, arrivesUT - arc.EndUT, from, arc.EndUT, drawn);
+        }
+
+        // One side of a burn on an arc: up to it the clock is that of the ship that left, so the burn is played when it is made, and
+        // from it that of the ship that arrives. Each makes up for its own time with one cut or wait, before the burn begins.
+        private static void AddSide(TourPlan plan, in TourArc side, double coastEndsUT, Vector3d position, Vector3d velocity, double startsLiveUT, double endsLiveUT,
+            List<LoopCut> cuts, List<LoopInsert> waits, List<OrbitSegment> drawn)
+        {
+            TwoBodyOrbit.TryCreate(position, velocity, plan.RootMu, startsLiveUT, out TwoBodyOrbit orbit);
+            double longer = endsLiveUT - startsLiveUT - side.Seconds, stops = side.StartUT, goesOn = stops;
+            if (longer < 0.0)
+            {
+                stops = Math.Max(Math.Min(Math.Max(side.CoastMiddleUT + 0.5 * longer, side.StartUT), coastEndsUT + longer), side.StartUT);
+                goesOn = stops - longer;
+                cuts.Add(new LoopCut { StartUT = stops, LengthSeconds = -longer });
+            }
+            else if (longer > 0.0)
+            {
+                stops = goesOn = side.CoastMiddleUT;
+                waits.Add(Wait(stops, longer));
+            }
+            if (longer != 0.0)
+                drawn.Add(InRecordedTime(orbit, plan.Root, startsLiveUT - side.StartUT, side.StartUT, stops + PastTheHoldSeconds));
+            drawn.Add(InRecordedTime(orbit, plan.Root, endsLiveUT - side.EndUT, longer > 0.0 ? goesOn + PastTheHoldSeconds : goesOn, side.EndUT));
         }
 
         // Where the clock stands in an arc that is longer than recorded: in the middle of the coast, or moved to end before

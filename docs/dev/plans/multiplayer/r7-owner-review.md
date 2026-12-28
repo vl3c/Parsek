@@ -737,6 +737,16 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *A mistake of the test, not of the game:* the probe that stands for the own game did not turn a dropped stage of a tour with its launch, as `GhostPlaybackEngine` does (`TakesLaunchCut`), and had it 136 degrees away for 7 s.
 - *Proof:* `LoopRules/LaunchListTests` (`ToldRoutes`), `LoopRules/LaunchStretchesTests`, `StandingLoopLaunchesTests`, `LoopLaunchesTests`, `RivalListedLaunchTests`, `StockOrbitLimitsTests`. `RACE-53` flies a route past Eve to Duna (green, run 2026-12-28_1700); no lane shows two turns.
 
+**As built, main's loop rules of 2026-12-28** (merged that day; design 7.7)
+
+- *What changed in the own game:* a ship that leaves its station flies a coast aimed from where the station is now (`StationLeaveCoast`), a way down may begin beside the recorded place (`WayDownCoast`), and a landing
+  past a moon meets that moon at every launch (`MoonArrivalAim`), with what the ship lets go on the way.
+- *Told by the words there are:* an orbit of a launch is told as before. A sample that the launch puts on an aimed coast is told to be on it, and one that moves along with something (the station it leaves, the coast it comes
+  down from, the ship that let it go) as beside a station that nobody sees, by its two orbits, then and now (`then` in a `BESIDE`), both by the clock of the ship (`clock = ship`), which may hurry. Nothing new in the file.
+- *Not shown for some seconds:* a stage whose ship was recorded on no orbit when it let it go. Its place could not be told, so it appears once it is on its own orbit; the log says `let go past a moon, not shown until on its own orbit`.
+- *Told now:* 74 of the 76 loops. *How exact:* the stages within a metre of where their owner sees them.
+- *Proof:* `LoopRules/LaunchStretchesTests` and `LoopRules/LaunchListTests` over the committed and made-up flights, among them `WhatIsLetGoOnTheWayPastAMoon_...` and `AFriendSeesWhatIsLetGoPastAMoon_...`. No lane shows such a landing yet.
+
 **As built, no blink from one recording to the next** (2026-12-27; pull request 9; design 7.7, todo MP-RIVAL-SEAM-BLANK)
 
 - *What was seen:* a rival's ship was gone for some frames wherever one of its recordings ends and the next begins. On a route that is at every landing, dock and undock.

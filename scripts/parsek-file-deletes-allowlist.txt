@@ -109,3 +109,6 @@ Source/Parsek/TestCommands/PartParitySweepRunner.cs 4
 # wrote beside the saves into Parsek/Backups/pre-switch-link-repair (rename only, never over an
 # existing file). Nothing under Parsek/Recordings, Parsek/RewindPoints or Parsek/Saves.
 Source/Parsek/Rewind/LostSwitchLinkRepair.cs 1
+# The game kept before a Re-Fly (REFLY-FAILED-KEEPS-THE-OLD-WORLD): its own file in the save root and
+# that file's .loadmeta. Nothing under Parsek/Recordings, Parsek/RewindPoints or Parsek/Saves.
+Source/Parsek/Rewind/ReFlyReturnSave.cs 1

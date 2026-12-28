@@ -174,7 +174,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: <see cref="BuildCheatChangeRow"/>'s row under any live-only
-        /// <paramref name="reason"/> (<see cref="CaptureModChange"/> names a mod's).
+        /// <paramref name="reason"/> (<see cref="CaptureModQuery"/> and
+        /// <see cref="CaptureModReputation"/> name a mod's).
         /// </summary>
         internal static GameAction BuildChangeRow(StockPool pool, double delta, double ut, string reason)
         {
@@ -265,9 +266,9 @@ namespace Parsek
         /// <see cref="ModMoneyScope"/>, up or down, as live-only rows under
         /// <paramref name="reason"/>: mission or mod income, or a cost
         /// (<see cref="IsModCostRow"/>), at the gross input, as <see cref="BuildRows"/> does (a
-        /// strategy's share is its own conversion leg). Funds and science only: no supported
-        /// mod pays reputation, and a reputation input stays on the adjustment path. Returns
-        /// how many rows it filed.
+        /// strategy's share is its own conversion leg). Funds and science only: reputation is
+        /// filed from its changed event (<see cref="CaptureModReputation"/>), because a mod may
+        /// move it without a query. Returns how many rows it filed.
         /// </summary>
         internal static int CaptureModQuery(StrategyConversionQuery query, double ut, string reason)
         {
@@ -279,6 +280,30 @@ namespace Parsek
             if (rows.Count > 0)
                 LedgerOrchestrator.OnLiveOnlyIncome(ut, rows, reason);
             return rows.Count;
+        }
+
+        /// <summary>
+        /// Files one reputation change inside a supported mod's <see cref="ModMoneyScope"/>, up or
+        /// down, at the amount stock applied: after stock's curve and with any strategy's share in
+        /// it, so the row is never curved again. <c>Reputation.addReputation_discrete</c> runs no
+        /// currency query (decompiled), so the changed event is the one place that sees every
+        /// change. Returns true when a row was filed.
+        /// </summary>
+        internal static bool CaptureModReputation(double delta, double ut, string reason)
+        {
+            GameAction row = BuildChangeRow(StockPool.Reputation, delta, ut, reason);
+            if (row == null)
+                return false;
+            LedgerOrchestrator.OnLiveOnlyIncome(ut, new List<GameAction> { row }, reason);
+            return true;
+        }
+
+        /// <summary>Pure: reputation a supported mod took (a live-only loss that is not a cheat).
+        /// Counted once like a cost, but nothing the player can spend, so nothing is kept back
+        /// for it.</summary>
+        internal static bool IsModReputationLoss(GameAction row)
+        {
+            return IsModIncomeRow(row) && row.Type == GameActionType.ReputationPenalty;
         }
 
         /// <summary>

@@ -13,7 +13,10 @@ namespace Parsek
         /// <summary>Activating it now would leave no free slot for a committed activation.</summary>
         SlotNeeded,
         /// <summary>With it active, stock's conflict rule would refuse a committed activation.</summary>
-        ConflictsWithCommitted
+        ConflictsWithCommitted,
+        /// <summary>It would replace an active level of the same strategy (Strategia) that the
+        /// committed timeline switches off later.</summary>
+        ReplacesCommitted
     }
 
     /// <summary>One stock strategy as the conflict rule sees it: its id and group tags,
@@ -22,11 +25,23 @@ namespace Parsek
     {
         internal string Id;
         internal string[] Tags;
+        // Strategia's additions (StrategiaStrategies.Describe); null on every other strategy.
+        internal string Title;
+        /// <summary>The levels of one strategy share this.</summary>
+        internal string Family;
+        /// <summary>Refused while a strategy whose title starts with one of these is active.</summary>
+        internal List<string> IncompatibleTitles;
+        /// <summary>Refused while another strategy of one of these groups (first tag) is active.</summary>
+        internal List<string> IncompatibleGroups;
 
         internal StrategyTagInfo(string id, string[] tags)
         {
             Id = id;
             Tags = tags;
+            Title = null;
+            Family = null;
+            IncompatibleTitles = null;
+            IncompatibleGroups = null;
         }
     }
 
@@ -81,7 +96,14 @@ namespace Parsek
     /// only counts while S is still active at X's date (S stays active from now on unless a
     /// committed deactivation of S comes first), and a conflict the committed timeline
     /// already has without S is not blamed on S. Needs stock's ordered strategy list; with
-    /// none the branch is skipped.</item>
+    /// none the branch is skipped. Strategia's exclusions count with stock's rule
+    /// (<see cref="RefusesActivation"/>).</item>
+    /// <item>S is a level of a Strategia strategy and the committed timeline activates another
+    /// level later: that activation switches S off, which the timeline does not know, so the two
+    /// would undo each other. Refused as a conflict with that activation. And when S would
+    /// replace an active level the committed timeline deactivates later, S is refused like that
+    /// level's own deactivation (<see cref="StrategyActivationBlockKind.ReplacesCommitted"/>). In
+    /// the slot walk a level takes the place of the level it replaces.</item>
     /// </list>
     ///
     /// <para><b>Deactivation of S by the player is refused</b> when the committed timeline
@@ -119,6 +141,8 @@ namespace Parsek
         /// (<c>Administration.MaxActiveStrategies</c>).</param>
         /// <param name="slotsForLevel">Slot limit for a 1-based Administration level;
         /// null uses <see cref="LedgerOrchestrator.GetStrategySlots"/>.</param>
+        /// <param name="slotsForOwnLevel">The same for a building with its own number of levels
+        /// (0-based level, level count); null uses <see cref="StrategySlotLimits.ForOwnLevel"/>.</param>
         internal static StrategyActivationDecision EvaluateActivation(
             CommittedFutureIndex index,
             string strategyId,
@@ -126,7 +150,8 @@ namespace Parsek
             IEnumerable<string> activeNow,
             int currentLimit,
             Func<int, int> slotsForLevel = null,
-            IReadOnlyList<StrategyTagInfo> stockStrategies = null)
+            IReadOnlyList<StrategyTagInfo> stockStrategies = null,
+            Func<int, int, int> slotsForOwnLevel = null)
         {
             var none = new StrategyActivationDecision { Kind = StrategyActivationBlockKind.None };
             if (index == null || string.IsNullOrEmpty(strategyId)) return none;
@@ -140,6 +165,10 @@ namespace Parsek
                     Entry = ownFuture
                 };
             }
+
+            string family = FamilyOf(stockStrategies, strategyId);
+            var familyDecision = EvaluateFamily(index, stockStrategies, family, strategyId, currentUT, activeNow);
+            if (familyDecision.Blocked) return familyDecision;
 
             var activations = index.FutureEntriesOfKind(CommittedFutureKind.StrategyActivate, currentUT);
             if (activations.Count == 0) return none;
@@ -158,11 +187,12 @@ namespace Parsek
             events.Sort(CompareSlotEvents);
 
             Func<int, int> slots = slotsForLevel ?? LedgerOrchestrator.GetStrategySlots;
+            Func<int, int, int> ownSlots = slotsForOwnLevel ?? StrategySlotLimits.ForOwnLevel;
             var active = new HashSet<string>(StringComparer.Ordinal);
             if (activeNow != null)
                 foreach (var id in activeNow)
                     if (!string.IsNullOrEmpty(id)) active.Add(id);
-            active.Add(strategyId);
+            SwitchOn(stockStrategies, active, strategyId);
             int limit = currentLimit;
 
             for (int i = 0; i < events.Count; i++)
@@ -172,7 +202,7 @@ namespace Parsek
                 {
                     case 0:
                         if (e.FacilityToLevel > 0)
-                            limit = (int)ContractSlotReservation.LimitAfterLevelChange(limit, e, slots);
+                            limit = (int)ContractSlotReservation.LimitAfterLevelChange(limit, e, slots, ownSlots);
                         break;
                     case 1:
                         active.Remove(e.Key);
@@ -188,7 +218,7 @@ namespace Parsek
                                 ConflictEnd = FirstDeactivationAfter(deactivations, e.Key, e.UT)
                             };
                         }
-                        active.Add(e.Key);
+                        SwitchOn(stockStrategies, active, e.Key);
                         if (active.Count > limit)
                         {
                             return new StrategyActivationDecision
@@ -208,12 +238,107 @@ namespace Parsek
         private static bool IsConflictCausedBy(
             IReadOnlyList<StrategyTagInfo> stockStrategies, HashSet<string> active, string committedId, string candidateId)
         {
-            string[] tags = TagsOf(stockStrategies, committedId);
-            if (tags == null || !active.Contains(candidateId)) return false;
-            if (!StockHasConflictingActiveStrategies(stockStrategies, active, tags)) return false;
+            if (!active.Contains(candidateId)) return false;
+            if (!RefusesActivation(stockStrategies, active, committedId)) return false;
             var without = new HashSet<string>(active, StringComparer.Ordinal);
             without.Remove(candidateId);
-            return !StockHasConflictingActiveStrategies(stockStrategies, without, tags);
+            return !RefusesActivation(stockStrategies, without, committedId);
+        }
+
+        /// <summary>
+        /// Pure: whether stock's conflict rule or one of Strategia's exclusions refuses
+        /// <paramref name="id"/> while <paramref name="activeIds"/> are active. False for an id
+        /// stock does not list.
+        /// </summary>
+        internal static bool RefusesActivation(
+            IReadOnlyList<StrategyTagInfo> stockStrategies, ICollection<string> activeIds, string id)
+        {
+            int at = IndexOf(stockStrategies, id);
+            if (at < 0) return false;
+            var info = stockStrategies[at];
+            return StockHasConflictingActiveStrategies(stockStrategies, activeIds, info.Tags ?? new string[0])
+                || ExclusionRefuses(stockStrategies, activeIds, info);
+        }
+
+        /// <summary>
+        /// Pure: Strategia's <c>IncompatibleRequirement.RequirementMet</c> (an active strategy's
+        /// title starts with the text) and <c>IncompatibleGroupRequirement.RequirementMet</c> (an
+        /// active strategy with another title has the group as its first tag), negated.
+        /// </summary>
+        internal static bool ExclusionRefuses(
+            IReadOnlyList<StrategyTagInfo> stockStrategies, ICollection<string> activeIds, StrategyTagInfo info)
+        {
+            if (stockStrategies == null || activeIds == null
+                || (info.IncompatibleTitles == null && info.IncompatibleGroups == null)) return false;
+            for (int i = 0; i < stockStrategies.Count; i++)
+            {
+                var other = stockStrategies[i];
+                if (!activeIds.Contains(other.Id)) continue;
+                for (int k = 0; info.IncompatibleTitles != null && k < info.IncompatibleTitles.Count; k++)
+                    if (other.Title != null && other.Title.StartsWith(info.IncompatibleTitles[k], StringComparison.Ordinal))
+                        return true;
+                for (int k = 0; info.IncompatibleGroups != null && k < info.IncompatibleGroups.Count; k++)
+                    if (other.Title != info.Title && other.Tags != null && other.Tags.Length > 0
+                        && other.Tags[0] == info.IncompatibleGroups[k])
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>The two refusals only a levelled strategy has (class remarks, last item).</summary>
+        private static StrategyActivationDecision EvaluateFamily(
+            CommittedFutureIndex index, IReadOnlyList<StrategyTagInfo> stockStrategies, string family,
+            string strategyId, double currentUT, IEnumerable<string> activeNow)
+        {
+            var decision = new StrategyActivationDecision { Kind = StrategyActivationBlockKind.None };
+            if (family == null) return decision;
+            var active = new HashSet<string>(activeNow ?? new string[0], StringComparer.Ordinal);
+            CommittedFutureEntry replaced = null;
+            for (int i = 0; i < stockStrategies.Count; i++)
+            {
+                string id = stockStrategies[i].Id;
+                if (stockStrategies[i].Family != family || id == strategyId) continue;
+                var on = index.FirstFuture(CommittedFutureKind.StrategyActivate, id, currentUT);
+                if (on != null && (decision.Entry == null || on.UT < decision.Entry.UT)) decision.Entry = on;
+                if (!active.Contains(id)) continue;
+                var off = index.FirstFuture(CommittedFutureKind.StrategyDeactivate, id, currentUT);
+                if (off != null && (replaced == null || off.UT < replaced.UT)) replaced = off;
+            }
+            if (decision.Entry != null)
+            {
+                decision.Kind = StrategyActivationBlockKind.ConflictsWithCommitted;
+                decision.ConflictEnd = index.FirstFuture(
+                    CommittedFutureKind.StrategyDeactivate, decision.Entry.Key, decision.Entry.UT);
+            }
+            else if (replaced != null)
+            {
+                decision.Kind = StrategyActivationBlockKind.ReplacesCommitted;
+                decision.Entry = replaced;
+            }
+            return decision;
+        }
+
+        /// <summary>Adds <paramref name="id"/> to the modeled active set; the level it replaces
+        /// leaves, as <c>UpgradeableStrategy.OnRegister</c> does.</summary>
+        private static void SwitchOn(IReadOnlyList<StrategyTagInfo> stockStrategies, HashSet<string> active, string id)
+        {
+            string family = FamilyOf(stockStrategies, id);
+            for (int i = 0; family != null && i < stockStrategies.Count; i++)
+                if (stockStrategies[i].Family == family) active.Remove(stockStrategies[i].Id);
+            active.Add(id);
+        }
+
+        private static string FamilyOf(IReadOnlyList<StrategyTagInfo> stockStrategies, string id)
+        {
+            int at = IndexOf(stockStrategies, id);
+            return at < 0 ? null : stockStrategies[at].Family;
+        }
+
+        private static int IndexOf(IReadOnlyList<StrategyTagInfo> stockStrategies, string id)
+        {
+            for (int i = 0; stockStrategies != null && i < stockStrategies.Count; i++)
+                if (stockStrategies[i].Id == id) return i;
+            return -1;
         }
 
         private static CommittedFutureEntry FirstDeactivationAfter(
@@ -221,13 +346,6 @@ namespace Parsek
         {
             for (int i = 0; i < deactivations.Count; i++)
                 if (deactivations[i].Key == key && deactivations[i].UT >= afterUT) return deactivations[i];
-            return null;
-        }
-
-        private static string[] TagsOf(IReadOnlyList<StrategyTagInfo> stockStrategies, string id)
-        {
-            for (int i = 0; i < stockStrategies.Count; i++)
-                if (stockStrategies[i].Id == id) return stockStrategies[i].Tags ?? new string[0];
             return null;
         }
 
@@ -430,6 +548,10 @@ namespace Parsek
                         : null;
                     return ReservationExplanation.StrategyConflict(
                         decision.Entry, decision.ConflictEnd, other, formatDate);
+                case StrategyActivationBlockKind.ReplacesCommitted:
+                    return ReservationExplanation.StrategyReplaces(decision.Entry,
+                        decision.Entry != null && strategyTitle != null ? strategyTitle(decision.Entry.Key) : null,
+                        formatDate);
                 default:
                     return new ReservationText();
             }

@@ -45,17 +45,17 @@ namespace Parsek
         /// the ground all through.</summary>
         internal LoopPathTurn.Wait PathWait(long cycle, double ut, double lateSeconds, int member)
         {
-            if (!TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch) || launch.Changes.Length == 0
+            if (!TryGetPathLaunch(cycle, out LoopPathLaunch path, out PathChange[] changes, out _) || changes.Length == 0
                 || Landing?.Stands(member) == true)
                 return default(LoopPathTurn.Wait);
             // The clock runs through the change the head stands at; a station approach moves it by a little more.
-            double from = launch.Path.LateAt(ut), to = from;
-            foreach (PathChange c in launch.Changes)
+            double from = path.LateAt(ut), to = from;
+            foreach (PathChange c in changes)
                 if (LoopPathTurn.IsPast(c.AtUT, ut) == LoopPathTurn.IsPast(ut, c.AtUT))
                     to += c.Seconds;
             return new LoopPathTurn.Wait
             {
-                Launch = launch.Path,
+                Launch = path,
                 FlownSeconds = Math.Max(Math.Min(from, to), Math.Min(Math.Max(from, to), lateSeconds)),
             };
         }
@@ -68,14 +68,15 @@ namespace Parsek
         internal bool TryGetPathShiftSeconds(int member, double ut, long cycle, double lateSeconds, out double shiftSeconds)
         {
             shiftSeconds = 0.0;
-            if (!TryGetMeetingLaunch(cycle, out LowOrbitMeeting.Launch launch))
+            if (!TryGetPathLaunch(cycle, out LoopPathLaunch path, out _, out double leavesAfterSeconds))
                 return false;
-            if (LadderMeeting.Companions.Stands(member, ut))
+            LowOrbitCompanions beside = LadderMeeting?.Companions ?? LowOrbitCompanions.None;
+            if (beside.Stands(member, ut))
                 return true;
-            LoopPathTurn turn = LadderMeeting.Companions.GoesOn(member, out LowOrbitCompanions.Left left)
+            LoopPathTurn turn = beside.GoesOn(member, out LowOrbitCompanions.Left left)
                 ? PathTurnOf(left) : PathTurn;
             // Docked time left out is no shift: the ground it was spent on turns with the path.
-            shiftSeconds = launch.Path.KnobSeconds(turn, ut, launch.LeavesAfterSeconds + lateSeconds + StayCutSecondsBefore(ut));
+            shiftSeconds = path.KnobSeconds(turn, ut, leavesAfterSeconds + lateSeconds + StayCutSecondsBefore(ut));
             return true;
         }
 

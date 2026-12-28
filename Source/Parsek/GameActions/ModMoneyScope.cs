@@ -8,7 +8,8 @@ namespace Parsek
     /// under <c>None</c> and takes its research bills under <c>Progression</c>. The ledger cannot
     /// file either by its reason, so a Harmony prefix opens this scope around the mod's own
     /// method and the recorder files every currency query inside it as live-only rows under the
-    /// scope's reason (<c>LiveOnlyIncome.CaptureModQuery</c>).
+    /// scope's reason (<c>LiveOnlyIncome.CaptureModQuery</c>), and every reputation change at the
+    /// amount stock applied (<c>LiveOnlyIncome.CaptureModReputation</c>).
     ///
     /// <para>The reason names the mod and what the money is for ("ResearchBodies: Duna"), so a
     /// repeat after a rewind meets the row it repeats: income and costs are each counted once
@@ -25,12 +26,44 @@ namespace Parsek
         /// <summary>Ends the reason of a refund of earlier costs under the same reason.</summary>
         internal const string RefundSuffix = " (refund)";
 
+        // Between a reason and its subject: what the money was for, when only the ledger needs it.
+        private const string SubjectOpen = " [";
+        private const string SubjectClose = "]";
+
+        // Starts the launch id that ends a vessel's reason (BuildVesselReason).
+        private const string KeyStart = " #";
+
         private const int MaxDepth = 8;
         private static readonly string[] reasons = new string[MaxDepth];
+        private static readonly bool[] takesCheats = new bool[MaxDepth];
         private static int depth;
 
         /// <summary>The innermost open scope's reason, or null when none is open.</summary>
         internal static string CurrentReason => depth > 0 ? reasons[depth - 1] : null;
+
+        /// <summary>
+        /// The scope's reason for a change under <paramref name="stockReason"/>, or null when it is
+        /// not the mod's. A change under stock's <c>Cheating</c> reason is the mod's only when the
+        /// scope was opened for it: Kerbal Konstructs charges for a launch site that way.
+        /// </summary>
+        internal static string ReasonFor(TransactionReasons stockReason)
+        {
+            if (depth == 0)
+                return null;
+            return stockReason != TransactionReasons.Cheating || takesCheats[depth - 1]
+                ? reasons[depth - 1]
+                : null;
+        }
+
+        /// <summary>
+        /// Pure: <see cref="BuildReason"/> for a payment that belongs to one vessel, told apart from
+        /// another vessel's of the same name by its launch id, so two recoveries never count as one.
+        /// </summary>
+        internal static string BuildVesselReason(string mod, string subject, string launchGuid)
+        {
+            return BuildReason(mod, subject, false)
+                + (string.IsNullOrEmpty(launchGuid) ? "" : KeyStart + launchGuid);
+        }
 
         /// <summary>Pure: the live-only reason of <paramref name="mod"/>'s money for
         /// <paramref name="subject"/>.</summary>
@@ -39,11 +72,36 @@ namespace Parsek
             return mod + ": " + subject + (refund ? RefundSuffix : "");
         }
 
+        /// <summary>Pure: <paramref name="reason"/> with the subject that keeps two payments
+        /// apart (a ship's id, a biome). The player is shown the reason without it
+        /// (<see cref="DisplayReason"/>). An empty subject changes nothing.</summary>
+        internal static string WithSubject(string reason, string subject)
+        {
+            return string.IsNullOrEmpty(reason) || string.IsNullOrEmpty(subject)
+                ? reason : reason + SubjectOpen + subject + SubjectClose;
+        }
+
+        /// <summary>Pure: a filed reason as the player reads it, without its subject or launch id.</summary>
+        internal static string DisplayReason(string reason)
+        {
+            if (string.IsNullOrEmpty(reason))
+                return reason;
+            int key = reason.LastIndexOf(KeyStart, System.StringComparison.Ordinal);
+            if (key > 0 && System.Guid.TryParse(reason.Substring(key + KeyStart.Length), out _))
+                return reason.Substring(0, key);
+            if (!reason.EndsWith(SubjectClose, System.StringComparison.Ordinal))
+                return reason;
+            int open = reason.IndexOf(SubjectOpen, System.StringComparison.Ordinal);
+            return open > 0 ? reason.Substring(0, open) : reason;
+        }
+
         /// <summary>
         /// Opens a scope and returns the depth to hand back to <see cref="CloseTo"/>. A null or
         /// empty reason, or a nesting deeper than any mod method makes, opens nothing.
+        /// <paramref name="takesCheatReason"/>: the mod books this money under stock's
+        /// <c>Cheating</c> reason (<see cref="ReasonFor"/>).
         /// </summary>
-        internal static int Open(string reason)
+        internal static int Open(string reason, bool takesCheatReason = false)
         {
             int before = depth;
             if (string.IsNullOrEmpty(reason))
@@ -54,6 +112,7 @@ namespace Parsek
                     + depth.ToString(CultureInfo.InvariantCulture) + " scopes are already open");
                 return before;
             }
+            takesCheats[depth] = takesCheatReason;
             reasons[depth++] = reason;
             return before;
         }

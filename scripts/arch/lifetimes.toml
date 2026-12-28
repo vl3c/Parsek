@@ -94,6 +94,11 @@ reason = "the ids of the rows of further ships"
 recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
 
 [[type]]
+name = "Parsek.StationsLeft"
+default = "save"
+reason = "the orbits of the stations looped ships are on their way from, for a loop that is built anew meanwhile; StationsLeft.Forget in ResetSaveScopedSessionState"
+
+[[type]]
 name = "Parsek.LoopTails"
 default = "save"
 reason = "the views looped and route ships are drawn from past the end of their recordings; LoopTails.Forget in ResetSaveScopedSessionState"
@@ -107,6 +112,17 @@ name = "Parsek.DrawnTail"
 reason = "names the list of orbits of such a view"
 [type.fields]
 ByOrbits = "process: weak keys, an entry lives as long as its list"
+
+[[type]]
+name = "Parsek.EvaMotionPoll"
+default = "process"
+reason = "accessors to KerbalEVA's protected fields, looked up once, and the names of those a KSP build lacks, logged once"
+
+[[type]]
+name = "Parsek.GhostKerbalAnimator"
+reason = "moves the kerbals of a ghost"
+[type.fields]
+samples = "scoped: the clips of one kerbal's pose; KerbalPoseResolver.Resolve empties it before filling it, and nothing reads it after that kerbal"
 
 [[type]]
 name = "Parsek.RecordingStore"
@@ -155,6 +171,7 @@ recordIntervalsPaidByNode = "process: weak table keyed by live progress nodes; a
 IsReplayingActions = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressCrewEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
 SuppressResourceEvents = "scoped: SuppressionGuard flag, restored by its own Dispose"
+quietClockCause = "scoped: opened around one stock progress handler by ProgressVesselScope, closed by its Finalizer"
 clockCauseDepth = "scoped: opened around one stock call by ContractEarlyFailPatch and ClockCauseScopePatches, closed by their Finalizer"
 GroundStationSubmissionReasonKey = "scoped: set around one stock SubmitScienceData call, cleared by its Finalizer"
 
@@ -521,6 +538,20 @@ default = "load-transition"
 reason = "armed by the save-file load click, consumed (or dropped) by the next OnLoad"
 
 [[type]]
+name = "Parsek.ReFlyReturnSave"
+default = "load-transition"
+reason = "the game kept for a Re-Fly that fails, written before its load; dropped once the Re-Fly runs, by a Cold load, or used by the way back"
+[type.fields]
+SaveGameForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.RewindInvoker"
+reason = "the starter of a Re-Fly"
+[type.fields]
+automationShipMissing = "test-hook: the armed command seam's fault for lane RF-31, taken by the next Re-Fly"
+recalculationOfFailedReFly = "process: the recalculation a failed Re-Fly owes, run or dropped by that failure's own way out"
+
+[[type]]
 name = "Parsek.DiscardReFlyLoadIntent"
 default = "load-transition"
 reason = "armed by DiscardReFlyHandler after its LoadGame, consumed scene-checked by the next OnLoad"
@@ -574,7 +605,7 @@ reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid;
 [[type]]
 name = "Parsek.OrbitClearance"
 default = "process"
-reason = "per-body deletion altitude bisected once from the body's pressure curve; celestial bodies do not change inside a KSP process"
+reason = "per-body deletion altitude bisected once from the body's pressure curve, and the factor a mod scales its ground by; celestial bodies do not change inside a KSP process"
 
 [[type]]
 name = "Parsek.LedgerTimelineSignal"
@@ -1368,7 +1399,33 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.Patches.KerbalKonstructsCompat"
+default = "scoped"
+reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.AddedBuildings"
+default = "process"
+reason = "the installed mod's name lookup, set once when its patches are applied"
+
+[[type]]
+name = "Parsek.CrewRecoveryScope"
+default = "scoped"
+reason = "open while stock recovers one ship and pays for its crew, closed by the patches' Finalizers"
+
+[[type]]
+name = "Parsek.StrategyStockCallScope"
+default = "scoped"
+reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
+
+[[type]]
+name = "Parsek.Patches.StrategiaCompat"
+reason = "Strategia's money scopes; ModMoneyScope holds the open one"
+[type.fields]
+plainReasons = "process: weak table keyed by live strategy effects; a load builds new effects"
 
 [[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"

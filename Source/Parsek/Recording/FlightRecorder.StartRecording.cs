@@ -352,13 +352,21 @@ namespace Parsek
                 freshRolloutPid != 0u && v.persistentId == freshRolloutPid,
                 landedAtSite != null,
                 out launchSiteGate);
-            // A vessel standing on a site names it itself (landedAt is live, the
-            // FlightDriver static is only as fresh as the last new launch).
-            LaunchSiteName = !captureSite
-                ? null
-                : landedAtSite != null
-                    ? HumanizeLaunchSiteName(landedAtSite)
-                    : ResolveLaunchSiteName(v, isPromotion);
+            LaunchSiteName = null;
+            if (captureSite)
+            {
+                string launchedFrom = ResolveLaunchSiteName(v, isPromotion);
+                string addedSite = IsAtRestOnSurface(v.situation)
+                    ? AddedSiteUnder(v)
+                    : null;
+                LaunchSiteName = HumanizeLaunchSiteName(ChooseStartSite(
+                    freshRolloutPid != 0u && v.persistentId == freshRolloutPid,
+                    launchedFrom, landedAtSite, addedSite));
+                if (landedAtSite != null && LaunchSiteName != HumanizeLaunchSiteName(landedAtSite))
+                    ParsekLog.Info("Recorder",
+                        $"Launch site '{LaunchSiteName}' taken over the ground's name '{v.landedAt}' " +
+                        $"(launchedFrom={launchedFrom ?? "(null)"} standsOn={addedSite ?? "(null)"})");
+            }
             ParsekLog.Verbose("Recorder",
                 $"Start location captured: body={StartBodyName ?? "(null)"}, biome={StartBiome ?? "(null)"}, " +
                 $"situation={StartSituation ?? "(null)"}, launchSite={LaunchSiteName ?? "(null)"}, " +
@@ -422,6 +430,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: which site a launch start names. This scene's own rollout: the site the launch went
+        /// to, which <c>FlightDriver.StartWithNewLaunch</c> has just written. Any other start may
+        /// find an older launch's site there, so the vessel's own place decides: a
+        /// <paramref name="landedAtSite"/> only a mod site has, else the mod site it stands on (a
+        /// copy of a stock pad or runway writes the stock name into <c>landedAt</c>), else the stock
+        /// site, else the last launch's.
+        /// </summary>
+        internal static string ChooseStartSite(
+            bool isFreshRollout, string launchedFrom, string landedAtSite, string addedSite)
+        {
+            if (isFreshRollout && launchedFrom != null)
+            {
+                // A second start in the scene of the launch may stand on another site by then.
+                if (addedSite != null && addedSite != launchedFrom)
+                    return addedSite;
+                return addedSite == null && LaunchSiteRegistry.IsStockName(launchedFrom)
+                    ? landedAtSite ?? launchedFrom
+                    : launchedFrom;
+            }
+            if (landedAtSite != null && !LaunchSiteRegistry.IsStockName(landedAtSite))
+                return landedAtSite;
+            return addedSite ?? landedAtSite ?? launchedFrom;
+        }
+
+        private static bool IsAtRestOnSurface(Vessel.Situations situation)
+        {
+            return situation == Vessel.Situations.PRELAUNCH
+                || situation == Vessel.Situations.LANDED
+                || situation == Vessel.Situations.SPLASHED;
+        }
+
+        private static string AddedSiteUnder(Vessel v)
+        {
+            return v.mainBody == null
+                ? null
+                : LaunchSiteRegistry.AddedSiteAt(v.mainBody.name, v.latitude, v.longitude, v.mainBody.Radius);
+        }
+
+        /// <summary>
         /// The launch-site name a vessel at rest is standing on (its live <c>landedAt</c>), or null
         /// when it is not at rest on one. A stock site, or a site a mod registered with the game
         /// on this vessel's own body (<see cref="LaunchSiteRegistry"/>): Kerbal Konstructs writes
@@ -430,9 +477,7 @@ namespace Parsek
         internal static string ResolveLandedAtLaunchSite(
             Vessel.Situations situation, string landedAt, string bodyName)
         {
-            if (situation != Vessel.Situations.PRELAUNCH
-                && situation != Vessel.Situations.LANDED
-                && situation != Vessel.Situations.SPLASHED)
+            if (!IsAtRestOnSurface(situation))
                 return null;
             string stockSite = LaunchSiteRegistry.StockSiteOfLandedAt(landedAt);
             if (stockSite != null)

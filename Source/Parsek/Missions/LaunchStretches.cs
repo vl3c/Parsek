@@ -130,6 +130,7 @@ namespace Parsek
         internal const string BetweenBodies = "waits-between-two-bodies";
         internal const string HurriesAndWaits = "hurries-while-it-waits";
         internal const string HurriesTooMuch = "hurries-too-much";
+        internal const string SpreadsTheStep = "takes-the-step-up-on-its-samples";
         internal const string TooManyParts = "too-many-parts";
 
         /// <summary>Two dates show the same stretch when they are this close: less than a metre on the fastest path near
@@ -155,6 +156,7 @@ namespace Parsek
         private readonly IBodyInfo bodies;
         private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
         private long launch;
+        private double nowUT;
         private string refusal;
         private bool betweenBodies;
         private BodyFixedTurn anchoredShift;
@@ -189,7 +191,8 @@ namespace Parsek
                 why = LeftOut;
             if (why != null)
                 return false;
-            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, path = unit.PathOf(launch)?.Beside() };
+            var reader = new LaunchStretchReader(unit, units, rows, bodies) { launch = launch, tree = tree, nowUT = nowUT, path = unit.PathOf(launch)?.Beside() };
+            reader.ReadTheWayItLeftOn();
             drawn = reader.Read(from);
             why = reader.refusal ?? (drawn.Ships.Count == 0 ? NothingShown : null);
             if (why != null)
@@ -227,11 +230,14 @@ namespace Parsek
             if (!double.IsNaN(next) && !double.IsInfinity(next))
                 end = Math.Max(end, next);
             List<ClockPart> clock = ReadClock(launchUT, end);
+            PartWhereItDocks(clock);
             foreach (int index in ShownRows())
             {
                 // A further ship of the flight has rows of its own for the same recordings.
                 var ship = new LaunchShip { RecordingId = ShipRowId.Recorded(rows[index].RecordingId) };
                 hurries = ship.Hurries;
+                if (left != null)
+                    left.hurries = hurries;
                 List<ShownPart> parts = ReadParts(index, clock);
                 PutOnItsClock(parts);
                 if (refusal != null)
@@ -240,6 +246,8 @@ namespace Parsek
                 foreach (ShownPart part in parts)
                     AddTo(ship.Stretches, part);
                 ReadPlaces(index, ship.Stretches);
+                left?.ReadPlaces(index, ship.Stretches);
+                refusal = refusal ?? left?.refusal;
                 if (refusal != null)
                     return drawn;
                 if (ship.Stretches.Count > MostStretches)
@@ -296,7 +304,7 @@ namespace Parsek
         }
 
         private bool TryHead(double ut, out double head)
-            => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out head, out long cycle, out bool waits) && cycle == launch && !waits;
+            => GhostPlaybackLogic.TryComputeUnitLoopUT(At(ut).unit, ut, out head, out long cycle, out bool waits) && cycle == launch && !waits;
 
         private List<ClockPart> ReadClock(double fromUT, double untilUT)
         {
@@ -374,8 +382,7 @@ namespace Parsek
         private List<ShownPart> ReadParts(int index, List<ClockPart> clock)
         {
             var parts = new List<ShownPart>();
-            List<double> changes = RecordedChanges(rows[index]);
-            AddApproach(index, changes);
+            List<double> changes = Changes(index);
             for (int c = 0; c < clock.Count && refusal == null; c++)
             {
                 ClockPart now = clock[c];
@@ -493,6 +500,12 @@ namespace Parsek
 
         private ShownAt LookAt(int index, double ut)
         {
+            if (ut < leftUntilUT)
+            {
+                ShownAt onItsWay = left.LookAt(index, ut);
+                refusal = refusal ?? left.refusal;
+                return onItsWay;
+            }
             var look = new ShownAt { UT = ut };
             Recording rec = rows[index];
             double at;
@@ -503,8 +516,8 @@ namespace Parsek
             if (!isDrawn || at < GhostPlaybackEngine.ResolveGhostActivationStartUT(rec))
                 return look;
             LoopTurnBack turn = GhostPlaybackLogic.ResolveSampleLoopTurnBack(index, ut, at, rows, units, turnBodies, CoastLeadClock.Flight);
-            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(unit.FliesAimedOrbits
-                ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle), at);
+            IPlaybackTrajectory flown = unit.FliesAimedOrbits ? OfTheWindow(index, rec) : GhostPlaybackLogic.AimedCopyTrajectory(unit, rec, ut, GhostPlaybackLogic.PrimaryCopyCycle);
+            IPlaybackTrajectory drawn = ReaimedTrajectory.DrawnSourceAt(LeaveOf(index).Coast?.TrajectoryOf(flown) ?? flown, at);
             turn.TurnedConicBodies = ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn);
             string body;
             BodyFixedTurn shift;
@@ -553,7 +566,12 @@ namespace Parsek
             if (look.AtStation != null && ((look.On.HasValue && unit.StationApproachOf(index)?.FramesAlongOrbit != true) || !IsComingFrom(index, at, leaves, look.AtStation)))
                 return Refuse(look, BesideAnother, rec, at);
             if (turn.Circling == null)
+            {
+                LookWhereItLeaves(index, ut, at, ref look);
                 LookWhereItIsAimed(index, ut, at, ref look);
+                LookOnItsWayDown(index, ut, at, ref look);
+                LookPastAMoon(index, ut, at, ref look);
+            }
             // Round an orbit while the clock stands, the ship comes past the end of it or of the recording.
             look.OnItsOwn = look.On.HasValue && !(turn.Circling == null && ReferenceEquals(drawn, rec) && turn.CoastLeadSeconds == 0.0 && at <= rec.Flown.EndUT + SameSeconds)
                 && !IsRecorded(rec, look.On.Value, look.RecordedUT);
@@ -598,6 +616,8 @@ namespace Parsek
                 drawn = ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                     unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                     unit.LaterPieceTransferSegments, rec, plan, unit.ReaimSchedule.Value, launch, out _);
+            if (ReferenceEquals(drawn, rec) && GhostPlaybackLogic.TryGetPassedMoonAim(unit, launch, out IMoonWindowAim aim, out double turnDeg))
+                drawn = GhostPlaybackLogic.LetGoBesideItsShip(unit, index, rec, aim, turnDeg);
             return ofTheWindow[index] = drawn;
         }
 

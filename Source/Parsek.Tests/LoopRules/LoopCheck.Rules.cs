@@ -94,8 +94,38 @@ namespace Parsek.Tests.LoopRules
             foreach (GhostPlaybackLogic.LoopCut cut in LaunchTable.Cuts(f.UnitOf(ship.Own.First()), cycle).Where(c => c.LengthSeconds > Situations.PartSeconds
                          && c.StartUT < ship.To && c.EndUT > ship.From))
                 LeftOut(launch, ship, cut);
+            BigBurns(launch, ship, cycle);
             if (report.Findings.Count == said)
                 Say("A2", CheckVerdict.Ok, launch, ship, "every recorded part is shown, in its order");
+        }
+
+        // A burn round the Sun is no recorded part of its own: an arc drawn past it would show every moment and never bend.
+        private void BigBurns(int launch, Ship ship, long cycle)
+        {
+            const double Aside = 30.0;
+            var orbits = new List<(int Member, OrbitSegment On)>();
+            foreach ((int m, double a, double b) in ship.Line)
+                foreach (OrbitSegment o in (f.Committed[m].OrbitSegments ?? new List<OrbitSegment>()).Where(o => !o.isPredicted && o.endUT > a && o.startUT < Math.Min(b, ship.FlownTo)))
+                    orbits.Add((m, o));
+            orbits.Sort((x, y) => x.On.startUT.CompareTo(y.On.startUT));
+            for (int i = 1; i < orbits.Count; i++)
+            {
+                (int before, OrbitSegment was) = orbits[i - 1];
+                (int after, OrbitSegment then) = orbits[i];
+                if (was.bodyName != f.World.Root || then.bodyName != f.World.Root)
+                    continue;
+                double burnt = (f.World.OrbitVel(then, then.startUT) - f.World.OrbitVel(was, then.startUT)).magnitude;
+                if (!(burnt > Situations.BigBurnSpeed))
+                    continue;
+                string what = string.Format(IC, "the burn of {0:F0} m/s round the Sun", burnt);
+                // A burn that is cut out is told by its cut.
+                if (!ship.Film.When(cycle, was.endUT - Aside, out double from, out _) || !ship.Film.When(cycle, then.startUT + Aside, out double to, out _))
+                    continue;
+                double drawn = (Speed(after, to, cycle) - Speed(before, from, cycle)).magnitude;
+                if (!(drawn >= 0.5 * burnt))
+                    Say("A2", double.IsNaN(drawn) ? CheckVerdict.NotMeasured : CheckVerdict.Fault, launch, ship, what + " is not made",
+                        double.IsNaN(drawn) ? "not drawn beside it" : "", drawn, burnt, "m/s", then.startUT, to);
+            }
         }
 
         // The player's own cut list says what a launch leaves out; whether it may is read from the recording.
@@ -173,7 +203,9 @@ namespace Parsek.Tests.LoopRules
             foreach ((int m, double from, double to) in ship.Line)
                 if (ut >= from && ut <= to && probe.Recorded(m, ut, out g))
                     return true;
-            return false;
+            // Between two recordings of the ship the first one's own predicted way is what is drawn.
+            int before = ship.Line.Where(l => l.To < ut).OrderByDescending(l => l.To).Select(l => l.Member).DefaultIfEmpty(-1).First();
+            return before >= 0 && ship.Line.Exists(l => l.From > ut) && probe.Recorded(before, ut, out g);
         }
 
         // ------------------------------------------------------------------ A3

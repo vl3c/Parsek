@@ -175,10 +175,9 @@ namespace Parsek.Tests.LoopRules
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapVessels.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
-                GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+                LetGhostsSeeIt();
                 LoopTails.BridgeBodiesForTesting = BridgeBodyOf;
                 LoopTails.BodiesForTesting = ExtrapolationBodies;
-                GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
                 // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
                 RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
                 clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
@@ -204,6 +203,23 @@ namespace Parsek.Tests.LoopRules
             b.atmosphereDepth = row.AtmosphereDepth;
             b.orbitingBodies = new List<CelestialBody>();
             return b;
+        }
+
+        // GhostPlaybackLogic.ResetForTesting takes these away.
+        private void LetGhostsSeeIt()
+        {
+            GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+        }
+
+        /// <summary>Takes the stations and the last flight away, for another flight in the same world.</summary>
+        internal void StandEmpty()
+        {
+            RecordingStore.ResetForTesting();
+            foreach (uint pid in new List<uint>(StationPids))
+                RemoveStation(pid);
+            LoopFlight.ResetStores();
+            LetGhostsSeeIt();
         }
 
         private static T Alive<T>(T obj) where T : UnityEngine.Object
@@ -260,6 +276,15 @@ namespace Parsek.Tests.LoopRules
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
                 SetPosition(b, (FromRoot(i) - at).xzy);
             }
+        }
+
+        /// <summary>Gives every body the spin the game's own update gives it (<c>CelestialBody.CBUpdate</c>). The flight scene draws a
+        /// burn bent by its recorded velocities, up to 46 m beside the straight line between two points of a flown one, and reads
+        /// the spin for it (<see cref="CoastArc"/>). Without this call a burn stays straight, as the map draws it.</summary>
+        internal void SpinBodies()
+        {
+            foreach (CelestialBody b in bodies.Values.Where(b => b.rotates && b.rotationPeriod != 0.0))
+                b.angularVelocity = Vector3d.down * (Math.PI * 2.0 / b.rotationPeriod);
         }
 
         // CelestialBody.position's setter also moves the body's Unity transform, which there is none of here.

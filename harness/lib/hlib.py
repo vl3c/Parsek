@@ -135,7 +135,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
 # parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
-# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
+# contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT).
@@ -154,6 +155,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
+# modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
+# host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -161,7 +166,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets")
+                                      "modded-minor-planets", "modded-terrain",
+                                      "modded-strategia")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1307,7 +1313,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
-    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests through).
+    #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
+    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
@@ -3728,6 +3735,13 @@ UNSCORED_CONFIRM_KEY = "unscoredConfirm"
 UNSCORED_CONFIRM_VALUES: Tuple[str, ...] = ("cancel", "continue")
 LOADGAME_UNSCORED_CONFIRM_INVALID_REASON = "unscored-confirm-arg-invalid"
 
+# `InvokeRewind reflyFault=ship-missing` (todo REFLY-FAILED-KEEPS-THE-OLD-WORLD, lane RF-31):
+# the Re-Fly waits for a ship no save holds, so it fails after its load. Mirrored by
+# InvokeRewindFaultSourceSyncTests; the arm is refused unless PARSEK_TEST_COMMANDS=1 armed the seam.
+INVOKEREWIND_FAULT_KEY = "reflyFault"
+INVOKEREWIND_FAULT_VALUES: Tuple[str, ...] = ("ship-missing",)
+INVOKEREWIND_FAULT_INVALID_REASON = "refly-fault-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -5087,7 +5101,8 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
 # `button=` is REQUIRED and closed (validated here, not as a VERB_SCOPED_CLOSED_ARGS row, so
 # the act-specific `part=` rule sits beside it). `part=` is REQUIRED for every button but
 # undock; `converter=` is OPTIONAL and only for startconverter / stopconverter (an exact
-# BaseConverter.ConverterName); `all=` is OPTIONAL, closed to `true`, and refused on undock /
+# BaseConverter.ConverterName); `experiment=` is OPTIONAL and only for experiment (an exact
+# ModuleScienceExperiment.experimentID); `all=` is OPTIONAL, closed to `true`, and refused on undock /
 # decouple / controlfrom; `pid=` is OPTIONAL with Recover's grammar. `expectSnapshot=` (true |
 # false), `rec=` (a recording id) and `tolerance=` (a decimal >= 0) are for inspect only;
 # expectSnapshot=true needs rec=, and rec= / tolerance= need expectSnapshot=true.
@@ -5098,6 +5113,7 @@ PARTACTION_BUTTON_KEY = "button"
 PARTACTION_PART_KEY = "part"
 PARTACTION_PID_KEY = "pid"
 PARTACTION_CONVERTER_KEY = "converter"
+PARTACTION_EXPERIMENT_KEY = "experiment"
 PARTACTION_EXPECT_SNAPSHOT_KEY = "expectSnapshot"
 PARTACTION_REC_KEY = "rec"
 PARTACTION_TOLERANCE_KEY = "tolerance"
@@ -5117,6 +5133,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
 PARTACTION_BUTTONS_ACCEPTING_CONVERTER: Tuple[str, ...] = ("startconverter", "stopconverter")
+PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT: Tuple[str, ...] = ("experiment",)
 PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
@@ -5147,6 +5164,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-wheel-not-found", "partaction-container-not-found",
     "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
     "partaction-collect-not-active-vessel",
+    "partaction-experiment-arg-unexpected", "partaction-experiment-not-found",
 )
 
 
@@ -5184,6 +5202,15 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
             "seam answers REJECTED partaction-converter-arg-unexpected"
             % (index, PARTACTION_CONVERTER_KEY,
                " / ".join(PARTACTION_BUTTONS_ACCEPTING_CONVERTER), act))
+    raw_experiment = step_args.get(PARTACTION_EXPERIMENT_KEY)
+    if (raw_experiment is not None and str(raw_experiment) != "" and act is not None
+            and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES
+            and str(act) not in PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT):
+        errors.append(
+            "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+            "seam answers REJECTED partaction-experiment-arg-unexpected"
+            % (index, PARTACTION_EXPERIMENT_KEY,
+               " / ".join(PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT), act))
     raw_all = step_args.get(PARTACTION_ALL_KEY)
     if raw_all is not None and str(raw_all) != "" and "${" not in str(raw_all):
         # Step args are wire-encoded with str(value), so a TOML bool `true` is sent as `True`,
@@ -9327,6 +9354,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
     UNSCORED_CONFIRM_KEY: ("LoadGame", UNSCORED_CONFIRM_VALUES),
+    INVOKEREWIND_FAULT_KEY: ("InvokeRewind", INVOKEREWIND_FAULT_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -13959,13 +13987,21 @@ KSP_SETTINGS_SPEC_KEY = "kspSettings"
 # `exclusive = true`: the lane moves the OS cursor or takes the foreground, so the
 # parallel runner (tools/parallel_runner.py, lib/parallel.py) flies it alone, last.
 EXCLUSIVE_SPEC_KEY = "exclusive"
+# `ghostSamples = "all"` or tree ids separated by commas: KSP boots with
+# PARSEK_GHOST_SAMPLES, the flight scene writes what it drew of the ghosts of those trees
+# (Source/Parsek/Controllers/GhostSampler.cs) and the file lands in the run's `_shots` folder.
+# Any lane may set it: nothing else of the run changes.
+GHOST_SAMPLES_SPEC_KEY = "ghostSamples"
+GHOST_SAMPLES_ENV = "PARSEK_GHOST_SAMPLES"
+GHOST_SAMPLES_FILENAME = "parsek-ghost-samples.jsonl"
+_GHOST_SAMPLES_RE = re.compile(r"^(all|[0-9A-Za-z_-]+(,[0-9A-Za-z_-]+)*)$")
 # `ledgerTracing = true`: the settings sidecar is staged with ledgerTracing on, so the
 # ledger walk prints its row lines from the very first load on (a SetSetting step comes
 # after that load's walks). A lane that reads a walk row line needs one of the two.
 LEDGER_TRACING_SPEC_KEY = "ledgerTracing"
 RUNTIME_SPEC_KEYS: Tuple[str, ...] = (
     "budgetSeconds", SCREEN_RESOLUTION_SPEC_KEY, KSP_SETTINGS_SPEC_KEY,
-    EXCLUSIVE_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
+    EXCLUSIVE_SPEC_KEY, GHOST_SAMPLES_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
 
 # The heads of the lines a ledger walk prints for each row (C# RunWalkWithRowLinesGated:
 # Verbose, and off unless ledgerTracing is on). With tracing off a `required` pattern on one
@@ -14040,12 +14076,22 @@ def validate_screen_resolution(runtime: Dict) -> List[str]:
     if EXCLUSIVE_SPEC_KEY in runtime and not isinstance(runtime[EXCLUSIVE_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (EXCLUSIVE_SPEC_KEY, runtime[EXCLUSIVE_SPEC_KEY]))
+    if GHOST_SAMPLES_SPEC_KEY in runtime and spec_ghost_samples({"runtime": runtime}) is None:
+        errors.append("runtime.%s: %r must be \"all\" or tree ids separated by commas"
+                      % (GHOST_SAMPLES_SPEC_KEY, runtime[GHOST_SAMPLES_SPEC_KEY]))
     if LEDGER_TRACING_SPEC_KEY in runtime and not isinstance(
             runtime[LEDGER_TRACING_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (LEDGER_TRACING_SPEC_KEY, runtime[LEDGER_TRACING_SPEC_KEY]))
     errors.extend(validate_ksp_gameplay_settings(runtime))
     return errors
+
+
+def spec_ghost_samples(spec: Dict) -> Optional[str]:
+    """What PARSEK_GHOST_SAMPLES is for this spec, or None (no sampling, or a value
+    validate_spec refuses)."""
+    value = (spec.get("runtime") or {}).get(GHOST_SAMPLES_SPEC_KEY)
+    return value if isinstance(value, str) and _GHOST_SAMPLES_RE.match(value) else None
 
 
 def spec_screen_resolution(spec: Dict) -> Optional[Tuple[int, int]]:
@@ -17519,6 +17565,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # LoadGame loadFault= (the load-fault hold): a spelling fault, and the arg on a load that
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
+    "refly-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
     # LoadGame unscoredConfirm= (multiplayer R1-20): a spelling fault.
     "unscored-confirm-arg-invalid": "driver-arg",
@@ -17660,6 +17707,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-button-arg-invalid": "driver-arg",
     "partaction-part-arg-missing": "driver-arg",
     "partaction-converter-arg-unexpected": "driver-arg",
+    "partaction-experiment-arg-unexpected": "driver-arg",
+    "partaction-experiment-not-found": "driver-arg",
     "partaction-all-arg-invalid": "driver-arg",
     "partaction-all-arg-unexpected": "driver-arg",
     "partaction-pid-arg-invalid": "driver-arg",
@@ -18919,7 +18968,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "allow-live-recorder-arg-invalid", "allow-live-recorder-needs-player-load",
     "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
-    "load-fault-arg-invalid", "load-fault-not-from-main-menu",
+    "load-fault-arg-invalid", "load-fault-not-from-main-menu", "refly-fault-arg-invalid",
     "cadence-arg-invalid", "cadence-arg-missing", "cargo-arg-invalid",
     "category-arg-empty", "dialog-arg-invalid",
     "drivevessel-seconds-arg-invalid", "drivevessel-seconds-arg-missing",
@@ -18985,6 +19034,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-part-pid-arg-invalid", "partaction-resource-arg-missing",
     "partaction-resource-arg-unexpected",
     "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
+    "partaction-experiment-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

@@ -36,6 +36,8 @@ namespace Parsek.Tests
             // GC1-SAVE-SCOPED-STATE-LEFTOVERS: per-career state outside the seven stores.
             typeof(RewindContext),
             typeof(RewindInvokeContext),
+            // REFLY-FAILED-KEEPS-THE-OLD-WORLD: the game kept for a Re-Fly that fails.
+            typeof(ReFlyReturnSave),
             typeof(Parsek.Logistics.RouteRunPrompt),
             // Leftovers found by the save-switch audit (2026-10-31).
             typeof(FacilityStatePatcher),
@@ -65,6 +67,8 @@ namespace Parsek.Tests
             typeof(FactCapture),
             // LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: what looped ships are drawn from past their recordings.
             typeof(LoopTails),
+            // LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: the stations looped ships are on their way from.
+            typeof(StationsLeft),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -1026,7 +1030,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=20"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=21"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 
