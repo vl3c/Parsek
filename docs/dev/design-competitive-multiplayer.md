@@ -162,6 +162,8 @@ These are binding. Quotes are the owner's words.
   in the very same second); a first no rival had reached shows only on the board (Q-14; 7.8).
 - After the end date only final results are announced: one "The game has ended" message, and a
   message when a late file changes the final board (Q-16; 7.8, 7.10).
+- One message an hour before the end date and one when it passes, in every scene, also in a flight
+  (owner, 2026-12-28; 7.10).
 - If the stock plaque window cannot show a rival flag's text (spike S7), one small Parsek popup
   may show it: a fourth new-window exception, below (Q-21; 7.7).
 - A rival's ghost is labeled with its owner's name and color, in the ghost label and in the map and
@@ -373,6 +375,9 @@ section below still describes today's build, it names the ruling. The tasks are 
   to planets are built 2026-12-27, supply routes and all stations and bases to 2026-12-28, tours past several planets last.
 - Known limitations "for now": the Watch camera on a rival's ship, rivals in the Space Center view, and a strict game that
   refuses changed gameplay mods ("we are conservative at the start").
+- A rival who stops playing (known limit, 2026-12-28): his loops round one planet fly on and on. Loops to moons and supply routes round one
+  planet show the launches his last sync told, 5 to 12 ahead, and loops and routes between planets the next 2 of each ship. Then none leaves until
+  he syncs again; a ship under way ends its flight. A route that was waiting or paused at that sync sends none (7.7).
 - Without an end date a first can be retaken for as long as the players like: "it requires player effort; and the game creator can
   decide the end date when they create the game" (7.10).
 - How it is tested first: "you should know that we will do as much of the initial multiplayer testing locally, using the
@@ -1099,7 +1104,10 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               when the player was last told, and which milestones of
                               each other player they know of, so that what happened
                               while the game was closed is still announced, once (7.8)
-  END_SHOWN { end winners } - the final result the player was told (7.10)
+                              A child END { winners players held } is the final result
+                              the player was told (7.10)
+  endSoonTold, endPassedTold: string - the end date whose message "ends in 1 hour", and
+                              whose message "time is up", is done with (7.10)
   SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
@@ -2746,7 +2754,7 @@ load itself posts nothing, and neither does the very first sync of a newcomer. A
 local player takes is announced only when a rival is involved (beaten, lost to, or tied
 with in the very same second); one that no rival had reached posts nothing, and the window
 shows it (owner, 2026-11-15; KSP itself says what the player reached). After the end date only final results are posted: the one
-"The game has ended" message, and a message when a late standing changes the final board.
+"The game has ended" message, and a message when a late standing changes the final board. The moment the end passes is said by itself (7.10).
 Changes to the board of the present after the end show in the window and are not announced
 (owner, 2026-11-15).
 
@@ -2886,6 +2894,14 @@ the final board.
   game started a week later says nothing again, because the local race file remembers the
   result that was told. Every player sees the end date in their own local
   time; the file holds UTC.
+- **One hour before, and when it passes** (owner, 2026-12-28). In every scene, also in a flight, one stock screen
+  message comes a real hour before the end, with the time that is left and the hour of day: "This game ends in 1 hour, at 21:00.
+  Only what is shared by then counts". Who opens the game inside that hour reads it then. When the end passes, a player in a
+  flight reads "Time is up: the end date of this game has passed. The next sync names the winner". Elsewhere the look at the
+  shared folder names the winner within a minute, so there "The game has ended" is that message, and "Time is up" comes only
+  when no result is there after 90 seconds. Who opens the game after its end reads the result alone. The end is a real date: warp, rewind
+  and loads do not move it. `local.cfg` keeps for which end each was said (`endSoonTold`, `endPassedTold`, 6.1), so a
+  load says nothing twice, and another end date has its own two messages.
 - **No end date:** the race simply continues, and the board always shows the present.
 
 ### 7.11 House rule: no retakes

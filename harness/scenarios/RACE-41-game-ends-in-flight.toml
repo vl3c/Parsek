@@ -7,13 +7,14 @@ tier = "operator"
 #
 # WHAT IT PROVES. The game ends five minutes after the harness stages it. Ana looks at the folder and launches
 # before that, is on her pad while the end passes, then reaches the orbit and commits:
-#   before     the board is not final, and nobody is told anything
+#   before     the board is not final, and she is told once that the game ends in a few minutes
+#   the pad    the end passes: one message says so, in the flight (since 2026-12-28)
 #   after      at the Space Center her flight is shared as always, but her orbit came after the end and is marked
 #              so. Bob keeps the first orbit although her date in the game is 900 s before his, he wins, and she is
 #              told that once.
 #
-# WHAT IT DOES NOT PROVE. Whether the end should be told in the flight: nothing in a flight says it today, the first
-# exchange at the Space Center does (named in r7-owner-review.md for V). The teleport marks her date as well
+# WHAT IT DOES NOT PROVE. The message a full hour before the end: the game is opened inside that hour, and then the first
+# message comes at once with the time that is left (RaceEndNoticesTests has the hour). The teleport marks her date as well
 # (`tool:CheatTeleport`), so it is the mark `after-the-end` and the final board that prove the end, not the holder.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race41LaneLogTests (xUnit) plays the steps on copies of the same
@@ -107,6 +108,10 @@ required = [
   # ---- she reaches the orbit after it, and shares the flight ----
   "MISSIONMARK label=race41-flying ut=[\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(?!1 )\\d+ ownFlights=[1-9]\\d* rivals=1 [\\s\\S]*?MISSIONMARK label=race41-after ut=",
 
+  # ---- one message before the end, and one in the flight when it passes ----
+  "\\[RaceSync\\] Message posted: This game ends in [1-5] minutes?, at \\d\\d:\\d\\d\\. [\\s\\S]*?MISSIONMARK label=race41-before ut=",
+  "MISSIONMARK label=race41-flying ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Time is up: [\\s\\S]*?MISSIONMARK label=race41-in-orbit ut=",
+
   # ---- too late: her date is marked, and he keeps the first ----
   "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 points=\\S+ marks='[^'\\n]*p_1{32}@[0-9.]+:after-the-end[^\\n]*\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
   "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message posted: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
@@ -116,6 +121,8 @@ forbidden = [
   # The end is not there before the flight, and is told once.
   "(?:Final board: | has ended: )[\\s\\S]*MISSIONMARK label=race41-flying ut=",
   " has ended: [\\s\\S]* has ended: ",
+  "Message posted: This game ends in [\\s\\S]*Message posted: This game ends in ",
+  "Message posted: Time is up[\\s\\S]*Message posted: Time is up",
   "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
   "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
   "\\[RaceSync\\] rival's standing withdrawn: ",

@@ -435,7 +435,8 @@ rivals' ghosts at rest (`RivalLaneFrameCost`), under 5 ms with 30 flights and 15
 a Fable agent"; both agreed on all three, each is easy to change later, and the owner sees them in the morning)
 
 1. *Your rival stopped playing at year 2 and you are in year 5. Do his loops still fly?* Yes, as his parked ships still stand: a loop round one planet flies on and on, one to a
-   moon or another planet for as many launches as his game listed (12: about a month of Mun trips, about 25 years of Duna trips). Not taken: only up to his own date; one year past it.
+   moon or another planet for as many launches as his game listed. Corrected 2026-12-28: up to 12 for a moon (about a month of Mun trips), but as built only 2 of each ship between
+   planets (about 4 years of Duna trips, not the 25 said here first; "How many ahead" below). Not taken: only up to his own date; one year past it.
 2. *A rival's route has a ship planned for tomorrow, but it may stay home when the station is full. Do you see it?* Yes, while the route was sending ships when he last synced;
    once it waits, none until one leaves again. A planned ship never stands in the Timeline or in a message. Not taken: only ships that really left, which leaves the sky empty for whoever plays ahead.
 3. *Ten loops of each rival are 30 more icons, lines and Tracking Station rows.* All are shown; the switch that hides a rival hides his loops too. If it is too much, the lines
@@ -538,7 +539,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Waiting in space:* where a clock waits while the ship hangs at one place, the part says `hangs` and the orbit it hangs on. The viewer writes it as samples that go back over the ground, one
   for each 0.05 degrees, at most 7,200 a launch: 111 m off at most, at the edge of the pull of Duna.
 - *An older build* (pull request 2, parts A and B) reads the first ship's row and passes over the others (`loops-overlap`); a row with `hangs` it passes over and shows the flight once.
-- *How many ahead:* two of each ship, one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
+- *How many ahead:* two of each ship (chosen for the time a launch takes to work out, with the next one years away; not weighed against question 1 above, which said 12), one read at a look of the exchange, never in a flight; the row fills up when one has left. A launch takes 5 to 100 ms once, 128 and 275 ms for two tours of Jool's moons (mono, in the tests; Jool with its moons the longest). One that
   took over 100 ms is the last until the next has left. 1.2 to 7.2 KB a launch.
 - *How exact:* 3 launches, 50 dates each and 5 of each stage, through the written file and the loader, against the owner's own ghost: 6 mm at most, half way too, and 0.11 m on one
   (`eve-gilly`, on its way round the Sun). The arcs of another launch, an orbit a thousandth too wide, a turn or a hanging place one degree off are 800 km to 15 million km off.
@@ -972,8 +973,8 @@ The readings are written in the head of each lane. For V's eye are the pictures 
 
 ### Seen while writing them
 
-- Nothing in a flight tells a player that the game has ended: the first exchange at the Space Center does (RACE-41).
-  Somebody can fly for an evening hour that no longer counts. Whether the flight should say it is V's to choose.
+- ~~Nothing in a flight tells a player that the game has ended.~~ Since 2026-12-28 one message comes an hour before the end and
+  one when it passes, in every scene (design 7.10, `RaceEndNotices`, RACE-41). Who won is still told at the Space Center.
 - A new name or suit goes out with the next scene, not in the one it was changed in: the exchange takes the look when a
   scene begins, so "Sync now" right after "Save" says there is nothing new. The page promises no more ("once your game
   has been shared again"), and RACE-39 shares it by coming back.

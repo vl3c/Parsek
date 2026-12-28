@@ -138,6 +138,8 @@ namespace Parsek
         internal ConfigNode Told;
         /// <summary>The <c>MOVED</c> node as read (<see cref="RaceManifestCodec.ReadMovedSlot"/>); null when absent.</summary>
         internal ConfigNode Moved;
+        /// <summary><see cref="RaceEndNotices.SoonOf"/> and <see cref="RaceEndNotices.PassedOf"/>; null when absent.</summary>
+        internal string EndSoonTold, EndPassedTold;
 
         internal RaceLocal Copy()
         {
@@ -189,6 +191,8 @@ namespace Parsek
         internal const string NodeShowRival = "RIVAL";
         internal const string KeyShow = "show";
         internal const string NodeTold = "TOLD";
+        internal const string KeyEndSoonTold = "endSoonTold";
+        internal const string KeyEndPassedTold = "endPassedTold";
         /// <summary>
         /// The space center this player moved to as the later of two who joined at one site: his id and
         /// <see cref="RaceLinkCodec.KeySiteSlot"/>. It goes before the race mark of every save of the
@@ -200,6 +204,7 @@ namespace Parsek
         private static readonly string[] LocalKeys =
         {
             KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone, KeySaveFolder,
+            KeyEndSoonTold, KeyEndPassedTold,
         };
 
         internal const string KindHuman = "HUMAN";
@@ -325,6 +330,8 @@ namespace Parsek
             }
             if (HasValue(node, KeySaveFolder))
                 l.SaveFolder = node.GetValue(KeySaveFolder);
+            l.EndSoonTold = node.GetValue(KeyEndSoonTold);
+            l.EndPassedTold = node.GetValue(KeyEndPassedTold);
             l.Show = node.GetNode(NodeShow);
             l.Told = node.GetNode(NodeTold);
             l.Moved = node.GetNode(NodeMoved);
@@ -431,6 +438,8 @@ namespace Parsek
             if (local.FirstImportDone.HasValue)
                 node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
             AddIfSet(node, KeySaveFolder, local.SaveFolder);
+            AddIfSet(node, KeyEndSoonTold, local.EndSoonTold);
+            AddIfSet(node, KeyEndPassedTold, local.EndPassedTold);
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
             if (local.Told != null)
