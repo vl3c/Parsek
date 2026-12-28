@@ -46,13 +46,20 @@ namespace Parsek.Tests.LoopRules
         internal static void LeaveTheFirstOrbitAtOnce(ForgedFlight f)
         {
             bool IsTheWait(OrbitSegment s) => s.bodyName == "Kerbin" && s.endUT - s.startUT > 100.0 * 1958.0;
-            List<OrbitSegment> orbits = f.Committed.First(r => r.OrbitSegments.Any(IsTheWait)).OrbitSegments;
-            int at = orbits.FindIndex(IsTheWait);
-            OrbitSegment left = orbits[at], stayed = left;
-            left.endUT = stayed.startUT = left.startUT + 0.76;
-            left.semiMajorAxis += 0.2;
-            orbits[at] = stayed;
-            orbits.Insert(at, left);
+            void Leave(List<OrbitSegment> orbits)
+            {
+                int at = orbits.FindIndex(IsTheWait);
+                OrbitSegment left = orbits[at], stayed = left;
+                left.endUT = stayed.startUT = left.startUT + 0.76;
+                left.semiMajorAxis += 0.2;
+                orbits[at] = stayed;
+                orbits.Insert(at, left);
+            }
+            Recording r = f.Committed.First(c => c.OrbitSegments.Any(IsTheWait));
+            Leave(r.OrbitSegments);
+            // The save keeps the orbits of the section, and the list is read back from them.
+            foreach (List<OrbitSegment> stored in r.TrackSections.Select(s => s.checkpoints).Where(c => c != null && c != r.OrbitSegments && c.Any(IsTheWait)))
+                Leave(stored);
         }
     }
 }

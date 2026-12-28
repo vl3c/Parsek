@@ -441,9 +441,12 @@ namespace Parsek
         /// re-aim sorts before calling). Never mutates the recorded data - it returns a NEW list.</para>
         ///
         /// <para>Merges adjacent segments while <see cref="AreOrbitSegmentsEquivalentForMapDisplay"/>
-        /// holds AND <c>isPredicted</c> matches, taking [first.startUT, last.endUT] and KEEPING the FIRST
-        /// fragment's elements / epoch / frame (the predicate ignores epoch + mean anomaly; the first
-        /// fragment's epoch correctly anchors the merged arc). A real maneuver (the escape burn changes
+        /// holds AND <c>isPredicted</c> matches, taking [first.startUT, last.endUT] and KEEPING the elements /
+        /// epoch / frame of the fragment flown LONGEST, the first of equally long ones (the predicate ignores epoch +
+        /// mean anomaly; a fragment's own epoch anchors the merged arc). The predicate forgives 10 m of semi-major axis,
+        /// and a wait that begins with a second on an orbit 20 cm higher is 750 m off after 400 laps of that one: drawn
+        /// on the orbit the ship stayed on, it is off only over the seconds it was on another. Fragments with one
+        /// semi-major axis keep the first's. A real maneuver (the escape burn changes
         /// sma by millions, ecc 0.0013 -> 1.19) is far outside the predicate tolerance, so boundaries that
         /// matter are preserved; the <c>isPredicted</c> guard keeps a predicted ballistic-tail segment
         /// from folding into a non-predicted coast. Element equivalence is the load-bearing test, NOT the
@@ -488,25 +491,35 @@ namespace Parsek
                 return segs;
 
             var merged = new System.Collections.Generic.List<OrbitSegment>(segs.Count);
-            OrbitSegment current = segs[0];
+            OrbitSegment current = segs[0], stayedOn = segs[0];
             for (int i = 1; i < segs.Count; i++)
             {
                 OrbitSegment next = segs[i];
                 if (CanCoalesceOrbitFragments(current, next))
                 {
                     // Same orbit, contiguous fragment: extend the running segment over the gap + the new
-                    // data. Keep the first fragment's elements/epoch (anchors the merged arc).
+                    // data. What merges is read against the first fragment; the longest one's orbit is kept.
                     if (next.endUT > current.endUT)
                         current.endUT = next.endUT;
+                    if (next.semiMajorAxis != stayedOn.semiMajorAxis
+                        && next.endUT - next.startUT > stayedOn.endUT - stayedOn.startUT)
+                        stayedOn = next;
                 }
                 else
                 {
-                    merged.Add(current);
-                    current = next;
+                    merged.Add(Over(stayedOn, current));
+                    current = stayedOn = next;
                 }
             }
-            merged.Add(current);
+            merged.Add(Over(stayedOn, current));
             return merged;
+
+            OrbitSegment Over(OrbitSegment orbit, OrbitSegment span)
+            {
+                orbit.startUT = span.startUT;
+                orbit.endUT = span.endUT;
+                return orbit;
+            }
         }
 
         /// <summary>The longest hole the recorder leaves between the orbits on the two sides of a sphere's edge:

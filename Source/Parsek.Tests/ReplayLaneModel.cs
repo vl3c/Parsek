@@ -67,7 +67,7 @@ namespace Parsek.Tests
                 Mission.LoopTimeUnit = LoopTimeUnit.Sec;
                 Mission.LoopIntervalSeconds = interval;
             }
-            Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
+            Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = Mission.LoopRules107FromUT = SwitchOnUT; // MissionStore.SetLoopEnabled
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit);
             Unit = unit;

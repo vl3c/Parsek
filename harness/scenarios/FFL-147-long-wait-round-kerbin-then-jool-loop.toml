@@ -1,0 +1,93 @@
+schema = 1
+id = "FFL-147-long-wait-round-kerbin-then-jool-loop"
+# =====================================================================================
+# A LOOPED FLIGHT THAT WAITED 400 LAPS ROUND KERBIN BEFORE JOOL FLIES ON EVENLY WHERE THE LAPS ARE LEFT OUT.
+# AUTHORED 2026-12-28, NOT FLOWN YET. Flown dry by `ReplayLaneSpecTests`.
+#
+# THE FLIGHT IS MADE UP: `kerbin-long-wait-jool` of `RetouchedFlights`: pad, 400 laps 100 km up, Jool. The wait begins with 0.76 s on
+# an orbit 20 cm higher, which the ship left again at once, as mission 20 of a career had it.
+#
+# WHAT IT PROVES: a launch leaves out all laps but the last, and counts them on the orbit the ship stayed on. Counted on the
+# orbit it left (until PR 3927), a lap is 0.8 ms too long, and over 399 laps the ship jumped by some 750 m, 230 s after launch.
+# A RED MEANS: the loop was not built or the watch lost the ship. The jump itself is read offline: a ghost that steps over 100 m
+# aside writes a sample `jump`, and there must be none in the 1x stretch (`tools/compare_ghost_samples.py`);
+# `RetouchedFlightsTests` holds the same second to 20 m.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recorded flight has this shape; one boot, one launch.   2 waits: explicit-UT.
+#   3 dwells at 1x: 30 s round the cut.                                4/5 the rest by TimeJump.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 240 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-long-wait-jool) that waits 400 laps round Kerbin before it leaves for Jool, looped and followed over the moment the laps are left out: the ship flies on evenly instead of jumping 750 m."
+instanceProfile = "stock-minimal"
+tags = ["FFL-147", "forged-flight", "player-loop", "loop-playback", "re-aim", "low-orbit", "far-watch", "ghost-samples", "kerbin", "jool"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-long-wait-jool"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "90a33e438c676f49b7d0043f7dc62471", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "90a33e438c676f49b7d0043f7dc62471" }, label = "s0", expect = "OK", budget = 300 },
+  # Beside the ship over the moment the laps are left out (+230). A watch ends within 150 km of the ship in focus, which stands at the pad.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+207}" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", tree = "90a33e438c676f49b7d0043f7dc62471" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+224}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl147-before-the-cut" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+240}", maxRate = "1" }, expect = "OK", budget = 90 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl147-after-the-cut" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl147-followed" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D14 = ["jool", "kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[GhostSamples\\] sampling follow=90a33e438c676f49b7d0043f7dc62471 file=parsek-ghost-samples\\.jsonl",
+  "missionconfig applied: mission='[^']*' tree=90a33e438c676f49b7d0043f7dc62471 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "ENGAGED re-aim Kerbin->Jool via Sun; [^\\r\\n]*loiterCuts=1 cutSeconds=78129[23] ",
+  "\\[FarWatch\\] follow body=Kerbin recordingBody=Kerbin match=True ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "farwatch rejected reason=",
+  "\\[GhostSamples\\] stopped: ",
+  "ghost deviation over the watch samples=0 ",
+]
+
+[runtime]
+budgetSeconds = 1200
+ghostSamples = "90a33e438c676f49b7d0043f7dc62471"
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

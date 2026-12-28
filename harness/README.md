@@ -3551,7 +3551,8 @@ an entry to `fixtures/saves/README.md` in the same commit.
 
 A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
 route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
-bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
+bodies), or one of `RetouchedFlights.cs`, whose record holds one thing more than the forge writes (a flight for a lane alone,
+in no matrix); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only;
 `forged-mpe-NAME` one of `MinorPlanetsFlights.cs`, for `instanceProfile = "modded-minor-planets"` only. A new entry
 in any list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
 

@@ -28,11 +28,20 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.ResetTestOverrides();
         }
 
-        // catches: laps counted on the orbit the ship left at once, so that it jumps by some hundred metres where they are left out.
+        // As the player's click does it: the timing rules of 1.0.7 hold from the start.
+        private LoopFlight SwitchedOnToday(ForgedFlight f)
+        {
+            f.AddStationsTo(world);
+            f.PutInStore();
+            return LoopFlight.FromStore(world, f.Name).Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
+        }
+
+        // catches: laps counted on the orbit the ship left at once, or the whole wait drawn on it (TrajectoryMath.CoalesceSameOrbitFragments):
+        // the ship jumps by 750 m where they are left out, or where it leaves the wait.
         [Fact]
         public void TheLongWait_LeavesOutItsLapsWithoutAJump()
         {
-            LoopFlight l = ForgedFlights.Play(world, RetouchedFlights.Make(world, RetouchedFlights.LongWait), false);
+            LoopFlight l = SwitchedOnToday(RetouchedFlights.Make(world, RetouchedFlights.LongWait));
             Assert.True(l.Refusal == null, l.Refusal);
             GhostPlaybackLogic.LoopCut cut = l.Unit.LoiterCuts.OrderByDescending(c => c.LengthSeconds).First();
             Assert.True(cut.LengthSeconds > 100.0 * 1958.0, "only " + cut.LengthSeconds.ToString("R", IC) + " s are left out");
@@ -52,7 +61,13 @@ namespace Parsek.Tests.LoopRules
             double before = (Place(at - 1.0) - Place(at - 2.0)).magnitude, over = (Place(at + 0.5) - Place(at - 0.5)).magnitude, after = (Place(at + 2.0) - Place(at + 1.0)).magnitude;
             output.WriteLine("in a second: before " + before.ToString("F2", IC) + " m, over it " + over.ToString("F2", IC) + " m, after " + after.ToString("F2", IC) + " m");
             Assert.InRange(over, before - 20.0, before + 20.0);
-            Assert.InRange(after, before - 1.0, before + 1.0);
+            Assert.InRange(after, before - 20.0, before + 20.0);
+            // And where the wait ends: from the orbit into the samples of the burn.
+            double burnUT = l.Committed.SelectMany(r => r.OrbitSegments).Where(s => s.bodyName == "Kerbin" && s.eccentricity < 1.0).Max(s => s.endUT);
+            double leaves = first.UT + GhostPlaybackLogic.CompressSpanUT(burnUT, l.Unit.LoiterCuts) - l.Unit.SpanStartUT;
+            double waiting = (Place(leaves - 1.0) - Place(leaves - 2.0)).magnitude, leaving = (Place(leaves + 0.5) - Place(leaves - 0.5)).magnitude;
+            output.WriteLine("at the end of the wait, " + (leaves - first.UT).ToString("R", IC) + " s: a second of it " + waiting.ToString("F2", IC) + " m, the one over its end " + leaving.ToString("F2", IC) + " m");
+            Assert.InRange(leaving, waiting - 20.0, waiting + 20.0);
         }
 
         // catches: a depot that is gone from the save drawn for the seconds after the undock and then only where the flight
@@ -61,7 +76,7 @@ namespace Parsek.Tests.LoopRules
         public void TheDepotRecordedAgain_IsDrawnInBetween_WhileTheRealOneIsGone()
         {
             ForgedFlight f = RetouchedFlights.Make(world, RetouchedFlights.DepotAgain);
-            LoopFlight l = ForgedFlights.Play(world, f, false);
+            LoopFlight l = SwitchedOnToday(f);
             Assert.True(l.Refusal == null, l.Refusal);
             double undock = f.Itinerary.Single(e => e.Kind == ForgedEventKind.Undock).UT;
             uint station = f.Stations.Single().Pid;

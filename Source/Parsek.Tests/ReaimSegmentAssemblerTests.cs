@@ -259,6 +259,26 @@ namespace Parsek.Tests
             Assert.Equal(100.0, merged[0].epoch, 3);    // first fragment's epoch anchors the merged arc
         }
 
+        // catches: a wait of hundreds of laps drawn on the orbit of its first second, or of its last.
+        [Theory]
+        [InlineData(0.76, 700000.2, 700000.0, 0.0, 700000.0)]   // left at once
+        [InlineData(9000.0, 700000.0, 700000.2, 0.76, 700000.0)] // changed at the end
+        [InlineData(5000.0, 700000.2, 700000.0, 4000.0, 700000.2)]
+        public void CoalesceSameOrbitFragments_KeepsTheOrbitFlownLongest(double firstSeconds, double firstSma, double nextSma, double nextSeconds, double keptSma)
+        {
+            double second = 100.0 + firstSeconds, end = second + (nextSeconds > 0.0 ? nextSeconds : 700000.0);
+            var merged = TrajectoryMath.CoalesceSameOrbitFragments(new List<OrbitSegment>
+            {
+                Seg("Kerbin", 100.0, second, 100.0, sma: firstSma),
+                Seg("Kerbin", second, end, second, sma: nextSma),
+            });
+            OrbitSegment one = Assert.Single(merged);
+            Assert.Equal(100.0, one.startUT);
+            Assert.Equal(end, one.endUT);
+            Assert.Equal(keptSma, one.semiMajorAxis);
+            Assert.Equal(keptSma == firstSma ? 100.0 : second, one.epoch); // its own place on it goes with the orbit
+        }
+
         [Fact]
         public void CoalesceSameOrbitFragments_KeepsRealManeuverBoundary()
         {
