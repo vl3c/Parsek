@@ -244,9 +244,12 @@ namespace Parsek.Tests.LoopRules
         {
             var loop = new Mission("m", "t", "Loop");
             Assert.True(LaunchSettings.For(loop).KeepsFarBurns);
+            Assert.True(LaunchSettings.For(loop).LandsWithItsProbes);
+            Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).LandsWithItsProbes);
             Assert.False(LaunchSettings.For(loop, default(UnitTiming).AsOf106()).KeepsFarBurns);
             loop.IsRouteOwned = true;
             Assert.False(LaunchSettings.For(loop).KeepsFarBurns);
+            Assert.False(LaunchSettings.For(loop).LandsWithItsProbes);
         }
     }
 }

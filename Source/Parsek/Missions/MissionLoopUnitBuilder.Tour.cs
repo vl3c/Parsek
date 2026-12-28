@@ -185,6 +185,7 @@ namespace Parsek
                 (tour.Plan.LeftOut.Count > 0 ? $"leftOut={string.Join("-", tour.Plan.LeftOut)} " : "") + BurnsOf(tour) +
                 (tour.MeetsAMoonBesideTheGround ? "moonBesideTheGround=aimed " : "") +
                 (tour.MeetsAMoonOnlyPassed ? "moonOnlyPassed=aimed " : "") +
+                (tour.MeetsAMoonPastTheLaunchSite ? "moonPastTheLaunchSite=aimed " : "") +
                 (tour.AsOf106 != null ? $"asOf106Until={request.Mission.LoopRules107FromUT.ToString("F0", CultureInfo.InvariantCulture)} " : "") +
                 $"recordings={tour.Line.Count.ToString(CultureInfo.InvariantCulture)} of {tour.Members.Count.ToString(CultureInfo.InvariantCulture)} " +
                 $"notBefore={request.ReferenceUT.ToString("F0", CultureInfo.InvariantCulture)}", 60.0);

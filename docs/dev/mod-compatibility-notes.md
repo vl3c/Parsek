@@ -167,14 +167,26 @@ CustomBarnKit modifies facility upgrade costs and tier counts. Costs need nothin
 **Status:** Unit tests only (`FacilityOwnLevelCountTests`, `ModFacilityLevelTests`); not run in the game.
 
 ## Strategia
-Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
+Strategia (nightingale) and ReStrategia (MegaPiggy, 2.0.0 for KSP 1.12.5, namespace `ReStrategia`) replace the stock strategies. Both need Contract Configurator and CustomBarnKit and have the same effect code. Read from their source 2026-12-28 (todo STRATEGIA-SUPPORT, which lists the gaps):
 
-**Status:** Untested. StrategiesModule uses stock strategy semantics (source/target resource, commitment percentage). Strategia compatibility requires investigation.
+- Works by construction: switching a strategy on and off is captured, and every multiplier goes through stock's currency query like a stock strategy's.
+- A program (`ContractEffect`) is a Contract Configurator contract the mod accepts on its own: next section.
+- Not handled yet: money the mod pays directly under `TransactionReasons.Strategies`, the I / II / III levels of one strategy and strategies that exclude each other, the mod's own number of strategy slots, and what an effect remembers in its saved node.
+
+**Status:** Support is being built (owner go 2026-12-28). Not flown.
 
 ## Contract Configurator
-Contract Configurator adds custom contract types with complex parameters. Parsek captures contract ConfigNode snapshots at accept time. CC contracts may not round-trip correctly if CC version changes between capture and restore.
+Contract packs' contracts (`ConfiguredContract`). Read from the sources of 1.31 and of the maintained KSP-RO 2.14.0.0. Accept, completion and failure come through stock's contract events; after a rewind a contract is rebuilt from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks the mod's own accept button.
 
-**Status:** Untested in game. Contract state is rebuilt after a rewind from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks this mod's own accept button; never flown. Known limit: a pack's contract that counts vessels may count a ghost (user guide, Other Mods and Rewinds).
+The mod makes its offers itself, so stock's generation hook never sees them, and it knows only the contracts of the loaded game. Three things follow (`ContractPackLive`, all by reflection, off with one Warn when a member is missing):
+
+- Postfixes on `ContractType.MeetBasicRequirements` and `MeetExtendedRequirements` count the contracts the timeline accepts later in the pack's own limits (design 3.15 step 8, "Contract packs"). The mod runs both checks for each new offer, for a contract it accepts itself, and again on every contract on offer.
+- Its offers live in `ContractPreLoader.contracts`, not in stock's list, until accepted. The contract patch takes the offered copy of an accepted contract out of it (`Unregister`, no `Withdraw`) and withdraws the refused ones.
+- It counts completed contracts once per scene (`ConfiguredContract.ClearStaticState` clears the caches), so the patch clears them too.
+
+Known limits: what a contract does when it is accepted beyond stock's own work (kerbals or ships it creates, values its expressions store) is not done again for a contract the timeline puts back (todo CONTRACT-PACK-ACCEPT-EFFECTS). A contract that counts vessels may count a ghost (user guide, Other Mods and Rewinds).
+
+**Status:** Unit tests on stand-in types (`ContractPackRuleTests`); lane CCR-1 on `modded-discovery`, green 2026-12-28.
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
@@ -685,6 +697,15 @@ Read from their public source after the owner's question; none of them was flown
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to another part's seat is open (FREEIVA-SEAT-MOVES-A-HELD-KERBAL).
 - **Ferram Aerospace Research Continued 0.17.0.13.** Replays follow the recorded path, so its aerodynamics change nothing there. Its own parachute, flap and spoiler modules are not recorded (todo FERRAM-CHUTES-AND-FLAPS).
+
+## Crew Light (read on 2026-12-28)
+Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after the owner's question. The code in the GitHub release is the code in the repository (decompiled and compared with a build of the source). Not flown with Parsek. Nothing to build for the mod itself.
+
+- **What it does.** It switches lights by itself: a crewed part's when a kerbal moves in or out, lamps outside the light action group at sunset and sunrise, a lamp with its motion detector on when a kerbal comes near, the helmet lamp when a kerbal steps out in the dark. A ship met at 200 m blinks a Morse greeting. It uses the stock switches (`ModuleLight.LightsOn` / `LightsOff`, `ModuleColorChanger.ToggleEvent`, `ModuleAnimateGeneric.Toggle` for a mod part's lamp clip), so Parsek records the result as if the player had done it.
+- **Replays** show the lamps and cabin lights of the ship being flown as they were. Two gaps that also exist without the mod: the helmet lamp (todo KERBAL-HELMET-LAMP-DARK-ON-REPLAYS) and cabin lights of another ship nearby (todo CABIN-LIGHTS-OF-THE-OTHER-SHIP).
+- **Replayed ships are left alone.** The mod acts on loaded ships and their parts. A ghost has neither, and Parsek never loads a map marker's vessel. Its motion detector looks for real kerbals only.
+- **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
+- **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

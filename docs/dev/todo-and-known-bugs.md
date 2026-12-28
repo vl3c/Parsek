@@ -21,6 +21,23 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
+
+Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:
+
+1. **Contract packs across a rewind.** Contract Configurator knows only the contracts of the loaded game, so after a rewind it offered, or accepted on its own (every Strategia program is such a contract), a second copy of a contract the timeline accepts later, and its advance was paid twice. Fix, built 2026-12-28: a contract the timeline accepts later takes its place in the pack's own limits, and the pack's offer list and counts follow the contract patch (design 3.15 step 8, "Contract packs"; `ContractPackRuleTests`). Done: lane CCR-1 is green (2026-12-28_1401).
+2. **Programs and direct payments counted once.** Free Ice Cream, Orbit Weight Bonus, Exploration Funding, Science Booster and Media Circus pay under `TransactionReasons.Strategies`, which becomes a nameless pool adjustment and can count twice after a rewind. `ModMoneyScope` is the model (item 9 of design 3.15); its currency query capture lacks reputation. The setup cost and refund of a level upgrade and the hire price modifier show only as a correction row.
+3. **Levels, exclusions, slots, effect memory.** The levels I / II / III of one strategy are one family for the block and the patcher; `IncompatibleRequirement` and the group limit; `GetStrategySlots` says 1 / 3 / 5, the mod allows 1 / 2 / 3; `StrategyStatePatcher.BuildActivationNode` writes no EFFECT nodes, so an effect's saved values (last check, random values, bonus given) are lost when the timeline switches a strategy on again. Unchecked: Astronaut Training's experience after a rewind. The design's 11.8 ("stock only is sufficient") changes with this part.
+
+---
+
+## CONTRACT-PACK-ACCEPT-EFFECTS: a contract pack's contract the timeline puts back does not do again what it did when accepted [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with contract packs, low; OPEN]
+
+- After a rewind to before the accept, Parsek rebuilds the contract from its saved node when its date comes. The mod's behaviours that act on the accept do not run again: `SpawnVessel` / `SpawnKerbal` / `SpawnPassengers` create nothing, and values an `Expression` behaviour stored in the mod's `PersistentDataStore` stay as at the rewind point, so a later contract that reads them can be offered or refused wrongly.
+- Stock's own rescue and repair contracts have this rebuilt (`KspStatePatcher.ContractAcceptEffects`); a pack's would need the mod's `OnAccepted` behaviours run without paying.
+
+---
+
 ## ~~COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD: after a rewind, a kerbal a later flight needs can leave the ship by a cockpit hatch of FreeIva or RasterPropMonitor~~ [FOUND 2026-12-28 by reading both mods' source, not seen in the game; mod support, low; FIXED 2026-12-28, unit test, in-game cell green (H31, run `2026-12-28_1353`)]
 
 - Seen in the code: Parsek refuses the EVA of a held kerbal in a prefix on `FlightEVA.spawnEVA`. FreeIva's `FreeIvaHatch.SpawnEVA` (0.2.20.2) and RasterPropMonitor's `JSIInternalEVAHatch` (1.1.0.1) do their own hatch checks and call `FlightEVA.onGoForEVA` straight away.
@@ -53,6 +70,24 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Size: two pull requests (parachutes with the descent, then flaps and spoilers) and a test install of its own (Ferram, ModularFlightIntegrator, KSPBurst, TweakScale-Redist, KSPCommunityFixes).
 
 ---
+
+## KERBAL-HELMET-LAMP-DARK-ON-REPLAYS: a kerbal's helmet lamp gives no light on a replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; ghosts, visual, low; OPEN]
+
+- What should happen: a replayed kerbal who walked in the dark with the lamp on lights the ground, and the lamp goes on and off when it did.
+- What happens: none of the code that gives a ghost its lights covers a kerbal. His lamp is `KerbalEVA.headLamp`, switched with `lampOn` (decompiled `KerbalEVA`, saved as `lightOn`). No recorder reads it.
+- Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
+- Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
+
+## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
+
+- `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
+- It shows when something switches another nearby ship of the same flight, such as Crew Light's Morse greeting. When the player switches to that ship, its present light state is written then (`PartStateSeeder.EmitPromotionStateEvents`), without the changes before.
+
+## ANIMATED-LIGHT-COUNTS-AS-AN-ACTION: a lab light switched on makes an idle visit count as a flight [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; mod parts only, low; OPEN]
+
+- What should happen: switching lights is cosmetic, keeps no idle visit and claims no ship (`docs/parsek-flight-recorder-design.md`, "Does NOT trigger ghosting").
+- What happens: some mod parts light up through a `ModuleAnimateGeneric` clip (Station Science's labs). It is recorded as DeployableExtended / DeployableRetracted, which `SwitchSegmentNoOpClassifier` and `GhostingTriggerClassifier` take for a change to the ship. No stock part has such a light (configs searched).
+- Crew Light makes it likelier: it switches the lights of every crewed part on when the player goes to a ship, so the first visit to such a lab can be kept.
 
 ## GHOST-COMPARISON-ROUTES-LEFT: the check of a supply route's ghosts covers one stop only [2026-12-27; test tooling, low; OPEN]
 
@@ -127,12 +162,12 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path~~ [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; FIXED 2026-12-28, unit tests only]
+## ~~REPLAY-TAIL-IN-TWO-PIECES-STEPS: a falling replayed ship steps 12 m sideways between two pieces of its predicted path~~ [FILED 2026-12-27 by the same review; ghosts, visual, low, rare; FIXED 2026-12-28, lanes FW-23 and SGH-4 green]
 
 - A predicted path stored as two orbits lives in `Recording.OrbitSegments` alone. The first piece is joined to the last recorded point and stays moved by the whole offset; for the second `OrbitPointJoin.TryFindPoint` walks `TrackSections` only, finds the last point more than 5 s away and moves nothing.
 - Shown on the fixture `refly-autopilot-recorded`, recording a76c3839: 11.75 m from UT 174.88 to 340.20, then 0. Of 173 fixture recordings with a predicted end 4 (two flights) have such a path. Before REPLAY-STEPS-BETWEEN-POINTS-AND-ORBIT the offset faded within 10 s, so there was no step at that place.
 - Fix: looking back from an orbit, the join first goes back through the predicted orbits of `OrbitSegments` that touch it round the same body (`OrbitPointJoin.FirstOfThePredicted`), so the whole way is moved by one offset. The same for the orbit a ship is drawn on past its end, which stepped where the predicted way ends.
-- Tests: `OrbitPointJoinTests.APredictedWayInTwoOrbits_IsMovedAsOne`, `APredictedOrbitThatIsNotOfThisWay_JoinsNothing`, `TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem`.
+- Tests: `OrbitPointJoinTests.APredictedWayInTwoOrbits_IsMovedAsOne`, `APredictedOrbitThatIsNotOfThisWay_JoinsNothing`, `TheStageThatShowedTheTwoPieces_HasNoStepBetweenThem`. Flown green 2026-12-28 on the build of PR 3935: `2026-12-28_1138` FW-23-far-watch-predicted-tail-rendered (follows a fall stored as two predicted orbits) and `2026-12-28_1142` SGH-4-stage-beside-its-probe.
 
 ---
 
@@ -407,6 +442,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ## ~~LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET: a looped landing on Duna that also passes Ike is drawn through Duna~~ [FIXED 2026-12-27, flown green 2026-12-28: V3S-duna-sun-burn-landing-loop, re-derived for it; found 2026-12-27 by the career loop sweep; mission loops and supply routes, re-aim, high]
 
+- Mission 54 still went through Duna after the fix below, for two reasons of its own, FIXED 2026-12-28 for loops, unit tests and the career computed: its probe is recorded against the first of the ship's recordings, which the ship had since flown on from (`relative-anchor`), and the predicted path of a stage it dropped leaves Duna, but only after the flight is over (`leaves-target`). Either one kept the whole landing unturned. Now the ship is followed through its later recordings (`LandingEligibilityInputs.FollowsAnchorsThroughSplits`), and such a stage turns with the landing and its fall ends at the edge of Duna's space (`StagesMayLeaveFromUT`, `OrbitArrivalTurn.EndsWhereItLeaves`). A supply route does not get these two cases yet (`LaunchSettings.LandsWithItsProbes`; every other landing past a moon turns on routes too): its deliveries are counted by launches, so OPEN: routes take this, the ride-along below and every other loop rule of 1.0.7 together, in a change of their own, from their next launch on (owner, 2026-12-23 21:04). Until then they keep the dates and the path they had. And a loop under way at the update ends its run unturned (`ReaimMissionPlan.LandsWithItsProbes`). Tests: `LandingCompanionTests.AProbeThatNamesAnEarlierRecording_*`, `LandingTurnTests.AReleaseRecordedAgainstTheShip_*`, `ATurnedStageThatLeaves_EndsAtTheEdge`.
+- Mission 54 then still missed Ike by up to 0.26 of its space on three launches of nine, and left it with a corner of 20 degrees on two: the relay it lets go 6 minutes after Ike held it to its recorded path until they part, and that way is too short. FIXED 2026-12-28 for loops: what is let go after the moon goes along on the new coast (`MoonBends.Rider`, the way PR 3932 does it round Kerbin; `LaunchSettings.RidesPastMoons`, `MoonBends.Ways.RidersComeDown`), and the ship is back on its recorded path before any of them burns or comes down. Where that cannot be aimed, the ship is held to its path as before. In flight the pieces that are no members of the loop are put beside the ship by `ParsekFlightPlaybackHost.SubstituteLetGo`, except a stage that is turned as a piece of the landing (one let go before the moon that passes it too): that already puts it there, and twice drew it 36 km off (`AStageLetGoBeforeTheMoon_IsBesideItsShip`).
+- Computed for mission 54, nine launches: Ike met on every one; at most 6 m/s on the way to it and 16 to 175 m/s on the way from it; the ship, its probe, the relay and the stage that lands end on their recorded places to 0.1 m; ship and relay part at 2.3 m/s as recorded; the ship passes 346 km over Ike as recorded and nothing goes under the ground of Duna or Ike. A stage dropped before Ike only coasts on and goes wherever Ike sends it ("Rare alignments", line 10): it stays in orbit, 60 to 407 km over Duna at its lowest (recorded 163), always above the air, which ends at 50 km. Tests: `PastAMoonLandingTests.WhatIsLetGoAfterTheMoon_*`, `ARoute_IsBackOnItsRecordedPathBeforeItLetsAnythingGo`.
 - Missions 43 and 54: 320 km under the ground of Duna at the worst (54, recorded 250909453.4), a corner of 138 degrees there, then a step of one whole space back to the edge. The owner's rule: "Never draw that" (`route-and-loop-rules.md`, A turned way in, 2026-12-23 21:21).
 - Cause, confirmed: `OrbitArrivalTurn.DecideLandingEligibilityCore` (`Reaim/OrbitArrivalTurn.Landing.cs`) refused every landing with something recorded at a moon of the target after the arrival (`moon-pass`), so the arc round the Sun was solved to the centre of the planet and drawn up to there. On `duna3-landing-stock` 320 km under the ground and Ike missed by 5.65 of its spheres; the same at Kerbin past the Mun or Minmus (600 km under the ground).
 - Fix: such a landing turns like any other, with the orbits round the moon in the turn. Its place on the ground comes first. Ike turns with Duna's ground, so it is then nearly in place, and small burns to and from it (at most 102 and 172 m/s on the two committed flights) take up the rest. The Mun, Minmus and Gilly are in place for a few turns only, so the ship arrives up to one lap of the moon later on one that has both (`Reaim/PassedMoonClock.cs`, `Missions/MissionLoopUnitBuilder.PassedMoon.cs`). The laps cut between the moon and the landing are whole days of the planet (`DestinationLoiterTrim`), so up to 10 laps stay. Of all committed fixtures only `duna3-landing-stock` and `duna-one-recorded` change. A loop that already runs finishes its run as it was (`Mission.LoopRules107FromUT`); a supply route takes the new times at the update.
@@ -415,6 +453,29 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - A loop that already runs finishes its run as it was, also one switched on in 1.0.5 whose run is still in the air after both updates (`TryBuildOnItsClock` asks for the loop as 1.0.6 had it, with the run it was finishing itself; the same hole was in the laps left out before a landing). Tests: `PastAMoonLandingTests.ARunOf105_*`.
 - The further ships of a loop between planets do so too: each ends the run it had in 1.0.6, and the launches after the update count from the last one any ship made (`MissionLoopUnitBuilder.Ships.cs`, `RunsOf106`). Of 37 fixtures only `duna3-landing-stock` has such ships. Not kept: the runs of ships left over where today's loop sends fewer than 1.0.6 did; none of the fixtures has one. Tests: `PastAMoonLandingTests.TheSecondShipOfALoopOf106_FliesToItsEnd`, `AfterTwoUpdates_NoLaunchIsFlownByTwoShips`.
 - Flown green 2026-12-28: V3S (`2026-12-28_0043`) and V24W (`2026-12-28_0051`; it has no wait beside Duna left, so its hold clause has nothing to read).
+
+---
+
+## LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; OPEN, a change of its own]
+
+- Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
+- Made-up landings on Duna with 30 laps in the orbit before them: past Ike from a level orbit of 100 km 8 laps stay, of 60 km 4, of 200 km 2; without Ike 8 at 100 km and 5 at 60 km. Tilted by 20 degrees 8 stay at 100 km, which the rule allows.
+- Cause: `DestinationLoiterTrim.SolveTrimAndHold` looks for the number of laps with the shortest wait and never asks whether the orbit is level.
+- Not a fault: lane V3S keeps 6 laps, its orbit is tilted by 29.6 degrees and stretched (0.85).
+
+---
+
+## LOOP-LEAVES-IKE-WITH-A-CORNER-FROM-A-HIGH-ORBIT: a looped landing on Duna past Ike turns sharply as it leaves Ike's space [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, low; OPEN]
+
+- Past Ike into a level orbit of 200 km round Duna and down: a corner of 137.6 degrees as it leaves Ike's space on every launch, and 30.5 degrees with a step of 251 m/s as it comes in. From 60 and 100 km there is none.
+- Cause not looked for yet. Mend it with the entry above: the laps left out decide how the ship comes back from Ike.
+
+---
+
+## LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL: a probe left in orbit round Kerbin jumps along its orbit when the looped ship reaches Duna [FOUND 2026-12-28 by the loop checks on the committed save `duna-one-recorded`, computed; mission loops, visual, low; OPEN]
+
+- At the instant the ship enters Duna's space, the probe it left at Kerbin jumps 807 m on launches 1 and 2, and 932 km on launch 3, where a wait of 277,851 s of the ship round the Sun is left out. The same on code from before the landings past Ike were mended.
+- Likely cause, not proven: the probe runs on the ship's clock, so a cut or a changed arrival time of the ship moves it along its own laps too.
 
 ---
 
@@ -564,9 +625,10 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ## LOOP-PROBE-APART-FROM-ITS-SHIP-ROUND-THE-SUN: a looped probe leaves its ship from up to 1.3 km beside it [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; mission loops, visual, low; OPEN]
 
-- Mission 51, two separations far out round the Sun: 101 to 129 m (recorded 150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- Mission 51, three separations far out round the Sun: 236 to 246 m (recorded 150135113.87), 101 to 129 m (150422017.66) and 1,294 to 1,297 m (150422130.76), a little different on each launch.
+- Looked at 2026-12-28, likely but not proven: at the last two the ship has a hole in its recorded orbits. Its orbit ends 26 s before the first of them, its next one is a slightly different one, and the probe's own begins 340 s after it. In the hole the ship is placed from its next orbit read backwards (`TourParting.From`) and the probe from its own, and those two are not the same there.
 - The recording does not have it: there the two are 1.5 m apart at the probe's first sample. Between planets a launch draws its aimed arcs and not the samples, and nothing joins the two ships' arcs at the separation (PROBE-JUMPS-300M-FROM-ITS-STAGE named this as left over, under LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26). Which of the two arcs is off is not looked at yet.
-- A third separation there is 1.2 m off (150423689.79), as recorded.
+- One more separation there is 1.2 m off (150423689.79), as recorded.
 
 ---
 
@@ -584,8 +646,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - The career checked again on 2026-12-28 (5d86de6c3b): mission 25 is turned to Minmus and aimed on every launch. It already was on the main of the evening of 2026-12-27, so an earlier fix mended it and what follows is a fault of its own, found on made-up flights.
 - Cause: not the tilt itself, which every Minmus flight has and the aimed coast takes up. The ship dropped a stage close to the edge of the moon's space, and two ships that part have to do so where they did. So the ship was held to its recorded path until then, and what was left of the way was too short to aim (`MoonBends`).
 - Fix: the one that is let go goes along on the new coast (`MoonBends.Rider`, `MoonBend.Carrier`): they part at the recorded instant, place and speed against each other, and its samples from before it has an orbit of its own are put beside the ship. It is tried only when the ship cannot be aimed otherwise. Tests: `MoonAimTests.AStageLetGoNearTheMoon_*`, `AStageThatEndsOnTheWay_KeepsTheShipOnItsPath`.
-- Open: a stage that falls to the ground or is destroyed on the way still holds the ship to its path; supply routes keep the old times.
-- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS. In the check of 2026-12-28 missions 41, 43 and 48 lost their faults (48 and 43 meet Ike now). 35, which only passes Duna and Ike, still missed Ike by up to 0.14 of its sphere: the path was turned to it, but its stretched orbit was not made up for. That is aimed too since then (`TourPlan.MoonOnlyPassed`, `MoonBesideTheGroundTests.AFlightThatOnlyPassesTheMoon_MeetsItAtEveryLaunch`; 0.18 before on the made-up flight). Left: 46 the Mun on the way to Jool and Tylo (0.66); 51 leaving Laythe by 4.4, more than the 1.4 the rules file names.
+- Open: a stage that falls to the ground or is destroyed on the way still holds the ship to its path, except on a landing on another planet past a moon of it (LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET); supply routes keep the old times.
+- The moons missed on the way past planets are FLYBY-SEAM-CENSUS-MISSES-JUMPS. In the check of 2026-12-28 missions 41, 43 and 48 lost their faults (48 and 43 meet Ike now). 35, which only passes Duna and Ike, still missed Ike by up to 0.14 of its sphere: the path was turned to it, but its stretched orbit was not made up for. That is aimed too since then (`TourPlan.MoonOnlyPassed`, `MoonBesideTheGroundTests.AFlightThatOnlyPassesTheMoon_MeetsItAtEveryLaunch`; 0.18 before on the made-up flight). 51 leaves Laythe by 4.4 of its spheres in the recording itself, so there is nothing to mend.
+- 46 missed the Mun on the way to Jool and Tylo by up to 0.83 of its sphere: it had no orbit to wait in after the launch, so the launch site alone said the day. The coasts to and from the Mun are aimed there too since 2026-12-28 (loops; `TourPlan.MoonPastTheLaunchSite`), and no launch moves. Computed for the career: 0 on every launch; the ship turns by at most 11 degrees at the edge of the Mun's space on the way in and 5 on the way out (six launches). A way to the Mun up to 5% shorter or longer leaves 10.4 to 11.5 degrees on that launch, so its time stays as recorded. Tests: `MoonBesideTheGroundTests.ALaunchWithNoOrbitToWaitIn_MeetsTheMunAndLeavesWhenItDid`.
 
 ---
 
@@ -1222,6 +1285,15 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Station put back during the run: same path, and the ship docks with the real one. Off its orbit or gone: the route holds and shows no ship, as before.
 - Not saved: after a load or a change of scene the ship flies by the stations as they are then, as a loop does. A save key would have to hold each station's orbit.
 - Tests: `TourStationTests.AStationPushedOnTheWay_LeavesTheShipOnItsPath` (eight flights, all red without the fix), `AStationReadAnewOrPutBack_IsStillDockedWith`, `TourRouteTickTests.AStationPushedOnTheWay_ChangesNoDeliveryOfThatRun`.
+
+---
+
+## ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon [FOUND 2026-12-28 by reading the code, not measured, no game; supply routes, medium, OPEN: closed by the change that gives routes the loop rules of 1.0.7]
+
+- A route's landing past a moon is turned since LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET. A loop finishes the run it was in as it was (`Mission.LoopRules107FromUT`); a route saves no such date and `RouteBackingMission.BuildMission` sets none, so `TryBuildOnItsClock` has no run to keep and the ship under way is on the new path at once.
+- Rule (owner, 2026-12-23 21:04): "A run already under way is finished as it was started."
+- By the same reading nothing is lost or paid twice: deliveries are counted by launches, and the interval and the first launch stay. Not measured either.
+- Fix, planned: one saved date on the route for all the rules of 1.0.7. The test comes first and has to fail on the main of today.
 
 ---
 

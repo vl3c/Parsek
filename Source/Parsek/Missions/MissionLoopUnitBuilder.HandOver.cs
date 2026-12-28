@@ -113,9 +113,9 @@ namespace Parsek
             double fromUT = mission.LoopRules107FromUT;
             bool byStations = IsTimedByItsStations(unit);
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
-            // loop which leaves laps out before it lands or lands past a moon, and a tour's launches
+            // loop which leaves laps out before it lands or turns a landing that did not turn, and a tour's launches
             // hand over by themselves. Of the routes only those from station to station were timed anew.
-            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)
+            if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit)
                 || unit.RelaunchSchedule?.HandsOverItself == true
                 || (!byStations && TripTiming.KnowsItsStations(mission)))
                 return true;
@@ -183,7 +183,7 @@ namespace Parsek
         /// <summary>
         /// Today's timing, and for a loop that already ran when that timing began
         /// (<see cref="Mission.LoopTrueWindowsFromUT"/>, or <see cref="Mission.LoopRules107FromUT"/> for one that leaves laps
-        /// out before it lands or turns a landing past a moon, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
+        /// out before it lands or turns a landing it did not turn, after its first possible launch) also the run it finishes first (<see cref="GhostPlaybackLogic.LoopUnit.EarlierRun"/>).
         /// Both are worked out from saved data alone, so every scene and the route clock hand over at the
         /// same instant, on every load. When no run is under way the earlier clock's next launch still
         /// flies if today's timing has none near it: a launch the player saw announced is not lost.
@@ -200,8 +200,8 @@ namespace Parsek
             if (!Build(default, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
-            // The laps before a landing are left out, and a landing past a moon is turned, since later than the rest of today's timing.
-            bool since107 = (unit.LapsLeftOutSeconds > 0.0 || LandsPastAMoon(unit)) && !double.IsNaN(mission.LoopRules107FromUT)
+            // The laps before a landing are left out, and a landing past a moon or with a probe is turned, since later than the rest of today's timing.
+            bool since107 = (unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit)) && !double.IsNaN(mission.LoopRules107FromUT)
                 && !(mission.LoopRules107FromUT <= fromUT);
             if (since107)
                 fromUT = mission.LoopRules107FromUT;
@@ -731,8 +731,10 @@ namespace Parsek
             => unit.RelaunchSchedule != null
                 && (unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
 
-        // It turns onto its landing place where a flight that passes a moon on the way in waited at the edge until 1.0.6.
-        private static bool LandsPastAMoon(in GhostPlaybackLogic.LoopUnit unit) => unit.ReaimPlan?.PassedMoons != null;
+        // It turns onto its landing place where the flight waited at the edge until 1.0.6: one that passes a moon on the way in,
+        // or lands with a probe or stage that kept it from turning then.
+        private static bool TurnsItsLandingSince107(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.ReaimPlan?.PassedMoons != null || unit.ReaimPlan?.LandsWithItsProbes == true;
 
         // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
         private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)

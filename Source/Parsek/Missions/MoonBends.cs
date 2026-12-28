@@ -71,6 +71,11 @@ namespace Parsek
             public bool TakesRiders;
             /// <summary>The planet, whose turn says where the samples of such a ship are; set with <see cref="TakesRiders"/>.</summary>
             public TrajectoryMath.BoundaryFrame.BodyRotation Planet;
+            /// <summary>Such a ship may burn, come down or leave later on, once both are back on their recorded paths: the other
+            /// one's new coast ends before that.</summary>
+            public bool RidersComeDown;
+            /// <summary>The ship of a recording that is not among those read, by its id; null when all of them are.</summary>
+            public Func<string, uint> ShipOf;
             /// <summary><see cref="MoonBend.GroundRadius"/>, null when it is not known.</summary>
             public double? GroundRadius;
         }
@@ -109,6 +114,7 @@ namespace Parsek
         }
 
         public IReadOnlyList<MoonBend> All => bends;
+        internal int IndexOf(MoonBend bend) => bends.IndexOf(bend);
         /// <summary>What a launch may cost; of a flight to several moons each coast has its own
         /// (<see cref="MoonBend.Limit"/>).</summary>
         public MoonBend.Limits Limit { get; private set; }
@@ -198,7 +204,7 @@ namespace Parsek
                     ? a.Segment.startUT.CompareTo(b.Segment.startUT) : a.Segment.endUT.CompareTo(b.Segment.endUT));
 
             var result = new MoonBends { Limit = targets[0].Limit };
-            Dictionary<uint, Rider> letGo = ways.TakesRiders ? FindRiders(trip, pieces, orbits, flown, ways.Planet) : null;
+            Dictionary<uint, Rider> letGo = ways.TakesRiders ? FindRiders(trip, pieces, orbits, flown, ways) : null;
             // One that is let go is aimed after the ship it begins on.
             var crossings = new List<MoonTrip.Crossing>(trip.ShipCrossings);
             if (letGo != null)
@@ -220,7 +226,8 @@ namespace Parsek
                 else if (RidesTo(letGo, crossing, result.bends, out Rider rider))
                     bend = ToTheEdgeWith(rider, crossing, moon, ship, atPlanet, atMoon, planetGravParameter, out reason);
                 else
-                    bend = Aimed(crossing, HalfWay(trip, crossing, targets), moon, ship, atPlanet, atMoon, pieces, orbits,
+                    bend = Aimed(crossing, Sooner(HalfWay(trip, crossing, targets),
+                            ways.RidersComeDown ? BackForItsRiders(letGo, crossing, trip.PlanetName) : double.NaN), moon, ship, atPlanet, atMoon, pieces, orbits,
                         WithoutRiders(flown, letGo, crossing.Ship), beside, result.bends, planetGravParameter, clearRadius, double.NaN, ways, out reason);
                 if (bend == null)
                     return null;
@@ -272,6 +279,8 @@ namespace Parsek
                 }
             return result;
         }
+
+        private static double Sooner(double a, double b) => double.IsNaN(a) || b < a ? b : a;
 
         private static bool TryFindTarget(IReadOnlyList<Target> targets, string moon, out Target target)
         {

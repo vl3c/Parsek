@@ -451,6 +451,30 @@ namespace Parsek.Reaim
             return moon != null && moon.Parent == at.Planet && moon.StraysBy > NoticedShare * moon.SoiRadius ? moon.Name : null;
         }
 
+        /// <summary>
+        /// The one moon that the first piece passes on its way out from the ground of its planet with no orbit to wait in
+        /// (<see cref="LowOrbit"/>): the launch site says the day, and the moon is then a few degrees off, which the coasts to and from it
+        /// make up for (rules file section 12, "no jump"). Null for any other piece.
+        /// </summary>
+        internal string MoonPastTheLaunchSite(int piece, ITourBodies bodies)
+        {
+            TourPiece at = Pieces[piece];
+            if (piece != 0 || !PassesAMoonAtHome || LowOrbit != null || at.HasEntry || at.Station != null || Pieces.Count > 1 && IsInOrbit(0))
+                return null;
+            string moon = null;
+            bool ground = false;
+            foreach (TourTie tie in at.Ties)
+            {
+                if (tie.Ground && tie.Body == at.Planet)
+                    ground = true;
+                else if (tie.IsExact || moon != null && moon != tie.Body)
+                    return null;
+                else
+                    moon = tie.Body;
+            }
+            return ground && moon != null && bodies.Find(moon)?.Parent == at.Planet ? moon : null;
+        }
+
         /// <summary>True when the flight passes a moon of the planet it starts from: only its days suit then.</summary>
         internal bool PassesAMoonAtHome { get; private set; }
 

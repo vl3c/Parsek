@@ -375,6 +375,7 @@ namespace Parsek
             ResetDrawdownGuardSessionLatches();
             // A contract patch deferred for the previous save must not run against this one.
             ResetDeferredContractPatch();
+            ResetPackCaches();
             FacilityStatePatcher.ResetForSaveLoad();
         }
 
