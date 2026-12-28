@@ -103,6 +103,8 @@ namespace Parsek
                 CaptureRecorderState(),
                 currentVesselSwitchRecoveryDiagnosticContext);
 
+            SplitBrancher.RecordFiredShots("vessel-switch");
+
             // Watch mode: re-target camera to ghost — KSP reparents pivot on vessel switch.
             // Don't early-return: tree vessel-switch logic below must still run so that
             // programmatic switches (e.g. docking absorbs a vessel) properly transition

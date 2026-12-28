@@ -198,6 +198,12 @@ GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SpawnedHarvesterRestore"
+reason = "turns the drills of a ship Parsek puts back on again"
+[type.fields]
+harvesterModuleNameCache = "process: cache keyed by module class name; a loaded class never changes"
+
+[[type]]
 name = "Parsek.KspStatePatcher"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
@@ -1208,6 +1214,16 @@ name = "Parsek.SessionMerger"
 reason = "the commit merge of a tree's sections; pure but for the live body radius read"
 [type.fields]
 LiveBodyRadiusReaderForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.GhostExplosionVolume"
+reason = "which of the explosions stock plays this frame are a ghost's"
+[type.fields]
+ghostBlasts = "process: the FXMonger queue entries ghosts made since its last LateUpdate, which empties the list; an entry of a queue that is gone is never met again"
+playedNow = "scoped: filled before and emptied after one FXMonger.LateUpdate, and emptied before the next"
+firstPlayedNow = "scoped: set before one FXMonger.LateUpdate and read after it"
+queueField = "process: cached FieldInfo of a stock field"
+warned = "process: one warning in a session"
 
 [[type]]
 name = "Parsek.StockExplosionPrefabCache"

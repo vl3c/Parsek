@@ -1130,6 +1130,7 @@ namespace Parsek
         void OnPartUndock(Part undockedPart) => SplitBrancher.OnPartUndock(undockedPart);
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
+        private void OnVesselCreateForGunShot(Vessel created) => SplitBrancher.OnVesselCreate(created);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
         // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
         private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
@@ -1392,6 +1393,7 @@ namespace Parsek
             GameEvents.onVesselChange.Add(OnVesselSwitchComplete);
             GameEvents.onVesselSwitchingToUnloaded.Add(OnVesselSwitchingToUnloaded);
             GameEvents.onVesselWasModified.Add(OnVesselWasModified);
+            GameEvents.onVesselCreate.Add(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Add(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted += OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Add(OnAfterFlagPlanted);
@@ -1566,6 +1568,7 @@ namespace Parsek
             HandleAltitudeBoundarySplit();
             HandleSoiChangeSplit();
             HandleTreeBackgroundFlush();
+            SplitBrancher.RecordFiredShots("update");
 
             // Background recorder: update on-rails background vessels, split checks, TTL
             if (backgroundRecorder != null)
@@ -1995,6 +1998,7 @@ namespace Parsek
             GameEvents.onVesselChange.Remove(OnVesselSwitchComplete);
             GameEvents.onVesselSwitchingToUnloaded.Remove(OnVesselSwitchingToUnloaded);
             GameEvents.onVesselWasModified.Remove(OnVesselWasModified);
+            GameEvents.onVesselCreate.Remove(OnVesselCreateForGunShot);
             GameEvents.onTimeWarpRateChanged.Remove(OnTimeWarpRateChanged);
             MergeDialog.OnTreeCommitted -= OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Remove(OnAfterFlagPlanted);
@@ -2395,7 +2399,7 @@ namespace Parsek
         internal void OnCameraToolsReverted() { if (!sceneChangeInProgress) watchMode.OnCameraToolsReverted(); }
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
-        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);
+        internal bool TryTurnHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnHeadForSeam(direction, out pitch, out yaw);
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
 
