@@ -35,7 +35,7 @@ namespace Parsek
             Stages = RaceStages.Of(self.RaceEnd, newest);
             if (before == null || before.CurrentEnd == Stages.CurrentEnd)
                 return false;
-            ParsekLog.Info(Tag, "the game's end is now " + RaceTimestamp.Format(Stages.CurrentEnd.Value) + ", stage="
+            ParsekLog.Info("RaceSync", "the game's end is now " + RaceTimestamp.Format(Stages.CurrentEnd.Value) + ", stage="
                 + Stages.CurrentStage.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (RivalState rival in rivals.Values)
             {

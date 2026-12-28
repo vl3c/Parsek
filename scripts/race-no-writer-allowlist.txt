@@ -113,6 +113,7 @@ deny type TrajectoryPointTextCache save lifetime (lifetimes.toml)
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs .scenarios reads the race mark's node of the game being entered, before its scenario modules exist; writes nothing
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs ParsekScenario reads what kind of load the game came from (R3E-17); writes nothing
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs LoopTails asks how a looped ship goes on after its recording, to share that (R7-12); the call keeps nothing
+allow Source/Parsek/Controllers/ParsekRaceStageEnd.cs ParsekScenario reads whether a flight still waits for the player to keep or discard it (R7-16); writes nothing
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and starts the new race's own save at the main menu, and removes it when the create or join fails
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race mark's node, put in that new save before its first start
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it

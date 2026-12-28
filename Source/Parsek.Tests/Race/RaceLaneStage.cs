@@ -110,6 +110,8 @@ namespace Parsek.Tests.Race
             RaceFreeze.ResetForTesting();
             RaceClock.AheadForTesting = TimeSpan.Zero;
             RaceMainThreadTransport.HeldOffline = false;
+            ParsekRaceStageEnd.CanAskForTesting = null;
+            ParsekRaceStageEnd.DialogForTesting = null;
             RaceMainThreadTransport.NowMsForTesting = null;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
@@ -455,7 +457,99 @@ namespace Parsek.Tests.Race
             }
             while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
                 (DateTime.UtcNow - began).TotalSeconds + TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()));
+            ParsekRaceStageEnd.Tick(session);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
+                session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
+        }
+
+        // ------------------------------------------------------------------ the dialog at the end of a stage
+
+        /// <summary>The dialog without a window to see.</summary>
+        private sealed class LaneDialog : RaceSetupDialog
+        {
+            internal bool Left;
+
+            internal LaneDialog(RaceSession session, IRaceFolder own) : base(session, own, RaceSharedFolder.Open, () => new RaceSetupArt())
+            {
+            }
+
+            protected override PopupDialog OpenWindow()
+            {
+                return (PopupDialog)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(PopupDialog));
+            }
+
+            protected override void Dismiss(PopupDialog window)
+            {
+            }
+
+            protected override bool TrySaveGame()
+            {
+                return true;
+            }
+
+            protected override void GoToMainMenu()
+            {
+                Left = true;
+            }
+        }
+
+        private LaneDialog dialog;
+
+        /// <summary>From now on the dialog comes up where the game would open it: at the Space Center.</summary>
+        protected void AsksWhatNext()
+        {
+            ParsekRaceStageEnd.CanAskForTesting = () => !inFlight && (dialog == null || dialog.Page == RaceSetupPage.Closed);
+            ParsekRaceStageEnd.DialogForTesting = on => dialog = new LaneDialog(on, RaceFolder.ForSave(SaveDirectory));
+        }
+
+        /// <summary><c>RaceCommand action=press</c>: the button is there, and it is pressed.</summary>
+        protected void PressButton(string text)
+        {
+            Assert.True(dialog != null && dialog.Page == (text == "Start" ? RaceSetupPage.NewStage : RaceSetupPage.StageEnd), "no dialog with " + text);
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildPressPayload(RaceSetupDialog.NamePrefix + dialog.Page, text)));
+            if (text == "Start")
+                dialog.StartStage(RaceSetupText.EndToOffer(DateTime.Now));
+            else
+                dialog.Press(text == SpaceRaceText.PlayStage ? RaceSetupAct.NewStage : text == SpaceRaceText.StopHere ? RaceSetupAct.Stop : RaceSetupAct.Cancel);
+            for (int i = 0; text == SpaceRaceText.StopHere && i < 10 && !dialog.Left; i++)
+            {
+                Step();
+                dialog.WatchStages();
+            }
+            Assert.Equal(text == SpaceRaceText.StopHere, dialog.Left);
+        }
+
+        /// <summary><c>RaceCommand action=clock</c>.</summary>
+        protected void Clock(int ahead)
+        {
+            RaceClock.AheadForTesting = TimeSpan.FromSeconds(ahead);
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildClockPayload(RaceClock.AheadForTesting, new RaceClock().UtcNow)));
+        }
+
+        /// <summary>The save is loaded again from the main menu.</summary>
+        protected void LoadAgain()
+        {
+            LeaveScene();
+            session = null;
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            Scene(false, true);
+        }
+
+        /// <summary><c>RaceCommand action=sync now=true</c>: one more look at the folder than the scene's own.</summary>
+        protected void SyncNow()
+        {
+            session.Sync.RequestSyncNow();
+            bool works;
+            DateTime began = DateTime.UtcNow;
+            do
+            {
+                Thread.Sleep(5);
+                works = session.Sync.Step();
+                Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
+            }
+            while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, (DateTime.UtcNow - began).TotalSeconds + 0.5, works));
+            ParsekRaceStageEnd.Tick(session);
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(session.Runtime.ReadLastSync(),
                 session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
         }
 

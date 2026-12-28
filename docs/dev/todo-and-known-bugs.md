@@ -3430,6 +3430,20 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
+## MP-STAGES: a multiplayer game goes on after a win, with a new end date and a winner for each stage [BUILT 2026-12-29, branch `mp/r7-16-stages`; multiplayer R7-16, design 7.10, cases 19a to 19f; lane RACE-57 not flown yet]
+
+What: at the Space Center a dialog names the winner once for each end and offers `Play another stage`, `Play on without points` and `Stop here`. Any player can
+set the new end date, 7 days to half a year ahead, as soon as everybody who has not stopped has synced after the end. A later stage is won by the points gained in it. The Ranking
+tab has the finished stages with their winners and the leader of the whole game, and `What next...` opens the dialog again. Standings carry `COUNTS`, `STAGES` and
+`stopped` (design 6.1), and a finished stage reads the shares its extension names, so it stays as it was won.
+
+Owed: the first flight of RACE-57, and of the lanes whose game ends (RACE-14, RACE-41, the final boards of RACE-35) with the dialog in the place of the message; GUI-4, RACE-9 and RACE-10 with 24
+sample boards. Asked, not ruled: whether the wait for a player who stays away ends after 7 days.
+
+Gates: `RaceStagesTests`, `RaceStagesTwoPcTests`, `RaceEndNoticesTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceMessagesTests`, `SpaceRaceTextTests`, `Race57LaneLogTests`.
+
+---
+
 ## MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won [OPEN, waits for the stages; multiplayer, design 7.10]
 
 Found by reading on 2026-12-28, not reproduced in the game.

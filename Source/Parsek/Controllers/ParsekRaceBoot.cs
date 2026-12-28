@@ -232,7 +232,6 @@ namespace Parsek
             RaceFreeze.WritesAllowed(out _);
             if (session == null)
                 yield break;
-            session.Sync.TakesResult = ParsekRaceStageEnd.TakesResult;
             StartSync(session, game.SaveFolder, scene == GameScenes.FLIGHT, CameFromSave(ParsekScenario.Instance?.LoadedAs));
             // For as long as the scene lasts: there is a poll every minute, and more to share after each commit.
             while (serial == requestSerial && RaceSession.Current == session)
@@ -270,6 +269,7 @@ namespace Parsek
                 syncKey = key;
             }
             exportSource.InFlight = inFlight;
+            session.Sync.TakesResult = ParsekRaceStageEnd.TakesResult;
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
             key += "|" + session.Local?.SharedFolderPath;
             if (key != transportKey)

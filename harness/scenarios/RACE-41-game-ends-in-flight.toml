@@ -115,7 +115,7 @@ required = [
 
   # ---- too late: her date is marked, and he keeps the first ----
   "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 points=\\S+ marks='[^'\\n]*p_1{32}@[0-9.]+:after-the-end[^\\n]*\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
-  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message posted: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
+  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

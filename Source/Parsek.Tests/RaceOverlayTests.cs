@@ -93,6 +93,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("campaign-start", "cs-career/slot0 cs-career/slot2", 3)]
         [InlineData("campaign-rival", "cs-career/slot0 cs-career/slot2", 15)]
+        [InlineData("campaign-rival-stopped", "cs-career/slot0 cs-career/slot2", 8)]
         [InlineData("campaign-noretakes", "cs-career-noretakes/slot2", 7)]
         [InlineData("weeks-away", "cs-career/slot0 cs-career/slot2", 125)]
         [InlineData("friend-nearby", "plain-sandbox/slot0", 11)]

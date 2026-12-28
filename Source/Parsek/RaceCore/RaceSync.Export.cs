@@ -165,7 +165,7 @@ namespace Parsek
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
-                next.Leftovers.Count, next.Flags.Count, next.Loops.Count));
+                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + (next.Stopped ? " stopped=true" : ""));
             return null;
         }
 

@@ -17,6 +17,7 @@ namespace Parsek.Tests.Generators
         {
             { "campaign-noretakes", CampaignNoRetakes },
             { "campaign-rival", CampaignRival },
+            { "campaign-rival-stopped", CampaignRivalStopped },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "friend-loops", FriendLoops },
@@ -173,6 +174,19 @@ namespace Parsek.Tests.Generators
                 .Fly(OntoTheMun("bob-lander", 70000, "Bob Lander", "Bob Kerman")).Reaches("Mun/Landing", 70200, "bob-lander")
                 .Reaches("Mun/FlagPlant", 70300, "bob-lander").Share("2026-12-22T19:00:00Z")
                 .Fly(Hop(2, "bob-hop", 185900, "Bob Hopper")).Share("2026-12-22T19:30:00Z");
+            return race;
+        }
+
+        /// <summary>
+        /// The same race for the end of a stage (RACE-57): Bob has a station in orbit, and then he stopped playing, so
+        /// nobody waits for him when the game goes on.
+        /// </summary>
+        private static RaceFolderBuilder CampaignRivalStopped()
+        {
+            RaceFolderBuilder race = CampaignStart();
+            race.Players[1]
+                .Fly(ToOrbit(2, "bob-station", 1000, 9000, "Bob Station", VesselSnapshotBuilder.RelaySatellite("Bob Station", 7)))
+                .Reaches("Kerbin/Orbit", 1200, "bob-station").Share("2026-12-22T18:30:00Z").Stops().Share("2026-12-22T19:00:00Z");
             return race;
         }
 

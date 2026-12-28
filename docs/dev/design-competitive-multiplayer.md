@@ -397,7 +397,7 @@ from it instead of adding it as a dependency"):
 
 **2026-12-28**, on what comes after a win ("after someone won we should offer the option to extend that end date so
 players can continue the game competitively and not be forced to restart; we can keep a history somewhere of who won
-which end-game stage"). None of it is built (7.10 "Stages", R7-16):
+which end-game stage"). Built 2026-12-29 (7.10 "Stages", R7-16):
 
 - Any player may extend the game, and nobody has to agree ("agree").
 - Extending is possible only after the end: "yes, when everyone is synced to at least that date".
@@ -479,7 +479,7 @@ most points wins.
 | Player practises in teleport test mode | Allowed unless the creator switched it off (7.2), and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
 | The player's PC clock was wrong one evening | Only what was shared that evening can count wrong; the next share with a right clock repairs it (6.5) |
 | The end date passes | The board freezes on what was shared in time and names the winner. Everyone can keep playing |
-| Somebody won and the players want more (not built) | A dialog at the Space Center offers another stage with a new end date, playing on without points, or stopping. Whoever gains the most points in the new stage wins it; the Space Race window keeps who won which stage, and who leads the whole game (7.10) |
+| Somebody won and the players want more | A dialog at the Space Center offers another stage with a new end date, playing on without points, or stopping. Whoever gains the most points in the new stage wins it; the Space Race window keeps who won which stage, and who leads the whole game (7.10) |
 | Career mode | The player's own world-first rewards, contracts and funds work exactly as in single player, whatever the board says |
 | Somebody edited a shared file by hand | Every game that had seen the real file notices: the edited state is not applied, the window says that files in that player's folder were changed (it does not say by whom), and a player whose own files were touched has them restored |
 | The shared folder is offline | The game plays as single player with the last known rivals; sharing resumes when the folder returns |
@@ -1302,7 +1302,7 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   standing that is the `since` of a milestone date listed by the latest standing or by the last
   standing stamped before the end date (those answer "when did this date first appear", 7.10 and
   7.11); and the last standing stamped before the end date itself (7.10): of the ones with an
-  earlier stamp, the one with the highest number. With stages (not built) that is one for each end, and the ones an
+  earlier stamp, the one with the highest number. With stages that is one for each end, and the ones an
   extension names as counted (7.10). In a running stage every standing stamped since its start is kept until the newest standing of each
   player who is waited for lists its end: until then somebody may still bring an earlier end, and after that nobody can. A
   standing needs no other file for the board. The
@@ -2937,7 +2937,7 @@ the final board.
   load says nothing twice, and another end date has its own two messages.
 - **No end date:** the race simply continues, and the board always shows the present.
 
-**Stages** (owner, 2026-12-28; R7-16, not built). After an end the players can go on for points with a new end date. In player words:
+**Stages** (owner, 2026-12-28; R7-16). After an end the players can go on for points with a new end date. In player words:
 
 1. *Extending.* Once the end has passed, any player may set a new end date, from 7 days to half a year ahead. It holds for everybody
    and cannot be changed or taken back. A stage that is running never changes its end. It can be done again after every end. A game
@@ -2984,7 +2984,7 @@ How every PC gets the same result from the files alone (principle 4):
   then the earlier one. So the others' finished stages stay, and what that player gained counts from there.
 - **One chain.** So the ends make one line, each stage starts where the one before it ended, and at most one stage runs.
 
-**The dialog at the end of a stage** (owner, 2026-12-28; not built). At the Space Center, once for each end, when the rivals were looked at for
+**The dialog at the end of a stage** (owner, 2026-12-28). At the Space Center, once for each end, when the rivals were looked at for
 the first time after it, a stock popup in the look of the setup dialog takes the place of the message "The game has ended". Who is flying
 gets the message and finds the dialog on coming home. It does not come over another dialog, in a Mission Rewatch, or when
 the next stage is known already.
@@ -3400,7 +3400,7 @@ Station (owner, 2026-11-15).
   the bottom what the player can do next, the most points first: what flying on brings (behind the dates that are over, or 1st
   before one still ahead) and what going back brings (1st place of a date that is over; not in a game with "No
   retakes"). It is gone after the end, until a later stage runs, and for a player who is not scoring. Nothing says "points ahead" or "behind" (owner).
-  **The stages** (7.10, not built) stand at the top of this tab: "Whole game: Ana leads, 191 points", then a line for each finished one, "To 31 Jan 2027:
+  **The stages** (7.10) stand at the top of this tab: "Whole game: Ana leads, 191 points", then a line for each finished one, "To 31 Jan 2027:
   Ana won, 122 points". A click shows the board as it stood then. While a later stage runs, the columns go by the points gained in it, with
   the points of the whole game beside them.
 - **Timeline:** one row for each game day with a launch or milestone in it, in two shades by turns, each player's in
@@ -3817,7 +3817,7 @@ not taken; the reasons above are the ones to answer first.
     area is hidden (7.7).
 19. **The end date passes while I am in flight.** The board freezes at the next sync. A flight
     committed after the end date is "after the end". It counts for the next stage, if somebody starts one (7.10).
-19a. **We go on after a win** (7.10, not built). Ana won the first stage with 122 points to Bogdan's 69. In the second he gains 115 and she
+19a. **We go on after a win** (7.10). Ana won the first stage with 122 points to Bogdan's 69. In the second he gains 115 and she
     69: he wins it, and Ana still leads the whole game with 191 to 184.
 19b. **Bogdan was on his way to Jool when the first stage ended.** His five moon fly-bys count for the stage in which he shares
     them. If nobody extends, they say "after the end".

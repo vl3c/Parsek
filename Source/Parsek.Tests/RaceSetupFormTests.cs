@@ -287,6 +287,20 @@ namespace Parsek.Tests
                 Shown(RaceJoinPlanTests.Shared(change: request => request.AllowTeleportTest = false)).Rules(mode => mode));
         }
 
+        /// <summary>A game that went on after its first end shows the one it has now (design 7.10).</summary>
+        [Fact]
+        public void TheEndIsTheOneTheGameHasNow()
+        {
+            var first = new DateTime(2030, 1, 10, 20, 0, 0, DateTimeKind.Utc);
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(change: request => request.EndRealTime = first);
+            Assert.Contains(RaceSetupText.Ends(first), Shown(shared).Rules(mode => mode));
+
+            var newest = new Standing { RaceFormat = 1, PlayerId = RaceJoinPlanTests.CreatorId, Seq = 1, ExportedRealTime = first.AddDays(1), Look = new StandingLook { DisplayName = "Vera", Look = 2 } };
+            newest.Stages.Add(new StageRow { From = first, To = first.AddDays(28), By = RaceJoinPlanTests.CreatorId, MadeAt = first.AddDays(1) });
+            shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/" + RaceFileNames.Standing(1)] = StandingCodec.Write(newest, 1);
+            Assert.Contains(RaceSetupText.Ends(first.AddDays(28)), Shown(shared).Rules(mode => mode));
+        }
+
         // Vera made the race: site 0, look 2.
         [Fact]
         public void TheSecondPlayer()

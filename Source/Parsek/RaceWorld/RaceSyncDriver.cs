@@ -753,10 +753,10 @@ namespace Parsek
             inputs.Memory.Finals = result.Finals;
             inputs.Memory.WaitsFor = result.WaitsFor;
             inputs.Memory.CanExtend = result.CanExtend;
-            LogBoard(result.Final);
+            LogBoard(result);
         }
 
-        private void LogBoard(RaceFinal final)
+        private void LogBoard(SyncResult result)
         {
             bool isNew = IsNews("board", Board == null ? "" : "held " + Board.StateText());
             if (Board == null && isNew)
@@ -773,9 +773,19 @@ namespace Parsek
             else
                 ParsekLog.Verbose(BoardTag, line);
             LogPartsAndSaveMarks(isNew);
-            line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
-            if (IsNews("final", line))
-                ParsekLog.Info(BoardTag, line);
+            foreach (RaceFinal final in result.Finals)
+            {
+                line = "Final board: " + final.Describe() + " held " + final.Board.HoldersText();
+                if (IsNews("final " + final.Stage.ToString(CultureInfo.InvariantCulture), line))
+                    ParsekLog.Info(BoardTag, line);
+            }
+            if (result.Final == null && result.Stages.CurrentStage > 1)
+            {
+                line = "Stage running: stage=" + result.Stages.CurrentStage.ToString(CultureInfo.InvariantCulture)
+                    + " ends=" + RaceTimestamp.Format(result.Stages.CurrentEnd.Value);
+                if (IsNews("stage", line))
+                    ParsekLog.Info(BoardTag, line);
+            }
         }
 
         private void LogPartsAndSaveMarks(bool isNew)

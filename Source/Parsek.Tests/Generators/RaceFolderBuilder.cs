@@ -303,6 +303,13 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>Every share from now on says that the player stopped playing (design 7.10).</summary>
+        internal RacePlayerBuilder Stops()
+        {
+            memory.Stopping = true;
+            return this;
+        }
+
         /// <summary>
         /// Shares what is in the model now, with the loops the scene plans, by the real export over the files of that
         /// save: the caller loaded it and takes it away again.

@@ -14,6 +14,7 @@ namespace Parsek
         private const float SettleSeconds = 2f;
 
         internal static Func<bool> CanAskForTesting;
+        internal static Func<RaceSession, RaceSetupDialog> DialogForTesting;
 
         internal static void Tick(RaceSession session)
         {
@@ -21,7 +22,7 @@ namespace Parsek
                 return;
             session.Sync.NoteAsked();
             ParsekLog.Info("Race", "The end of a stage: the player is asked what next");
-            RaceSetupDialog.InGame(session).AskWhatNext();
+            (DialogForTesting != null ? DialogForTesting(session) : RaceSetupDialog.InGame(session)).AskWhatNext();
         }
 
         /// <summary>Whether the dialog will open now or in a moment, in the place of the message about the result.</summary>
@@ -35,7 +36,7 @@ namespace Parsek
         private static bool CanAsk(float settled)
         {
             return CanAskForTesting != null ? CanAskForTesting()
-                : RaceFreeze.WritesAllowed(out _) && !ParsekScenario.MergeDialogPending && !PendingTreeSlot.HasPendingTree && IsSpaceCenterFree(settled);
+                : RaceFreeze.WritesAllowed(out _) && !ParsekScenario.IsFlightUndecided && IsSpaceCenterFree(settled);
         }
 
         // A screen of a building holds the lock on the buildings (decompiled KSP 1.12.5), as the pause menu does.

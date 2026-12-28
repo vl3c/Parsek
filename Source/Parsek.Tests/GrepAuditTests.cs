@@ -962,7 +962,7 @@ namespace Parsek.Tests
             // pure board and text code the states run.
             "GuiMockSpaceRace", "GuiMockSpaceRaceStates", "RaceInputs", "SpaceRaceWindowUI", "SpaceRaceText",
             "RaceColumn", "RaceTimeline", "TimelineRowKind", "PlayerManifest", "RaceDisclosure", "UncountedPathWalk",
-            "RaceBoardPresentation", "RaceBoard", "RaceFinal", "RacePlayerRecords", "RacePlayerRecord", "RaceCalendar", "GameCalendar",
+            "RaceBoardPresentation", "RaceBoard", "RaceFinal", "RaceStages", "RacePlayerRecords", "RacePlayerRecord", "RaceCalendar", "GameCalendar",
             "RaceFormat", "RaceFormatClass", "Array",
 
             "ParsekLog", "GuiTreeRecorder", "GuiTreeResult", "GuiTreeNode",

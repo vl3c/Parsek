@@ -836,6 +836,9 @@ namespace Parsek
             set => mergeDialogPending = value;
         }
 
+        /// <summary>A flight still waits for the player to keep or discard it.</summary>
+        internal static bool IsFlightUndecided => mergeDialogPending || PendingTreeSlot.HasPendingTree;
+
         /// <summary>
         /// Reads the autoMerge setting reliably. ParsekSettings.Current can be null
         /// during early scene loads — falls back to the cached value in that case.

@@ -327,10 +327,14 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-16 The game goes on after a win: stages
 
-- **Status:** ruled by the owner on 2026-12-28 (design section 0), not built. After the messages one hour before the end and at the end, and
-  before the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), built 2026-12-29 (todo MP-STAGES), lane RACE-57 not flown yet. It goes into
+  the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
+- **As built:** `RaceStages` (the line of ends, who counted, who is waited for), `RaceFinal.ComputeAll` (one result for each end), `RaceSync.Stages` (the
+  COUNTS and STAGES of the own standing, `Extend`), `StandingCodec.Stages`, `RivalImport.Stages` (a counted share of a rival is fetched and kept),
+  `ParsekRaceStageEnd` and `RaceSetupDialog.Stages` (the dialog), `SpaceRaceText.Stages`. The dialog and the window ask `RaceSyncDriver` (`Finals`, `WaitsFor`,
+  `CanExtend`, `Extend`, `StopPlaying`). The page for joining shows the end the game has now, from the standings in the folder.
 - **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19f.
-- **To build,** in this order:
+- **The steps:**
   1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included, made into one line of ends by the rules of 7.10 ("Two at once"). It answers which ends have passed,
      which one runs now, which standing of each player counts for each and who has not synced since the last. Read `EndRealTime` nowhere else (`RaceFinal`, `RaceSync`, `RaceSync.Prune`,
      `RaceSync.Import`, `RivalImport`, `RaceBoardPresentation`, `SpaceRaceText.TimeLeft`, `RaceJoinForm`, `RaceEndNotices.CurrentEnd`).

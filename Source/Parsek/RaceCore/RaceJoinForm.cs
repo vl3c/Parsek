@@ -73,7 +73,7 @@ namespace Parsek
         internal string Rules(Func<string, string> modeText)
         {
             RaceManifest race = view.Race;
-            string rules = modeText(race.GameMode) + ". " + RaceSetupText.Ends(race.EndRealTime);
+            string rules = modeText(race.GameMode) + ". " + RaceSetupText.Ends(view.EndRealTime);
             if (race.NoRetakes)
                 rules += " No retakes.";
             rules += race.AllowTeleportTest ? " " + RaceSetupText.TeleportAllowed : " " + RaceSetupText.TeleportOff;

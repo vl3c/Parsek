@@ -1,0 +1,149 @@
+schema = 1
+id = "RACE-57-two-stages"
+tier = "operator"
+# =====================================================================================
+# THE GAME GOES ON AFTER ITS END DATE (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md, R7-16; design
+# docs/dev/design-competitive-multiplayer.md 7.10 "Stages"). AUTHORED 2026-12-29, never flown.
+#
+# WHAT IT PROVES. The game is over when Ana opens it. Bob reached an orbit before the end and then said that he stopped
+# playing; Ana's flights are in her save, but were synced only after the end:
+#   stage 1    Bob wins it. The dialog at its end opens by itself, so no message says who won, and "Play another stage" can be
+#              pressed: Bob is not waited for.
+#   running    her "Start" gives the game a new end, 28 days later. Her flights count from then on: she takes the first orbit
+#              from him, and what she had reached before the end counts for the new stage.
+#   stage 2    the clock goes past the new end. She wins with all her points, he gained none. The dialog opens again.
+#   menu       "Stop here" syncs that she stopped, saves the game and leaves to the main menu.
+#   end        loaded again: the winner of stage 1 is still Bob, the winner of stage 2 still Ana, nobody is asked a third
+#              time, and her next share takes the stop back.
+#
+# WHAT IT DOES NOT PROVE. Nobody else plays here: RaceStagesTwoPcTests has two and three players who extend at the same
+# moment, sync late or have a wrong clock. No flight is flown between the two ends (RACE-41 has an end that passes in one).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race57LaneLogTests (xUnit) plays the steps on copies of the same
+# save, overlay and folder; each kind of defect turns a pattern red.
+#
+# PRE-REGISTERED READINGS:
+#   - `racecommand-press-timeout` for "Play another stage": the dialog did not open, or Bob is waited for. The picture
+#     race57-stage1 says which. A product defect, unless another window of stock's stands open there.
+#   - `Message posted: The game has ended` in place of `left to the dialog`: the Space Center was not free yet when the
+#     result came. Told twice then, by the message and by the dialog: a product defect.
+#   - no `race57-menu`: the way to the main menu does not end there.
+#
+# TIME. Two loads and no flight: about 120 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has a finished game that goes on, and one that ends the game
+# would change its board; (2)-(5) no waits, burns or coasts: the seam moves the clock of the game; (6) retry none;
+# (7) recordings {7,7}: the save's own; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
+# first flight.
+# =====================================================================================
+description = "A game that is over goes on: Bob won the first stage, Ana starts another from the dialog, wins it when the new end date passes, stops, and finds both results again when she comes back."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-57", "career", "board", "stages", "main-menu"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/cs-career-ts1"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "fixtures/race/campaign-rival-stopped"
+endDate = "now"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/cs-career"
+slot = 0
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame 2 x 300, 7 sync or press at 60 = 1020; runtime 1300 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race57-stage1" },                           expect = "OK" },
+  { cmd = "UiAction",          args = { op = "dialog" },                                     expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race57-stage1" },                           expect = "OK" },
+
+  # ---- the game goes on ----
+  { cmd = "RaceCommand",       args = { action = "press", button = "Play another stage" },   expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "race57-new-stage" },                        expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "press", button = "Start" },                expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race57-running" },                          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race57-running" },                          expect = "OK" },
+
+  # ---- thirty days later: the new end has passed ----
+  { cmd = "RaceCommand",       args = { action = "clock", ahead = "2592000" },               expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race57-stage2" },                           expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race57-stage2" },                           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "press", button = "Stop here" },            expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race57-menu" },                             expect = "OK" },
+
+  # ---- she comes back ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race57-winners" },                          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race57-end" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["scoring-marks", "stages"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 7, max = 7 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- stage 1: Bob wins, her dates are after the end, and the dialog says so in place of a message ----
+  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:2 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
+  "listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
+  "\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Start\\s",
+
+  # ---- the new end holds, what counted before it is written down, and her flights count now ----
+  "racecommand press: dialog=ParsekRaceSetupNewStage button=Start\\s[\\s\\S]*?\\[RaceSync\\] stage set: from=\\S+ to=(\\S+) counted=p_2{32}:2\\s[\\s\\S]*?\\[RaceBoard\\] Stage running: stage=2 ends=\\1\\s[\\s\\S]*?MISSIONMARK label=race57-running ut=",
+  "MISSIONMARK label=race57-stage1 ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_2{32} to=p_1{32} [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='' [\\s\\S]*?MISSIONMARK label=race57-running ut=",
+
+  # ---- stage 2: she gained all her points in it ----
+  "racecommand clock: ahead=2592000 [\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} cutoffs=p_1{32}:[1-9]\\d*,p_2{32}:2 gained=64\\.00,0\\.00 leaders=p_1{32} held [^\\n]*Kerbin/Orbit=p_1{32}@[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: Stage 2 has ended: you win\\s[\\s\\S]*?MISSIONMARK label=race57-stage2 ut=",
+
+  # ---- she stops: synced, saved, at the main menu ----
+  "racecommand press: dialog=ParsekRaceSetupStageEnd button=Stop here\\s[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) [^\\n]* stopped=true\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=\\1 [\\s\\S]*?The player stopped: to the main menu[\\s\\S]*?MISSIONMARK label=race57-menu ut=",
+
+  # ---- and comes back: her share no longer says that she stopped, and both results stand ----
+  "MISSIONMARK label=race57-menu ut=[\\s\\S]*?\\[RaceSync\\] exported seq=\\d+ (?:(?!stopped=true)[^\\n])*\\n[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} [^\\n]*\\n[\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} [\\s\\S]*?MISSIONMARK label=race57-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # One question for an end, and each result told once.
+  "the player is asked what next(?:[\\s\\S]*the player is asked what next){2}",
+  "The game has ended: [\\s\\S]*The game has ended: ",
+  "Stage 2 has ended: [\\s\\S]*Stage 2 has ended: ",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 1300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
