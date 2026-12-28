@@ -75,7 +75,7 @@ A servo's number is its place among the servos of its part, so no part comes nea
 
 - The angle is measured on the two parts (`JointTurn.JointAngleDegrees`), never read from a module; the modules are asked only whether they turn. So a station that flexes writes nothing, and neither do a port that settles after a dock and a turn under half a degree.
 - An angle is written only where a straight line between the written ones would be more than half a degree off, and at least every 1.75 s: a steady turn costs about one event every two seconds.
-- An undock, or a joint that breaks, ends a turn at the angle it had. The next recording's snapshot holds the turned ships.
+- An undock, or a joint that breaks, ends a turn at the angle it had: the flown recorder writes that before it forgets the parts that left (`JointTurnPoll.EndTurnsOfPartsGone`), which stock asks of it inside the undock. The next recording's snapshot holds the turned ships.
 - A port with `canRotate` off is never read, so parts that borrow the docking module for a motion of their own (Flexible Docking) are left to their own reader.
 - On the ghost (`GhostVisualBuilder.JointTurns.cs`) the child part and everything beyond it follow a frame at the joint, like a servo's (`ServoFollowerPlanner`). A recording without such an event builds no frame. The rings of a docked pair are also set from the snapshot, as stock sets them on load.
 - A piece of a flight is drawn on by the ghost of the piece before it only when that ghost has every joint the next one turns (`JointTurn.CoveredBy`).

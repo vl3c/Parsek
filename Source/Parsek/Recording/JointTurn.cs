@@ -219,6 +219,7 @@ namespace Parsek
         private const float SettledDegrees = 0.25f;
         private const double PollGapSeconds = 1.0;
 
+        private string name;
         private bool turning;
         private bool hasRest;
         private float rest;
@@ -290,6 +291,10 @@ namespace Parsek
                 : (PartEvent?)null;
         }
 
+        /// <summary>The joint is gone: ends a running turn at its last angle. Null when none runs.</summary>
+        internal PartEvent? End(ulong key, double ut, HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues)
+            => turning && activeKeys.Contains(key) ? Stop(key, name, ut, activeKeys, lastValues) : (PartEvent?)null;
+
         private PartEvent Stop(ulong key, string partName, double ut,
             HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues)
         {
@@ -307,6 +312,7 @@ namespace Parsek
             slopeMax = double.PositiveInfinity;
             bent = false;
             lastValues[key] = value;
+            name = partName;
             PartModuleKey.Decode(key, out uint pid, out int moduleIndex);
             return new PartEvent
             {

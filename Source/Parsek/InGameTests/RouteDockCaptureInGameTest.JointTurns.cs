@@ -59,6 +59,59 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "DockingPortTurns", Scene = GameScenes.FLIGHT,
+            RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "The recorded ship lets the turning half go in the middle of a turn: the recorded turn ends there, at the angle it had")]
+        public IEnumerator UndockingInTheMiddleOfATurnEndsIt()
+        {
+            var ctx = new CellContext("joint-undock");
+            IEnumerator pre = ctx.Begin(needsCargo: false);
+            while (pre.MoveNext()) yield return pre.Current;
+            try
+            {
+                Part[] parts = null;
+                IEnumerator rig = ctx.HangDockedShips("undock", p => parts = p);
+                while (rig.MoveNext()) yield return rig.Current;
+                ctx.WillLeave(parts[2]);
+                IEnumerator rec = ctx.StartRecordingAndWait();
+                while (rec.MoveNext()) yield return rec.Current;
+                string flown = ctx.Tree.ActiveRecordingId;
+
+                float start = JointTurnGhostTests.JointDegrees(parts[2], parts[1]);
+                Func<bool> turning = JointTurnGhostTests.TurnStockPort(parts[2], 60f);
+                Func<float> turned = () => Mathf.Abs(JointTurn.WrapDegrees(
+                    JointTurnGhostTests.JointDegrees(parts[2], parts[1]) - start));
+                IEnumerator part = WaitUntil(() => turned() > 12f, JointTurnWaitSeconds, "the middle of the turn");
+                while (part.MoveNext()) yield return part.Current;
+                InGameAssert.IsTrue(turning() && turned() > 12f, "the ships were turning, by "
+                    + turned().ToString("F1", IC) + " degrees");
+                float before = JointTurnGhostTests.JointDegrees(parts[2], parts[1]);
+                parts[2].FindModuleImplementing<ModuleDockingNode>().Undock();
+                InGameAssert.IsTrue(parts[2].vessel != parts[1].vessel, "the port let the ship go");
+                IEnumerator settle = Wait(2f);
+                while (settle.MoveNext()) yield return settle.Current;
+
+                // The next split writes the flown ship's recording out, if the undock did not.
+                IEnumerator leave = ctx.LetGo(parts[0]);
+                while (leave.MoveNext()) yield return leave.Current;
+                List<PartEvent> joint = ctx.Tree.Recordings[flown].PartEvents.Where(e =>
+                    e.partPersistentId == parts[2].persistentId && e.moduleIndex == JointTurn.PortJointBase).ToList();
+                InGameAssert.IsTrue(joint.Count >= 2, "the turn is recorded, " + joint.Count.ToString(IC) + " events");
+                PartEvent last = joint[joint.Count - 1];
+                float off = JointTurn.WrapDegrees(last.value - before);
+                ParsekLog.Info("TestRunner", "JointTurn undock: ends with " + last.eventType + " off="
+                    + off.ToString("F2", IC) + " events=" + joint.Count.ToString(IC));
+                InGameAssert.AreEqual(PartEventType.RoboticMotionStopped, last.eventType, "the turn ends with the undock");
+                // One physics frame of a turn at 2.5 degrees a second is 0.05; a stale sample is up to 4.4 off.
+                InGameAssert.IsTrue(Mathf.Abs(off) < 0.5f, "it ends at the angle the ships had: off by "
+                    + off.ToString("F2", IC) + " degrees");
+            }
+            finally
+            {
+                ctx.Teardown();
+            }
+        }
+
         [InGameTest(Category = "DockRotate", Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
             Description = "Two ships welded by Dock Rotate stay whole in the recording: no part separates, and the two docking ports go without an explosion")]
@@ -155,6 +208,9 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < 30; i++) yield return null;
                 onLive(parts);
             }
+
+            /// <summary>This part leaves the rig on its own, so the teardown removes its ship too.</summary>
+            internal void WillLeave(Part root) => attachedRoots.Add(root);
 
             internal IEnumerator LetGo(Part root)
             {

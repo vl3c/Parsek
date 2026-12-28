@@ -11,7 +11,8 @@ id = "PP-119-docking-port-turns"
 # THE ACT is the in-game category DockingPortTurns, three cells:
 #   1. the ships are turned at one port, saved, loaded and turned at the other; the ghost of each
 #      recording stands as the ships do at the start, half way, at the end and at a loop's next pass;
-#   2. the ships undock in the middle of a turn: the recorded turn ends there, at that angle;
+#   2. the flown ship lets the turning half go in the middle of a turn: its recorded turn ends there,
+#      at that angle;
 #   3. the real recorders: a turn on the flown ship and, after the ships left it, a turn on them in
 #      the background are both in the recording, each with the ship's own angles.
 # Turns are asked for as the player does it, through the port's own rotation target.
@@ -66,12 +67,12 @@ required = [
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=DockingPortTurns scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: JointTurnGhostTests\\.ShipsTurnedAtEitherPortAndTheirGhostMatch ",
-  "PASSED: JointTurnGhostTests\\.UndockingInTheMiddleOfATurnEndsIt ",
+  "PASSED: RouteDockCaptureInGameTest\\.UndockingInTheMiddleOfATurnEndsIt ",
   "PASSED: RouteDockCaptureInGameTest\\.ATurnIsRecordedOnTheFlownShipAndInTheBackground ",
   "JointTurn stock-ports first turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
   "JointTurn stock-ports second turn, half way: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
   "JointTurn stock-ports second turn, end of the next pass: worst [0-9.]+ m [0-9.]+ deg rings=2 misses=0 ",
-  "JointTurn undock: turned=[0-9.-]+ off=[0-9.-]+ events=[1-9][0-9]*",
+  "JointTurn undock: ends with RoboticMotionStopped off=[0-9.-]+ events=[1-9][0-9]*",
   "JointTurn recorded by the flown ship: [1-9][0-9]* events, ",
   "JointTurn recorded by the ship in the background: [1-9][0-9]* events, ",
 ]

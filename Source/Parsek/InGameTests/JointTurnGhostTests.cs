@@ -72,55 +72,6 @@ namespace Parsek.InGameTests
             => TurnLoadAndTurn(DockedShips, "stock-ports",
                 ship => TurnStockPort(ship.parts[2], 24f), ship => TurnStockPort(ship.parts[1], -18f));
 
-        [InGameTest(Category = StockCategory, Scene = GameScenes.FLIGHT,
-            RestoreBatchFlightBaselineAfterExecution = true,
-            Description = "A ship that undocks in the middle of a turn ends the recorded turn there, at the angle it had")]
-        public IEnumerator UndockingInTheMiddleOfATurnEndsIt()
-        {
-            Vessel ship = null;
-            Part[] parts = null;
-            try
-            {
-                IEnumerator spawn = Spawn(DockedShips, "stock-undock", v => ship = v);
-                while (spawn.MoveNext()) yield return spawn.Current;
-                parts = ship.parts.ToArray();
-                var poll = new Poller(ship);
-                Func<bool> turning = TurnStockPort(ship.parts[2], 60f);
-                ulong joint = PartModuleKey.Encode(parts[2].persistentId, JointTurn.PortJointBase);
-                float deadline = Time.realtimeSinceStartup + TurnTimeoutSeconds;
-                while (poll.Turned(joint) < 6f && Time.realtimeSinceStartup < deadline)
-                {
-                    yield return null;
-                    poll.Read();
-                }
-                InGameAssert.IsTrue(turning() && poll.Turned(joint) >= 6f, "the ships were turning, by "
-                    + poll.Turned(joint).ToString("F1", IC) + " degrees");
-                float before = JointDegrees(parts[2], parts[1]);
-                parts[2].FindModuleImplementing<ModuleDockingNode>().Undock();
-                InGameAssert.IsTrue(parts[2].vessel != parts[1].vessel, "the port let the ship go");
-                for (int i = 0; i < 5; i++)
-                {
-                    poll.Read();
-                    yield return null;
-                }
-                PartEvent last = poll.Sink.Events.Last(e => e.partPersistentId == parts[2].persistentId
-                    && e.moduleIndex == JointTurn.PortJointBase);
-                InGameAssert.AreEqual(PartEventType.RoboticMotionStopped, last.eventType, "the turn ends with the undock");
-                float off = JointTurn.WrapDegrees(last.value - before);
-                InGameAssert.IsTrue(Mathf.Abs(off) < RestDegrees,
-                    "it ends at the angle the ships had: off by " + off.ToString("F2", IC) + " degrees");
-                InGameAssert.IsFalse(poll.Active.Contains(joint), "the joint is still for the recorder");
-                ParsekLog.Info(LogTag, "JointTurn undock: turned=" + poll.Turned(joint).ToString("F2", IC)
-                    + " off=" + off.ToString("F2", IC) + " events=" + poll.Sink.Events.Count.ToString(IC));
-            }
-            finally
-            {
-                foreach (Vessel left in (parts ?? new Part[0]).Where(p => p != null).Select(p => p.vessel)
-                             .Where(v => v != null).Distinct().ToList())
-                    left.Die();
-            }
-        }
-
         [InGameTest(Category = DockRotateCategory, Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
             Description = "The same two ships turned by Dock Rotate, from the module of either port")]
@@ -321,17 +272,17 @@ namespace Parsek.InGameTests
 
             internal void Read()
                 => JointTurnPoll.Poll(ship, state, Active, last, Planetarium.GetUniversalTime(), Sink);
-
-            /// <summary>How far the joint has turned since its first event.</summary>
-            internal float Turned(ulong key)
-                => last.TryGetValue(key, out float now) && JointTurn.FirstValues(Sink.Events) is Dictionary<ulong, float> first
-                    && first.TryGetValue(key, out float start) ? Mathf.Abs(now - start) : 0f;
         }
 
         private static IEnumerator TurnLoadAndTurn(
             Link[] links, string label, Func<Vessel, Func<bool>> first, Func<Vessel, Func<bool>> second)
         {
             Vessel ship = null;
+            // Dock Rotate turns only a ship with full control, which a probe out of radio contact has not
+            // (ModuleCommand.UpdateControlSourceState). The rig has no antenna to speak of.
+            GameParameters.DifficultyParams difficulty = HighLogic.CurrentGame.Parameters.Difficulty;
+            bool radio = difficulty.EnableCommNet;
+            difficulty.EnableCommNet = false;
             try
             {
                 IEnumerator spawn = Spawn(links, label, v => ship = v);
@@ -352,6 +303,7 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                difficulty.EnableCommNet = radio;
                 if (ship != null && ship.state != Vessel.State.DEAD) ship.Die();
             }
         }

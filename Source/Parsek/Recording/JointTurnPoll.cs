@@ -56,7 +56,8 @@ namespace Parsek
             if (v == null || v.parts == null) return;
             if (!ReferenceEquals(state.vessel, v) || state.partCount != v.parts.Count)
             {
-                EndTurnsOfPartsGone(v, state, activeKeys, lastValues, ut, sink);
+                if (ReferenceEquals(state.vessel, v) && state.tracks.Count > 0)
+                    EndTurnsOfPartsGone(state, PartPids(v), activeKeys, lastValues, ut, sink);
                 state.vessel = v;
                 state.partCount = v.parts.Count;
                 state.sources = FindSources(v, sink);
@@ -71,26 +72,29 @@ namespace Parsek
             }
         }
 
-        /// <summary>A part that leaves the vessel while it turns takes its source along, so its turn ends here.</summary>
-        private static void EndTurnsOfPartsGone(Vessel v, JointTurnState state,
+        /// <summary>
+        /// Ends every running turn of a part that is no longer among <paramref name="partPids"/>, at the
+        /// angle it had: what leaves takes its joint along. The active recorder calls it before it
+        /// forgets the servos of departed parts, which happens inside the undock itself.
+        /// </summary>
+        internal static void EndTurnsOfPartsGone(JointTurnState state, HashSet<uint> partPids,
             HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
         {
-            if (!ReferenceEquals(state.vessel, v)) return;
-            for (int i = 0; state.sources != null && i < state.sources.Count; i++)
+            foreach (KeyValuePair<ulong, JointTurnTrack> turn in state.tracks)
             {
-                JointTurnSource source = state.sources[i];
-                if (source.part != null && ReferenceEquals(source.part.vessel, v)) continue;
-                EndTurn(state, source, JointKey(source), activeKeys, lastValues, ut, sink);
-                if (source.ring != null)
-                    EndTurn(state, source, RingKey(source), activeKeys, lastValues, ut, sink);
+                PartModuleKey.Decode(turn.Key, out uint pid, out int _);
+                if (partPids.Contains(pid)) continue;
+                PartEvent? evt = turn.Value.End(turn.Key, ut, activeKeys, lastValues);
+                if (evt.HasValue) Record(evt.Value, null, sink);
             }
         }
 
-        private static void EndTurn(JointTurnState state, JointTurnSource source, ulong key,
-            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        private static HashSet<uint> PartPids(Vessel v)
         {
-            if (activeKeys.Contains(key))
-                Step(state, key, source.part, null, false, false, 0f, activeKeys, lastValues, ut, sink);
+            var pids = new HashSet<uint>();
+            for (int i = 0; i < v.parts.Count; i++)
+                if (v.parts[i] != null) pids.Add(v.parts[i].persistentId);
+            return pids;
         }
 
         private static ulong JointKey(JointTurnSource source) => PartModuleKey.Encode(source.part.persistentId,
@@ -147,12 +151,16 @@ namespace Parsek
                 state.tracks[key] = track = new JointTurnTrack();
             PartEvent? evt = track.Step(key, part.partInfo?.name ?? "unknown", signal, readable, degrees, ut,
                 activeKeys, lastValues);
-            if (!evt.HasValue) return;
-            sink.Events.Add(evt.Value);
+            if (evt.HasValue) Record(evt.Value, other, sink);
+        }
+
+        private static void Record(PartEvent evt, Part other, PartPollSink sink)
+        {
+            sink.Events.Add(evt);
             ParsekLog.Verbose(sink.Tag, string.Format(CultureInfo.InvariantCulture,
                 "Part event: {0} '{1}' pid={2} midx={3} val={4:F3} ({5}{6}){7}",
-                evt.Value.eventType, evt.Value.partName, evt.Value.partPersistentId, evt.Value.moduleIndex,
-                evt.Value.value, JointTurn.IsPortRing(evt.Value.moduleIndex) ? "port ring" : "joint turn",
+                evt.eventType, evt.partName, evt.partPersistentId, evt.moduleIndex,
+                evt.value, JointTurn.IsPortRing(evt.moduleIndex) ? "port ring" : "joint turn",
                 other != null ? " against '" + other.partInfo?.name + "' pid=" + other.persistentId : "",
                 sink.EventSuffix()));
         }

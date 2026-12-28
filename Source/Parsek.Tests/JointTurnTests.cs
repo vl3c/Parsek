@@ -103,6 +103,11 @@ namespace Parsek.Tests
             internal readonly Dictionary<ulong, float> last = new Dictionary<ulong, float>();
             internal readonly JointTurnTrack track = new JointTurnTrack();
 
+            internal Recorded(JointTurnState state = null)
+            {
+                if (state != null) state.tracks[Key] = track;
+            }
+
             internal void Step(double ut, bool signal, float degrees, bool readable = true)
             {
                 PartEvent? evt = track.Step(Key, "dockingPort2", signal, readable,
@@ -233,6 +238,45 @@ namespace Parsek.Tests
             int before = r.events.Count;
             r.Run(10.02, 15.0, t => false, t => 0f);
             Assert.Equal(before, r.events.Count);
+        }
+
+        [Fact]
+        public void TheTurnIsWrittenBeforeTheRecorderForgetsAPartThatLeft()
+        {
+            // The order of FlightRecorder.OnVesselWasModified, which stock raises inside Part.Undock.
+            var state = new JointTurnState();
+            var r = new Recorded(state);
+            r.Run(0.0, 11.0, t => true, t => (float)(t * 2.5));
+            var stays = new HashSet<uint> { 5u };
+            var sink = new TestCommands.PartParityPollSink();
+            JointTurnPoll.EndTurnsOfPartsGone(state, stays, r.active, r.last, 11.0, sink);
+            FlightRecorder.PruneDepartedTrackingKeys(stays, null, null, null, null, null, null,
+                r.active, r.last, null, null, null);
+
+            PartEvent end = Assert.Single(sink.Events);
+            Assert.Equal(PartEventType.RoboticMotionStopped, end.eventType);
+            Assert.Equal(27.5f, end.value, 0.1f);
+            Assert.Equal("dockingPort2", end.partName);
+            Assert.Empty(r.active);
+
+            JointTurnPoll.EndTurnsOfPartsGone(state, stays, r.active, r.last, 12.0, sink);
+            Assert.Single(sink.Events);
+
+            string recorder = FarWatchSource.Strip(FarWatchSource.Read("Recording", "FlightRecorder.PartEvents.cs"));
+            int ends = recorder.IndexOf("JointTurnPoll.EndTurnsOfPartsGone(", StringComparison.Ordinal);
+            Assert.InRange(ends, 0, recorder.IndexOf("= PruneDepartedTrackingKeys(", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void ATurnOfAPartThatStaysGoesOn()
+        {
+            var state = new JointTurnState();
+            var r = new Recorded(state);
+            r.Run(0.0, 5.0, t => true, t => (float)(t * 2.5));
+            var sink = new TestCommands.PartParityPollSink();
+            JointTurnPoll.EndTurnsOfPartsGone(state, new HashSet<uint> { Port }, r.active, r.last, 5.0, sink);
+            Assert.Empty(sink.Events);
+            Assert.Contains(Key, r.active);
         }
 
         [Fact]

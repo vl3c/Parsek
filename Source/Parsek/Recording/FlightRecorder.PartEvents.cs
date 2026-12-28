@@ -1091,7 +1091,8 @@ namespace Parsek
         /// interesting and the #263 boring-tail trim is defeated.
         /// </para>
         /// <para>
-        /// The prune is silent — no synthetic event for a departed pid. See
+        /// The prune is silent — no synthetic event for a departed pid, but for a docked part that was
+        /// turning (<see cref="JointTurnPoll.EndTurnsOfPartsGone"/>): its angle is what it left with. See
         /// <see cref="PruneDepartedTrackingKeys"/> for why it measures survival against
         /// <c>Vessel.parts</c> as well as the rebuilt caches, and why engine/RCS state is moved to
         /// <see cref="DepartedEngineThrottles"/> rather than dropped.
@@ -1125,8 +1126,11 @@ namespace Parsek
                 }
             }
 
+            HashSet<uint> surviving = CollectSurvivingTrackedPartPids(v);
+            JointTurnPoll.EndTurnsOfPartsGone(jointTurns, surviving, activeRoboticKeys, lastRoboticPosition,
+                Planetarium.GetUniversalTime(), ActivePollSink);
             var pruned = PruneDepartedTrackingKeys(
-                CollectSurvivingTrackedPartPids(v),
+                surviving,
                 activeEngineKeys, lastThrottle, allEngineKeys,
                 activeRcsKeys, lastRcsThrottle, rcsActiveFrameCount,
                 activeRoboticKeys, lastRoboticPosition, lastRoboticSampleUT,
