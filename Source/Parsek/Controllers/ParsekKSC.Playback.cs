@@ -174,8 +174,9 @@ namespace Parsek
             // theirs here, as the whole orbit does.
             if (bodyStateLookup != null
                 && rec.Points != null && rec.Points.Count > 0 && targetUT > rec.Points[rec.Points.Count - 1].ut
-                && OrbitAcrossShortHole.TryFind(rec, targetUT, out OrbitSegment acrossHole, out _, out _))
+                && OrbitAcrossShortHole.TryFind(rec, targetUT, out OrbitSegment acrossHole, out _, out int acrossHoleSection))
             {
+                OrbitAcrossShortHole.LogDrawn("KSCGhost", rec.RecordingId, rec.TrackSections, acrossHoleSection, acrossHole, targetUT);
                 return TryResolveKscTailPose(
                     rec, acrossHole, targetUT, surfaceLookup, bodyStateLookup, out pose,
                     tailTurnLookup, replayOffsetSeconds, loopTurnBack);

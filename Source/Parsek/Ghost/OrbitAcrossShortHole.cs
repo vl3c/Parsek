@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -98,6 +99,24 @@ namespace Parsek
             }
             return recorded;
         }
+
+        /// <summary>Says that <paramref name="recordingId"/> is drawn over a hole, for one of the views (the log's subsystem):
+        /// the answer of <see cref="TryFind(List{TrackSection}, List{OrbitSegment}, double, out OrbitSegment, out int, out int, List{OrbitSegment})"/>.
+        /// A method of its own: a line put together later allocates where its method starts, for every ghost in every frame.</summary>
+        internal static void LogDrawn(
+            string subsystem, string recordingId, List<TrackSection> sections, int orbitSection, OrbitSegment orbit, double ut)
+            => ParsekLog.VerboseRateLimited(subsystem, "across-short-hole|" + recordingId + "|" + orbitSection + (ut >= sections[orbitSection].endUT ? "|before" : "|after"), () =>
+            {
+                CultureInfo ic = CultureInfo.InvariantCulture;
+                bool leaves = ut >= sections[orbitSection].endUT;
+                double from = sections[leaves ? orbitSection : orbitSection - 1].endUT;
+                double to = sections[leaves ? orbitSection + 1 : orbitSection].startUT;
+                return "Short hole flown along the orbit beside it: rec=" + recordingId
+                    + " hole=" + from.ToString("F2", ic) + ".." + to.ToString("F2", ic)
+                    + " orbit=" + (leaves ? "before" : "after") + " body=" + orbit.bodyName
+                    + " sma=" + orbit.semiMajorAxis.ToString("F0", ic) + " ecc=" + orbit.eccentricity.ToString("F4", ic)
+                    + " ut=" + ut.ToString("F2", ic);
+            });
 
         private static int LastEndingAt(List<OrbitSegment> orbits, double ut)
         {

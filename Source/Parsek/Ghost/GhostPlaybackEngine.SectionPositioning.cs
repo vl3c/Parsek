@@ -1020,8 +1020,11 @@ namespace Parsek
         internal static bool TryFindOrbitAcrossShortHole(
             IPlaybackTrajectory flown, double playbackUT, out OrbitSegment orbit, out int orbitIndex)
             => OrbitAcrossShortHole.TryFind(
-                flown is Reaim.ReaimedTrajectory window ? window.Inner?.TrackSections : flown?.TrackSections,
-                flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _, OrbitAcrossShortHole.LeftOnOf(flown));
+                SectionsAroundShortHole(flown), flown?.OrbitSegments, playbackUT, out orbit, out orbitIndex, out _,
+                OrbitAcrossShortHole.LeftOnOf(flown));
+
+        private static List<TrackSection> SectionsAroundShortHole(IPlaybackTrajectory flown)
+            => flown is Reaim.ReaimedTrajectory window ? window.Inner?.TrackSections : flown?.TrackSections;
 
         /// <summary>
         /// Every draw path asks here before it places a ghost by its flat points: over a short hole beside an orbit of
@@ -1030,8 +1033,11 @@ namespace Parsek
         /// </summary>
         private bool TryPositionAcrossShortHole(int index, IPlaybackTrajectory flown, GhostPlaybackState state, double playbackUT)
         {
-            if (!TryFindOrbitAcrossShortHole(flown, playbackUT, out _, out _))
+            List<TrackSection> sections = SectionsAroundShortHole(flown);
+            if (!OrbitAcrossShortHole.TryFind(sections, flown?.OrbitSegments, playbackUT,
+                    out OrbitSegment orbit, out _, out int orbitSection, OrbitAcrossShortHole.LeftOnOf(flown)))
                 return false;
+            OrbitAcrossShortHole.LogDrawn("Engine", flown.RecordingId, sections, orbitSection, orbit, playbackUT);
             positioner.PositionFromOrbit(index, flown, state, playbackUT);
             return true;
         }

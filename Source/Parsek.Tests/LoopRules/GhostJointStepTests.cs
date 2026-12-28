@@ -330,6 +330,29 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange((pose.WorldPos - world["Kerbin"].position - world.OrbitPos(rec.OrbitSegments[0], ut).xzy).magnitude, 0.0, 0.5);
         }
 
+        // catches: a hole flown over that the log does not name, so that a flight of the game cannot show the rule at work.
+        [Fact]
+        public void OverAShortHole_TheLogNamesTheHoleAndItsOrbit()
+        {
+            var log = new List<string>();
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            Recording rec = Coast(false, Hole, samplesAgain: true);
+            string Line(string tag, double from, double to, string orbit) => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[{0}] Short hole flown along the orbit beside it: rec={1} hole={2:F2}..{3:F2} orbit={4} body=Kerbin", tag, rec.RecordingId, from, to, orbit);
+            foreach (double ut in new[] { LastUT - 0.1, LastUT + 0.1, CoastEndUT - 0.1, CoastEndUT + 0.1 })
+                AskedBy(DrawnBy.InRange, rec, ut);
+            Assert.Equal(2, log.Count(l => l.Contains("Short hole flown")));
+            Assert.Contains(log, l => l.Contains(Line("Engine", LastUT, LastUT + Hole, "after")));
+            Assert.Contains(log, l => l.Contains(Line("Engine", CoastEndUT, CoastEndUT + Hole, "before")));
+
+            rec = Coast(false, Hole, false);
+            world.StandAt(LastUT + 0.1, "Kerbin");
+            int cached = 0, source = -1;
+            Assert.True(ParsekKSC.TryInterpolateKscPlaybackPose(rec, ref cached, ref source, LastUT + 0.1, Ground, NoAnchor, out _, Body, Turn));
+            Assert.Contains(log, l => l.Contains(Line("KSCGhost", LastUT, LastUT + Hole, "after")));
+        }
+
         public enum Drawn { AsRecorded, BesideItsParent, OnItsOwnOrbit, WithNoneOfItsOwn }
 
         public enum DrawnBy { InRange, Loop, LoadedModel }
