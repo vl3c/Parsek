@@ -101,6 +101,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RangesAModWroteAgain_AreZeroedOnce()
+        {
+            var ranges = new VesselRanges();
+            Assert.True(GhostMapLoadPolicy.RestoreNeverLoadRanges(ranges));
+            Assert.True(GhostMapLoadPolicy.IsNeverInLoadRange(ranges));
+            Assert.False(GhostMapLoadPolicy.RestoreNeverLoadRanges(ranges));
+            Assert.False(GhostMapLoadPolicy.RestoreNeverLoadRanges(null));
+        }
+
+        [Fact]
         public void OneSituationLeftLoading_IsNotNeverInRange()
         {
             var ranges = new VesselRanges();

@@ -692,8 +692,8 @@ namespace Parsek
         /// </summary>
         internal void ClampGhostsToTerrain(ParsekFlight.GhostPositionReapplyPhase phase)
         {
-            Vector3d activeVesselPos = FlightGlobals.ActiveVessel != null
-                ? FlightGlobals.ActiveVessel.GetWorldPos3D()
+            Vector3d activeVesselPos = BorrowedFocus.FlownVessel() != null
+                ? BorrowedFocus.FlownVessel().GetWorldPos3D()
                 : Vector3d.zero;
 
             int skippedNonReFlyPreCull = 0;
@@ -1704,13 +1704,13 @@ namespace Parsek
             if (frame != host.reFlySettlePoseLogActiveFrame)
                 return;
 
-            Vector3d pos = FlightGlobals.ActiveVessel != null
-                ? (Vector3d)FlightGlobals.ActiveVessel.transform.position
+            Vector3d pos = BorrowedFocus.FlownVessel() != null
+                ? (Vector3d)BorrowedFocus.FlownVessel().transform.position
                 : Vector3d.zero;
             ParsekLog.Verbose("ReFlySettle",
                 $"Active vessel pose {phase}: pos={DiagnosticFormatters.FormatVector3d(pos)} " +
                 $"frame={frame.ToString(CultureInfo.InvariantCulture)} " +
-                $"activeVessel={(FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.vesselName : "(none)")}");
+                $"activeVessel={(BorrowedFocus.FlownVessel() != null ? BorrowedFocus.FlownVessel().vesselName : "(none)")}");
         }
 
         internal bool IsChainSeamSuccessorAtFrame(Recording rec, double currentUT)
@@ -2326,8 +2326,8 @@ namespace Parsek
                 currentUT = currentUT,
                 warpRate = TimeWarp.CurrentRate,
                 warpRateIndex = TimeWarp.CurrentRateIndex,
-                activeVesselPos = FlightGlobals.ActiveVessel != null
-                    ? (Vector3d)FlightGlobals.ActiveVessel.transform.position
+                activeVesselPos = BorrowedFocus.FlownVessel() != null
+                    ? (Vector3d)BorrowedFocus.FlownVessel().transform.position
                     : Vector3d.zero,
                 protectedIndex = host.watchMode.WatchedRecordingIndex,
                 protectedLoopCycleIndex = host.watchMode.WatchedLoopCycleIndex,
@@ -3914,7 +3914,7 @@ namespace Parsek
             }
 
             // Out of visual range the ghost is hidden, the same range every playback ghost uses.
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool inRange = active == null
                 || Vector3d.Distance(active.GetWorldPos3D(), pos) <= DistanceThresholds.GhostVisualRangeMeters;
             if (inRange != s.inRange || s.ghost.activeSelf != inRange)

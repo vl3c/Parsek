@@ -350,6 +350,11 @@ namespace Parsek
             if (tree.Recordings[recordingId].VesselDestroyed)
                 return;
 
+            // Physics Range Extender lifts this ship and sets it down on its ground: a sample would
+            // put that lift into the replay (ResumeAfterModHold takes the recording up again).
+            if (BorrowedFocus.IsHeldByMod(pid))
+                return;
+
             // Only process loaded/physics vessels (not packed).
             // Load-bearing for the eccentric-orbit invariant: this early-return is the
             // sole reason on-rails BG vessels do not run `EnvironmentHysteresis.Update`
@@ -926,6 +931,7 @@ namespace Parsek
             uint pid = v.persistentId;
             string recordingId;
             if (!tree.BackgroundMap.TryGetValue(pid, out recordingId) || recordingId == null) return;
+            if (SkipRailsChangeWhileHeldByMod(pid, "go-on-rails")) return;
 
             // The separations of this vessel collected so far become their branch point while
             // the vessel is still loaded (never drop one, owner ruling 2026-11-18).
@@ -1302,6 +1308,7 @@ namespace Parsek
             BackgroundRailsEventRoute route = RouteBackgroundRailsEvent(
                 pid, nameof(OnBackgroundVesselGoOffRails), "go_off_rails", out recordingId);
             if (!IsBackgroundRailsEventHandled(route)) return;
+            if (SkipRailsChangeWhileHeldByMod(pid, "go-off-rails")) return;
 
             double ut = Planetarium.GetUniversalTime();
 

@@ -18,8 +18,9 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # its readouts are IMGUI, which the pictures hide),
 # and IR-Canadarm with IR-Kinematics (2026-12-28, todo INFERNAL-ROBOTICS-CONNECTION-PACKS),
 # Easy Vessel Switch (2026-12-28, todo EASY-VESSEL-SWITCH-SKIPS-GATES; no parts, idle until a key is held),
-# and Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer).
-# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100 and PP-101
+# Impact! (2026-12-28, todo IMPACT-GUN-SHOTS; a gun, its shots and a large spectrometer),
+# and Flexible Docking (2026-12-28, todo FLEXIBLE-DOCKING-TUBE).
+# The part ghost parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-126
 # photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
@@ -291,6 +292,12 @@ name = "ConformalDecals"
 required = true
 pin = "conformaldecals"
 reason = "2026-12-28: flags, texts and signs drawn on other parts; the PartOverlays cells, lane PP-51."
+
+[[optionalMods]]
+name = "FlexibleDocking"
+required = true
+pin = "flexibledocking"
+reason = "Owner request 2026-12-28: Flexible Docking 8.0.1.1, its docking tubes on replays; lane PP-126."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

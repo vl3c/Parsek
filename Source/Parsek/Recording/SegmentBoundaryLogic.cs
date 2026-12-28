@@ -669,7 +669,7 @@ namespace Parsek
         public uint? GetActiveVesselPid()
         {
             Vessel active = null;
-            try { active = FlightGlobals.ActiveVessel; }
+            try { active = BorrowedFocus.FlownVessel(); }
             catch (NullReferenceException) { active = null; }
             catch (TypeInitializationException) { active = null; }
             if (active == null) return null;
