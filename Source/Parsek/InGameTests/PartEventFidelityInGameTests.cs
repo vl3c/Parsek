@@ -891,6 +891,7 @@ namespace Parsek.InGameTests
             }
 
             Vessel real = null;
+            uint pid = 0;
             try
             {
                 ConfigNode node = ProtoVessel.CreateVesselNode("parsektest-lamp", VesselType.Probe,
@@ -900,7 +901,7 @@ namespace Parsek.InGameTests
                         GhostCoOrbitalRig.AuthorPartNode(lampInfo, GhostCoOrbitalRig.UniqueFlightIds(1)[0], 0,
                             Vector3.zero, null, null, null),
                     });
-                uint pid = GhostCoOrbitalRig.SpawnInAir(node, anchor.mainBody, anchor.latitude, anchor.longitude,
+                pid = GhostCoOrbitalRig.SpawnInAir(node, anchor.mainBody, anchor.latitude, anchor.longitude,
                     anchor.altitude + LampSpawnMetersAbove, 0.0, "lamp", "InGameTest");
                 InGameAssert.IsTrue(pid != 0, "the lamp could not be spawned");
                 IEnumerator live = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, "lamp", v => real = v);
@@ -940,6 +941,8 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                // Also a lamp that spawned and never went live.
+                if (real == null && pid != 0) real = FlightRecorder.FindVesselByPid(pid);
                 if (real != null && real.state != Vessel.State.DEAD) real.Die();
             }
         }
