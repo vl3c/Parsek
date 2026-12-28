@@ -21,6 +21,18 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## SHIP-STANDING-ON-A-SHIP-MOVED-OFF: after a rewind, a ship that stood on another ship is put on the ground beside it, or is missing until the next scene [FOUND 2026-12-28 by reading the code, for a Starship caught by its launch tower, not seen in the game; vessel spawn, stock ships too, medium; OPEN, waits for a rule]
+
+- Case: a tower stands somewhere from an earlier flight. A later flight sets a ship down on its arms and is saved. The player rewinds to before it. At the end of the replay the ship becomes real again, and the tower is in its place. The same goes for a plane on a carrier's deck or a rover on a base. Stock calls such a ship Landed (`Part.LandedCollisionChecks`: it takes the Landed state of the ship it touches).
+- Tower loaded (the player is near): the tower counts as an obstacle (`VesselSpawner.CheckSpawnCollisions`). The ship's last recording starts at the touchdown, so it has no clear earlier spot and the spawn is given up (design 13.7, "Fallback"). The mark is not saved, and the next scene load tries again.
+- Tower not loaded (Space Center, Tracking Station, player far away): `ComputeDeOverlappedLandedSpawn` moves the ship 15 m or more to the side, onto the ground.
+- Not affected: a tower of the same flight (`CoexistingTreeSiblingSpawn`), and a ship within 50 m of a launch site's start spot, which is put away at the end of its flight.
+- The ruling of 2026-09-29 (design 4.11) keeps a kerbal or a placed part on its spot beside a ship that was there first. It says nothing of vehicles; the code leaves them out so that two deliveries to one spot do not stand inside each other (`TreeSiblingOverlapVerdict.SpawningNotKerbalOrPlacedPart`, lane TSS-3).
+- How to tell the two apart: the history test of `ClassifyOtherTree` alone is not enough, the two deliveries of TSS-3 pass it. A ship that stood on another one also has its end altitude minus `TerrainHeightAtEnd` well above its own lowest part (`LowestPartBelowRoot`); a delivery stands on the ground. Both together name the case. A low deck, lower than that margin, stays as today.
+- To check first: a ship packed when its flight ends stores the height of the first thing a ray from above meets, its own or the other ship's top (`TryFindSurfaceAltitudeViaRaycast`), so the height proof can be missing there, and the replay's last seconds can sink (`BuildTailLiftPlan`).
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
