@@ -30,6 +30,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
+
+- Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
+- Direction: at 0% take the way the pause menu already takes, stock's explosion drawn as a silent copy (`SpawnFallbackExplosionFx`). Between 0 and 100% the same silent copy plus Parsek's own one-shot would follow the setting; check first that a breakup of many parts still sounds like stock's.
+- The setting's texts named RCS, decouplers and "events", which make no sound on a ghost (RCS sound is left out in `TryBuildAudioFX`; no decouple sound by owner ruling 2026-11-28). They now say engines and explosions.
+
+---
+
 ## STRATEGIA-SUPPORT: Strategia / ReStrategia with the career timeline, contract packs first [owner go 2026-12-28 "Full support, contract packs first"; career with mods; IN WORK]
 
 Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 2.14.0.0, and from decompiled stock. Three parts, each with a flown lane:
@@ -1577,10 +1585,11 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; the rest waits for the owner; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; the rest waits for the owner; mods, launch sites, logistics, medium]
 
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 3 Extraplanetary Launchpads and Simple Construction, 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
-- Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
+- KSC Enhanced (owner request 2026-12-28), on every Kerbal Konstructs site and copied building. Fix: a start names the site the ship was launched to or stands on, before the stock name a copied pad or runway writes; the price and refund of a site are filed under its name instead of as a cheat, and the extra money for a recovery near an open site has its own row; a destroyed copied building is named by its site, and reopening the site or the mod's "repair all" files the repair, so it is not knocked down again. Limits, the mod's own: a ship on a copied pad can count as standing on the stock pad.
+- Not measured: a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
 - Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
