@@ -120,6 +120,8 @@ namespace Parsek.Tests.LoopRules
         internal static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
         {
             OptimizerRepeatPassSweepTests.LoadFixture(save);
+            // As the game does with every save it loads: it cuts the minutes a ship only stands at the end of its recording.
+            CommittedListOptimizer.RunOptimizationPass();
             foreach (RecordingTree tree in RecordingStore.CommittedTrees.Where(t => t.BranchPoints.Exists(b => b.Type == BranchPointType.Undock)))
                 UndockStationHalfTests.LoadSnapshots(save, tree);
             ConfigNode scenario = FixtureCorpus.ScenarioNode(save);

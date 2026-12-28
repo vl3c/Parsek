@@ -69,6 +69,7 @@ namespace Parsek.Tests.LoopRules
         private GhostExpectations(LoopWorld world, string tree, TextWriter to)
         {
             world.SpinBodies();
+            world.JoinOrbits();
             this.world = world;
             this.tree = tree;
             this.to = to;
@@ -409,7 +410,11 @@ namespace Parsek.Tests.LoopRules
                 if (ut < o.startUT - 1e-6 || ut > o.endUT + 1e-6 || !world.Has(o.bodyName))
                     continue;
                 (body, from) = (o.bodyName, "orbit");
-                at = Ground(world, body, world.OrbitPos(o, ut), ut);
+                Vector3d on = world.OrbitPos(o, ut);
+                // An orbit is the way of the centre of mass and a point the place of the root part: the game draws the one moved onto the other.
+                if (OrbitPointJoin.TryBuild(o, new OrbitJoinRequest { Rec = rec }, world.BridgeBodyOf, out OrbitPointJoin join) && join.Active)
+                    on += OrbitPointJoin.ToFrame(join.OffsetAt(ut), on, world.OrbitVel(o, ut));
+                at = Ground(world, body, on, ut);
                 return true;
             }
             if (rec.SurfacePos.HasValue && (rec.Points == null || rec.Points.Count == 0))

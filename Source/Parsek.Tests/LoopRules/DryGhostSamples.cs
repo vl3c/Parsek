@@ -27,6 +27,7 @@ namespace Parsek.Tests.LoopRules
         internal DryGhostSamples(LoopWorld world, LoopFlight flight, TextWriter to)
         {
             world.SpinBodies();
+            world.JoinOrbits();
             this.world = world;
             this.flight = flight;
             this.to = to;
