@@ -177,6 +177,18 @@ namespace Parsek.Tests
             Assert.Null(GhostVesselDiePatch.CallerAssembly(null));
         }
 
+        // Without the row for Vessel.Die itself every mod is logged as Assembly-CSharp, once for all of them.
+        [Fact]
+        public void TheRefusedCallsOwnFrames_AreNotTheCaller()
+        {
+            Assert.True(GhostVesselDiePatch.IsOwnFrame(typeof(Vessel), "Die"));
+            Assert.True(GhostVesselDiePatch.IsOwnFrame(typeof(Vessel), "DMD<Vessel::Die>"));
+            Assert.True(GhostVesselDiePatch.IsOwnFrame(typeof(GhostVesselDiePatch), "Prefix"));
+            Assert.True(GhostVesselDiePatch.IsOwnFrame(null, null));
+            Assert.False(GhostVesselDiePatch.IsOwnFrame(typeof(Vessel), "CheckKill"));
+            Assert.False(GhostVesselDiePatch.IsOwnFrame(typeof(OrbitModFenceTests), "Die"));
+        }
+
         // A Die() of our own outside the scope would be refused and the markers would pile up.
         [Fact]
         public void EveryRemovalOfAReplayRunsInsideTheTeardownScope()

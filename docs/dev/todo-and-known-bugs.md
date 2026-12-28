@@ -255,7 +255,7 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 - Space Weather and Atmospheric Orbital Decay and Orbital Decay - Next take every orbiting vessel for a ship, so a replay's marker sank and the first of them removed it. What each mod does: `mod-compatibility-notes.md`, "Orbit decay and station keeping mods".
 - **Fix:** `OrbitModFence.Gates` answers "not a ship" for markers and the far watch camera in each mod's own check, and `GhostVesselDiePatch` refuses any `Vessel.Die()` on them that is not Parsek's.
-- **Left:** fly lane PP-134 (Space Weather and Atmospheric Orbital Decay 3.1.0, compared with its source and pinned in `modded-terrain`): the in-game category `OrbitMods`, with a control that lowers the same marker once it is not named a replay, and scene changes with no marker left over.
+- **Left:** a green flight of lane PP-134 (its first, `2026-12-28_2247`, was red on one wrongly named log line; Space Weather and Atmospheric Orbital Decay 3.1.0, compared with its source and pinned in `modded-terrain`): the in-game category `OrbitMods`, with a control that lowers the same marker once it is not named a replay, and scene changes with no marker left over.
 
 ---
 

@@ -878,7 +878,7 @@ Your real ships sink and burn up as the mods intend:
 
 **Do not install Orbital Decay - Next.** By reading, its own faults, with or without Parsek: it is about 50 times stronger in time warp (one step per second of game time, sized by the warped physics step), it adds a world velocity to an orbit velocity, which tilts the orbit, and it divides by a mass that stock has probably not set on a ship that was never loaded, after which stock removes the ship for its broken orbit.
 
-**Status:** xUnit-proven (`OrbitModFenceTests`); in-game cells `OrbitMods` written, not flown.
+**Status:** xUnit-proven (`OrbitModFenceTests`); in-game cells `OrbitMods` passed with Space Weather and Atmospheric Orbital Decay 3.1.0 installed (lane PP-134, `2026-12-28_2247`; the lane itself still owes its green flight). The other two hooks are not flown.
 
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.

@@ -72,6 +72,18 @@ namespace Parsek.Patches
                 pid, name ?? "", mod));
         }
 
+        /// <summary>
+        /// Pure: does this frame belong to the refused call itself? In the game the method Harmony puts
+        /// in place of <c>Vessel.Die</c> reads as <c>Vessel</c>'s own, so without its row every caller
+        /// was named Assembly-CSharp (PP-134, `2026-12-28_2247`); elsewhere it has no declaring type.
+        /// </summary>
+        internal static bool IsOwnFrame(Type type, string methodName)
+        {
+            return type == null || type == typeof(GhostVesselDiePatch)
+                || type.DeclaringType == typeof(GhostVesselDiePatch)
+                || (type == typeof(Vessel) && (methodName ?? "").Contains(nameof(Vessel.Die)));
+        }
+
         /// <summary>The assembly of the first frame outside Harmony, the runtime and this patch.</summary>
         internal static string CallerAssembly(StackTrace trace)
         {
@@ -79,9 +91,8 @@ namespace Parsek.Patches
             {
                 MethodBase method = trace.GetFrame(i)?.GetMethod();
                 Type type = method?.DeclaringType;
-                if (type == null || type == typeof(GhostVesselDiePatch)
-                    || type.DeclaringType == typeof(GhostVesselDiePatch))
-                    continue; // a Harmony replacement method has no declaring type
+                if (IsOwnFrame(type, method?.Name))
+                    continue;
                 string name = type.Assembly.GetName().Name;
                 if (name != "0Harmony" && name != "mscorlib" && !name.StartsWith("MonoMod", StringComparison.Ordinal))
                     return name;
