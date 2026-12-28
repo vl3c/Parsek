@@ -64,6 +64,26 @@ Direction: one reader of the mod's list (`DFGameSettings.KnownFrozenKerbals`, fo
 
 ---
 
+## KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together, after the kerbal animations (PR 3938); OPEN]
+
+The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". Three gaps, worst first:
+
+- **No cable on a replay.** Neither a kerbal's safety line nor a cable between ships.
+- **A kerbal or ship Parsek puts back normally loses its cable,** and in a rare case the mod clips a line or cable to a new launch of the same craft that carries the old part id.
+- **Y does two things on EVA:** the mod's clip and Parsek's windows. FreeIva shares Y with Parsek too; look at both together. Nothing changes for a player who has neither mod.
+
+Direction for the cable (checked against the code, not built):
+
+- **Record** only changes, as segment events like `HeldPartPose`: clipped, length changed by a coarse step, let go. An event names kind, length and both ends (part id and clip point, or the kerbal's backpack), and for the far end the ship's id and launch guid. Every cable that holds is stated again at the start of a recording, at an optimizer cut (`HeldPartTrack.SeedSecondPieceAtSplit`, as for a held part) and when the part at either end changes ship. New `SegmentEventType` members with their data in `details` need no format bump, but `GhostingTriggerClassifier` and `SwitchSegmentNoOpClassifier` read an unknown one as a real change, so both must name them. `TetherRegistry.All` holds every line and cable, also released ones and ones still looking for a part (record only `Attached`); the classes are internal, so it is read by reflection. The recording of the ship or kerbal at end A holds the events, else that of end B.
+- **Find the far end** on the replay by launch guid and part id among the ghosts in play, not by recording id, because a flight is cut into several recordings. In a loop both ends come from the same ship number (`ShipRowId.ShipOf`) and the same pass (`GhostPlaybackState.loopCycleIndex`), because one row can draw several copies. A far ship that is still real is found through `VesselLaunchIdentity`, or `SpawnIdentityMap` when Parsek put it back. With no far end in the scene nothing is drawn.
+- **Draw** one curve once all ghosts are placed: straight when taut, hanging under gravity on the ground, a loose bow in orbit. It is a pure function of the two ends, the length and the time, so a loop or a jump shows the same picture. Texture and thickness are the ones picked in the mod, which keeps no style per cable. The mod's own rope is not used: it depends on every frame before it, so it is never the same twice, and its best trick, lying over a hull, needs colliders, which ghosts do not have. Its own desktop test allows 0.6 ms a frame for one long rope, without collisions, and says the game is slower. Known limit: where the real rope went round a hull, the replay's goes through it.
+- **KAS** (its pipes and cables are not drawn either) can use the same events, search and pass: `KASAPIv2` has `OnLinkCreated` and `OnLinkBroken`. Its links are straight pipes or telescopes instead of a rope, so their drawing is a step of its own, after the ropes (in the owner's go).
+- **On a spawn,** a step of its own. A kerbal's line: keep the ids when the recorded ship is still the real one (launch guid), else take the live ones from `SpawnIdentityMap`, else write `tethered = False`. A cable strung in the editor: set `cableMade` back to false if it still held and both ends are on that ship, since the mod looks for the other end there only. A cable between two ships: made again through `TetherScenario.AddCable` (internal) once both are loaded.
+
+Flights recorded before it stay without cables. Needs the mod in a test install and a lane: a line on a spacewalk, a cable between two ships, a loop.
+
+---
+
 ## GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: in flight a ghost's explosions are as loud as real ones whatever the Ghost audio setting says, 0% (muted) too [FOUND 2026-12-28 by reading, not seen in the game; low; OPEN]
 
 - Seen in the code: `GhostPlaybackLogic.ComputeGhostAudioVolume` applies `ghostAudioVolume` to the engine loops and to the explosion sound Parsek plays itself (Space Center, or when stock's explosion fails). In flight the explosion goes through stock `FXMonger.Explode` (`PlayPartDestroyedFxAtPart`, `TryTriggerStockExplosionFxOrCustom`, and `TryPlayVesselEndBlasts` for most crashes), and stock's `FXMonger` plays its clip with `PlayOneShot(effectSound, GameSettings.SHIP_VOLUME)` (decompiled, 1.12.5), so the setting never reaches it.
@@ -189,6 +209,12 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 - Without any mod this shows whenever the player presses the lights key on EVA. With Crew Light it is common: that mod switches the lamp on for every kerbal who steps out in the dark.
 - Fix idea: record `lampOn` as LightOn / LightOff of the kerbal's part, only when it changes, and copy the lamp's light onto the ghost kerbal. The kerbal motion work (PR 3938) moves the lamp with the head already.
 
+## KOE-STRIPS-GHOST-PART-TEXTURES: with Kerbal OverEngineering, replayed ships show some stock parts without their paint [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, low; OPEN, needs the owner's go]
+
+- Five seconds after a flight starts, KOE 0.18.5 (`StockDormantPartTextures`) unloads the large textures of Squad and expansion parts that are on no vessel, empties the slot on the prefab's material and brings the texture back only when stock asks for it: `ProtoPartSnapshot.Load`, `GameDatabase.GetTexture` / `GetModel` and their variants, `ModulePartVariants.ApplyVariant`. No option turns it off.
+- A ghost built after that takes the prefab's `sharedMaterials` or a copy of them (`GhostVisualBuilder.AddPartVisuals`, `GhostAssetOwner.Copy`), which asks for nothing. A copied material never gets the texture back. Ghosts already shown at that moment keep theirs. Parts that ReStock redraws are not affected.
+- **Fix, if wanted:** before a ghost part is built, ask the game database for the part's models (`GetModelPrefab`), which restores them, only with KOE loaded. Notes: `mod-compatibility-notes.md` "Kerbal OverEngineering".
+
 ## CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; OPEN]
 
 - `BackgroundRecorder.CheckLightState` reads `ModuleLight` only. The active ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows. Lamps are recorded on both.
@@ -229,6 +255,15 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 - Career mission 47, recorded 85460149 to 85460282 (133 s): the lander's section is stored as an offset of about 2 km from its mothership, which there has only a stored orbit and no recorded attitude. The replay then takes an attitude along the path (`ParsekFlight.GhostPositioning.cs`, `TryResolveOrbitalAnchorPose` -> `ComputeOrbitalRotation` with no `orbitalFrameRotation`), and the offset is turned by the difference to the real one.
 - The same section holds the lander's own places over the ground (`bodyFixedFrames`), which are right to the centimetre. The later sections, with a mothership of known attitude, are right too.
 - Fix: draw from `bodyFixedFrames` when the anchor's attitude is not recorded. To check with it: a loop, where the offset is what keeps two ghosts together.
+
+---
+
+## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; DONE, PR 3938]
+
+- Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
+- Fixed: what he does is recorded at each change (`EvaMotionChanged`, `EvaMotionPoll`) and played with stock's own clips and tools (`GhostKerbalAnimator`, `GhostKerbalRig`, `GhostKerbalProps`). Older recordings get it worked out from their samples (`KerbalMotionInference`). Design: `docs/parsek-flight-recorder-design.md` 4.16. Settles item 12 (S14-G2) of the design review.
+- Left out on purpose: the limbs of a tumbling kerbal (physics, no clip), faces, sounds, the welding flame and how far up or down the gun points, the wingnut that spins on after he let go. A ladder in an older recording is a guess.
+- The first flight of EVA-27 (2026-12-28) found the helmet lamp and the folded parachute left behind when he bends: a piece that follows another piece was not followed through, and the parachute was copied after the body was put together. Both fixed. It also showed him planting with empty hands, as the flag came only once it was named; the flag now grows on its spot from his first move (`GhostKerbalFlag`). The third flight (`2026-12-28_1433`) is green.
 
 ---
 

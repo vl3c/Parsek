@@ -559,6 +559,32 @@ Known gaps. The fold of SXT's folding wing is not replayed. A model's own animat
 
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`; PP-59 (`2026-12-25_0431`, `B9AeroParts` 4 of 4) and PP-60 (`2026-12-25_0450`) are green with the fixes, PP-61 (`2026-12-25_0526`: jets, propellers and parachutes in air) is green, PP-58 (`2026-12-25_1406`) is green. The docking port doors were fixed after it and match in PP-59 (`2026-12-25_1444`) and PP-58 (`2026-12-25_1504`); the first of these also shows B9's VS1 and VA1 tilted as the real ones. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
 
+## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
+Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access. Not flown with Parsek, and not supported yet.
+
+- **No clash found.** The plugins patch nothing of stock and read loaded ships only, so they leave replays alone. The one Harmony patch goes on the old TweakScale, when that is installed. Its part patches name its own parts.
+- **What it needs.** ModuleManager and B9PartSwitch; Waterfall for the engine flames; RealChute for the parachutes of Shenzhou, Mengzhou and Tianwen-1, which its CKAN entry does not say. The clone's mod folder is 2.0 GB. CKAN carries the versions of July 2026, from SpaceDock, not opened. The net, the CZ-10B and the longer tanks came to the repository in September and October, so by those dates they are in its GitHub copy only.
+- **What should replay already, by reading.** Stock engines, decouplers, solar panels, hinges, wheels and lights, B9PartSwitch and stock variants, RealChute, and Waterfall plumes, with the exceptions below. `PusherAnimatedInterstage` plays a stock `ModuleAnimateGeneric`, which is recorded. `ModuleUnifiedGimbalController` only sets stock gimbals. `ModuleWaterfallRemapControllerFix` only repairs Waterfall's live values.
+
+| What the player does | What a replay shows | Why |
+| --- | --- | --- |
+| Lengthens a tank (`ConfigurableTank`: CZ-10B and CZ-12B stages 1 and 2, CZ-8A stage 2) | The shortest tank, with gaps to the parts above and below. The CZ-10B first stage has one extra metre by default, so it shows a gap unless the player sets it to 0 | The module moves the tank's ends and copies its middle in `OnStart`; Parsek does not read its saved `segments` |
+| Fires the Zhuque-3 nine-engine cluster | Smoke or a stand-in flame, not its Waterfall flame | The four plumes (1, 3, 5 and 9 engines) take their throttle from a Waterfall `custom` controller that `ModuleTQEngineModeSwitch_v3` sets, which Parsek does not know. No other part of the pack does this |
+| Picks the "MangoTech Remade" plume on the TQ-12A engine or the cluster | Only part of the flame | Seven of its effects read a Waterfall `VELOCITYCONTROLLER` (`speed`), which Parsek does not model (`WaterfallPlumePlan`). The default "KIU Original" plume does not read it |
+| Launches from the CZ-10B launch tower (`CZ10BLaunchErector`) | A tower that stands still at its default height, 1 m above the shortest. Letting go of the rocket is stock `LaunchClamp.Release`, so the split and the refund take the stock path | The five clips and `heightSegments` belong to the mod's own module |
+| Puts markings on a Procedural Fairings fairing (`ModuleProceduralFairingDecal`) | No markings | Made at run time; cosmetic |
+| Catches a booster in the net (`KIUNetRecovery`) | The booster at least about 8 m too high, its hooks fully open, no cables, and the ship without its extra mast height | The mod sinks the booster's model on the cables while its parts stay put, and draws the cables at run time |
+
+**The net.** It works on loaded, unpacked ships within 180 m of the recovery ship. With four open hooks on the cables it joins the ships with stock `Part.Couple`, takes the player to the joined ship and shuts the engines down; its Release button is stock `Part.Undock`.
+- Parsek records the catch as a dock of kind `Unknown`, as with a docked KAS pipe, and the release as an undock. A supply route refuses such a stop.
+- The catch pays nothing. The money comes when the player recovers the ship with the booster on it, or the released booster, which are stock recoveries.
+- A booster dropped and left behind is never caught, because it is not loaded; Parsek judges its fall as any stage's. Re-Fly of the booster is how a player flies both, and the Re-Fly design lets a re-flown ship dock with a real one. The save it goes back to must already have the recovery ship in place.
+- A likely fault: `receiverId`, `hookRopePairs` and `animatedExtraHookIds` name parts by `persistentId`. When Parsek puts a ship with a caught booster into the world at the end of its recording, the parts get new ids (`VesselSnapshotOps.RegeneratePartIdentities`) and these keep the old ones. The mod then does not know its booster: Release does nothing and the joint is not locked. `sourceRootFlightId` goes stale the same way, so the released booster would lose its old name.
+
+**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. All of it has the owner's go (2026-12-28), after the current bug fixes. Todo KIU-PACK-SUPPORT.
+
+**Status:** read from the source and configs; nothing flown. Not read: the release zips on GitHub and SpaceDock.
+
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
 
@@ -618,6 +644,28 @@ Supply routes. A route needs a docking port or a claw, so a stop joined by a doc
 Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them. The CH-1 cable hook's model plays its own clip (`Lock`) when it appears and no module drives it, so the real hook ends with its hasp 1.6 cm further in than the replay's (todo KAS-CH1-HASP-POSE).
 
 **Status:** in-game cells `KasLinks` (4, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23).
+
+## KSP Tethers - EVA lines and cables between ships
+KSP Tethers 1.1.0 (CritZitGaming, MIT, on CKAN, needs Module Manager), read 2026-12-28 from its public source. Safe to install, no serious clash. Its lines and cables are not drawn on replays (todo KSP-TETHERS-NOT-ON-REPLAYS). Not flown.
+
+A kerbal gets a reel on the backpack. It clips to a part or another kerbal, by itself when he steps out of a hatch in space (on by default), and his end can be clipped to a second ship, which leaves a cable between two parts. A cable can also be strung in the editor.
+
+| What happens in the game | What KSP and Parsek see |
+| --- | --- |
+| A line or cable holds | a joint between the two bodies (a force with Principia), only when it is taut. No `Part.Couple`, no dock event, still two ships. The pull is in the recorded paths, so both ends move right on a replay |
+| Its look | a rope worked out frame by frame and drawn as a tube. Nothing of it is in a part's model, so the replay shows both ends and nothing between them |
+| Its save data | a kerbal's line in his own part module (`ModuleKerbalTether`: the other part by `persistentId` and `flightID`, the clip point, the length); cables in the mod's scenario module (`TetherScenario`, one `CABLE` node each) |
+| Time warp, a ship on rails | the joint is taken off and put back afterwards, starting at the distance the ends then have |
+
+- **Replayed ships are left alone.** The mod clips to real `Part`s only. A ghost has no part and no collider, so it cannot be clipped to, pulled or draped over. The auto clip listens to stock's `onCrewOnEva`, which a replay never fires.
+- **Rewind and Re-Fly.** The cables are those of the save it goes back to. The mod drops a cable between ships within 5 seconds, without a message, once the part at one end exists nowhere (a ship Parsek took out of that save). A kerbal's line lets go after 20 seconds, with a message.
+- **A ship or kerbal Parsek puts back at the end of its recording normally comes without its cable.** The parts get new ids (`VesselSpawner.RegenerateVesselIdentity`; a ship carried over a rewind, or a real ship a recording had taken over (`VesselGhoster`), keeps its ids), so the kerbal's line finds no part and lets go. A cable between ships is in the mod's own save node, not with the ship. A cable strung in the editor is not strung again either (`cableMade` is saved as true).
+- **Rare fault, the wrong ship.** The mod knows a part by its `persistentId`, which a new launch of the same craft can carry again. A line or cable still looking for its old part then takes the new ship's. It comes free by itself when the two are much further apart than its length.
+- **The Y key.** Both mods use Y by default. On EVA one press starts the clip and also opens or closes the Parsek windows. Either key can be changed (stock Input settings, or the mod's Keys tab).
+- **Supplies.** The line tops up the suit's electric charge and life support and takes waste back; a cable between ships shares supplies only when switched on. Money and the timeline are not touched. As with a KAS hose, what flows through a cable is no supply route delivery.
+- **Safety.** The source has no network access, starts no program and writes one file, its own settings in `GameData/KSPTethers/PluginData`. The release zip has the SHA-256 CKAN lists, and its DLL is the one in the repository. That DLL was not compared with a build of the source; its texts and names match the source.
+
+**Status:** read from the source only, nothing built.
 
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
@@ -782,31 +830,17 @@ Read from its public source (linuxgurugamer/CrewLight, MIT) in 1.20.1.2 after th
 - **Parsek does not take a light for an action** on stock parts: a light starts no recording after a switch, does not keep an idle visit and claims no ship. Mod parts whose light is an animation (`ModuleAnimateGeneric`, such as Station Science's labs) are the exception (todo ANIMATED-LIGHT-COUNTS-AS-AN-ACTION).
 - **What a player can notice.** The greeting is ten flashes in about 35 seconds. If the ship greeting belongs to the flight being recorded, that is about 22 events for each lamp and about 20 rows in the Log. A light that goes on late in a quiet stretch keeps that stretch on the replay, as a light switched by hand does. After a far watch the player's own ship can blink the greeting once: it loads again 300 m from the camera's vessel, which the mod takes for the player's ship (read from the code). The Morse setting turns it off.
 
-## KIU Pack - Chinese launch vehicles, crewed ships and the booster net (read on 2026-12-28)
-Read from its public source (Armo00/KIU-Pack, commit 7466cc9 of 2026-12-28; CC BY-NC-SA 4.0, so nothing of it is copied) after the owner's question. Three part packs (launch vehicles, crewed ships, deep space) with four plugins. The four DLLs in the repository are the code of its sources (built, decompiled and compared; the only differences are the compiler's). No network, file or process access. Not flown with Parsek, and not supported yet.
+## Kerbal OverEngineering (read on 2026-12-28)
+Read in version 0.18.5 (rockmeowstar/KSP_koe, MIT with a GPL-3.0 part) after the owner's question. A performance mod for KSP 1.12.5: faster loading, less memory, faster flight physics. The source was read, the shipped DLLs were decompiled and compared with it, and nothing of it was run or flown with Parsek. **Not recommended for now, not supported.**
 
-- **No clash found.** The plugins patch nothing of stock and read loaded ships only, so they leave replays alone. The one Harmony patch goes on the old TweakScale, when that is installed. Its part patches name its own parts.
-- **What it needs.** ModuleManager and B9PartSwitch; Waterfall for the engine flames; RealChute for the parachutes of Shenzhou, Mengzhou and Tianwen-1, which its CKAN entry does not say. The clone's mod folder is 2.0 GB. CKAN carries the versions of July 2026, from SpaceDock, not opened. The net, the CZ-10B and the longer tanks came to the repository in September and October, so by those dates they are in its GitHub copy only.
-- **What should replay already, by reading.** Stock engines, decouplers, solar panels, hinges, wheels and lights, B9PartSwitch and stock variants, RealChute, and Waterfall plumes, with the exceptions below. `PusherAnimatedInterstage` plays a stock `ModuleAnimateGeneric`, which is recorded. `ModuleUnifiedGimbalController` only sets stock gimbals. `ModuleWaterfallRemapControllerFix` only repairs Waterfall's live values.
+- **Source.** The release zip is the repository's `GameData`, file for file (796 files), but the DLLs in it are the author's own builds and the release script only packs them. Several hold code that is nowhere in the repository, on any branch or in its history: `SOE.FlightPasses.dll` (the replacement of the flight physics: drag, lift, heat, mass), `KOE.ResourceCompatibility.dll`, `SoeFarTextureAdmission.dll`, `KOE.PotatoFxaa.dll` with the native `KoeEpicFxaa.dll`, the native `SoeParticleBatch.dll`, and parts of others. They can only be read by decompiling, the native ones hardly at all.
+- **Safety.** No sign of harm in what could be read: no network use, no registry writes, saves are not rewritten. It hooks Direct3D and the Unity player in memory. It writes to its own folder and to `KOE-cache` in the KSP folder; deleting both undoes it. The separate launcher starts a second, slimmed copy of KSP (`KOE-cache/player`, hard links to the game's files and links to the save folders) and refuses to start with any other mod installed, so it never runs with Parsek.
+- **Everything is on by default.** Most patches check the exact stock method first and stay off when another mod patches it.
+- **The clash: replayed ships lose their paint** (todo KOE-STRIPS-GHOST-PART-TEXTURES). Five seconds into a flight it unloads the textures of stock parts that are on no ship in the game. It puts them back when stock loads a part, but a ghost is built straight from the part's prefab, so nothing puts them back. The option menu has no switch for it.
+- **It turns BurstPQS off** for the session when both are installed.
+- **No clash found by reading** in the rest. The floating origin is the only stock method both patch: Parsek's postfix makes that KOE feature stay off. Its fast save reader takes `.sfs` files only and hands what it does not know to stock; it was not compared with stock's on Parsek saves. Ghosts have no flight physics; a recording holds the flight as KOE's physics flew it. Its Waterfall, Firefly and Parallax parts act on those mods' own objects.
 
-| What the player does | What a replay shows | Why |
-| --- | --- | --- |
-| Lengthens a tank (`ConfigurableTank`: CZ-10B and CZ-12B stages 1 and 2, CZ-8A stage 2) | The shortest tank, with gaps to the parts above and below. The CZ-10B first stage has one extra metre by default, so it shows a gap unless the player sets it to 0 | The module moves the tank's ends and copies its middle in `OnStart`; Parsek does not read its saved `segments` |
-| Fires the Zhuque-3 nine-engine cluster | Smoke or a stand-in flame, not its Waterfall flame | The four plumes (1, 3, 5 and 9 engines) take their throttle from a Waterfall `custom` controller that `ModuleTQEngineModeSwitch_v3` sets, which Parsek does not know. No other part of the pack does this |
-| Picks the "MangoTech Remade" plume on the TQ-12A engine or the cluster | Only part of the flame | Seven of its effects read a Waterfall `VELOCITYCONTROLLER` (`speed`), which Parsek does not model (`WaterfallPlumePlan`). The default "KIU Original" plume does not read it |
-| Launches from the CZ-10B launch tower (`CZ10BLaunchErector`) | A tower that stands still at its default height, 1 m above the shortest. Letting go of the rocket is stock `LaunchClamp.Release`, so the split and the refund take the stock path | The five clips and `heightSegments` belong to the mod's own module |
-| Puts markings on a Procedural Fairings fairing (`ModuleProceduralFairingDecal`) | No markings | Made at run time; cosmetic |
-| Catches a booster in the net (`KIUNetRecovery`) | The booster at least about 8 m too high, its hooks fully open, no cables, and the ship without its extra mast height | The mod sinks the booster's model on the cables while its parts stay put, and draws the cables at run time |
-
-**The net.** It works on loaded, unpacked ships within 180 m of the recovery ship. With four open hooks on the cables it joins the ships with stock `Part.Couple`, takes the player to the joined ship and shuts the engines down; its Release button is stock `Part.Undock`.
-- Parsek records the catch as a dock of kind `Unknown`, as with a docked KAS pipe, and the release as an undock. A supply route refuses such a stop.
-- The catch pays nothing. The money comes when the player recovers the ship with the booster on it, or the released booster, which are stock recoveries.
-- A booster dropped and left behind is never caught, because it is not loaded; Parsek judges its fall as any stage's. Re-Fly of the booster is how a player flies both, and the Re-Fly design lets a re-flown ship dock with a real one. The save it goes back to must already have the recovery ship in place.
-- A likely fault: `receiverId`, `hookRopePairs` and `animatedExtraHookIds` name parts by `persistentId`. When Parsek puts a ship with a caught booster into the world at the end of its recording, the parts get new ids (`VesselSnapshotOps.RegeneratePartIdentities`) and these keep the old ones. The mod then does not know its booster: Release does nothing and the joint is not locked. `sourceRootFlightId` goes stale the same way, so the released booster would lose its old name.
-
-**Size of support:** the tanks, the two flames and the ids are small; the launch tower and the look of a catch are medium. All of it has the owner's go (2026-12-28), after the current bug fixes. Todo KIU-PACK-SUPPORT.
-
-**Status:** read from the source and configs; nothing flown. Not read: the release zips on GitHub and SpaceDock.
+What support would take: put a part's textures back before a ghost is built from it, an install with KOE, and lanes that build ghosts of stock parts after the unload, in flight and at the Space Center, and compare their paint. To look at again if the author publishes the missing source.
 
 ## Kerbal Memorial (read on 2026-12-28)
 

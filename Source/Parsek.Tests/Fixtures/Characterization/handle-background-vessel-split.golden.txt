@@ -61,6 +61,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -213,6 +214,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -343,6 +345,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -472,6 +475,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -602,6 +606,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False
@@ -754,6 +759,7 @@
     deployedRobotArmScannerModules=count=0
     engineThrottleStill=count=0
     environmentHysteresis=null
+    evaMotionTracks=count=0
     extendedDeployables=count=0
     hasCurrentAnchorCandidate=False
     hasLastWorldRotation=False

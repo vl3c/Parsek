@@ -5,8 +5,6 @@ namespace Parsek
 {
     internal static partial class GhostVisualBuilder
     {
-        internal const string HeldPartObjectName = "ghost_held_part";
-
         /// <summary>
         /// Builds the mesh of a part an EVA kerbal holds while placing it (GhostHeldPart, design
         /// section 4.14) under the visuals root of <paramref name="ghostRoot"/>, from the part's prefab and the recorded
@@ -60,7 +58,7 @@ namespace Parsek
                     if (built != null) Object.Destroy(built);
                     return null;
                 }
-                built.name = HeldPartObjectName;
+                built.name = GhostPartTag.HeldPartObjectName;
                 // Placed or put away while the kerbal's ghost lives on, and held again every loop:
                 // its variant materials go with it, not with the kerbal.
                 GhostAssetOwner.FindFor(ghostRoot)?.MoveMaterialsDrawnUnder(built);
