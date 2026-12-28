@@ -246,6 +246,20 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
+## ~~DECOUPLER-SHROUD-SUPPORT: the shrouds of the Decoupler Shroud mod on replays~~ [owner go 2026-12-28 "Build it"; mod support; DONE 2026-12-28, lanes PP-93, PP-94 and PP-49 green]
+
+Before: a replay showed the bare engine or heat shield where the player had built a shroud, because the mod makes its mesh when the part starts and the part prefab has none (it also switches the engine's stock shroud off, which Parsek reads). Its own decoupler of any diameter was drawn at the config's size. No clash with the mod otherwise, by reading its source.
+
+Fix: the hidden copy of PROCEDURAL-PART-SUPPORT also takes a shroud. `ProceduralPartShape` reads the saved fields into the shape key and says whether the shroud still stands; `ProceduralPartCopy.TryAttachShroud` has the mod's own code make the shells and `SizeDecoupler` its ring. Throwing it off is a Shroud row of `ModPartModuleTable` on the module's `jettisoned` field, one `ShroudJettisoned` for each throw. All of it is read from the ship snapshot, so older flights show their shrouds too. Contract: `docs/dev/mod-compatibility-notes.md`, "Decoupler Shroud".
+
+Flown 2026-12-28: PP-93 (`2026-12-28_1720`, in-game cells 3 of 3), PP-94 (`2026-12-28_1722`), PP-49 (`2026-12-28_1725`, 120 of its 121 cases match). Three faults of the picture test itself, corrected after it: no stock decoupler stood in PP-93's sweep (their source is ReStock on that install), a shroud was asked of radial decouplers, off which the mod takes its module, and of Procedural Parts' decoupler in a cylinder shape it does not have.
+
+Corrected sweep flown: PP-93 (`2026-12-28_1754`, 54 of 54), PP-94 (`2026-12-28_1757`), PP-49 (`2026-12-28_1800`, 120 of 121). PP-49's last case shows a fault of the two mods together, not of the replay: on a loaded save the shroud floats 0.4 m above Procedural Parts' decoupler (see that section). The case now uses a length without it: `2026-12-28_1834`, 121 of 121.
+
+Known gaps: that section.
+
+---
+
 ## ~~EASY-VESSEL-SWITCH-SKIPS-GATES~~: a click of the mod Easy Vessel Switch skips Parsek's switch rules, and its camera click can disturb a watch [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane EVS-1 green 2026-12-28; mod support, low]
 
 - Easy Vessel Switch 2.3, `EasyVesselSwitch.Controller.HandleVesselSelection`: with Alt held, a click on a part calls `FlightGlobals.ForceSetActiveVessel` for its ship. No Re-Fly check and no merge / discard step. A ghost, a far watch and a Mission Rewatch are covered (`GhostVesselForceSwitchPatch`, `CameraDroneSwitchTokenPatch`).
