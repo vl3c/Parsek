@@ -401,7 +401,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(Delivered().Count >= 2);
             GhostPlaybackLogic.FlightShips ships = RouteOrchestrator.ResolveLoopUnit(route, endUT).Value.Ships;
             Assert.Equal(4, ships.Count);
-            Assert.Equal(what == "restart", double.IsNaN(ships.PhaseAnchorBeforeUT));
+            Assert.Equal(what == "restart" || what == "pause", double.IsNaN(ships.PhaseAnchorBeforeUT)); // started again: no older run is left
         }
 
         // catches: the big burn round the Sun left out for good on a route from before the update; one that has it under way.

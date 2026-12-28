@@ -213,6 +213,8 @@ namespace Parsek.Tests.LoopRules
 
         // A flight with a moon after its first station, which nothing times.
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
+        // Round the Sun, where the two aimed arcs meet at the burn: a rest of the path solver, one launch in four.
+        internal const string FarBurn = "LOOP-TOUR-LEAVES-OUT-A-BIG-BURN";
         // The ship leaves a station whose orbit is not quite the recorded one, and nothing was recorded beside it.
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
