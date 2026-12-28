@@ -47,7 +47,7 @@ craft = []
 
 [driver]
 kind = "seam"
-# NO isolated arg: all 15 declarations are AllowBatchExecution (default) with
+# NO isolated arg: all 16 declarations are AllowBatchExecution (default) with
 # no restore flag - identical admission either way.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
@@ -97,6 +97,10 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 # ANTI-VACUITY: tally pinned WHOLE.
+#
+# 2026-12-28: a sixteenth cell (CockpitHatchEva_OfAHeldKerbal_IsRefused, todo
+# COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD) moves total and passed by one; its host needs, a crewed part
+# with a hatch, are this pod's. The new pin is unflown. The history below is of the first fifteen.
 #
 # EVIDENCE STANDING: MEASURED THREE TIMES, RE-MEASURED 2026-08-05 AFTER A
 # DELIBERATE MOVE. Flown 2026-08-04 (run `2026-08-04_2212_H31-crew-reservation`:
@@ -165,7 +169,7 @@ count = { min = 0, max = 0 }
 #    measured (PASSED, 0.3 ms).
 #  - scene=FLIGHT is the b2-lko-craft Focusable route, MEASURED by the eleven
 #    committed flight specs that fly this template.
-required  = ["BATCH_COMPLETE v1 total=15 passed=11 failed=0 skipped=4 category=CrewReservation scene=FLIGHT"]
+required  = ["BATCH_COMPLETE v1 total=16 passed=12 failed=0 skipped=4 category=CrewReservation scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]
