@@ -10,6 +10,8 @@ Not released yet.
 
 - **Kerbals move in replays:** they walk, run, jump, climb, swim, plant flags and do experiments,
   tools in hand. In older flights this is worked out from their path. (KERBAL-REPLAY-ANIMATIONS)
+- **V also shows a replay through the eyes of a kerbal** on EVA or in an outside seat, in Watch and
+  Rewatch. (KERBAL-EYES-OUTSIDE)
 - **A supply route no longer fills a station with the same parts:** one inventory slot per part
   type. Leave cargo out or set the slots in its details. (SUPPLY-ROUTE-PARTS-FILL-THE-STATION)
 - **A replayed ship no longer steps a few metres to the side where a coast begins or ends** near a

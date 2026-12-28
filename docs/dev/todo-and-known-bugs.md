@@ -21,6 +21,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## KERBAL-EYES-OUTSIDE: no view through the eyes of a kerbal outside a ship [2026-12-28; owner request; step 1 BUILT, flight owed; step 2 OPEN]
+
+- Was: V in a watch had a view from a kerbal's seat inside a ship (IVA-VIEW-IN-WATCH) and nothing for one on EVA or in an outside command seat. The owner asked for the mission "from the eyes of a kerbal" and chose "Follow the kerbal everywhere".
+- Step 1, built: his eyes are one more stop on V (`WatchKerbalView`, `GhostKerbalHead`), his own head, helmet and neck ring left out of the picture. Design: `docs/dev/design-far-watch.md` 7.11. Owed: EVA-28's first flight.
+- Step 2, open: V goes kerbal by kerbal and the view follows the chosen one between cabins, out of the hatch, onto a seat and aboard. Known traps: `GhostCabinSpec.SameCabin` and `WatchMountedCamera.SameCameraAs` do not look at who the viewer is; a recorded seat names a stand-in by the kerbal he stands in for; at an EVA the watch stays with the ship.
+
+---
+
 ## ~~KERBAL-REPLAY-ANIMATIONS: a replayed kerbal stands in the T pose of his model~~ [2026-12-28; owner request; BUILT, flight owed]
 
 - Was: nothing moved the bones of a ghost kerbal, so he glided along in one pose with his arms out, in a watch, a Mission Rewatch and a loop alike.
