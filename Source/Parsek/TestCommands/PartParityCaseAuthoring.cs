@@ -78,7 +78,7 @@ namespace Parsek.TestCommands
         {
             "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "InterstellarMeshSwitch",
             "InterstellarTextureSwitch", "InterstellarTextureSwitch2", "ModuleBdbSymmetricalPart",
-            "KSPTextureSwitch", "TextureSwitcher",
+            "KSPTextureSwitch", "TUPartVariant", "TextureSwitcher",
         };
 
         /// <summary>FX-only modules (relevant from phase 7).</summary>
@@ -334,6 +334,7 @@ namespace Parsek.TestCommands
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
                 info.partConfig, e.SkinOptions.Count + 1));
             e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
+            e.SkinOptions.AddRange(PartParityPaintRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -372,7 +373,7 @@ namespace Parsek.TestCommands
         /// <summary>The one-part vessel node of a case: every prefab module in prefab order,
         /// the variant written in both keys KSP reads and a B9 option's subtype into its
         /// module's MODULE node (design 3.2), on a placeholder orbit (the co-orbital spawn
-        /// replaces it). <paramref name="optionAuthored"/> is false when a B9, scale or shape option found no
+        /// replaces it). <paramref name="optionAuthored"/> is false when a B9, scale, shape or paint option found no
         /// MODULE node to write into (the skin proof then reads it as not applied).</summary>
         internal static ConfigNode AuthorVesselNode(AvailablePart info, string variantName, PartParitySkinOption skin,
             string caseId, Vessel anchor, out bool optionAuthored)
@@ -390,11 +391,12 @@ namespace Parsek.TestCommands
                 PartParityCaseRules.VesselName(caseId), VesselType.Probe, placeholder, 0, new[] { part });
         }
 
-        /// <summary>Writes a scale or a shape option into the subject's PART node, in every kind of case.
+        /// <summary>Writes a scale, a shape or a paint option into the subject's PART node, in every kind of case.
         /// False, and nothing written, for any other option.</summary>
         internal static bool AuthorSize(ConfigNode partNode, AvailablePart info, PartParitySkinOption option, string caseId)
             => AuthorScale(partNode, info.partPrefab, option, caseId)
-                || PartParityShapeRules.Author(partNode, info.partConfig, option);
+                || PartParityShapeRules.Author(partNode, info.partConfig, option)
+                || PartParityPaintRules.Author(partNode, option);
 
         /// <summary>
         /// <see cref="PartParitySkinRules.AuthorScale"/> with what the prefab's own resize module says:
@@ -519,7 +521,13 @@ namespace Parsek.TestCommands
             {
                 member = "the shape's saved fields on the live modules";
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
-                    (module, key) => LiveField(part, module, key));
+                    (module, key) => LiveField(part, module, 0, PartParityShapeRules.LiveMember(key)));
+            }
+            if (PartParityPaintRules.Paints(proof.Module))
+            {
+                member = "the paint fields on the live modules";
+                return PartParityPaintRules.ReadBack(proof.Paint,
+                    (module, occurrence, key) => LiveField(part, module, occurrence, key));
             }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
@@ -533,11 +541,11 @@ namespace Parsek.TestCommands
             return null;
         }
 
-        private static string LiveField(Part part, string module, string key)
+        private static string LiveField(Part part, string module, int occurrence, string field)
         {
             foreach (PartModule m in part.Modules)
-                if (m != null && m.moduleName == module)
-                    return Convert.ToString(ProceduralPartCopy.FieldOf(m.GetType(), PartParityShapeRules.LiveMember(key))?.GetValue(m), Ic);
+                if (m != null && m.moduleName == module && occurrence-- == 0)
+                    return Convert.ToString(ProceduralPartCopy.FieldOf(m.GetType(), field)?.GetValue(m), Ic);
             return null;
         }
 

@@ -30,6 +30,10 @@ namespace Parsek.TestCommands
         /// <summary>The chosen shapes of each procedural part (<see cref="PartParityShapeRules"/>), and
         /// nothing else.</summary>
         Shaped,
+
+        /// <summary>The painted case of each part a paint mod handles (<see cref="PartParityPaintRules"/>), and
+        /// nothing else.</summary>
+        Painted,
     }
 
     /// <summary>What the resume rule decides for one case at the start of its turn (design 5.3).</summary>
@@ -188,7 +192,7 @@ namespace Parsek.TestCommands
     /// belong to the applier.
     ///
     /// <para>Grammar: <c>PartParitySweep label=&lt;label&gt; [op=reset|run]
-    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all|scaled]
+    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all|scaled|shaped|painted]
     /// [states=none|all|&lt;csv&gt;] [contexts=none|&lt;csv&gt;] [fx=none|all|&lt;csv&gt;]
     /// [motion=none|all|&lt;csv&gt;] [frames=4..16] [views=required|all|&lt;csv&gt;] [tile=256..1024] [shard=&lt;k&gt;/&lt;n&gt;]
     /// [limit=&lt;n&gt;] [controls=true|false] [maxSeconds=60..480]
@@ -650,6 +654,7 @@ namespace Parsek.TestCommands
                 else if (raw == "all") a.Skins = PartParitySkinSelection.All;
                 else if (raw == "scaled") a.Skins = PartParitySkinSelection.Scaled;
                 else if (raw == "shaped") a.Skins = PartParitySkinSelection.Shaped;
+                else if (raw == "painted") a.Skins = PartParitySkinSelection.Painted;
                 else { rejectReason = SkinsArgInvalidReason; return Reject("skins", raw, out rejectDetail); }
             }
 

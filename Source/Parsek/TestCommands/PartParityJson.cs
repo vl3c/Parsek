@@ -18,6 +18,9 @@ namespace Parsek.TestCommands
         internal string Real;
         internal string Snapshot;
         internal string Ghost;
+
+        /// <summary>What a painted case wrote, for the read-back; not saved.</summary>
+        internal System.Collections.Generic.List<PartParityPaintField> Paint;
     }
 
     /// <summary>A framing box in part space: centre and half-extents, metres.</summary>

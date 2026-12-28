@@ -734,6 +734,11 @@ name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
 
+[[type]]
+name = "Parsek.GhostPaintStore"
+default = "process"
+reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]

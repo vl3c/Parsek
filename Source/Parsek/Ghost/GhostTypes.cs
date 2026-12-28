@@ -1611,6 +1611,10 @@ namespace Parsek
         /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
         /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
         public bool proceduralShape;
+
+        /// <summary>The paint the ghost carries (<see cref="IGhostPaintReader.LookKey"/>); null for a part no
+        /// paint mod handles, or when the paint could not be made.</summary>
+        public string paint;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

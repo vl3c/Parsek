@@ -94,7 +94,9 @@ namespace Parsek
         /// Puts the shown subtypes' textures and material floats on the cloned renderers' first
         /// material (B9 writes <c>renderer.material</c>). A renderer's property belongs to the first
         /// module that changes it, as B9's aspect lock has it; within a module the last rule wins.
-        /// Whether a texture is replaced reads the prefab's material. Returns the values written.
+        /// Whether a texture is replaced reads the material the clone has before any rule, which on a
+        /// painted part is the paint's (B9 sets its swaps up in <c>OnStart</c>, after the paint).
+        /// Returns the values written.
         /// </summary>
         internal static int ApplyB9MaterialRules(
             List<B9ModuleSelection> selections, Transform modelRoot,
@@ -109,11 +111,11 @@ namespace Parsek
             var owner = new Dictionary<string, int>();
             foreach (Renderer source in modelRoot.GetComponentsInChildren<Renderer>(true))
             {
-                Material original = source != null ? source.sharedMaterial : null;
-                if (original == null || !cloneMap.TryGetValue(source.transform, out Transform clone) || clone == null) continue;
+                if (source == null || !cloneMap.TryGetValue(source.transform, out Transform clone) || clone == null) continue;
                 Renderer ghost = clone.GetComponent<Renderer>();
                 Material[] slots = ghost != null ? ghost.sharedMaterials : null;
                 if (slots == null || slots.Length == 0 || slots[0] == null) continue;
+                Material original = slots[0];
                 path.Clear();
                 for (Transform t = source.transform; t != null && t != modelRoot; t = t.parent) path.Add(t.name);
                 owner.Clear();

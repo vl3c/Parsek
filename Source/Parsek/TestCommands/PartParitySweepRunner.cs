@@ -344,12 +344,13 @@ namespace Parsek.TestCommands
             if (!motionRun && TestCommandPartParitySweep.IsStateRun(ctx.Args)) stateKeys = EnumerateStates(ctx);
             // An FX run (design Appendix E.5) plans ONLY its FX keys.
             List<PartParityCaseKey> fxKeys = !motionRun && TestCommandPartParitySweep.IsFxRun(ctx.Args) ? EnumerateFx(ctx) : null;
-            if (ctx.Args.Skins == PartParitySkinSelection.Scaled || ctx.Args.Skins == PartParitySkinSelection.Shaped)
+            if (ctx.Args.Skins == PartParitySkinSelection.Scaled || ctx.Args.Skins == PartParitySkinSelection.Shaped
+                || ctx.Args.Skins == PartParitySkinSelection.Painted)
             {
                 Func<string, PartParityPartEntry> entryOf = name => ctx.EntriesByName.TryGetValue(name, out PartParityPartEntry e) ? e : null;
                 if (motionKeys != null) motionKeys = PartParitySkinRules.AtSelectedSkins(motionKeys, entryOf, ctx.Args.Skins);
                 if (stateKeys != null) stateKeys = PartParitySkinRules.AtSelectedSkins(stateKeys, entryOf, ctx.Args.Skins);
-                // A burst or dust case authors its own vessels: none is offered at a size or shape.
+                // A burst or dust case authors its own vessels: none is offered at a size, shape or paint.
                 if (fxKeys != null)
                     fxKeys = PartParitySkinRules.AtSelectedSkins(TestCommandPartParitySweep.IsBurstDustRun(ctx.Args)
                         ? new List<PartParityCaseKey>() : fxKeys, entryOf, ctx.Args.Skins);

@@ -430,9 +430,12 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Puts a variant's TEXTURE rules on the cloned renderers. <paramref name="outOfReach"/>
+        /// holds those whose material a paint mod replaced after stock took hold of it
+        /// (<see cref="GhostPaintCopy.MarkReplaced"/>): the rules do not show there.</summary>
         internal static int ApplyVariantTextureRules(
             Transform modelRoot, List<VariantTextureRule> rules,
-            string partName, uint persistentId)
+            string partName, uint persistentId, HashSet<Renderer> outOfReach = null)
         {
             if (modelRoot == null || rules == null || rules.Count == 0)
                 return 0;
@@ -448,6 +451,7 @@ namespace Parsek
             {
                 Renderer renderer = renderers[ri];
                 if (renderer == null) continue;
+                if (outOfReach != null && outOfReach.Contains(renderer)) continue;
 
                 Material[] mats = renderer.sharedMaterials;
                 if (mats == null || mats.Length == 0) continue;

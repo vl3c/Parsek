@@ -39,6 +39,13 @@ namespace Parsek.TestCommands
 
         /// <summary>The shape a procedural part's option authors; null for every other option.</summary>
         internal PartParityShapeCase Shape;
+
+        /// <summary>What a painted option authors (<see cref="PartParityPaintRules"/>); null for every other
+        /// option.</summary>
+        internal List<PartParityPaintField> Paint;
+
+        /// <summary>The VARIANT a painted option flies on; null for the base one.</summary>
+        internal string PaintedVariant;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> MODULE node of a part config.</summary>
@@ -57,7 +64,8 @@ namespace Parsek.TestCommands
         internal int B9;
         internal int Scaled;
         internal int Shaped;
-        internal int Total => Base + Variant + B9 + Scaled + Shaped;
+        internal int Painted;
+        internal int Total => Base + Variant + B9 + Scaled + Shaped + Painted;
     }
 
     /// <summary>
@@ -230,8 +238,8 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// The state, FX or motion cases of a <c>skins=scaled</c> or <c>skins=shaped</c> run: each
-        /// base-skin key once per size or shape of its part (<paramref name="entryOf"/>), a part that
+        /// The state, FX or motion cases of a <c>skins=scaled</c>, <c>skins=shaped</c> or
+        /// <c>skins=painted</c> run: each base-skin key once per size, shape or paint of its part (<paramref name="entryOf"/>), a part that
         /// has none left out. A fairing
         /// configuration (<c>fgv</c>) authors its own vessel and is left out too.
         /// </summary>
@@ -250,14 +258,15 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Whether a case key passes the <c>skins=</c> selection, which chooses among a part's
-        /// skins (state, FX and motion keys are at the base skin except in a <c>scaled</c> or
-        /// <c>shaped</c> run, <see cref="AtSelectedSkins"/>).</summary>
+        /// skins (state, FX and motion keys are at the base skin except in a <c>scaled</c>,
+        /// <c>shaped</c> or <c>painted</c> run, <see cref="AtSelectedSkins"/>).</summary>
         internal static bool Selected(PartParityCaseKey key, PartParitySkinSelection skins)
         {
             bool scale = key.SkinOption != null && key.SkinOption.IsScale;
             switch (skins)
             {
-                case PartParitySkinSelection.All: return !scale && key.SkinOption?.Shape == null;
+                case PartParitySkinSelection.All: return !scale && key.SkinOption?.Shape == null && key.SkinOption?.Paint == null;
+                case PartParitySkinSelection.Painted: return key.SkinOption?.Paint != null;
                 case PartParitySkinSelection.Shaped: return key.SkinOption?.Shape != null;
                 case PartParitySkinSelection.Scaled: return scale;
                 default: return key.SkinOrdinal == 0;
@@ -268,7 +277,8 @@ namespace Parsek.TestCommands
         internal static string SelectionToken(PartParitySkinSelection skins)
             => skins == PartParitySkinSelection.All ? "all"
                 : skins == PartParitySkinSelection.Scaled ? "scaled"
-                : skins == PartParitySkinSelection.Shaped ? "shaped" : "default";
+                : skins == PartParitySkinSelection.Shaped ? "shaped"
+                : skins == PartParitySkinSelection.Painted ? "painted" : "default";
 
         /// <summary>Every case key of one part: the base (default-skin) key, then one per skin option.</summary>
         internal static List<PartParityCaseKey> CaseKeys(PartParityPartEntry e)
@@ -297,6 +307,7 @@ namespace Parsek.TestCommands
                 else if (k.SkinOption.Module == B9Module) c.B9++;
                 else if (k.SkinOption.IsScale) c.Scaled++;
                 else if (k.SkinOption.Shape != null) c.Shaped++;
+                else if (k.SkinOption.Paint != null) c.Painted++;
                 else c.Variant++;
             }
             return c;
@@ -316,15 +327,17 @@ namespace Parsek.TestCommands
                 + " variant=" + planned.Variant.ToString(ic) + " b9=" + planned.B9.ToString(ic) + ScaledCount(planned) + ")";
         }
 
-        // Named only on an install whose parts can be resized or shaped.
+        // Named only on an install whose parts can be resized, shaped or painted.
         private static string ScaledCount(PartParitySkinCounts c)
             => (c.Scaled > 0 ? " scaled=" + c.Scaled.ToString(CultureInfo.InvariantCulture) : string.Empty)
-                + (c.Shaped > 0 ? " shaped=" + c.Shaped.ToString(CultureInfo.InvariantCulture) : string.Empty);
+                + (c.Shaped > 0 ? " shaped=" + c.Shaped.ToString(CultureInfo.InvariantCulture) : string.Empty)
+                + (c.Painted > 0 ? " painted=" + c.Painted.ToString(CultureInfo.InvariantCulture) : string.Empty);
 
         /// <summary>The variant the real side is authored with: the option's own VARIANT, else
-        /// the part's base variant (a B9 case leaves the variant at its base).</summary>
+        /// the one a painted option names, else the part's base variant (a B9 case leaves the variant at
+        /// its base).</summary>
         internal static string RealVariant(PartParitySkinOption option, string baseVariant)
-            => option != null && option.Module == VariantsModule ? option.Value : baseVariant;
+            => option != null && option.Module == VariantsModule ? option.Value : option?.PaintedVariant ?? baseVariant;
 
         // ----- authoring -----
 
@@ -371,7 +384,10 @@ namespace Parsek.TestCommands
         internal static PartParitySkinProof NewProof(PartParitySkinOption option, string realVariant, IList<PartParityB9Module> b9Modules)
         {
             if (option != null)
-                return new PartParitySkinProof { Module = option.Module, ModuleId = option.ModuleId, Requested = option.Value };
+                return new PartParitySkinProof
+                {
+                    Module = option.Module, ModuleId = option.ModuleId, Requested = option.Value, Paint = option.Paint,
+                };
             if (realVariant != null)
                 return new PartParitySkinProof { Module = VariantsModule, Requested = realVariant };
             if (b9Modules != null && b9Modules.Count > 0)
@@ -403,6 +419,9 @@ namespace Parsek.TestCommands
             if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
                 return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
                     (module, key) => GhostPartScale.FindModule(snapshotPart, module)?.GetValue(key));
+            if (PartParityPaintRules.Paints(proof.Module))
+                return PartParityPaintRules.ReadBack(proof.Paint, (module, occurrence, key) =>
+                    ProceduralPartShape.SavedModule(snapshotPart, module, occurrence)?.GetValue(key));
             if (proof.Module == VariantsModule) return snapshotPart.GetValue("moduleVariantName");
             if (proof.Module != B9Module) return null;
             ConfigNode node = FindB9Node(ModuleNodes(snapshotPart, B9Module), proof.ModuleId);
@@ -432,6 +451,8 @@ namespace Parsek.TestCommands
             if (proof == null || applied == null) return null;
             if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
                 return applied.proceduralShape ? proof.Requested : null;
+            if (PartParityPaintRules.Paints(proof.Module))
+                return applied.paint != null ? proof.Requested : null;
             if (proof.Module == VariantsModule) return applied.variantName;
             if (proof.Module != B9Module || applied.b9Subtypes == null || applied.b9Subtypes.Count == 0)
                 return null;

@@ -1395,6 +1395,18 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
+            // Paint before every rule below: the mod puts it on as the part loads.
+            var paintedOver = new HashSet<Renderer>();
+            IGhostPaintReader paint = proceduralShape
+                ? null : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);
+            if (paint != null && GhostPaintStore.Apply(prefab, paint, cloneMap, partRoot.transform, partName,
+                persistentId, paintedOver))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.paint = paint.LookKey;
+            }
+
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyMeshSwitches(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
@@ -1418,7 +1430,7 @@ namespace Parsek
                     ParsekLog.VerboseRateLimited("GhostVisual", $"variant_tex_{partName}",
                         $"Part '{partName}' pid={persistentId}: variant '{texVariantName}' has {texRules.Count} TEXTURE rules");
                     int applied = ApplyVariantTextureRules(
-                        modelNode.transform, texRules, partName, persistentId);
+                        modelNode.transform, texRules, partName, persistentId, paintedOver);
                 }
             }
 
