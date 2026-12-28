@@ -164,6 +164,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
 # modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
 # compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-krash is stock-minimal plus KRASH, the host of the lane KRASH-1 (todo
+# KRASH-PRACTICE-JOINS-THE-TIMELINE).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -173,7 +175,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-terrain",
                                       "modded-strategia", "modded-ferram",
-                                      "modded-background")
+                                      "modded-background", "modded-krash")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

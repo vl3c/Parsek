@@ -580,6 +580,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
+    def test_the_krash_pin_is_the_build_whose_source_was_read(self):
+        pin = self.pins["krash"]
+        self.assertEqual(("0.5.34.2", "5644d64f3ef55b9659bef250020c666feaf1321b2728fd8dfb020dee32b5c239",
+                          ["KRASH"]),
+                         (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        self.assertEqual(["modded-krash.toml"],
+                         [n for n in names if any(o.get("pin") == "krash"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]

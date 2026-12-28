@@ -1,0 +1,155 @@
+schema = 1
+id = "KRASH-1-practice-flight-stays-off-the-timeline"
+# =====================================================================================
+# KRASH-1: PRACTICE FLIGHTS OF THE MOD KRASH LEAVE THE TIMELINE ALONE
+# (todo KRASH-PRACTICE-JOINS-THE-TIMELINE; design-teleport-test-mode.md 14; owner go 2026-12-28).
+#
+# THE HOST. `career-earned-ksc` on `modded-krash` (stock-minimal plus KRASH 0.5.34.2): a career at
+# the Space Center with committed recordings and ledger rows, funds 536,558, UT 409.56, no vessel.
+#
+# THE MOD (KRASH 0.5.34.2 source). Start simulation saves the game as `KRASHRevert`, sets
+# `shelterSimulationActive`, pays the ship's price in and launches from a save it writes as
+# `persistent`. Restart Simulation is stock's Revert to Launch. Terminate Simulation loads
+# KRASHRevert into the editor, deletes it and takes KRASH's price (300 plus a little here). A game
+# opened on a practice left running is put back by KRASH's first Start at the Space Center, with no
+# price: the mod's price counters are gone with the process. Its limits on unvisited bodies do not
+# count at Kerbin.
+#
+# PLAN:
+#   practice 1  start, teleport to orbit (stock pays its world firsts), a save in the middle,
+#               restart, warp to 1500, end: the timeline as before, the clock back at 4xx, only the
+#               price taken.
+#   practice 2  start, teleport, KSP killed. Boot 2 opens the practice's save, KRASH puts its own
+#               back, Parsek returns with it: same timeline, the funds the practice started with.
+#   old save    the save made in practice 1, loaded after the practice ended (KRASHRevert is gone):
+#               Parsek stays off; then a save of the timeline: Parsek is back.
+#   real flight launched, recorded, committed; the ledger ground truth.
+#
+# FIRST THINGS TO READ if the first flight reds:
+#   - `krashpractice timeout`: which op, scene and running= it stood in. For op=start the KRASH
+#     window did not launch (its own lines are `KRASH:`); for op=end the results window stayed up.
+#   - `equal=false`: compare `Timeline left by the practice flight` with the check line.
+#   - no `KRASH takes its price`: the funds after the return were not those at the start, so KRASH
+#     took nothing.
+#   - boot 2 with `reason=marked save loaded` instead of `game opened in`: Parsek saved in practice 2.
+#
+# FAST LANE: no mission, one warp on the pad, one flight for five questions; retry once.
+# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# =====================================================================================
+tier = "operator"
+description = "KRASH practice flights in a career (todo KRASH-PRACTICE-JOINS-THE-TIMELINE): on career-earned-ksc with KRASH installed, a practice flight is started, saved, restarted and ended, and a second one is cut off by killing KSP; Parsek is off in both, the committed timeline and the clock are as before after each, only KRASH's price is taken, a save made in the practice stays off when it is loaded later, and the next real flight is recorded."
+instanceProfile = "modded-krash"
+tags = ["KRASH-1", "career", "ledger", "off-timeline", "mod-compat", "cold-load", "two-boot"]
+
+[fixture]
+saveTemplate = "fixtures/saves/career-earned-ksc"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot 1 ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  # On, as a player has it: a practice must record nothing even so.
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "ledgerTracing", value = "true" },             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "krash1-before" },                            expect = "OK" },
+  # ---- practice 1: saved in the middle, restarted, ended ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "KrashPractice",  args = { op = "start" },                                       expect = "OK", budget = 240 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "900000" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "krash1-in-practice" },                        expect = "OK", budget = 120 },
+  { cmd = "KrashPractice",  args = { op = "restart" },                                     expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "1500", maxRate = "100" },                       expect = "OK", budget = 120 },
+  { cmd = "KrashPractice",  args = { op = "end" },                                         expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "krash1-ended" },                             expect = "OK" },
+  # ---- practice 2: KSP dies in the middle ----
+  { cmd = "KrashPractice",  args = { op = "start" },                                       expect = "OK", budget = 240 },
+  { cmd = "CheatTeleport",  args = { op = "orbit-direct", body = "Kerbin", sma = "900000" }, expect = "OK", relaunchAfter = "kill" },
+  # ---- boot 2: KRASH puts its own save back ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "KrashPractice",  args = { op = "over" },                                        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "krash1-timeline" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "krash1-relaunched" },                        expect = "OK" },
+  # ---- the save made in practice 1, long after it ended ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "krash1-in-practice", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "krash1-old-practice-save" },                 expect = "OK" },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "krash1-timeline", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "krash1-back" },                              expect = "OK" },
+  # ---- a real flight, recorded and committed ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },         expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D8  = ["funds", "recalc-engine", "ksp-state-patcher", "ground-truth-harness"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's two and the real flight's one: neither practice leaves a file.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[Krash\\] KRASH found: the price of a practice flight is filed under its own name",
+  # ---- practice 1: off from the launch on, through a save and a restart ----
+  "MISSIONMARK label=krash1-before ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[OffTimeline\\] Off the Parsek timeline: [^\\r\\n]*returnSave='KRASHRevert' [^\\r\\n]*cause=Practice reason=KRASH practice flight started",
+  "krashpractice complete: op=start scene=FLIGHT running=true parsekOff=true ut=4[0-9]{2}\\.",
+  "cheatteleport [^\\r\\n]*[\\s\\S]*?OnSave: off the Parsek timeline - wrote the loaded Parsek node back verbatim[\\s\\S]*?savegame name=krash1-in-practice folder=[^\\r\\n]* saved=true",
+  "savegame name=krash1-in-practice (?:(?!krashpractice complete: )[\\s\\S])*?krashpractice complete: op=restart scene=FLIGHT running=true parsekOff=true ut=4[0-9]{2}\\.",
+  # ---- its end: the timeline, the clock, the price ----
+  "krashpractice begin: op=end scene=FLIGHT [^\\r\\n]*ut=1[0-9]{3}\\.(?:(?!MISSIONMARK label=)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=EDITOR [^\\r\\n]*coldReason=off-timeline-return",
+  "\\[OffTimeline\\] Timeline left by the practice flight: committedRecordings=([1-9][0-9]*) committedTrees=([1-9][0-9]*) (?:(?!MISSIONMARK label=)[\\s\\S])*?Off-timeline return timeline check: committedRecordings before=\\1 after=\\1 committedTrees before=\\2 after=\\2 [^\\r\\n]*equal=true loadStatus=completed(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=krash1-ended ut=",
+  "\\[OffTimeline\\] Editor clock put back to the loaded save's: 1[0-9]{3}\\.[0-9]+ -> 4[0-9]{2}\\.",
+  "\\[LiveOnlyIncome\\] Live-only loss filed: type=FundsSpending [^\\r\\n]*reason=KRASH: practice flight \\[[0-9a-f]{32}\\](?:(?!MISSIONMARK label=)[\\s\\S])*?\\[Krash\\] A practice flight ended: KRASH takes its price [0-9.]+, filed as 'KRASH: practice flight \\[[0-9a-f]{32}\\]'(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=krash1-ended ut=",
+  # The price and nothing else: the start had 536558.
+  "krashpractice complete: op=end scene=EDITOR running=false parsekOff=false ut=4[0-9]{2}\\.[0-9] funds=53[56][0-9]{3}[. ]",
+  # ---- practice 2: killed, opened, put back ----
+  "relaunch: boot 2 of this attempt starts here[\\s\\S]*?\\[OffTimeline\\] Off the Parsek timeline: [^\\r\\n]*cause=Practice reason=game opened in a KRASH practice flight(?:(?!MISSIONMARK label=)[\\s\\S])*?Load classified: early=Cold refined=Cold scene=SPACECENTER [^\\r\\n]*coldReason=off-timeline-return(?:(?!MISSIONMARK label=)[\\s\\S])*?krashpractice complete: op=over scene=SPACECENTER running=false parsekOff=false ut=4[0-9]{2}\\.",
+  # The same timeline and the same funds as when it started.
+  "MISSIONMARK label=krash1-ended ut=[\\s\\S]*?Timeline left by the practice flight: committedRecordings=([1-9][0-9]*) committedTrees=([1-9][0-9]*) [\\s\\S]*?relaunch: boot 2 [\\s\\S]*?Off-timeline return timeline check: committedRecordings before=-1 after=\\1 committedTrees before=-1 after=\\2 ",
+  "MISSIONMARK label=krash1-ended ut=[\\s\\S]*?krashpractice begin: op=start scene=EDITOR [^\\r\\n]*funds=([0-9]+)[^0-9][\\s\\S]*?krashpractice complete: op=over [^\\r\\n]*funds=\\1[. ]",
+  # ---- the old practice save stays off; a save of the timeline brings Parsek back ----
+  "MISSIONMARK label=krash1-relaunched ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[OffTimeline\\] Off the Parsek timeline: [^\\r\\n]*cause=Practice reason=marked save loaded(?:(?!MISSIONMARK label=)[\\s\\S])*?Marked save names a return save that is not in the save folder: 'KRASHRevert\\.sfs'(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=krash1-old-practice-save ut=",
+  "MISSIONMARK label=krash1-old-practice-save ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Off-timeline state cleared: [^\\r\\n]*back on the timeline(?:(?!MISSIONMARK label=)[\\s\\S])*?coldReason=off-timeline-return(?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=krash1-back ut=",
+  # ---- the real flight and the career ----
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "result: hardFailures=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Off-timeline return timeline check: [^\\r\\n]*equal=false",
+  "has no longer the shape Parsek reads",
+  "result: hardFailures=[1-9]",
+  # A practice cut off by a quit costs nothing: KRASH has lost its price.
+  "relaunch: boot 2 [\\s\\S]*KRASH takes its price",
+  # Nothing is recorded in a practice.
+  "MISSIONMARK label=krash1-before ut=(?:(?!MISSIONMARK label=krash1-back )[\\s\\S])*?\\[Recorder\\] Recording started",
+]
+
+[runtime]
+# Four LoadGames 1200 + five KrashPractice 1200 + two editor visits and a launch 420 +
+# StartRecording 180 + CommitTree 120 + three SaveGame 360 + WarpToUT 120 + RunTests 540, plus a
+# second boot of the game and short steps.
+budgetSeconds = 5400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

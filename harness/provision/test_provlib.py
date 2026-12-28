@@ -711,6 +711,27 @@ class ModdedBackgroundProfileTests(unittest.TestCase):
                 self.assertEqual(sm.get(key), mb.get(key), key)
 
 
+class ModdedKrashProfileTests(unittest.TestCase):
+    """modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE, lane KRASH-1) is stock-minimal plus
+    EXACTLY KRASH; the two libraries it needs are already in stock-minimal."""
+
+    def test_it_adds_exactly_the_mod_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-krash.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mk = loaded
+        self.assertEqual([("KRASH", "krash", True)],
+                         [(o["name"], o.get("pin"), o["required"]) for o in mk["optionalMods"]])
+        self.assertEqual("modded-krash", mk["name"])
+        self.assertEqual("automation/modded-krash", mk["instanceDir"])
+        for needed in ("000_ClickThroughBlocker", "001_ToolbarControl"):
+            self.assertIn(needed, mk["devSourcedMods"])
+        for key in set(sm) | set(mk):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mk.get(key), key)
+
+
 class C1CareerProfileTests(unittest.TestCase):
     """c1-career mirrors V's play install for the lanes that replay his career
     (RFF-1 / RFF-2 on the operator-local fixture parsek-c1): modded-compat minus

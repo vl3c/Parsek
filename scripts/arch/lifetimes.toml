@@ -1421,6 +1421,11 @@ default = "scoped"
 reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KrashCompat"
+default = "process"
+reason = "KRASH's members found by name when the patch is applied; the mod does not change while the game runs"
+
+[[type]]
 name = "Parsek.Patches.StrategiaCompat"
 reason = "Strategia's money scopes; ModMoneyScope holds the open one"
 [type.fields]
@@ -1521,7 +1526,7 @@ targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first 
 [[type]]
 name = "Parsek.OffTimelineMode"
 default = "process"
-reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+reason = "the off-timeline state of the teleport test mode and of a KRASH practice flight, with its cause and the count of its notices (design-teleport-test-mode.md 5 and 14): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
 
 [[type]]
 name = "Parsek.CheatTeleportTestMode"

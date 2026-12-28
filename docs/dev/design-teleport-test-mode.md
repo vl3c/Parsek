@@ -245,3 +245,55 @@ teleport, the Space Center while inert, load the return save, `equal=true`. Flow
 lane does not earn money or a milestone off the timeline: no seam verb runs a stock action while
 Parsek is inert that the return could be shown to drop, so "the off-timeline gains are gone" has
 xUnit proof only.
+
+## 14. Practice flights of KRASH
+
+KRASH (linuxgurugamer) flies a ship from the editor as a practice: it saves the game first and puts
+that save back when the practice ends. Owner decision 2026-12-28 18:27Z, on the card "Should Parsek
+support KRASH practice flights?": "Yes, after the current bug fixes", on the terms "Parsek switches
+off during a practice flight, and only KRASH's price stays in your career". A practice is the second
+cause of the off-timeline state above; sections 1 (rules 3 and 5) and 3 hold for it too.
+
+**Game rules for the player**
+
+1. **A practice flight is off the timeline from its launch to its end**, also after KRASH's Restart
+   Simulation. Parsek records, books, replays and blocks nothing in it. It asks nothing and says
+   nothing: the player pressed KRASH's own button.
+2. **When the practice ends the timeline is as it was before it**: recordings, funds, science,
+   reputation, contracts, kerbals, ships and the date. Only the price KRASH takes stays, dated by the
+   career's own clock.
+3. **The price is a cost the player chose**, "KRASH: practice flight" in the Career window. It is
+   charged in full and stays after a rewind; two practices are two costs. When it eats money the
+   timeline spends later, nothing is refused or taken back afterwards: the later spending stands, and
+   nothing is left to spend until new income covers the gap.
+4. **Quitting or losing KSP in the middle of a practice costs nothing.** KRASH puts its save back when
+   the game is opened again, and Parsek returns with it. KRASH has forgotten its price by then.
+5. **A save made during a practice stays a practice save.** Loading it later keeps Parsek off and says
+   so once, naming `KRASHRevert` while that file is there, else any save from before the practice.
+   Loading a save from before the practice brings Parsek back by itself. The same holds when KRASH was
+   removed or its own save is gone.
+6. **Nothing of the real timeline is cleaned up or rewritten while Parsek is off**: recording files,
+   rewind points and the timeline's own data in the save stay as they were.
+
+**How it works**
+
+- `KrashPractice.IsRunning` reads `shelterSimulationActive` from the loaded game's `KRASHPersistent`
+  scenario node, by name; Parsek has no reference to the mod. KRASH launches from a save that carries
+  the flag with Parsek's node still unmarked, so the first OnLoad marks it (`EnterPractice`,
+  `offTimelineCause = practice`, return save `KRASHRevert`); every later save carries the mark.
+- The end is KRASH's load of an unmarked save in the same folder: the Cold return of section 4. The
+  return check does not compare ledger rows for a practice (`equal=` judges recordings and trees):
+  KRASH writes its save before it pays the ship's price in, so memory holds rows the save rightly lacks.
+- The return goes to the editor, where stock never sets the clock from the loaded save.
+  `KrashPractice.RestoreEditorClock` does, before anything of that load dates a row.
+- A game opened on a practice queues its notice, and the notice is dropped when KRASH has put its save
+  back before the scene settles (`OffTimelineMode.IsNoticeCurrent`).
+- `KrashPriceScopePatch` opens the money scope around the frame in which KRASH takes its price
+  (`KrashCompat.WillCharge` transcribes the mod's own condition), one id for each practice. A KRASH of
+  another shape is named in one warning, and its price then becomes a nameless adjustment.
+- Accepted: a practice started from inside a leftover practice save, with KRASH's own save replaced by
+  it, returns to that practice save.
+
+**Proof.** `KrashPracticeTests`, `ParsekScenarioOnLoadStepOrderTests.KrashPractice.cs`, lane
+`KRASH-1-practice-flight-stays-off-the-timeline` on the install `modded-krash` (two game starts),
+through the automation verb `KrashPractice`, which makes the calls of KRASH's own buttons.

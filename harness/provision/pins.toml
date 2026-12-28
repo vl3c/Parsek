@@ -1277,6 +1277,17 @@ downloadUrl = "https://github.com/KSPModdingLibs/KSPBurst/releases/download/v1.7
 sha256 = "7a478961733855c2e8bdca9a88e8abc2ed4e43a20c8fa911d76de2ae209e13a5"
 gamedataFolders = ["000_KSPBurst/com.unity.burst@1.7.4.zip"]
 
+[krash]
+# KRASH 0.5.34.2 (linuxgurugamer), MIT: practice flights from the editor, whose career is put back
+# when they end; the added mod of modded-krash (todo KRASH-PRACTICE-JOINS-THE-TIMELINE). Source read
+# in full 2026-12-28, the release DLL decompiled and compared with it; the zip is CKAN's. 97975 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.34.2"
+downloadUrl = "https://github.com/linuxgurugamer/KRASH/releases/download/0.5.34.2/KRASH-1.12.0-0.5.34.2.zip"
+sha256 = "5644d64f3ef55b9659bef250020c666feaf1321b2728fd8dfb020dee32b5c239"
+gamedataFolders = ["KRASH"]
+
 [backgroundresourceprocessing]
 # Background Resource Processing 0.3.4 (Phantomical): tanks of unloaded ships fill and empty while
 # the player is away; the added mod of modded-background (2026-12-28, todo
