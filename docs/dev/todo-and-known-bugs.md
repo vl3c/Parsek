@@ -2168,7 +2168,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Three steps, with the traps found while reading, in `docs/dev/plans/part-mod-support-priority.md` section 10: skins and paint from the saved part; fairing panels, B9 Procedural Wings and Procedural Parts; paint changed in flight (Lazy Painter), as one recorded event per repaint.
 - **Step 1, built.** The mod's own code paints the saved set and colours on a throwaway copy, once per look; every ghost with that look shares the materials (`GhostPaintStore`, `TexturesUnlimitedPaint`). The store takes other mods' paint too, Technicolor's next (TECHNICOLOR-PAINT-ON-REPLAYS). How, and the gaps: `mod-compatibility-notes.md`, "Textures Unlimited".
 - Kerbal Foundries' wheels carry the same modules, so their skins show too. Its picture sweep PP-66 was flown before; fly it again with step 2.
-- **Step 2, open.** Procedural Parts, stock fairing panels and B9 Procedural Wings with a set; the canopies of parachutes, which are copied from the part's own model and keep the default look.
+- **Step 2, open.** Procedural Parts, stock fairing panels and B9 Procedural Wings with a set; a decoupler that carries a shroud of Decoupler Shroud, ring and shroud; the canopies of parachutes, which are copied from the part's own model and keep the default look.
 - **Step 3, open.** Paint changed in flight.
 
 ---
