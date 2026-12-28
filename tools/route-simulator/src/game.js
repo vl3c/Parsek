@@ -59,7 +59,7 @@ const list2 = (l) => l.slice(0, -1).join(", ") + (l.length > 1 ? " and " : "") +
 const pol = (r, a) => [r * Math.cos(a), r * Math.sin(a)];
 // The true place of a body, seen from the one it goes round and from the north: here nothing is made round or level.
 function truly(n, u) {
-  const b = (SYS != STOCK && BODIES[SYS][n]) || BODIES.stock[n],
+  const b = bodiesOf(SYS)[n],
     M = mod(b.M0 + (TAU * (u - (b.epoch || 0))) / O[n].T + Math.PI, TAU) - Math.PI,
     [i, o, w] = [b.inc * RAD, b.lan * RAD, b.arg * RAD];
   let E = b.e < 0.8 ? M : Math.sign(M) * Math.PI;
