@@ -29,7 +29,7 @@ namespace Parsek
     /// The Mission Control slot forecast over the committed timeline: how many active
     /// contracts the committed future holds at its busiest point, and how many slots a
     /// contract accepted NOW could take without starving a committed accept. Immutable.
-    /// Produced by <see cref="ContractSlotReservation.Forecast(CommittedFutureIndex, IEnumerable{ContractSlotHolder}, int, double, Func{int, int})"/>.
+    /// Produced by <see cref="ContractSlotReservation.Forecast(CommittedFutureIndex, IEnumerable{ContractSlotHolder}, int, double, Func{int, int}, Func{int, int, int})"/>.
     /// </summary>
     internal sealed class ContractSlotForecast
     {
@@ -203,12 +203,15 @@ namespace Parsek
         /// <param name="currentUT">Now. A committed row at this UT is already applied.</param>
         /// <param name="slotsForLevel">Slot limit for a 1-based Mission Control level (the level
         /// a committed upgrade reaches); null uses <see cref="LedgerOrchestrator.GetContractSlots"/>.</param>
+        /// <param name="slotsForOwnLevel">Slot limit for a 0-based level of a building that has
+        /// its own number of levels, (level, count); null reads its 1..3 tier instead.</param>
         internal static ContractSlotForecast Forecast(
             CommittedFutureIndex index,
             IEnumerable<ContractSlotHolder> activeNow,
             int limitNow,
             double currentUT,
-            Func<int, int> slotsForLevel = null)
+            Func<int, int> slotsForLevel = null,
+            Func<int, int, int> slotsForOwnLevel = null)
         {
             var active = new Dictionary<string, ContractSlotHolder>(StringComparer.Ordinal);
             if (activeNow != null)
@@ -283,7 +286,7 @@ namespace Parsek
                 if (e.Rank == RankUpgrade)
                 {
                     if (e.Entry.FacilityToLevel > 0)
-                        limit = LimitAfterLevelChange(limit, e.Entry, slots);
+                        limit = LimitAfterLevelChange(limit, e.Entry, slots, slotsForOwnLevel);
                     continue;
                 }
                 count += e.Delta;
@@ -390,11 +393,18 @@ namespace Parsek
         /// The slot limit after one committed Mission Control level change: an upgrade raises it
         /// to at least the new level's limit, a Rebuild sets it to the lower level's limit.
         /// Shared with the strategy-slot walk (<c>StrategyReservationPredicates</c>).
+        /// On a building another mod gave its own number of levels (CustomBarnKit) several levels
+        /// share a 1..3 tier but not a limit, so <paramref name="ownSlots"/> (0-based level,
+        /// level count) answers for the exact level when it is given.
         /// </summary>
-        internal static long LimitAfterLevelChange(long limit, CommittedFutureEntry levelChange, Func<int, int> slots)
+        internal static long LimitAfterLevelChange(
+            long limit, CommittedFutureEntry levelChange, Func<int, int> slots,
+            Func<int, int, int> ownSlots = null)
         {
             if (levelChange == null || levelChange.FacilityToLevel <= 0 || slots == null) return limit;
-            long atLevel = slots(levelChange.FacilityToLevel);
+            long atLevel = ownSlots != null && levelChange.FacilityLevelCount > 1
+                ? ownSlots(levelChange.FacilityLevelNumber - 1, levelChange.FacilityLevelCount)
+                : slots(levelChange.FacilityToLevel);
             return levelChange.FacilityDowngrade ? atLevel : Math.Max(limit, atLevel);
         }
 
@@ -469,7 +479,7 @@ namespace Parsek
                 if (!TryReadLiveSlotState(out active, out limitNow))
                     return null;
                 return WithStarvedAcceptAgent(
-                    Forecast(index, active, limitNow, currentUT, LiveSlotsForLevel),
+                    Forecast(index, active, limitNow, currentUT, LiveSlotsForLevel, LiveSlotsForOwnLevel),
                     CommittedFutureIndexCache.LiveContractAgentTitle);
             }
             catch (Exception ex)
@@ -589,6 +599,20 @@ namespace Parsek
             GameVariables variables = GameVariables.Instance;
             if (variables == null) return LedgerOrchestrator.GetContractSlots(level);
             return variables.GetActiveContractsLimit(NormalizedMissionControlLevel(level));
+        }
+
+        /// <summary>
+        /// The slot limit at one exact level of a Mission Control with its own number of levels,
+        /// asked the way stock asks it: at the level's normalized value.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int LiveSlotsForOwnLevel(int levelIndex, int levelCount)
+        {
+            GameVariables variables = GameVariables.Instance;
+            float normalized = (float)levelIndex / (levelCount - 1);
+            if (variables == null)
+                return LedgerOrchestrator.GetContractSlots(1 + (int)Math.Round(normalized * 2f));
+            return variables.GetActiveContractsLimit(normalized);
         }
 
         /// <summary>The normalized facility level of a 1-based stock tier.</summary>
