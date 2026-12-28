@@ -1893,7 +1893,9 @@ eat the owner's working space. `--remove` deletes copy K >= 2 under the
 machine lock: it refuses copy 1, a dir that aliases the dev install or is
 itself a link, a live slot lock, or a KSP running from the dir, and it unlinks
 every junction first, so the delete never follows one into the dev install.
-Provisioning refuses `EC-10` while any slot lock is live. Contract:
+Provisioning refuses `EC-10` while any slot lock is live. A profile's own copy goes
+only with `--remove-finished-profile`, which the owner's cleanup command passes for a
+profile whose lanes are done; a test session never uses it. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
