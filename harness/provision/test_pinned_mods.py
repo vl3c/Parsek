@@ -65,7 +65,7 @@ class PinnedModPinTests(unittest.TestCase):
     def test_missing_table_wrong_kind_and_bad_folders_are_refused(self):
         self.assertIn("no [x] table", provlib.validate_pinned_mod_pin("x", None))
         self.assertIn("kind", provlib.validate_pinned_mod_pin("x", dict(self.GOOD, kind="release")))
-        for folders in ([], None, "PersistentRotation", ["a/b/c"], ["a\\b"], [".."], [""],
+        for folders in ([], None, "PersistentRotation", ["a/b/c/d"], ["a\\b"], [".."], [""],
                         ["a/.."], ["/a"], ["a/"], ["C:/a"], [3]):
             self.assertIsNotNone(
                 provlib.validate_pinned_mod_pin("x", dict(self.GOOD, gamedataFolders=folders)),
@@ -268,8 +268,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # modded-nertea takes SystemHeat alone, which Far Future Technologies needs, and
-        # modded-terrain KSPTextureLoader alone, which BurstPQS needs.
-        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-terrain.toml"}, holders)
+        # modded-terrain and modded-rescale KSPTextureLoader alone, which Kopernicus needs.
+        self.assertEqual({"modded-nertea.toml", "modded-parts.toml", "modded-rescale.toml",
+                          "modded-terrain.toml"}, holders)
         self.assertEqual(["ksptextureloader"], [
             o["pin"] for o in _load("profiles/modded-terrain.toml")["optionalMods"] if o.get("pin") in want])
         self.assertEqual(["systemheat"], [
@@ -290,7 +291,20 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         self.assertEqual({"modded-terrain.toml"}, {
             n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
-            if o.get("pin") in want})
+            if o.get("pin") in set(want) - {"kopernicus"}})
+
+    def test_the_rescale_pin_carries_ckans_digest_and_leaves_the_burst_helper_out(self):
+        pin = self.pins["sigmadimensions"]
+        self.assertEqual(("0.11.7", "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"),
+                         (pin["version"], pin["sha256"]))
+        self.assertIsNone(provlib.validate_pinned_mod_pin("sigmadimensions", pin))
+        names = ["SigmaDimensions/License.txt", "SigmaDimensions/Settings.cfg",
+                 "SigmaDimensions/Plugins/SigmaDimensions.dll",
+                 "SigmaDimensions/Plugins/SigmaDimensions_BurstPQS.dll",
+                 "SigmaDimensions/Configs/ReDimension/setDimensions.cfg"]
+        plan = provlib.plan_pinned_mod_install(names, pin["gamedataFolders"])
+        self.assertEqual([names[1], names[2], names[4]], [e for e, _ in plan])
+        self.assertEqual([], provlib.pinned_mod_missing_entries(plan, pin["gamedataFolders"]))
 
     def test_the_part_pack_pins_carry_the_downloaded_digests(self):
         # Pinned on 2026-12-22 from one download of each zip, hashed beside it.
@@ -538,7 +552,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-discovery.toml"}, holders)
+        self.assertEqual({"modded-discovery.toml", "modded-strategia.toml"}, holders)
+        self.assertEqual(["modded-discovery.toml"],
+                         [n for n in names if any(o.get("pin") == "researchbodies"
+                                                  for o in _load("profiles/" + n).get("optionalMods", []))])
+
+    def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
+                            ["ReStrategia"]),
+            "custombarnkit": ("1.1.23.1", "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b",
+                              ["CustomBarnKit"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-strategia.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.

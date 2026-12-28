@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, SCANsat, ResearchBodies, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Infernal Robotics Next, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -711,7 +711,7 @@ Phase 15: Multiplayer - the Space Race (in development on its own branch; versio
    ···
 Phase 16: Mod Compatibility (ongoing alongside every phase, not a step of the chain)
        Visual, parts, planet and launch-site mods, StageRecovery, Better Time Warp done;
-       off-world construction and career mods not tried yet
+       off-world construction, other star systems and overhauls not supported yet
    ···
 Standalone Gloops Mod (if demand exists)
        Separate repo, content packs, standalone UI, custom meshes
@@ -772,28 +772,42 @@ Done:
   date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
 - **ResearchBodies** - after a rewind a found planet is hidden again until the date it was found,
   replays find none, and the mod's money is counted once (1.0.6).
+- **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
+  later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-rescale`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 In work (owner's go 2026-12-28), not supported yet:
 
 - **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
   check of the part packs that probably work already, and RealPlume as a job of its own.
-- **Career** - Strategia and contract packs (Contract Configurator).
 
-Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
-Textures Unlimited, interstellar engines.
+Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
+(section 8 of the part list below), and ships built away from the space center with
+Extraplanetary Launchpads, Simple Construction or USI Konstruction.
+
+Later, no date: the other building and colony mods, other planet packs and star systems, Textures Unlimited,
+interstellar engines.
 
 On hold: KSP Retooled, the fan continuation of KSP itself (owner, 2026-12-28), because its game code is closed.
 
-Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars (unless
-players ask), Kerbal Powers Armory (weapons) and, for now, Kerbal Powers Interstellar (owner, 2026-12-28).
+Not supported yet: the README's table "Not supported yet" is the player's list, with the reason for each group. The
+owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
+tested for these, and each waits for the owner's word:
 
-Left out, nothing built and not tested (owner, 2026-12-16): Kerbalism, Realism Overhaul with RP-1 and
-Real Fuels, KSP Interstellar Extended, BDArmory. Principia is recommended as unsupported. Life support
-mods work, but a rewind puts their timers back.
+- **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
+- **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
+- **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
+- **Building and colonies away from the space center** - except what is picked above.
+- **Moving or spawning ships by hand** - VesselMover, HyperEdit. Also Kerbal Konstructs hangars, unless players ask.
+- **KIS**, and OSE Workshop, which needs it - Parsek stays close to stock systems.
+- **Weapons** - BDArmory, Kerbal Powers Armory.
+- **Overhauls** - Realism Overhaul with RP-1 and Real Fuels, Kerbalism, Kerbal Construction Time, Principia.
+- **Mods that do a job Parsek does** - other multiplayer mods, other supply mods, FMRS.
+
+Life support mods work, but a rewind puts their timers back.
 
 The ranked lists with the reasons:
 [parts](dev/plans/part-mod-support-priority.md),
@@ -802,9 +816,8 @@ The ranked lists with the reasons:
 
 Not tried yet:
 
-- **Strategia / ReStrategia, with Contract Configurator and CustomBarnKit** - being built (todo STRATEGIA-SUPPORT): contract packs across a rewind first, then programs and direct payments counted once, then levels, exclusions and slots.
 - **CustomBarnKit** - its building levels and costs are handled in code, with unit tests only. Strategia
-  needs it.
+  needs it, and flew with its stock number of levels.
 - **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
 ---

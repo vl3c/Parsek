@@ -63,6 +63,8 @@ one and a wrong cut is possible (section 6, step 3).
 CORRECTED 2026-12-21 by running the judge on made-up flights: a body missing from the table is not
 reached by its SOI change either and no burn around it is cut, and a body the pack moves (Eeloo) can
 give a wrong cut. Cuts only decide how a flight is divided into rows.
+CLOSED for new flights 2026-12-28 by split rule version 5, which reads the running game's bodies in any system that is not
+stock's (`docs/dev/design-split-rule-v4.md` 13). Flights saved before keep their rows.
 Version 3 reads the live body table and falls back to stock values only when the live read fails
 (`Recording/RecordingOptimizer.BurnCuts.cs`).
 
@@ -171,6 +173,10 @@ Downloads are CKAN lifetime totals (section 5).
 | Small total conversions (Beyond Home, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
 | Kerbol Origins | 0.04M | No public source found, so not supported (rule of 2026-12-28). |
 
+The README's table "Not supported yet" (owner, 2026-12-28) names other star systems and planet packs (ranks 1, 3, 4 and 6, but
+for the two packs that are done) and interstellar engines (rank 9) with the reason: "we may support them in the future
+but not yet". The PR that adds one takes it out of that table.
+
 ## 5. Suggested first step, and how popularity was measured
 
 First step when resumed: the calendar fix (rank 2, built 2026-12-21) plus one test install with Outer Planets Mod
@@ -226,8 +232,8 @@ and routes, 406 made-up flights each as a loop and as a route, against the same 
 | --- | --- | --- | --- |
 | 1 | A replayed ship on ground above 10 km can sink into it (in stock on Bop) | small | built 2026-12-28; the scaled ground is to be seen on the install of step 4, with the cell of lane H43 |
 | 2 | Some loops and routes to a moon with a station and a base jump 3 to 16 km at the edge of the moon's space, because the limits in m/s are stock speeds | small to medium: the rule, the simulator, then the code | built 2026-12-28 (rule G9, `SpeedLimits`), not flown |
-| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which keeps the numbers of the bodies with the recording; then a stock flight and a JNSQ flight each read by their own system | go given 2026-12-28 |
-| 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28 |
+| 3 | Flights can be cut into rows at the wrong place when saved. Replays are right | medium: split rule version 5, which reads the bodies of the running game when a flight is saved | the owner's go 2026-12-28 ("Yes, both parts"); built the same day, to be seen on the install of step 4 |
+| 4 | Not known: nothing was ever flown in a larger system | medium: a test install with Sigma Dimensions and Rescale at 2.5 times (small in memory), one lane with injected replays and two or three with made-up loops and routes | go given 2026-12-28; install `modded-rescale` and lanes PP-135 and PP-136 written the same day, not flown yet; PP-137 (a loop) and PP-138 (a route) come with step 2 |
 | 5 | Launches and landings recorded there, not made up | medium: the mission scripts have to read the air and the sizes from the game (70 km is written into `harness/missions/*.schema.toml`), and a rocket with more fuel | after step 4 |
 | 6 | JNSQ itself, on its own install | medium, slow and heavy: 4 GB, flown alone | after step 4 |
 | 7 | README: the mods in the Supported Mods table | small | when steps 3 and 4 are on main |

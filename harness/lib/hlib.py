@@ -157,6 +157,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
 # Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
+# host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
+# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -164,7 +168,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets", "modded-terrain")
+                                      "modded-minor-planets", "modded-terrain",
+                                      "modded-strategia", "modded-rescale")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -781,9 +786,10 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         "outer-planets")
 
 # The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
-# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only) and
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only),
 # `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
-# `modded-minor-planets` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# `modded-minor-planets` only) and `forged-x25-<flight>` one of `ForgedFlights` with the stock planets
+# 2.5 times larger (`RescaledFlights`, `modded-rescale` only), all written into the host save by the xUnit fact `InjectForgedFlight`
 # (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
 # test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -15603,8 +15609,10 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+# modded-rescale works out the far-away look of every resized body on its first boot (not measured).
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
-                                                       "stock-nofixes": 600.0}
+                                                       "stock-nofixes": 600.0,
+                                                       "modded-rescale": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"

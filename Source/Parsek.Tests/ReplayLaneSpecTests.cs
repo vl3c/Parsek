@@ -366,6 +366,13 @@ namespace Parsek.Tests
                             log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
+                            if (s.Args["category"] == "SystemBodies")
+                            {
+                                log.AddRange(BodyLines(bodies, "SystemBodies"));
+                                log.Add("[Parsek][INFO][TestRunner] SystemBodies (FLIGHT) PASS: bodies=" + bodies.Length.ToString(IC) + " splitRulesOfNewRecordings=" + SplitRuleV4.VersionOwnBodies.ToString(IC));
+                                log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(1, 1, 0, 0, s.Args["category"], "FLIGHT"));
+                                break;
+                            }
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
                             log.AddRange(BodyLines(bodies));
                             log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
@@ -489,7 +496,7 @@ namespace Parsek.Tests
         /// <summary>Every LP, FFL and OPM lane, and V8, that switches a loop on. Read from the specs, so a new lane is flown here with
         /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
         public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
-            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL|OPM|V8|PP)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
             .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
 
         [Theory]
@@ -573,16 +580,17 @@ namespace Parsek.Tests
             return double.Parse(seconds, IC);
         }
 
-        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsMinorPlanets(preset)
+        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsRescaled(preset)
+            ? RescaledTable.Stock(RescaledTable.TwoAndAHalf) : preset != null && ForgedSave.IsMinorPlanets(preset)
             ? MinorPlanetsTable.StockOuterAndMinorPlanets() : OuterPlanetsTable.StockAndOuterPlanets();
 
         // The game's own format is read out of the cell that prints it.
-        private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies)
+        private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies, string category = "OuterPlanetsReplay")
         {
             string cell = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", "InGameTests", "OuterPlanetsInGameTests.cs"));
             string format = Regex.Match(cell, @"""(body: name=\{0\} [^""]*)""").Groups[1].Value;
             Assert.Contains("sma={8:R} ecc={9:R} inc={10:R} lan={11:R} argPe={12:R} mna={13:R} epoch={14:R}", format);
-            return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) " + string.Format(IC, format, b.Name, i,
+            return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] " + category + " (FLIGHT) " + string.Format(IC, format, b.Name, i,
                 b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma,
                 b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch));
         }
@@ -592,9 +600,11 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(ForgedSave.OuterPlanetsPrefix)]
         [InlineData(ForgedSave.MinorPlanetsPrefix)]
+        [InlineData(ForgedSave.RescaledPrefix)]
         public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable(string pack)
         {
             LoopWorldBody[] table = Table(pack);
+            string category = pack == ForgedSave.RescaledPrefix ? "SystemBodies" : "OuterPlanetsReplay";
             var touched = new HashSet<string>(StringComparer.Ordinal);
             string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
                 .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && Forged(s).StartsWith(pack, StringComparison.Ordinal)).ToArray();
@@ -606,7 +616,10 @@ namespace Parsek.Tests
                         touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
                     LoopFlight.ResetStores();
                 }
-            touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
+            // A pack leaves stock's own bodies as they are; a rescale changes every one (the Sun has no orbit to be off, and the
+            // lane that reads its line is held to it with all its patterns).
+            if (pack == ForgedSave.RescaledPrefix) touched.Remove("Sun");
+            else touched.IntersectWith(OuterPlanetsTable.Names.Concat(MinorPlanetsTable.Names));
             string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
             var wrong = new List<string>();
             foreach (string name in touched)
@@ -621,9 +634,9 @@ namespace Parsek.Tests
                 {
                     LoopWorldBody[] bodies = Table(pack);
                     change(bodies.Single(b => b.Name == name));
-                    return Regex.IsMatch(string.Join("\n", BodyLines(bodies)), pin);
+                    return Regex.IsMatch(string.Join("\n", BodyLines(bodies, category)), pin);
                 }
-                string line = BodyLines(table).Single(l => l.Contains("name=" + name + " "));
+                string line = BodyLines(table, category).Single(l => l.Contains("name=" + name + " "));
                 if (!Fits(b => { })) wrong.Add(pin + " does not read " + line);
                 foreach (double off in new[] { 1.0 - 1e-5, 1.0 + 1e-5 })
                     foreach ((string what, Action<LoopWorldBody> change) in new (string, Action<LoopWorldBody>)[]

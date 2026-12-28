@@ -13,7 +13,9 @@ namespace Parsek.Tests.LoopRules
     /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
     /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
     /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
-    /// <c>modded-minor-planets</c> install), and the flights of <see cref="ProbesToJool"/>. A new flight in any list is a preset by its name alone.
+    /// <c>modded-minor-planets</c> install), <c>forged-x25-NAME</c> (a flight of <see cref="ForgedFlights"/> in stock's planets 2.5
+    /// times larger, <see cref="RescaledFlights"/>, the <c>modded-rescale</c> install), and the flights of <see cref="ProbesToJool"/>.
+    /// A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
@@ -22,7 +24,7 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal static class ForgedSave
     {
-        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
+        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-", RescaledPrefix = "forged-x25-";
         private const double SecondsAfterTheEnd = 100.0;
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
         private const string FlatProbeLanderEngine = "liquidEngineMini.v2";
@@ -38,16 +40,22 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsMinorPlanets(string preset) => preset.StartsWith(MinorPlanetsPrefix, StringComparison.Ordinal);
 
+        internal static bool IsRescaled(string preset) => preset.StartsWith(RescaledPrefix, StringComparison.Ordinal);
+
+        private static string RescaledName(string preset) => RescaledFlights.TwoAndAHalf + ":" + preset.Substring(RescaledPrefix.Length);
+
         /// <summary>The flights of <see cref="ProbesToJool"/>: several ships, so not made from a list of stops.</summary>
         internal static bool IsProbesToJool(string preset) => preset.StartsWith(Prefix, StringComparison.Ordinal)
             && ProbesToJool.Names.Contains(preset.Substring(Prefix.Length));
 
-        internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
-            : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
+        internal static LoopWorld World(string preset) => IsRescaled(preset) ? RescaledFlights.World(RescaledFlights.TwoAndAHalf)
+            : IsMinorPlanets(preset) ? MinorPlanetsTable.World() : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         /// <summary>Forges the flight a preset names, in the world given.</summary>
         internal static ForgedFlight Flight(string preset, LoopWorld world)
         {
+            if (IsRescaled(preset))
+                return RescaledFlights.Make(world, RescaledName(preset));
             if (IsMinorPlanets(preset))
                 return MinorPlanetsFlights.Make(world, preset.Substring(MinorPlanetsPrefix.Length));
             if (IsOuterPlanets(preset))
@@ -61,7 +69,7 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
         internal static string TreeId(string preset) => IsProbesToJool(preset) ? ProbesToJool.TreeId(preset.Substring(Prefix.Length))
-            : ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
+            : ForgeIds.TreeId(ForgedFlights.FromUT, (IsRescaled(preset) ? RescaledFlights.Get(RescaledName(preset)) : IsMinorPlanets(preset)
             ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 

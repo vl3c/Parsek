@@ -158,6 +158,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("forged-kerbin-mun-landing", "pad-runway-pair")]
         [InlineData("forged-opm-polta-priax", "gloops-airshow")]
         [InlineData("forged-mpe-zore-two-stations", "gloops-airshow")]
+        [InlineData("forged-x25-kerbin-two-stations", "gloops-airshow")]
         public void TwoInjections_WriteTheSameSave(string preset, string host)
         {
             string from = Path.Combine(FixtureCorpus.HarnessSavesRoot(), host), a = ForgedSave.InjectIntoCopy(preset, from), b = ForgedSave.InjectIntoCopy(preset, from);

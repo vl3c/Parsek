@@ -754,6 +754,27 @@ downloadUrl = "https://github.com/JPLRepo/ResearchBodies/releases/download/V1.13
 sha256 = "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c"
 gamedataFolders = ["REPOSoftTech"]
 
+[restrategia]
+# ReStrategia 2.0.0 (MegaPiggy), MIT: the KSP 1.12 fork of Strategia (todo STRATEGIA-SUPPORT). Source
+# read before the pin; hash equal to CKAN's recorded digest. 335533 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/MegaPiggy/ReStrategia/releases/download/2.0.0/ReStrategia_2.0.0.zip"
+sha256 = "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af"
+gamedataFolders = ["ReStrategia"]
+
+[custombarnkit]
+# CustomBarnKit 1.1.23.1 (sarbian, 2026-11-09), MIT: ReStrategia needs it for the number of strategies
+# per building level. Source read before the pin; hash equal to CKAN's recorded digest. 15266 bytes.
+# Not 1.1.22: its defaults pay reputation for a kerbal's death and add 8000 funds to every hire.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.23.1"
+downloadUrl = "https://github.com/sarbian/CustomBarnKit/releases/download/1.1.23.1/CustomBarnKit-1.1.23.1.zip"
+sha256 = "50e8c1e785f6ad59976e1c632640e660ff03f1a679ffb764b31012da74662c0b"
+gamedataFolders = ["CustomBarnKit"]
+
 [ksptextureloader]
 # KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
 # 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.
@@ -1218,6 +1239,19 @@ version = "1.12.1-257"
 downloadUrl = "https://github.com/Kopernicus/Kopernicus/releases/download/release-257/Kopernicus-1.12.1-257.zip"
 sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
+
+[sigmadimensions]
+# Sigma Dimensions 0.11.7 (R-T-B's continuation): resizes the planets of any Kopernicus system (todo
+# RESCALED-SYSTEMS-SUPPORT). Its source is public, its licence is All Rights Reserved, so its files are
+# never committed here. Digest from CKAN's metadata, equal to one download of 2026-12-28. The zip also
+# carries SigmaDimensions_BurstPQS.dll, which needs BurstPQS: this pin takes the entries it needs one by
+# one. 60559 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.11.7"
+downloadUrl = "https://github.com/R-T-B/Sigma-Dimensions/releases/download/0.11.7/SigmaDimensions.v0.11.7.zip"
+sha256 = "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"
+gamedataFolders = ["SigmaDimensions/Plugins/SigmaDimensions.dll", "SigmaDimensions/Configs", "SigmaDimensions/Settings.cfg"]
 
 # ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
