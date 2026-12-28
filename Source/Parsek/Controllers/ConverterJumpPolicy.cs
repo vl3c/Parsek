@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using Parsek.Patches;
 
 namespace Parsek
 {
@@ -29,7 +30,8 @@ namespace Parsek
     /// really passed.</para>
     ///
     /// <para>The same two rules hold for the clock Background Resource Processing keeps per ship
-    /// (<see cref="BackgroundResourceBridge"/>).</para>
+    /// (<see cref="BackgroundResourceBridge"/>), and the first rule for the one clock Wild Blue's mods
+    /// keep for all unloaded ships (<see cref="WildBlueCompat"/>).</para>
     ///
     /// <para>A mod whose labs or converters keep a clock of their own beside or instead of stock's
     /// has a row in <see cref="ModClockKey"/>, and that clock moves the same way.</para>
@@ -88,6 +90,18 @@ namespace Parsek
                 case "Kemini_Module":
                 case "KEES_Lab":
                     return "last_active";
+                // Wild Blue (WBIResources, WBIScience, WildBlueTools, Pathfinder): runs every cycle that
+                // fits in now - cycleStartTime at once, a double set when the converter starts.
+                case "WBIOmniConverter":
+                case "WBIResourceConverter":
+                case "WBIBasicScienceLab":
+                case "WBIExperimentLab":
+                case "GeoSurveyCamera":
+                case "WBIModuleGreenhouse":
+                case "WBIGreenhouse":
+                case "WBIBreakableResourceConverter":
+                case "WBIPowerGenerator":
+                    return WildBlueCompat.ClockField;
                 default:
                     return null;
             }
@@ -218,6 +232,7 @@ namespace Parsek
 
             BackgroundResourceBridge.SkipJumpedSpan(
                 vessels, GhostMapPresence.IsGhostMapVessel, preJumpUT, postJumpUT, jumpKind);
+            WildBlueCompat.SkipJumpedSpan(preJumpUT, postJumpUT);
 
             ParsekLog.Info(Tag,
                 string.Format(ic,

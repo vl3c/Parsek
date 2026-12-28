@@ -53,6 +53,8 @@ namespace Parsek
         private static Dictionary<uint, List<uint>> partPidNeighbours;
         private static Dictionary<uint, List<uint>> vesselPidNeighbours;
         private static Dictionary<string, List<string>> guidNeighbours;
+        // Part flightID, new -> old, built with the others.
+        private static Dictionary<uint, uint> uidOrigins;
 
         internal static int Count => rows.Count;
 
@@ -121,6 +123,7 @@ namespace Parsek
             partPidNeighbours = null;
             vesselPidNeighbours = null;
             guidNeighbours = null;
+            uidOrigins = null;
         }
 
         // ------------------------------------------------------------------ lookup
@@ -131,6 +134,24 @@ namespace Parsek
             if (uidNeighbours == null)
                 uidNeighbours = Index(r => r.PartUids);
             return Walk(uidNeighbours, uid, 0u);
+        }
+
+        /// <summary>The flightID the part was launched with: <paramref name="uid"/> followed back
+        /// through every spawn that replaced it, itself when none did. Two spawns of one recording
+        /// answer the same id.</summary>
+        internal static uint OriginalPartUid(uint uid)
+        {
+            if (uidOrigins == null)
+            {
+                uidOrigins = new Dictionary<uint, uint>();
+                for (int i = 0; i < rows.Count; i++)
+                    foreach (KeyValuePair<uint, uint> kv in rows[i].PartUids)
+                        uidOrigins[kv.Value] = kv.Key;
+            }
+            // A chain is never longer than the rows; the bound also ends a loop in a damaged save.
+            for (int i = 0; i < rows.Count && uidOrigins.TryGetValue(uid, out uint older); i++)
+                uid = older;
+            return uid;
         }
 
         /// <summary>The other persistentIds of the part <paramref name="pid"/> names, nearest first.</summary>
