@@ -8272,7 +8272,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The crew cell is a category of its own so SOI-5 can fly it alone in a career.
         "SOI-4-clock-jump-other-ships": ("SPACECENTER", {
             "ClockJumpCrewLoss": 1,
-            "ClockJumpOtherShips": 6,
+            "ClockJumpOtherShips": 8,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,

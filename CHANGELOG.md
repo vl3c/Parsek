@@ -26,6 +26,10 @@ Not released yet.
   and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
+- **In a looped mission a depot you left and came back to stays in view in between,** unless the
+  real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
+- **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is
+  cut. (LOOP-JUMPS-WHERE-MANY-LAPS-ARE-LEFT-OUT)
 - **A looped flight to a moon no longer misses it** because its own lander, crew or a rescue ship it
   brought home was taken for a station. (LOOP-OWN-SHIPS-READ-AS-STATIONS)
 - **A looped flight that burns for home soon after leaving a moon** no longer waits years to launch.
@@ -164,6 +168,8 @@ Not released yet.
   of it does not stop there. (FLOWN-PAST-CRASH-SHOWN-AS-THE-ENDING)
 - **A look at a station whose lab or fuel cell is running no longer counts as a flight** when you
   changed nothing there. (VISIT-TO-A-RUNNING-LAB-IS-NEVER-IDLE)
+- **With Ferram Aerospace Research, parachutes, flaps and spoilers move on replays,** and a dropped
+  stage under open parachutes lands instead of crashing. (FERRAM-CHUTES-AND-FLAPS)
 - **With mods that add Mission Control levels,** Parsek keeps the right number of contract slots for
   your later flights. (BARN-KIT-CONTRACT-SLOTS-BY-TIER)
 - **After a rewind a contract pack no longer offers, or starts itself, a second copy** of a contract
@@ -182,6 +188,8 @@ Not released yet.
   your timeline brings home later. (STATION-SCIENCE-FIRST-TIME-CONTRACT-TWICE)
 - **Orbital Material Science labs on a ship you left no longer gain work from a Parsek time jump.**
   (NEOS-LAB-WORKS-THROUGH-A-JUMP)
+- **A ship that came back after one rewind and was then lost outside flight stays lost** after the
+  next. (PUT-BACK-SHIP-LOST-OUTSIDE-FLIGHT-FORGOTTEN)
 
 ## 1.0.6
 

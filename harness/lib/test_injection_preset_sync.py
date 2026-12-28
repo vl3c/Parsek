@@ -94,7 +94,9 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         # The flights of several ships are named after the moon a probe goes to, and all of them together.
         probes = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "ProbesToJool.cs"))
         together = re.search(r"\bAll = \"([a-z0-9-]+)\"", probes).group(1)
-        stock = self._flights("ForgedFlights") | {together} | {
+        retouched = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", "RetouchedFlights.cs"))
+        stock = self._flights("ForgedFlights") | {together} | set(
+            re.findall(r"internal const string \w+ = \"([a-z0-9-]+)\"", retouched)) | {
             "carrier-probe-" + moon.lower() for moon in re.findall(r"\bMoon = \"(\w+)\"", probes)}
         # prefix -> (flights, install)
         packs = {"forged-opm-": (self._flights("OuterPlanetsFlights"), "modded-planets"),
