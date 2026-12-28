@@ -243,7 +243,8 @@ namespace Parsek.InGameTests
             RequireButton();
             InGameAssert.IsTrue(KerbalEngineerWatch.Live.Known, "the mod has another shape than the version read");
             FarWatchInGameFixture fx = FarWatchInGameFixture.RequireScene();
-            int ghost = fx.FindFarGhost(null);
+            yield return fx.WaitForFarGhost();
+            int ghost = fx.GhostIndex;
             if (ghost < 0) InGameAssert.Skip("needs a non-debris ghost past 200 km from the ship or at another body");
 
             var harmony = new Harmony(CaptureId);

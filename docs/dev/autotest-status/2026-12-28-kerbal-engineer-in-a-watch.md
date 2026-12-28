@@ -7,7 +7,13 @@ and keeps two pictures. Not covered: a career whose panels come from an Engineer
 reference (unit tests and reading). Both owe their first flight; KER-1 is owed a re-flight on the same build,
 because the new patches share the mod's `Update` with its button.
 
+KER-2's first flight (`2026-12-28_1649`, `9fc82c47`) was red without testing the watch: the cell skipped, and the
+four unmet log lines follow from that. The mod was recognised and every patch applied. The cell asked for a far
+ghost once, on the frames after the warp. The ghost had just been built again there, and a new ghost reads distance
+0 until the playback has measured it, 30 ms later (426 km). The cell now waits up to 8 s for one
+(`FarWatchInGameFixture.WaitForFarGhost`). FW-20 asks later in its batch, so it does not meet this.
+
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| KER-2-kerbal-engineer-in-far-watch | operator by the calibration discipline (modded-parts, `refly-a-recorded`) | NOT FLOWN YET (authored 2026-12-28). In a far watch of the looped Kerbal X from the Jumping Flea on the pad: the watched ship's name, altitude, speeds, situation, heading and apoapsis, "--" for G-force, charge and what else needs the real ship, the Flea's own numbers before and after | none |
+| KER-2-kerbal-engineer-in-far-watch | operator by the calibration discipline (modded-parts, `refly-a-recorded`) | RED on its first flight, `2026-12-28_1649`: the cell skipped, see above; the next flight is owed. In a far watch of the looped Kerbal X from the Jumping Flea on the pad: the watched ship's name, altitude, speeds, situation, heading and apoapsis, "--" for G-force, charge and what else needs the real ship, the Flea's own numbers before and after | none |
 | KER-3-kerbal-engineer-in-rewatch | operator by the calibration discipline (modded-parts, `b1-pad-craft`) | NOT FLOWN YET (authored 2026-12-28). A Mission Rewatch of a recorded launch: landed on the pad in the countdown, then climbing, in the log and in two pictures; the mod's section is given back at the end | D14 kerbin, sandbox, scene-flight |
