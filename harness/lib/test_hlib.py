@@ -4310,7 +4310,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H28-map-presence":          ("MapPresence", 5, "FLIGHT"),
         "H29-localized-name":        ("LocalizedName", 3, "FLIGHT"),
         "H30-ghost-audio":           ("GhostAudio", 9, "FLIGHT"),
-        "H31-crew-reservation":      ("CrewReservation", 15, "FLIGHT"),
+        "H31-crew-reservation":      ("CrewReservation", 16, "FLIGHT"),
         "H32-snapshot-baseline":     ("SnapshotBaseline", 7, "FLIGHT"),
         "H33-recorded-signals":      ("RecordedSignals", 3, "FLIGHT"),
         # The first member whose category is only PARTLY reachable at its boot
