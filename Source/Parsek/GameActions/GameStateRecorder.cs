@@ -1451,8 +1451,8 @@ namespace Parsek
         /// </summary>
         private static bool IsModMoneyChange(TransactionReasons reason, StockPool pool, double delta)
         {
-            string modReason = ModMoneyScope.CurrentReason;
-            if (modReason == null || IsReplayingActions || IsCheatCurrencyReason(reason))
+            string modReason = ModMoneyScope.ReasonFor(reason);
+            if (modReason == null || IsReplayingActions)
                 return false;
             ParsekLog.Verbose("GameStateRecorder",
                 $"{pool} change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} ({reason}) is " +
@@ -1468,8 +1468,8 @@ namespace Parsek
         /// </summary>
         private static bool FileModReputationChange(TransactionReasons reason, float delta)
         {
-            string modReason = ModMoneyScope.CurrentReason;
-            if (modReason == null || IsReplayingActions || IsCheatCurrencyReason(reason))
+            string modReason = ModMoneyScope.ReasonFor(reason);
+            if (modReason == null || IsReplayingActions)
                 return false;
             bool filed = LiveOnlyIncome.CaptureModReputation(delta, Planetarium.GetUniversalTime(), modReason);
             ParsekLog.Verbose("GameStateRecorder",
@@ -1563,8 +1563,9 @@ namespace Parsek
             // Income no ledger channel converts (design 3.15 step 9): filed at its own UT,
             // live-only. Independent of the strategy legs below, which carry any diversion.
             double ut = Planetarium.GetUniversalTime();
-            if (ModMoneyScope.CurrentReason != null && !LiveOnlyIncome.IsCheatReason(qry.reason))
-                LiveOnlyIncome.CaptureModQuery(snapshot, ut, ModMoneyScope.CurrentReason);
+            string modReason = ModMoneyScope.ReasonFor(qry.reason);
+            if (modReason != null)
+                LiveOnlyIncome.CaptureModQuery(snapshot, ut, modReason);
             else
                 LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 

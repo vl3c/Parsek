@@ -1371,7 +1371,17 @@ reason = "opened around one debug-menu contract Complete() by ContractDebugCompl
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies or Strategia method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.Patches.KerbalKonstructsCompat"
+default = "scoped"
+reason = "the depth one draw of the mod's site window opened at, closed by the patch's Finalizer"
+
+[[type]]
+name = "Parsek.AddedBuildings"
+default = "process"
+reason = "the installed mod's name lookup, set once when its patches are applied"
 
 [[type]]
 name = "Parsek.CrewRecoveryScope"

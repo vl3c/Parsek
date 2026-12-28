@@ -416,7 +416,7 @@ Ghosts:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| Ghost audio | 70% | Volume multiplier for ghost engines, RCS, decouplers, and explosions. Set to 0% to mute |
+| Ghost audio | 70% | Volume multiplier for ghost engines and explosions. Set to 0% to mute |
 
 There is no "Show ghosts in Tracking Station" setting, and never has been. Ghosts always get their Tracking Station presence.
 
@@ -579,7 +579,7 @@ Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, 
 - **Load your saves through KSP.** F9 and the Load menu restore a save exactly (see Loading a save restores that save). A mod that loads a save on its own, without going through KSP's usual load, can leave Parsek keeping its current timeline instead of the save's.
 - **Mission and mod rewards are kept and counted once.** Money, science or reputation a Making History mission or another mod pays outside stock's contracts and milestones stays on your timeline after a rewind or a Re-Fly to before it, like a cheat. If the mod pays the same reward again after the rewind, you keep the larger of the two payments, never both. This works only when the mod names its payment as something of its own. Budget mods such as Monthly Budgets and Bureaucracy do not, and neither does anything a mod charges: after a rewind those months can be paid, and charged, a second time. Loading a save made before it, or reverting the flight it came in, removes it.
 - **Planets found with ResearchBodies come back at their date.** After a rewind a planet you had found is hidden again until the date you found it, and its research returns step by step the same way. You can find it earlier with another telescope or ship; the science it pays is counted once. A replay never finds a planet for you.
-- **A Kerbal Konstructs launch site you opened stays open after a rewind.** In a career you can use it before the date you opened it, and its price leaves your funds once, on that date.
+- **A Kerbal Konstructs launch site you opened stays open after a rewind.** In a career you can use it before the date you opened it, and its price leaves your funds once, on that date. The same goes for the pads and the runway of KSC Enhanced.
 - **Contract packs keep their own limits after a rewind.** With Contract Configurator, a contract you accept later on your timeline already counts for its pack. If the pack allows one such contract at a time, or one per career, you are not offered a second copy meanwhile, and the pack does not start one on its own.
 - **What a Strategia strategy pays is counted once.** The bonus for a heavy ship in orbit, the reward for a new biome, extra science or Media Circus reputation stays on your timeline after a rewind. If the same ship, biome or kerbal earns it again, you keep the larger payment, not both. Free Ice Cream's monthly cost and reputation work the same way.
 - **Strategia's levels are one strategy.** After a rewind you cannot start one level of a strategy while your timeline starts another level of it later, or replace a level your timeline ends later. The same holds for strategies the mod does not allow together, such as two programs, and for the number of strategies it allows at once. The Administration building gives the reason.
