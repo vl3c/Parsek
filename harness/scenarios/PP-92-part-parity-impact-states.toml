@@ -31,10 +31,10 @@ tier = "operator"
 # files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity
 # lane of a mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, NEVER FLOWN (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
+# AUTHORED 2026-12-28, LIVE-PROVEN the same day (run `2026-12-28_1754`).
+description = "LIVE-PROVEN 2026-12-28 (todo IMPACT-GUN-SHOTS): part ghost parity of Impact! 1.9.2 on modded-parts: every transforming part deployed beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ImpactParts in-game cells, which fire the mod's gun twice from a recorded ship."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-92"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-92"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -86,8 +86,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp92 elapsed=[0-9.]+s label=pp92 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # First flight owed: the split stays open until it is read.
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ImpactParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=ImpactParts scene=FLIGHT",
   # The shots' own proof: which recorder took each of them.
   "PASSED: RouteDockCaptureInGameTest\\.EachShotOfTheGunIsRecorded ",
   "\\[Parsek\\]\\[INFO\\]\\[Flight\\] Gun shot: shotPid=[0-9]+ name='[^']+' shipPid=[0-9]+ route=Live ",

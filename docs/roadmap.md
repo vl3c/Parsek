@@ -739,7 +739,7 @@ Done:
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
   docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing.
+  nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   chutes counts as landed (both unit tests only so far).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
@@ -783,7 +783,6 @@ In work (owner's go 2026-12-28), not supported yet:
 
 - **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
   check of the part packs that probably work already, and RealPlume as a job of its own.
-- **Impact!** - the shots of its gun and its large spectrometer are built, the test flight is owed.
 
 Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
 Textures Unlimited, interstellar engines.
