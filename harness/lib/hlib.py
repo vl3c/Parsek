@@ -12389,13 +12389,21 @@ KSP_SETTINGS_SPEC_KEY = "kspSettings"
 # `exclusive = true`: the lane moves the OS cursor or takes the foreground, so the
 # parallel runner (tools/parallel_runner.py, lib/parallel.py) flies it alone, last.
 EXCLUSIVE_SPEC_KEY = "exclusive"
+# `ghostSamples = "all"` or tree ids separated by commas: KSP boots with
+# PARSEK_GHOST_SAMPLES, the flight scene writes what it drew of the ghosts of those trees
+# (Source/Parsek/Controllers/GhostSampler.cs) and the file lands in the run's `_shots` folder.
+# Any lane may set it: nothing else of the run changes.
+GHOST_SAMPLES_SPEC_KEY = "ghostSamples"
+GHOST_SAMPLES_ENV = "PARSEK_GHOST_SAMPLES"
+GHOST_SAMPLES_FILENAME = "parsek-ghost-samples.jsonl"
+_GHOST_SAMPLES_RE = re.compile(r"^(all|[0-9A-Za-z_-]+(,[0-9A-Za-z_-]+)*)$")
 # `ledgerTracing = true`: the settings sidecar is staged with ledgerTracing on, so the
 # ledger walk prints its row lines from the very first load on (a SetSetting step comes
 # after that load's walks). A lane that reads a walk row line needs one of the two.
 LEDGER_TRACING_SPEC_KEY = "ledgerTracing"
 RUNTIME_SPEC_KEYS: Tuple[str, ...] = (
     "budgetSeconds", SCREEN_RESOLUTION_SPEC_KEY, KSP_SETTINGS_SPEC_KEY,
-    EXCLUSIVE_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
+    EXCLUSIVE_SPEC_KEY, GHOST_SAMPLES_SPEC_KEY, LEDGER_TRACING_SPEC_KEY)
 
 # The heads of the lines a ledger walk prints for each row (C# RunWalkWithRowLinesGated:
 # Verbose, and off unless ledgerTracing is on). With tracing off a `required` pattern on one
@@ -12470,12 +12478,22 @@ def validate_screen_resolution(runtime: Dict) -> List[str]:
     if EXCLUSIVE_SPEC_KEY in runtime and not isinstance(runtime[EXCLUSIVE_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (EXCLUSIVE_SPEC_KEY, runtime[EXCLUSIVE_SPEC_KEY]))
+    if GHOST_SAMPLES_SPEC_KEY in runtime and spec_ghost_samples({"runtime": runtime}) is None:
+        errors.append("runtime.%s: %r must be \"all\" or tree ids separated by commas"
+                      % (GHOST_SAMPLES_SPEC_KEY, runtime[GHOST_SAMPLES_SPEC_KEY]))
     if LEDGER_TRACING_SPEC_KEY in runtime and not isinstance(
             runtime[LEDGER_TRACING_SPEC_KEY], bool):
         errors.append("runtime.%s: %r must be true or false"
                       % (LEDGER_TRACING_SPEC_KEY, runtime[LEDGER_TRACING_SPEC_KEY]))
     errors.extend(validate_ksp_gameplay_settings(runtime))
     return errors
+
+
+def spec_ghost_samples(spec: Dict) -> Optional[str]:
+    """What PARSEK_GHOST_SAMPLES is for this spec, or None (no sampling, or a value
+    validate_spec refuses)."""
+    value = (spec.get("runtime") or {}).get(GHOST_SAMPLES_SPEC_KEY)
+    return value if isinstance(value, str) and _GHOST_SAMPLES_RE.match(value) else None
 
 
 def spec_screen_resolution(spec: Dict) -> Optional[Tuple[int, int]]:

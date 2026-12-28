@@ -268,6 +268,9 @@ class LogTests(_Box):
         self.assertTrue(text.endswith("0004999\n"))
         self.assertIn("30000 bytes left out", text)
         self.assertLess(len(text), 10200)
+        # Line by line nothing has to be left out.
+        with mock.patch.object(hlib, "ARTIFACT_LOG_CAP_BYTES", 10000):
+            self.assertEqual(["%07d" % i for i in range(5000)], list(slimrun.log_lines(path)))
 
     def test_the_gui_mirror_and_the_efficiency_tool_follow_the_pointer(self):
         rid = "2026-12-27_1556_GUI-1-census-ksc"
