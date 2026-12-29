@@ -125,10 +125,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
-# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact! and
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate and
 # KerBalloons, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101 and PP-105,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1 and of BLN-1
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120 and of BLN-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -159,20 +159,22 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
-# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
+# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
-# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT);
+# with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
-# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
-# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-background is stock-minimal plus Background Resource Processing, KSPBurst with its
+# compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
+# BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
 # modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
 # times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
 # modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host

@@ -238,6 +238,23 @@ Background Resource Processing (Phantomical, MIT, read at 0.3.4; the release mat
 
 **Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`BackgroundResourceBridgeTests`) and lane PP-130 on `modded-background`, live-proven 2026-12-28.
 
+## BonVoyage (rovers and boats that drive while you are away)
+
+BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the source) drives an unloaded, landed or floating ship, or a kerbal, to a target the player picks. It needs ModuleManager. Parsek reads it by name (`BonVoyageBridge`) and never moves a ship itself.
+
+- **How it drives.** `BonVoyage.Instance.BVControllers` holds one `BVController` per ship with its part module, made at the start of a flight, Space Center or Tracking Station scene and nowhere else. Once per real second it moves each unloaded ship with an order (`active`) along `path`, whose corners stand every `PathFinder.StepSize` = 1000 m, straight in between, and writes the ship's place, `distanceTravelled` and the clock `lastTimeUpdated` into the save. A loaded ship is never moved.
+- **What Parsek records.** Recordings hold loaded ships only, so without help a replay stands where the player left the rover and jumps to where the player found it again. `AwayDriveLog` looks at the controllers once per real second and keeps the start, the path's corners, the stops and the end, about one point per kilometre, in the save node `AWAY_DRIVES` (additive).
+- **Where the drive goes** (`AwayDriveInsert`, at the commit of the next visit; a committed recording is never changed). A visit that starts a recording of its own gets the drive as another recording before it: committed ship, drive, visit. The drive has no Fly or Stash button and no crew end state, and a visit that is dropped leaves the drive in the log. A visit that flies the committed recording on, or a ship of the same flight that drove off in the background, gets the drive into the hole where nothing was sampled.
+- **What it looks like.** The ship stands on the ground at its own height over the terrain, nose along the way, tilted with the slope.
+- **Orders.** An order given, changed or cancelled during a visit leaves no trace in a recording, so it counts as a change of its own and the visit is kept (`SwitchSegmentNoOpClassifier`). The change is kept in the same save node until the visit is committed, so a quickload does not lose it.
+- **Ships Parsek puts back.** The mod makes controllers at a scene's start only, so a ship put back with an order would stand until the next scene. Parsek makes the controller at once (`StartController`, with the mod's own `Create`).
+- **Loads.** The log belongs to the loaded world: a cold load (F9 and every Load menu are cold) takes the save's copy, every other load (a revert, a rewind, a scene change) forgets the points after the loaded world's UT (`LoadStateCategory.AwayDrives`), since the ship drives that stretch again.
+- **A time jump** does not stop a drive: the rover drives through the skipped time, as a ship in orbit flies on.
+- **A route's depot on a drive.** The route waits while the depot stands more than 100 m from its place and goes on when it is back (`RouteBaseGate`, which reads the live ship's place, the one the mod writes; read, not flown with the mod).
+- The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
+
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
+
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
 A ghost map vessel (the one-part ProtoVessel behind a ghost's stock map icon) is kept unloaded
@@ -854,6 +871,32 @@ Known gap. A result not yet sent or recovered, on a ship that belongs to an earl
 
 **Status:** xUnit-proven (`GunShotRecordingTests`, `PartPackModuleTests`). In-game cells `ImpactParts` (2, FLIGHT, each skips without the mod), lanes PP-91 (`2026-12-28_1730`) and PP-92 (`2026-12-28_1754`) on the `modded-parts` install, both green: every part and the unfolded spectrometer look right beside their ghosts, and both shots got a recording of their own.
 
+## Orbit decay and station keeping mods
+Read 2026-12-28 from their sources and against decompiled stock 1.12.5: Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach), Orbital Keeper 2.3.3 (Aebestach), Orbital Decay - Next 1.0.0 (superheavybooster) and Station Keeping 0.2.3.2 (linuxgurugamer). The 3.1.0 release of the first matches its source at the tag (all 155 methods; no network access, no Harmony patch; writes only its own `Settings.cfg`; loads Kerbalism's files when that is installed). The other three downloads are not compared.
+
+What each did to a replay's marker on the map, which is a real unloaded vessel to every mod:
+
+- **Space Weather and Atmospheric Orbital Decay.** Lowered it (every frame in flight, the Tracking Station and the Space Center, below 10 atmosphere depths) and, once it was in the air, counted down 60 s and removed it with `Vessel.Die()`. A marker weighs almost nothing, so it fell fast. A changed orbit stayed wrong until the replay's next recorded orbit, because Parsek writes a marker's orbit only when its own recorded one changes.
+- **Orbital Decay - Next.** Lowered it in flight, below 3,000 km.
+- **Orbital Keeper.** Listed it among your ships and saved settings for it. It never moved it: a marker has no engine.
+- **Station Keeping.** Nothing. It acts on a click in the Tracking Station, and a marker has no engine or RCS to pay with.
+
+What Parsek does (todo ORBIT-DECAY-MODS-MOVE-REPLAYS):
+
+- `OrbitModFence.Gates` (`Patches/GhostOrbitModFencePatch.cs`): each of the first three mods asks one method of its own whether a vessel counts. For a replay's marker and the far watch camera Parsek answers no. Another mod of the kind is one row there. A method that is gone is named in the log.
+- `GhostVesselDiePatch`: `Vessel.Die()` on a marker or on the camera is refused unless Parsek itself removes it (`BeginGhostTeardown`), whichever mod asks. One log line per mod. A scene change or a load does not call `Die()`, so markers go with their scene as before.
+
+Your real ships sink and burn up as the mods intend:
+
+- **Station of a route or a loop.** The rule of `route-and-loop-rules.md`, "When a station counts as moved": more than about 500 m lower in low orbit holds the route until the station is back, and a loop goes on with a ghost of the station. Keep a route's station up. Orbital Keeper's default tolerance of 5% lets it sink much further than 500 m, so set a tighter one.
+- **Rewind.** The orbit is the one in the save of that time, and the mod lowers it again from there. The mods keep no progress of their own that a rewind misses.
+- **Recording.** A recorded ship you do not fly is recorded on the orbit the mod gives it (`BackgroundRecorder.MovedOrbit.cs`). The ship you fly keeps the orbit it had when the warp began: todo FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT.
+- **A ship put back** at the end of its recording gets its recorded orbit; nothing acts on it before that. One that then burns up at the Space Center or in the Tracking Station stays lost, also after a rewind.
+
+**Do not install Orbital Decay - Next.** By reading, its own faults, with or without Parsek: it is about 50 times stronger in time warp (one step per second of game time, sized by the warped physics step), it adds a world velocity to an orbit velocity, which tilts the orbit, and it divides by a mass that stock has probably not set on a ship that was never loaded, after which stock removes the ship for its broken orbit.
+
+**Status:** xUnit-proven (`OrbitModFenceTests`); in-game cells `OrbitMods` passed with Space Weather and Atmospheric Orbital Decay 3.1.0 installed (lane PP-134 green, `2026-12-28_2322`). The other two hooks are not flown.
+
 ## Kerbin Environmental Institute (KEI) - free science of the space center
 Version 1.2.10.7, read 2026-12-28 from its source and against decompiled stock 1.12.5. The compared parts of the GitHub download decompile to that source, and the zip has CKAN's hash. No network, no Harmony patch, no files written.
 
@@ -933,6 +976,26 @@ Known gaps, none worth its own code today:
 - HabTech2's arms get these ports from a patch of ConnectionSystem. The two are not on one test install together, so that pair is read, not flown.
 
 **Status:** xUnit-proven (`DockingPortModulesTests`, `DockedEndSwitchTests`). In-game cells `InfernalArms` (3, FLIGHT, skip without the mods), lane PP-101; the Canadarm parts beside their ghosts, lane PP-100. Both green 2026-12-28, PP-101 on its second flight: the first one compared the hinge part of the walked arm, which the mod turns with its other half, instead of the two halves the player sees.
+
+## Dock Rotate - docked ships and motors that turn
+Todo DOCK-ROTATE-TURNS, owner go 2026-12-28, version 1.12.1.57 (github.com/peteletroll/DockRotate, MIT). Read 2026-12-28 from its source; the release DLL, decompiled, matches it. The recording and the replay are those of KSP's own port rotation: `docs/dev/dock-undock-recording-structure.md` 2.3.
+
+The mod puts `ModuleDockRotate` on every docking port and has motor parts with `ModuleNodeRotate`, which turn what hangs on one of their attach nodes (or themselves, when they hang by that node). Both turn the real parts against each other, smoothly or in steps, without a limit.
+
+| | |
+|---|---|
+| A turn from either port, smooth, stepped, endless or with counter-rotation | recorded and replayed |
+| Snap and auto-snap | the same turns, so nothing of their own |
+| A motor (`MotorPoint`, or any part with `ModuleNodeRotate`), also one that is turned itself | recorded and replayed |
+| A motor that turns a strut's end or a part on its surface node | recorded and replayed: the node is found by the name or the partner the mod saved |
+| Its struts and autostruts | nothing: it relaxes and restores them itself, and a ghost has none |
+| A weld (an engineer on EVA, "WELD") | no separation and no explosion; the ports are gone on the replay, with a gap where they were |
+| Turning during time warp on rails | the mod stops a turn before the ship goes on rails |
+| KSP's own rotation on the same port | the mod refuses to turn a port whose stock angle is not zero; both are recorded alike |
+
+Safe to install beside Parsek: it changes no save data of ours, and a ghost carries no modules it could turn. Its weld (`JointWelder`) is patched by name (`Patches/DockRotateWeldPatches.cs`); with another version whose names differ, the main menu notice says that flight recording may miss it.
+
+**Status:** xUnit-proven (`JointTurnTests`, `JointWeldTests`). In-game category `DockRotate` (4, FLIGHT, skips without the mod) on `modded-parts`, lane PP-120, green 2026-12-28 (`2026-12-28_2148`).
 
 ## KerBalloons Continued - balloons
 Todo KERBALLOONS-SUPPORT, version 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT), read 2026-12-28 from its source; the DLL of the GitHub release decompiles to it. It needs B9PartSwitch, Toolbar Controller, ClickThroughBlocker and SpaceTuxLibrary. All names and rules are in `Recording/KerBalloonModule.cs`.

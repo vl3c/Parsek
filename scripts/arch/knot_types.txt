@@ -12,6 +12,7 @@ ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
 ArrivalTurnSource                       cut 1
 AttemptDiscardSummary                   core
+AwayDriveInsert                         core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
@@ -86,6 +87,7 @@ DockedStay                              core
 DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
+EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with ClimbToStation
 EndpointOwner                           cut 4

@@ -227,6 +227,13 @@ namespace Parsek
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
                 return false;
 
+            // A drive order given, changed or cancelled (BonVoyage): the ship goes elsewhere because of this visit.
+            if (BonVoyageBridge.OrderChangedSince(segment, segment.StartUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
+
             // A docking happened (redundant with the Docked part event + dock
             // child branch point, kept as a cheap defense).
             if (segment.DockTargetVesselPid != 0)
@@ -417,6 +424,13 @@ namespace Parsek
             // A lab paid science since the resume; a payout of the committed history does not count.
             if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled since the resume (BonVoyage).
+            if (BonVoyageBridge.OrderChangedSince(segment, sinceUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // Any track section that extends past the resume anchor must be boring.
             if (segment.TrackSections != null)

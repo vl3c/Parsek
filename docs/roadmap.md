@@ -738,8 +738,9 @@ Done:
   ReStock+, Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
-  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
+  docks are recorded as KSP sees them (its pipes are not drawn on replays); ships and motors that
+  Dock Rotate turns do so on replays; Station Science needs nothing; the shots of Impact!'s gun fly
+  on replays and its large spectrometer unfolds (1.0.7).
 - **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
   is let out or bursts.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
@@ -768,7 +769,8 @@ Done:
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
 - **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
-  ship's tanks as they are now, and a time jump makes nothing.
+  ship's tanks as they are now, and a time jump makes nothing. BonVoyage: replays show the drives
+  rovers and boats made while nobody flew them.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
@@ -787,6 +789,8 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
+- **Orbit decay** - Space Weather and Atmospheric Orbital Decay, Orbital Keeper and Orbital Decay -
+  Next leave replays on the map alone (1.0.7; flown with the first of them).
 - **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.

@@ -1555,6 +1555,11 @@ default = "scoped"
 reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
 
 [[type]]
+name = "Parsek.JointWeld"
+default = "scoped"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
+
+[[type]]
 name = "Parsek.EvaConstructionPickupScope"
 default = "scoped"
 reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
@@ -1671,6 +1676,21 @@ reason = "the paths of a unit's windows, worked out from the terms they are aske
 [type.fields]
 kept = "process: at most 256, found again only by equal terms (orbits, times and room), so a load can never read another save's"
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
+
+[[type]]
+name = "Parsek.AwayDriveLog"
+default = "save"
+reason = "Replace installs the save's drives on a cold load; a load back in time drops what lies after the loaded world's UT"
+
+[[type]]
+name = "Parsek.BonVoyageBridge"
+reason = "the types and members of the mod BonVoyage, and what its controllers of the loaded world were seen doing"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's types, null without the mod"
+nextSampleRealtime = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+orders = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+driving = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
 
 [[type]]
 name = "Parsek.BorrowedFocus"

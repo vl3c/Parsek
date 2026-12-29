@@ -71,6 +71,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -224,6 +230,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -355,6 +367,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -485,6 +503,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -616,6 +640,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)
@@ -769,6 +799,12 @@
     jetpackDeployedParts=count=0
     jettisonNameRawCache=count=0
     jettisonedShrouds=count=0
+    jointTurns=
+      partCount=0
+      sources=null
+      tracks=count=0
+      turningChildren=count=0
+      vessel=null
     lastRcsThrottle=count=0
     lastRecordedUT=-1
     lastRecordedVelocity=(0,0,0)

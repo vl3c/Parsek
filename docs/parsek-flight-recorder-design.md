@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, a mod arm that changes the end it is docked by, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
 
 ```
 PartEvent
@@ -1212,6 +1212,15 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 8. A kept recording loses its idle end. At every merge the latest recording of each vessel is cut to about ten seconds after its last real activity, so its ghost does not sit still longer than it needs to before the real vessel takes over (a recording too short to cut, or whose end still changes its resources or its resting state, keeps its end). This applies whenever the recording was added in the vessel's life. An idle stretch at the start of a later recording is kept: the vessel is a ghost until its last recording ends either way, so cutting it would change nothing the player sees.
 9. Dropping a recording never takes away anything already earned. Contracts, milestones, lab science and other earnings the game already paid stay in the career (the discard re-homes them), and a merge only adds.
 10. A separation of a vessel you switched to but Parsek does not record yet (an undock or a decoupler firing) is a change: the watched vessel starts recording on the next frame, ahead of the settle wait, and the piece that came off gets its own recording from the separation (owner ruling 2026-11-18, never drop a separation). The watch captures the separated vessel at the split (`ParsekFlightPostSwitchAutoRecord.TryCapturePostSwitchStructuralSplit`) and feeds it to the crash coalescer once the recording runs.
+
+**Game rules: a ship that drives while you are away** (the mod BonVoyage; owner go 2026-12-28; `AwayDriveLog`, `AwayDriveInsert`; details in `docs/dev/mod-compatibility-notes.md`, "BonVoyage").
+
+1. A drive the mod made while nobody flew the ship is shown on replays: the ship rolls over the ground from where you left it to where you found it.
+2. The drive joins the timeline with your next visit to the ship. Flights already on the timeline are not changed by it.
+3. A visit that is dropped because nothing changed takes no drive with it: the drive waits for the next visit. Giving, changing or cancelling a drive order is a change.
+4. A drive you have not visited yet is not on the timeline. After a rewind to before it, the real ship comes back at the end of its last flight, with its order, and drives again.
+5. The drive has no buttons of its own (no Fly, no Stash) and decides nothing about the crew; the visit after it does.
+6. A Parsek time jump does not stop a drive: the ship has driven on when the jump ends.
 
 ### 5.5 Scene Changes
 

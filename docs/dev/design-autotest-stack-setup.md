@@ -423,7 +423,7 @@ worktree before a campaign flight, since two worktrees' builds never hash the sa
 four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
 ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
 Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
-`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (green
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-4 (the first three green
 2026-12-25). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
 `stock-minimal`, as `stock-tree` above.
 
@@ -454,10 +454,10 @@ profile of its own because the patch removes stock `ModuleParachute` from those 
 which would change what the modded-restock lanes photograph. kRPC port base 50120. The D17
 registry dimension stays `modded-compat`'s.
 
-`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus twenty
+`modded-parts.toml` (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY) is `modded-restock` plus
 pinned optional mods: TweakScale Rescaled, Station Parts Expansion Redux, SystemHeat, the eight
 Near Future packs, DMagic Orbital Science and Kerbal Planetary Base Systems (both 2026-12-22), SCANsat with
-KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), Impact! (2026-12-28), appended after modded-restock's own, and its own `instanceDir`
+KSPTextureLoader, KAS, Station Science and Infernal Robotics Next with its two plugins (2026-12-23), HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Impact! and Dock Rotate (2026-12-24 to 2026-12-28), appended after modded-restock's own, and its own `instanceDir`
 (`automation/modded-parts`); every other key is modded-restock's, which
 `test_provlib.ModdedPartsProfileTests` asserts key for key. The base is modded-restock rather than
 modded-compat because both carry B9PartSwitch and KSPCommunityFixes and the only difference is
@@ -600,7 +600,8 @@ that write into the one folder `000_KSPBurst`, so their pins own single entries 
 (`000_KSPBurst/com.unity.burst@1.7.4.zip`). Zips 0.41 GB, nearly all of it the compiler, which KSPBurst
 unpacks into the instance's `PluginData` on the first boot after a provision.
 `test_provlib.ModdedTerrainProfileTests` asserts every other key equal to stock-minimal's. kRPC port base
-50500. Lanes BPQ-1 and BPQ-2.
+50500. Lanes BPQ-1 and BPQ-2. It also carries Space Weather and Atmospheric Orbital Decay 3.1.0, a guest for lane
+PP-134 (todo ORBIT-DECAY-MODS-MOVE-REPLAYS).
 
 `modded-range.toml` (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT) is `stock-minimal` plus one pinned mod,
 Physics Range Extender 1.22.0 (23 KB, no dependencies) with its own default settings, 100 km. It is an
@@ -635,9 +636,10 @@ stock-minimal's. kRPC port base 50520. Lanes SGA-1 and SGA-2.
 
 `modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
 Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
-`modded-terrain`, each pinned: the install for mods that change ships while the player is away.
+`modded-terrain`, and BonVoyage 1.5.1.4, each pinned: the install for mods that change ships while the
+player is away.
 `test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
-base 50620. Lane PP-130.
+base 50620. Lanes PP-130 and PP-131.
 
 `modded-rescale.toml` (2026-12-28, todo RESCALED-SYSTEMS-SUPPORT) is `stock-minimal` with the stock planets
 and their orbits 2.5 times larger: Sigma Dimensions 0.11.7 (pin `sigmadimensions`), Kopernicus 257 and
