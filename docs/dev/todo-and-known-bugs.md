@@ -904,11 +904,12 @@ A mod's Add and transfer methods are refused at their entry instead (`ShouldAllo
 
 ---
 
-## KAC-JUMP-TO-SHIP-SKIPS-GATES: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; mod support, low; OPEN]
+## ~~KAC-JUMP-TO-SHIP-SKIPS-GATES~~: Kerbal Alarm Clock's Jump to Ship button skips Parsek's switch rules, and from the Tracking Station it can open the wrong ship [FOUND 2026-12-28 by reading the mod's source, not seen in the game; FIXED 2026-12-28 (1.0.7), unit test, lane KAC-1 green, run `2026-12-28_1518`; mod support, low]
 
 - Kerbal Alarm Clock 3.14.2.7, `KerbalAlarmClock_WindowAlarm.JumpToVessel`. In flight it stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` calls `FlightGlobals.SetActiveVessel`: no Re-Fly check, no merge / discard step, no switch intent. A far watch and a Mission Rewatch are covered (`CameraDroneSwitchTokenPatch`).
 - Outside flight it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`. The save has no ghosts (`GhostMapPresence.StripFromSave`), the live list has them, so each ghost before the ship in the list opens the ship one place further on. A ship held for a later flight can be flown, too.
-- Direction: the rules stock's alarm dialog has (`AlarmJumpSwitchPatch`): a prefix on the mod's own method, found by name as `KerbalEngineerSwitchPatch` is; in flight `PrepareOwnedVesselSwitch`, elsewhere `DecideLive` and `PrepareNonFlightSwitch`. One pull request, one lane after KER-1, the mod in `modded-parts`.
+- Fix: the rules of the stock alarm dialog's Jump. In flight `KerbalAlarmClockSwitchPatch` reads the stored ship at the start of the worker and decides as `KerbalEngineerSwitchPatch` does; elsewhere `KerbalAlarmClockJumpPatch` refuses or strips the ghosts and arms the Fly intent before the mod saves (`AlarmJumpSwitchPatch.DecideLive`, `PrepareNonFlightSwitch`). An intent is cleared again when the mod could not save. Another shape of the mod: one warning, no patch.
+- Compatibility notes: "Kerbal Alarm Clock".
 
 ---
 
@@ -936,22 +937,17 @@ What each part does today is in `mod-compatibility-notes.md`, "KIU Pack". What t
 
 ---
 
-## LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, visual; owner go 2026-12-28 "Yes, all three marks", after the current bug fixes; OPEN]
+## ~~LOSKET-MARKS-ON-REPLAYS: with the mod Losket, a replayed ship stays clean where the real one was scorched, sooty or dusty~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question; mod support, visual; owner go 2026-12-28 "Yes, all three marks"; DONE, LIVE-PROVEN 2026-12-29 by lane PP-151 (`2026-12-29_1215`)]
 
-What the mod does and what works today is in `mod-compatibility-notes.md`, "Losket". The plan, all from reading:
+What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing new is recorded and no save changes.
 
-- **Where the marks come from.** The totals the mod saved in the snapshots: the start, the end, and the fresh start snapshot of each piece that separated, undocked or docked. Old recordings made with the mod gain marks and files do not grow. A total that is lower at the end than at the start (an engineer cleaned the part, water or wind took the dust off) has no known moment: leave it out or keep the start value.
-- **When they appear.** Scorch: one heat curve for the whole flight, summed once along the recorded path when the ghost is built, never frame by frame (the reentry effect skips frames in warp, out of range and after a jump). The mod counts `1.83e-4 * sqrt(density) * speed^3` above 5000, from 200 m/s up. Soot grows while the recorded engines run, dust while they run low over the ground. An even blend over time is wrong: landing dust would show on the way out. The marks then hang on the time alone, so a loop, a jump and a rewatch start again from the marks at the start.
-- **Pieces of one flight.** The optimizer copies the start snapshot to the second piece and moves the end snapshot to the last, so the curve has to run over the whole row of pieces.
-- **A start snapshot that is really the end.** Where the start was not captured, `GhostVisualSnapshot` is a copy of the end snapshot and cannot be told apart (`GhostVisualBuilder.SnapshotBaselineTrustedForBuildType`). Such a ghost would leave the pad scorched.
-- **No end snapshot** (destroyed, recovered, replay only, and with automatic merge any ending but landed, splashed, orbiting or escaping): scorch can come from the path with the mod's formula. Which parts were shielded, how hot they got and the player's scorching rate (0.1 to 10) are then not known, and soot and dust stay as at the start. The copy in memory is also dropped once the end has passed, so read the saved file before taking null for "no end".
-- **Drawing.** The mod's own overlay code by reflection, as with Firefly's flames; it has no interface for other mods, so a new version can break it, and ghosts then stay clean with one warning. `LosketOverlayRig.CreateForTiles` takes a part and a list of renderers. It uses the part's whole transform and its `partInfo` (for the place a moving mesh had when it was marked), so a stand-in must sit at the root of the ghost part and carry one; not tried. It does not filter meshes (canopies, flames, glows, interiors) as the mod does for its own parts, and it clears earlier overlays under the same mesh, so three kinds of marks need care. Else write the shader values ourselves; the license allows it.
-- **A ship that turns.** The mod gives the shader the direction of the marks in world space and sends it again every frame, with a matrix for a mesh that moved. Without that the scorch slides round the hull. By reading, giving the direction and `_WorldToRest` in the part's own space would spare most of it; not tried.
-- **What every overlay must respect.** The hull walkers (`GhostNotHull`), the owner of every material made (`GhostAssetOwner`) and the reduced ghost (`ReduceGhostFidelity`).
-- **Cost.** One more drawn copy of each mesh for each kind of mark, up to three. Not measured. Only on the nearest ghosts.
-- **Other visual mods.** The overlay goes on last, over the final material: the mod picks its Deferred shader by that material. Its author lists Deferred, ReStock and Textures Unlimited (1.6.0.26 and later) as tested. Textures Unlimited swaps the material itself, so the two share no code, only the order.
-- **Not advised for now: recording marks as they form.** 100 parts with 10 steps each are 1000 part events, 28 KB before compression, for one number per step. Soot and dust also keep a direction, a color and more (8 to 13 numbers), so several times that.
-- Size: two pull requests (scorch with the drawing, then soot and dust) and a test install with the mod. First measure the frame cost; if it is too high, only nearby replays show marks.
+- Code: `GhostMarkState` (what a saved part holds), `GhostMarkPath` (when along the flight), `GhostMarkPlan` and `GhostMarkSource` (each part's marks at any moment, kept per recording until the store changes), `GhostMarkLook` (the mod's shader parameters), `LosketBinding` (the mod's drawing by name), `GhostMarkBuilder` (when the ghost is built) and `GhostMarks` (on the ghost).
+- Cost, by design: one more drawn copy of a mesh for each kind of mark it ever wears; a still mark is not touched again, a growing one is written in steps of 1 % of cover, and at most 24 marks a frame are set up anew. Measured 2026-12-29 (PP-151, five ghosts with 300 marks): a frame is 16.78 ms without marks, 16.82 with still and 16.81 with growing ones, the marks' own share 0.007 and 0.330 ms; the first ghost takes 41 ms to build, a later one 19. So `GhostMarks.MaxDistanceMeters` stays 2.5 km.
+- First flight 2026-12-29_1121: a ghost's marks had no direction, spot, flow or dust colour. Stock writes a part module's vectors and rotations as `(x, y, z)` (`BaseField.GetStringValue`) and `GhostMarkPart` read only `x,y,z`; it reads both now.
+- Second flight 2026-12-29_1142: ship and ghost look the same in the pictures; soot lacked the part's tile settings (`_TileSeed`), which the mod hands over and its shader does not use for soot. `GhostMarkLook.Fill` sets them now.
+- The mod wants a `Part`. One stands on the hidden ghost part for the length of the call and never wakes; the first cell checks that the game's list of parts stays as it was.
+- Tests: `GhostMarkTests`; in game the category `ReplayMarks`: a marked ship beside its ghost (every shader value, then pictures after the ghost has turned), an entry with a dropped stage, the cost.
+- Together with Textures Unlimited (its owner's go is of 2026-12-28): the marks go on last, over the final material, and share only that order.
 
 ---
 

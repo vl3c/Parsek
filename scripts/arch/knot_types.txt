@@ -136,6 +136,8 @@ GhostIconClickPatch                     cut 2
 GhostMapPlacementResolver               core
 GhostMapPresence                        core
 GhostMapWatchHelper                     cut 2
+GhostMarkBuilder                        core
+GhostMarkSource                         core
 GhostNearVesselTrace                    cut 2
 GhostOrbitArcPatch                      core
 GhostOrbitLinePatch                     core

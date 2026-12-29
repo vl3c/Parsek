@@ -395,6 +395,8 @@ namespace Parsek
             GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
                 pid => FindGhostPartTransform(build.root, pid));
             AttachJointTurns(build, rec);
+            // Last: it lies over every mesh the ghost has.
+            GhostMarkBuilder.AttachAll(build, rec);
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult

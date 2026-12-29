@@ -1405,6 +1405,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The ship a recording ended as, for a reader that only looks: the one in memory, else a copy read
+        /// from its own sidecar and not kept, so the recording stays as it was. Null when there is none.
+        /// </summary>
+        internal static ConfigNode ReadVesselSnapshotWithoutKeeping(Recording rec)
+        {
+            if (rec == null || rec.VesselSnapshot != null) return rec?.VesselSnapshot;
+            if (string.IsNullOrEmpty(rec.RecordingId) || rec.VesselSnapshotGivenAway) return null;
+            string path = RecordingPaths.ResolveSaveScopedPath(
+                RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId));
+            if (string.IsNullOrEmpty(path)) return null;
+            path = ResolveLazyVesselSnapshotPath(rec, path);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            return SnapshotSidecarCodec.TryLoad(path, out ConfigNode node, out SnapshotSidecarProbe probe) && probe.Supported
+                ? node : null;
+        }
+
+        /// <summary>
         /// A debris recording committed by a build before todo
         /// REPLAY-ORBITING-DEBRIS-NOT-RESTORED had its spawn snapshot dropped at commit (debris
         /// was ghost-only then), so it never got a <c>_vessel.craft</c>. Its ghost snapshot is
