@@ -261,9 +261,9 @@ namespace Parsek.Tests
             Assert.False(engine.HasGhost(fi));
         }
 
-        // catches: a landed ghost the warp hid once and that then stayed invisible for the rest of the pause.
+        // catches: a landed ghost that a warp hid, for the warp or for the rest of the pause.
         [Fact]
-        public void StandingGhost_HiddenByAWarp_IsShownAgainAfterIt_ButNotWhileItIsFarOrHasNoPlace()
+        public void StandingGhost_StaysDrawnAtAnyWarp_ButNotWhileItIsFarOrHasNoPlace()
         {
             Recording first = Piece("a", 100, 200, 0), next = Piece("b", 5000, 5500, 1);
             int fi = IndexOf(first), ni = IndexOf(next);
@@ -293,7 +293,7 @@ namespace Parsek.Tests
             }
 
             Assert.True(ShownAt(201, 1f, queue: true));
-            Assert.False(ShownAt(1000, 1000f));
+            Assert.True(ShownAt(1000, 1000f));
             Assert.True(ShownAt(2000, 1f));
             Assert.Contains(logLines, l => l.Contains("Standing ghost shown") && l.Contains("id=a"));
 

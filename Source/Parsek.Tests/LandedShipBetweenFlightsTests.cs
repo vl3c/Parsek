@@ -124,7 +124,8 @@ namespace Parsek.Tests
             string line = logLines.Single(l => l.Contains("stands where it ended for the later recording"));
             Assert.Matches("#" + fi + " .* id=first endUT=200\\.0 until=5000\\.0 takeover=#" + li + " id=later orbit=none:" + ending, line);
             Assert.Equal(watched, line.Contains("Watch hold extended: the watched ghost "));
-            Assert.False(ShownAt(1000, warp: 1000f));
+            Assert.True(ShownAt(1000, warp: 1000f));    // it does not move: a warp hides it no more than a parked ship
+            Assert.True(engine.StandsPastItsEnd(fi, first, 1000));
             Assert.True(ShownAt(2000));
             world.Distance = 500000;
             Assert.False(ShownAt(2001));
@@ -144,6 +145,7 @@ namespace Parsek.Tests
             Assert.False(engine.HasGhost(fi));
             Assert.Empty(policy.continuationCoasts);
             Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 5000.1));
+            Assert.False(engine.StandsPastItsEnd(fi, first, 5000.1));
             Assert.Equal(watched ? new[] { "transfer:" + li } : new string[0], calls.Where(c => c.StartsWith("transfer:")));
         }
 

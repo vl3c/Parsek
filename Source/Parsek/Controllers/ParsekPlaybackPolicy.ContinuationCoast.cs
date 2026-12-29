@@ -871,15 +871,24 @@ namespace Parsek
         }
 
         /// <summary>The engine's held test for a coasting slot.</summary>
-        private bool IsContinuationCoastIndex(int index)
+        private bool IsContinuationCoastIndex(int index) => ContinuationCoastAt(index) != null;
+
+        private bool IsStandingCoastIndex(int index)
+        {
+            ContinuationCoast coast = ContinuationCoastAt(index);
+            return coast != null && coast.Stands;
+        }
+
+        private ContinuationCoast ContinuationCoastAt(int index)
         {
             if (continuationCoasts.Count == 0)
-                return false;
+                return null;
             var committed = RecordingStore.CommittedRecordings;
             if (index < 0 || index >= committed.Count || committed[index] == null
                 || string.IsNullOrEmpty(committed[index].RecordingId))
-                return false;
-            return continuationCoasts.ContainsKey(committed[index].RecordingId);
+                return null;
+            continuationCoasts.TryGetValue(committed[index].RecordingId, out ContinuationCoast coast);
+            return coast;
         }
 
         /// <summary>
