@@ -242,6 +242,58 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // A recording that ends on the way out of its last planet goes on along its predicted orbits, out of the planet's space and
+        // round the Sun. Each launch leaves the planet at another time and turned: from the edge on it flies the orbit its own way out
+        // leads to, in flight and on the map.
+        // catches: the ship standing still over the planet from the edge on, until the launch was over (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET).
+        [Theory]
+        [InlineData(Moho, "Moho")]
+        [InlineData("kerbin-past-eve-burn-moho", "Moho")]
+        public void APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun(string name, string planetName)
+        {
+            const double Goes = RetouchedFlights.GoesOnSeconds;
+            var bodies = (ITourBodies)world.Bodies;
+            TourBody planet = bodies.Find(planetName), sun = bodies.Find("Sun");
+            double edge = double.NaN;
+            string left = null;
+            LoopFlight flight = Tour(name, f => left = RetouchedFlights.LeaveTheLastPlanet(f.Committed, bodies, planetName, out edge).RecordingId);
+            int member = flight.Committed.FindIndex(r => r.RecordingId == left);
+            var probe = new ReplayProbe(flight) { FollowsPredictedEndings = true };
+            foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
+            {
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(flight.Unit, launch.Cycle, out double recordedTo));
+                double leaves = recordedTo + edge - flight.Unit.SpanEndUT;
+                Vector3d Drawn(double live)
+                {
+                    ProbeGhost g = probe.Flight(live).Single(s => s.Member == member && s.Cycle == launch.Cycle);
+                    Assert.True(g.Placed, g.Reason);
+                    Assert.Equal(edge + live - leaves, g.ReplayUT, 3);
+                    Assert.True(probe.Map(member, live, out ProbeGhost map));
+                    Assert.True((map.Pos - g.Pos).magnitude < 5.0, FormattableString.Invariant($"map {(map.Pos - g.Pos).magnitude:F0} m off, {live - leaves:F0} s from the edge"));
+                    return g.Pos;
+                }
+                // Where the turned way out leads: from what is drawn just inside the edge.
+                const double Inside = 60.0, Step = 1.0;
+                double inside = leaves - Inside;
+                Vector3d before = Drawn(inside - Step), here = Drawn(inside), after = Drawn(inside + Step);
+                planet.StateAt(inside - Step, out Vector3d planetBefore, out _);
+                planet.StateAt(inside, out Vector3d planetHere, out _);
+                planet.StateAt(inside + Step, out Vector3d planetAfter, out _);
+                Assert.True(TwoBodyOrbit.TryCreate(here - planetHere, (after - planetAfter - before + planetBefore) / (2.0 * Step), planet.Mu, inside, out TwoBodyOrbit way));
+                way.GetStateAtUT(leaves, out Vector3d position, out Vector3d velocity);
+                planet.StateAt(leaves, out Vector3d planetAt, out Vector3d planetVelocity);
+                Assert.True(TwoBodyOrbit.TryCreate(planetAt + position, planetVelocity + velocity, sun.Mu, leaves, out TwoBodyOrbit on));
+                foreach (double later in new[] { 0.01, 1.0, 1000.0, 1e5, 1e6, Goes - 1.0 })
+                {
+                    if (leaves + later >= launch.EndUT)
+                        break;
+                    on.GetStateAtUT(leaves + later, out Vector3d expected, out _);
+                    double off = (Drawn(leaves + later) - expected).magnitude;
+                    Assert.True(off < 50.0 + 1e-3 * later, FormattableString.Invariant($"launch {launch.Cycle}: {off:F0} m off its orbit {later:F2} s past the edge"));
+                }
+            }
+        }
+
         // The marker and the Space Center read the recorded path: turned with its part of the flight, not with the ground.
         [Fact]
         public void ARecordedOrbit_IsTurnedWithItsPart()
@@ -428,6 +480,10 @@ namespace Parsek.Tests.LoopRules
                 ProbeGhost dropped = probe.Place(committed.Count - 1, live, ship.ReplayUT, ship.Cycle,
                     GhostPlaybackLogic.PrimaryCopyCycle, 0.0, flight.Unit.LaunchCutForCycle(ship.Cycle), default(StartStationPhase));
                 Assert.True(dropped.Placed, dropped.Reason);
+                // catches: the calculated check asking for the stage without the turn of its launch, half a planet from the ship.
+                var asked = new List<ProbeGhost>();
+                probe.DroppedStage(committed.Count - 1, live, asked);
+                Assert.InRange((Assert.Single(asked).Pos - dropped.Pos).magnitude, 0.0, 1.0);
                 Assert.True((dropped.Pos - ship.Pos).magnitude < 50.0 + 5.0 * gap * gap,
                     (dropped.Pos - ship.Pos).magnitude + " m off, " + (ship.ReplayUT - last) + " s after the last sample");
                 seen++;

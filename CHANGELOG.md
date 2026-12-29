@@ -64,6 +64,8 @@ Not released yet.
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no
   interval. (LOOP-UNTOUCHED-INTERVAL-MISSES-WINDOWS)
+- **A looped flight past several planets flies on after the last one.** The ship stood still where it
+  left that planet's space. (LOOP-SHIP-STANDS-PAST-LAST-PLANET)
 - **In a looped mission a depot you left and came back to stays in view in between,** unless the
   real one is there. (LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK)
 - **A looped ship no longer jumps a few hundred metres** where a wait of thousands of laps is

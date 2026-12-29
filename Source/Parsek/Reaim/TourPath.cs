@@ -227,19 +227,37 @@ namespace Parsek.Reaim
                 segments.AddRange(coasts[i].PutInto(there, recordingId, launch.Aim.TurnDeg[i]));
                 segments.SortCounted((a, b) => a.startUT.CompareTo(b.startUT));
             }
-            if (segments.Count > 0 && GoesOn(recorded, until))
-            {
-                OrbitSegment last = segments[segments.Count - 1];
-                last.endUT = Math.Max(last.endUT, recorded[recorded.Count - 1].endUT);
-                segments[segments.Count - 1] = last;
-            }
+            FlyOn(recordingId, recorded, until, segments);
             // An arc and what was flown near a planet meet within a physics frame, which is on neither of them: the ship would be
             // drawn on the recorded path for that long.
             return TrajectoryMath.CloseEdgeHoles(TrajectoryMath.BeginAtTheCut(segments, from));
         }
 
-        // A ship is drawn on where the launch has no way for it: past the end of its recording (Recording.Tail), and one that
-        // was left when the ship of the tour went on. It stays on the orbit it is on there.
+        // A ship is drawn on where the launch has no way for it: past the end of what was recorded, along its predicted orbits,
+        // and one that was left when the ship of the tour went on. It stays on the orbit it is on there. Where the predicted
+        // orbits lead out of the space of a planet they go round the root as it stood then: this launch leaves the planet at
+        // another time and turned, so its own orbit is worked out from there.
+        private void FlyOn(string recordingId, List<OrbitSegment> recorded, double until, List<OrbitSegment> segments)
+        {
+            if (segments.Count == 0 || recorded == null || recorded.Count == 0)
+                return;
+            OrbitSegment last = segments[segments.Count - 1];
+            double untilUT = recorded[recorded.Count - 1].endUT;
+            if (!(untilUT > last.endUT) || !(recorded[recorded.Count - 1].isPredicted || GoesOn(recorded, until)))
+                return;
+            int leaves = recorded.FindIndex(s => s.isPredicted && s.startUT > last.startUT && string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal));
+            OrbitSegment round = default(OrbitSegment);
+            bool goesOut = leaves > 0 && string.Equals(recorded[leaves - 1].bodyName, last.bodyName, StringComparison.Ordinal)
+                && launch.TryFlyOut(plan, tour.Bodies, last, recorded[leaves].startUT, untilUT, out round);
+            last.endUT = goesOut ? recorded[leaves].startUT : untilUT;
+            segments[segments.Count - 1] = last;
+            if (goesOut)
+                segments.Add(round);
+            ParsekLog.VerboseOnChange("Tour", "flies-on-" + recordingId, launch.LaunchUT.ToString("F1", CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture, "drawn on after its last recorded orbit: recording={0} launch={1:F1} body={2} to={3:F1} roundTheRoot={4}",
+                    recordingId, launch.LaunchUT, last.bodyName, untilUT, goesOut ? round.startUT.ToString("F1", CultureInfo.InvariantCulture) : "no"));
+        }
+
         private static bool GoesOn(List<OrbitSegment> recorded, double until)
             => recorded != null && recorded.Count > 0 && (DrawnTail.In(recorded) != null || recorded[recorded.Count - 1].endUT > until);
 

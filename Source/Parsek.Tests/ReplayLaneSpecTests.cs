@@ -264,6 +264,12 @@ namespace Parsek.Tests
                 string via = "same-vessel";
                 bool Live(int i) => watchedShip.Unit.MemberIndices.Contains(i) && watchedShip.Committed[i].StartUT <= head
                     && head < watchedShip.Unit.MemberEndUT(i, watchedShip.Committed[i].EndUT);
+                if (at < 0 && watchedId != null && looping) // past the last recorded orbit, on the predicted ones
+                {
+                    ProbeGhost on = new ReplayProbe(m.World, m.Units, watchedShip.Committed, watchedShip.Unit) { FollowsPredictedEndings = true }
+                        .Flight(now).LastOrDefault(g => g.Placed && watchedShip.Committed[g.Member].RecordingId == watchedId);
+                    if (on.Body != null) (at, body) = (on.Member, on.Body);
+                }
                 if (at < 0 && watched < 0 && watchedId == null && looping) // the far watch starts on the lowest recording drawn
                     at = watchedShip.Unit.MemberIndices.OrderBy(i => i).Where(Live).DefaultIfEmpty(-1).First();
                 else if (watched >= 0 && (watchedId == null || at < 0) && looping && !Live(watched) && watchedShip.Unit.StationApproachOf(watched) == null)
