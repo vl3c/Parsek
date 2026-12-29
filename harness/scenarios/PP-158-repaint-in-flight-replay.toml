@@ -2,9 +2,9 @@ schema = 1
 id = "PP-158-repaint-in-flight-replay"
 # =====================================================================================
 # PP-158: A SHIP PAINTED WHILE IT IS RECORDED, AND ITS REPLAY.
-# AUTHORED 2026-12-28. Flown 2026-12-29_1520: both batches passed and the replay showed the paint of the
-# real ship; one pattern asked for paint on the capsule, which its variant does not take. Pattern moved to
-# the booster and the chute, not flown again yet (branch `claude/project-thread-cvvk61`, todo
+# AUTHORED 2026-12-28. LIVE-PROVEN 2026-12-29_1551 (PASS, 314 s). The run before it, 2026-12-29_1520,
+# failed on one pattern that asked for paint on the capsule, which its variant does not take; the pattern
+# reads the booster and the chute now (branch `claude/project-thread-cvvk61`, todo
 # TEXTURES-UNLIMITED-SUPPORT, step 3; docs/dev/mod-compatibility-notes.md "Textures Unlimited").
 #
 # THE HOST. KER-3's launch: `b1-pad-craft` (the Jumping Flea on the pad), whose capsule, booster and

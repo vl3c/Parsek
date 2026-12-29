@@ -430,7 +430,7 @@ proof that the instrument sees what it claims to.
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant. Where every candidate has a Textures Unlimited switch, which paints one skin over all variants, the ghost wears the colours of the `skins=painted` case (`WrongPaint`) and the real part stays as built | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small

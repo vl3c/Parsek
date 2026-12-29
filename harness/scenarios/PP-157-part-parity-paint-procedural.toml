@@ -26,7 +26,7 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-28).
+# AUTHORED 2026-12-28. Flown once, 2026-12-29_1547: every case right, INVALID for the wrong-skin control, changed since.
 description = "Todo TEXTURES-UNLIMITED-SUPPORT, step 2: part ghost parity of painted Procedural Parts, B9 Procedural Wings and Decoupler Shroud parts, of their shapes and of painted stock fairings on modded-paint, beside their Parsek ghosts in LKO over three PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-paint"
 tags = ["part-parity", "ghost-visual", "modded-paint", "PP-157"]

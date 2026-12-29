@@ -1273,7 +1273,7 @@ namespace Parsek.TestCommands
             if (id == TestCommandPartParitySweep.ControlStateEventsDropped
                 || id == TestCommandPartParitySweep.ControlStateEventsDroppedAir)
                 return BuildStateControlCase(ctx, id, wc);
-            string part = ControlPart(ctx, id, out string ghostVariant, out string why);
+            string part = ControlPart(ctx, id, out string ghostVariant, out PartParitySkinOption ghostPaint, out string why);
             wc.Key = new PartParityCaseKey { Part = part ?? why };
             if (part != null && ctx.EntriesByName.TryGetValue(part, out PartParityPartEntry e))
             {
@@ -1282,6 +1282,7 @@ namespace Parsek.TestCommands
                 wc.Key.Skin = e.BaseVariant ?? TestCommandPartParitySweep.DefaultSkinName;
             }
             wc.GhostVariant = ghostVariant;
+            wc.GhostPaint = ghostPaint;
             if (wc.Entry == null)
                 wc.Detail = "control subject not loaded: " + (part ?? why);
             return wc;
@@ -1349,9 +1350,11 @@ namespace Parsek.TestCommands
             return objects;
         }
 
-        private static string ControlPart(StepContext ctx, string id, out string ghostVariant, out string why)
+        private static string ControlPart(StepContext ctx, string id, out string ghostVariant,
+            out PartParitySkinOption ghostPaint, out string why)
         {
             ghostVariant = null;
+            ghostPaint = null;
             why = null;
             switch (id)
             {
@@ -1368,12 +1371,19 @@ namespace Parsek.TestCommands
                         if (ghostVariant == null) continue;
                         if (!e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
                             && PartParitySweepPlan.SkinsShowTheSameObjects(
-                                SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant))) return n;
-                        if (fallback != null) continue;
+                                SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant)))
+                        {
+                            ghostPaint = null;
+                            return n;
+                        }
+                        PartParitySkinOption paint = PartParitySweepPlan.WrongPaint(e.SkinOptions);
+                        if (fallback != null && (ghostPaint != null || paint == null)) continue;
                         fallback = n;
                         fallbackVariant = ghostVariant;
+                        ghostPaint = paint;
                     }
-                    ghostVariant = fallbackVariant;
+                    // Two paints, one variant: the real part stays as built.
+                    ghostVariant = ghostPaint != null ? null : fallbackVariant;
                     if (fallback != null) return fallback;
                     why = "no colour-variant candidate";
                     return null;
@@ -1507,6 +1517,9 @@ namespace Parsek.TestCommands
             internal PartParitySkinOption SkinOption;
             internal string RealVariant;
             internal string GhostVariant;
+
+            /// <summary>The wrong-skin control's paint on the ghost alone; null when it names another variant.</summary>
+            internal PartParitySkinOption GhostPaint;
             internal List<string> Views;
             internal double AlongTrackM;
 
@@ -1556,7 +1569,7 @@ namespace Parsek.TestCommands
             internal WaveCase ProbeCopy() => new WaveCase
             {
                 CaseId = CaseId, Index = Index, Key = Key, Entry = Entry, SkinOption = SkinOption, RealVariant = RealVariant,
-                GhostVariant = GhostVariant, Views = new List<string>(TestCommandPartParitySweep.RequiredViews),
+                GhostVariant = GhostVariant, GhostPaint = GhostPaint, Views = new List<string>(TestCommandPartParitySweep.RequiredViews),
                 Pid = Pid, Real = Real, ProbeOnly = true,
             };
 
