@@ -149,5 +149,79 @@ namespace Parsek.Tests.LoopRules
                     Assert.Equal(new[] { 1, 1, 1, 1 }, PaidBetween(launches, stop));
             }
         }
+
+        private static double LaunchUT(GhostPlaybackLogic.FlightShips ships, long launch, out GhostPlaybackLogic.LoopUnit unit)
+        {
+            Assert.True(ships.TryGetShip(launch, out int ship, out long cycle), "no ship flies launch " + launch);
+            unit = ships[ship];
+            return unit.Launches.LaunchUT(cycle);
+        }
+
+        // The route of 1.0.6 flown until `ships` launches and a half have left, then on, updated on the way or left alone.
+        private List<string> Paid(string name, bool update, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after, out double updateUT)
+        {
+            Reset();
+            using (LoopWorld w = RescaledFlights.World(RescaledFlights.SystemOf(name)))
+            {
+                LoopFlight l = ForgedFlights.Play(w, RescaledFlights.Make(w, name), true);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Arm();
+                Route route = l.Route;
+                void Forget() { route.CachedLoopUnit = null; LoopFlight.ForgetBuilds(); }
+                route.LoopRules107FromUT = double.NaN;
+                Forget();
+                before = after = RouteOrchestrator.ResolveLoopUnit(route, l.NowUT).Value.Ships;
+                Assert.True(before.Count > 1 && before[0].Limits.AreStock);
+                double first = LaunchUT(before, 0, out _), window = LaunchUT(before, 1, out _) - first, step = window / 12.0;
+                updateUT = LaunchUT(before, before.Count, out _) + 0.1 * window;
+                Fly(w, first - step, updateUT, step);
+                if (update)
+                {
+                    route.LoopRules107FromUT = RouteLoadReconcile.RulesOf107From(route, updateUT);
+                    Forget();
+                    after = RouteOrchestrator.ResolveLoopUnit(route, updateUT).Value.Ships;
+                }
+                Fly(w, updateUT, updateUT + (before.Count + 3) * window, step);
+                return RouteEventLog.Events.Where(e => e.Type == RouteEventType.RouteCargoDelivered).Select(e => e.RouteCycleId + "/" + e.RouteStopIndex).OrderBy(x => x).ToList();
+            }
+        }
+
+        // catches: ships under way between planets that are aimed by today's limits at the update, or that keep the next launches
+        // on stock's; a window without its ship; a dock paid twice or not at all.
+        [Theory]
+        [InlineData("2.5x:kerbin-ground-jool-station")]
+        [InlineData("2.5x:gilly-base-pol-station")]
+        [InlineData("2.5x:bop-station-three-laps-kerbin-station")]
+        [InlineData("2.5x:pol-station-duna-station")]
+        [InlineData("jnsq:kerbin-ground-station-jool-station")]
+        [InlineData("jnsq:minmus-station-bop-station")]
+        [InlineData("jnsq:kerbin-ground-laythe-tylo-stations")]
+        [InlineData("jnsq:bop-station-duna-station")]
+        public void SeveralShipsUnderWay_EndTheirRunsAsTheyLeft_AndEveryLaterOneHasTheGrownLimits(string name)
+        {
+            List<string> alone = Paid(name, false, out _, out _, out _),
+                updated = Paid(name, true, out GhostPlaybackLogic.FlightShips before, out GhostPlaybackLogic.FlightShips after, out double updateUT);
+            Assert.Equal(before.Count, after.Count);
+            double window = LaunchUT(before, 1, out _) - LaunchUT(before, 0, out _);
+            int underWay = 0;
+            for (long launch = 0; launch < 4 * before.Count; launch++)
+            {
+                double was = LaunchUT(before, launch, out _), now = LaunchUT(after, launch, out GhostPlaybackLogic.LoopUnit flies);
+                bool left = was <= updateUT;
+                Assert.Equal(left, flies.Limits.AreStock);
+                Assert.True(left ? was == now : Math.Abs(now - was) < 0.2 * window, "launch " + launch + ": " + now + " was " + was);
+                // What the scenes draw: a ship that is home when the rules change flies nothing any more.
+                double atUT = Math.Max(updateUT, now + 1.0);
+                if (!GhostPlaybackLogic.TryGetRunUnderWay(flies, atUT, out double upUT, out _) || Math.Abs(upUT - now) > 1.0)
+                    continue;
+                underWay += left ? 1 : 0;
+                GhostPlaybackLogic.LoopUnit drawn = after[(int)(launch % after.Count)].At(atUT);
+                Assert.Equal(now, GhostPlaybackLogic.LastLoopLaunchUT(drawn, atUT), 1);
+                Assert.Equal(left, drawn.Limits.AreStock);
+            }
+            Assert.True(underWay > 1, "only " + underWay + " ships were under way");
+            Assert.True(alone.Count > 2 && updated.Distinct().Count() == updated.Count, string.Join(" ", updated));
+            Assert.Equal(alone, updated);
+        }
     }
 }

@@ -108,16 +108,17 @@ namespace Parsek
         private static bool TryBuildWithShorterStays(
             Mission mission, UnitBuild Build, out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray)
         {
+            if (TryBuildRouteOfSeveralShips(mission, Build, out unit, out memberArray))
+                return true;
             if (!TryBuildOnItsClock(mission, Build, out unit, out memberArray))
                 return false;
             double fromUT = mission.LoopRules107FromUT;
             bool byStations = IsTimedByItsStations(unit);
             // With one date for both, the run at it was on the clock before 1.0.6, and is finished already. So is that of a
             // loop which leaves laps out before it lands or turns a landing that did not turn, and a tour's launches
-            // hand over by themselves. Of the routes only those from station to station were timed anew, and in a larger system all are aimed anew.
+            // hand over by themselves.
             if (fromUT <= mission.LoopTrueWindowsFromUT || !RanBefore(mission, unit, fromUT) || unit.LapsLeftOutSeconds > 0.0 || TurnsItsLandingSince107(unit)
-                || unit.RelaunchSchedule?.HandsOverItself == true
-                || (!byStations && unit.Limits.AreStock && TripTiming.KnowsItsStations(mission)))
+                || unit.RelaunchSchedule?.HandsOverItself == true)
                 return true;
             bool BuildAsBefore(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                 => Build(timing.AsOf106().AsTrial(), out built, out members);
@@ -265,7 +266,7 @@ namespace Parsek
                 fromUT = mission.LoopRules107FromUT;
             // An update from 1.0.5 begins both. The rules of 1.0.7 also time a loop anew that none of the others does, and
             // say how many of its ships fly at once: an own ship that was read as a station, an interval nobody set.
-            bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT && !TripTiming.KnowsItsStations(mission);
+            bool rulesOf107Too = mission.LoopRules107FromUT <= fromUT;
             bool timedBy106 = TimingRulesMatter(unit);
             if (!RanBefore(mission, unit, fromUT) || !(rulesOf107Too || timedBy106)
                 // A path changed since 1.0.7 may leave on the very clock a route saved with 1.0.6.

@@ -5,8 +5,8 @@ keeps its path and is paid once, and the next launch meets the moon before the l
 ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON). The lane loads a made-up save with such a route (preset family `forged-old-route-NAME`,
 `LoopRules/ForgedSave.cs`) and warps over the end of the old run and over the next one. A rewind, an F9, a Re-Fly and a time jump over
 the hand-over have unit tests only (`RouteRules107HandOverTests`). Flown green at the first attempt, 2026-12-28, 390 s, most of it the two warps
-at 100000x. A route of 1.0.6 with several ships keeps
-its old path until it is started again (todo ROUTES-KEEP-RULES-OF-1-0-6): unit test only.
+at 100000x. A route of 1.0.6 with several ships:
+FFL-149 (`2026-12-28-routes-follow-the-loop-rules.md`).
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |

@@ -28,7 +28,7 @@ namespace Parsek.Tests.LoopRules
     {
         internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-", RescaledPrefix = "forged-x25-";
         /// <summary><c>forged-old-route-NAME</c>: the save holds a supply route of that flight as 1.0.6 wrote it, its first ship
-        /// <see cref="UnderWay"/> of the way along.</summary>
+        /// <see cref="UnderWay"/> of the way along, or with all of its ships under way.</summary>
         internal const string OldRoute = "old-route-";
         private const double SecondsAfterTheEnd = 100.0, UnderWay = 0.6;
         // The second part of VesselSnapshotBuilder.FlatProbeLander.
@@ -134,20 +134,39 @@ namespace Parsek.Tests.LoopRules
             if (l.Refusal != null) throw new InvalidOperationException(l.Refusal);
             Route route = l.Route;
             route.Name = "Route of 1.0.6";
-            route.LoopRules107FromUT = 1e12; // no rule of 1.0.7 for any launch: 1.0.6
+            route.LoopRules107FromUT = double.NaN; // as saved by 1.0.6: no rule of 1.0.7 for any launch
             LoopFlight.ForgetBuilds();
             l.Mission = RouteBackingMission.BuildMission(route, l.NowUT);
-            GhostPlaybackLogic.LoopUnit unit = l.Build().Unit, old = unit.EarlierRun?.Unit ?? unit;
+            GhostPlaybackLogic.LoopUnit old = l.Build().Unit;
+            if (l.EveryShip != null) old = old.OfFlight(l.EveryShip);
             double launchUT = GhostPlaybackLogic.NextLoopLaunchUT(old, l.NowUT);
-            if (!GhostPlaybackLogic.TryGetRunUnderWay(old, launchUT + 1.0, out _, out double endUT))
+            if (!GhostPlaybackLogic.TryGetRunUnderWay(old.Ships?[0] ?? old, launchUT + 1.0, out _, out double endUT))
                 throw new InvalidOperationException("no run of 1.0.6 under way");
             double clock = Math.Floor(launchUT + UnderWay * (endUT - launchUT));
+            if (old.Ships != null)
+            {
+                // The last ship has left and the first is not done.
+                double lastUT = launchUT;
+                for (int ship = 1; ship < old.Ships.Count; ship++)
+                    lastUT = old.Ships.NextLaunchUT(lastUT + 1.0);
+                clock = Math.Floor(0.5 * (lastUT + Math.Min(endUT, old.Ships.NextLaunchUT(lastUT + 1.0))));
+                if (!(clock > lastUT && clock < endUT))
+                    throw new InvalidOperationException("the ships of 1.0.6 are never all under way");
+            }
             route.RunsTodaysTiming = true;
             route.BackingCadenceSeconds = old.CadenceSeconds;
             route.BackingPhaseAnchorUT = old.PhaseAnchorUT;
             route.ReaimWindowBasisEngaged = RouteLoopClock.DeriveWindowBasis(old) == RouteWindowBasis.ReaimWindows;
             route.LastObservedLoopCycleIndex = RouteLoopClock.DockCycleIndexAt(old, route.RecordedDockUT, clock);
-            route.LoopRules107FromUT = double.NaN;
+            // The stops the ship has behind it, and its dispatch at the first of them.
+            string run = RouteOrchestrator.NextCycleId(route);
+            for (int stop = 0; route.Stops.Count > 1 && stop < route.Stops.Count; stop++)
+            {
+                long docked = RouteLoopClock.DockCycleIndexAt(old, route.Stops[stop].RecordedDockUT, clock);
+                if (docked <= route.LastObservedLoopCycleIndex) break;
+                if (stop == 0) RouteOrchestrator.EmitDispatchDebit(route, clock, run, false, 0);
+                route.Stops[stop].LastFiredCycleIndex = docked;
+            }
             RouteStore.SaveRoutesTo(into);
             return clock;
         }

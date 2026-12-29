@@ -338,8 +338,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   larger", "JNSQ") and in the game (`SpeedLimits`). A loop that ran before the update flies the run under way with stock's numbers and has
   the grown ones from its next launch; no launch is skipped for it. One whose copies follow each other faster than one flight lasts shows them all on one
   path, so it keeps stock's numbers until it is switched on again. A supply route does as a loop: the ship under way ends its run as it left, the next one has
-  the grown numbers, and no run is paid twice or lost. Only a route to another planet that 1.0.6 saved with several ships under way keeps stock's until it is
-  started again, as with the other rules of 1.0.7.
+  the grown numbers, and no run is paid twice or lost. A route with several ships under way changes over launch by launch: each that has left ends its run as
+  it left.
 
 The simulator flies G1 to G7, and G9 for aiming. Only a ship that would wait more than 30 years for its window (Jool and Eeloo, Neidon and Plock) takes the cheapest path of those 30 years, which may be more than 20% off. Its orbits are round, so only a moon or a ground that has to be in place ever changes the flight time there. Not
 shown: the shares of G8, tilted and stretched stations in whole routes, and the tanks of a destination.
@@ -457,9 +457,9 @@ beyond what is said above. The moon then:
   328 on the recorded Duna flight, 3.6 days). For some lap counts they do not fit exactly: with 40 low laps of Duna the ship
   leaves Ike with a corner and a step of 70 m/s at every launch (made-up flight; 5 and 30 laps are clean). Limit of the build.
   From a level orbit that is too many: the ship should land within one lap (12-23 23:15). A fault, todo LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS.
-- Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. Loops
+- Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. They
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
-  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before, and for a supply route still,
+  only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before,
   such a landing went through the planet).
 - A take-off or a flight out of an orbit past a moon of the planet it leaves is section 12: it never goes through the planet.
 
@@ -690,7 +690,7 @@ in the low orbit before the landing. 2. A flight that starts at a station round 
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. On a flight past other planets (section 14) a burn of 700 m/s or more (a choice of the build, not a ruling) far from any planet stays too, wherever round the Sun it was made (2026-12-27): between two aimed arcs, where and when it suits the launch, as strong as flown; what its size differs by counts in the 1,000 m/s of "Rare alignments", line 4. One burn for each way between two planets; smaller ones are corrections and go. A loop that ran at the update finishes its run without the burn. | Same, but on a flight past other planets the burn is still left out. |
+| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. On a flight past other planets (section 14) a burn of 700 m/s or more (a choice of the build, not a ruling) far from any planet stays too, wherever round the Sun it was made (2026-12-27): between two aimed arcs, where and when it suits the launch, as strong as flown; what its size differs by counts in the 1,000 m/s of "Rare alignments", line 4. One burn for each way between two planets; smaller ones are corrections and go. A loop that ran at the update finishes its run without the burn. | Same (2026-12-28): every ship under way at the update ends its run without the burn, the next launch makes it. |
 | **Decided** | The burn stays, once, between the same two arcs; its place, time and size are worked out anew for every launch (12-24 11:11: "yes, placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route"). A burn kept at its recorded place costs 300 to 2,700 m/s more in the median window. | The same. |
 
 ## 14. `fits-no-rule`: gravity assists, or the way back in the same recording
