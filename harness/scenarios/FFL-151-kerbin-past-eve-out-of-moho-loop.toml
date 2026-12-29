@@ -2,13 +2,15 @@ schema = 1
 id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 # =====================================================================================
 # A LOOPED SHIP WHOSE RECORDING ENDS ON THE WAY OUT OF ITS LAST PLANET FLIES ON ROUND THE SUN, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-29, first flown the same day (PASS, 329 s) (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, first flown the same day (PASS, 329 s) (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET); with the older ship
+# followed past launch 1 (3. below) PASS `2026-12-29_0744`, 431 s. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"): after its last recording a ship goes on along the orbit
 # it was left on, through the spaces of moons and planets. Until 1.0.6 it stood still from the edge of Moho's space on.
 #
 # THE FLIGHT IS MADE UP: `kerbin-past-eve-out-of-moho` of `RetouchedFlights`, FFL-9's flight past Eve to Moho, committed as the
-# ship burns out of its orbit there: two predicted orbits follow, one out of Moho's space and one round the Sun, 3,000,000 s long.
+# ship burns out of its orbit there: two predicted orbits follow, one out of Moho's space and one round the Sun, 32,000,000 s long:
+# more than from one launch to the next, so the ship of launch 0 is still on it when launch 1 leaves Moho.
 #
 # STOPS: seconds after the launch each `StartLoopPlayback` warps to. `RetouchedFlightsTests` prints them.
 #
@@ -16,13 +18,21 @@ id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 #   1. the ship is followed over the edge of Moho's space and round the Sun after it, with no step and no stop (the samples,
 #      `tools/compare_ghost_samples.py`);
 #   2. 100,000 s later it is still there, round the Sun (`follow body=Sun`).
-# A RED MEANS: at `drawn on after`, no orbit round the Sun was worked out for a launch; at `follow body=Sun`, the ship is not drawn
-# past the edge or is drawn at Moho.
+#   3. the ship of launch 0, followed from before launch 1 starts until launch 1 is at Moho, keeps to its own orbit round the
+#      Sun (todo LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT). Launch 1's path has one leg more, so its way out of Moho has the number of
+#      launch 0's way round the Sun: `body=Moho ... orbitsOfLeg=2` says that both orbits are kept, and no `maxGhostDevM` of a
+#      million km that the ship stood on its own. The samples hold its place against the calculated one (compare_ghost_samples.py).
+#      The follow is never let go on the way: a jump or a warp over 50x drops the older of two ships that nobody watches.
+# A RED MEANS: at `orbitsOfLeg=2`, the two launches had no leg in common, or one took the other's orbit away; at
+# `maxGhostDevM`, launch 0's ship stood on launch 1's orbit, or the camera went to launch 1's place in the flight
+# (2026-12-29_0709: 10.6 million km); at `drawn on after`, no orbit round the Sun was worked out for a launch; at
+# `follow body=Sun`, the ship is not drawn past the edge or is drawn at Moho.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no recorded flight ends so; one boot, two launches.   2 waits: explicit-UT.
-#   3 dwells at 1x: 2 x 40 s over the edge, 2 x 15 s later.        4/5 the rest by TimeJump.
-#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 330 s.
+#   3 dwells at 1x: 2 x 40 s over the edge, 2 x 15 s later, 20 s with two ships.   4/5 the rest by TimeJump, and one warp of
+#   6,200,000 s, because the older ship is there only while it is followed.
+#   6 fail fast: retry "none", deterministic.   7 windows: exact recording count.   8 tier: operator; expected wall about 400 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
@@ -59,18 +69,22 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6569029}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl151-l0-round-the-sun" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
-  # "Warp to...": the next launch.
-  { cmd = "StartLoopPlayback", args = { tree = "a3cceaebe8d2e7929b00254b37c71544" }, label = "s1", expect = "OK", budget = 300 },
-  # Launch 1: followed over the edge of Moho's space, +6234908.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6234848}" }, expect = "OK", budget = 300 },
+  # Launch 0's ship again, from 30 s before launch 1 (+29224926) until that one is 90 s before the edge of Moho's space.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29224896}" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "219a68e786b58ecbe270041b3767a8bf" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6234928}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35459744}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35459764}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "CaptureScreenshot", args = { label = "ffl151-l0-with-l1-at-moho" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Launch 1: followed over the edge of Moho's space, +6234908 after its start.
+  { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "219a68e786b58ecbe270041b3767a8bf" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35459854}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl151-l1-over-the-edge" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   # Launch 1: 100,000 s later, round the Sun.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6334908}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+35559834}" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "start", mode = "follow", rec = "219a68e786b58ecbe270041b3767a8bf" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6334948}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35559874}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "ffl151-l1-round-the-sun" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -98,6 +112,7 @@ required = [
   "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Moho ",
   "\\[Tour\\] drawn on after its last recorded orbit: recording=219a68e786b58ecbe270041b3767a8bf launch=[0-9.]+ body=Moho to=[0-9.]+ roundTheRoot=[0-9.]+",
   "\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True ",
+  "Orbit of another launch kept for the leg: cache=\\S+ body=Moho [^\\r\\n]*orbitsOfLeg=2",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -111,6 +126,7 @@ forbidden = [
   "from=Moho to=Sun verdict=(jump|unmeasured)",
   "\\[GhostSamples\\] stopped: ",
   "ghost deviation over the watch samples=0 ",
+  "ghost deviation over the watch samples=[0-9]+ skips=[0-9]+ maxGhostDevM=[0-9]{10,}",
 ]
 
 [runtime]

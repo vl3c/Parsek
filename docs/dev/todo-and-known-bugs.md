@@ -21,6 +21,24 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, LIVE-PROVEN by lane FFL-151 (`2026-12-29_0744`)]
+
+- Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.
+- Cause: every launch flies its own aimed orbit, and the orbits were kept by row and leg alone, so the two launches took turns in one entry: it was built again twice a frame (about 120 times a second). The place at once was right, as the orbit was built for it. The place given again at the end of the frame asked for the entry by its leg and got the one built last. The dry flight reads the place at once and could not see it.
+- Fix: `FlightOrbitCache` keeps the orbits of a leg side by side, found by their elements, and a placed ghost holds its own orbit (`GhostPosEntry.orbit`), which the late placement reads. Tests: `OrbitCacheElementsTests`.
+- Checked beside it, all right: the joins of orbits (compared by section and orbit, read at once), the predicted tail (keyed by its orbit), the Tracking Station's relay orbits (of the recording, no launch's), the map and the Space Center (no orbit kept by leg).
+- The camera had a fault of the same kind, found by lane FFL-151 (`2026-12-29_0709`): a far watch that follows the older ship went back to the start of the ship's own recording over Kerbin, 10.6 million km away, while the newer launch flew the recordings before it (3 minutes here), and took the newer ship's planet for the older one's later on. A copy's own clock was read only for launches at even times. `TryResolveUnitMemberPlaybackUT` reads it for uneven ones too. Test: `NonUniform_WatchClock_StaysWithTheWatchedLaunch_UntilItsFallEnds`.
+
+## LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; OPEN]
+
+- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game builds the newest launch of a row only, so the older ones are missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on.
+- By reading: the same after a load, a time jump and a scene change, in flight. The map, the Tracking Station and the Space Center are to be checked. An older launch past the cap on copies stays away by design.
+
+## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
+
+- `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.
+- Fix: the step may be off by the precision at that distance, and the first line of a ghost is not judged where the next, within a second, says that its mesh is on or why it is not. Tests: `test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers`, `test_a_ghost_just_built_is_not_drawn_yet`.
+
 ## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
 
 - What the player sees: a ship lands and is left there, and a later flight takes it on, by a Fly from the Tracking Station, a switch or a docking of another ship. After a rewind the first flight replays, and at its end the ship was gone until the later flight began. A watched one went after 45 s.

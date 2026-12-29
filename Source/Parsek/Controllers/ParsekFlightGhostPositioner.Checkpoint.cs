@@ -516,6 +516,7 @@ namespace Parsek
                     pointUT = playbackUT,
                     interpolatedRot = pointRot,
                     orbitCacheKey = cp.CacheKey,
+                    orbit = cp.Orbit,
                     orbitUT = playbackUT,
                     orbitLeadSeconds = activeLoopTurnBack.CoastLeadSeconds,
                     orbitFrameRot = attitudeSegment.orbitalFrameRotation,
