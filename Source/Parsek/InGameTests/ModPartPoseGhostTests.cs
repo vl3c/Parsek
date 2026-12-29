@@ -215,7 +215,7 @@ namespace Parsek.InGameTests
                 double t0 = Planetarium.GetUniversalTime();
                 if (!Stands(c)) return null;
                 bool slides = c.Row.poses[c.Slot].kind == ModPoseKind.Slide;
-                bool clip = c.Row.poses[c.Slot].kind == ModPoseKind.Clip;
+                bool clip = c.Row.poses[c.Slot].kind == ModPoseKind.LimitClip;
                 float first = slides ? 1f : 30f, second = slides ? 0f : -20f, third = slides ? 1f : 40f;
                 if (clip)
                 {
