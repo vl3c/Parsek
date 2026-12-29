@@ -313,16 +313,16 @@ namespace Parsek.Tests
         /// </summary>
         private const string KeptInFixtures =
             "FXModuleAnimateRCS animStates\nFXModuleAnimateThrottle animState\nFXModuleThrottleEffects state\n"
-            + "FlagDecal flagDisplayed isMirrored\nKerbalEVA state thrustPercentage\nModuleAblator nominalAmountRecip\n"
-            + "ModuleAeroSurface aeroDeployAngle deploy deployAngle\nModuleAnchoredDecoupler isDecoupled\n"
+            + "FlagDecal flagDisplayed isMirrored\nKerbalEVA lampOn state thrustPercentage\nLaunchClamp height\nModuleAblator nominalAmountRecip\n"
+            + "ModuleAeroSurface aeroDeployAngle deploy deployAngle ignorePitch ignoreRoll ignoreYaw\nModuleAnchoredDecoupler isDecoupled\n"
             + "ModuleAnimateGeneric animSwitch animTime deployPercent\nModuleAnimationGroup isDeployed\nModuleColorChanger animState\n"
-            + "ModuleControlSurface deploy deployAngle\nModuleDecouple isDecoupled\nModuleDeployableAntenna deployState\n"
+            + "ModuleControlSurface deploy deployAngle ignorePitch ignoreRoll ignoreYaw\nModuleDecouple isDecoupled\nModuleDeployableAntenna deployState\n"
             + "ModuleDeployableSolarPanel deployState\nModuleDockingNode inverted state targetAngle\nModuleDynamicNodes NodeSetIdx\n"
             + "ModuleEngines independentThrottle thrustPercentage\nModuleEnginesFX independentThrottle thrustPercentage\n"
             + "ModuleEvaChute animTime persistentState\nModuleJettison activejettisonName isJettisoned shroudHideOverride\n"
             + "ModuleLight blinkRate isBlinking isOn lightB lightG lightR movementTransformName pitchAngle rotationAngle\n"
             + "ModuleParachute animTime persistentState\nModulePartVariants selectedVariant\nModuleProceduralFairing fsm nArcs\n"
-            + "ModuleRCSFX thrustPercentage\nModuleReactionWheel stateString\nModuleStructuralNode spawnState visibilityState\n"
+            + "ModuleRCSFX thrustPercentage\nModuleReactionWheel stateString\nModuleRestockLaunchClamp height\nModuleStructuralNode spawnState visibilityState\n"
             + "ModuleStructuralNodeToggle showMesh\nModuleWheelDamage isDamaged\nModuleWheelDeployment stateString\n"
             + "RetractableLadder StateName";
 
@@ -335,6 +335,7 @@ namespace Parsek.Tests
             { "PART/crew", "a kerbal's name; the relay of an own ghost counts its pilots, a rival's has no relay" },
             { "PART/state", "the literal is a module's key" },
             { "MODULE/deployAltitude", "the recorder's, for a chute it watches" },
+            { "MODULE/dockUId", "the ship's own number of the part a port is docked to; without it the port's parent is taken" },
             { "MODULE/isEnabled", "read of a procedural part's shapes, which share it" },
         };
 
@@ -419,9 +420,10 @@ namespace Parsek.Tests
         }
 
         /// <summary>Files of the ghost's sources that read other things than a craft: Waterfall's templates,
-        /// the replay state kept in the save.</summary>
+        /// the replay state kept in the save, a mod's own object, the marks of an own recording, a part's config.</summary>
         private static readonly string[] NoCraftRead =
-            { "Waterfall", "RemovedReplayFlags", "PlaybackScopeTracker", "GhostRenderTrace", "GhostMapVessels", "VesselGhoster" };
+            { "Waterfall", "RemovedReplayFlags", "PlaybackScopeTracker", "GhostRenderTrace", "GhostMapVessels", "VesselGhoster",
+                "GhostTileMod", "GhostMarkState", "KasLinkConfig", "GhostSmokeScreenPlume" };
 
         // How the ghost's sources call what they read a saved craft from. The second row are names that also
         // stand for a part's config, so what is read from the config through them is listed below.
@@ -435,38 +437,44 @@ namespace Parsek.Tests
         /// rival kerbal's chute pack shows as if the kerbal may use it. <c>isEnabled</c> is read of a procedural
         /// part's modules alone, which share it (<see cref="AProceduralPart_KeepsItsShape"/>). Two more are cut on
         /// purpose: <c>EngineIgnited</c> (<see cref="NamedButCut"/>), and <c>ScienceData</c>, which would tell what
-        /// science a rival has aboard, for one lamp.
+        /// science a rival has aboard, for one lamp. <c>dockUId</c> names a part by the flight's own number: without
+        /// it the ghost turns a docking port against its parent, which is the part it is docked to but for a craft
+        /// whose root was changed after it was docked; there the turn is not seen. <c>useCustomFlag</c> is shared as
+        /// a decal's yes/no value (<see cref="ATiledShieldAndADecal_KeepTheirLook"/>).
         /// </summary>
         private static readonly string[] NotOfASavedCraft = (
-            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR COLORANIMATORFX "
-            + "CONE CONSTRAINFX CONSTRAINLOOKFX CONSTRAINT DATA DangerousFuel EngineIgnited ExtenderMax ExtenderMin "
-            + "ExtenderTransformName FLOAT FeetPointOutwards FootTransformName IDENTIFIER MovePulseVFX PARAMETERS "
-            + "PLUMEFX PULSEFX PulseAnimation PulseDuration PulseInterval PulseSpeed PulseVFXDistance "
-            + "PulseVFXTransformName ResourceName SUBTYPE SafeFuel ScalarModuleID ScienceData TEXTURE TRANSFORM WALL "
-            + "WALL_BASE WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent "
+            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR "
+            + "COLORANIMATORFX CONE CONSTRAINFX CONSTRAINLOOKFX CONSTRAINT DATA DangerousFuel EngineIgnited "
+            + "ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards FootTransformName ID "
+            + "IDENTIFIER InnerNode LensTransform LightOffset LightRotation MovePulseVFX PARAMETERS PLUMEFX PULSEFX "
+            + "PulseAnimation PulseDuration PulseInterval PulseSpeed PulseVFXDistance PulseVFXTransformName "
+            + "ResourceName SUBTYPE SafeFuel ScalarModuleID ScienceData SpotAngle TEXTURE TRANSFORM WALL WALL_BASE "
+            + "WHEEL activeColor allowFlip allowInvert alphaCurve alphaOnly animRate animationExponent "
             + "animationName animationSpeed animatorIDs axis baseModuleIndex baseTransform blueColor blueCurve "
-            + "blurredRotorName blurredRotorRPM brakeDeployInvert colorScale controllerName count crew criticalColor "
-            + "criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange currentArea dataColor deployAltitude "
-            + "deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity displayName "
-            + "duplicatedBlades emission emissionMult emissiveColorAnimatorID emissiveName emptyColor enabled "
-            + "enabledColor energy engineID engineerColor excludedRenderer experimentID fixedMesh fixedScale force "
-            + "fuelModuleID greenColor greenCurve grow highColor highThreshold idleState idleThreshold inactiveColor "
-            + "includedRenderer includedTransformList indexInDuplicates intakeClosedState invertAnimation isEnabled "
-            + "isLocal layer lightIntensityCurve linGrow localScale logGrow logGrowScale lowColor lowThreshold "
-            + "lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis mainStrutRetractedAngle "
-            + "maskTransform matchPosition matchRotation materialsNames maxExtension maxSteeringAngle maximumRatio "
-            + "mediumColor moduleActive mover moversName movingMesh normalColor numSlices offColor offset "
-            + "offsetDirection onColor otherColor particleCountLimit pilotColor pilotOnlyColor positionOffset "
-            + "problemColor propellerName redColor redCurve renderType resourceName responseSpeed retractedPosition "
-            + "rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName rotorDiscSpeed rotorRPM "
-            + "rotorRotationAxis rotorTransformName runningEffectName sasOnlyColor scale scaleOffset scientistColor "
-            + "secAxis secStrutRetractedAngle secondaryWheels segmentLength sequenceID sequential shaderProperty "
-            + "shutdownState sideMode sit sizeClamp smrIndex snapshot speed standardBladesName steeringName "
-            + "stretchAxis stretchTextures suspensionName suspensionOffset suspensionTravel target targetName "
-            + "targetObject templateName textureURL throttleCurvePrimary throttleCurveSecondary timeIntensityCurve "
-            + "toggleInFlight toggleName touristColor trackDir trackLength transform transformName transformNames "
-            + "types useDeployModule useMaterialsList useRate useRotorDiscSwap wasteModuleID waterfallControllerName "
-            + "waterfallModuleID wheelBogeyRetractedAngle wheelColliderName wheelIndex wheelMeshName wheelRadius").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            + "blurredRotorName blurredRotorRPM brakeDeployInvert colorScale controllerName count crew "
+            + "criticalColor criticalThreshold crossfeedOffSource crossfeedOnSource ctrlSurfaceRange dataColor "
+            + "deployAltitude deployEnd deployStart deploymentAlt diameter disabledColor displaceVelocity "
+            + "displayName dockUId duplicatedBlades emission emissiveColorAnimatorID emissiveName emptyColor "
+            + "enableEmissiveLight enabled enabledColor energy engineID engineerColor evenDiameterGrowth "
+            + "excludedRenderer experimentID fixedMesh fuelModuleID greenColor greenCurve highColor highThreshold "
+            + "idleState idleThreshold inactiveColor includedRenderer includedTransformList indexInDuplicates "
+            + "intakeClosedState invertAnimation isEnabled isLocal layer lightBlue lightDuration lightGreen "
+            + "lightIntensityCurve lightMultiplier lightRange lightRed lightTransforms localScale lowColor "
+            + "lowThreshold lowValueColor machCurve machCurvePrimary machCurveSecondary mainAxis "
+            + "mainStrutRetractedAngle maskTransform matchPosition matchRotation materialsNames maxExtension "
+            + "maxRotationSpeed maxSteeringAngle maximumRatio mediumColor minRotationSpeed moduleActive mover "
+            + "moversName movingMesh normalColor numSlices offColor onColor otherColor pilotColor pilotOnlyColor "
+            + "positionOffset problemColor propellerName redColor redCurve renderType resourceName responseSpeed "
+            + "retractedPosition rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName "
+            + "rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName sasOnlyColor scale "
+            + "scaleOffset scientistColor secAxis secStrutRetractedAngle secondaryWheels segmentLength sequenceID "
+            + "sequential shaderProperty shutdownState sideMode sit smrIndex snapshot speed speedChangeRate "
+            + "standardBladesName steeringName stretchAxis stretchTextures suspensionName suspensionOffset "
+            + "suspensionTravel target targetName targetObject templateName textureURL throttleCurvePrimary "
+            + "throttleCurveSecondary timeIntensityCurve toggleInFlight toggleName top touristColor trackDir "
+            + "trackLength transform transformName transformNames types useCustomFlag useDeployModule "
+            + "useMaterialsList useRate useRotorDiscSwap wasteModuleID waterfallControllerName waterfallModuleID "
+            + "wheelBogeyRetractedAngle wheelColliderName wheelIndex wheelMeshName wheelRadius").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>
         /// The fixtures hold no part pack, so <see cref="EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose"/>
@@ -684,6 +692,58 @@ namespace Parsek.Tests
             Assert.DoesNotContain("selectedBellName", Project(own.Replace("name = " + module, "name = ModuleOther"), out reason));
         }
 
+        /// <summary>Procedural Tiled Heatshield and Conformal Decals: the mod itself draws the tiles or the picture
+        /// from the shared values. The words of a text decal are the player's own and stay at home.</summary>
+        [Theory]
+        [InlineData(GhostTilePlan.ShieldModuleName,
+            "pattern = Hex;hullForm = Exact;rccMode = On;textureName = AblatorDecals/Textures/a;tileSize = 0.1;seed = 734512;keepWindows = False")]
+        [InlineData(GhostTilePlan.FinishModuleName, "finish = White")]
+        [InlineData(GhostDecalPlan.DecalModuleName, "scale = 0.2;depth = 0.2;opacity = 1;cutoff = 0.5;projectMultiple = True")]
+        [InlineData(GhostDecalPlan.FlagModuleName, "flagUrl = Squad/Flags/default;useCustomFlag = True")]
+        [InlineData(GhostDecalPlan.TextModuleName, "fontName = Noto Sans;fillColor = #000000FF;outlineColor = #FFFFFFFF;fillEnabled = True")]
+        public void ATiledShieldAndADecal_KeepTheirLook(string module, string fields)
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = plate\nMODULE\n{\nname = " + module + "\n"
+                + fields.Replace(";", "\n") + "\nnote = my secret\ntext = 1234\nseats = 1e17\n}\n}"), out reason);
+            Assert.Null(reason);
+            ConfigNode kept = Craft(shared).GetNodes("PART")[0].GetNodes("MODULE")[0];
+            Assert.Equal("name = " + module + ";" + fields,
+                string.Join(";", kept.values.Cast<ConfigNode.Value>().Select(v => v.name + " = " + v.value)));
+        }
+
+        /// <summary>Starship Expansion: which engines and covers of a booster the player took off. The sets are
+        /// found by their place, so an empty one stays.</summary>
+        [Fact]
+        public void TheEnginesOfABooster_AreKept_AndNothingElseInTheirPlace()
+        {
+            string Booster(string module) => Snapshot("PART\n{\nname = booster\nMODULE\n{\nname = " + module
+                + "\nactiveEngineType = 2\nState\n{\nversion = 3\nKeys\n{\nkey = Covers\nkey = Outer\n}\nValues\n{\n"
+                + "ValueType\n{\nnote = my secret\n}\nValueType\n{\nRB_0 = True\nEngine Numbers = False\nRB_1 = 7\n}\n}\n}\n}\n}");
+            string reason;
+            string shared = Project(Booster(GhostMeshSwitches.StarshipEngineSet), out reason);
+            Assert.Null(reason);
+            Assert.Equal("SNAPSHOT_SIDECAR|VESSEL|PART|name = booster|MODULE|name = " + GhostMeshSwitches.StarshipEngineSet
+                + "|activeEngineType = 2|State|Keys|key = Covers|key = Outer|Values|ValueType|ValueType|RB_0 = True|Engine Numbers = False",
+                string.Join("|", shared.Split('\n').Select(l => l.Trim()).Where(l => l != "" && l != "{" && l != "}")));
+            Assert.DoesNotContain("State", Project(Booster("ModuleOther"), out reason));
+        }
+
+        [Fact]
+        public void HowAPartWasSetUp_IsShared_ButNotWhomItIsDockedTo()
+        {
+            const string look = "lightRangeOverride = 40;spotAngleOverride = 25;spotLight = False;Color = 1,0,0;Range = 10;"
+                + "Interval = 1.5;baseDiameter = 2.5;height = 3;maxScale = 4;ignoreRoll = True;lampOn = True";
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = lamp\nuid = 77\nattm = 1\nMODULE\n{\nname = ModuleNavLight\n"
+                + look.Replace(";", "\n") + "\ndockUId = 4242\n}\n}"), out reason);
+            Assert.Null(reason);
+            foreach (string kept in look.Split(';').Concat(new[] { "attm = 1" }))
+                Assert.Contains(kept, shared);
+            Assert.DoesNotContain("4242", shared);
+            Assert.DoesNotContain("77", shared);
+        }
+
         /// <summary>The builder on the other PC makes what the numbers say, so one no part needs stays here.</summary>
         [Fact]
         public void ASizeNoPartHas_IsNotShared()
@@ -704,6 +764,9 @@ namespace Parsek.Tests
             foreach (string module in typeof(ProceduralPartShape).GetFields(System.Reflection.BindingFlags.Static
                     | System.Reflection.BindingFlags.NonPublic).Where(f => f.IsLiteral && f.Name.Contains("Module"))
                 .Select(f => (string)f.GetRawConstantValue()))
+                Assert.True(RacePayloadLimits.IsProceduralShapeModule(module), module);
+            foreach (string module in new[] { GhostTilePlan.ShieldModuleName, GhostTilePlan.FinishModuleName,
+                GhostDecalPlan.DecalModuleName, GhostDecalPlan.FlagModuleName, GhostDecalPlan.TextModuleName })
                 Assert.True(RacePayloadLimits.IsProceduralShapeModule(module), module);
             Assert.False(RacePayloadLimits.IsProceduralShapeModule("ModuleProceduralFairing"));
             Assert.False(RacePayloadLimits.IsProceduralShapeModule(null));

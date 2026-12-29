@@ -17,13 +17,13 @@ namespace Parsek
         // Two pieces of one row meet to the tick; a rewound flight's old and new ends overlap.
         private const double SeamSeconds = 1.0;
 
-        private struct Kept
+        private struct KeptPlan
         {
             internal int version;
             internal GhostMarkPlan plan;
         }
 
-        private static readonly Dictionary<string, Kept> plans = new Dictionary<string, Kept>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, KeptPlan> plans = new Dictionary<string, KeptPlan>(StringComparer.Ordinal);
 
         /// <summary>The marks of the row <paramref name="traj"/> belongs to; null when no part of it has any
         /// of the mod's data. Kept until a recording is added or changed.</summary>
@@ -34,10 +34,10 @@ namespace Parsek
             if (rec == null) return null;
             if (tree == null) return Build(rec, null, new GameWorld());
             int version = RecordingStore.StateVersion;
-            if (plans.TryGetValue(id, out Kept kept) && kept.version == version) return kept.plan;
+            if (plans.TryGetValue(id, out KeptPlan kept) && kept.version == version) return kept.plan;
             if (plans.Count >= MaxPlans) plans.Clear();
             GhostMarkPlan plan = Build(rec, tree, new GameWorld());
-            plans[id] = new Kept { version = version, plan = plan };
+            plans[id] = new KeptPlan { version = version, plan = plan };
             return plan;
         }
 

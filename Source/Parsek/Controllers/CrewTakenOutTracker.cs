@@ -23,15 +23,15 @@ namespace Parsek
         internal const string Tag = "CrewTakenOut";
 
         /// <summary>A kerbal aboard: his own name, and the name the crew end states know him by.</summary>
-        internal struct Aboard
+        internal struct CrewAboard
         {
             internal string RosterName;
             internal string Owner;
         }
 
         // The crew each ship had at the last look, by recording id.
-        private readonly Dictionary<string, List<Aboard>> lastCrew =
-            new Dictionary<string, List<Aboard>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<CrewAboard>> lastCrew =
+            new Dictionary<string, List<CrewAboard>>(StringComparer.Ordinal);
         private RecordingTree lastTree;
         private float nextCheckAt;
         private bool checkRequested;
@@ -104,14 +104,14 @@ namespace Parsek
                 if (v == null || v.parts == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) continue;
                 string id = ScienceHoldingsTracker.ResolveRecordingId(tree, recording, recordedPid, v.persistentId);
                 if (id == null) continue;
-                List<Aboard> now = ReadCrew(v);
-                lastCrew.TryGetValue(id, out List<Aboard> before);
+                List<CrewAboard> now = ReadCrew(v);
+                lastCrew.TryGetValue(id, out List<CrewAboard> before);
                 Note(tree.Recordings[id], Planetarium.GetUniversalTime(), before, now, IsAliveAndAboardNoShip);
                 lastCrew[id] = now;
             }
         }
 
-        private static List<Aboard> ReadCrew(Vessel v)
+        private static List<CrewAboard> ReadCrew(Vessel v)
         {
             var names = new List<string>();
             for (int i = 0; i < v.parts.Count; i++)
@@ -124,9 +124,9 @@ namespace Parsek
             }
             var owners = new List<string>(names);
             KerbalsModule.ReverseMapCrewNames(owners, CrewReservationManager.CrewReplacements, null);
-            var crew = new List<Aboard>(names.Count);
+            var crew = new List<CrewAboard>(names.Count);
             for (int i = 0; i < names.Count; i++)
-                crew.Add(new Aboard { RosterName = names[i], Owner = owners[i] });
+                crew.Add(new CrewAboard { RosterName = names[i], Owner = owners[i] });
             return crew;
         }
 
@@ -155,12 +155,12 @@ namespace Parsek
         /// a kerbal on the list who is aboard again comes off it. A swap of a held kerbal for his
         /// stand-in changes nobody's fate: the place is still taken.
         /// </summary>
-        internal static void Note(Recording rec, double ut, List<Aboard> before, List<Aboard> now,
+        internal static void Note(Recording rec, double ut, List<CrewAboard> before, List<CrewAboard> now,
             Func<string, bool> isFree)
         {
             if (rec == null || now == null) return;
             if (rec.CrewTakenOutAlive != null)
-                foreach (Aboard kerbal in now)
+                foreach (CrewAboard kerbal in now)
                     if (CrewTakenOutList.Remove(ref rec.CrewTakenOutAlive, kerbal.Owner)
                         || CrewTakenOutList.Remove(ref rec.CrewTakenOutAlive, kerbal.RosterName))
                         ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
@@ -169,7 +169,7 @@ namespace Parsek
 
             for (int i = 0; i < (before?.Count ?? 0); i++)
             {
-                Aboard gone = before[i];
+                CrewAboard gone = before[i];
                 if (IsAboard(now, gone)) continue;
                 bool free = isFree(gone.RosterName);
                 if (!free)
@@ -188,9 +188,9 @@ namespace Parsek
             }
         }
 
-        private static bool IsAboard(List<Aboard> crew, Aboard kerbal)
+        private static bool IsAboard(List<CrewAboard> crew, CrewAboard kerbal)
         {
-            foreach (Aboard other in crew)
+            foreach (CrewAboard other in crew)
                 if (string.Equals(other.RosterName, kerbal.RosterName, StringComparison.Ordinal)
                     || string.Equals(other.Owner, kerbal.Owner, StringComparison.Ordinal))
                     return true;

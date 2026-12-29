@@ -657,7 +657,7 @@ namespace Parsek
                 }
             }
             // Frozen aboard: he has his place, and nobody stands in for him here.
-            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
+            FrozenCrewReader.FrozenShips frozen = FrozenCrewReader.ReadShips();
             if (frozen != null)
                 set.UnionWith(frozen.Aboard(av));
             return set;
@@ -1047,7 +1047,7 @@ namespace Parsek
         private static HashSet<string> ReadCrewNamesAboard(List<Vessel> vessels)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
-            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
+            FrozenCrewReader.FrozenShips frozen = FrozenCrewReader.ReadShips();
             for (int v = 0; v < vessels.Count; v++)
             {
                 if (vessels[v] == null || GhostMapPresence.IsGhostMapVessel(vessels[v].persistentId))

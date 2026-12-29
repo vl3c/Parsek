@@ -86,6 +86,9 @@ namespace Parsek
                 case "cornerCount":
                 case "nbRods":
                     return HoldsBadNumber(text, 1, MaxShapeCount);
+                // Of a tiled heat shield: which of its tiles are lost, a number below a million.
+                case "seed":
+                    return HoldsBadNumber(text, 0, MaxAbsNumber);
                 default:
                     return HoldsBadNumber(text, 0, MaxShapeNumber);
             }
@@ -111,9 +114,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a mod builds the part's mesh from the numbers this module saves: Procedural Parts,
-        /// Procedural Fairings and B9 Procedural Wings. The names of <c>ProceduralPartShape</c>, which
-        /// the module that shares a craft may not call.
+        /// Whether a mod builds the part's look from the numbers this module saves: Procedural Parts,
+        /// Procedural Fairings, B9 Procedural Wings, Procedural Tiled Heatshield (which stops at 60000
+        /// tiles by itself) and Conformal Decals. The names of <c>ProceduralPartShape</c>,
+        /// <c>GhostTilePlan</c> and <c>GhostDecalPlan</c>, which the module that shares a craft may not call.
         /// </summary>
         internal static bool IsProceduralShapeModule(string moduleName)
         {
@@ -125,6 +129,11 @@ namespace Parsek
                 case "ProceduralFairingBase":
                 case "ProceduralFairingSide":
                 case "WingProcedural":
+                case "ModuleAblativeDecal":
+                case "ModuleAblativeDecalFinish":
+                case "ModuleConformalDecal":
+                case "ModuleConformalFlag":
+                case "ModuleConformalText":
                     return true;
                 default:
                     return moduleName != null && moduleName.StartsWith("ProceduralShape", StringComparison.Ordinal);

@@ -38,11 +38,11 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        private static List<CrewTakenOutTracker.Aboard> Crew(params string[] names) =>
-            names.Select(n => new CrewTakenOutTracker.Aboard { RosterName = n, Owner = n }).ToList();
+        private static List<CrewTakenOutTracker.CrewAboard> Crew(params string[] names) =>
+            names.Select(n => new CrewTakenOutTracker.CrewAboard { RosterName = n, Owner = n }).ToList();
 
-        private static CrewTakenOutTracker.Aboard StandIn(string name, string owner) =>
-            new CrewTakenOutTracker.Aboard { RosterName = name, Owner = owner };
+        private static CrewTakenOutTracker.CrewAboard StandIn(string name, string owner) =>
+            new CrewTakenOutTracker.CrewAboard { RosterName = name, Owner = owner };
 
         private static CrewTakenOut Out(double ut, string kerbal, string standIn = null) =>
             new CrewTakenOut { UT = ut, Kerbal = kerbal, StandIn = standIn };
@@ -86,7 +86,7 @@ namespace Parsek.Tests
         public void ASwapWithTheStandIn_IsNobodyTakenOut()
         {
             var rec = new Recording { RecordingId = "out" };
-            var standIn = new List<CrewTakenOutTracker.Aboard> { StandIn(Leia, Jeb) };
+            var standIn = new List<CrewTakenOutTracker.CrewAboard> { StandIn(Leia, Jeb) };
             CrewTakenOutTracker.Note(rec, 10, Crew(Jeb), standIn, _ => true);
             Assert.Null(rec.CrewTakenOutAlive);
 

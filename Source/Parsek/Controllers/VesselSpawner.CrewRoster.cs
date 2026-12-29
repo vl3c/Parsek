@@ -575,7 +575,7 @@ namespace Parsek
             var existing = new Dictionary<string, string>();
             if (FlightGlobals.Vessels == null) return existing;
 
-            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
+            FrozenCrewReader.FrozenShips frozen = FrozenCrewReader.ReadShips();
             for (int v = 0; v < FlightGlobals.Vessels.Count; v++)
             {
                 Vessel vessel = FlightGlobals.Vessels[v];

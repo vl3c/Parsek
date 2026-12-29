@@ -42,14 +42,14 @@ namespace Parsek
         }
 
         /// <summary>Who is frozen aboard which ship, DeepFreeze's list read once.</summary>
-        internal sealed class Ships
+        internal sealed class FrozenShips
         {
             private readonly List<KeyValuePair<Guid, string>> listed = new List<KeyValuePair<Guid, string>>();
             private readonly bool cryoTanks = LoadedMods.IsLoaded(CryoTankDll);
 
-            internal static Ships Read()
+            internal static FrozenShips Read()
             {
-                var ships = new Ships();
+                var ships = new FrozenShips();
                 DeepFreezeBook book = DeepFreezeBooks.Current();
                 foreach (string name in book?.Names() ?? new List<string>())
                 {
@@ -79,15 +79,15 @@ namespace Parsek
             }
         }
 
-        /// <summary><see cref="Ships.Read"/>, or null when no such mod is loaded or its data cannot
+        /// <summary><see cref="FrozenShips.Read"/>, or null when no such mod is loaded or its data cannot
         /// be read.</summary>
-        internal static Ships ReadShips()
+        internal static FrozenShips ReadShips()
         {
             if (!AnyModLoaded)
                 return null;
             try
             {
-                return Ships.Read();
+                return FrozenShips.Read();
             }
             catch (Exception ex)
             {
@@ -101,7 +101,7 @@ namespace Parsek
         internal static HashSet<string> EverybodyFrozen()
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
-            Ships ships = ReadShips();
+            FrozenShips ships = ReadShips();
             List<ProtoVessel> saved = ships != null ? HighLogic.CurrentGame?.flightState?.protoVessels : null;
             for (int i = 0; saved != null && i < saved.Count; i++)
                 names.UnionWith(ships.Aboard(saved[i]));

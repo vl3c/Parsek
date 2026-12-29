@@ -1179,7 +1179,7 @@ namespace Parsek
             {
                 var all = FlightGlobals.Vessels;
                 if (all == null) return map;
-                FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
+                FrozenCrewReader.FrozenShips frozen = FrozenCrewReader.ReadShips();
                 for (int v = 0; v < all.Count; v++)
                 {
                     Vessel vessel = all[v];

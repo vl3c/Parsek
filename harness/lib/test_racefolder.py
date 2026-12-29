@@ -711,7 +711,7 @@ class FilesOfOthersTests(_FolderCase):
         rival = {BOB_RECORD: player_file(BOB, "Bob") + b"badge = 4\n// made by 1.2\n",
                  BOB_STANDING: standing(BOB, BOBS_FLIGHT, BOBS_MISSION, extra="\tROUTES\n\t{\n\t}\n"),
                  BOB_TREE: tree(BOBS_MISSION, BOBS_FLIGHT) + b"CREW\n{\n}\n",
-                 BOB_PREC: trajectory(BOBS_FLIGHT, events=((13, "new"),)),
+                 BOB_PREC: trajectory(BOBS_FLIGHT, events=((15, "new"),)),
                  BOB_GHOST: ghost(part="\t\t\ttint = 4\n"),
                  "players/%s/payload/routes/r1.cfg" % BOB: b"a = 1\n"}
         for path, data in rival.items():

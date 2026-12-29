@@ -320,6 +320,7 @@ TREE = _allowed(
 # PublicGhostProjection.Vessel. The last two lines of the module are the fields of
 # ModPartModuleTable's rows, which the exporter keeps for those modules only; here they pass in
 # any module, because they are poses and switches and none can name anybody.
+_ENGINE_SET = _allowed()     # its keys are names of the model's objects (PublicGhostProjection.EngineSet)
 _MODULE = _allowed(
     "name moduleID animTime animSwitch animState animStates state stateString StateName "
     "deployState deployPercent deploy aeroDeployAngle deployAngle isDeployed isDamaged "
@@ -342,19 +343,25 @@ _MODULE = _allowed(
     "Deployed EngineIgnited IsDeployed SavedState deployed deploymentState lightsOn "
     "nextIsReverse reverseAnimation scanning fairingEnabled broken Rotating fullyDeployed "
     "flameout experimentNumber experimentsNumber parsekPanelKept primaryDeployed turbineSpeed "
-    "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft",
+    "Enabled flapTarget leadingEdgeExtended positionOnVesselSet wingIsPointingLeft "
+    "depState currentArea lampOn lightRangeOverride spotAngleOverride Color Intensity Range "
+    "spotLight FlashOn FlashOff Interval activeEngineType baseDiameter height minAtmoPressure "
+    "maxAtmoPressure minScale maxScale ignorePitch ignoreYaw ignoreRoll dockPosition "
+    "ExtensionLimit navLightSwitch AoAdesiredFlap selectedSetupID jettisoned ExtensionSpeed "
+    "hasPlayed",
     XSECTION=_allowed("h r"),
     PARACHUTE=_allowed(
         "parachuteName baseParachuteName capName preDeploymentAnimation deploymentAnimation "
         "preDeploymentSpeed deploymentSpeed forcedOrientation maxRotation preDeployedDiameter "
         "deployedDiameter referenceDiameter canopyCount depState time"),
     CHUTE=_allowed("chuteID modelID"),
-    STOREDPARTS=_allowed(STOREDPART=_allowed("partName")))
+    STOREDPARTS=_allowed(STOREDPART=_allowed("partName")),
+    State=_allowed(Keys=_allowed("key"), Values=_allowed(ValueType=_ENGINE_SET)))
 GHOST = _allowed(SNAPSHOT_SIDECAR=_allowed(VESSEL=_allowed(
     "type lastUT root CoM",
     CTRLSTATE=_allowed("mainThrottle"),
     PART=_allowed(
-        "name part persistentId parent attN srfN sym moduleVariantName flag pos position rot "
+        "name part persistentId parent attN srfN sym attm moduleVariantName flag pos position rot "
         "rotation",
         PARTDATA=_allowed("pos rot tpersID"),
         RESOURCE=_allowed("name amount maxAmount"),
@@ -475,7 +482,7 @@ _MONEY_COLUMNS = frozenset(("funds", "science", "reputation"))
 # SegmentEventType, by PublicTrajectoryProjection.IsReplayed: TimeJump, FlagPickedUp,
 # CrossBodyTeleport, HeldPartPose, HeldPartReleased.
 REPLAYED_EVENT_TYPES = frozenset((8, 9, 10, 11, 12))
-LAST_EVENT_TYPE = 12
+LAST_EVENT_TYPE = 14
 _FLAG_PICKED_UP = 9
 
 
@@ -1108,7 +1115,8 @@ class _Scan:
                     else:
                         unlisted(where, line)
             elif node is None or line.key not in node.values:
-                if node is _MODULE and _DECAL_RE.match(line.key):
+                if node is _MODULE and _DECAL_RE.match(line.key) \
+                        or node is _ENGINE_SET and line.text in ("True", "False"):
                     pass
                 elif _MONEY_KEY_RE.search(line.key):
                     if not newer:
