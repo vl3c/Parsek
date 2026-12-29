@@ -173,7 +173,10 @@ namespace Parsek
             public double GroundAltitude(in TrajectoryPoint sample)
             {
                 CelestialBody at = Body(sample.bodyName);
-                return at == null ? double.NaN : at.TerrainAltitude(sample.latitude, sample.longitude);
+                if (at == null) return double.NaN;
+                // Ground below the datum is ground (a basin of the Mun); below the sea it is not.
+                double ground = LiveGround.ReadAltitude(at, sample.latitude, sample.longitude);
+                return at.ocean ? Math.Max(ground, 0.0) : ground;
             }
         }
     }
