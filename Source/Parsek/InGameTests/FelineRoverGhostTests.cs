@@ -100,8 +100,14 @@ namespace Parsek.InGameTests
 
         // ------------------------------------------------------------- the real part
 
-        /// <summary>Spawns each part beside the ship, hands it to the check and takes it away again.</summary>
-        internal static IEnumerator OnEveryRealPart(List<Part> prefabs, Func<Part, Part, IEnumerator> check)
+        /// <summary>
+        /// Spawns each part beside the ship, hands it to the check and takes it away again.
+        /// <paramref name="asSaved"/> writes the part's modules into the spawned node, as every launched
+        /// or loaded ship has them. Without them stock calls no module's OnLoad, and a module that finds
+        /// its objects there never answers its own button (Wild Blue's WBIMeshHelper and WBIMeshToggle).
+        /// </summary>
+        internal static IEnumerator OnEveryRealPart(
+            List<Part> prefabs, Func<Part, Part, IEnumerator> check, bool asSaved = false)
         {
             IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
             while (unpack.MoveNext()) yield return unpack.Current;
@@ -112,7 +118,8 @@ namespace Parsek.InGameTests
                 try
                 {
                     uint pid = GrappleCaptureInGameTest.SpawnSinglePartVessel(
-                        what, "parsektest-rover-" + what, VesselType.Rover, FlightGlobals.ActiveVessel, 60.0);
+                        what, "parsektest-rover-" + what, VesselType.Rover, FlightGlobals.ActiveVessel, 60.0,
+                        asSaved ? node => AddSavedModules(prefab.partInfo, node) : (Action<ConfigNode>)null);
                     InGameAssert.IsTrue(pid != 0, what + " could not be spawned");
                     IEnumerator live = GrappleCaptureInGameTest.WaitForSpawnedVesselLive(pid, what, v => real = v);
                     while (live.MoveNext()) yield return live.Current;
@@ -126,6 +133,12 @@ namespace Parsek.InGameTests
                 }
                 yield return null;
             }
+        }
+
+        private static void AddSavedModules(AvailablePart info, ConfigNode partNode)
+        {
+            foreach (ConfigNode module in GhostCoOrbitalRig.AuthorPartNode(info, 0, 0, Vector3.zero, null, null, null).GetNodes("MODULE"))
+                partNode.AddNode(module);
         }
 
         internal static IEnumerator Seconds(float seconds)

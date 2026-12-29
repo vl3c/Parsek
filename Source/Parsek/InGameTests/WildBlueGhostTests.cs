@@ -68,10 +68,15 @@ namespace Parsek.InGameTests
             {
                 parts++;
                 events += n;
-            }));
+            }), asSaved: true);
             while (run.MoveNext()) yield return run.Current;
             Judge("switches", events, wrong, $"parts={parts} events={events}");
         }
+
+        /// <summary>How many meshes each object of a skin or cover module draws on the real part.</summary>
+        private static string Drawn(Part real, PartModule module)
+            => string.Join(" ", ModPartPoses.ModuleGroups(ModPartModuleTable.RowsOf(module.moduleName)[0].poses[0], module)
+                .SelectMany(g => g).Select(n => DrawnUnder(real.transform, n).ToString(IC)).ToArray());
 
         private static IEnumerator CompareSwitches(Part prefab, Part real, List<string> wrong, Action<int> done)
         {
@@ -94,7 +99,13 @@ namespace Parsek.InGameTests
                 if (module == null || !Switches.TryGetValue(module.moduleName, out string button)) continue;
                 // Fills the list of what the conversion costs, without which the module's own button throws.
                 if (module.moduleName == Workshop) ModPartMember.Call(module, "hasRequiredResources");
+                // Every one of these has a second look, so a part that stays as it was did not take the press.
+                bool answers = module.moduleName == ModPartModuleTable.WildBlueMeshHelper
+                    || module.moduleName == ModPartModuleTable.WildBlueMeshToggle;
+                string looked = answers ? Drawn(real, module) : null;
                 if (!ModPartMember.Call(module, button)) wrong.Add($"{what}: {module.moduleName}.{button} failed");
+                else if (answers && looked == Drawn(real, module))
+                    wrong.Add($"{what}: the real part did not answer {module.moduleName}.{button} (draws {looked})");
             }
             for (int i = 0; i < 3; i++) yield return null;
 
