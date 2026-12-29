@@ -37,7 +37,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 - After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
 - A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
 
-## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 to be flown again]
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
 
 - A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame (`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on from another one got the same rule, though the ship was drawn at the present the frame before.
 - Seen: a tug at 2038 m/s was 21.59 m off for one frame, its piece starting at 2001.34 and the frame at 2001.35059. Up to 0.02 s of flight: 40 m in a low orbit, nothing on the ground.

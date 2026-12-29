@@ -27,7 +27,7 @@ id = "SGH-1-seam-ghost-handover"
 #     piece really changed all seven families that have something to undo.
 #   Since 2026-12-29 the frame after the seam comes 0.01 s past it, and the handed-over ghost must be drawn at that
 #     moment, not at the piece's first sample (todo SEAM-FIRST-FRAME-HELD-BACK: up to 40 m back in low orbit): `drawnBehind`,
-#     `worstBehind`. RE-FLIGHT OWED for it.
+#     `worstBehind`. Green with it: `2026-12-29_0653`.
 #   FailureHalfway: a transfer that throws ends in one built ghost.
 #   EveryQualifyingSeamOfThisSave: the host's seven seams.
 #
