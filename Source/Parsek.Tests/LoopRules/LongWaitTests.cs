@@ -183,7 +183,7 @@ namespace Parsek.Tests.LoopRules
             { "Eve to Gilly", () => Flown(Low("Eve", 150e3, 500), Low("Gilly", 20e3)) },
             { "Gilly and back", () => Flown(Low("Eve", 1000e3, 60), Low("Gilly", 20e3, 2), Low("Eve", 300e3)) },
             { "Gilly and back, seldom in reach", () => Flown(Low("Eve", 1000e3, 100), Low("Gilly", 20e3, 2), Low("Eve", 1000e3)) },
-            { "docked, then Gilly and back", () => Flown(Low("Eve", 150e3), Stop.Station("E", "Eve", 200e3, waitSeconds: 4.0 * Long), Low("Gilly", 20e3, 2), Low("Eve", 300e3)) },
+            { "docked, then Gilly and back", () => Flown(Low("Eve", 150e3), Stop.Station("E", "Eve", 200e3, waitSeconds: 10.0 * Long), Low("Gilly", 20e3, 2), Low("Eve", 300e3)) },
             // The ground of such a moon is not where a turn has it.
             { "Duna to the ground of Ike", () => Flown(Down("Duna"), Low("Duna", 80e3, 500), Down("Ike")) },
             { "the ground of Bop", () => Flown(Low("Jool", 1000e3), Down("Bop", 1.08e6), Low("Jool", 1000e3)) },
