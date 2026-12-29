@@ -508,10 +508,10 @@ namespace Parsek
 
         /// <summary>
         /// The height of the first Create page with its two texts, the end of a long path and an answer of two lines beside
-        /// Check, about 535, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
+        /// Check, about 520, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
         /// has 540, and there it does not scroll.
         /// </summary>
-        private float CreateGameHeight => presetsOnly ? 574f : 540f;
+        private float CreateGameHeight => presetsOnly ? 560f : 526f;
 
         /// <summary>
         /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>

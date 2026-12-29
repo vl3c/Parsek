@@ -91,7 +91,7 @@ required = [
   "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
   "\\[StartNew\\] Suit pictures: Base=default_male_2/276x348 Slim=slim_male_2/276x348 Vintage=(vintage|default)_male_0/276x348 Future=(future_male_1|default_male_3)/276x348",
   "\\[StartNew\\] Shared folder path corrected: characters=[0-9]+ kept=[0-9]+[\\s\\S]*?\\[StartNew\\] Setup page: from=CreateGame to=CreateMods act=Next",
-  "\\[RaceSetupMenuInGame\\] how to connect: page=CreateGame scrolls=False lines=[1-3] win=1\\s",
+  "\\[RaceSetupMenuInGame\\] how to connect: page=CreateGame scrolls=False lines=[12] win=1\\s",
   "\\[RaceSetupMenuInGame\\] how to connect: page=JoinFolder scrolls=False lines=[1-3] win=1\\s",
   "\\[RaceSetupMenuInGame\\] mods page: rows=2 mods=CommunityTechTree,ProbesBeforeCrew\\s",
   "\\[StartNew\\] Setup page: from=CreateMods to=CreateRules act=Next",

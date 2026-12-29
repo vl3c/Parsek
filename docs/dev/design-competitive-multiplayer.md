@@ -1548,9 +1548,9 @@ that a page still fits the screen at the largest UI scale. A stock popup shows n
 must know stands on the page.
 
 The first page of Create and that of Join begin with how to connect (owner, 2026-12-26: "we need to explain it clearly in
-the first lines of the feature description etc."; built): every player needs the same folder, kept in step by a program
-such as Dropbox, OneDrive or Syncthing; the creator shares it in that program, and each player types where it is on their
-own PC. One line below says how a first is won, with the Mun as the example: the landing with the earliest game date is the first. The user guide's chapter "Play
+the first lines of the feature description etc."; built): every player needs the same folder, synced by a program
+such as Dropbox, OneDrive, Google Drive or Syncthing. Create says no more than that, since the menus show the rest (owner, 2026-12-29);
+Join adds that the creator shares it in that program, and that its path on this PC goes here. One line below says how a first is won, for every milestone (owner, 2026-12-29): the earliest game date is the first. The user guide's chapter "Play
 Multiplayer", the README and the release notes begin the same way. Parsek cannot tell a folder no program shares from one that is
 shared, so it says this and refuses nothing.
 

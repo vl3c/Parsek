@@ -501,19 +501,19 @@ Research, part purchases, building upgrades, hires and contracts you handle at t
 
 ## Play Multiplayer
 
-Every player needs the same folder, kept in step by a program such as Dropbox, OneDrive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. First on the Mun is the earliest landing by game date: rewind and fly earlier to win. The same holds for every other first.
+Every player needs the same folder, synced by a program such as Dropbox, OneDrive, Google Drive or Syncthing. Whoever creates the game shares that folder with the others in that program, and each player types where it is on their own PC. First to a milestone is the earliest by game date: rewind and fly earlier to win.
 
 Up to four players fly in the same solar system, each in their own time and in their own save. Nobody has to be online with the others.
 
 **Create a game**
 
-1. Make an empty folder inside your Dropbox, OneDrive or Syncthing folder. Share it with the other players in that program, and let them change files in it.
-2. Set the folder to always stay on your PC (in OneDrive "Always keep on this device", in Dropbox "Make available offline").
+1. Make an empty folder inside your Dropbox, OneDrive, Google Drive or Syncthing folder. Share it with the other players in that program, and let them change files in it.
+2. Set the folder to always stay on your PC (in OneDrive "Always keep on this device", in Dropbox "Make available offline", in Google Drive "Available offline").
 3. In KSP's main menu pick **Start New**, **Multiplayer**, **Create a game** and give the path of the folder. You can paste it from Windows Explorer ("Copy as path"): quotes around it are taken off. **Check** says whether Parsek can use the folder. It cannot tell whether the folder is shared, so look in the program itself when another player does not find the game.
 
 **Join a game**
 
-1. Accept the folder in the same program and wait until it is on your PC. Set it to always stay there.
+1. Accept the folder in the same program and wait until it is on your PC. In Google Drive, first add a shortcut to the shared folder to your My Drive, on the website. Set the folder to always stay on your PC.
 2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than the creator's.
 
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
