@@ -90,7 +90,8 @@
 #     miner's two EMPTY ore tanks empty: a whole-composite writer would fill them first.
 #   * IR-7 (same todo): a Rewind-to-Launch of the route's OWN backing tree. The route was
 #     created after the launch, so the rewind puts it to sleep (dormant), retires its route
-#     events, and brings it back Paused when the clock reaches its creation; one more cycle
+#     events, and brings it back Paused (it was only ever sent, never switched on; a running
+#     one comes back running, owner 2026-12-29) when the clock reaches its creation; one more cycle
 #     then debits the depot's chain tip and delivers into the silo's chain tip, both spawned
 #     from the tree's end with the Ore they held then. (The "dormant twin dropped" branch,
 #     a new route on the same tree created inside the dormancy, is not flown here.)

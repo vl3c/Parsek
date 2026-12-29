@@ -92,6 +92,11 @@ namespace Parsek
             "This run's transfer used a connection type Parsek does not support for"
             + " routes{0}. Docked and claw-grappled transfers are supported.";
 
+        /// <summary>LastStopOnlyLoads: the last stop received nothing (owner ruling 2026-12-29).</summary>
+        internal const string LastStopOnlyLoads =
+            "At its last stop this flight only took cargo aboard."
+            + " A route must end at a stop that receives cargo.";
+
         /// <summary>The total fallback for a status with no dedicated clause.</summary>
         internal const string UnknownStatus =
             "Route source is not eligible ({0}).";
@@ -121,6 +126,7 @@ namespace Parsek
                 Reject("FlowDoesNotClose", FlowDoesNotClose),
                 Reject("MidRecordingStartTrimUnsupported", MidRecordingStartTrimUnsupported),
                 Reject("UnsupportedConnectionKind", UnsupportedConnectionKind),
+                Reject("LastStopOnlyLoads", LastStopOnlyLoads),
                 Reject("UnknownStatus", UnknownStatus)
             };
             return list.AsReadOnly();

@@ -116,6 +116,8 @@ namespace Parsek.Logistics
         /// interval is <paramref name="cadenceMultiplier"/> times the new span, so the scratch
         /// keeps that N. In Quiet mode (the Trim window, once per checkbox change) the
         /// builder's lines are suppressed and the analysis logs rate-limited.
+        /// <paramref name="storedWhole"/>: the route it is asked for repeats the whole flight
+        /// already, so the whole flight is previewed also when its last stop only gives.
         /// </summary>
         internal static RouteTrimPreview Preview(
             RecordingTree tree,
@@ -123,13 +125,14 @@ namespace Parsek.Logistics
             int cadenceMultiplier = 1,
             Func<RouteEndpoint, string> endpointName = null,
             RouteAnalysisLogMode logMode = RouteAnalysisLogMode.Quiet,
-            Game.Modes mode = Game.Modes.SANDBOX)
+            Game.Modes mode = Game.Modes.SANDBOX,
+            bool storedWhole = false)
         {
             var preview = new RouteTrimPreview { Choice = choice };
             if (tree == null)
                 return Refused(preview, RouteTrimRefusals.SourceMissing, null);
 
-            RouteAnalysisResult defaultAnalysis = RouteAnalysisEngine.AnalyzeTree(tree, logMode);
+            RouteAnalysisResult defaultAnalysis = RouteAnalysisEngine.AnalyzeTree(tree, logMode, storedWhole: storedWhole);
             bool isDefault = RouteTrimChoice.IsDefaultChoice(choice);
             RouteAnalysisResult analysis = isDefault
                 ? defaultAnalysis
@@ -510,8 +513,9 @@ namespace Parsek.Logistics
             if (gate != null)
                 return RefuseApply(route, choice, gate, null, null);
 
+            RouteTrimChoice before = CurrentChoice(route);
             RouteTrimPreview preview = Preview(ctx.Tree, choice, route.CadenceMultiplier,
-                ctx.EndpointName, RouteAnalysisLogMode.Diagnostic, ctx.Mode);
+                ctx.EndpointName, RouteAnalysisLogMode.Diagnostic, ctx.Mode, storedWhole: before == null);
             if (!preview.Eligible)
                 return RefuseApply(route, choice, preview.Refusal, preview.RefusalDetail, preview);
 
@@ -519,7 +523,6 @@ namespace Parsek.Logistics
             if (!string.IsNullOrEmpty(route.LinkedRouteId) && MovesLinkEnds(route, scratch))
                 return RefuseApply(route, choice, RouteTrimRefusals.BreaksLink, null, preview);
 
-            RouteTrimChoice before = CurrentChoice(route);
             double oldSpanStart = route.DispatchWindowEpochUT;
             double oldSpanEnd = route.RecordedDockUT;
             int oldStops = route.Stops != null ? route.Stops.Count : 0;

@@ -76,6 +76,7 @@ namespace Parsek.Logistics
                     StationPid = ends[i].Endpoint.VesselPersistentId,
                     StationGuid = ends[i].Endpoint.LaunchGuid,
                     StationName = ends[i].Name,
+                    HowFarOff = StationLoopCancel.FormatHowFarAway(ends[i].Metres),
                 };
                 return true;
             }

@@ -86,12 +86,12 @@ namespace Parsek.Tests
                 KerbalDismissalPatch.DescribeDismissalBlock((KerbalReservationKind)kind));
         }
 
-        // catches: a returned owner (hold ended, still named by a committed flight) getting
-        // the stand-in wording, and the other kinds changing wording through the overload.
+        // catches: a kerbal no flight holds, refused for the ship he is aboard, getting the
+        // stand-in wording, and the other kinds changing wording through the overload.
         [Fact]
-        public void DismissalBlock_AReturnedOwnerIsToldHeFlewACommittedFlight()
+        public void DismissalBlock_OneWhoFlewAndIsAboardAShipIsToldSo()
         {
-            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
+            Assert.Equal("Aboard a ship, blocked by timeline.",
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true));
             Assert.Equal("Kept as a stand-in for a reserved kerbal, blocked by timeline.",
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, false));
@@ -112,8 +112,8 @@ namespace Parsek.Tests
             // Also when he flew a flight of the seat, which names him since 2026-12-23.
             Assert.Equal(expected,
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true, "Bill Kerman"));
-            // A returned owner covers nobody; the reserved / retired kinds ignore the owner argument.
-            Assert.Equal("Flown in an earlier flight, blocked by timeline.",
+            // Without an owner he covers nobody; the reserved / retired kinds ignore the argument.
+            Assert.Equal("Aboard a ship, blocked by timeline.",
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.NotManaged, true));
             Assert.Equal("Reserved by timeline.",
                 KerbalDismissalPatch.DescribeDismissalBlock(KerbalReservationKind.ReservedActive, "Bill Kerman"));

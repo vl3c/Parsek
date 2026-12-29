@@ -172,7 +172,7 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Does the timeline know this kerbal by his name: a committed flight or a stand-in's place
-        /// (<see cref="KerbalsModule.ShouldBlockDismissal"/>), a hire row, or the flight being
+        /// (<see cref="KerbalsModule.HasPartInTimeline"/>), a hire row, or the flight being
         /// recorded now? Under another name he
         /// would be free although he is held, and a rewind would bring him back a second time.
         /// </summary>
@@ -181,7 +181,7 @@ namespace Parsek.Patches
             if (string.IsNullOrEmpty(kerbalName)) return false;
             if (OnTimelineProviderForTesting != null) return OnTimelineProviderForTesting(kerbalName);
             KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
-            return (kerbals != null && kerbals.ShouldBlockDismissal(kerbalName))
+            return (kerbals != null && kerbals.HasPartInTimeline(kerbalName))
                 || HasHireRow(EffectiveState.ComputeELS(), kerbalName)
                 || IsNamedByRecordings(RecordedNow(), kerbalName);
         }

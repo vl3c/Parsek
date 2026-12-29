@@ -691,7 +691,13 @@ namespace Parsek
         /// </summary>
         internal static ReservationText KerbalDismissal(CommittedFutureEntry entry, Func<double, string> formatDate)
         {
-            return Dated("Dismissed", entry != null ? entry.UT : 0.0, formatDate);
+            return KerbalDismissal(entry != null ? entry.UT : 0.0, formatDate);
+        }
+
+        /// <summary>The same words for a dismissal known by its date (the Kerbals window).</summary>
+        internal static ReservationText KerbalDismissal(double dismissalUT, Func<double, string> formatDate)
+        {
+            return Dated("Dismissed", dismissalUT, formatDate);
         }
 
         /// <summary>
@@ -780,19 +786,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A kerbal no flight holds now but a flight on timeline names (an owner back from
-        /// his flight): dismissing him would leave that flight naming a kerbal the roster no
-        /// longer has. <c>Flown in 'X' until DATE, blocked by timeline.</c>: the flight that
-        /// ends last and its end, each dropped when unknown.
+        /// The dismissal refusal of a kerbal no flight holds now who is aboard a ship: his seat
+        /// would lose its kerbal. <c>Aboard a ship, blocked by timeline.</c>
         /// </summary>
-        internal static string FlownDismissal(string flightName, double flightEndUT, Func<double, string> formatDate)
-        {
-            var sb = new StringBuilder("Flown in ");
-            sb.Append(string.IsNullOrEmpty(flightName) ? "an earlier flight" : "'" + flightName + "'");
-            if (IsFinite(flightEndUT)) sb.Append(" until ").Append(FormatDate(flightEndUT, formatDate));
-            sb.Append(BlockedEnd);
-            return sb.ToString();
-        }
+        internal const string AboardShipDismissal = "Aboard a ship" + BlockedEnd;
 
         /// <summary>
         /// The dismissal refusal of a retired stand-in: <c>Retired after standing in for

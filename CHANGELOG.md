@@ -10,6 +10,8 @@ Not released yet.
 
 - **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
   ship that was there before it. (DESIGN-REVIEW-2026-12-23)
+- **After a rewind a ship comes back without the stored parts a supply route brought later,** and
+  with those it took, like its fuel. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
@@ -82,10 +84,6 @@ Not released yet.
   (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **ReStockPBR (alpha) is supported:** replayed ships wear the paint you gave them with Technicolor,
   also in recordings you made before. (TECHNICOLOR-PAINT-ON-REPLAYS)
-- **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
-  and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
-- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
-  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you
@@ -138,8 +136,22 @@ Not released yet.
   (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
-- **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
-  and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A supply route that was running switches itself back on after a rewind or Re-Fly** to before
+  you made it, and its flight is not offered a second time. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A flight that only took cargo is no longer offered as a supply route.** One that ends by loading
+  is offered up to its last delivery. Routes you already have keep running.
+- **A kerbal who has flown can be dismissed** once they are home and no later saved flight needs
+  them. The Kerbals window shows the date of a dismissal that is still ahead.
+- **During a Re-Fly, Switch To and Fly are greyed** for ships you may not switch to, and say why.
+- **A looped mission that docks no longer posts "joined by"** on every run.
+- **The Rewind, Re-Fly and Seal questions say more:** today's date, that your purchases stay, and
+  how and when the flight ended.
+- **A flight saved while you fly on is announced,** and the message says when Revert can no longer
+  remove it. A message on load says when a mission's files could not be read.
+- **A greyed Watch button says what stops you:** a maneuver, an alarm, a docking, another ship.
+- **A waiting supply route names the closed tank,** or says how far off its station or base is.
+- **The period of a looped mission shows the real time between two launches.** Many hovers in the
+  Missions, Profile, Settings and main windows are clearer.
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no

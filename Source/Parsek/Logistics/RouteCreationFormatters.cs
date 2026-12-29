@@ -374,6 +374,8 @@ namespace Parsek.Logistics
                 case RouteAnalysisStatus.UnsupportedConnectionKind:
                     return string.Format(IC, LogisticsRejectClauses.UnsupportedConnectionKind,
                         RejectDetailSegment(detail));
+                case RouteAnalysisStatus.LastStopOnlyLoads:
+                    return LogisticsRejectClauses.LastStopOnlyLoads;
                 default:
                     return string.Format(IC, LogisticsRejectClauses.UnknownStatus, status);
             }

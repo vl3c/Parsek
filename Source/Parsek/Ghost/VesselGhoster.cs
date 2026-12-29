@@ -243,17 +243,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Get the ghost GO for a ghosted vessel (null if not ghosted or GO creation failed).
-        /// </summary>
-        internal GameObject GetGhostGO(uint vesselPid)
-        {
-            GhostedVesselInfo info;
-            if (ghostedVessels.TryGetValue(vesselPid, out info))
-                return info.ghostGO;
-            return null;
-        }
-
-        /// <summary>
         /// Spawn the final-form vessel at chain tip, destroy ghost GO.
         /// Returns the spawned vessel's PID (0 on failure).
         /// If spawn is blocked by collision, sets chain.SpawnBlocked and returns 0.
