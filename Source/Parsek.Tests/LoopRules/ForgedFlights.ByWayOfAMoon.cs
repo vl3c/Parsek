@@ -5,7 +5,7 @@ namespace Parsek.Tests.LoopRules
     {
         private static void AddByWayOfAMoon()
         {
-            const string Way = "past-a-moon moon-to-planet planet-to-planet";
+            const string Way = "past-a-moon planet-to-planet station-to-planet planet-to-own-moon planet-to-tilted-moon ground-to-station fits-no-rule";
             Add("kerbin-mun-ground-duna-orbit", Way, () => S(Pad(), Low("Kerbin", 100e3), Down("Mun"), Low("Duna", 100e3)));
             Add("kerbin-direct-mun-ground-duna-orbit", Way, () => S(Pad(), Down("Mun"), Low("Duna", 100e3)));
             Add("kerbin-minmus-ground-duna-landing", Way, () => S(Pad(), Low("Kerbin", 100e3), Down("Minmus"), Low("Duna", 100e3), Down("Duna")));

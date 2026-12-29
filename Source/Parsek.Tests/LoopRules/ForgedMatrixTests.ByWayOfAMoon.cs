@@ -32,7 +32,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "duna-ground-ike-ground-kerbin-orbit").Gap(EdgeWaits, EdgeJump(1.01)),
             Row(Situations.PlanetToPlanet, Route, "duna-ground-ike-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-minmus-ground-duna-orbit").Gap(EdgeWaits, Dock(1.6e6), EdgeJump(41.6), Jump(1e9)),
-            Row(Situations.StationToPlanet, Route, "kerbin-station-minmus-ground-duna-orbit").Meets(),
+            Row(Situations.GroundToStation, Route, "kerbin-station-minmus-ground-duna-orbit").Meets(),
         };
     }
 }
