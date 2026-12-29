@@ -48,6 +48,8 @@ namespace Parsek.Tests.Race
         [InlineData("friend-station-loop")]
         [InlineData("friend-supply-route")]
         [InlineData("friend-supply-route-paused")]
+        [InlineData("rival-hurrying-loop")]
+        [InlineData("rival-led-in-route")]
         [InlineData("rival-long-stay")]
         [InlineData("rival-tour-route")]
         public void ACommittedFolder_TellsTheLoopsTheExportTellsToday(string name)
@@ -190,6 +192,63 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { 157960.0, 172450.0, 179695.0, 186940.0 }, sends.Launches.Take(4).Select(l => Math.Round(l.UT)));
             Assert.Equal(new[] { 157960.0, 172450.0, 179695.0 }, paused.Launches.Select(l => Math.Round(l.UT)));
             Assert.Equal(180395.0, paused.UntilUT.Value, 1);
+        }
+
+        /// <summary>The orbits a lane's teleports with a tilt make, in order.</summary>
+        internal static OrbitSegment[] Teleports(string lane)
+        {
+            double Read(System.Text.RegularExpressions.Group g) => double.Parse(g.Value, CultureInfo.InvariantCulture);
+            return System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", lane + ".toml")),
+                    "body = \"(\\w+)\", sma = \"([0-9.]+)\", inc = \"([0-9.]+)\", lan = \"([0-9.]+)\", axisUT = \"([0-9.]+)\"")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => new OrbitSegment
+                {
+                    bodyName = m.Groups[1].Value, semiMajorAxis = Read(m.Groups[2]), inclination = Read(m.Groups[3]),
+                    longitudeOfAscendingNode = Read(m.Groups[4]), epoch = Read(m.Groups[5]), startUT = Read(m.Groups[5]), endUT = Read(m.Groups[5]) + 1e6,
+                }).ToArray();
+        }
+
+        /// <summary>
+        /// The same of RACE-57 and RACE-58, whose stations are on slightly stretched orbits: the player's ship is on a round one, and beside
+        /// the station for about a minute after each teleport.
+        /// </summary>
+        [Theory]
+        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363019.0, 230.0)]
+        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 0, 4363026.0, 230.0)]
+        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363160.0, 1000.0)]
+        [InlineData("RACE-57-rivals-hurrying-ship", "rival-hurrying-loop", 3.5316e12, 1, 4363213.0, 1000.0)]
+        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 0, 109898261.0, 230.0)]
+        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 1, 109898561.0, 230.0)]
+        [InlineData("RACE-58-rivals-ship-led-in", "rival-led-in-route", 3.0136321e11, 2, 109898751.0, 230.0)]
+        public void ThePlayersShip_IsNearTheStationForAWhile(string lane, string folder, double grav, int teleport, double at, double most)
+        {
+            StandingLoop loop = Told(folder).Loops.Single();
+            StandingLoopLaunch launch = loop.Launches[1];
+            // Where the station is by the clock of the game, not by that of the ship.
+            StandingLoopBeside dock = loop.LoopWays[launch.Way].Ships.SelectMany(s => s.Besides).Last(b => !b.ByShipsClock);
+            Assert.True(BallisticExtrapolator.TryPropagate(launch.Orbits[dock.Orbit], grav, at, out Vector3d there, out _));
+            Assert.True(BallisticExtrapolator.TryPropagate(Teleports(lane)[teleport], grav, at, out Vector3d here, out _));
+            Assert.InRange((there - here).magnitude, 50.0, most);
+        }
+
+        /// <summary>What RACE-57 and RACE-58 are for is in their folders: the ship that hurries, and the one that is led in.</summary>
+        [Fact]
+        public void TheSecondLaunch_HurriesToItsStation()
+        {
+            StandingLoopLaunch launch = Told("rival-hurrying-loop").Loops.Single().Launches[1];
+            Assert.Equal(4350922.87, launch.UT, 1);
+            List<StationHurry> hurries = launch.HurriesOf(Race57LaneLogTests.Ship);
+            Assert.Equal(2, hurries.Count);
+            Assert.InRange(hurries[0].Seconds, 7.5, 8.0);
+            Assert.InRange(hurries[1].Seconds, -8.0, -7.5);
+        }
+
+        [Fact]
+        public void TheSecondLaunch_IsLedInToItsStation()
+        {
+            StandingLoop loop = Told("rival-led-in-route").Loops.Single();
+            Assert.Equal(102726398.73, loop.Launches[1].UT, 1);
+            StandingLoopWayShip ship = loop.LoopWays[loop.Launches[1].Way].Ships.Single(s => s.RecordingId == Race58LaneLogTests.Ship);
+            Assert.InRange(ship.Besides.Single().Along.Count, 3, 200);
         }
     }
 }

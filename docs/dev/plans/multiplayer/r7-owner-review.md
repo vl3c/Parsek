@@ -741,7 +741,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *Two mistakes found by the tests before it was shared:* a coast whose section has samples and an orbit was moved by its samples, which the scenes do not draw (17 km off); and the map had one orbit for a coast with the end of one hurry
   and the begin of the next in it.
 - *Proof:* `StationHurryTests`, `StandingLoopLaunchesTests` (`AShipThatHurries_...`, `AWrongHurry_...`), `LoopLaunchesTests` (`ALaunchThatHurriesOtherwise_...`), `RivalListedLaunchTests` (`AShipThatHurries_...`),
-  `LoopRules/LaunchListTests`, `LoopRules/LaunchStretchesTests`. No lane shows such a launch yet.
+  `LoopRules/LaunchListTests`, `LoopRules/LaunchStretchesTests`. `RACE-57` is written for it and has not flown.
 
 **As built, ships led in along their station's orbit** (2026-12-28; pull request 10, #3934; design 6.1, 7.7)
 
@@ -756,7 +756,7 @@ a Fable agent"; both agreed on all three, each is easy to change later, and the 
 - *The same loop:* the way in is read off the orbit the station is on at the time, and that is never quite the same again once the station was loaded. So a share compares it by place, within 0.1 degrees as seen from the
   ship, and a launch to any station may arrive up to a second and a ten-thousandth of its orbit elsewhere (`LoopLaunches.StationSeconds`, `StationNoiseOfOrbit`). Before, each visit to the station wrote the row anew.
 - *Proof:* `StandingLoopLaunchesTests` (`AShipLedInAlongTheOrbitOfItsStation_...`, `AWrongWayAlongTheOrbit_...`), `LoopLaunchesTests` (`AShipLedInAnotherWay_...`), `LoopRules/LaunchListTests` (`AStationThatShookALittle_...`), `LoopRules/LaunchStretchesTests`.
-  No lane shows such a ship yet.
+  `RACE-58` is written for it and has not flown.
 
 **As built, the last shapes** (2026-12-28; pull request 11; design 6.1, 7.7)
 

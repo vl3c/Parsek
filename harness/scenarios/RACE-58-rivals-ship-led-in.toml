@@ -1,0 +1,146 @@
+schema = 1
+id = "RACE-58-rivals-ship-led-in"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S ROUTE SHIP THAT IS LED IN ALONG ITS STATION'S ORBIT ROUND DUNA (multiplayer R7-12;
+# docs/dev/plans/multiplayer/r7-owner-review.md, "ships led in along their station's orbit"; rules
+# docs/dev/route-and-loop-rules.md sections 8 and 9; design docs/dev/design-competitive-multiplayer.md 7.7).
+# AUTHORED 2026-12-29, never flown.
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-led-in-route`). The way of her second ship is turned for its launch,
+# and the station is not where that way leads, so for the last half hour the ship is led in along the station's orbit.
+#   109898260 s  500 s before the dock it is 0.8 km from the station. Without the lead it would be 10.3 km
+#   109898560 s  200 s before: 0.4 km, and not 9.3 km
+#   109898750 s  10 s before: beside it, as recorded
+#   109898770 s  it has docked and its run is over: the ship is gone, the station is not
+#
+# WHAT IT DOES NOT PROVE. The dock frame by frame: the recorded gap at the last sample is 2.95 m, more than the cell of RACE-46
+# allows. The start of the lead, half an hour before the dock, where it is eased in.
+#
+# THE FOLDER. FlownLoopFolders (xUnit) makes the route the game offers of the flight recorded in the game as
+# `duna-depot-undocked` and shares it by the game's own export. The station's orbit is a little stretched and Dan's is round, so
+# he is put 150 m behind it anew for each reading (FlownLoopFoldersTests has the distances).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race58LaneLogTests (xUnit), as RACE-46 has it, with the metres between the ships
+# measured from the folder's own orbits and samples. One of its defects is another folder: one whose launches say no lead.
+#
+# PRE-REGISTERED READINGS:
+#   - `fromShip` of the ship near 10000 at `race58-led` or `race58-close`: it is not led in. A product defect.
+#   - `fromShip` of the station far from 150: the teleport's date and the station's orbit do not agree (the lane's own).
+#   - the ship still listed at `race58-over`: its run does not end at the dock. A product defect.
+#
+# TIME. One boot, one new game, one launch, jumps for the long ways, about 140 s at normal speed around the readings.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no made-up flight has a ship that is led in for more than its last seconds;
+# (2) explicit UTs; (3)-(5) no burns, normal speed only around the readings; (6) retry none, nothing in it is random;
+# (7) recordings {0,0}: nothing is recorded; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first
+# green flight.
+# =====================================================================================
+description = "A rival's supply route to a station round Duna (multiplayer R7-12): Dan joins Ada's race and flies behind her station. Her second ship is led in along the station's orbit, 0.8 km from it 500 s before the dock and 0.4 km 200 s before, docks and is gone; the station stays."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-58", "career", "new-game", "editor", "teleport", "rivals", "loop"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-led-in-route"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "race58-joined" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+
+  # ---- 500 s before the dock ----
+  { cmd = "TimeJump", args = { ut = "109898210" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "109898215", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554829.7", inc = "0.639758", lan = "63.259041", axisUT = "109895681.6312" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109898260", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-led" }, expect = "OK" },
+
+  # ---- 200 s before ----
+  { cmd = "TimeJump", args = { ut = "109898530" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "109898535", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "554773.1", inc = "0.639758", lan = "63.259041", axisUT = "109895680.7363" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109898560", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race58-close" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-close" }, expect = "OK" },
+
+  # ---- 10 s before, and docked: the run is over ----
+  { cmd = "TimeJump", args = { ut = "109898715" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "109898720", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport", args = { op = "orbit-direct", body = "Duna", sma = "555092.7", inc = "0.639758", lan = "63.259041", axisUT = "109895677.4288" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109898750", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race58-beside" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-beside" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "109898770", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "rivals" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race58-over" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "race58-with-route" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-loops", "beside-a-rival"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- he has the flight with all its files, and the ships of it ----
+  "racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},1,\\d+,(\\d+)/\\1\\s[\\s\\S]*?MISSIONMARK label=race58-joined ut=",
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=\\d+ unplayable=0 [^\\n]* loopShips=[1-9]\\d*\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=\\d+ [^\\n]*loopShips=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race58-led ut=",
+
+  # ---- 0.8 km from the station, and not 10 km ----
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=fca32e436af249d593a096422b247fc9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race58-led ut=",
+  "MISSIONMARK label=race58-joined ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=36c7688b8e5141f7809e2d4dbe9dc094/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=(?:[5-9]\\d\\d|1[01]\\d\\d)\\s[\\s\\S]*?MISSIONMARK label=race58-led ut=",
+
+  # ---- 0.4 km ----
+  "MISSIONMARK label=race58-led ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=fca32e436af249d593a096422b247fc9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race58-close ut=",
+  "MISSIONMARK label=race58-led ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=36c7688b8e5141f7809e2d4dbe9dc094/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=[2-6]\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race58-close ut=",
+
+  # ---- beside it, and then only the station is there ----
+  "MISSIONMARK label=race58-close ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=fca32e436af249d593a096422b247fc9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race58-beside ut=",
+  "MISSIONMARK label=race58-close ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=36c7688b8e5141f7809e2d4dbe9dc094/again player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=1\\d\\d\\s[\\s\\S]*?MISSIONMARK label=race58-beside ut=",
+  "MISSIONMARK label=race58-beside ut=(?:(?!listhandles rivalGhost [^\\n]*rec=36c7688b8e5141f7809e2d4dbe9dc094/again )[\\s\\S])*?listhandles rivalGhost index=\\d rec=fca32e436af249d593a096422b247fc9 player=p_111111 body=\\w+ alt=\\d+ verdict=play [^\\n]*iconBody=Duna iconAlt=23\\d{4} fromShip=\\d{2,3}\\s(?:(?!listhandles rivalGhost [^\\n]*rec=36c7688b8e5141f7809e2d4dbe9dc094/again )[\\s\\S])*?MISSIONMARK label=race58-over ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "launch is shown in part only: ",
+  "\\[RivalStore\\] built [^\\n]*notLooped\\[",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
