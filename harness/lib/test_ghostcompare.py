@@ -760,6 +760,8 @@ class GhostCompareTests(unittest.TestCase):
         """Switched off as too far away, the scene ``scene`` metres above the ship, or not said where."""
         for f, x in zip(self.run_.frames(a, b), self.run_.expected(2, rec, a, b)):
             f["far"] = far
+            if far == "Idle":
+                f["watch"] = None
             if scene is not None:
                 f.update(sbody="Kerbin", slat=x["lat"], slon=x["lon"], salt=x["alt"] + scene)
         for g in self.run_.ghosts(2, rec, a, b):
@@ -774,6 +776,12 @@ class GhostCompareTests(unittest.TestCase):
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))
+
+    def test_the_watched_ship_is_never_too_far_away_in_the_near_watch_either(self):
+        self.hide(SHIP, 35, 44, 8e4)
+        for f in self.run_.frames(35, 44):
+            f["far"] = "Idle"
+        self.assertEqual(gc.FAULT, self.ship(self.run_.compare())["verdict"])
 
     def test_the_range_of_a_mesh_is_the_games_own(self):
         self.assertEqual(50000.0, gc.game_meters("LoopSimplifiedMeters"))

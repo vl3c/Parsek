@@ -349,19 +349,19 @@ class _Comparison(object):
     def _away(self, g, frame, x, key):
         """``near`` when a ghost hidden as too far away is the watched one, or should stand inside the range of a mesh from where the
         scene is; ``alone`` when nothing says where that is and nothing is watched; else ``far``."""
-        following = frame.get("far") == "Following" and frame.get("watch") is not None
-        if following and g["id"] == frame["watch"] and (g.get("c") in (None, -1) or g["c"] == frame.get("wc")):
+        watching = frame.get("watch") is not None          # near or far: the game writes the watched ghost only while one is watched
+        if watching and g["id"] == frame["watch"] and (g.get("c") in (None, -1) or g["c"] == frame.get("wc")):
             return "near"
         at = x and self.bodies.place(x)
         if at is not None and frame.get("sbody") is not None:
             return "near" if frame["sbody"] == x["body"] and _apart(at, self.bodies.place(frame, "s")) <= MESH_RANGE - PLACE_METERS else "far"
         # A file that does not say where the scene is: it is where the watched ship is.
-        if following and at is not None and key is not None:
+        if watching and at is not None and key is not None:
             for (rid, _), other in self.g.get(key, {}).items():
                 there = self.bodies.place(other)
                 if rid == frame["watch"] and there is not None and other["body"] == x["body"] and _apart(at, there) <= MESH_RANGE - PLACE_METERS:
                     return "near"
-        return "far" if following else "alone"
+        return "far" if watching else "alone"
 
     def _speeds(self):
         """Metres a second of the expected place over the ground, from the frames beside it: (the slower side, the faster one).
