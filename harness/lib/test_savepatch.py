@@ -1483,6 +1483,8 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "rover-relay-c-trimmed-only": (PID_A,),
         # SAT-1 removes the asteroid.
         "satellite-carrier-lko": (1490391000,),
+        # PP-114 removes it on the painted copy.
+        "satellite-carrier-painted": (1490391000,),
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station

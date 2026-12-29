@@ -1865,7 +1865,8 @@ frames; the rule lives in `Trajectory/ShortCheckpointBridge.cs`, and the Directo
 rule, so the stock line never shows for it, todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH); a
 Relative stretch only through `bodyFixedFrames` that cover the
 UT (`ParsekFlight.BodyFixedPrimaryCoversPlaybackUT`), never clamped; otherwise the flat points
-interpolated between the two samples around the UT, never past the first or last sample, with a
+joined between the two samples around the UT as the flight ghost is (the straight line, or the curve of
+`CoastArc`; `ResolveSampledPosition`, 2026-12-29), never past the first or last sample, with a
 Relative endpoint read through `FlatPointFrameDispatch` or refused; a recording that ended
 Landed or Splashed holds its last sample up to its end (`TryGetSurfaceHoldUT`; the Tracking
 Station marker's time gate reads the same span through `IsInsidePlacementSpan`), any other ending
@@ -1901,7 +1902,8 @@ lists those coasts (`GhostRenderChain.LeftOutCoasts`, on the sample as `LeftOutC
 `GhostRenderDirector.Decide` drives such a coast on its own orbit, however the clock came there: by a jump, by fast warp,
 from the orbit before it or after a scene load. So it has a seed from its first frame, the map vessel is not left on the
 orbit of the frame before, and the forward pass draws the way to the ground. The one exception is a held traced leg, the
-burn flown into that coast: it stays, as its path is drawn on over the coast. In every other gap a held conic must run up
+burn flown into that coast: it stays, as its path is drawn on over the coast to the next flown leg. With nothing flown
+after the coast (`BeforeGap` is empty) the burn does not stay, and the coast is on its own orbit (2026-12-29). In every other gap a held conic must run up
 to the gap (`GapStartUT`, within one sample, `ProximityRateSelector.MidInterval`); one the ship has left is dropped with its
 seed (`ShadowRenderDriver.DropConicLeftBehind`). With nothing to hold, or another flown leg than the one the gap begins
 after, a gap that begins after a flown leg is decided as that leg (`GhostSample.BeforeGap`), as it would had a frame

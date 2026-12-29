@@ -116,6 +116,8 @@ forbidden = [
   "timejump refused reason=",
   "FORCED FAITHFUL",
   "from=Sun to=Duna verdict=",
+  # The burn of the pass that is left out is not drawn (todo MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR).
+  "Anchor leg: rec=\\S+ leg=\\S+ body=Duna ",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
   "from=Sun to=Jool verdict=(jump|unmeasured)",
 ]

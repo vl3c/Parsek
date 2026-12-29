@@ -1538,6 +1538,9 @@ namespace Parsek.Display
                 // the orbit around it or ends on the one after it.
                 public bool inSpace;
                 public double inSpaceHeadUT;
+                // The ship's own leg in a loop (IsDrawnAsFlown): placed from clipHeadUT by its own samples, not
+                // fitted between the orbits on both sides of it.
+                public bool asFlown;
                 // Phase 5b: evaluate the orbit<->landing G1 tangent seam after this leg draws (the
                 // stitched descent member's seam-entry leg, owned draw, tracing on - the pure gate
                 // CrossMemberSeamStitcher.ShouldEvaluateTangentSeamAtDraw). The tangents exist only at
@@ -2435,6 +2438,8 @@ namespace Parsek.Display
                         if (!willDraw)
                             continue;
 
+                        LoopTurnBack legTurnBack = ResolveLegLoopTurnBack(
+                            recordingIndex, currentUT, headUT, committed, loopUnits, FlownAt(leg));
                         pendingDraws.Add(new PendingLegDraw
                         {
                             recordingId = rec.RecordingId,
@@ -2450,8 +2455,9 @@ namespace Parsek.Display
                             turnBackSeconds = ResolveLegTurnBackSeconds(
                                 recordingIndex, rec.RecordingId, leg.bodyName, body,
                                 currentUT, headUT, committed, loopUnits, FlownAt(leg)),
-                            turnBack = ResolveLegLoopTurnBack(
-                                recordingIndex, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
+                            turnBack = legTurnBack,
+                            // A deorbit-tail leg gates on another head than the one it is turned for.
+                            asFlown = IsDrawnAsFlown(!deorbitTailLeg, legTurnBack),
                             anchorSegments = SelectLegAnchorSegments(
                                 landingTurnAnchorSegs, landingTurnBodies, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
@@ -2858,17 +2864,18 @@ namespace Parsek.Display
                     double clipFrom = p.hasClip ? p.clipFromUT : double.NaN;
                     double clipTo = p.hasClip ? p.clipToUT : double.NaN;
                     double inSpaceUT = p.inSpace ? p.inSpaceHeadUT : double.NaN;
+                    double flownUT = p.asFlown ? p.clipHeadUT : double.NaN;
                     bool legDrawn = p.ownedByTreatment
                         ? Parsek.MapRender.TracedPathTreatment.TryDrawOwnedLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex, p.ghostPid,
                             clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
-                            anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT)
+                            anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT, flownHeadUT: flownUT)
                         : TryDrawLeg(
                             ref leg, p.rec, p.body, pendingTargetLayer, frame, p.recordingId, p.legIndex,
                             requireConicAnchor: p.requireConicAnchor,
                             clipFromUT: clipFrom, clipToUT: clipTo, turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack,
                             seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments,
-                            inSpaceHeadUT: inSpaceUT);
+                            inSpaceHeadUT: inSpaceUT, flownHeadUT: flownUT);
                     if (legDrawn && p.hasClip) LogLegClipped(p, leg);
                     // Persist the lazily-inflated line + the lastDrawnFrame stamp back into the cached
                     // array (set.legs is the same array reference the dict holds).

@@ -31,9 +31,11 @@ namespace Parsek.MapRender
                 case Coverage.InInteriorGap:
                     // A coast whose orbit dips under the ground is in no segment, for hours (FIX #27), and has no
                     // samples in a gap: its own orbit is all there is to draw. A held traced leg stays, as it is
-                    // the flown path into that coast.
+                    // the flown path into that coast and is drawn on over it to the next one. At the end of the
+                    // flight there is no next one (BeforeGap is empty), and the line would end where the coast begins.
                     if (sample.LeftOutCoast.Payload.HasConic
-                        && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath))
+                        && !(priorIntent.Visible && priorIntent.Treatment == Treatment.TracedPath
+                            && sample.BeforeGap.Treatment != Treatment.None))
                         return Drawn(sample.LeftOutCoast, Treatment.StockConic, sample.DriveUT, label);
                     // Hold the last intent: no blink, no retire, no icon jump.
                     if (priorIntent.Visible && !IsPartTheShipHasLeft(sample, priorIntent))
