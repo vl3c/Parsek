@@ -337,7 +337,6 @@ ParsekFlightSwitchContinuation          cut 2
 ParsekHarmony                           cut 3
 ParsekKSC                               core
 ParsekPlaybackPolicy                    core
-ParsekRaceCheatHold                     cut 3
 ParsekScenario                          cut 3
 ParsekTrackingStation                   core
 ParsekTrackingStationRivalLane          core

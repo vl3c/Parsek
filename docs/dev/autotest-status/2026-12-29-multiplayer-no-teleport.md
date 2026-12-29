@@ -6,8 +6,4 @@ page instead of calling `Funding`, and the lane requires the line `Cheat ends th
 Create page without the teleport switch. RACE-20's save is a sandbox one, so the
 cell skips there.
 
-| Lane | State |
-|---|---|
-| RACE-10-flight-batch | owed after this change |
-| RACE-19-setup-screens | owed after this change |
-| RACE-21 (pictures of the pages) | owed after this change |
+Not flown yet: owed are RACE-10, RACE-19 and RACE-21 (its pictures of the last Create page and of Join).

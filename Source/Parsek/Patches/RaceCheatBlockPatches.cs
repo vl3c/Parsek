@@ -140,9 +140,12 @@ namespace Parsek.Patches
         [HarmonyPriority(RaceCheats.BeforeAll)]
         internal static bool Prefix(MethodBase __originalMethod, out double __state)
         {
-            __state = double.NaN;
             if (!RaceGate.HasRaceMark)
+            {
+                __state = double.NaN;
                 return true;
+            }
+            __state = double.NaN;
             string control = ControlOf(__originalMethod);
             if (ParsekRaceCheatHold.IsAllowed(control))
             {
@@ -161,8 +164,9 @@ namespace Parsek.Patches
         /// <c>SetFunds</c> and <c>ResearchAndDevelopment.CheatAddScience</c>, <c>SetScience</c>, all with the reason Cheating).</summary>
         internal static void Postfix(MethodBase __originalMethod, double __state)
         {
-            if (!double.IsNaN(__state))
-                ParsekRaceCheatHold.NoteAllowed(ControlOf(__originalMethod), __state);
+            if (!RaceGate.HasRaceMark || double.IsNaN(__state))
+                return;
+            ParsekRaceCheatHold.NoteAllowed(ControlOf(__originalMethod), __state);
         }
 
         private static string ControlOf(MethodBase handler)
