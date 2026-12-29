@@ -567,6 +567,7 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+SpotBesideSearch                        core
 StandingShipCapture                     core
 StandingShipPose                        core
 StationApproachCoast                    core
@@ -629,6 +630,7 @@ StructureLocationFormatter              core
 StructureTimeFormatter                  core
 SupersedeCommit                         core
 SuppressionGuard                        core
+SurfaceSpawnPlace                       core
 SwitchSegmentAttempts                   core
 SwitchSegmentBuilder                    cut 3
 SwitchSegmentNoOpClassifier             core

@@ -187,7 +187,7 @@ namespace Parsek.InGameTests
             return SurfacePosition.LoadFrom(node);
         }
 
-        private static double Distance(CelestialBody body, double lat, double lon, double alt, Vessel v)
+        internal static double Distance(CelestialBody body, double lat, double lon, double alt, Vessel v)
         {
             double along = SpawnCollisionDetector.SurfaceDistance(lat, lon, v.latitude, v.longitude, body.Radius);
             double up = v.altitude - alt;
@@ -195,7 +195,7 @@ namespace Parsek.InGameTests
         }
 
         // Upright on the ground, clear of everything, and off rails.
-        private static IEnumerator Spawn(Vessel host, double northMeters, string name, Action<Vessel> onLive, params string[] parts)
+        internal static IEnumerator Spawn(Vessel host, double northMeters, string name, Action<Vessel> onLive, params string[] parts)
         {
             CelestialBody body = host.mainBody;
             double lat = host.latitude + northMeters / body.Radius * 180.0 / Math.PI, lon = host.longitude;
@@ -215,7 +215,7 @@ namespace Parsek.InGameTests
         }
 
         // The parts one on top of the other, the first the root.
-        private static ConfigNode Author(Vessel host, string name, string[] parts)
+        internal static ConfigNode Author(Vessel host, string name, string[] parts)
         {
             List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(parts.Length);
             var nodes = new ConfigNode[parts.Length];
@@ -283,7 +283,7 @@ namespace Parsek.InGameTests
             return drop;
         }
 
-        private static void Remove(Vessel ship)
+        internal static void Remove(Vessel ship)
         {
             if (ship == null || ship == FlightGlobals.ActiveVessel || ship.state == Vessel.State.DEAD) return;
             Guid id = ship.id;

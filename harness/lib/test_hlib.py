@@ -4377,6 +4377,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
         # `2026-10-21_2022`. Its 45 skips are the attribute floor, so no RUNTIME_SKIPS.
         "H77-logistics-inter-body-career": ("Logistics", 47, "SPACECENTER"),
+        # 2026-12-29 (owner ruling: a ship comes back exactly where it stood). Each in a
+        # category of its own, because each lane's cell needs its own host.
+        "H85-base-modules-back-beside-the-player": ("ShipPlaceBase", 1, "FLIGHT"),
+        "H86-base-modules-back-while-away":        ("ShipPlaceBaseVisit", 1, "FLIGHT"),
+        "H87-lander-beside-its-taken-place-flat":  ("ShipPlaceTakenFlat", 2, "FLIGHT"),
+        "H88-lander-beside-its-taken-place-slope": ("ShipPlaceTakenSlope", 1, "FLIGHT"),
         "H47-map-view":              ("MapView", 4, "TRACKSTATION"),
         "H48-ledger-drawdown":       ("Ledger", 5, "SPACECENTER"),
         "H49-tree-integrity":        ("TreeIntegrity", 4, "FLIGHT"),
@@ -5278,6 +5284,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in docs/dev/autotest-status/ says that the split is still open.
     # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
     # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
+    # H85 to H88 ENTERED on 2026-12-29 (a ship comes back exactly where it stood): `total=` literal
+    # with the split regexed. LEFT the same day (`_2055`, `_2057`, `_2059`, `_2105`), pinned whole.
     INTERIM_PIN_IDS: set = set()
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -5358,8 +5366,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(51, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H84 group is 51 "
+        self.assertEqual(55, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H88 group is 55 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5597,13 +5605,17 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                             "H54-missions",
                             # 2026-11-16: H59's batch reads the route ghost the
                             # `rover-route-recorded` template's committed tree drives.
-                            "H59-surface-route-map-lines"}
+                            "H59-surface-route-map-lines",
+                            # 2026-12-29: H88's own cell cleans up after itself; the count is
+                            # the committed Mun landing its host carries.
+                            "H88-lander-beside-its-taken-place-slope"}
         # THE FOURTH SHAPE (2026-12-29). A PRESET member injects ONE named preset the cell looks
-        # for by its recording: without it the cell skips, and the whole tally pin reds.
-        preset_backed = {"H81-jump-alarm-orbit": "spawn-room",
-                         "H82-jump-alarm-landed": "spawn-control-target",
-                         "H83-jump-alarm-tracking-station": "leaves-departure",
-                         "H84-jump-alarm-space-center": "leaves-departure"}
+        # for by its recording (or its few): without it the cell skips, and the whole tally pin reds.
+        preset_backed = {"H81-jump-alarm-orbit": ("spawn-room", 1),
+                         "H82-jump-alarm-landed": ("spawn-control-target", 1),
+                         "H83-jump-alarm-tracking-station": ("leaves-departure", 1),
+                         "H84-jump-alarm-space-center": ("leaves-departure", 1),
+                         "H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
                          "recorded-fixture; the two rules contradict")
@@ -5619,8 +5631,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                                        "the only guard against a store walk over "
                                        "nothing" % sid)
                 elif sid in preset_backed:
-                    self.assertEqual(preset_backed[sid], fixture.get("injectedRecordings"))
-                    self.assertEqual({"min": 1, "max": 1}, count, sid)
+                    preset, rows = preset_backed[sid]
+                    self.assertEqual(preset, fixture.get("injectedRecordings"))
+                    self.assertEqual({"min": rows, "max": rows}, count, sid)
                 elif sid in recorded_fixture:
                     self.assertEqual("none", fixture.get("injectedRecordings"),
                                      "%s carries its payload in the TEMPLATE; "
