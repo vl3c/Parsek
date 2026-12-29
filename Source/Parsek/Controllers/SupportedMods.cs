@@ -506,6 +506,7 @@ namespace Parsek
                 Module(ModPartModuleTable.WildBlueMeshHelper), Module(ModPartModuleTable.WildBlueMeshToggle),
                 Module("WBIConvertibleStorage"), Module("WBIResourceSwitcher"), Module("WBILight"),
                 Module(GhostMeshSwitches.WildBlueTextureSwitch, "transformName", "selectedIndex")),
+            Mod("Wild Blue Widgets", "WBIWidgets", Module(ModPartModuleTable.WildBlueNameTag, "nameTagURL")),
             Mod("Mark One Laboratory Extensions", "MoleUtils", Module(ModPartModuleTable.WetWorkshop),
                 Module(ModPartModuleTable.MirroredSolarPanel), Module("MOLEModuleLight")),
             Mod("Pathfinder", "Pathfinder", Module(ModPartModuleTable.CoolingTower), Module("WBIGaslight")),

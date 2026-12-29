@@ -27,7 +27,7 @@ tier = "operator"
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
 # NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-MOTIONS): part ghost parity of Buffalo 2, DSEV and Airships on modded-buffalo: every part stowed, in every skin, beside its Parsek ghost in LKO, over five resumable PartParitySweep steps (instrument gates gating, part verdicts report-only)."
+description = "AUTHORED 2026-12-28, first flown 2026-12-29 (todo WILD-BLUE-MOTIONS): part ghost parity of Buffalo 2, DSEV and Airships on modded-buffalo: every part stowed, in every skin, beside its Parsek ghost in LKO, over five resumable PartParitySweep steps (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-buffalo"
 tags = ["part-parity", "ghost-visual", "wild-blue", "modded-buffalo", "PP-159"]
 

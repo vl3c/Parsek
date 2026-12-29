@@ -383,6 +383,108 @@ namespace Parsek.Tests
                 Part(config), Part(Node("MODULE", "name=WBIModulePartSubvariants|" + saved))), "Ramp", "Hatch", "frame"));
         }
 
+        // catches: the second selector of a cargo bay read by its own list (lane PP-160: the real one changes
+        // the doors again and never hides an end cap).
+        [Theory]
+        [InlineData("variantIndex=0|variantApplied=False", "Ramp,Cap")]
+        [InlineData("variantIndex=1|variantApplied=True", "Hatch,Cap")]
+        public void ASecondChoiceOfAPart_ReadsTheFirstOnesList(string saved, string expected)
+        {
+            ConfigNode config = Part(
+                Node("MODULE", "name=WBIModulePartSubvariants|baseVariant=ramp",
+                    Node("VARIANT", "name=ramp", Node("GAMEOBJECTS", "Ramp=true|Hatch=false")),
+                    Node("VARIANT", "name=hatch", Node("GAMEOBJECTS", "Ramp=false|Hatch=true"))),
+                Node("MODULE", "name=WBIModulePartSubvariants|baseVariant=noCap",
+                    Node("VARIANT", "name=noCap", Node("GAMEOBJECTS", "Cap=false")),
+                    Node("VARIANT", "name=cap", Node("GAMEOBJECTS", "Cap=true"))));
+            Assert.Equal(expected, Shows(GhostMeshSwitches.Resolve(config, Part(
+                Node("MODULE", "name=WBIModulePartSubvariants|variantIndex=0|variantApplied=True"),
+                Node("MODULE", "name=WBIModulePartSubvariants|" + saved))), "Ramp", "Hatch", "Cap"));
+        }
+
+        [Theory]
+        [InlineData("", "deck")]
+        [InlineData("isVisible=False", "deck")]
+        [InlineData("isVisible=True", "one,two,deck")]
+        public void ANameTag_ShowsOnlyWhenSwitchedOn(string saved, string expected)
+        {
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(
+                Part(Node("MODULE", "name=WBINameTag|nameTagTransforms=one;two")),
+                Part(Node("MODULE", "name=WBINameTag|nameTagURL=Squad/Flags/default|" + saved)));
+            Assert.Equal(expected, Shows(plan, "one", "two", "deck"));
+            Assert.Equal(new[] { "one", "two" }, plan.Textures.Select(t => t.ObjectName));
+            Assert.All(plan.Textures, t => Assert.Equal(("_MainTex", "Squad/Flags/default"), (t.ShaderProperty, t.TexturePath)));
+        }
+
+        private sealed class NameTagStub : PartModule
+        {
+            public bool isVisible;
+            public string nameTagTransforms;
+        }
+
+        [Fact]
+        public void ANameTagSwitchedInFlight_IsOnePoseOverAllItsObjects()
+        {
+            var tag = Module<NameTagStub>(ModPartModuleTable.WildBlueNameTag);
+            tag.nameTagTransforms = "one;two";
+            ModPoseRow row = ModPartModuleTable.RowsOf(ModPartModuleTable.WildBlueNameTag).Single().poses.Single();
+            Assert.False(row.firstMatch);
+            Assert.Equal(new[] { "", "one+two" }, ModPartPoses.ModuleGroups(row, tag).Select(g => string.Join("+", g)));
+            Assert.Equal(0f, ModPartPoses.ParseTarget(ModPartMember.ReadText(tag, row.targetField)));
+            tag.isVisible = true;
+            Assert.Equal(1f, ModPartPoses.ParseTarget(ModPartMember.ReadText(tag, row.targetField)));
+        }
+
+        // ------------------------------------------------------------- clips
+
+        private static Quaternion Turned(float degrees)
+        {
+            double half = degrees * Math.PI / 360.0;
+            return new Quaternion(0f, (float)Math.Sin(half), 0f, (float)Math.Cos(half));
+        }
+
+        private static ConverterLoopPose At(float height, float turn, float size = 1f) => new ConverterLoopPose
+        {
+            pos = new Vector3(0f, height, 0f), rot = Turned(turn), scale = new Vector3(size, size, size),
+        };
+
+        // catches: the dish of the AE-35, which its deploy clip raises, pulled down again by the clip that turns it.
+        [Fact]
+        public void AClipThatTurns_LeavesTheHeightAlone()
+        {
+            ConverterLoopPose[] round = { At(2f, 0f), At(2f, 90f), At(2f, 180f), At(2f, 270f) };
+            // Moved aside, the transform kept its height and size and got its angle back.
+            Assert.Equal(LoopChannels.Rotation, GhostVisualBuilder.WrittenChannels(round, At(3f, 270f, 2f)));
+            // A height the clip holds is written too.
+            Assert.Equal(LoopChannels.Rotation | LoopChannels.Position,
+                GhostVisualBuilder.WrittenChannels(round, At(2f, 270f, 2f)));
+            ConverterLoopPose[] stroke = { At(2f, 0f), At(3f, 0f) };
+            Assert.Equal(LoopChannels.Position, GhostVisualBuilder.WrittenChannels(stroke, At(4f, 40f, 2f)));
+        }
+
+        [Theory]
+        [InlineData("Deploy", true)]
+        [InlineData("Open", true)]
+        [InlineData("Inflate", false)]
+        public void AClip_IsNamedAnywhereInTheConfig(string clip, bool expected)
+            => Assert.Equal(expected, GhostVisualBuilder.NamesClip(
+                Part(Node("MODULE", "name=ModuleAnimateGeneric|animationName=Deploy", Node("STATE", "clips=Lift;Open"))), clip));
+
+        // catches: a reactor whose glow is a clip of DSEV's own animation class staying dark.
+        [Theory]
+        [InlineData("WBIModuleDSEVAnimated")]
+        [InlineData("ModuleAnimateGenericSFX")]
+        [InlineData("WBIModuleAnimateGenericExtended")]
+        public void AnAnimationClassOfTheirOwn_ReadsAsStocks(string name)
+        {
+            ConfigNode config = Part(Node("MODULE", "name=" + name + "|animationName=FusionLights"));
+            ConfigNode saved = Part(Node("MODULE", "name=" + name + "|animTime=1|animSwitch=False"));
+            AnimationRestCandidate clip = Assert.Single(GhostVisualBuilder.CollectAnimationRestCandidates(config, saved));
+            Assert.Equal(("FusionLights", 1f), (clip.animationName, clip.restNormalizedTime));
+            Assert.True(GhostVisualBuilder.IsAnimateGenericDeployColorClip(clip.moduleName, "FusionLights", "FusionLights"));
+            Assert.True(GhostVisualBuilder.TryParseSnapshotPartBaseline(saved).animateGenericDeployed);
+        }
+
         [Theory]
         [InlineData("isVisible=True|isReversed=False", "left,pole")]
         [InlineData("isVisible=True|isReversed=True", "reversed,pole")]

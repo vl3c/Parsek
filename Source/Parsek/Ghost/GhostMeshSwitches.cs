@@ -112,7 +112,7 @@ namespace Parsek
             StarshipEngineSet,
             KerbetrotterMeshHide, KerbetrotterEditorMesh,
             BdFsMeshSwitch, BdFsTextureSwitch2, WildBlueTextureSwitch,
-            WildBlueSubvariants, WildBlueDecal, WildBlueHexTruss, WildBlueHexPort, ModPartModuleTable.ElevatorModuleName,
+            WildBlueSubvariants, WildBlueDecal, ModPartModuleTable.WildBlueNameTag, WildBlueHexTruss, WildBlueHexPort, ModPartModuleTable.ElevatorModuleName,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -126,6 +126,7 @@ namespace Parsek
             if (partConfig == null) return null;
             GhostSwitchPlan plan = null;
             Dictionary<string, int> seen = null;
+            ConfigNode firstSubvariants = null;
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
             {
                 string name = module.GetValue("name");
@@ -140,6 +141,8 @@ namespace Parsek
                 ConfigNode saved = FindModule(snapshotPart, name, ordinal);
                 if (name == UsGreeble) AddDetails(plan, module, saved, snapshotPart);
                 else if (name == HabTechUpgrades) AddUpgradeMounts(plan, module, saved, partConfigOf);
+                else if (name == WildBlueSubvariants)
+                    AddSubvariant(plan, module, firstSubvariants = firstSubvariants ?? module, saved);
                 else Add(plan, name, module, saved);
             }
             return plan;
@@ -203,11 +206,11 @@ namespace Parsek
                 case WildBlueTextureSwitch:
                     AddWildBlueTextures(plan, config, saved);
                     return true;
-                case WildBlueSubvariants:
-                    AddSubvariant(plan, config, saved);
-                    return true;
                 case WildBlueDecal:
                     AddDecal(plan, config, saved);
+                    return true;
+                case ModPartModuleTable.WildBlueNameTag:
+                    AddNameTag(plan, config, saved);
                     return true;
                 case WildBlueHexTruss:
                     AddTruss(plan, config, saved);
@@ -273,10 +276,14 @@ namespace Parsek
 
         /// <summary><c>WBIModulePartSubvariants.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): each object the
         /// chosen variant lists is shown or hidden, the others stay. A part saved before anything was
-        /// chosen has the base variant. Its textures and mesh sets, which no Buffalo 2 part has, are not read.</summary>
-        private static void AddSubvariant(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        /// chosen has the base variant. Its textures and mesh sets, which no Buffalo 2 part has, are not read.
+        /// In the game every module of a part offers the variants of its first one (lane PP-160: a cargo bay's
+        /// second selector, for its end caps, logs the door sets and never hides a cap), so
+        /// <paramref name="listed"/> is that first module's config; a base variant not among them is not
+        /// applied.</summary>
+        private static void AddSubvariant(GhostSwitchPlan plan, ConfigNode config, ConfigNode listed, ConfigNode saved)
         {
-            ConfigNode[] variants = Array.FindAll(config.GetNodes("VARIANT"), v => !string.IsNullOrEmpty(v.GetValue("name")));
+            ConfigNode[] variants = Array.FindAll(listed.GetNodes("VARIANT"), v => !string.IsNullOrEmpty(v.GetValue("name")));
             int chosen = IsTrue(saved?.GetValue("variantApplied")) ? ReadIndex("variantIndex", config, saved)
                 : Array.FindIndex(variants, v => v.GetValue("name") == config.GetValue("baseVariant"));
             ConfigNode objects = chosen >= 0 && chosen < variants.Length ? variants[chosen].GetNode("GAMEOBJECTS") : null;
@@ -307,6 +314,20 @@ namespace Parsek
             bool isReversed = IsTrue(saved?.GetValue("isReversed") ?? config.GetValue("isReversed"));
             AddShown(plan, WildBlueDecal, normal, !isReversed, true);
             AddShown(plan, WildBlueDecal, reversed, isReversed, true);
+        }
+
+        /// <summary><c>WBINameTag.ChangeNameTag</c> (WildBlueTools and WBIWidgets): every object of each listed
+        /// name shown or hidden, with the chosen picture. The mod reads <c>alwaysVisible</c> for its button
+        /// alone.</summary>
+        private static void AddNameTag(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            bool shown = IsTrue(saved?.GetValue("isVisible") ?? config.GetValue("isVisible"));
+            string picture = saved?.GetValue("nameTagURL") ?? config.GetValue("nameTagURL");
+            foreach (string target in Names(config.GetValue("nameTagTransforms"), SemicolonOnly, null))
+            {
+                AddShown(plan, ModPartModuleTable.WildBlueNameTag, target, shown, true);
+                if (!string.IsNullOrEmpty(picture)) AddTexture(plan, ModPartModuleTable.WildBlueNameTag, target, true, "_MainTex", picture, false);
+            }
         }
 
         /// <summary><c>WBIHexTruss.OnStart</c> (DSEV 3.35.2): the chosen option draws the objects it names and

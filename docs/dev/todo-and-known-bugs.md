@@ -619,11 +619,21 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests, lanes PP-159 to PP-161 not flown yet]
+## WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-159 to PP-161 flew 2026-12-29 and found six more faults, fixed the same day, second flights owed]
 
 - Wrong before: tilting engines, crane and arm joints, sliding booms, the cargo lift, the turning rings and the gas turbine's fan stood still. Every choice of doors, flags, logos and truss filling, and both blade sets of a mirrored propeller, were drawn at once.
 - Fix: rows in `ModPartModuleTable` (poses of the new kind `Shift`, joints that turn the way the real one does, turning bodies whose names and rates come from the part's config) and mesh rules in `GhostMeshSwitches`. The existing events ModulePoseSet and ModuleSpinStarted / Stopped carry them, so no new event type. What each module replays: compatibility notes, "Buffalo 2, DSEV and Airships".
+- Found by the flights of 2026-12-29 and fixed:
+  - Name tags, deck numbers and mission patches (`WBINameTag`) were always drawn. The real ones are hidden until switched on.
+  - A cargo bay of Buffalo 2 with two selectors lost its end caps. In the game both selectors read the first one's list, so the caps always show and the second one changes the doors again. The ghost does the same.
+  - DSEV's landing frame with the engine frame chosen had no frame. A rule of stock's variants names an object, and the model's own path ended in the same name, so the rule hid the whole model. The end of the path now counts only when no object bears the name (`GhostVisualBuilder.IsShortNameTaken`).
+  - The dish of the AE-35 array sat 12 units too low while it turned. A running clip now writes only what it has curves for, so the height stays where the unfolding left it (`ConverterLoopTransformState.written`, all parts).
+  - DSEV's fusion reactors stayed dark: their glow is a clip of a class of their own, which the ghost's colour pass did not know (`PartStateSeeder.IsAnimateGenericName`). A part saved unfolded by such a class is now also read as unfolded from the ship's snapshot.
+  - The Homestead Mk3 was drawn folded. Its model unfolds by itself, with no module (`GhostVisualBuilder.PoseSelfPlayedClips`).
+  - Two in-game cells were wrong, not the replay: the lift was compared in its scaled parent's units, and the turbine was awaited in the state that means spooling down.
 - OPEN, each small and cosmetic, unless the player asks for one:
+  - The two roof lamps of the Bison cab were white on the ghost and slightly yellow on the real part in one picture of PP-159 (382 pixels). They matched in PP-160.
+  - Airships' Bison jump jet folds itself while its engine is off, so PP-160 can not unfold it by its button and reads `state-timeout`.
   - The cargo lift's cables, the smoke of the gas turbine, the scrolling pictures of Buffalo 2's fusion reactor and warp core, and the glow and coolant spray of the Avatar radiator are not drawn.
   - The lift's Fine Control buttons move the floor without the module counting it, so that part of the way is missing.
   - A joint that takes a new target while its ship is out of physics range (only by another mod) may turn the wrong way round.

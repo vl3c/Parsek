@@ -233,15 +233,20 @@ Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenber
 | `WBICentrifuge` | `rotationState`: ModuleSpinStarted / ModuleSpinStopped | ring and counterweight turn by their config's axis and rate |
 | `WBIGasTurbine` | `turbineStateID`: the same | the fan turns at `turbineMinRPS`, the lower of its two rates |
 | `WBIPropSpinner` with `mirrorBladesName` | nothing | only the blade set of its side; the disc from `minThrustRotorBlur` percent |
-| `WBIModulePartSubvariants` (doors), `WBIHexTruss`, `ModuleHexPort` | nothing (chosen in the editor) | the objects of the chosen one |
+| `WBIModulePartSubvariants` (doors), `WBIHexTruss`, `ModuleHexPort` | nothing (chosen in the editor) | the objects of the chosen one. A part's second door selector offers the first one's list, as in the game (the end caps of a Buffalo 2 cargo bay can not be taken off) |
+| `WBINameTag` (name tags, deck numbers; also on Pathfinder's and MOLE's parts) | `isVisible`: ModulePoseSet | every listed object shown or hidden, with the picture it had at the start |
+| `WBIModuleDSEVAnimated`, `ModuleAnimateGenericSFX`, `WBIModuleAnimateGenericExtended` | as stock's `ModuleAnimateGeneric`, whose class they extend | the same, with the colours of the clip (the glow of DSEV's fusion reactors) |
 | `WBIModuleDecal` (flags, logos) | nothing | shown or hidden, the chosen side, with the chosen picture |
 
 - A joint or boom starts where it stood at the start of the recording, also in the middle of a turn, and goes on from there. Stopped on the way, it goes straight to where it was stopped. The ghost turns at the speed in the part's config; another joint speed set in the window is not recorded.
 - A flag switched during the recording is not followed: the look at the start stays. The mod itself draws a flag with a reversed side again when the ship loads, even when it was switched off, and so does the replay.
 - The propeller blur reads the recorded throttle, as on Near Future Aeronautics.
+- DSEV's Homestead Mk3 inflates by itself on every load: its model plays its clip without any module. The ghost stands inflated from the start (`GhostVisualBuilder.PoseSelfPlayedClips`, for every part with such a model).
 - Known gaps: the lift's cables and its Fine Control buttons, the turbine's smoke, the scrolling pictures of Buffalo 2's fusion reactor and warp core (`WBIAnimatedTexture`, `WBIModuleGeneratorFX`), the Avatar radiator's glow and coolant spray (`WBIFixedHeatRadiator`).
 
-**Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). In-game cells `WildBlueMotions` (3) and `WildBlueChoices` (2, FLIGHT) and the lanes PP-159 to PP-161 on `modded-buffalo` are not flown yet.
+- Differences the picture lanes show that are no fault of the replay: the solar trusses in the stowed sweep, where the real panels have begun to turn to the sun and a stowed ghost is not driven; the angle at which a turning radar is caught; the sag of the Mountain Goat and the Estonian landing leg (owner ruling 2026-11-22).
+
+**Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); the second flights are owed.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod

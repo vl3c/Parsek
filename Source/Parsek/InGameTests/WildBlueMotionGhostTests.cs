@@ -24,7 +24,7 @@ namespace Parsek.InGameTests
         private const string Lift = ModPartModuleTable.ElevatorModuleName, Ring = "WBICentrifuge", Turbine = "WBIGasTurbine";
         private const string Doors = GhostMeshSwitches.WildBlueSubvariants, Propeller = ModPartModuleTable.PropSpinnerModuleName;
         private const string Flag = GhostMeshSwitches.WildBlueDecal, Truss = GhostMeshSwitches.WildBlueHexTruss;
-        private const string HexPort = GhostMeshSwitches.WildBlueHexPort;
+        private const string HexPort = GhostMeshSwitches.WildBlueHexPort, NameTag = ModPartModuleTable.WildBlueNameTag;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private static void Judge(string cell, int counted, List<string> wrong, string counts)
@@ -201,8 +201,9 @@ namespace Parsek.InGameTests
                         float slack = still ? 0f : 0.15f * (float)pose.unitsPerSecond;
                         bool turns = p.Value.row.kind == ModPoseKind.Euler;
                         if (!still && p.Key.moduleName == Lift) slack += p.Value.row.step;
+                        // In metres: the lift's floor hangs under a parent scaled to 0.3.
                         float far = turns ? Quaternion.Angle(pose.transform.localRotation, stood.rot)
-                            : (pose.transform.localPosition - stood.pos).magnitude;
+                            : pose.transform.parent.TransformVector(pose.transform.localPosition - stood.pos).magnitude;
                         float over = far - slack - (turns ? 0.3f : 0.01f);
                         if (over > 0f && (!worst.TryGetValue(ordinal, out (float far, double ut) w) || far > w.far))
                             worst[ordinal] = (far, stands[s].UT);
@@ -242,7 +243,8 @@ namespace Parsek.InGameTests
             // A lone part has no power for its ring.
             if (module.moduleName == Ring) SetField(module, "inputAmount", 0f);
             Invoke(module, module.moduleName == Ring ? "ToggleCentrifuge" : "ToggleGenerator");
-            string running = module.moduleName == Ring ? "3" : "2";
+            // The ring's Spinning, the turbine's ThrottleControlled: 2 is its spooling down.
+            const string running = "3";
             double limit = t0 + 90.0;
             while (ModPartMember.ReadText(module, row.stateField) != running && Planetarium.GetUniversalTime() < limit)
                 yield return new WaitForFixedUpdate();
@@ -310,12 +312,12 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = ChoiceCategory, Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
-            Description = "Every part with a choice of doors, flags or truss filling: for each choice the ghost draws what the real part draws")]
+            Description = "Every part with a choice of doors, flags, name tags or truss filling: for each choice the ghost draws what the real part draws")]
         public IEnumerator EveryChoiceOfDoorsLooksLikeTheRealOne()
         {
             var wrong = new List<string>();
             int choices = 0;
-            IEnumerator run = OnEveryRealPart(PartsWith(Doors, Flag, Truss, HexPort),
+            IEnumerator run = OnEveryRealPart(PartsWith(Doors, Flag, Truss, HexPort, NameTag),
                 (prefab, real) => CompareDoors(prefab, real, wrong, n => choices += n), asSaved: true);
             while (run.MoveNext()) yield return run.Current;
             Judge("doors", choices, wrong, $"choices={choices}");
@@ -337,7 +339,7 @@ namespace Parsek.InGameTests
             }
             Check("as built");
             int choices = 0;
-            foreach (string kind in new[] { Doors, Flag, Truss, HexPort })
+            foreach (string kind in new[] { Doors, Flag, Truss, HexPort, NameTag })
             {
                 ConfigNode[] own = configs.Where(c => c.GetValue("name") == kind).ToArray();
                 List<PartModule> modules = real.Modules.Cast<PartModule>().Where(m => m?.moduleName == kind).ToList();
@@ -362,6 +364,7 @@ namespace Parsek.InGameTests
                     return config.GetNodes("VARIANT").Select(v => v.GetNode("GAMEOBJECTS")).Where(o => o != null)
                         .SelectMany(o => o.values.Cast<ConfigNode.Value>()).Select(v => v.name);
                 case Flag: return (config.GetValue("decalTransforms") ?? "").Split(';');
+                case NameTag: return (config.GetValue("nameTagTransforms") ?? "").Split(';');
                 case Truss:
                 case HexPort: return (config.GetValue("objects") ?? "").Split(';');
                 default: return new string[0];
@@ -370,7 +373,7 @@ namespace Parsek.InGameTests
 
         private static int ChoicesOf(string kind, ConfigNode config)
             => kind == Doors ? config.GetNodes("VARIANT").Length
-                : kind == Truss ? config.GetNodes("OPTION").Length : 4;
+                : kind == Truss ? config.GetNodes("OPTION").Length : kind == NameTag ? 2 : 4;
 
         /// <summary>Makes a choice as the editor's button does, then what the module's start makes of it.</summary>
         private static void Choose(string kind, PartModule module, int choice)
@@ -383,6 +386,10 @@ namespace Parsek.InGameTests
                     break;
                 case Truss:
                     Invoke(module, "ToggleOption", choice);
+                    break;
+                case NameTag:
+                    SetField(module, "isVisible", choice == 0);
+                    Invoke(module, "ChangeNameTag");
                     break;
                 case Flag:
                     SetField(module, "isVisible", choice < 2);

@@ -902,6 +902,12 @@ namespace Parsek
             }),
             ChoiceRow("WBIConvertibleStorage", LogoPanels()),
             ChoiceRow("WBIResourceSwitcher", LogoPanels()),
+            // Name tags, deck numbers and mission patches.
+            ChoiceRow(WildBlueNameTag, new ModPoseRow
+            {
+                kind = ModPoseKind.Show, targetField = "isVisible", transformField = "nameTagTransforms",
+                oneGroup = true, semicolonGroups = true,
+            }),
             // A fuel tank that becomes a workshop, and back.
             ChoiceRow(WetWorkshop, new ModPoseRow
             {
@@ -1136,6 +1142,7 @@ namespace Parsek
 
         internal const string WildBlueMeshHelper = "WBIMeshHelper";
         internal const string WildBlueMeshToggle = "WBIMeshToggle";
+        internal const string WildBlueNameTag = "WBINameTag";
         internal const string WetWorkshop = "WBIWetWorkshop";
         internal const string MirroredSolarPanel = "WBIModuleMirroredSolarPanel";
         internal const string CoolingTower = "WBICoolingTower";

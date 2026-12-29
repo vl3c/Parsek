@@ -701,7 +701,9 @@ namespace Parsek
         /// Returns true if no rule matches (default include). Used by mesh renderer filtering
         /// and FX transform filtering (#242c). Stock <c>PartVariant.FindChild</c> (KSP 1.12.5, decompiled)
         /// switches only the FIRST transform of a rule's name, so a later one of the same name (the end cap
-        /// Tantares adds as a second MODEL, its mesh called mesh1 too) follows no rule.
+        /// Tantares adds as a second MODEL, its mesh called mesh1 too) follows no rule, and neither does a
+        /// model root whose path ends in a rule's name while an object of the model bears that exact name
+        /// (DSEV's landing frame: the model K2LandingFrame holds the objects K2LandingFrame and K2EngineFrame).
         /// </summary>
         internal static bool IsRendererEnabledByVariantRule(
             Transform targetTransform,
@@ -718,12 +720,14 @@ namespace Parsek
 
             // Build ancestor name list from transform up to modelRoot
             var ancestorNames = new List<string>();
-            HashSet<Transform> later = LaterNamesakes(modelRoot);
+            NamesInModel model = ModelNames(modelRoot);
             Transform current = targetTransform;
             while (current != null)
             {
                 string name = current.name;
-                ancestorNames.Add(later.Contains(current) && gameObjectStates.ContainsKey(name) ? null : name);
+                bool unruled = gameObjectStates.ContainsKey(name) ? model.Later.Contains(current)
+                    : IsShortNameTaken(name, gameObjectStates, model.Names);
+                ancestorNames.Add(unruled ? null : name);
                 if (current == modelRoot)
                     break;
                 current = current.parent;
@@ -734,21 +738,37 @@ namespace Parsek
                 out matchedRuleName, out matchedRuleEnabled);
         }
 
-        // The transforms of each part model whose name an earlier one already has, by the model's instance
-        // id (a prefab's hierarchy never changes). Cleared with ClearAnimateHeatCache.
-        private static readonly Dictionary<int, HashSet<Transform>> laterNamesakesCache =
-            new Dictionary<int, HashSet<Transform>>();
-
-        private static HashSet<Transform> LaterNamesakes(Transform modelRoot)
+        /// <summary>The names a part model holds, and its transforms whose name an earlier one already has.</summary>
+        private sealed class NamesInModel
         {
-            if (modelRoot == null) return new HashSet<Transform>();
+            public readonly HashSet<string> Names = new HashSet<string>(System.StringComparer.Ordinal);
+            public readonly HashSet<Transform> Later = new HashSet<Transform>();
+        }
+
+        // By the model's instance id (a prefab's hierarchy never changes). Cleared with ClearAnimateHeatCache.
+        private static readonly Dictionary<int, NamesInModel> modelNamesCache = new Dictionary<int, NamesInModel>();
+
+        private static NamesInModel ModelNames(Transform modelRoot)
+        {
+            if (modelRoot == null) return new NamesInModel();
             int id = modelRoot.GetInstanceID();
-            if (laterNamesakesCache.TryGetValue(id, out HashSet<Transform> later)) return later;
-            later = new HashSet<Transform>();
+            if (modelNamesCache.TryGetValue(id, out NamesInModel model)) return model;
+            model = new NamesInModel();
             Transform[] all = modelRoot.GetComponentsInChildren<Transform>(true);
-            foreach (int i in IndexesOfLaterNamesakes(System.Array.ConvertAll(all, t => t.name))) later.Add(all[i]);
-            laterNamesakesCache[id] = later;
-            return later;
+            string[] names = System.Array.ConvertAll(all, t => t.name);
+            model.Names.UnionWith(names);
+            foreach (int i in IndexesOfLaterNamesakes(names)) model.Later.Add(all[i]);
+            modelNamesCache[id] = model;
+            return model;
+        }
+
+        /// <summary>Pure: whether the last part of a model root's path is a rule's name that an object of the
+        /// model bears exactly. Stock then switches that object, never the root.</summary>
+        internal static bool IsShortNameTaken(
+            string name, Dictionary<string, bool> gameObjectStates, ICollection<string> namesInModel)
+        {
+            string shortName = ExtractShortTransformName(name);
+            return shortName != null && gameObjectStates.ContainsKey(shortName) && namesInModel.Contains(shortName);
         }
 
         /// <summary>Pure: the positions whose name stands earlier in the list too (exact, as stock compares).</summary>
@@ -762,7 +782,7 @@ namespace Parsek
         }
 
         // Per part model, the renderers whose material a variant replaces by its earlier namesake's; null
-        // for the usual model without one. Cleared with laterNamesakesCache.
+        // for the usual model without one. Cleared with modelNamesCache.
         private static readonly Dictionary<int, List<KeyValuePair<Transform, Material>>> namesakeMaterialsCache =
             new Dictionary<int, List<KeyValuePair<Transform, Material>>>();
 
