@@ -60,6 +60,8 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             // The lanes' patterns read these lines, and other test classes leave the builder silenced.
             MissionLoopUnitBuilder.SuppressLogging = false;
+            // Two lanes of one flight share its worked-out launches, and only the first would write them.
+            MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
         public void Dispose()
@@ -548,7 +550,7 @@ namespace Parsek.Tests
             foreach (string p in want)
                 if (NewFlightLines.TryGetValue(p, out string source))
                 {
-                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p.Split('\\')[0]))
+                    if (!SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine("..", "..", "..", "..", "Parsek", source))).Contains(p.Split('\\', '[')[0]))
                         missing.Add("the game does not write " + p);
                 }
                 else if (FlightOnly.Any(p.StartsWith) && !p.Contains("seam-crossing"))

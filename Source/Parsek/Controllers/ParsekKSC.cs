@@ -2209,7 +2209,8 @@ namespace Parsek
         /// The flight engine's <c>AddMissingOlderCopies</c>: a launch before <paramref name="newestCycle"/> that is
         /// under way and has no ghost (high warp took it, or the scene was entered, the save loaded or the time jumped
         /// while it flew) gets one, up to the copy cap. A ghost is built whole here, so one is built each frame in the
-        /// whole scene, the newest launch first. Never called while high warp hides the older copies.
+        /// whole scene, the newest launch first. Never called while high warp hides the older copies. No parent row is asked for a
+        /// launch that stayed home: this scene draws no debris that rides along.
         /// </summary>
         void AddMissingOlderCopyKsc(
             int recIdx, Recording rec, double currentUT, long newestCycle, double duration, double cycleDuration,
@@ -2229,7 +2230,7 @@ namespace Parsek
                 if (older == GhostPlaybackLogic.OlderCopy.Over)
                     return;
                 if (older != GhostPlaybackLogic.OlderCopy.UnderWay || HasCopyOfCycle(slot, overlaps, cycle)
-                    || GhostPlaybackLogic.LaunchStayedHome(currentLoopUnits, recIdx, rec.LoopSyncParentIdx, cycle, currentUT))
+                    || GhostPlaybackLogic.LaunchStayedHome(currentLoopUnits, recIdx, -1, cycle, currentUT))
                     continue;
                 GhostPlaybackState copy = SpawnKscGhost(rec, recIdx);
                 if (copy == null)
