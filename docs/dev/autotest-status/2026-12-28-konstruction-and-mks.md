@@ -45,3 +45,5 @@ On the merged build 132e8cf529, 2026-12-29:
 - PP-149 PASS (2 of 2, run 2026-12-29_1137): the flight of a recorded base goes on through the reload after a build.
 - PP-67 PASS (run 2026-12-29_1142): 154 of 166 match, 4 warn, 8 fail, all sorted above (flown with the judge from before
   the two turning parts; the ballast tank's caps were a warning this time).
+- PP-69 PASS (run 2026-12-29_1150): 135 of 142 match, 2 warn, 3 fail, 2 not set up. The real Orion threw no charges, because
+  the test started its engine without staging it (corrected, flies again); the rest is known.

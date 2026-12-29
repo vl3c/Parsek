@@ -2503,7 +2503,7 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
   first is authored charged, the second running with its fuels aboard (the cheat covers only what
   `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted. A USITools
-  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list.
+  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list and is staged (the mod throws them on a staged part alone).
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine
