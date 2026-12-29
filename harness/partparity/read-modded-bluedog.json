@@ -95,6 +95,30 @@
       "why": {},
       "fails": {}
     },
+    "pp35": {
+      "runs": ["2026-12-25_0308_PP-35-part-parity-bluedog-states", "2026-12-29_1952_PP-35-part-parity-bluedog-states"],
+      "writtenUtc": "2026-12-29T20:05:04Z",
+      "cases": 68,
+      "notRun": ["bluedog.mariner.louver--default--deployed--660b3ce3", "bluedog.pioneer.mediumlouver--default--deployed--d86852e8"],
+      "judged": {},
+      "why": {
+        "bluedog.mariner69.scanplatform*": "only its science clip is recorded, not the tracker that turns it to the planet, so the ghost stands still (mod-compatibility-notes)",
+        "bluedog.voyagermarsorbiter.psp*": "a small patch of shading differs and the shape is alike; most likely the platform turning on with the planet between the pictures"
+      },
+      "fails": {
+        "bluedog.mariner69.scanplatform--default--deployed--a362638b": {"color-blob": 167.3, "flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null, "flag:state-not-recorded": null, "shape-blob": 314.0},
+        "bluedog.voyagermarsorbiter.psp--default--deployed-m1--c543062d": {"color-blob": 1.6}
+      }
+    },
+    "pp35two": {
+      "runs": ["2026-12-25_0308_PP-35-part-parity-bluedog-states", "2026-12-29_1952_PP-35-part-parity-bluedog-states"],
+      "writtenUtc": "2026-12-29T20:05:04Z",
+      "cases": 3,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
     "pp75": {
       "runs": ["2026-12-25_0252_PP-75-part-parity-bluedog-apollo-firefly", "2026-12-27_0220_PP-75-part-parity-bluedog-apollo-firefly"],
       "writtenUtc": "2026-12-29T15:12:50Z",

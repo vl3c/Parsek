@@ -28,6 +28,8 @@ flights still owed are at the end.
   out, once in three flights: it is not excused, so a flight that loses it reads INVALID.
 - **PP-35 fell on the test, not on the replay**: the Voyager scan platform turns to the planet the ship is
   at, and the sweep never told its ghosts which one that is (`PartParityStateDriver.TellPlanet` does now).
+  Flown on the fix (`2026-12-29_1952`, 13092e1cd9): the platform points the same way on part and replay. **PP-35 is
+  armed**: its list holds the known scan platform of the Mariner probe and a small patch of shading on the Voyager's.
 
 - **PP-66, PP-67 and PP-69 armed** (USI and MKS), off the flights of PR 4068, whose fails were read there. The
   Orion's fails differ from flight to flight with the height of its plate, so its list holds those of both.
@@ -35,4 +37,4 @@ flights still owed are at the end.
 - **PP-65 armed**, off `2026-12-29_1918` on 13092e1cd9: no fail in 28 cases. The 22 of 2026-12-25 were
   plume meshes of unlit engines, which the sweep leaves out since 2026-12-28.
 
-Owed: PP-35 (on the fix), PP-68 and PP-77, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
+Owed: PP-68 and PP-77, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.

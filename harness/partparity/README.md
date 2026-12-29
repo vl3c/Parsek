@@ -45,7 +45,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | read list |
 | PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | read list |
 | PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | read list |
-| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no |
+| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | read list |
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | read list |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | read list |
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | read list |
@@ -165,8 +165,6 @@ Not armed on 2026-12-29:
 - PP-11: has bands and its newest flight passes them; the owner arms it.
 - PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
   moment; which cases fail changes with every flight (read 2026-12-29).
-- PP-35: read on 2026-12-29 (`2026-12-29_1707`); the sweep had not told its ghosts the planet, so the
-  Voyager scan platform stood still. Fixed; fly it once more, then pin.
 - PP-68: 14 habitats and cradles could not be set up on its last flight and were prepared since.
 - PP-77: last flown before 2026-12-28, when the sweep learned to leave an unlit engine's plume mesh
   out, so a list from that flight would excuse fails that are gone. Both: fly once, then pin.
