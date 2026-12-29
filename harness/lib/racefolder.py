@@ -256,7 +256,7 @@ RACE = _allowed(
     "allowUnscoredPlay allowTeleportTest parsekVersion",
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
 # RaceGameTable.Build, one flat list of lines.
-CONTENT = _allowed("id mod node upgrade experiment resource physics world body part values variant")
+CONTENT = _allowed("id mod node upgrade experiment resource physics world body place part values variant")
 PLAYER = _allowed("raceFormat raceId playerId displayName kind look siteSlot joinedRealTime")
 
 # StandingCodec.Write and AddStands. MILESTONES and the two lists of DISCLOSURE are the milestone and

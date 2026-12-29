@@ -8327,6 +8327,12 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "SpaceRace": 2,
             "RaceLooks": 2,
         }),
+        # The same check of the space center under Kopernicus, and the ladder with the planets of a mod
+        # (multiplayer R7-17); not flown yet.
+        "RACE-62-planet-mod-game": ("SPACECENTER", {
+            "RaceSites": 4,
+            "SpaceRace": 2,
+        }),
         # The pad half of the rival cells (multiplayer T-35); RACE-24 is the orbit half.
         "RACE-23-rival-cells-pad": ("FLIGHT", {
             "RaceRivalLane": 20,
@@ -8400,7 +8406,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PRB-1 ENTERED on 2026-12-27 and LEFT the same day on its green flight, pinned whole.
     # ESC-1 ENTERED on 2026-12-27 with MainWindow and LEFT the same day on its green flight, pinned whole.
     # PP-136 ENTERED on 2026-12-28 with TerrainClearance and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    INTERIM_PIN_IDS: set = {"RACE-62-planet-mod-game"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8413,7 +8419,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    # RACE-62's ladder cell skips where a mod changed stock's payments, which its first flight will show.
+    INTERIM_CONSTITUENTS: dict = {"RACE-62-planet-mod-game": {"SpaceRace"}}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
@@ -8680,8 +8687,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
                                       % (sid, category, gap))
 
     # Categories whose cells compare the lane's OWN save with the live world, so two lanes
-    # that batch one at the same scene prove two different things.
-    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement"}
+    # that batch one at the same scene prove two different things. RACE-62's two read the space center
+    # and the progress tree that Kopernicus and a planet mod made.
+    READS_THE_LANES_OWN_WORLD = {"LeafVesselPlacement", "RaceSites", "SpaceRace"}
 
     def test_no_two_members_at_one_scene_share_a_constituent(self):
         # Two lanes batching the same category at the same scene derive the same
@@ -36014,6 +36022,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-12-flown-rival-campaign.toml": 1,
                             "RACE-39-shared-pad-new-suit.toml": 2, "RACE-40-science-game.toml": 1,
                             "RACE-19-setup-screens.toml": 2, "RACE-29-gameplay-mods.toml": 2,
+                            "RACE-62-planet-mod-game.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
 
@@ -36280,7 +36289,8 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     # The committed specs that spoil a race save of their own, or look whether a refused load
     # left it alone (`raceSave`).
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
-                            "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml"}
+                            "RACE-17-unscored-off-at-load.toml", "RACE-29-gameplay-mods.toml",
+                            "RACE-62-planet-mod-game.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second, RACE-7 (T-32) gets a rival's
     # newer share, RACE-47 (R7-12) one in which her route is paused, and RACE-8 (T-25) damages its player's files in it, which her game must put back.
@@ -36418,6 +36428,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",
+                                   "RACE-62-planet-mod-game.toml",
                                    "RACE-29-gameplay-mods.toml",
                                    "RACE-28-older-saves-refused.toml", "RACE-42-saves-need-parsek.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}

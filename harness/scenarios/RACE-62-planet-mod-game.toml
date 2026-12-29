@@ -59,7 +59,7 @@ slot = 0
 kind = "seam"
 steps = [
   # ---- a game with KSP's own planets; then the same save without its race ----
-  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true", unscoredConfirm = "continue" }, expect = "ERROR", budget = 600 },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true", unscoredConfirm = "continue" }, expect = "ERROR", budget = 540 },
   { cmd = "CaptureScreenshot", args = { label = "race62-refused" },                          expect = "OK" },
   { harness = "raceSave",      args = { op = "unchanged", save = "${runSave}" } },
   { harness = "raceSave",      args = { op = "single", save = "${runSave}" } },
