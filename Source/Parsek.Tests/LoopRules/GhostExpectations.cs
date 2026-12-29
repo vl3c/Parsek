@@ -328,12 +328,13 @@ namespace Parsek.Tests.LoopRules
             Coasting(m);
         }
 
-        // The game flies a watched ship on along the orbit its recording ended on until the next recording of it begins. Which one that
-        // is comes from the product; where the ship is on it does not.
+        // The game flies a watched ship on along the orbit its recording ended on until the next recording of it begins: the orbit stored
+        // at its end, which the end spawn would use. It is not always the last segment, and over weeks the two drift metres apart. Which
+        // one it is comes from the product; where the ship is on it does not.
         private void Coasting(Moment m)
         {
             if (m.Watched == null || !recordings.TryGetValue(m.Watched, out Recording rec) || rec.TerminalStateValue != TerminalState.Orbiting || !(m.UT > rec.EndUT)
-                || !RecordedEndOrbit.TryBuild(rec, out OrbitSegment on, out _, out _, world.BridgeBodyOf) || !world.Has(on.bodyName))
+                || !ParsekPlaybackPolicy.TryChooseContinuationCoastSegment(rec, false, out OrbitSegment on, out _, out _, false, world.BridgeBodyOf) || !world.Has(on.bodyName))
                 return;
             var line = new GhostSampleLog.Line("coast").Put("n", m.Frame).Put("ut", m.UT, "F6").Put("id", rec.RecordingId);
             Put(line, "", on.bodyName, Ground(world, on.bodyName, world.OrbitPos(on, m.UT), m.UT));
