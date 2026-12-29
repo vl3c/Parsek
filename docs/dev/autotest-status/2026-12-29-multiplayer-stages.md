@@ -18,14 +18,15 @@ the four final boards of `RACE-35`. `RACE-9` and `RACE-10` count 24 sample board
 
 Second flights on 488f2faf43: `RACE-14` green (`2026-12-29_0427`). `RACE-57` (`2026-12-29_0423`) did every step and found every line, and was red `race-folder-leak` by a fault of the check:
 a standing names whose share counts at an end (design 6.1), and `racefolder.py` let another player's id stand only under `SEEN`. It now lets it stand in the three places that the design gives it
-(`NAMES_OTHERS`), and nowhere else.
+(`NAMES_OTHERS`), and nowhere else. The corrected check was run over the folder and save which that flight kept: PASS, 0 findings (8 before). So `RACE-57` has no green run of its own yet; its next
+flight gives it one.
 
 Green on adca306216: `RACE-41` (`2026-12-29_0403`), `RACE-9` (`2026-12-29_0408`), `RACE-10` (`2026-12-29_0409`).
 
 `GUI-4` was red on the same commit (`2026-12-29_0615`, `mock not applied ... spacerace.board.mid-race ... missing=day 52`): not a fault of the game. The nine extra scoring rows had pushed Minmus below the
 sample window, which draws only rows in view. The samples are now 800 px high in place of 640, and `WhatThePicturesOfTheTableAreToldApartBy_IsInView` fails when a longer table hides what a picture is told
-apart by. The lane also takes the three pictures of the stages (`second-stage`, `fifth-stage`, `second-stage-over`), which it did not.
+apart by. The lane also takes the three pictures of the stages (`second-stage`, `fifth-stage`, `second-stage-over`), which it did not. Green on eff188ab68 (`2026-12-29_0453`), all 24 pictures.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-57-two-stages | operator by the calibration discipline (stock-tree, one copy; tag `race`) | AUTHORED 2026-12-29 (multiplayer R7-16). First flight `2026-12-29_0358` on adca306216: INVALID, `racecommand-press-timeout`; not green yet. The end of a stage: who won, the dialog and its three choices, a new end date from its page, the points gained in the second stage, the stop with its last share and save, and both results after a load | D14 career, scene-ksc; D19 scoring-marks, stages |
+| RACE-57-two-stages | operator by the calibration discipline (stock-tree, one copy; tag `race`) | AUTHORED 2026-12-29 (multiplayer R7-16). `2026-12-29_0358` on adca306216 INVALID (`racecommand-press-timeout`). `2026-12-29_0423` on 488f2faf43: every step done, red by the folder check alone; the corrected check passes on the folder and save which that run kept (0 findings in 29 + 44 files). The run stays recorded as PARSEK-FAIL. The end of a stage: who won, the dialog and its three choices, a new end date from its page, the points gained in the second stage, the stop with its last share and save, and both results after a load | D14 career, scene-ksc; D19 scoring-marks, stages |

@@ -344,7 +344,7 @@ Owner: "we need notification messages in the color of the player when they do so
 
 ### R7-16 The game goes on after a win: stages
 
-- **Status:** ruled by the owner on 2026-12-28 (design section 0), built 2026-12-29 (todo MP-STAGES), lane RACE-57 not flown yet. It goes into
+- **Status:** ruled by the owner on 2026-12-28 (design section 0), built 2026-12-29 (todo MP-STAGES), flown 2026-12-29 (RACE-57). It goes into
   the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
 - **As built:** `RaceStages` (the line of ends, who counted, who is waited for), `RaceFinal.ComputeAll` (one result for each end), `RaceSync.Stages` (the
   COUNTS, NEXT and STAGES of the own standing, `Choose`, `StartStage`, and `WithOwn`, by which a late share corrects a finished stage), `StandingCodec.Stages`, `RivalImport.Stages` (a counted share of a rival is fetched and kept),

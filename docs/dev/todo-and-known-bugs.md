@@ -3441,7 +3441,7 @@ Gates: `RaceMessagesTests`, `RaceEndNoticesTests`, `RaceBoardPresentationTests`,
 
 ---
 
-## MP-STAGES: a multiplayer game goes on after a win, with a new end date and a winner for each stage [BUILT 2026-12-29, branch `mp/r7-16-stages`; multiplayer R7-16, design 7.10, cases 19a to 19h; lane RACE-57 not flown yet]
+## MP-STAGES: a multiplayer game goes on after a win, with a new end date and a winner for each stage [BUILT 2026-12-29, branch `mp/r7-16-stages`; multiplayer R7-16, design 7.10, cases 19a to 19h; flown 2026-12-29 (RACE-57)]
 
 What: at the Space Center a dialog says once for each end who leads or won, and offers `Play another stage`, `Play on without points` and `Stop here`. The winner is final when
 everybody has synced since the end or the next stage starts, whichever comes first. A stage starts when two players have chosen it; the first proposes its end, 7 days to half a year
@@ -3449,8 +3449,8 @@ ahead. A later stage is won by the points gained in it. What was finished before
 Ranking tab has the finished stages with their winners and the leader of the whole game, and `What next...` opens the dialog again. Standings carry `COUNTS`, `NEXT`, `STAGES` and
 `stopped` (design 6.1).
 
-Owed: the first flight of RACE-57, and of the lanes whose game ends (RACE-14, RACE-41, the final boards of RACE-35) with the dialog in the place of the message; GUI-4, RACE-9 and RACE-10 with 24
-sample boards.
+Flown 2026-12-29: RACE-57 (its folder check rerun after a correction), RACE-14, RACE-41, RACE-9, RACE-10, GUI-4 (`autotest-status/2026-12-29-multiplayer-stages.md`).
+Owed: the final boards of RACE-35 with the dialog in the place of the message; they fly with its next campaign.
 
 Gates: `RaceStagesTests`, `RaceStagesTwoPcTests`, `RaceEndNoticesTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceMessagesTests`, `SpaceRaceTextTests`, `Race57LaneLogTests`.
 
