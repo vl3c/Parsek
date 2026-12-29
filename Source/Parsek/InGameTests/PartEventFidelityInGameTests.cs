@@ -1202,6 +1202,71 @@ namespace Parsek.InGameTests
                 && prefab.FindModuleImplementing<ModuleAnimateGeneric>() != null);
         }
 
+        [InGameTest(Category = "PartEventFidelity", Scene = GameScenes.FLIGHT,
+            Description = "A strut whose far end leaves keeps its base and loses its line and far anchor, as in stock, and a loop's next pass has them again")]
+        public void StrutKeepsItsBaseWhenItsFarEndLeaves()
+        {
+            Part strut = DiscoverParts(p => p is CompoundPart && p.FindModuleImplementing<CompoundParts.CModuleLinkedMesh>() != null
+                && p.FindModuleImplementing<CompoundParts.CModuleStrut>() != null).ConvertAll(ResolvePrefab).Find(p => p != null);
+            Part tank = DiscoverParts(p => p.Resources != null && p.Resources.Contains("LiquidFuel") && p.Resources.Contains("Oxidizer")
+                && p.FindModuleImplementing<ModuleEngines>() == null).ConvertAll(ResolvePrefab).Find(p => p != null);
+            if (strut == null || tank == null)
+                InGameAssert.Skip("needs a loaded strut and a loaded fuel tank");
+
+            const uint strutPid = 101111u, farPid = 102222u;
+            double t0 = Planetarium.GetUniversalTime();
+            Recording rec = ModPartModuleGhostTests.Fixture(tank, t0);
+            ConfigNode snapshot = rec.GhostVisualSnapshot;
+            ConfigNode AddPart(Part prefab, uint pid, string pos)
+            {
+                ConfigNode part = snapshot.AddNode("PART");
+                part.AddValue("name", prefab.partInfo.name);
+                part.AddValue("persistentId", pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                part.AddValue("parent", "0");
+                part.AddValue("position", pos);
+                part.AddValue("rotation", "0,0,0,1");
+                return part;
+            }
+            ConfigNode data = AddPart(strut, strutPid, "1,0,0").AddNode("PARTDATA");
+            data.AddValue("pos", "2,0,0");
+            data.AddValue("rot", "0,0,0,1");
+            data.AddValue("tpersID", farPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            AddPart(tank, farPid, "4,0,0");
+            rec.PartEvents.Add(new PartEvent
+            {
+                ut = t0 + 100.0, partPersistentId = farPid, eventType = PartEventType.Decoupled, partName = tank.partInfo.name,
+            });
+
+            ModPartModuleGhostTests.WithGhost(rec, state =>
+            {
+                state.partTree = GhostVisualBuilder.BuildPartSubtreeMap(snapshot);
+                state.SetDecoupleSnapshot(snapshot);
+                state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
+                // A ghost is built switched off; the engine switches it on where it places it.
+                state.ghost.SetActive(true);
+                GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+                InGameAssert.IsTrue(state.compoundPartInfos != null && state.compoundPartInfos.Count == 1, "one strut on the ghost");
+                CompoundPartGhostInfo info = state.compoundPartInfos[0];
+                InGameAssert.IsTrue(info.linkPieces.Count >= 2, "the line and the far anchor are found: " + info.linkPieces.Count);
+                string Shown() => (info.partTransform.gameObject.activeInHierarchy ? "base" : "no base")
+                    + " " + info.linkPieces.FindAll(x => x.activeSelf).Count + " of " + info.linkPieces.Count;
+                void Expect(string expected, string when)
+                    => InGameAssert.AreEqual(expected, Shown(), when + ": expected " + expected + ", drawn " + Shown());
+                string whole = "base " + info.linkPieces.Count + " of " + info.linkPieces.Count;
+
+                ModPartModuleGhostTests.Play(rec, state, t0 + 50.0);
+                Expect(whole, "while both ends are there");
+                ModPartModuleGhostTests.Play(rec, state, t0 + 101.0);
+                Expect("base 0 of " + info.linkPieces.Count, "after its far end left");
+
+                // A loop's next pass: the same steps the engine takes for a ghost it uses again.
+                GhostPlaybackLogic.ReactivateGhostPartHierarchyForLoopRewind(state);
+                state.logicalPartIds = GhostVisualBuilder.BuildSnapshotPartIdSet(snapshot);
+                GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+                Expect(whole, "at the start of the next pass");
+            });
+        }
+
         /// <summary>Reads a string field off a live PartModule through its KSPField collection,
         /// which is how the recorder reads modules whose types it does not reference.</summary>
         private static string ReadStringField(PartModule module, string fieldName)

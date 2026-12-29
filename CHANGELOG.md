@@ -18,6 +18,10 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
+- **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
+  (STRUT-GONE-WHEN-ITS-FAR-END-LEAVES)
+- **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
+  (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you

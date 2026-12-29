@@ -367,6 +367,67 @@ class GhostCompareTests(unittest.TestCase):
     def test_a_ship_the_watch_does_not_hold_may_not_be_drawn_after_its_end(self):
         self.assertEqual(gc.FAULT, self.ship(self.held(POD))["verdict"])
 
+    def parked(self, off=0.0, watched=SHIP, onward=True, a=52, b=56, twice=False):
+        """The replay's ship lands at 50, nothing records it from 52 to 56, and its next recording goes on from there."""
+        after = "e" * 32
+        next(e for e in self.run_.e if e.get("kind") == "ship" and e["ship"] == SHIP)["recordings"].append(after)
+        if twice:                                      # the last moment is calculated for two frames
+            x = self.run_.expected(1, SHIP, a - 1, a)[-1]
+            f = next(r for r in self.run_.s if r["k"] == "f" and r["n"] == x["n"])
+            g = next(r for r in self.run_.ghosts(1, SHIP) if r["n"] == x["n"])
+            self.run_.e += [dict(next(r for r in self.run_.e if r.get("k") == "at" and r["n"] == x["n"]), n=9999), dict(x, n=9999)]
+            self.run_.s += [dict(f, n=9999), dict(g, n=9999)]
+        gap = self.run_.expected(1, SHIP, a, b if onward else 1e9)
+        gone = {id(x) for x in gap}
+        self.run_.e = [e for e in self.run_.e if id(e) not in gone]
+        for row in self.run_.expected(1, SHIP, b) + self.run_.ghosts(1, SHIP, b if onward else 1e9):
+            row["id"] = after
+        for f in self.run_.s:
+            if f["k"] == "f" and f["rewatch"] and T0 + a <= f["ut"] < T0 + b:
+                f["watch"] = watched
+        last = self.run_.ghosts(1, SHIP, a - 1, a)[-1]
+        for g in self.run_.ghosts(1, SHIP, a, b):
+            g.update(lon=last["lon"], alt=last["alt"])
+        east(self.run_.ghosts(1, SHIP, a, b), off)
+        return self.ship(self.run_.compare(), SHIP, "replay")
+
+    def test_a_watched_ship_stands_on_its_place_between_two_of_its_recordings(self):
+        said = self.parked()
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+        self.assertIn("stands where its recording ended until the next one begins", [a["what"] for a in said["said"]])
+
+    def test_a_ship_between_two_recordings_off_its_place_not_watched_in_the_air_or_with_no_next_one_may_not_be_drawn(self):
+        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}, {"a": 32, "b": 36}, {"a": 32, "b": 36, "twice": True}):
+            self.run_ = Run()
+            said = self.parked(**case)
+            self.assertEqual(gc.FAULT, said["verdict"], case)
+            self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
+
+    def coasting(self, told=True, **case):
+        """The same, but it ends in flight and flies on: the calculated coast names every place of it."""
+        first = case.setdefault("a", 32)
+        case.setdefault("b", first + 4)
+        compare = self.run_.compare
+        def told_first():
+            rows = {r["n"]: r for r in self.run_.ghosts(1, SHIP, first, case["b"])}
+            self.run_.e += [{"k": "coast", "n": g["n"], "ut": g["ut"], "id": g["id"], "body": g["body"], "lat": g["lat"], "alt": g["alt"],
+                             "lon": g["lon"] - math.degrees(case.get("off", 0.0) / RADIUS)} for g in rows.values()] if told else []
+            return compare()
+        self.run_.compare = told_first
+        return self.parked(**case)
+
+    def test_a_watched_ship_flies_on_along_its_orbit_between_two_of_its_recordings(self):
+        said = self.coasting()
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+        self.assertIn("flies on along the orbit its recording ended on until the next one begins", [a["what"] for a in said["said"]])
+
+    def test_but_only_on_that_orbit_while_it_is_watched_and_has_a_next_recording(self):
+        for case in ({"off": 50.0}, {"watched": POD}, {"onward": False}, {"told": False}):
+            self.run_ = Run()
+            said = self.coasting(**case)
+            self.assertEqual(gc.FAULT, said["verdict"], case)
+            self.assertIn("drawn when nothing of it may be", [a["what"] for a in said["said"]], case)
+
     def early(self, fl, off):
         """The ship is drawn in the 3 s before the first recorded moment, ``off`` metres from its start."""
         of = {r["n"]: r["fl"] for r in self.run_.e if r.get("k") == "at"}
@@ -380,6 +441,11 @@ class GhostCompareTests(unittest.TestCase):
         said = self.early(1, 0.0)
         self.assertEqual(gc.OK, said["verdict"], said["said"])
         self.assertIn("stands at its start before the replay begins", [a["what"] for a in said["said"]])
+
+    def test_the_first_calculated_moment_is_a_step_into_the_climb(self):
+        # It flies 14 m in the half second after its first moment, so it may have flown as much in the one before.
+        said = self.early(1, 12.0)
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
 
     def test_but_nowhere_else_and_not_in_a_loop(self):
         self.assertEqual(gc.FAULT, self.early(1, 300.0)["verdict"])
