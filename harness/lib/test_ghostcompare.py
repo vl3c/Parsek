@@ -718,6 +718,13 @@ class GhostCompareTests(unittest.TestCase):
         self.assertEqual(gc.FAULT, self.ship(start(off, *[{"on": 0}] * 6), POD)["verdict"])
         # And one that is built again and again.
         self.assertEqual(gc.FAULT, self.ship(start(*[off] * 6), POD)["verdict"])
+        # Gone for a second and built again: the moment until the mesh is on is part of the gap.
+        gone = {"on": 0}
+        gaps = [a["worst"] for a in self.ship(start({}, gone, gone, off, {}, {}), POD)["said"] if "not drawn" in a["what"]]
+        self.assertEqual([2.0], gaps)
+        # The first line of one launch's ship says nothing of another launch's.
+        lines = [dict(line, k="g", id=POD, n=n, ut=n * 0.5, c=c) for n, c, line in ((10, 0, off), (10, 1, off), (11, 0, far), (11, 1, {"on": 0}))]
+        self.assertEqual({(10, 5.0, POD, 0)}, gc._Comparison._just_built(None, lines))
 
     def test_a_jump_the_calculated_flight_makes_too(self):
         for g in self.run_.ghosts(2, SHIP, 20, 20.5) + self.run_.ghosts(2, SHIP, 45, 45.5):

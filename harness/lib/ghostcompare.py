@@ -49,6 +49,7 @@ MESH_RANGE = game_meters("LoopSimplifiedMeters")
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point
+JUST_BUILT = "just built, its mesh comes on in a moment"
 BLINK_SECONDS = 1.0                        # Situations.SameMomentSeconds
 EYE_SECONDS = 0.4                          # shorter on the screen than this is not told apart from a loading ghost
 MESH_WARP = 50.0                           # above it the flight view hides ghosts (GhostPlaybackLogic.ShouldSuppressGhosts)
@@ -285,7 +286,7 @@ class _Comparison(object):
             who = (r["id"], r.get("c"))
             before = first.pop(who, None)
             if before is not None and r.get("why") != "gone" and (r.get("on") or r.get("hid")) and r["ut"] - before[1] <= BLINK_SECONDS * warp.get(before, 1.0):
-                built.add(before + (r["id"],))
+                built.add(before + who)
             if r.get("why") == "first" and not r.get("on") and not r.get("hid"):
                 first[who] = (r["n"], r["ut"])
         return built
@@ -360,8 +361,8 @@ class _Comparison(object):
             if away == "near":
                 return FAULT, "hidden as too far away, and it is not"
             return NOT_MEASURED, "no watch was running" if away == "alone" else "too far away to be drawn"
-        if g is not None and (g["n"], g["ut"], g["id"]) in self.building:
-            return NOT_MEASURED, "just built, its mesh comes on in a moment"
+        if g is not None and (g["n"], g["ut"], g["id"], g.get("c")) in self.building:
+            return NOT_MEASURED, JUST_BUILT
         return FAULT, "no ghost" if g is None else "its mesh is off" + (" (%s)" % g["hid"] if g.get("hid") else "")
 
     def _away(self, g, frame, x, key):
@@ -724,6 +725,8 @@ class _Comparison(object):
                 rut = wanted[key][ship][0][2]["rut"] if wanted[key][ship] else next((g["rut"] for g in drawn[ship]), None)
                 if must:
                     state = ("missing", best[1]) if best[0] == FAULT else ("unseen", best[1]) if best[0] == NOT_MEASURED else ("there", "")
+                    if best[1] == JUST_BUILT and tracks[ship] and tracks[ship][-1][2] == "missing":
+                        state = tracks[ship][-1][2:4]       # it was gone before: the time until its mesh is on belongs to that
                 elif wanted[key][ship]:
                     state = ("placeless" if best[0] == OK else "gone", "")
                 else:

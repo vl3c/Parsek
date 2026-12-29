@@ -100,7 +100,8 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // catches: the lane that looks at two launches at once (FFL-151) meeting only one, and both of them drawn on one orbit.
+        // catches: the lane that looks at two launches at once (FFL-151) meeting only one, or the two with no leg of the same number.
+        // The probe reads the place at once, so an orbit mixed up later in the frame is for OrbitCacheElementsTests and the lane.
         [Fact]
         public void TheShipOfTheLaunchBefore_IsStillThereAsTheNextLeavesMoho_OnItsOwnOrbit()
         {

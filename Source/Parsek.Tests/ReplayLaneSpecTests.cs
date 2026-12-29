@@ -39,7 +39,7 @@ namespace Parsek.Tests
         private static readonly Dictionary<string, string> NewFlightLines = new Dictionary<string, string>
         {
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
-            { @"Orbit of another launch kept for the leg: cache=\S+ body=Sun [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
+            { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
         };
         private static readonly string[] FlownLanes =
         {
