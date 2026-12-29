@@ -19,7 +19,7 @@ tier = "operator"
 #                             cheated funds, a cheat switch and Max Progression mark it too; a leftover that stock destroys has main's one
 #                             record and no race row, one that is unloaded has none. And with the answer for a normal
 #                             game, a cheat switch pressed on in the debug menu goes back off and the switch of every scene
-#                             switches off one that was left on (R7-03).
+#                             switches off one that was left on (R7-03), and the funds button works and ends the scoring.
 #   RaceSitesFlight           6 cells. The copies stand and the ship stands on each; a recovery is measured
 #                             from Bob's own site, the ground station sends from there, the circles of a parked
 #                             flight lie there, and his pad and grounds are `LaunchPad` and `KSC` to science.
@@ -33,7 +33,7 @@ tier = "operator"
 # delete cell selected its ship in the frame it was built in, before stock's map object knew its vessel; stock broke
 # off the selection and lost its map camera with the ship. CommittedLeftoverFixture waits for the map object since.
 #
-# WHAT ONLY THIS LANE SHOWS. Ana makes the game with teleport test mode off, so Bob's teleport on the pad, by the
+# WHAT ONLY THIS LANE SHOWS. There are no teleports in a multiplayer game (owner, 2026-12-29), so Bob's on the pad, by the
 # Set Orbit page's own call, is refused in words and no dialog opens. A batch outside the Space Center puts the save's Parsek folder back and leaves
 # Parsek/Race/ where it is (`kept Parsek/Race/`), and the race runs on after it.
 #
@@ -73,7 +73,7 @@ kind = "seam"
 # Runtime 2700 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", teleport = "off", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
   { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },            expect = "OK" },
   { cmd = "RaceCommand", args = { action = "sync" },                                         expect = "OK", budget = 60 },
@@ -121,8 +121,8 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 [^\\n]* folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race10-race ut=",
 
-  # ---- the creator's switch: in Bob's game too a teleport is refused ----
-  "\\[Race\\] Create: [^\\n]* unscored=on teleport=off wrote=[\\s\\S]*?\\[Race\\] Join: [^\\n]* unscored=on teleport=off wrote=[\\s\\S]*?MISSIONMARK label=race10-race ut=[\\s\\S]*?\\[CheatTeleport\\] Player teleport intercepted: kind=SetOrbit [\\s\\S]*?\\[CheatTeleport\\] Teleport refused at intercept: reason=OffInThisRace",
+  # ---- a teleport is refused ----
+  "MISSIONMARK label=race10-race ut=[\\s\\S]*?\\[CheatTeleport\\] Player teleport intercepted: kind=SetOrbit [\\s\\S]*?\\[CheatTeleport\\] Teleport refused at intercept: reason=OffInARace",
 
   # ---- the five batches in the lane's order ----
   "(?s)MISSIONMARK label=race10-race ut=.*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpaceRaceFlight scene=FLIGHT.*?BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=14 passed=14 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT.*?MISSIONMARK label=race10-flown ut=.*?BATCH_COMPLETE v1 total=15 passed=15 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION.*?BATCH_COMPLETE v1 total=16 passed=16 failed=0 skipped=0 category=RaceFactsTrackingStation scene=TRACKSTATION",
@@ -132,6 +132,8 @@ required = [
 
   # ---- RaceFacts, the race half ----
   "RaceFactsInGame: armed=1 uses=(?=[^\\n]*TestTooling/)[^\\n]*CheatTeleport/",
+  # Pressed on the debug menu's own page: it works, and the player is told that he scores no more.
+  "\\[Race\\] Cheat ends the scoring: control=funds fromUT=[0-9.]+[\\s\\S]*?RaceFactsInGame: funds armed=1",
   "RaceFactsInGame: funds armed=1 uses=[^\\n]*CheatCurrency/funds@",
   "RaceFactsInGame: switch armed=1 uses=[^\\n]*CheatOption/UnbreakableJoints@",
   "RaceFactsInGame: progression armed=1 open=([1-4]) kept=\\1 uses=[^\\n]*DebugAction/max-progression@",

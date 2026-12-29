@@ -73,7 +73,8 @@ Damage. Read as every stock cheat switch and every debug button that hands out p
   game (`Patches/DebugCheatMenuPatches.cs`). The buttons for technology, facilities, experience, funds, science,
   reputation and progress are refused the same way, the console's commands for them too. One screen message at the refused click, and one
   at the load when a switch was on.
-- **Teleport test mode is the creator's choice** (owner: "this should be a toggle when creating the multiplayer game"): a switch
+- **Teleport test mode is the creator's choice** (REPLACED 2026-12-29: no teleports in any multiplayer game, the key is gone, and the cheats
+  that change funds or science work and end that player's scoring; design 7.12) (owner: "this should be a toggle when creating the multiplayer game"): a switch
   "Allow teleport test mode" on the Create pages, on by default, written in the manifest as one new optional key (absent
   means allowed), shown on the Join page and fixed after creation. Off, the teleport buttons (set orbit, set position,
   rendezvous) are refused like the cheats, and test mode cannot be entered in that game.

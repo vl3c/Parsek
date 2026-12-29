@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using KSP.UI.Screens.DebugToolbar.Screens;
@@ -15,9 +16,10 @@ namespace Parsek
     /// (<c>RaceCheatBlockPatches</c>). By <see cref="RaceGate.HasRaceMark"/>: a save whose Parsek is off after a
     /// failed load is still played on and shared later.
     ///
-    /// <para>Two kinds of game keep the cheats: a test game, whose lanes need them, and the teleport test mode,
-    /// which plays a copy that is thrown away and puts the switches back at its end
-    /// (<see cref="CheatSwitchMemory"/>).</para>
+    /// <para>The cheats that change funds or science are allowed, and end that player's scoring from their date on
+    /// (owner, 2026-12-29): the mark is the ledger row Parsek files for each such change, so in a save whose Parsek
+    /// is off they are refused with the rest. There are no teleports. A test game keeps every cheat, its lanes
+    /// need them.</para>
     ///
     /// <para>What is switched off stays off: <c>CheatOptions</c> are plain static fields that no load resets, so
     /// a single-player save opened afterwards finds them off, and its own debug menu switches them on again.</para>
@@ -26,7 +28,7 @@ namespace Parsek
     {
         private const string Tag = "Race";
 
-        internal const string RefusedMessage = "KSP's cheats are off in a multiplayer game.";
+        internal const string RefusedMessage = "This cheat is off in multiplayer games. Try it in a single-player sandbox game.";
         internal const string SwitchedOffMessage = "KSP's cheats were on. They are off in this multiplayer game.";
         private const float MessageSeconds = 5f;
 
@@ -91,11 +93,52 @@ namespace Parsek
             ParsekLog.ScreenMessage(RefusedMessage, MessageSeconds);
         }
 
-        /// <summary>The game's creator switched the teleport test mode off. It holds in a test game too.</summary>
-        internal static bool TeleportIsOff => RaceGate.HasRaceMark && !RaceGate.CurrentLink.AllowTeleportTest;
+        /// <summary>Whether this cheat may be used: it changes funds or science, and Parsek is on to file what it did.</summary>
+        internal static bool IsAllowed(string control)
+        {
+            return CurrencyOf(control) != null && !ParsekGameModeGate.IsInertForCurrentGame;
+        }
 
-        /// <summary>A multiplayer game Parsek is off in: a teleport could not leave it for a copy.</summary>
-        internal static bool RaceWithoutParsek => RaceGate.HasRaceMark && ParsekGameModeGate.IsInertForCurrentGame;
+        /// <summary>The pool a control of <c>RaceCheats.MoreHandlers</c> changes, for the two that are allowed; else null.</summary>
+        private static string CurrencyOf(string control)
+        {
+            switch (control)
+            {
+                case FundsControl:
+                case ConsoleFundsControl: return ToolUseDecision.FundsDetail;
+                case ScienceControl:
+                case ConsoleScienceControl: return ToolUseDecision.ScienceDetail;
+                default: return null;
+            }
+        }
+
+        internal const string FundsControl = "funds", ScienceControl = "science", ConsoleFundsControl = "console-funds",
+            ConsoleScienceControl = "console-science";
+
+        internal static string ScoringEndsMessage(string pool)
+        {
+            return "You changed your " + pool + " with a cheat. From now on you do not score in this game.";
+        }
+
+        /// <summary>The date this player's scoring ends at, from the marks a share would carry; infinity without one.</summary>
+        internal static double ScoringEndsUT()
+        {
+            List<StandingMark> marks = RaceExportSource.SaveMarks(EffectiveState.ComputeELS());
+            return marks.Count > 0 ? marks[0].UT : double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// Tells the player that an allowed cheat has just ended his scoring. Nothing is said when it changed
+        /// nothing, or when his scoring had ended by then: <paramref name="before"/> is the date it ended at before it.
+        /// </summary>
+        internal static void NoteAllowed(string control, double before)
+        {
+            double now = ScoringEndsUT();
+            if (!(now < before))
+                return;
+            ParsekLog.Info(Tag, "Cheat ends the scoring: control=" + control + " fromUT=" + now.ToString("R", CultureInfo.InvariantCulture));
+            ParsekLog.ScreenMessage(ScoringEndsMessage(CurrencyOf(control)), MessageSeconds);
+        }
 
         private static bool Try(string what, Action action)
         {

@@ -27,7 +27,6 @@ namespace Parsek
         /// </summary>
         internal bool AllowUnscoredPlay;
         /// <summary>On at first (owner, 2026-12-26).</summary>
-        internal bool AllowTeleportTest = true;
 
         /// <summary>The gameplay mods of this install, in the order the page lists them: the game's mods, all of them (owner, 2026-12-29).</summary>
         internal readonly List<RaceInstalledMod> Mods;
@@ -99,7 +98,6 @@ namespace Parsek
                 EndRealTime = end,
                 NoRetakes = NoRetakes,
                 AllowUnscoredPlay = AllowUnscoredPlay,
-                AllowTeleportTest = AllowTeleportTest,
             };
             return true;
         }

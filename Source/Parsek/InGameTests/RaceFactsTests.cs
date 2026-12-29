@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
+using HarmonyLib;
 using KSP.UI.Screens.DebugToolbar.Screens.Cheats;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -64,8 +66,9 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Funds added and taken back under the debug menu's reason during a recording: a race "
-                + "save marks the flight with the funds tool, a single-player save keeps nothing.")]
+            Description = "The debug menu's funds button pressed up and down during a recording, with the answer for a normal "
+                + "game: it works, and a race save marks the flight with the funds tool and tells the player that he scores no "
+                + "more; a single-player save keeps nothing.")]
         public IEnumerator CheatedFundsMarkARaceFlightOnly()
         {
             if (Funding.Instance == null)
@@ -77,15 +80,23 @@ namespace Parsek.InGameTests
             while (start.MoveNext())
                 yield return start.Current;
             ParsekFlight flight = ParsekFlight.Instance;
+            // Inactive, so that the page's own Awake does not look for its buttons.
+            var page = new GameObject("RaceFactsFunds");
+            page.SetActive(false);
             try
             {
                 IEnumerator point = RuntimeTests.WaitForActiveRecordingPoint(flight, FirstPointTimeoutSeconds);
                 while (point.MoveNext())
                     yield return point.Current;
                 Recording rec = ActiveRecording(flight);
-                double cheatUT = Planetarium.GetUniversalTime();
-                Funding.Instance.AddFunds(1000, TransactionReasons.Cheating);
-                Funding.Instance.AddFunds(-1000, TransactionReasons.Cheating);
+                double cheatUT = Planetarium.GetUniversalTime(), funds = Funding.Instance.Funds;
+                ParsekRaceCheatHold.TestGameForTesting = false;
+                CheatsCareer career = page.AddComponent<CheatsCareer>();
+                FieldInfo small = AccessTools.Field(typeof(CheatsCareer), "fundsSmall");
+                small.SetValue(career, System.Convert.ChangeType(1000, small.FieldType));
+                AccessTools.Method(typeof(CheatsCareer), "OnFundsPosClick").Invoke(career, null);
+                InGameAssert.ApproxEqual(funds + 1000, Funding.Instance.Funds, 0.5, "the button adds the funds");
+                AccessTools.Method(typeof(CheatsCareer), "OnFundsNegClick").Invoke(career, null);
                 string uses = Describe(rec.ToolUses);
                 ParsekLog.Info("TestRunner", Tag + ": funds armed=" + (FactCapture.Armed ? "1" : "0") + " uses=" + uses);
                 if (FactCapture.Armed)
@@ -96,6 +107,8 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                ParsekRaceCheatHold.TestGameForTesting = null;
+                UnityEngine.Object.Destroy(page);
                 RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceFacts test cleanup");
             }
         }

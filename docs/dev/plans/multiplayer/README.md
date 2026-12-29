@@ -471,8 +471,8 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 - **A saved multiplayer game is reopened from two places** (owner's card): stock's Resume Saved, and a
   Continue page under Start New, Multiplayer. Both run stock's own load code (R1-26).
 - **At Create, the part sets the creator has installed are ticked** (owner's card; R1-15).
-- **Practice does not count against you.** Teleport test mode works in a race, leaves no mark, and
-  nothing from it is shared (R3E-08, R3E-09, R1-25).
+- **No teleports in a race** (owner, 2026-12-29; until then teleport test mode worked there and left no mark).
+  Practice is for a single-player sandbox game (R7-03).
 - **A Mission Rewatch pauses sharing.** Rivals are drawn as they were known when it started;
   watching, focusing or targeting them is off, and `[` `]` step only through the player's own
   mission (R1-25, R3W-19).

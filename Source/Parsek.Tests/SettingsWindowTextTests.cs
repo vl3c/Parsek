@@ -92,7 +92,7 @@ namespace Parsek.Tests
             other.WaitsFor = RaceReadReasons.Offline;
             Assert.Contains("when it is back", line(other));
             other.InFlight = true;
-            Assert.Equal("Sharing goes on after this flight.", line(other));
+            Assert.Equal("Syncing goes on after this flight.", line(other));
             other.ToSend = 1;
             Assert.Equal("What you flew goes out after this flight.", line(other));
             other.Freeze = RaceFreeze.ReasonRewatch;
@@ -103,7 +103,7 @@ namespace Parsek.Tests
             other.Share = ShareState.NoFolder;
             Assert.Equal("Looking at the folder.", line(other));
             other.Outcome = SyncOutcome.Unchanged;
-            Assert.Equal("Sharing begins in the next scene.", line(other));
+            Assert.Equal("Syncing begins in the next scene.", line(other));
             other = done;
             other.ImportHold = RaceSync.HoldNotMerged;
             Assert.Contains("merge or discard your flight", line(other));

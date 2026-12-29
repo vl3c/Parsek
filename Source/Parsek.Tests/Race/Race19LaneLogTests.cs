@@ -227,7 +227,6 @@ namespace Parsek.Tests.Race
                     break;
                 case "CreateRules":
                     parts.AddRange(new[] { Part(UiSetupPartKind.Choice, "No retakes", on: game.Create.NoRetakes),
-                        Part(UiSetupPartKind.Choice, RaceSetupText.TeleportSwitch, on: game.Create.AllowTeleportTest),
                         text(RaceSetupText.DaysOf(GameCalendar.StockKerbin)), button("Back"), button("Cancel"), button("Create") });
                     break;
                 case "JoinFolder":

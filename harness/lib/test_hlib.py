@@ -21618,7 +21618,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", unscored="off", teleport="off",
+                                        parts="mh,rsp", unscored="off",
                                         endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
         for mods in ("all", "none", "CommunityTechTree,ThunderAerospace/TacLifeSupport"):
@@ -21635,7 +21635,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
-                               ({"teleport": "no"}, "racesetup-arg-invalid"),
+                               ({"teleport": "off"}, "does not read it"),
                                ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),

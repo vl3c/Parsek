@@ -169,7 +169,7 @@ namespace Parsek.Tests.Race
                     Invoke = v => { if (!RaceGate.HasRaceMark) RunPatch(typeof(RaceLaunchSiteListPatch), "Postfix"); },
                 }
             },
-            { "RaceCheatButtonPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatButtonPatch.Prefix(null))) } },
+            { "RaceCheatButtonPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatButtonPatch.Prefix(null, out _))) } },
             { "RaceCheatSwitchPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatSwitchPatch.Prefix(null, true))) } },
             { "RaceCheatAgencyPatch.Prefix", new Entry { Invoke = v => KeepsAPlayersCheats(v) } },
             { "RaceCheatThrowerPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceCheatThrowerPatch.Prefix(null, true))) } },
