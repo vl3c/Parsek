@@ -40,7 +40,7 @@ namespace Parsek
                         ? BindModPoseClip(pose, module, prefab, modelRoot, modelNode, cloneMap, out missing)
                         : pose.IsChoice
                         ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out missing)
-                        : BindModPose(pose, module, saved, left, prefab.transform, modelRoot, modelNode, cloneMap, out missing);
+                        : BindModPose(pose, module, saved, left, prefab, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName,
@@ -219,9 +219,11 @@ namespace Parsek
         }
 
         private static ModPoseGhostInfo BindModPose(
-            ModPoseRow pose, object module, ConfigNode saved, bool left, Transform part, Transform modelRoot,
+            ModPoseRow pose, object module, ConfigNode saved, bool left, Part prefab, Transform modelRoot,
             Transform modelNode, Dictionary<Transform, Transform> cloneMap, out string missing)
         {
+            if (pose.kind == ModPoseKind.ShowFrom)
+                return BindShownObjects(pose, prefab, modelRoot, modelNode, cloneMap, out missing);
             string name = ModPartMember.ReadText(module, pose.transformField);
             missing = name;
             Transform ghost = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out Transform source);
@@ -231,7 +233,7 @@ namespace Parsek
             if (!info.slides)
             {
                 if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
-                bool round = left || pose.roundWhenXPointsBack && Vector3.Dot(source.right, part.right) <= 0f;
+                bool round = left || pose.roundWhenXPointsBack && Vector3.Dot(source.right, prefab.transform.right) <= 0f;
                 info.anglesPerDegree = axis * ((round ? -pose.sign : pose.sign) * ModPoseShare(pose, module));
                 if (pose.kind == ModPoseKind.Turn) info.before = source.localRotation;
                 if (pose.kind == ModPoseKind.TurnInParent) info.after = source.localRotation;
@@ -270,6 +272,30 @@ namespace Parsek
             info.toRotation = to.localRotation;
             info.slideTurns = ModPartPoses.ReadFlag(module, pose.turnsFlag);
             return info;
+        }
+
+        /// <summary>The objects a ShowFrom brings into sight, those the ghost has; null when it has none.</summary>
+        private static ModPoseGhostInfo BindShownObjects(
+            ModPoseRow pose, Part prefab, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            missing = null;
+            var info = new ModPoseGhostInfo { unitsPerSecond = pose.rate, shownFrom = new List<KeyValuePair<GameObject, float>>() };
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || module.moduleName != pose.showModule) continue;
+                string name = ModPartMember.ReadText(module, pose.showObject);
+                Transform t = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out _);
+                if (t == null || !ModPartMember.TryReadFloat(module, pose.showFrom, out float from))
+                {
+                    missing = (missing == null ? "" : missing + ",") + name;
+                    continue;
+                }
+                if (info.transform == null) info.transform = t;
+                info.shownFrom.Add(new KeyValuePair<GameObject, float>(t.gameObject, from));
+            }
+            return info.shownFrom.Count > 0 ? info : null;
         }
 
         /// <summary>What a Show, Label or Clip pose works on; null when the model has none of it.</summary>

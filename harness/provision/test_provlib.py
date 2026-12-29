@@ -353,8 +353,8 @@ class PartPackProfileTests(unittest.TestCase):
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
-    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69) and modded-raidernick (todo
-    STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
+    (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147) and
+    modded-raidernick (todo STERLING-AND-SMALL-PACKS, PP-82 to PP-85) and modded-starship
     (todo STARSHIP-EXPANSION-REPLAY, PP-121 and PP-122) are each modded-restock plus EXACTLY
     their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
@@ -376,7 +376,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
                        "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited",
                        "proceduraltiledheatshield", "asteroidrecycling", "malemuterover",
-                       "usinuclearrockets", "soundingrockets", "animateddecouplers"],
+                       "usinuclearrockets", "soundingrockets", "animateddecouplers", "konstruction", "mks",
+                       "extraplanetarylaunchpads"],
         "modded-raidernick": ["bdanimationmodules", "rnsovietrockets", "rnusrockets",
                               "rnsovietspacecraft", "rnsalyutstations", "rnskylab", "rnsovietprobes",
                               "rnusprobes", "texturesunlimited", "fasa"],

@@ -41,6 +41,8 @@ namespace Parsek
         public double returnSeconds = 1.0;
         /// <summary>What the clip waits after a deploy event: the deploy clip, or 0.</summary>
         public double deployDelay;
+        /// <summary>Held: the level is a tank's fill (<see cref="ModClipRow.fillLevel"/>).</summary>
+        public bool followsFill;
         /// <summary>Held: the saved number that means the clip's end.</summary>
         public float limit = 1f;
         public List<ModClipTransform> transforms = new List<ModClipTransform>();
@@ -81,7 +83,8 @@ namespace Parsek
             if (travel == 0.0) return c.segmentTarget;
             // A stopped loop finishes its turn at its own return speed.
             bool back = travel < 0.0 || c.kind == ModClipKind.DeployLoop;
-            double moved = elapsed / (back ? c.returnSeconds : c.seconds);
+            double moved = c.followsFill
+                ? Math.Abs(travel) * elapsed / FillStepSeconds : elapsed / (back ? c.returnSeconds : c.seconds);
             double position = moved >= Math.Abs(travel)
                 ? c.segmentTarget : c.segmentStartPosition + Math.Sign(travel) * moved;
             // The end of a loop's turn is its rest.
@@ -97,8 +100,12 @@ namespace Parsek
             c.segmentTarget = target;
         }
 
+        /// <summary>What a tank's skin takes to its next recorded fill. The mod stands the clip at the
+        /// fill itself and never plays it, so the clip's own length (42 s) says nothing.</summary>
+        internal const double FillStepSeconds = 1.0;
+
         /// <summary>Pure: a held clip goes to a recorded level: at once when snapped, else at its own speed,
-        /// and behind a deploy clip that is still running.</summary>
+        /// and behind a deploy clip that is still running. A tank's skin takes one time for any step.</summary>
         internal static void SetModClipLevel(ModClipGhostInfo c, float level, double ut, bool snap)
         {
             c.level = level;

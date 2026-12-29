@@ -169,9 +169,11 @@ namespace Parsek.Tests
         [InlineData("ModuleSpaceDustHarvester", "LoopAnimationName")]
         [InlineData("USAnimateGeneric", "secondaryAnimationName")]
         [InlineData("USAdvancedScience", "sampleAnimationName1 sampleAnimationName2")]
+        [InlineData("USIAnimation", "secondaryAnimationName")]
+        [InlineData("USIAnimatedFuelTank", "inflateAnimationName")]
         public void AModulesClipSlots_StartAsTheyWereSaved(string module, string saved)
             => Assert.StartsWith(saved + " ",
-                string.Join(" ", DeployRow(module).clips.Select(c => c.clipField + c.clipSuffix)) + " ");
+                string.Join(" ", ModPartModuleTable.RowsOf(module).Single(r => r.clips != null).clips.Select(c => c.clipField + c.clipSuffix)) + " ");
 
         [Fact]
         public void EveryModuleWithClips_HasItsSlotsPinned()

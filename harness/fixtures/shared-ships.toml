@@ -60,7 +60,8 @@
 "jool-pol-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-tour-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
 "jool-laythe-bop-recorded" = ["DD1 Duna Direct Probe", "Duna Rocket", "GS1 Auto-Chute Booster", "Kerbal X"]
-"eva2-lko-crewed" = ["Kerbal X"]
+# PP-149 and PP-150 build the one-part probe at a base in orbit.
+"eva2-lko-crewed" = ["Kerbal X", "Settings Probe"]
 "eva3-pad-3crew" = ["Kerbal X"]
 "gs1-two-stage-pad" = ["GS1 Auto-Chute Booster", "Jumping Flea", "Kerbal X"]
 # The game-settings axis's two career hosts launch a probe from the VAB (HC-2, ZF-1): under

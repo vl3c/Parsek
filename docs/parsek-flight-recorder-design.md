@@ -658,6 +658,65 @@ snapshot carries him as the kerbalEVA part's crew, so the cargo flight writes hi
 from the transfer on, and the cross-tree claim hand-off (game-actions design 9.3) ends an earlier
 mission's open-ended hold on him at the transfer, as a dock or a boarding does.
 
+**A ship built by a base (todo USI-KONSTRUCTION-AND-MKS, 2026-12-28; owner ruling 2026-12-16).** An
+orbital shipyard of Konstruction and the docks, pads and survey sites of Extraplanetary Launchpads
+build a ship away from the space center and take its parts from the base. The rules:
+
+1. The ship is its own new flight, recorded from the build (section on switching vessels, table row 8).
+   The exception is a craft let go from a dock or pad of Extraplanetary Launchpads: the undock is a
+   change to the base, so the base's flight starts there (or was running already) and the ship
+   branches off it, as after any undock. It is recorded in the background from the first moment and
+   becomes the flown recording at its first change. Base and ship are in one flight either way.
+2. The base joins the ship's own flight as a member, by the same adoption: one `PartRemoved` on it, details
+   `shipyard ship=<launch guid> mod=<name>`, under an `InventoryTransfer` branch point with
+   `SplitCause = "SHIPYARD"` (`BranchPoint.IsShipyardBuild`). A flight that already records the base
+   needs no link: the ship joins the base's flight.
+3. After a rewind to before the build the base is a ghost until its member ends, and then comes back
+   as it was left, so the parts cannot be spent a second time. After a rewind to between the build
+   and a later flight of the ship, the save already holds the ship and the base that paid: only the
+   ship waits for its flight, and the base can be used. A base refilled in between keeps the refill,
+   once: a visit's own member is the later tip, and a route's delivery is taken off by the chain tip
+   as for any base.
+4. A kerbal aboard the base, or another recorded flight that is there, is treated as for a base a
+   kerbal on EVA took a part from. There is no rule of its own.
+
+`Patches/ShipyardBuildPatch.cs` hooks the two mods by name and notes ship and base
+(`ShipyardBuilds`); the post-switch watch starts the recording at the first physics frame of the
+ship off rails, and `ParsekFlightSurfaceCapture.LinkShipyardOfStartedShip` adopts the base. Every
+note is kept and saved (`SHIPYARD_BUILDS`, one row for each built ship, matched by its launch guid
+alone; a cold load takes the save's rows, any other load keeps memory's). Normally the recording has
+started before the player can leave. The note is for the ship whose first recording is not the one
+that began at the build: it never started (stock refused the focus), or the player threw it away.
+Whenever that ship gets on record, days later too, the base joins that flight: flown, boarded or docked
+with by another flight, or giving parts to a kerbal. A flight that already holds both ship and base has
+settled the build (`IsShipyardSettled`), so a later one does not claim the base again; one that holds
+the ship alone has not.
+
+Konstruction's ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and
+reloads the flight scene (decompiled KSP 1.12.5). The build is noted before that save, on
+`onVesselSwitchingToUnloaded`, so a game quit right after the build still has the note. A base that is being
+recorded goes to the background before that save too (`LeaveRecordedShipyardBeforeStockSaves`), as on a
+switch to a ship in sight: the reload resumes the flight the save holds, and with the base still its flown
+vessel it would wait for the base to come back. So the flight goes on around the new ship, and the base's
+recording goes on in it. A craft finished at a
+dock of Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is
+no launch and no ship yet; the undock that lets it go makes the ship.
+
+What reads the member differently from cargo moved by a kerbal, all through `IsShipyardBuild`: a
+loop does not take the base for a station the flight docks with (`OrbitDepartureTurn`), and the
+Missions tab, its step list and the Mission Profile say that a ship was built.
+
+Built at 500, first recorded at 800: the base joins at 800, in the form it has then. A rewind to
+before the build holds it from there to the end of its member, so the parts cannot be spent twice. A
+rewind to between 500 and 800 holds it too, as any base a later flight takes from, although it has
+paid already. A route's delivery in between is taken off its end form, as for any base.
+
+Limits: a built ship with no recording at all has no link. Then neither ship nor payment is on the
+timeline, and a rewind to before the build undoes both. A ship built before this version, or while
+Parsek was off, has no note. Two rare ways on record do not ask for the base, both only for a ship
+whose own recording was thrown away: another ship of a flight, not the flown one, docks with it by
+itself, and a kerbal pockets it whole after the player retyped it as debris.
+
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),
 becomes its own new vessel: `EVAConstructionModeEditor.DropAttachablePart` builds a single-part
@@ -1231,13 +1290,14 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 | 5 | A ship no saved flight owns, on the pad when the scene opens; any fresh rollout | - | At launch or the first stage | At launch or the first stage |
 | 6 | A kerbal on EVA that no flight follows | At once | No first-change watch (open, todo DESIGN-REVIEW-2026-12-23, S1-G1) | Same |
 | 7 | A ship whose saved recording runs past the current time (a revert or a load put the ship back before its recorded end) | At once, as a new mission | Never continues the saved recording in this scene. After an in-flight switch the first change starts a new mission; when the scene opened on it, launch or the first stage does | Same as on the surface |
+| 8 | A ship a base just built (Konstruction, a survey site of Extraplanetary Launchpads; section 4.12) | At once | Normally the build itself started it | At once, wherever it stands |
 
 - **Which code decides.** "At once" is the click's own segment (`TryConsumeStockActionIntent`). "Within about a second" is the committed-tree restore (`TryRestoreCommittedTreeForSpawnedActiveVessel`), run at flight ready and then once a second of real time while no flight, recorder or pending tree is live. It asks only whether the ship is the end of a committed recording: it reads no situation, no movement and no change, so a parked, floating or coasting ship starts the same way. "At the first change" is the post-switch watcher (`ParsekFlightPostSwitchAutoRecord`). "Launch or the first stage" is `EvaluateAutoRecordLaunchDecision` / `EvaluateAutoRecordStagingDecision`, which also start a landed ship that leaves the ground after 5 s at rest. A click whose intent is refused as stale is treated as no click.
 - **A parked ship of a saved flight does not wait for a change** (owner ruling 2026-12-24): the start of a change is never missed, and an idle visit is dropped anyway. A parked ship no saved flight owns does wait.
 - **A coasting ship.** Coasting never counts as a change, so a coasting ship no saved flight owns, reached without a click, stays unrecorded until the player does something. A click (row 4) and a saved flight (row 1) start its recording without any change; that is the takeover itself, not a change the watcher saw.
 - **On rails and in time warp.** A ship outside the loaded range is always reached through a scene load, which brings it in at 1x. The click and the restore do not wait for the ship to come off rails: a recording that starts on rails takes one boundary point and, off the surface and above the atmosphere, the orbit. The watcher does wait: while the ship is on rails or any warp runs it looks at nothing, and it compares with its baseline afterwards.
 - **What a first change is.** An engine or RCS firing, a rotation the player commands (3 degrees, held 0.2 s), crew, resources other than electric charge and intake air, stored parts, a deployable, gear, bay, ladder or fairing changing state, a separation, movement on the surface (0.5 m or 0.5 m/s), or an orbit change. On the surface the comparison starts 5 s after the baseline, so settling does not count; a separation counts at once. For row 3 a rotation or an SOI change counts even when nobody commanded it, because the ship is already part of the recording.
-- **Where the recording goes.** Row 1 continues the ship's own mission: normally in a new segment under its last recording, or in that recording itself when it ended at most 10 s ago, holds the ship's parts and follows split rules version 4 (Four branches below). Row 3 continues the ship's recording in the flight, which kept recording it in the background the whole time, so waiting for a change loses nothing. Rows 4 to 7 start a new recording, in the live flight if there is one, else as a new mission.
+- **Where the recording goes.** Row 1 continues the ship's own mission: normally in a new segment under its last recording, or in that recording itself when it ended at most 10 s ago, holds the ship's parts and follows split rules version 4 (Four branches below). Row 3 continues the ship's recording in the flight, which kept recording it in the background the whole time, so waiting for a change loses nothing. Rows 4 to 8 start a new recording, in the live flight if there is one, else as a new mission.
 - **If nothing changes.** A start in row 1 or a click's segment that did nothing is dropped when you leave the ship (No-op auto-discard below), and the ship keeps the history it had. When in doubt it is kept.
 - **Never:** a ghost, the far-watch camera drone, and anything while the game is paused. A Re-Fly starts its own recording.
 
@@ -1943,6 +2003,7 @@ function IsIntermediateChainLink(chains, recording):
 - Crew transfer to/from vessel (kerbal = vessel; boarding = merge, EVA = split)
 - Claw/AGU grab (structural MERGE)
 - EVA construction: part added to or removed from vessel (a stored part moved into or out of a foreign vessel's inventory, and a part attached to or detached from a foreign vessel in construction mode, are recorded on that vessel's adopted member, Section 4.12)
+- Building a ship: a shipyard or launchpad mod took its parts from the base (recorded on the base's adopted member, Section 4.12)
 
 *Orbital / positional:*
 - Engine burns (changes orbit)

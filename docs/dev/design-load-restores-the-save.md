@@ -925,6 +925,7 @@ Every row reads the save; the right column names the reader.
 | Groups, hidden groups, archive state | save (`LoadGroupHierarchy`) |
 | Missions | save (`MissionStore.Load`) |
 | Vessel-name decisions | save (`VesselNameStore.Load`) |
+| Ships bases built | save (`ShipyardBuilds.LoadFrom`, `SHIPYARD_BUILDS`) |
 | Routes | save (`RouteStore.LoadRoutesFrom`) with the save's own ledger rows |
 | Switch segment session, stock-action intent, test batch marker | save (unchanged) |
 | Settings | `settings.cfg` (install-wide, unchanged) |
