@@ -34,11 +34,18 @@ namespace Parsek
 
         // 208-210: the bend of a trailer hitch against its parent (HitchBend.FirstChannel).
 
+        /// <summary>211: the part behind the second port of a weld by Konstruction
+        /// (<see cref="JointWeld"/>), which the mod moves up, with every part beyond it, by the
+        /// thickness of the two ports it removes; value = metres from where it stood, 0 before.</summary>
+        internal const int WeldSlideIndex = HitchBend.FirstChannel + HitchBend.Channels;
+
+        internal static bool IsWeldSlide(int moduleIndex) => moduleIndex == WeldSlideIndex;
+
         internal static bool IsPortJoint(int moduleIndex) => InKind(moduleIndex, PortJointBase);
         internal static bool IsPortRing(int moduleIndex) => InKind(moduleIndex, PortRingBase);
 
         internal static bool IsTurnChannel(int moduleIndex)
-            => moduleIndex >= PortJointBase && moduleIndex < HitchBend.FirstChannel + HitchBend.Channels;
+            => moduleIndex >= PortJointBase && moduleIndex <= WeldSlideIndex;
 
         private static bool InKind(int moduleIndex, int kindBase)
             => moduleIndex >= kindBase && moduleIndex < kindBase + ChannelsPerKind;
@@ -171,6 +178,25 @@ namespace Parsek
             else if (ParentIndex(parts, partner) == owner) child = partner;
             return child >= 0;
         }
+
+        /// <summary>
+        /// The two ports of a weld in a snapshot from before it, as PART indices: the moved part hangs
+        /// on <paramref name="port"/>, which is docked to <paramref name="farPort"/>. False when either
+        /// is no docking port: the snapshot is from after the weld and shows the part where it went.
+        /// </summary>
+        internal static bool TryFindWeldPorts(ConfigNode[] parts, int moved, Func<int, bool> isPort,
+            out int port, out int farPort)
+        {
+            port = farPort = -1;
+            if (parts == null || moved < 0 || moved >= parts.Length || parts[moved] == null) return false;
+            port = ParentIndex(parts, moved);
+            if (!IsPart(parts, port) || !isPort(port)) return false;
+            farPort = ParentIndex(parts, port);
+            return IsPart(parts, farPort) && isPort(farPort);
+        }
+
+        private static bool IsPart(ConfigNode[] parts, int index)
+            => index >= 0 && index < parts.Length && parts[index] != null;
 
         /// <summary>
         /// The end that hangs on the parent in a snapshot, 0 or 1: only there the hitch bends. -1 when
