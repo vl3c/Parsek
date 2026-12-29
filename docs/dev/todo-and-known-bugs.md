@@ -1933,7 +1933,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good~~ [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; FIXED 2026-12-29 on the coordinator's word, the owner may object; unit tests, lane TOUR-2 flown green, `2026-12-29_1635`]
+## ~~TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good~~ [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; FIXED 2026-12-29, the owner agreed the same day ("Yes, he leaves"); unit tests, lane TOUR-2 flown green, `2026-12-29_1635`]
 
 - The first time: when the tour's ship is recovered, stock completes the contract and removes the tourist from the roster (`TourismContract.OnFinished` -> `ClearKerbalsSoft`, then `ScenarioContractEvents.TouristDepartures`, decompiled 1.12.5).
 - After a rewind to before the recovery he is held as a passenger, a Tourist marked Assigned, which is right (owner answer 2026-10-25, REWIND-LEAVES-A-STRIPPED-TOURIST-ASSIGNED). When the clock passes the recovery, `KspStatePatcher.ContractRemoval` files the contract as Completed without stock's end-of-contract code, and `ReturnExperimentalPartOfClosedContract` (the one thing done in its place) leaves tourists alone on purpose. No other Parsek code sets `hasToured` for him or removes him: only `VesselSpawner.CrewRoster` sets it, for a tourist it creates.
