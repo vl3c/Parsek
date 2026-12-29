@@ -61,7 +61,6 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  # Not green yet: the total is exact, the split is not pinned until the first green flight.
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KonstructionShipyard scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: ShipyardBuildInGameTests\\.AShipBuiltByAnIdleBaseIsLinkedToIt ",
