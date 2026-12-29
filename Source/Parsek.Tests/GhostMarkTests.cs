@@ -67,7 +67,7 @@ namespace Parsek.Tests
             m.AddValue("name", GhostMarkPart.ScorchModule);
             m.AddValue("dose", scorch.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
             m.AddValue("peakSkinTemp", peak.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
-            m.AddValue("dirAccum", "0," + (-scorch).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ",0");
+            m.AddValue("dirAccum", "(0, " + (-scorch).ToString("G9", System.Globalization.CultureInfo.InvariantCulture) + ", 0)");
             m.AddValue("affectedBy", affectedBy);
             m.AddValue("sootR", "0.25");
             m = part.AddNode("MODULE");
@@ -417,12 +417,51 @@ namespace Parsek.Tests
             }
         }
 
+        [Theory]
+        [InlineData("({0}, {1}, {2})", "({0}, {1}, {2}, {3})")] // How the game saves a part module's field.
+        [InlineData("{0},{1},{2}", "{0},{1},{2},{3}")]
+        public void EveryVectorOfAModuleIsReadHoweverItIsWritten(string vector, string rotation)
+        {
+            string At(string x, string y, string z) => string.Format(vector, x, y, z);
+            ConfigNode node = PartNode(1, scorch: 5f, soot: 2f, dust: 3f);
+            ConfigNode[] modules = node.GetNodes("MODULE");
+            ConfigNode scorch = modules[0], dust = modules[1], soot = modules[2];
+            scorch.SetValue("dirAccum", At("0", "-0.600000024", "-2.5E-05"));
+            scorch.AddValue("patternFrameSet", "True");
+            scorch.AddValue("patternFramePos", At("0.5", "1", "-2"));
+            scorch.AddValue("patternFrameRot", string.Format(rotation, "0.707106829", "0", "0", "-0.707106829"));
+            scorch.AddValue("hullTip", At("1", "2", "3"));
+            scorch.AddValue("hullAxis", At("0", "0", "1"));
+            scorch.AddValue("envMin", At("-1", "-2", "-3"));
+            scorch.AddValue("envMax", At("4", "5", "6"));
+            soot.AddValue("dirAccum", At("1", "0", "0"));
+            soot.AddValue("flowAccum", At("0", "2", "0"));
+            soot.AddValue("posAccum", At("0", "0", "3"));
+            dust.AddValue("dirAccum", At("0", "4", "0"));
+            dust.AddValue("colorAccum", At("0.5", "0.25", "0.125"));
+
+            GhostMarkPart part = GhostMarkPart.Read(node);
+            Assert.Equal(new Vector3(0f, -0.600000024f, -2.5E-05f), part.totals.scorchDir);
+            Assert.Equal(new Vector3(0.5f, 1f, -2f), part.framePos);
+            Near(0.7071068, part.frameRot.x, 5);
+            Near(-0.7071068, part.frameRot.w, 5);
+            Assert.Equal(new Vector3(1f, 2f, 3f), part.hullTip);
+            Assert.Equal(new Vector3(0f, 0f, 1f), part.hullAxis);
+            Assert.Equal(new Vector3(-1f, -2f, -3f), part.scorchBox.min);
+            Assert.Equal(new Vector3(4f, 5f, 6f), part.scorchBox.max);
+            Assert.Equal(new Vector3(1f, 0f, 0f), part.totals.sootDir);
+            Assert.Equal(new Vector3(0f, 2f, 0f), part.totals.sootFlow);
+            Assert.Equal(new Vector3(0f, 0f, 3f), part.totals.sootPos);
+            Assert.Equal(new Vector3(0f, 4f, 0f), part.totals.dustDir);
+            Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), part.totals.dustColor);
+        }
+
         [Fact]
         public void BrokenNumbersReadAsNothing()
         {
             ConfigNode node = PartNode(1, scorch: 5f);
             node.GetNodes("MODULE")[0].SetValue("dose", "NaN");
-            node.GetNodes("MODULE")[0].SetValue("dirAccum", "1,Infinity,0");
+            node.GetNodes("MODULE")[0].SetValue("dirAccum", "(1, Infinity, 0)");
             node.SetValue("rotation", "0,0,0,0");
             GhostMarkPart part = GhostMarkPart.Read(node);
             Assert.Equal(0f, part.totals.scorchDose);

@@ -248,16 +248,19 @@ namespace Parsek
         private static bool Flag(ConfigNode node, string key, bool fallback)
             => bool.TryParse(node.GetValue(key), out bool v) ? v : fallback;
 
+        // A part module's saved vector is "(x, y, z)" (stock BaseField.GetStringValue), a part's own "x,y,z".
+        private static string Bare(ConfigNode node, string key) => node.GetValue(key)?.Trim(' ', '(', ')');
+
         private static Vector3 Vector(ConfigNode node, string key, Vector3 fallback)
         {
-            Vector3 v = WaterfallLightFxPlan.ParseVector3(node.GetValue(key), fallback);
+            Vector3 v = WaterfallLightFxPlan.ParseVector3(Bare(node, key), fallback);
             float sum = v.x + v.y + v.z;
             return float.IsNaN(sum) || float.IsInfinity(sum) ? fallback : v;
         }
 
         private static Quaternion Rotation(ConfigNode node, string key)
         {
-            string[] c = node.GetValue(key)?.Split(',');
+            string[] c = Bare(node, key)?.Split(',');
             if (c == null || c.Length < 4) return Quaternion.identity;
             var v = new float[4];
             for (int i = 0; i < 4; i++)

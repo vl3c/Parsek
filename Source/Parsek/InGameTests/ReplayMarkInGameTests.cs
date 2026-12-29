@@ -139,12 +139,13 @@ namespace Parsek.InGameTests
                 foreach (Part part in real.parts)
                     foreach (GhostMarkKind kind in Kinds) compared += Compare(part, kind, marks, problems);
                 ParsekLog.Info(Tag, string.Format(IC, "real and ghost marks: compared={0} different={1} {2}",
-                    compared, problems.Count, string.Join("; ", problems.Take(12))));
+                    compared, problems.Count, string.Join("; ", problems.Take(200))));
+                // The picture is written before anything is judged, so that a red run has it too.
+                camera = PartParityCapture.Create(Tile);
+                ComparePictures(real, root, camera, problems);
                 // Two kinds of mark on each of the three parts.
                 InGameAssert.AreEqual(parts.Length * 2, compared, "every mark was compared");
                 InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems.Take(12)));
-                camera = PartParityCapture.Create(Tile);
-                ComparePictures(real, root, camera);
             }
             finally
             {
@@ -240,7 +241,7 @@ namespace Parsek.InGameTests
             return false;
         }
 
-        private static void ComparePictures(Vessel real, GameObject ghostRoot, PartParityCapture camera)
+        private static void ComparePictures(Vessel real, GameObject ghostRoot, PartParityCapture camera, List<string> problems)
         {
             Transform tank = real.rootPart.transform;
             Transform ghostTank = GhostVisualBuilder.FindGhostPartTransform(ghostRoot, real.rootPart.persistentId);
@@ -258,7 +259,6 @@ namespace Parsek.InGameTests
             int layers = all.Aggregate(1, (mask, r) => mask | 1 << r.gameObject.layer);
             PartParityAabb box = PartParityAabb.FromMinMax(new[] { -0.8, -2.0, -0.8 }, new[] { 0.8, 2.2, 0.8 });
             var rows = new List<byte[][]>();
-            var problems = new List<string>();
             foreach (string view in new[] { TestCommandPartParitySweep.ViewSideA, TestCommandPartParitySweep.ViewSideB, TestCommandPartParitySweep.ViewHero })
             {
                 PartParityViewShot shot = camera.CaptureSides(tank, box, 2.2, view, all,
@@ -280,7 +280,6 @@ namespace Parsek.InGameTests
             string folder = Path.Combine(KSPUtil.ApplicationRootPath ?? string.Empty, "Screenshots");
             Directory.CreateDirectory(folder);
             FileIOUtils.SafeWriteBytes(PartParityPng.EncodeRgba(width, height, sheet), Path.Combine(folder, "marks-real-and-replay.png"), Tag);
-            InGameAssert.IsTrue(problems.Count == 0, string.Join("; ", problems));
         }
 
         private static int Differ(byte[] a, byte[] b, int pixel)
