@@ -102,7 +102,7 @@ namespace Parsek.Reaim
                 {
                     IReadOnlyList<OrbitSegment> one = new[] { recorded };
                     one = AimedExitOf(plan, schedule, window)?.Segments(string.Empty, one) ?? one;
-                    return OrbitArrivalTurn.TurnPieceSurface(one, null, null, plan.LaunchBodies(launches.LaunchMoon), goesOn.DepartureTurnDeg, 0.0,
+                    return OrbitArrivalTurn.TurnPieceSurface(one, null, plan.LaunchBodies(launches.LaunchMoon), goesOn.DepartureTurnDeg,
                         null, plan.MoonTurnEligible ? plan.MoonTurnAxis : null).Segments?[0] ?? one[0];
                 }
             }
@@ -167,15 +167,9 @@ namespace Parsek.Reaim
                 entry = default(CacheEntry);
                 return false;
             }
-            double holdDeltaSeconds = OrbitArrivalTurn.ClockCarriesTurn(set.Use)
-                ? psi / 360.0 * set.TargetRotationPeriodSeconds
-                : 0.0;
-            double bodyFixedTurn;
             OrbitArrivalTurn.TurnedPieceSurface surface;
             try
             {
-                bodyFixedTurn = OrbitArrivalTurn.PieceBodyFixedTurnDeg(
-                    psi, holdDeltaSeconds, set.TargetRotationPeriodSeconds);
                 // The playback turns a fall to the ground with the planet already (R4b), and the clock of
                 // a launch or a landing carries that turn.
                 string groundTailBody = OrbitArrivalTurn.ClockCarriesTurn(set.Use)
@@ -187,8 +181,8 @@ namespace Parsek.Reaim
                 if (stayOrbit is OrbitSegment stay && climb.StayRecordings?.Contains(pieceId) == true)
                     ClimbStayOrbit.Put(stay, climb.BodyTurn, piece, ref segments, ref sections, ref points, climb.Moon != null);
                 // The way up turns with the ground, whatever the departure turns about.
-                surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections, points,
-                    turnBodies, psi, bodyFixedTurn, groundTailBody,
+                surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections,
+                    turnBodies, psi, groundTailBody,
                     launch && plan.MoonTurnEligible && climb == null ? plan.MoonTurnAxis : null);
                 if (exit != null)
                 {
@@ -208,7 +202,7 @@ namespace Parsek.Reaim
                     if (!ReferenceEquals(flown, piece.TrackSections))
                         surface.Sections = flown;
                 }
-                if (set.Use == LaterPieceUse.Landing)
+                if (!launch)
                 {
                     if (piece.IsDebris)
                         surface.Segments = OrbitArrivalTurn.EndsWhereItLeaves(surface.Segments, turnBodies);
@@ -228,7 +222,6 @@ namespace Parsek.Reaim
             string message =
                 $"{label} turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
                 $"window={window.ToString(ic)} psi={psi.ToString("R", ic)} " +
-                $"bodyFixedTurn={bodyFixedTurn.ToString("R", ic)} " +
                 $"segments={(surface.Segments != null ? surface.Segments.Count : 0).ToString(ic)} " +
                 $"sections={(surface.Sections != null ? "turned" : "delegated")} " +
                 $"points={(surface.Points != null ? "turned" : "delegated")}";
@@ -251,7 +244,6 @@ namespace Parsek.Reaim
                 PieceTurnDeg = psi,
                 PieceTurnBodies = turnBodies,
                 PieceSurface = surface,
-                PieceBodyFixedTurnDeg = bodyFixedTurn,
                 LastUse = ++useClock
             };
             cacheByKey[key] = entry;

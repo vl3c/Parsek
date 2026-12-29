@@ -5,7 +5,7 @@ using Parsek.Reaim;
 
 namespace Parsek
 {
-    // The build half of the other ships of a turned landing (OrbitArrivalTurn.Companions.cs): what their rule
+    // The build half of the other ships of a turned arrival (OrbitArrivalTurn.Companions.cs): what their rule
     // reads of the unit's clock, and the one set every reader turns them from.
     internal static partial class MissionLoopUnitBuilder
     {
@@ -57,12 +57,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// <paramref name="set"/> with the other ships that turn with an eligible landing, switched on: the same
+        /// <paramref name="set"/> with the other ships that turn with an eligible arrival, switched on: the same
         /// per-window substitution turns them on the map and in flight. The set itself when there are none.
+        /// <paramref name="use"/>: a landing, whose clock waits the turn, or a ship that stays in orbit (<see cref="LaterPieceUse.ParkedRefly"/>).
         /// Pure apart from the log.
         /// </summary>
         internal static LaterPieceSet AddCompanions(
-            string missionName, LaterPieceSet set, IReadOnlyList<Recording> companions,
+            string missionName, LaterPieceUse use, LaterPieceSet set, IReadOnlyList<Recording> companions,
             IReadOnlyList<Recording> committed, double targetDaySeconds)
         {
             if (companions == null || companions.Count == 0)
@@ -93,10 +94,10 @@ namespace Parsek
             }
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
-                    $"MissionLoopUnit: mission='{missionName}' other ships turn with the landing: " +
+                    $"MissionLoopUnit: mission='{missionName}' other ships turn with the {(use == LaterPieceUse.Landing ? "landing" : "arrival")}: " +
                     $"{(ids.Count - ofTheLine).ToString(CultureInfo.InvariantCulture)} " +
                     $"[{string.Join(",", ids.GetRange(ofTheLine, ids.Count - ofTheLine))}]");
-            return new LaterPieceSet(LaterPieceUse.Landing, set != null ? set.LineIndices : null,
+            return new LaterPieceSet(use, set != null ? set.LineIndices : null,
                 set != null && set.SwitchOn ? set.AcceptedIds : ids.ToArray(),
                 set != null && set.SwitchOn ? set.AcceptedIndices : indices.ToArray(),
                 ids.ToArray(), indices.ToArray(), recordings.ToArray(), null, null, targetDaySeconds, true,

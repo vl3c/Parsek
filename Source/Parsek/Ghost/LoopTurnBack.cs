@@ -322,13 +322,9 @@ namespace Parsek
             LoopTurnBack turned = this;
             turned.LaunchTurn = clock?.TurnAt(drawnUT);
             turned.launchClock = clock;
-            // A later piece turned to a parked ship hands out its samples at the target turned already.
-            if (turned.LaunchTurn != null && turned.LaunchTurn.PiecesTurnTheirSamples
-                && turned.LaunchTurn.IsAt(TurnedConicBodies.Planet))
-                turned.LaunchTurn = null;
-            // An arrival timed for a moon has its later pieces read over the ground
+            // The later recordings and other ships of a turned arrival are read over the ground
             // (OrbitArrivalTurn.ReadRelativeOverTheGround), so their body-fixed shadows are the ship's own path.
-            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival && !turned.LaunchTurn.PiecesTurnTheirSamples)
+            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival)
                 turned.ShadowSections = true;
             turned.DrawnUT = drawnUT;
             return turned;

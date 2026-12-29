@@ -113,8 +113,8 @@ namespace Parsek.Reaim
         // LandingTurnEligible; null on every other flight.
         public string[] PassedMoons;
 
-        // The landing turns only by the rules of 1.0.7: a probe or stage that comes down with it kept it from turning before
-        // (LandingRiderOutcome.NeedsRulesOf107). Set only with LandingTurnEligible; moves nothing by itself.
+        // The arrival turns only by the rules of 1.0.7: a probe or stage that comes down with it (LandingRiderOutcome.NeedsRulesOf107),
+        // or company of a ship that stays in orbit, kept it from turning before. Moves nothing by itself.
         public bool LandsWithItsProbes;
 
         /// <summary>The recordings of the ships and stages left in orbit round the launch planet or a moon of it, which go

@@ -321,6 +321,8 @@ Looped missions:
   goes back "to the original anchor". Full words: `route-and-loop-rules.md`, "The ship is always drawn".
 - 2026-12-25 18:56: a mission whose probe falls into Jool after its pass launches only every 11 to 12 years, because few launches lead back
   to that fall: "sounds right". A recorded fall stays a part of the loop (`route-and-loop-rules.md`, section 14, point 10).
+- 2026-12-29 20:55 his time, loops and routes, on a card: a probe or stage left in orbit at another planet turns with the arriving ship ("Yes, turn
+  them together"). Replaces his answer of 2026-12-19, which left dropped ships as they are until a flight needs it (`route-and-loop-rules.md`, section 8).
 
 ### 5.4 Supply routes
 

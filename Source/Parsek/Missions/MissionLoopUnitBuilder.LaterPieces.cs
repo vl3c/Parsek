@@ -99,13 +99,10 @@ namespace Parsek
             return set;
         }
 
-        /// <summary>The orbit turn's piece inputs: the line's pieces and whether they were accepted,
-        /// only while the switch is on for a re-fly line (null otherwise).
-        /// Pure.</summary>
-        internal static List<Recording> OrbitTurnLinePieces(
-            LaterPieceSet set, IReadOnlyList<Recording> committed, out bool accepted)
+        /// <summary>The pieces of the ship's own line that turn with an arrival that stays in orbit
+        /// (<see cref="OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceSet)"/>), null for none. Pure.</summary>
+        internal static List<Recording> OrbitTurnLinePieces(LaterPieceSet set, IReadOnlyList<Recording> committed)
         {
-            accepted = set != null && set.Accepted;
             if (set == null || set.Use != LaterPieceUse.ParkedRefly
                 || !OrbitArrivalTurn.IsPieceSwitchOn(set))
                 return null;
@@ -176,21 +173,6 @@ namespace Parsek
                     $"[{string.Join(",", set.TurnedIds)}]; today's look", 3600.0);
             }
             return set;
-        }
-
-        /// <summary>True when the switch is off, the set is a parked-ship re-fly line that was
-        /// accepted, and the orbit turn declined only because of its pieces (the same decision with
-        /// the pieces exempted is eligible). Pure.</summary>
-        internal static bool WouldOrbitTurnTakePieces(
-            OrbitArrivalTurn.EligibilityInputs inputs, string decline, LaterPieceSet set, IReadOnlyList<Recording> committed)
-        {
-            if (decline != OrbitArrivalTurn.ReasonMemberAtTarget || set == null
-                || set.Use != LaterPieceUse.ParkedRefly || !set.Accepted
-                || OrbitArrivalTurn.IsPieceSwitchOn(set))
-                return false;
-            inputs.LinePieces = OrbitArrivalTurn.PieceRecordings(set, committed, set.AcceptedIndices);
-            inputs.LinePiecesAccepted = true;
-            return OrbitArrivalTurn.DecideEligibility(inputs) == null;
         }
 
         /// <summary>True when the switch is off, the set is an accepted landing line with turned
