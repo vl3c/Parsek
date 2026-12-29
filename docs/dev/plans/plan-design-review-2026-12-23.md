@@ -74,7 +74,7 @@ tests, M several files with a lane, L a design of its own.
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
-| 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
+| 9 | later | A looped mission grows when its ship flies again | S9-G2 | The ruled short wait is built (2026-12-29); look again | M | POSTPONED, no question now |
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
 | 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
@@ -590,9 +590,9 @@ He was told so on 2026-12-29.
   depot in a jump while the depot's refinery makes nothing; the jump question could say so when a running route draws on
   a depot. Changing it now also undoes the mod parts and lanes LAB-1, MINE-9, LAB-5 and PP-130.
 - **9. A looped mission grows when its ship flies again (S9-G2).** POSTPONED. Loop a Mun landing, fly the parked lander
-  again 200 days later, and the loop is 200 days long. Most of that is a rule he gave and that is not built between two
+  again 200 days later, and the loop is 200 days long. Most of that is a rule he gave and that was not built between two
   saved flights: "Landed and idle: about 10 seconds, once per stop", one lap in orbit (route-and-loop-rules.md
-  `long-wait`; section 7). Build that first; the loop then grows only by what was flown. The proposal of 2026-12-23, a
+  `long-wait`; section 7). Built 2026-12-29 for flights round one planet; the loop then grows only by what was flown. The proposal of 2026-12-23, a
   loop keeps the end it had when Loop was ticked, was invisible to the player and went against his words of 2026-12-26
   11:11, which take a later flight inside the loop for granted. If a question is left afterwards: a later flight gets
   its own include box from its first second.
@@ -648,8 +648,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 - CLOSED 2026-12-29, not worth building. A route between two stations with no orbit to circle on, whose stations do not
   line up within 2 Kerbin days, leaves timed to the destination alone. Measured over 78 made-up route flights, 54 pairs
   of stations and every committed save: the wait always finds a launch, so the case does not come up.
-- The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`). Before item
-  9.
+- ~~The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`).~~ Built
+  2026-12-29 (todo LOOP-WAIT-BETWEEN-TWO-FLIGHTS-PLAYED).
 - Warp to Spawn and the Real Spawn Control jumps ask nothing, so a ship that is lost in such a jump is named only
   afterwards; the other three jumps name it in their question (flight recorder design 15.7). Low.
 - Parked by himself on 2026-10-21 ("we will see how to deal with this later", logistics 10.6.1): free cargo of a Space

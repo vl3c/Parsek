@@ -494,7 +494,7 @@ namespace Parsek.Tests
                         o.Append("\n  ").Append(label).Append(" turns left out +").Append((m.LiveAt(cycle, cut.StartUT - 0.1) - at).ToString("F1", IC))
                             .Append(" of ").Append(cut.LengthSeconds.ToString("F1", IC));
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
-                    double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
+                    double from = m.Unit.FliesAimedOrbits && m.Edges().Any() ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
                         o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(m.Committed[i].RecordingId).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")

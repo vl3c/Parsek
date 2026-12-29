@@ -31,6 +31,9 @@ namespace Parsek.Tests.LoopRules
         /// the player switches back to it; 0: never. In between the flight knows nothing of it.</summary>
         internal static double StationAgainAfter;
         internal const double AgainSeconds = 20.0;
+        /// <summary>Waits longer than this are not recorded: the player leaves the ship there and flies it on later, in a recording of
+        /// its own (<see cref="ForgeWriter"/>'s SavedWaits.cs). 0: all of one flight.</summary>
+        internal static double SavesInWaitsOver;
         // Two ships that undock on the ground push each other up, and until they stand again they count as flying.
         private const double HopSeconds = 1.0;
         // How far off the ship is when a base that it undocked from is no longer recorded.
@@ -57,7 +60,7 @@ namespace Parsek.Tests.LoopRules
             List<ForgedStation> stations, string key, bool fromBase = false, List<double> probesAt = null)
         {
             var w = new ForgeWriter(world, sky, Id(key, 0));
-            w.Rows(CutAt(pieces, probesAt), stations, probesAt);
+            w.Rows(w.CutAtSaves(CutAt(pieces, probesAt)), stations, probesAt);
             if (fromBase)
                 w.rows[0].RouteOriginProof = LoadedAt(BasePid, Id(key, 2000), "Base", pieces[0].Body, pieces[0].Lat, pieces[0].Lon, true);
             foreach (ForgedStation s in stations)
@@ -88,6 +91,11 @@ namespace Parsek.Tests.LoopRules
                 Piece p = pieces[i];
                 if (probesAt != null && probesAt.Contains(p.StartUT))
                     ship = LeaveAProbe(ship, p, pieces[pieces.Count - 1].EndUT);
+                if (unrecorded.Contains(p))
+                {
+                    ship = FlownOn(ship, p);
+                    continue;
+                }
                 if (p.Kind == PieceKind.Docked)
                 {
                     ForgedStation st = p.Station;
@@ -117,6 +125,14 @@ namespace Parsek.Tests.LoopRules
                         Join(eva, stack, on);
                         Station(on, st, outside, p.EndUT);
                         stack = on;
+                    }
+                    else if (SavesInWaitsOver > 0.0 && p.EndUT - p.StartUT > SavesInWaitsOver)
+                    {
+                        Station(stack, st, p.StartUT, p.StartUT + AtASaveSeconds);
+                        Piece away = Part(p, p.StartUT + AtASaveSeconds, p.EndUT - AtASaveSeconds);
+                        away.Conic = st.Conic;
+                        stack = FlownOn(stack, away);
+                        Station(stack, st, away.EndUT, p.EndUT);
                     }
                     else Station(stack, st, p.StartUT, p.EndUT);
                     stack.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;

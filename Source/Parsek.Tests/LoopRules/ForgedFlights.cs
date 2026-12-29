@@ -27,6 +27,8 @@ namespace Parsek.Tests.LoopRules
             /// the end of the flight of FFL-26. Set, such a step is always taken. Not for all: it gives another flight than
             /// the lanes and tables have where the digits said no (FFL-25, FFL-57; todo FORGED-FLIGHT-TIMES-BY-ROUNDING).</summary>
             internal bool TakesLevel;
+            /// <summary>The player leaves the ship in its long wait and flies it on later (<see cref="ForgeWriter.SavesInWaitsOver"/>).</summary>
+            internal bool IsLeftInItsWait;
         }
 
         private static readonly List<Entry> entries = new List<Entry>();
@@ -75,7 +77,10 @@ namespace Parsek.Tests.LoopRules
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
             Entry entry = Get(name);
-            ForgedFlight f = FlightForge.Forge(world, FromUT, entry.TakesLevel, entry.Stops());
+            ForgeWriter.SavesInWaitsOver = entry.IsLeftInItsWait ? LeftInWaitsOverSeconds : 0.0;
+            ForgedFlight f;
+            try { f = FlightForge.Forge(world, FromUT, entry.TakesLevel, entry.Stops()); }
+            finally { ForgeWriter.SavesInWaitsOver = 0.0; }
             f.Name = name;
             if (entry.LanderStop > 0) MotherShip.Part(f, entry.Stops(), entry.LanderStop, entry.ReleaseShare);
             return f;
@@ -260,6 +265,7 @@ namespace Parsek.Tests.LoopRules
             AddExamples();
             AddTours();
             AddByWayOfAMoon();
+            AddLongWaits();
         }
     }
 }

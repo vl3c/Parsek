@@ -309,11 +309,11 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Loop, "kerbin-eve-orbit-duna-ground-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-eve-orbit-duna-ground-and-back").Refused("MissingRouteProof"),
             Row(Situations.LongWait, Loop, "kerbin-station-ground-station").Meets(),
-            Row(Situations.LongWait, Loop, "kerbin-orbit-long-wait-station").Gap(S5Laps, Wait(78400)),
-            Row(Situations.LongWait, Route, "kerbin-orbit-long-wait-station").Gap(S5Laps, Wait(78300)),
+            Row(Situations.LongWait, Loop, "kerbin-orbit-long-wait-station").Meets(),
+            Row(Situations.LongWait, Route, "kerbin-orbit-long-wait-station").Meets(),
             Row(Situations.LongWait, Loop, "kerbin-station-long-stay"),
             Row(Situations.LongWait, Route, "kerbin-station-long-stay").Gap(S5Stay, Wait(5360)),
-            Row(Situations.LongWait, Loop, "mun-long-stay-and-back").Gap(S5Laps, Wait(4.35e5)),
+            Row(Situations.LongWait, Loop, "mun-long-stay-and-back").Meets(),
             Row(Situations.LongWait, Route, "mun-long-stay-and-back").Refused("MissingRouteProof"),
             Row(Situations.PlanetToTiltedMoon, Loop, "kerbin-minmus-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-minmus-orbit").Refused("MissingRouteProof"),
@@ -333,7 +333,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows).Concat(ByWayOfAMoonRows);
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows).Concat(ByWayOfAMoonRows).Concat(LongWaitRows);
 
         // Five launches of these take 10 to 20 s of play on a slow machine, so each is held to its row in parts, a few launches
         // from each of these times on, in years after the flight. Of the flight past Eve switched on 12 to 20 years later one

@@ -23,13 +23,21 @@ namespace Parsek
         /// them, meets a station round the Sun, or passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
         /// (<see cref="ReadTourStations"/>).
         /// </summary>
-        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, false);
+        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, TourKind.PastPlanets);
 
         /// <summary>The same for a flight straight to one planet that no method for such flights could read: one with a burn of
         /// its own soon after the edge, or cut into recordings of several ships.</summary>
-        internal static string TimeDirectByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, true);
+        internal static string TimeDirectByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, TourKind.Direct);
 
-        private static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch, bool direct)
+        /// <summary>The same for a flight that never leaves its planet and waits somewhere for longer than a launch needs, as between two
+        /// flights of one ship: what was flown before that wait and what came after it are each turned and timed for
+        /// themselves (route-and-loop-rules.md, "long-wait").</summary>
+        internal static string TimeByLongWait(in LaunchPlanRequest request, LaunchPlan launch)
+            => request.Settings.ShortensLongWaits ? TimeByTour(request, launch, TourKind.LongWait) : LaunchRefusals.NoLongWait;
+
+        private enum TourKind { PastPlanets, Direct, LongWait }
+
+        private static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch, TourKind kind)
         {
             if (request.Settings.FollowsEarlierRules)
                 return DeclineEarlierRun;
@@ -45,18 +53,20 @@ namespace Parsek
             }
             MissionThroughLineView ships = MissionThroughLineBuilder.Build(request.Structure);
             MissionTour Read(in LaunchPlanRequest of, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, out string why)
-                => MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
-                    of.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null,
+                => kind == TourKind.LongWait ? MissionTour.ReadAtHome(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
+                        RotationsOf(of), lapsAsFlown, limits)
+                : MissionTour.Read(ships, of.Committed, of.MemberWindowByIndex, of.Bodies as ITourBodies, of.SpanStartUT, of.SpanEndUT, out why, stations,
+                    RotationsOf(of),
                     keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits, waitsAtAMoonOfHome);
             MissionTour tour = Read(request, request.Settings.KeepsFarBurns, request.Settings.MeetsMoonsBesideTheGround, request.Settings.CountsLapsAsFlown, request.Limits, request.Settings.WaitsAtAMoonOfHome, out string reason);
             if (tour == null)
                 return reason;
-            if ((tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
+            if (kind != TourKind.LongWait && (tour.ChangedSince106 || tour.Parted.Any(ship => ship.ChangedSince106)) && request.Mission.LoopRules107FromUT > request.ReferenceUT)
                 tour.AsOf106 = Read(request, false, false, false, default, false, out _);
             if (tour.Parted.Count > 0 && request.Settings.OneShipAtATime)
                 // A supply route is one ship's; its other readers know no more than that one.
                 return MissionTour.ReasonTwoShips;
-            if (!direct && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot && tour.Plan.WayThere == null
+            if (kind == TourKind.PastPlanets && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot && tour.Plan.WayThere == null
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
@@ -90,6 +100,9 @@ namespace Parsek
                 LogTour(request, tour);
             return null;
         }
+
+        private static Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> RotationsOf(in LaunchPlanRequest request)
+            => request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null;
 
         private static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnOf(MissionTour tour, IReadOnlyList<int> members, double spanStartUT)
         {
@@ -137,6 +150,9 @@ namespace Parsek
             bool finishesOneShip)
         {
             double asked = mission.LoopTimeUnit == LoopTimeUnit.Auto ? 0.0 : mission.LoopIntervalSeconds;
+            // A route counts its interval in runs of the recorded length.
+            if (mission.IsRouteOwned && tour.Plan.WayOn != null && asked >= tour.Plan.EndUT - tour.Plan.StartUT)
+                asked *= 1.0 - tour.Plan.WayThere.Stay.MostCutSeconds / (tour.Plan.EndUT - tour.Plan.StartUT);
             double spacing = untouchedAsksForNothing && IsUntouchedInterval(mission) && TourLaunches.SendsSeveral(tour) ? 0.0 : asked;
             bool handsOver = tour.AsOf106 != null || finishesOneShip && spacing != asked && mission.LoopRules107FromUT > referenceUT;
             ulong Of(ulong flight)
@@ -211,7 +227,7 @@ namespace Parsek
                 TourPiece piece = tour.Plan.Pieces[i];
                 TourStay stay = i > 0 ? tour.Plan.Arcs[i - 1].Stay : null;
                 if (i == 0 && tour.Plan.WayThere is TourWayThere there)
-                    way.Add(there.Piece.Planet + "+" + (there.Stay.OnTheGround ? "stands@" : "docked@") + there.Moon);
+                    way.Add(there.Piece.Planet + "+" + (there.Stay.IsLaps ? "laps" : (there.Stay.OnTheGround ? "stands@" : "docked@") + (there.Moon ?? there.Piece.Planet)));
                 string ties = piece.Ties.Count > 0 ? "*" + piece.Ties.Count.ToString(CultureInfo.InvariantCulture) : "";
                 if (stay == null)
                     way.Add(piece.Planet + ties);

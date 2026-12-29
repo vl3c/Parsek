@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// What is flown on one side of a stop that a launch makes as long as it needs (route-and-loop-rules.md, "Where a wait goes"): it
+    /// is turned and timed for itself. At most two things have to be in place in it. One says how it is turned, a moon or ground that
+    /// comes round slowly, and the other one says when.
+    /// </summary>
+    internal sealed class TourSide
+    {
+        /// <summary>It as a plan of one piece.</summary>
+        internal readonly TourPlan Plan;
+        internal TourPiece Piece => Plan.Pieces[0];
+        private readonly double stopsAtUT;
+        // Null where nothing has to be in place: then it is flown as recorded.
+        private TourTie? turner;
+        private TourTie? exact;
+
+        // What says when comes round in at most this share of the time the other one takes: each pass of TryAim then halves what is left.
+        private const double MostPaceShare = 0.5;
+        // Turns and times are solved to this, degrees: a moon of 12,000 km then stands within a metre.
+        private const double SettledDeg = 1e-6;
+        private const int MostPasses = 60, MostTries = 12;
+        private const double AnyTimeStepSeconds = 3600.0;
+
+        private TourSide(TourPlan plan, double stopsAtUT)
+        {
+            Plan = plan;
+            this.stopsAtUT = stopsAtUT;
+        }
+
+        /// <summary>Null when more has to be in place than a turn and a time can do. Pure.</summary>
+        /// <param name="stopsAtUT">The recorded instant of the stop this side is counted at.</param>
+        internal static TourSide Read(TourPlan plan, double stopsAtUT, ITourBodies bodies)
+        {
+            var side = new TourSide(plan, stopsAtUT);
+            List<TourTie> ties = side.Piece.Ties;
+            var exacts = new List<TourTie>();
+            foreach (TourTie tie in ties)
+                // One station at its dock and its undock, or one ground at two times, is one thing.
+                if (tie.IsExact && !exacts.Exists(known => known.Body == tie.Body && known.Station?.Pid == tie.Station?.Pid))
+                    exacts.Add(tie);
+            int moon = ties.FindIndex(tie => !tie.IsExact), ground = exacts.FindIndex(tie => tie.Ground);
+            if (moon >= 0)
+                side.turner = ties[moon];
+            else if (exacts.Count > 0)
+            {
+                int at = Math.Max(ground, 0);
+                side.turner = exacts[at];
+                exacts.RemoveAt(at);
+            }
+            // Ground comes round about the pole, which does not bring a tilted station back.
+            if (exacts.Count > 1 || moon < 0 && exacts.Count == 1 && (ground < 0 || exacts[0].Station?.Axis != null))
+                return null;
+            if (exacts.Count == 1)
+                side.exact = exacts[0];
+            // The two are brought together by the one going round faster than the other. Ground that turns with the moon (Duna's with
+            // Ike) never comes to where the moon is.
+            if (side.exact.HasValue && !(side.StepSeconds(bodies) < MostPaceShare * Math.Abs(side.turner.Value.ComesBackSeconds(bodies.Find(side.turner.Value.Body)))))
+                return null;
+            // What was flown before a wait in the low orbit is turned by another angle.
+            return plan.LowOrbit == null || !ties.Exists(tie => tie.RecordedUT <= plan.LowOrbit.LeaveUT) ? side : null;
+        }
+
+        /// <summary>True when it may be flown at any time, only turned otherwise.</summary>
+        internal bool AnyTimeWillDo => !exact.HasValue;
+
+        /// <summary>The next time all is in place again, or some step where any time will do.</summary>
+        internal double StepSeconds(ITourBodies bodies)
+            => exact.HasValue ? Math.Abs(exact.Value.ComesBackSeconds(bodies.Find(exact.Value.Body))) : AnyTimeStepSeconds;
+
+        /// <summary>How long a ship that goes round once in <paramref name="lapSeconds"/> may have to go round until this side, flown at any time,
+        /// begins or ends where the ship then is: the ground turns meanwhile, and a station goes round itself.</summary>
+        internal double MeetsLapsWithinSeconds(double lapSeconds, ITourBodies bodies)
+            => turner.HasValue ? 1.0 / Math.Abs(1.0 / lapSeconds - 1.0 / Math.Abs(turner.Value.ComesBackSeconds(bodies.Find(turner.Value.Body)))) : lapSeconds;
+
+        /// <summary>The live time of the stop, by a launch of this side.</summary>
+        internal double StopUT(TourAim aim)
+            => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(stopsAtUT) - (LeavesTheLowOrbitAfterTheStop ? aim.LowOrbit?.Seconds ?? 0.0 : 0.0);
+
+        private bool LeavesTheLowOrbitAfterTheStop => Plan.LowOrbit != null && Plan.LowOrbit.LeaveUT > stopsAtUT;
+
+        /// <summary>When the flight begins, for the side that begins it.</summary>
+        internal double LaunchUT(TourAim aim) => aim.AnchorUT[0] + Piece.PlayedSinceAnchor(Plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0);
+
+        /// <summary>
+        /// The last flight of this side that comes to the stop no later than <paramref name="latestUT"/> and launches no sooner than
+        /// <paramref name="notBeforeUT"/>; null when there is none. Where the moon can hardly be reached then an earlier time is looked
+        /// at. Pure.
+        /// </summary>
+        internal TourAim Last(TourAimer aimer, double latestUT, double notBeforeUT)
+        {
+            TourAim last = null;
+            double at = latestUT - Piece.PlayedSinceAnchor(stopsAtUT), step = StepSeconds(aimer.Bodies);
+            for (int tried = 0; tried < MostTries; tried++, at -= step)
+            {
+                if (!TryAim(aimer, at, out TourAim aim))
+                    return last;
+                for (int late = 0; StopUT(aim) > latestUT + TourAimer.StayRoundsSeconds; late++)
+                    if (late == MostTries || !TryAim(aimer, at -= step, out aim))
+                        return last;
+                if (!aimer.TryWaitInLowOrbit(aim))
+                    continue;
+                if (LaunchUT(aim) < notBeforeUT)
+                    return last;
+                if (aimer.ReachesItsMoons(aim))
+                    return aim;
+                aim.CornerDeg = TourSearch.OutOfReachDeg;
+                last = last ?? aim;
+            }
+            return last;
+        }
+
+        /// <summary>The first flight of this side that launches, or with <paramref name="fromTheStop"/> leaves the stop, no sooner than
+        /// <paramref name="notBeforeUT"/>; one that hardly reaches a moon only when there is no better one soon after. Pure.</summary>
+        internal TourAim First(TourAimer aimer, double notBeforeUT, bool fromTheStop)
+        {
+            TourAim first = null;
+            double at = notBeforeUT - Piece.PlayedSinceAnchor(fromTheStop ? stopsAtUT : Plan.StartUT), step = StepSeconds(aimer.Bodies);
+            for (int tried = 0; tried < 2 * MostTries; tried++, at += step)
+            {
+                if (!TryAim(aimer, at, out TourAim aim) || !aimer.TryWaitInLowOrbit(aim)
+                    || (fromTheStop ? StopUT(aim) : LaunchUT(aim)) < notBeforeUT - TourAimer.StayRoundsSeconds)
+                    continue;
+                if (aimer.ReachesItsMoons(aim))
+                    return aim;
+                aim.CornerDeg = TourSearch.OutOfReachDeg;
+                first = first ?? aim;
+            }
+            return first;
+        }
+
+        /// <summary>The flight of this side at the time nearest to <paramref name="nearUT"/> (of its anchor) at which all is in place, and
+        /// the turn that has all in place then. Pure.</summary>
+        internal bool TryAim(TourAimer aimer, double nearUT, out TourAim aim)
+        {
+            aim = new TourAim(new[] { nearUT }) { Limits = Plan.Limits };
+            double turnDeg = 0.0;
+            for (int pass = 0; pass < MostPasses; pass++)
+            {
+                if (!TryTurn(aimer, aim.AnchorUT[0], ref turnDeg))
+                    return false;
+                double lag = exact.HasValue ? aimer.ExactLagDeg(0, exact.Value, aim.AnchorUT[0], turnDeg) : 0.0;
+                if (Math.Abs(lag) <= SettledDeg)
+                {
+                    aim.TurnDeg[0] = turnDeg;
+                    aim.Turn[0] = Piece.TurnBy(turnDeg);
+                    return true;
+                }
+                aim.AnchorUT[0] += lag / 360.0 * exact.Value.ComesBackSeconds(aimer.Bodies.Find(exact.Value.Body));
+            }
+            return false;
+        }
+
+        private bool TryTurn(TourAimer aimer, double anchorUT, ref double turnDeg)
+        {
+            if (!turner.HasValue)
+                return true;
+            TourTie to = turner.Value;
+            // With an aim at a moon the lag is said in degrees of the moon's own lap, without one round the pole. That of a
+            // station is said in degrees of its clock.
+            double way = !to.IsExact && Plan.MoonAims[0] != null ? Math.Sign(TourAimer.BearingRateDeg(aimer.Bodies.Find(to.Body)))
+                : to.Station != null ? Math.Sign(TourAimer.Wrap180(aimer.ExactLagDeg(0, to, anchorUT, turnDeg + 1.0) - aimer.ExactLagDeg(0, to, anchorUT, turnDeg)))
+                : 1.0;
+            for (int pass = 0; pass < MostPasses; pass++)
+            {
+                double lag = to.IsExact ? aimer.ExactLagDeg(0, to, anchorUT, turnDeg) : aimer.MoonLagDeg(0, to, anchorUT, turnDeg);
+                turnDeg = TourAimer.Wrap180(turnDeg - way * lag);
+                if (Math.Abs(lag) <= SettledDeg)
+                    return true;
+            }
+            return false;
+        }
+
+        internal ulong Mix(ulong digest)
+        {
+            digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, Plan.LowOrbit?.LeaveUT ?? 0.0), Plan.MoonAims[0] != null ? 1 : 0);
+            foreach (GhostPlaybackLogic.LoopCut cut in Piece.Cuts)
+                digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(digest, cut.StartUT), cut.LengthSeconds);
+            return digest;
+        }
+    }
+}
