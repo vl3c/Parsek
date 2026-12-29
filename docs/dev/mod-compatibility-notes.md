@@ -1311,7 +1311,7 @@ All other camera moves stay.
 
 **Log** (tag `Seamless`): `Seamless found: version=`, `Scene load goes through at once, without Seamless's camera move: dest= reason=`, `Ship switch reloads the flight, as without Seamless: targetPid=`; tag `SceneExit`: `Quit without saving held`.
 
-**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-2 and SML-3 on `modded-seamless` and MRW-11 on steam-mirror flown green 2026-12-29; SML-1 not green yet.
+**Status:** xUnit-proven (`SeamlessPatchTests`, `NoSaveSceneExitTests`, `StockActionIntentLoadTieTests`); SML-1 to SML-3 on `modded-seamless` and MRW-11 on steam-mirror flown green 2026-12-29.
 
 ## Haystack Continued - a ship list with its own Go and Terminate
 Todo HAYSTACK-LIST-SKIPS-THE-RULES, Haystack Continued 0.5.7.7 (linuxgurugamer, MIT), read 2026-12-28 from its source; the DLL of its GitHub release decompiles to the same code.

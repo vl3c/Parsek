@@ -1,7 +1,7 @@
 schema = 1
 id = "SML-1-seamless-far-switch-quit-and-fly"
 # =====================================================================================
-# THE MOD SEAMLESS HOLDS SCENE LOADS BACK (todo SEAMLESS-HELD-SCENE-LOADS). NOT GREEN YET.
+# THE MOD SEAMLESS HOLDS SCENE LOADS BACK (todo SEAMLESS-HELD-SCENE-LOADS). Flown green 2026-12-29, 132 s.
 # Seamless refuses a scene load, flies the camera with the clock stopped and repeats the
 # load seconds later; a switch to a far ship it does in place, without the reload.
 #
@@ -26,7 +26,7 @@ id = "SML-1-seamless-far-switch-quit-and-fly"
 # FAST LANE: one boot for the three; no burn, no warp; tier operator (own install).
 # =====================================================================================
 tier = "operator"
-description = "Seamless installed: a jump to a far ship commits the recording and reloads at once; Quit without saving held back by the mod still drops the flight; a held Tracking Station Fly still continues the committed ship's mission. Not green yet."
+description = "Seamless installed: a jump to a far ship commits the recording and reloads at once; Quit without saving held back by the mod still drops the flight; a held Tracking Station Fly still continues the committed ship's mission."
 instanceProfile = "modded-seamless"
 tags = ["SML-1", "seamless", "scene-load", "far-switch", "quit-without-saving", "tracking-station-fly", "sandbox"]
 
