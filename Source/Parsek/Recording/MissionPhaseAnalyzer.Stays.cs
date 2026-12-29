@@ -310,11 +310,14 @@ namespace Parsek
         // One stretch, from item `start` to the first of: an SOI change, a floor entry, a
         // maneuver that leaves the path falling or escaping, a dock, the line's end. The
         // candidate is the first maneuver in it that changes the semi-major axis by more than
-        // BurnCorrectionRelSma, else the stretch's own start (startManeuver on a re-read).
-        private static StretchRead ReadStretch(Ctx ctx, Visit v, int start, double startUT, Maneuver startManeuver)
+        // BurnCorrectionRelSma, else the stretch's own start (startManeuver on a re-read). A dock
+        // is a stay the ship flew to: with no such maneuver before it and no lap flown, two ships
+        // on one transfer docked on their way, and the stretch is read on past that dock.
+        private static StretchRead ReadStretch(Ctx ctx, Visit v, int start, double startUT, Maneuver startManeuver,
+            double docksAfterUT = double.NegativeInfinity)
         {
             var r = new StretchRead();
-            double dock = FirstDockIn(ctx, startUT, ctx.Items[v.Last].End);
+            double dock = FirstDockIn(ctx, Math.Max(startUT, docksAfterUT), ctx.Items[v.Last].End);
             Maneuver cand = null;
             double revsFromCand = 0, revsFromStart = 0;
             StretchEnd end = StretchEnd.SoiChange;
@@ -345,6 +348,8 @@ namespace Parsek
                     : v.Last == ctx.Items.Count - 1 ? StretchEnd.LineEnd : StretchEnd.SoiChange;
             Maneuver arrival = cand ?? startManeuver;
             double revsCounted = cand != null ? revsFromCand : revsFromStart;
+            if (end == StretchEnd.Dock && arrival == null && revsCounted < WentAroundRevolutions)
+                return ReadStretch(ctx, v, start, startUT, startManeuver, dock);
             r.Candidate = arrival;
             r.CandidateUT = arrival != null ? ctx.Items[arrival.Last].BurnEnd : startUT;
             r.Real = revsCounted >= WentAroundRevolutions || end == StretchEnd.Dock || end == StretchEnd.LineEnd

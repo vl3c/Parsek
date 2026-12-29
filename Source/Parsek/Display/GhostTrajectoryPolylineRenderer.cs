@@ -4926,7 +4926,7 @@ namespace Parsek.Display
                 {
                     StaySma = double.NaN, StayEcc = double.NaN, LiveSma = double.NaN, LiveEcc = double.NaN,
                 };
-                if (group == null || group.Rule != MapGroupRule.Orbit) return false;
+                if (group == null || !group.IsOrbitStay) return false;
                 int memberIndex = -1;
                 Recording member = null;
                 int lastMember = chainRunMemberScratch.Count - 1;

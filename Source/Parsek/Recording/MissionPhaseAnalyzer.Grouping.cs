@@ -434,9 +434,7 @@ namespace Parsek
                     break;
                 case ProfileBurnKind.Phasing:
                 case ProfileBurnKind.Approach:
-                    if (first && st.Current != ProfilePhaseKind.Rendezvous)
-                        Begin(st, b.BurnStart, ProfilePhaseKind.Rendezvous, b.Body, b.BurnRule,
-                            null, NextAnchor(st.Ctx, ProfileEventKind.Docking, b.BurnEnd));
+                    if (first) OnRendezvousBurn(st, b);
                     break;
                 default:
                     if (last && st.Current == ProfilePhaseKind.Unclassified && ManeuverAfter(b).Kind == ProfileOrbitKind.InOrbit)
@@ -451,41 +449,6 @@ namespace Parsek
             foreach (ProfileAnchorInput a in ctx.Line.Anchors)
                 if (a.Kind == kind && a.UT >= afterUT && (best == null || a.UT < best.UT)) best = a;
             return best;
-        }
-
-        // ------------------------------------------------------------------ docks
-
-        // A dock cuts the line into a Docked phase up to the undock (or the line's end); the
-        // phase that was flying resumes after the undock (a rendezvous resumes as the orbit, and
-        // a launch that docked before it left the ground resumes as a stay on the surface: it is
-        // no longer waiting for its launch, and a Prelaunch phase has no row).
-        private static void ApplyDockMarks(GroupState st)
-        {
-            var docks = new List<ProfileAnchorInput>();
-            foreach (ProfileAnchorInput a in st.Ctx.Line.Anchors)
-                if (a.Kind == ProfileEventKind.Docking) docks.Add(a);
-            docks.Sort((a, b) => a.UT.CompareTo(b.UT));
-            foreach (ProfileAnchorInput dock in docks)
-            {
-                ProfileAnchorInput undock = NextAnchor(st.Ctx, ProfileEventKind.Undocking, dock.UT);
-                double end = undock != null ? undock.UT : double.PositiveInfinity;
-                Mark resume = null;
-                for (int i = st.Marks.Count - 1; i >= 0; i--)
-                {
-                    Mark m = st.Marks[i];
-                    if (m.UT <= end && resume == null) resume = m;
-                    if (m.UT > dock.UT && m.UT <= end) st.Marks.RemoveAt(i);
-                }
-                InsertMark(st.Marks, new Mark
-                {
-                    UT = dock.UT, Kind = ProfilePhaseKind.Docked, Body = resume?.Body, Rule = "dock", Anchor = dock,
-                });
-                if (undock == null || resume == null) continue;
-                ProfilePhaseKind kind = resume.Kind == ProfilePhaseKind.Rendezvous || resume.Kind == ProfilePhaseKind.Docked
-                    ? ProfilePhaseKind.Orbit
-                    : resume.Kind == ProfilePhaseKind.Prelaunch ? ProfilePhaseKind.SurfaceStay : resume.Kind;
-                InsertMark(st.Marks, new Mark { UT = undock.UT, Kind = kind, Body = resume.Body, Rule = "undock" });
-            }
         }
 
         private static void InsertMark(List<Mark> marks, Mark m)

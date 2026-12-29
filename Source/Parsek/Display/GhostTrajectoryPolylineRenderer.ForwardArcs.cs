@@ -403,7 +403,7 @@ namespace Parsek.Display
             Func<string, double> initialRotationDeg = null)
         {
             var plan = new StayEllipsePlan { PieceIndex = -1 };
-            if (group == null || group.Rule != MapGroupRule.Orbit || bodyFacts == null)
+            if (group == null || !group.IsOrbitStay || bodyFacts == null)
             {
                 plan.Reason = StayEllipseNotOrbit;
                 return plan;

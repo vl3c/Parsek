@@ -235,6 +235,15 @@ namespace Parsek
         public double Duration => EndUT - StartUT;
     }
 
+    /// <summary>The stretch a line flew docked to a partner: a dock to the next undock (or, with
+    /// none, +infinity), whatever the phases over it are.</summary>
+    internal sealed class ProfileJoinedSpan
+    {
+        public double StartUT;
+        public double EndUT;
+        public string Partner;
+    }
+
     /// <summary>What the analyzer could not read (section 4.7).</summary>
     internal sealed class ProfileDataGap
     {
@@ -280,6 +289,8 @@ namespace Parsek
         // Every maneuver of the line, single burns included, in UT order (4.8.2), read
         // before the include set clips the phases.
         public readonly List<ProfileManeuverSpan> ManeuverSpans = new List<ProfileManeuverSpan>();
+        // One per dock, in UT order: the phase hovers say from them that two ships fly together.
+        public readonly List<ProfileJoinedSpan> JoinedSpans = new List<ProfileJoinedSpan>();
         public int Events;
         public int DvEstimated;
         public int DvRecorded;

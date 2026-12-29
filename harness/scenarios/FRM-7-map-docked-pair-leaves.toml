@@ -1,0 +1,115 @@
+schema = 1
+id = "FRM-7-map-docked-pair-leaves"
+# =====================================================================================
+# FRM-7: "DOCKED" ENDS ON THE MAP WHERE THE JOINED SHIPS LEAVE.
+#
+# THE DESIGN: docs/dev/design-mission-profile.md 4.5 ("The two ends of Docked") and
+# docs/dev/design-map-lines-by-section.md 4.1 G7, todo S11-G1 (Vlad, 2026-12-29). Two ships
+# that dock in orbit and never undock read as Docked until the maneuver that takes them away,
+# not to the end of the flight, and a docked stay in orbit is drawn as its full ellipse. Before
+# the change the Docked group ran past the transfer burn, so the map drew the way to the Mun
+# as part of the docked stay, with no ellipse.
+#
+# WHY A NEW LANE: no committed fixture has a pair that docks in orbit and leaves together with
+# the engine on (every one undocks where it docked; a dump of every fixture line reads the same
+# before and after the change), and no lane pins a `group=Docked` run.
+#
+# THE HOST: `gloops-airshow` (sandbox, UT 21.16, no recordings of its own; FRM-1..6's host)
+# plus the synthetic preset `docked-pair-map` (SyntheticRecordingTests.DockedPairMapPreset,
+# fact InjectDockedPairMap): ONE committed, NON-looped tree of two recordings, FRM-3's Mun
+# flight (opening at save + 60 s = 81.16) that docks with a tanker in its second Kerbin
+# parking orbit. UTs:
+#   frm-dock-before  81.2-2731.2     the ascent to the second parking orbit, on rails to 2721.2,
+#                                    then physics points (1 s apart) on the same conic
+#   frm-dock-joined  2731.2-27801.6  physics points to 2737.2, the parking orbit on rails to
+#                                    3811.2 (1,074 s, under its 1,958 s period), the transfer
+#                                    burn to 3951.2, FRM-3's transfer and Mun half, Orbiting
+# with a Dock branch point whose tanker is of no recording. The groups: Docked [2731.2,3811.2),
+# Transfer [3811.2,16778.3).
+#
+# THE STEPS (Tracking Station: the same polyline Driver as the flight map, no vessel, no
+# focus): boot into the Tracking Station; the ladder to UT 2831, 1x for 12 s (the rate-limited
+# `Render run:` line prints several times), a mark; the ladder to 3881, 1x for 12 s, a mark; quit.
+#
+# WHAT IT PROVES (every clause PRE-REGISTERED from xUnit
+# MissionProfileSectionsMapTests.Frm7Preset_MarkReadings, which reads the preset with the
+# forward pass's and the arc Prefix's own decisions at each dwell's start and end):
+#   frm7-docked (head 2831-2843): the Docked group ends at the transfer burn (`groupEnd=3811.2`,
+#     `piece=stay`), nothing ahead is drawn, and the stay is whole: `Arc full stay: ...
+#     span=1074.0 period=195x`.
+#   frm7-on-transfer-burn (head 3881-3893): the joined ships' Transfer group, its conic the one
+#     run arc, to the Mun's sphere of influence.
+# Forbidden: a Docked run with another end, `[ERROR]` and a failed group build.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - FRM-1..6's host, one injected tree, no flight.
+#   2 no idle waits - explicit-UT WarpToUT waits only; the 1x ones are the rate limit.
+#   3 minimal dwells - 24 s of 1x in all, two marks.
+#   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - count pinned to the preset's 2.
+#   8 tier - operator, as FRM-3 (the same ladder to its third mark); expected well under its 437 s.
+#   9 flight_efficiency.py owed on the PC after the first green flight.
+#
+# STATUS: AUTHORED 2026-12-29, never flown.
+# =====================================================================================
+tier = "operator"
+description = "Docked ends where the joined ships leave (design-mission-profile.md 4.5, design-map-lines-by-section.md G7, todo S11-G1): on gloops-airshow plus the docked-pair-map preset (one non-looped Mun flight that docks with a tanker in its Kerbin parking orbit and never undocks), booted into the Tracking Station, the docked stay is its own map group that ends at the transfer burn and is drawn as its full ellipse, and on the burn the map draws the transfer to the Mun"
+instanceProfile = "stock-minimal"
+tags = ["FRM-7", "map-render", "tracking-station", "injected-recordings", "regression"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "docked-pair-map"
+# gloops-airshow is a new sandbox: stock intro_TS locks any Tracking Station warp above 1x.
+trackingStationIntroDone = true
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "2831", maxRate = "50" },                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",    args = { ut = "2843", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm7-docked" },                        expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "3881", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "3893", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "frm7-on-transfer-burn" },              expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-ts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Map groups built: tree=\\S+ lines=[0-9]+ recordings=[0-9]+ groups=[0-9]+ fallbackLines=[0-9]+ ms=[0-9]+\\.[0-9]{2}",
+  # frm7-docked: the docked stay ends at the transfer burn, with nothing of the transfer drawn.
+  "Render run: rec=frm-dock-joined pid=[0-9]+ [^\\n]*runLegs\\+=0 runArcs\\+=0 drawFrom=28[34][0-9]\\.[0-9] [^\\n]*drawStop=3811\\.2 group=Docked groupStart=2731\\.2 groupEnd=3811\\.2 piece=stay groupSrc=profile[\\s\\S]*MISSIONMARK label=frm7-docked ut=",
+  # ... and its 1074 s under a 1958 s period are drawn whole.
+  "Arc full stay: pid=[0-9]+ rec=frm-dock-joined span=1074\\.0 period=195[0-9]\\.[0-9] scene=TRACKSTATION[\\s\\S]*MISSIONMARK label=frm7-docked ut=",
+  # frm7-on-transfer-burn: the joined ships are on their way; the transfer conic is the one run arc.
+  "MISSIONMARK label=frm7-docked ut=[\\s\\S]*Render run: rec=frm-dock-joined pid=[0-9]+ [^\\n]*runArcs\\+=1 drawFrom=38[89][0-9]\\.[0-9] [^\\n]*drawStop=16778\\.3 group=Transfer groupStart=3811\\.2 groupEnd=16778\\.3 piece=\\S+ groupSrc=profile[\\s\\S]*MISSIONMARK label=frm7-on-transfer-burn ut=",
+]
+forbidden = [
+  "Map groups: build failed",
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The build before the change runs Docked past the burn, to the Mun's sphere of influence or on.
+  "Render run: rec=frm-dock-joined [^\\n]*group=Docked groupStart=2731\\.2 groupEnd=(?!3811\\.2 )",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

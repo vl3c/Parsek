@@ -1629,7 +1629,8 @@ orbit" holds between groups.
 
 Lanes: `FRM-2-map-draws-no-passed-segments`, `FRM-3-map-lines-by-section`, FW-23, RF-7M and
 V1-map-dwell-mun-orbit pin the groups, the full stay and the head clip; `FRM-5-map-line-across-eva`
-(Tracking Station) and `FRM-6-flight-map-line-across-eva` (flight map) the line across an EVA.
+(Tracking Station) and `FRM-6-flight-map-line-across-eva` (flight map) the line across an EVA;
+`FRM-7-map-docked-pair-leaves` the docked stay that ends at the burn of the joined ships.
 
 ### The supply route overview line - RETIRED 2026-11-12
 
