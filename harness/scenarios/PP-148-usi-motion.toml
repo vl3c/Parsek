@@ -7,8 +7,8 @@ id = "PP-148-usi-motion"
 #
 # FIRST FLIGHT 2026-12-29: PARSEK-FAIL(results), two causes. A fault of the test: the gripper's config
 # names two joints of the claw that its model does not have; nothing moves there in the game either.
-# A fault of Parsek: the tank stands at its fill at once, the ghost played the clip's own 42 s. No
-# flight since.
+# A fault of Parsek: the tank stands at its fill at once, the ghost played the clip's own 42 s.
+# GREEN 2026-12-29 on 08f435dacb.
 #
 # THE HOST. PP-147's: the same save and install (`modded-usi`, both mods 112.0.1).
 #
@@ -26,7 +26,7 @@ id = "PP-148-usi-motion"
 # install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, first flight red 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction and MKS, the ghosts of every arm, shipyard and the habitat ring move as the mods move the parts, and a real ship with a crane, a shipyard being paid for and an inflating tank stands like its recorded ghost at the start, on the way and at the end."
+description = "AUTHORED 2026-12-28, green 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction and MKS, the ghosts of every arm, shipyard and the habitat ring move as the mods move the parts, and a real ship with a crane, a shipyard being paid for and an inflating tank stands like its recorded ghost at the start, on the way and at the end."
 instanceProfile = "modded-usi"
 tags = ["PP-148", "konstruction", "mks", "modded-usi", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
 
@@ -65,7 +65,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Not green yet: the total is exact, the split is not pinned until the first green flight.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=UsiMotion scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=UsiMotion scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: UsiMotionGhostTests\\.EveryArmStandsWhereTheModPutsIt ",
   "PASSED: UsiMotionGhostTests\\.EveryShipyardShowsWhatIsPaidFor ",

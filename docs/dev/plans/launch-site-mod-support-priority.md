@@ -2,8 +2,8 @@
 
 Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
 started on the owner's word 2026-12-22 ("ok, start work on them"), are built and flew green that day
-(lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
-are not started. The owner gave his go for ships built at a base (rank 3, with USI Konstruction of rank 4) on 2026-12-28; the
+(lanes KKS-1 and KSW-1): section 9. Ships built at a
+base (rank 3, with USI Konstruction of rank 4) are built and flown on his go of 2026-12-28 (lanes PP-147 to PP-150); the
 rest waits for his word. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
 where it was readable; nothing was flown when this was written. Working copy of the same list:
@@ -73,8 +73,8 @@ totals (section 6).
 | --- | --- | --- | --- | --- |
 | 1 | Kerbal Konstructs launch sites, with site packs (KSC Extended, KSC++, Water Launch Sites; Kerbin Side Remastered: no public source found, so not supported) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
 | 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | BUILT 2026-12-22 (section 9; lane KSW-1 green). Before: ships parked on the moved pad came back as real vessels, and the put-away circle sat on empty ground where the KSC used to be | Small |
-| 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | The link of a built ship to its base BUILT 2026-12-28 for Extraplanetary Launchpads and Konstruction's orbital shipyards (lanes PP-149, PP-150, not flown yet; recorder design 4.12). Simple Construction: no code in its public repository, so not supported (rule of 2026-12-28). Before: a rewind to before the build let the same parts be built twice | Medium |
-| 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | MKS and Konstruction READ 2026-12-28, owner go the same day (section 4). Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two docked ships into one, and by reading the replay then loses one half; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
+| 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | The link of a built ship to its base BUILT 2026-12-28 for Extraplanetary Launchpads and Konstruction's orbital shipyards (lanes PP-149, PP-150 green 2026-12-29; recorder design 4.12). Simple Construction: no code in its public repository, so not supported (rule of 2026-12-28). Before: a rewind to before the build let the same parts be built twice | Medium |
+| 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | MKS and Konstruction READ 2026-12-28, owner go the same day (section 4). Konstruction's weld, arms and shipyards and the MKS parts BUILT, lanes PP-147 to PP-149 green 2026-12-29. Open: MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
 | 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
 | 6 | Ground Construction (kits assembled by kerbals at a base) | 0.33M | Never flown; listed as outdated for 1.12.4 and later | Medium; only if it is maintained |
 | 7 | 3D printing: Sandcastle, OSE Workshop | 0.06M / 0.02M + 0.02M | Never flown. Sandcastle also builds whole ships, with the gap of rank 3. OSE Workshop prints into KIS inventories, which Parsek does not support | Small, measure only |
@@ -157,8 +157,8 @@ totals (section 6).
 | Real Launch Sites | 0.03M | Site pack for Kerbal Konstructs. No public source found, so not supported (rule of 2026-12-28, section 1). |
 
 The README's table "Not supported yet" (owner, 2026-12-28) names the building and colony mods of ranks 3, 4, 6 and 7 as one
-group: "we may support them in the future but not yet". Ships built with Extraplanetary Launchpads, Simple Construction and
-Konstruction are the exception: his go is of the same day, and the table says they are planned. The PR that builds a
+group: "we may support them in the future but not yet". Extraplanetary Launchpads and Konstruction left it on
+2026-12-29, when ships built with them were supported. The PR that builds a
 rank takes its mods out of that table.
 
 ## 6. Overlap with the other lists

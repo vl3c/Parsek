@@ -10,7 +10,7 @@ holds `ExtraplanetaryLaunchpads-6.99.3-from-source.zip`. The sweeps do not cover
 | --- | --- | --- | --- |
 | PP-147-konstruction-weld | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP). Two docked ships welded at their construction ports: the ghost stands as they do before and after the weld and at a loop's next pass, its ports gone; a weld on the flown ship and one on a ship in the background are recorded with the ports' end and the far half's move, without a separation or a split | D14 kerbin, sandbox, scene-flight |
 | PP-148-usi-motion | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). On ghosts: every Konstruction arm stands where the mod's own turns and slides put it, every orbital shipyard shows the frames its material pays for, the MKS habitat ring turns while it is out. A real ship with a crane, a shipyard being paid for and an inflating tank, read by the recorder's polls, stands like its ghost at the start, on the way and at the end | D14 kerbin, sandbox, scene-flight |
-| PP-149-konstruction-shipyard | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, TWO FLIGHTS RED 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). A base in orbit builds a ship with Konstruction's orbital shipyard, through the reload of the flight scene the mod causes: from an idle base the ship's recording starts by itself and the base joins its tree as the builder; from a base being recorded the ship joins the base's tree | D14 kerbin, sandbox, scene-flight |
+| PP-149-konstruction-shipyard | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, TWO FLIGHTS RED, GREEN 2026-12-29 on 132e8cf529 (todo USI-KONSTRUCTION-AND-MKS). A base in orbit builds a ship with Konstruction's orbital shipyard, through the reload of the flight scene the mod causes: from an idle base the ship's recording starts by itself and the base joins its tree as the builder; from a base being recorded the ship joins the base's tree | D14 kerbin, sandbox, scene-flight |
 | PP-150-launchpads-dock | operator by the calibration discipline (modded-usi, `eva2-lko-crewed`) | AUTHORED 2026-12-28, FIRST FLIGHT RED, GREEN 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). A craft built at an Extraplanetary Launchpads dock in orbit joins the dock without a flight of its own; let go, it is recorded in one tree with the base | D14 kerbin, sandbox, scene-flight |
 
 First flights, 2026-12-29 (one each, build c428132a49):
@@ -39,3 +39,9 @@ PP-67 again, 2026-12-29 (build b98d944a08, run 2026-12-29_1122): PASS, 154 of 16
 unprepared. No new fault of the replay: six empty deploy clips, the ballast tank's caps on one surface, and two parts that
 turn (Karbonite's scanner, the habitat ring), which the judge now knows as turning (Python only, the flown pictures
 judged again: both pass).
+
+On the merged build 132e8cf529, 2026-12-29:
+
+- PP-149 PASS (2 of 2, run 2026-12-29_1137): the flight of a recorded base goes on through the reload after a build.
+- PP-67 PASS (run 2026-12-29_1142): 154 of 166 match, 4 warn, 8 fail, all sorted above (flown with the judge from before
+  the two turning parts; the ballast tank's caps were a warning this time).

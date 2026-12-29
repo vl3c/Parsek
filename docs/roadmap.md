@@ -803,14 +803,15 @@ Done:
   Next leave replays on the map alone (1.0.7; flown with the first of them).
 - **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
   frozen in his ship when it comes back (1.0.7).
+- **Konstruction and Extraplanetary Launchpads** - a ship built at a base in orbit is recorded from the
+  build, with the base, so a rewind cannot spend the parts twice (1.0.7; pads on the ground not flown).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
-(section 8 of the part list below), and ships built away from the space center with
-Extraplanetary Launchpads, Simple Construction or USI Konstruction.
+(section 8 of the part list below).
 
 Later, no date: the other building and colony mods, other planet packs and star systems, Textures Unlimited,
 interstellar engines.

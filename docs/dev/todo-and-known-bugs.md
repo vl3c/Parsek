@@ -569,7 +569,7 @@ The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its
 
 ---
 
-## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; PP-148 and PP-150 green 2026-12-29 (08f435dacb); PP-149 red twice, the second time the test's own fault, waits for the next flight]
+## USI-KONSTRUCTION-AND-MKS: what replays miss of USI Konstruction and MKS [READ 2026-12-28 from their source; mod support, low; owner go 2026-12-28 ("The same, plus shipyard-built ships"); motions and the shipyard link BUILT 2026-12-28; PP-148 and PP-150 green 2026-12-29 (08f435dacb); PP-149 green 2026-12-29 (132e8cf529); PP-66 and PP-69 fly again]
 
 Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
@@ -587,7 +587,7 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
   - PP-67 (139 of 166 match): ~~a fault of the replay, MKS's wide leg (`WideLeg`) stood unturned when a recording began with it turned.~~ Fixed (`GhostPlaybackLogic.CoversSharedPose`). The other new ones are the test's: five habitat and work modules and the ring want MaterialKits (now paid for in advance), the cradles' eight legs stand at a limit of 0 (now saved at 50%), and the four Atlas harvesters and the Ranger sifter have an empty deploy clip, as `HA.Jaw` (pictures match).
   - PP-69 (135 of 142 match): the Orion had no charges aboard, so only the ghost blasted (now loaded with them). `MKS.SkyCrane` at 30%: the flame is 5 and 6 px beside the real one's, on the two ghosts and in the two views to different sides, with 20 particles of 0.06 s: chance. `MKS.LightGlobe`: the lamp of the folded globe did not light in the test.
   - PP-67 again (build b98d944a08, run 2026-12-29_1122): 154 of 166 match, 3 warn (wheels), 9 fail, none left unprepared, the wide leg matches. Six fails are the empty deploy clips above, the seventh the ballast tank's caps (todo USI-FOUNDRIES-PARTS). The last two only turn: Karbonite's scanner, and the habitat ring, compared for the first time. The whole ring stood 68.4 and 119.1 degrees off, same size and place. That is its angle and nothing else: the clip's own 30 s for a turn gives the real ring's angle and both of the replay's, and the two times they imply agree to 0.03 s. At the start of a recording the ring's angle is not known (the mod does not save it), so it is taken from the game's clock. The judge no longer reads either part's turn as a difference (`SPIN_TRANSFORMS`); by it, 156 match and 7 fail.
-  - PP-66 and PP-69 wait for their next flights, PP-67 for one on the merged build.
+  - PP-66 and PP-69 wait for their next flights. PP-67 on the merged build (132e8cf529, run 2026-12-29_1142) is the same, the ballast tank a warning.
 - Order: the weld first (built, KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP), then the MKS motions and the arms and frames (built), then the shipyard link as its own PR (built).
 
 ---
@@ -2747,9 +2747,9 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; ships built at a base (rank 3 and USI Konstruction) BUILT 2026-12-28, lanes PP-149 and PP-150 not flown yet; the rest waits for the owner; mods, launch sites, logistics, medium]
+## LAUNCH-SITE-MOD-SUPPORT-PRIORITY: support launch-site, build-anywhere and colony mods, in the owner's order [FILED 2026-12-16 from the owner's request; ranks 1 and 2 (Kerbal Konstructs, KSC Switcher) BUILT 2026-12-22, lanes KKS-1 and KSW-1 green; KSC Enhanced BUILT 2026-12-28, lanes KSCE-1 and KSCE-2 green; ships built at a base (rank 3 and USI Konstruction) BUILT 2026-12-28, lanes PP-149 and PP-150 green 2026-12-29; the rest waits for the owner; mods, launch sites, logistics, medium]
 
-- The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 4 colony mods (MKS / Konstruction, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
+- The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/launch-site-mod-support-priority.md`. Left, in order: 4 colony mods (MKS colonies, Pathfinder, Kerbal Colonies), 5 Kerbal Konstructs facilities, 6 Ground Construction, 7 3D printing.
 - KSC Enhanced (owner request 2026-12-28), on every Kerbal Konstructs site and copied building. Fix: a start names the site the ship was launched to or stands on, before the stock name a copied pad or runway writes; the price and refund of a site are filed under its name instead of as a cheat, and the extra money for a recovery near an open site has its own row; a destroyed copied building is named by its site, and reopening the site or the mod's "repair all" files the repair, so it is not knocked down again. Limits, the mod's own: a ship on a copied pad can count as standing on the stock pad.
 - Not measured: a site pack with many sites (Kerbin Side Remastered has no public source, so take KSC Extended), and Real Solar System with KSC Switcher.
 

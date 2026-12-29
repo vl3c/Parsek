@@ -6,7 +6,8 @@ id = "PP-150-launchpads-dock"
 # "Umbra Space Industries").
 #
 # FIRST FLIGHT 2026-12-29: PARSEK-FAIL(log-contract), the cell green: the check asked for a stop line
-# that is not due (recordingEndsInBackground below). No flight since.
+# that is not due (recordingEndsInBackground below).
+# GREEN 2026-12-29 on 08f435dacb.
 #
 # THE HOST. PP-147's save and install, `modded-usi`, with the one-part
 # `Settings Probe` in its VAB folder (shared-ships.toml). Extraplanetary Launchpads there is our own
@@ -24,7 +25,7 @@ id = "PP-150-launchpads-dock"
 # total. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, first flight red 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Extraplanetary Launchpads, a base in orbit builds a craft at its dock: joining the dock starts no flight, and the ship let go is recorded in one tree with the base."
+description = "AUTHORED 2026-12-28, green 2026-12-29 on 08f435dacb (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Extraplanetary Launchpads, a base in orbit builds a craft at its dock: joining the dock starts no flight, and the ship let go is recorded in one tree with the base."
 instanceProfile = "modded-usi"
 tags = ["PP-150", "extraplanetary-launchpads", "shipyard", "modded-usi", "recording", "ingame-batch", "kerbin", "sandbox"]
 
@@ -65,7 +66,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Not green yet: the total is exact, the split is not pinned until the first green flight.
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LaunchpadsDock scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LaunchpadsDock scene=FLIGHT",
   # The cell must pass, so a skip is red.
   "PASSED: ShipyardBuildInGameTests\\.ACraftBuiltAtADockIsNoLaunchUntilItIsLetGo ",
   "\\[Parsek\\]\\[INFO\\]\\[Shipyard\\] Built craft joins its dock, not a launch: guid=[0-9a-f]+",

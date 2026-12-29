@@ -7,7 +7,8 @@ id = "PP-149-konstruction-shipyard"
 #
 # FIRST FLIGHT 2026-12-29: PARSEK-FAIL(results), a fault of Parsek in cell 2: stock saved with the base
 # as the flown vessel, and after the reload the flight waited for the base and hung. Now the base goes
-# to the background before that save. No flight since.
+# to the background before that save.
+# GREEN 2026-12-29 on 132e8cf529 (run 2026-12-29_1137).
 #
 # THE HOST. PP-147's save and install, `modded-usi`, with the one-part
 # `Settings Probe` in its VAB folder (shared-ships.toml): the ship the base builds.
@@ -24,7 +25,7 @@ id = "PP-149-konstruction-shipyard"
 # total. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, first flight red 2026-12-29, not flown since (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction, a base in orbit builds a ship at its orbital shipyard, once idle and once while it is recorded: the ship's recording starts at the build and its tree holds the base."
+description = "AUTHORED 2026-12-28, green 2026-12-29 on 132e8cf529 (todo USI-KONSTRUCTION-AND-MKS). On eva2-lko-crewed with Konstruction, a base in orbit builds a ship at its orbital shipyard, once idle and once while it is recorded: the ship's recording starts at the build and its tree holds the base."
 instanceProfile = "modded-usi"
 tags = ["PP-149", "konstruction", "shipyard", "modded-usi", "recording", "ingame-batch", "kerbin", "sandbox"]
 
@@ -61,7 +62,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # Not green yet: the total is exact, the split is not pinned until the first green flight.
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KonstructionShipyard scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=KonstructionShipyard scene=FLIGHT",
   # Each cell must pass, so a skip is red.
   "PASSED: ShipyardBuildInGameTests\\.AShipBuiltByAnIdleBaseIsLinkedToIt ",
   "PASSED: ShipyardBuildInGameTests\\.AShipBuiltByARecordedBaseJoinsItsTree ",
