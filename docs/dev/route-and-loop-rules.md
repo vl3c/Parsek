@@ -457,7 +457,7 @@ beyond what is said above. The moon then:
   the way, also past the Mun. The rest of the flight is turned back by what the ground turns in the time left out. No orbit
   is quite round and level, so the two ends are up to some kilometres apart; the next third of a lap is a coast aimed anew that takes
   this up, so nothing jumps. Where less than a sixth of a lap would be left for it, one lap more is flown. When another ship of the
-  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2%, laps stay as above.
+  mission is in that orbit too, or past a moon when the orbit is stretched by more than 2% or that coast would cost more than 100 m/s, laps stay as above.
 - Another ship of the mission that is at the planet too, such as a probe or a stage let go on the way in, turns with the landing. They
   also do so when that ship names a recording its carrier has since flown on from, and when a stage let go flies out of the planet's space
   only after the end of the mission: it is then seen up to the edge of that space (2026-12-28; before,

@@ -200,7 +200,7 @@ LedgerOrchestrator                      core
 LedgerRecoveryFundsPairing              core
 LedgerRolloutAdoption                   core
 LevelOrbit                              cut 1
-LevelOrbitLaps                          core
+LevelOrbitLaps                          cut 1
 ListedLaunches                          cut 1
 LiveClaimedVesselRemovalTarget          core
 LiveDeliveryCapacityProbe               core

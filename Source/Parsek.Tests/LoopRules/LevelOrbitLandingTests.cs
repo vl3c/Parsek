@@ -88,7 +88,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData(30, 1.0, 0.01)]
         [InlineData(21, 1.0, 0.01)]
         [InlineData(12, 1.0, 0.005)]
-        [InlineData(8, 0.3, 0.003)]
+        [InlineData(3, 0.5, 0.01)]
         [InlineData(30, 1.9, 0.0)]
         [InlineData(30, 178.5, 0.003)]
         public void ACoastTakesUpTheStep_WhereTheOrbitIsNotQuiteRoundAndLevel(int laps, double tilt, double stretch)
