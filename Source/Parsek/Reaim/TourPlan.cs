@@ -592,17 +592,7 @@ namespace Parsek.Reaim
             Func<string, double, bool> leftThere, IReadOnlyList<TourTie> stations, TourShipPlaces ship, bool parted,
             TourPartings partings, bool keepsFarBurns, bool lapsAsFlown, SpeedLimits limits, bool waitsAtAMoonOfHome, Func<string, double, Vector3d?> placeAt)
         {
-            var segments = new List<OrbitSegment>();
-            for (int i = 0; recorded != null && i < recorded.Count; i++)
-            {
-                OrbitSegment s = recorded[i];
-                s.startUT = Math.Max(s.startUT, spanStartUT);
-                s.endUT = Math.Min(s.endUT, spanEndUT);
-                // The orbit of the ship another one parts from may be known at that time alone.
-                if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && (s.endUT > s.startUT || parted && s.endUT == s.startUT && s.startUT == spanStartUT))
-                    segments.Add(s);
-            }
-            segments.SortCounted((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
+            List<OrbitSegment> segments = FlownIn(recorded, spanStartUT, spanEndUT, parted);
             if (segments.Count == 0)
                 return Refuse(ReasonNoOrbits, out reason);
 
@@ -768,6 +758,23 @@ namespace Parsek.Reaim
                 plan.StaysAtEach &= arcs[a - 1].Stay != null || arcs[a].Stay != null;
             reason = null;
             return plan;
+        }
+
+        // A ship's recorded orbits in a span, in order.
+        private static List<OrbitSegment> FlownIn(IReadOnlyList<OrbitSegment> recorded, double spanStartUT, double spanEndUT, bool parted)
+        {
+            var segments = new List<OrbitSegment>();
+            for (int i = 0; recorded != null && i < recorded.Count; i++)
+            {
+                OrbitSegment s = recorded[i];
+                s.startUT = Math.Max(s.startUT, spanStartUT);
+                s.endUT = Math.Min(s.endUT, spanEndUT);
+                // The orbit of the ship another one parts from may be known at that time alone.
+                if (!s.isPredicted && !string.IsNullOrEmpty(s.bodyName) && (s.endUT > s.startUT || parted && s.endUT == s.startUT && s.startUT == spanStartUT))
+                    segments.Add(s);
+            }
+            segments.SortCounted((a, b) => a.startUT != b.startUT ? a.startUT.CompareTo(b.startUT) : a.endUT.CompareTo(b.endUT));
+            return segments;
         }
 
         private static bool HasTheDock(TourPiece piece, TourTie dock) => piece.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == dock.RecordedUT);
