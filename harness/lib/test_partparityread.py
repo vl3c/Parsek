@@ -97,6 +97,12 @@ class ReadGateTests(unittest.TestCase):
         self.assertEqual([B], section["notRun"])
         self.assertTrue(_gate(broken, section).ok)
 
+    def test_a_case_an_older_flight_measured_is_not_excused(self):
+        fine, broken = {B: tg._case(B)}, {B: tg._case(B, status="died-settling")}
+        self.assertEqual([], _section(fine, broken)[0]["notRun"])
+        self.assertEqual([B], _section(broken, broken)[0]["notRun"])
+        self.assertEqual([], _section(broken, fine)[0]["notRun"])
+
     def test_a_crash_in_the_ghost_builder_reds(self):
         self.assertEqual([ppr.GATE_NEW_FAIL], self._kinds(
             {A: _colour(A, 5), B: tg._case(B, status=pp.SETUP_CRASHED)})[0])
