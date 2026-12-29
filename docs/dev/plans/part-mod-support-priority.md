@@ -303,7 +303,7 @@ per row:
 | Mods | What to look into |
 | --- | --- |
 | Dock Rotate | Turning docking ports on replays, and whether a stock port's own rotation is recorded correctly |
-| Starship Expansion Project, Starship Launch Expansion | Flaps and tower arms |
+| Starship Expansion Project, Starship Launch Expansion | DONE 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY, PP-121, PP-122, PP-163): flaps, tower arms, the booster's plumes |
 | Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
 | Feline Utility Rovers | Its own part motions |
 | Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |

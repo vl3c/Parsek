@@ -11640,6 +11640,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-70-part-parity-firespitter-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-planes (todo FIRESPITTER-WINGS): Firespitter's flap, slat, air brake, tilting engines and control surfaces pressed for real and photographed through their motion beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (195 s)",
         "PP-71-part-parity-firespitter-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-planes (todo FIRESPITTER-WINGS): the end poses of Firespitter's flap, slat, air brake and tilting engines beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25 (135 s)",
+        "PP-121-part-parity-starship-ship.toml": "tier=operator by PURPOSE, NOT debt: PP-70's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): Starship Expansion Project's flaps, doors and control surfaces pressed for real and photographed through their motion and at their end poses, and its engines, thrusters and lamps at work, beside their Parsek ghosts in LKO over source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-29",
+        "PP-122-part-parity-starship-tower.toml": "tier=operator by PURPOSE, NOT debt: PP-70's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): the launch tower of Starship Launch Expansion, its trolley, arms, pushers and stabilizers moved for real and photographed through their motion and at their end poses beside their Parsek ghosts in LKO in one source-filtered PartParitySweep step each; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-29",
+        "PP-163-part-parity-starship-air.toml": "tier=operator by PURPOSE, NOT debt: PP-87's shape on modded-starship (todo STARSHIP-EXPANSION-REPLAY): Starship Expansion Project's engines burning in air over the KSC beside their Parsek ghosts, over 2 source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only, but its flame pins gate. LIVE-PROVEN 2026-12-29",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
         "KER-1-kerbal-engineer-switch-to-target.toml": "tier=operator by the calibration discipline, NOT debt: Kerbal Engineer's Switch to Target button on modded-parts takes the switch rules (todo KER-SWITCH-TO-TARGET-SKIPS-GATES). LIVE-PROVEN 2026-12-25 (run 2026-12-25_1452)",
@@ -23738,6 +23741,119 @@ class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
                 for line in (flap, brake):
                     self.assertFalse(any(re.search(p, line.replace("poseEvents=1", "poseEvents=0"))
                                          for p in required))
+
+
+class PartParityStarshipLanesShapeTests(unittest.TestCase):
+    """PP-121 and PP-122 (todo STARSHIP-EXPANSION-REPLAY): the ship and its launch tower, in motion,
+    at the end poses and, the ship, at work, report-only. Both also require one piece that reached
+    its pose and wrote its event. PP-163 burns the ship's engines in air. PP-121 and PP-163 require
+    the flame of the seven booster engine groups that PP-121's first flight let pass without one."""
+
+    AIR = "PP-163-part-parity-starship-air.toml"
+    FLAMES = [("25", m) for m in (1, 2, 3)] + [("26", m) for m in (1, 2, 3, 4)]
+
+    @classmethod
+    def flame_lines(cls, context="", core="14284/13950"):
+        return ["[Parsek][VERBOSE][PartParity] case sep.%s.booster.cluster--default--burn-full-m%d%s--f1b9c1a5: "
+                "fx view fx-side-a event flame core=%s sat=120/118 lengthRatio=1.02" % (part, m, context, core)
+                for part, m in cls.FLAMES]
+
+    INFO = "[Parsek][INFO][PartParity] "
+    # Lane -> (mod folder, [(label, axis, run steps)], the lines of the pressed poses).
+    LANES = {
+        "PP-121-part-parity-starship-ship.toml": (
+            "StarshipExpansionProject",
+            [("pp121mo", "motion", 1), ("pp121st", "states", 1), ("pp121fx", "fx", 2)],
+            [INFO + "case sep.25.ship.aft.left.flap--default--motion-deployed-m0p0--1a2b3c4d: pose "
+             "ModuleSEPControlSurface.deployAngle moved for 1s at 58.4 frames a game second, "
+             "steps=tick poseEvents=1",
+             "[Parsek][INFO][GhostWaterfallPlume] Waterfall plume plan 'SEP.25.BOOSTER.CLUSTER': "
+             "drawn modules=4 outer: effects=3"]),
+        "PP-122-part-parity-starship-tower.toml": (
+            "StarshipLaunchExpansion", [("pp122mo", "motion", 1), ("pp122st", "states", 1)],
+            [INFO + "case sle.ss.olit.mz--default--motion-deployed-m0p0--1a2b3c4d: pose "
+             "ModuleSLEAnimate.ExtensionLimit moved for 16.25s at 58.4 frames a game second, "
+             "steps=tick poseEvents=1"]),
+    }
+    COUNTS = {"motion": "motion cases: motion", "states": "state cases: states", "fx": "fx cases: fx"}
+
+    def test_each_lane_sweeps_its_mod_once_per_kind(self):
+        for name, (source, labels, _poses) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-starship", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([x[0] for x in labels], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                want = []
+                for label, axis, runs in labels:
+                    want.append({"label": label, "op": "reset"})
+                    want += [{"label": label, "op": "run", "source": source, axis: "all",
+                              "controls": "true", "maxSeconds": "480"}] * runs
+                sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(want, [s["args"] for s in sweeps])
+                self.assertEqual({540}, {s["budget"] for s in sweeps if s["args"]["op"] == "run"})
+                self.assertEqual(["ModPartPoses"], [s["args"]["category"] for s in steps
+                                                    if s["cmd"] == "RunTests"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+
+    def test_every_pin_matches_its_own_line_only(self):
+        for name, (_source, labels, poses) in self.LANES.items():
+            lines = []
+            for label, _axis, _runs in labels:
+                lines.append(self.INFO + "PartParity step label=%s op=run ok=true label=%s done=true next=18 "
+                             "cases=18 complete=18 crashed=0 setupFaults=0 controls=ok wall=101.4" % (label, label))
+                lines.append("[Parsek][INFO][TestCommands] partparitysweep complete label=%s elapsed=101.6s "
+                             "label=%s done=true next=18" % (label, label))
+            lines += [self.INFO + self.COUNTS[axis] + "=all contexts=none install=18 (" for _l, axis, _r in labels]
+            lines += poses
+            lines.append("[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=3 passed=3 failed=0 "
+                         "skipped=0 category=ModPartPoses scene=FLIGHT")
+            if name.startswith("PP-121"):
+                lines[-1:-1] = self.flame_lines()
+            with self.subTest(lane=name):
+                required = load_spec(name)["expectations"]["logContracts"]["required"]
+                self.assertEqual(len(lines), len(required))
+                for pin, line in zip(required, lines):
+                    self.assertEqual([line], [x for x in lines if re.search(pin, x)])
+                for line in poses:
+                    empty = line.replace("poseEvents=1", "poseEvents=0").replace("modules=4", "modules=0")
+                    self.assertFalse(any(re.search(p, empty) for p in required))
+
+    def test_the_air_lane_burns_the_ships_engines_over_the_pad(self):
+        spec = load_spec(self.AIR)
+        self.assertEqual("modded-starship", spec["instanceProfile"])
+        self.assertEqual("operator", spec["tier"])
+        self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(["pp163"], partparity.sweep_labels(spec))
+        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        steps = spec["driver"]["steps"]
+        air = {"label": "pp163", "contexts": "air", "fx": "plume-air"}
+        self.assertEqual([dict(air, op="reset")] + [dict(air, op="run", source="StarshipExpansionProject",
+                                                         controls="true", maxSeconds="480")] * 2,
+                         [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                sum(int(s.get("budget", 0) or 0) for s in steps))
+        lines = [self.INFO + "PartParity step label=pp163 op=run ok=true label=pp163 done=true next=18 "
+                 "cases=18 complete=18 crashed=0 setupFaults=0 controls=ok wall=101.4",
+                 "[Parsek][INFO][TestCommands] partparitysweep complete label=pp163 elapsed=101.6s "
+                 "label=pp163 done=true next=18",
+                 self.INFO + "fx cases: fx=plume-air contexts=air install=18 (a=1)"] + self.flame_lines("--air")
+        required = spec["expectations"]["logContracts"]["required"]
+        self.assertEqual(len(lines), len(required))
+        for pin, line in zip(required, lines):
+            self.assertEqual([line], [x for x in lines if re.search(pin, x)])
+
+    def test_a_flame_missing_on_either_side_reds_the_lane(self):
+        for name, context in (("PP-121-part-parity-starship-ship.toml", ""), (self.AIR, "--air")):
+            required = load_spec(name)["expectations"]["logContracts"]["required"]
+            for core in ("14284/0", "0/14284", "14284/12"):
+                for line in self.flame_lines(context, core):
+                    self.assertFalse(any(re.search(p, line) for p in required), line)
 
 
 class PartParityProceduralLanesShapeTests(unittest.TestCase):

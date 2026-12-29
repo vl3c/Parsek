@@ -62,6 +62,8 @@ Not released yet.
   (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole
+  booster plume, and engines you took off stay off. (STARSHIP-EXPANSION-REPLAY)
 - **Replays show the shrouds of the Decoupler Shroud mod,** and its own decoupler in the size you
   gave it, on flights you already have too. (DECOUPLER-SHROUD-SUPPORT)
 - **DeepFreeze, USI Life Support: a frozen kerbal no longer counts as dead.** They stay aboard and

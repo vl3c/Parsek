@@ -18,6 +18,12 @@ namespace Parsek
         EngineEvent,
         /// <summary>A custom controller a part module of the engine sets (<see cref="PulseEnginePlan"/>).</summary>
         Pushed,
+        /// <summary>A custom controller holding the seconds since the part's first ignition, up to 10
+        /// (<see cref="WaterfallCustomInputs"/>).</summary>
+        RunTime,
+        /// <summary>A custom controller holding half the number of the first running engine of a list
+        /// (<see cref="WaterfallCustomInputs"/>).</summary>
+        EngineMode,
         /// <summary>RCSController: one value a thruster nozzle.</summary>
         Rcs,
         /// <summary>AtmosphereDensityController.</summary>
@@ -28,7 +34,8 @@ namespace Parsek
         Random,
         /// <summary>RemapController: another controller through a curve.</summary>
         Remap,
-        /// <summary>GimbalController: a ghost's nozzle swing is not read, so it stays centred at 0.</summary>
+        /// <summary>Always 0. GimbalController: a ghost's nozzle swing is not read. Also a custom
+        /// controller nothing sets.</summary>
         Rest,
         /// <summary>LightController: a lamp's module, built by the light effect path instead.</summary>
         Light,
@@ -42,6 +49,8 @@ namespace Parsek
         public string name = "";
         public WaterfallPlumeInput input;
         public string engineId = "";
+        /// <summary>EngineMode: the engines of the list, in order.</summary>
+        public string[] engineIds;
         public string thrusterTransformName = "";
         public float responseRateUp = 100f;
         public float responseRateDown = 100f;
@@ -221,7 +230,8 @@ namespace Parsek
         internal static bool IsEngineInput(WaterfallPlumeInput input)
             => input == WaterfallPlumeInput.Throttle || input == WaterfallPlumeInput.Thrust
                || input == WaterfallPlumeInput.EngineOn || input == WaterfallPlumeInput.EngineEvent
-               || input == WaterfallPlumeInput.Pushed;
+               || input == WaterfallPlumeInput.Pushed || input == WaterfallPlumeInput.RunTime
+               || input == WaterfallPlumeInput.EngineMode;
 
         private static WaterfallControllerPlan ParseController(ConfigNode node, WaterfallPlumeInput input)
         {
@@ -267,11 +277,12 @@ namespace Parsek
         /// B9PartSwitch subtype (null without one): its TEMPLATE or EFFECT nodes replace the
         /// module's own of that kind, as <c>ModuleWaterfallFX.OnLoad</c> has it.
         /// <paramref name="pushed"/> names the custom controllers an engine's own module sets, each
-        /// with that engine's id.
+        /// with that engine's id; <paramref name="custom"/> answers for the part's other ones, null when
+        /// it is not known who sets them.
         /// </summary>
         internal static WaterfallPlumeModulePlan ParseModule(
             ConfigNode module, ConfigNode switched, Func<string, ConfigNode> findTemplate,
-            IDictionary<string, string> pushed = null)
+            IDictionary<string, string> pushed = null, WaterfallCustomInputs custom = null, bool firstModule = true)
         {
             var plan = new WaterfallPlumeModulePlan();
             if (module == null) return plan;
@@ -285,6 +296,11 @@ namespace Parsek
                 {
                     c.input = WaterfallPlumeInput.Pushed;
                     c.engineId = engineId;
+                }
+                else if (input == WaterfallPlumeInput.Unmodelled && custom != null
+                    && WaterfallCustomInputs.IsCustom(module.nodes[i]))
+                {
+                    custom.Resolve(c, firstModule);
                 }
                 if (IndexOf(plan.controllers, c.name) >= 0) continue;
                 plan.controllers.Add(c);
@@ -307,7 +323,7 @@ namespace Parsek
                 AddEffect(plan, effectNode, null, relative, null, -1);
             foreach (ConfigNode templateNode in templatesFrom.GetNodes("TEMPLATE"))
             {
-                string templateName = templateNode.GetValue("templateName");
+                string templateName = WaterfallLightFxPlan.LastValue(templateNode, "templateName");
                 ConfigNode library = string.IsNullOrEmpty(templateName) || findTemplate == null
                     ? null : findTemplate(templateName);
                 if (library == null)
@@ -347,7 +363,8 @@ namespace Parsek
 
         /// <summary>
         /// How long an engine's plume shows when an ignition curve alone draws it (Avalanche's
-        /// separation motors): the shortest curve; 0 when any of its effects follows the engine's power.
+        /// separation motors, Starship Expansion Project's hot staging ring by its running
+        /// time): the shortest curve; 0 when any of its effects follows the engine's power.
         /// </summary>
         internal static float IgnitionPlumeSeconds(IList<WaterfallPlumeModulePlan> plans)
         {
@@ -362,11 +379,25 @@ namespace Parsek
                         WaterfallPlumeInput input = SourceInput(plans[p].controllers, c);
                         if (input == WaterfallPlumeInput.EngineEvent && plans[p].controllers[c].onIgnition)
                             seconds = plans[p].controllers[c].eventDuration;
+                        else if (input == WaterfallPlumeInput.RunTime)
+                            seconds = LastKeySeconds(effect, c);
                         else if (IsEngineInput(input)) return 0f;
                     }
                     if (seconds > 0f && (shortest == 0f || seconds < shortest)) shortest = seconds;
                 }
             return shortest;
+        }
+
+        // Where the brightness curves over a controller end.
+        private static float LastKeySeconds(WaterfallPlumeEffectPlan effect, int controller)
+        {
+            float last = 0f;
+            foreach (WaterfallPlumeDrivePlan drive in effect.intensityDrives)
+                foreach (WaterfallPlumeStep step in drive.steps)
+                    for (int i = 0; step.controller == controller && step.curves != null && i < step.curves.Length; i++)
+                        if (step.curves[i] != null && step.curves[i].Count > 0)
+                            last = Math.Max(last, step.curves[i][step.curves[i].Count - 1].time);
+            return last;
         }
 
         /// <summary>
@@ -412,7 +443,7 @@ namespace Parsek
         {
             // Counted before the skip decisions: Waterfall counts every modifier of every effect.
             CountReferences(plan.controllers, node);
-            string overrideParent = templateNode?.GetValue("overrideParentTransform");
+            string overrideParent = WaterfallLightFxPlan.LastValue(templateNode, "overrideParentTransform");
             WaterfallPlumeEffectPlan effect = ParseEffect(node, plan.controllers, overrideParent, out string reason);
             if (effect == null)
             {
@@ -427,9 +458,9 @@ namespace Parsek
             if (templateNode != null)
             {
                 // WaterfallEffectTemplate.Load: position defaults to one, rotation and scale to zero.
-                look.templatePosition = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("position"), Vector3.one);
-                look.templateRotation = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("rotation"), Vector3.zero);
-                look.templateScale = WaterfallLightFxPlan.ParseVector3(templateNode.GetValue("scale"), Vector3.zero);
+                look.templatePosition = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "position"), Vector3.one);
+                look.templateRotation = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "rotation"), Vector3.zero);
+                look.templateScale = WaterfallLightFxPlan.ParseVector3(WaterfallLightFxPlan.LastValue(templateNode, "scale"), Vector3.zero);
             }
             plan.effects.Add(effect);
         }
