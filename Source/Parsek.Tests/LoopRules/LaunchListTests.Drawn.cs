@@ -229,7 +229,7 @@ namespace Parsek.Tests.LoopRules
                         Vector3d at;
                         world.StandAt(ut, own[0].Body);
                         bool placed = positioner.TryResolvePlaybackWorldPosition(i, copy, new GhostPlaybackState(), ut, out at);
-                        double off = placed ? (at.xzy + world.BodyPos(own[0].Body, ut) - own[0].Pos).magnitude : double.PositiveInfinity;
+                        double off = placed ? BesideTheShift(at.xzy + world.BodyPos(own[0].Body, ut) - own[0].Pos, ShiftOfTheStation(ships[id], positioner, ut).xzy) : double.PositiveInfinity;
                         drawn.Places++;
                         if (withoutStations)
                             off = Math.Max(0.0, off - OwnSlip(probe, i, rec, own[0].ReplayUT, ut, own[0].Body, drawn) - WhileItSlides(unit, i, own[0], ut));

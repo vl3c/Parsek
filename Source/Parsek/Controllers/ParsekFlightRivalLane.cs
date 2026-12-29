@@ -106,7 +106,7 @@ namespace Parsek
                 labels = new string[places.Flights.Count];
                 for (int i = 0; i < labels.Length; i++)
                     labels[i] = styles.LabelOf(places.Flights[i]);
-                lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None) { GroundLift = new RivalGroundLift(places.Flights) };
+                lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None) { GroundLift = new RivalGroundLift(places.Flights).At };
                 positioner = new ParsekFlightGhostPositioner(host, lane);
                 engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
                     RecordingPlaybackCatalog.None, buildOptionsSource: styles, styleSource: styles)

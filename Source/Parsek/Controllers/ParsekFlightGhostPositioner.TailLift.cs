@@ -18,7 +18,7 @@ namespace Parsek
             double altitude = ParsekFlight.ResolvePhase7EffectiveAltitude(
                 body, point.latitude, point.longitude, point.altitude, point.recordedGroundClearance, ReferenceFrame.Absolute);
             return double.IsNaN(point.recordedGroundClearance)
-                ? altitude + lane.GroundLift.At(recordingId, body, point.ut) : altitude;
+                ? altitude + lane.GroundLift(recordingId, body, point.ut) : altitude;
         }
 
         /// <summary>

@@ -100,7 +100,7 @@ namespace Parsek.Tests
         [InlineData(TerminalState.Landed, 99.0, "delta-below-threshold")]
         [InlineData(TerminalState.Orbiting, 110.0, "non-surface-terminal")]
         [InlineData(TerminalState.Destroyed, 110.0, "non-surface-terminal")]
-        public void NothingToRaise_IsAskedOnce(TerminalState end, double ground, string reason)
+        public void NothingToRaise_IsSaidOnce(TerminalState end, double ground, string reason)
         {
             GroundIs(lon => ground);
             Assert.All(Lifts(Rival(Landed(end))), l => Assert.Equal(0.0, l));

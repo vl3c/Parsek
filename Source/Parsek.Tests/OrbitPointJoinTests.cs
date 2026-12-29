@@ -477,8 +477,9 @@ namespace Parsek.Tests
             OrbitPointJoin his = Build(flight.OrbitSegments.Single(), flight);
             Assert.True(his.HasStart && his.HasEnd);
             Assert.InRange(his.StartOffset.magnitude, 250.0, 2000.0);
-            Assert.Equal(own.StartOffset, his.StartOffset);
-            Assert.Equal(own.EndOffset, his.EndOffset);
+            // His samples were lowered to the ground and raised again, so the last digits differ.
+            Assert.InRange((his.StartOffset - own.StartOffset).magnitude, 0.0, 1e-3);
+            Assert.InRange((his.EndOffset - own.EndOffset).magnitude, 0.0, 1e-3);
 
             // Whole turns of the Sun later the ground is under the same stars.
             RivalFlight again = flight.MovedCopy(new RivalMove { Seconds = 10 * Sun.RotationPeriod, ShownFromUT = double.NegativeInfinity, ShownUntilUT = double.PositiveInfinity }, Bodies);
@@ -498,7 +499,7 @@ namespace Parsek.Tests
             Assert.Equal(orbit.endUT, left.endUT);
             OrbitPointJoin join = Build(left, flight);
             Assert.InRange((Drawn(left, join, Split) - Place(rec.TrackSections[0].frames[10])).magnitude, 0.0, 0.01);
-            Assert.Equal(Build(orbit, rec, pastEnd: true).StartOffset, join.StartOffset);
+            Assert.InRange((Build(orbit, rec, pastEnd: true).StartOffset - join.StartOffset).magnitude, 0.0, 1e-3);
             Assert.Equal(join.StartOffset, join.OffsetAt(orbit.endUT));
         }
 

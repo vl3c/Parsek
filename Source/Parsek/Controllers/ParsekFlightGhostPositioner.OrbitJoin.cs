@@ -24,6 +24,9 @@ namespace Parsek
         // over the same sections, so those tell the recording, not the object.
         private readonly Dictionary<long, OrbitJoinEntry> orbitJoins = new Dictionary<long, OrbitJoinEntry>();
 
+        /// <summary>The bodies the joins are read on. A test host has no live ones and gives its own.</summary>
+        internal Func<string, UnrecordedCoastBridge.BridgeBody?> OrbitJoinBodies = CoastBridgePlayback.LiveBodies;
+
         private static OrbitJoinRequest OrbitJoinOf(IPlaybackTrajectory traj)
             => new OrbitJoinRequest { Rec = traj as IOrbitsJoinPoints };
 
@@ -65,7 +68,7 @@ namespace Parsek
                 return true;
             }
             request.PointsMoved = anchorCount > 0 && Rendering.RenderSessionState.HasAnchors(request.Rec.RecordingId);
-            if (!OrbitPointJoin.TryBuild(segment, request, CoastBridgePlayback.LiveBodies, out join))
+            if (!OrbitPointJoin.TryBuild(segment, request, OrbitJoinBodies, out join))
             {
                 ParsekLog.VerboseRateLimited("Playback", "orbit-join-no-body|" + (segment.bodyName ?? "(none)"),
                     "Orbit not joined to its points yet: body " + (segment.bodyName ?? "(none)") + " not known", 30.0);

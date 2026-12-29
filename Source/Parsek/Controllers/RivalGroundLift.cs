@@ -94,7 +94,7 @@ namespace Parsek
                 }
             }
             entry.IsKnown = true;
-            ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ground-lift-" + flight.RecordingId, string.Format(CultureInfo.InvariantCulture,
+            ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ground-lift-" + flight.RecordingId + "|" + (why ?? "none"), string.Format(CultureInfo.InvariantCulture,
                 "ground under the landing: rec={0} lift={1:F2}m reason={2} landedUT={3:F1} recTerrain={4:F1} curTerrain={5:F1}",
                 flight.RecordingId, entry.Plan.Active ? entry.Plan.TerrainDelta : 0.0, why ?? "none",
                 entry.Plan.TerminalUT, flight.TerrainHeightAtEnd, terrain), 30.0);

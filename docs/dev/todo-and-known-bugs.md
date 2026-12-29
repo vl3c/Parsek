@@ -2124,7 +2124,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own timeline by `BreakupCarriedParts.OfEnding`, which needs the recording and its tree. A rival's flight is
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
-Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: the rivals' engine asks `RivalBreakups` which parts fly on in other flights of the same ship. The loader reads the splits a flight ended at from the shared mission file
+Built 2026-12-29, PR 4036: the rivals' engine asks `RivalBreakups` which parts fly on in other flights of the same ship. The loader reads the splits a flight ended at from the shared mission file
 (`RivalFlightHeader.EndSplitIds`, 16 at most), by the rule of the own ghosts (`BreakupCarriedParts.IsSplitAtEnd`); nothing new is shared. A looped ship's pieces are looked for in its own launch. A piece whose files are not here yet carries nothing:
 the ship then explodes whole, as before. Proof: `RivalBreakupsTests`. Not seen in a flight.
 
@@ -2619,7 +2619,7 @@ where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The p
 own list, so a rival's flight logs `TailLift inactive: ... reason=recording-missing` and is drawn at its recorded
 height: a rival with another terrain detail setting can stand a little in or over the ground.
 
-Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: `RivalGroundLift` makes the same plan from the rival's
+Built 2026-12-29, PR 4036: `RivalGroundLift` makes the same plan from the rival's
 flight and adds it over the last 30 s before the ship stands, once for each launch of a looped ship. Nothing is added where the
 samples stop short of the landing (`ends-elsewhere`), nor for a launch that comes down more than 100 m from where the flight did
 (`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`. Not seen in a flight.
@@ -2632,9 +2632,10 @@ Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JU
 `Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a rival's flight is a `RivalFlight`. Near
 Kerbin nothing is seen; round the Sun and at Jool the jump was about 300 m, on the owner's own flight (not measured on a rival's).
 
-Built 2026-12-29, branch `mp/rivals-drawn-as-own`, tests not run yet: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, which both a
+Built 2026-12-29, PR 4036: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, which both a
 `Recording` and a `RivalFlight` are, so one rule serves both. What a rival left on an orbit counts as past the end of its flight.
-A ship docked with a station he left is moved as far as the station is drawn moved. Proof: `OrbitPointJoinTests`,
+A ship docked with a station he left is moved as far as the station is drawn moved.
+So both can be drawn up to 77 m (three committed flights) from where the owner sees them: his station is a vessel on its plain orbit. Proof: `OrbitPointJoinTests`,
 `RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`). Not seen in a flight.
 
 ---

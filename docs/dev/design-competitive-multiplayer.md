@@ -2504,6 +2504,11 @@ Rival ghosts play at the game dates they were recorded, against the local player
 - **As the player's own ghosts are drawn,** a rival's ship that breaks up piece by piece loses only the parts it really lost at
   each step (`RivalBreakups`), goes on without a jump where its samples end and its orbit begins (`IOrbitsJoinPoints`), and
   lands on the ground of this PC, also with another terrain detail (`RivalGroundLift`).
+  *Known difference:* a station a rival left is drawn moved onto the last samples of its flight, as an own ghost is, and a ship
+  of his that docks with it goes along, so on this screen the two meet. In his own game the station is the real vessel, on its
+  orbit without that shift. So this player can see the pair some way off from where the rival sees it: up to 77 m in
+  `bdock-station-flown-recorded`, 39 m in `bdock-redock-transfer-recorded`, 22 m in `duna-two-stations-recorded`, and under 15 m in the other 13
+  committed flights with a station.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's
   color; a vessel left on a surface stays where it stood. A recovered or destroyed vessel
