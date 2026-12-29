@@ -1459,7 +1459,7 @@ calculated flight has. Beside the live station of a dock the place is `not measu
 was. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
 what its events drop or destroy; a recording without that count in the expectation file is `not measured`), and a loop draws as many as the rewatch did when both are in the samples; samples without
 the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
-a mesh (120 km) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
+a mesh (50 km, read from `ParsekConfig.cs`) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
 next one. A replay whose expected place the test project could only take from the product's own positioner (beside a real
 station) says so in a note. A note is also the end of a flight when it was watched to 16 s before it or nearer: a watch counts
 down to the end, so a lane leaves some seconds before, and the report says how many seconds nobody saw. Each launch needs good
@@ -1902,7 +1902,7 @@ profile whose lanes are done; a test session never uses it. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700; copy k uses
+modded-procedural 50320, modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, modded-usi 50400, stock-nofixes 50420, modded-minor-planets 50440, modded-sterling 50460, modded-raidernick 50480, modded-terrain 50500, modded-strategia 50520, modded-range 50560, modded-ferram 50580, modded-lights 50600, modded-background 50620, modded-realplume 50640, modded-rescale 50680, modded-cryo 50700; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2253,7 +2253,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   only), then `modded-strategia` (stock-minimal plus ReStrategia, operator lanes SGA-1 / SGA-2 only), then
   `modded-range` (stock-minimal plus Physics Range Extender,
   operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
-  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-background` (stock-minimal plus Background Resource
+  operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-lights` (stock-minimal plus three light mods, operator
+  lane PP-123 only), then `modded-background` (stock-minimal plus Background Resource
   Processing and BonVoyage, operator lanes PP-130 / PP-131 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
   larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
   DeepFreeze and USI Life Support, operator lane FRZ-1 only); inside that, spec file order. A test pins that every
@@ -4069,6 +4070,8 @@ the repo tree.
 A C# rename or a reworded log line can red `harness/lib` through one of these cells. The short list is
 in `.claude/CLAUDE.md`; the text below was moved from it on 2026-12-21. A new cell of this kind is
 added here in the same commit.
+
+`ghostcompare.py` reads `LoopSimplifiedMeters` from `Source/Parsek/Config/ParsekConfig.cs` when it is imported; `test_ghostcompare.test_the_range_of_a_mesh_is_the_games_own` pins it at 50 km (flight recorder design 11.4).
 
 `test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` / `GhostMapPresence.ProtoVesselLifecycle.cs` so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
 

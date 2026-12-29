@@ -6530,7 +6530,8 @@ menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (th
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
 (Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
-return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
+return to the main menu, read only once KSP has left the one it starts from (`LoadGame`'s rule), is
+ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
 save-folder tracking on the way out, so the next OnLoad is Cold and the first-contact backup skips
@@ -7332,7 +7333,11 @@ Exhaustive. Each: scenario -> expected behavior -> v1 or deferred.
     settles back at MAINMENU with no flight -> terminal `ERROR msg=load-failed-returned-to-menu`;
     a load that never settles anywhere -> terminal `ERROR msg=load-timeout` once the LoadGame
     budget (300 s) expires, rather than the completion polling PENDING to the harness run
-    budget. Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
+    budget. The scene says nothing before KSP has left the old one (the scene request or the
+    level load, seen since the command began): a mod can hold the request back and keep the
+    main menu open meanwhile (Seamless), and a reload into the same kind of scene would be
+    answered by the scene it leaves. A load that never requests one ends `load-timeout`.
+    Either terminal ERROR lets the harness classify a driver-INVALID (fixture). The
     instance stays at the menu; the orchestrator reconciles. v1.
     (c) The FLIGHT scene settles but never becomes flight-ready: `ParsekFlight`'s
     `onFlightReady` never fires for this load, or the active vessel never unpacks. The

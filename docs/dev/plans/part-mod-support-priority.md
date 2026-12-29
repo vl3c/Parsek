@@ -246,6 +246,7 @@ Firespitter's own flaps, slats, air brake and tilting engines move on replays (t
 | --- | --- | --- |
 | Kerbal Engineer Redux | 1.94M | DONE 2026-12-25, see below the table |
 | Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | READ 2026-12-28 (compatibility notes, "Flight and cockpit mods read on 2026-12-28"). Alarm Clock's Jump to Ship button skips the switch rules (todo KAC-JUMP-TO-SHIP-SKIPS-GATES); the cockpit hatches are fixed; nothing else to build. In the cabin view of a watched ship the screens of RasterPropMonitor and FreeIva stay blank |
+| Engine Lighting Relit, Aviation Lights, Surface Mounted Lights | not looked up | BUILT 2026-12-28 on the owner's go (todo MOD-LIGHTS-ON-REPLAYS, install `modded-lights`, lane PP-123; what replays and the gaps: compatibility notes, "Aviation Lights and Surface Mounted Lights" and "Engine Lighting Relit") |
 | Crew Light | not looked up | READ 2026-12-28 (compatibility notes, "Crew Light"). It switches stock lights, which Parsek records; nothing to build for the mod |
 | Pathfinder, Mk-33, MOLE, Psi Wedge | 0.02M to 0.08M | READ 2026-12-28 (compatibility notes, "Mk-33, MOLE, Pathfinder and the Wild Blue plugins"). Mk-33 should replay apart from two lights on its gear; Pathfinder and MOLE have a science fault after a rewind and some wrong looks. Owner's go of 2026-12-28: everything, the career part first, after the current bug fixes |
 | Dang It! | not looked up | READ 2026-12-28 (compatibility notes, "Dang It!"). Parts fail on the flown ship only; a failed lamp goes dark on replays since (todo LOST-LAMP-STAYS-LIT); two cosmetic gaps open; not flown with Parsek |
@@ -270,6 +271,11 @@ and KER-3).
 Easy Vessel Switch, on no list, was read on 2026-12-28 (owner's link): it works beside Parsek by that
 reading, and its click takes the switch rules since that day (todo EASY-VESSEL-SWITCH-SKIPS-GATES,
 install `modded-parts`, lane EVS-1).
+
+Haystack Continued and Tracking Station Evolved (owner's go 2026-12-28): Haystack's list, Go and
+Terminate follow the Tracking Station's rules since that day (todo HAYSTACK-LIST-SKIPS-THE-RULES, lane
+PP-132); Tracking Station Evolved needed no code (lane PP-133). Both on `modded-parts`, green
+2026-12-28.
 
 ### Far Future Technologies (Nertea)
 
@@ -315,6 +321,7 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28 but for the hitch (todo FELINE-ROVER-PARTS, PP-124 and PP-125 green); the hitch comes in a second PR (todo FELINE-ROVER-HITCH) |
 | Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
