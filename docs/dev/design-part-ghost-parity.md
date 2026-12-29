@@ -300,6 +300,9 @@ broken host never turns into a refused step or a run of setup faults. The manife
    nothing, and `PartParityDepthMaskEventGateTests` reds on any capture-path file (the sweep, its
    rig, the ghost builder; comments stripped) that names either event, `SetVariant` or
    `ApplyVariant`.
+   Konstruction's orbital shipyards get the same help for the same reason (`RepairRootFrames`): their
+   modules look a frame up in `OnAwake`, before stock has copied the root part's fields across, so a root
+   shipyard shows every frame. The lookup and the shipyard's `SetMeshVisibility` run once more.
 1. Collect the REAL renderer records (4.6) BEFORE any ghost exists, each with its part-local
    bounds (a `MeshRenderer`'s mesh bounds corners into part space; a `SkinnedMeshRenderer` from its
    world `bounds`, since its local bounds are often stale). Only rendered `MeshRenderer` /
@@ -1273,7 +1276,9 @@ reading (`ModPartModuleEntry.ReadState`) AND the deploy clip at its end, and the
 `ModPartModulePoll.Poll`, the recorders' own poll, which every state and motion case now runs. A row
 whose button sits on another module names both (`pressModules`), one that folds without a clip names
 the state text that ends its motion (`pressDoneValue`), and one that a lone part starts deployed names
-the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears. Neither
+the saved values that stow it (`pressStowedValues`): the KSPWheel legs and landing gears, and a
+`USIAnimation` whose price is saved as paid. An `animate-generic` module whose own deploy limit keeps its
+button from moving anything (`DeployLimitHoldsShut`: MKS's cradle legs) is saved at a limit of 50%. Neither
 committed part list has such a part, so the counts below stay.
 
 The counts were measured by S1 (2026-11-22) and are pinned by xUnit
@@ -2486,7 +2491,8 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The
   first is authored charged, the second running with its fuels aboard (the cheat covers only what
-  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted.
+  `ModuleEngines` asks for), and the heat limits of a part without radiators are lifted. A USITools
+  pulse engine (`USI_PulseDrive`) burns without charges but blasts none: it carries the first of its list.
 - Press: KSPEvent `Activate` (P6's `BaseEvent.Invoke`). Real done: the recorder's ignition
   predicate holds, `currentThrottle` is within 0.01 of the request (jets spool,
   `useEngineResponseTime`), and the event route has recorded `EngineIgnited`. After it, an engine

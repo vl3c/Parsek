@@ -232,6 +232,12 @@ namespace Parsek.TestCommands
             List<string> fuels = PartParityFxEngineCharge.ReactorFuels(info.partConfig);
             foreach (string fuel in fuels)
                 PartParityStateDriver.AddResource(subject, fuel, PartParityFxEngineCharge.FuelAmount);
+            string charge = PartParityFxEngineCharge.PulseCharge(info.partConfig);
+            if (charge != null)
+            {
+                PartParityStateDriver.AddResource(subject, charge, PartParityFxEngineCharge.ChargeAmount);
+                fuels.Add(charge);
+            }
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             Orbit src = anchor.orbit;
             var placeholder = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,

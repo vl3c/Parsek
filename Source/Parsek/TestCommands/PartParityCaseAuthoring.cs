@@ -475,6 +475,33 @@ namespace Parsek.TestCommands
             return written;
         }
 
+        /// <summary>The deploy limit an <c>animate-generic</c> case is saved with when the part's own
+        /// keeps its button from moving anything.</summary>
+        internal const float HalfDeployPercent = 50f;
+
+        /// <summary>
+        /// Pure: whether a module's button moves nothing at its own deploy limit. Stock's FixedUpdate stops
+        /// an opening clip at the limit, mirrored under <c>revClampPercent</c> (decompiled KSP 1.12.5), so
+        /// the 100% a part starts with stops MKS's cradle legs at 0: the player lowers them by the slider.
+        /// </summary>
+        internal static bool DeployLimitHoldsShut(
+            bool allowDeployLimit, float deployPercent, bool revClampPercent, bool revClampSpeed)
+            => allowDeployLimit && !revClampSpeed && (revClampPercent ? deployPercent > 99.5f : deployPercent <= 0f);
+
+        /// <summary>Saves the pressed module of a case at half its limit when
+        /// <see cref="DeployLimitHoldsShut"/>. Returns what it wrote, or null.</summary>
+        internal static string AuthorDeployLimit(ConfigNode partNode, Part prefab, int moduleIndex)
+        {
+            ConfigNode[] modules = partNode?.GetNodes("MODULE");
+            if (prefab == null || modules == null || modules.Length != prefab.Modules.Count
+                || moduleIndex < 0 || moduleIndex >= modules.Length
+                || !(prefab.Modules[moduleIndex] is ModuleAnimateGeneric m)
+                || !DeployLimitHoldsShut(m.allowDeployLimit, m.deployPercent, m.revClampPercent, m.revClampSpeed)) return null;
+            string percent = HalfDeployPercent.ToString("R", Ic);
+            modules[moduleIndex].SetValue("deployPercent", percent, true);
+            return $"{m.moduleName}[{moduleIndex.ToString(Ic)}] deployPercent={percent}";
+        }
+
         /// <summary>Writes the values that stand a mod's part stowed
         /// (<see cref="ModPartModuleRow.pressStowedValues"/> of the module's row) into the MODULE nodes of
         /// the modules they name. Returns one description per value written.</summary>

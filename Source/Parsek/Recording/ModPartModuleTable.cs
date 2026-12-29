@@ -648,6 +648,8 @@ namespace Parsek
                 moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
                 clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
                 startMarked = true, ownClip = true, pressEvent = "DeployModule",
+                // Paid for in advance: an MKS habitat takes its price from a warehouse, which a lone part has not.
+                pressStowedValues = new[] { "USIAnimation.partialDeployCostPaid=1" },
                 // The MKS habitat ring turns once it is out, and stands where it is from the retract on.
                 clips = new[] { new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "secondaryAnimationName" } },
             },

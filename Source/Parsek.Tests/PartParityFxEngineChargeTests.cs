@@ -121,6 +121,16 @@ namespace Parsek.Tests
             Assert.Equal(1, node.CountValues);
             Assert.Empty(PartParityFxEngineCharge.ReactorFuels(part));
             Assert.Empty(PartParityFxEngineCharge.ReactorFuels(null));
+            Assert.Null(PartParityFxEngineCharge.PulseCharge(part));
+            Assert.Null(PartParityFxEngineCharge.PulseCharge(null));
         }
+
+        [Theory]
+        [InlineData("NPU-250;NPU-500", "NPU-250")]
+        [InlineData(" NPU-1000 ", "NPU-1000")]
+        [InlineData("", null)]
+        public void APulseEngine_CarriesTheFirstChargeOfItsList(string list, string expected)
+            => Assert.Equal(expected, PartParityFxEngineCharge.PulseCharge(Part(Module("ModuleEnginesFX"),
+                Module("USI_PulseDrive", "fuelList", list))));
     }
 }

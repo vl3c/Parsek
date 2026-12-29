@@ -292,6 +292,36 @@ namespace Parsek.Tests
             clip.transitionActive = false;
         }
 
+        // MKS's wide leg: one button turns the leg one way, a second turns it the other way, both on one
+        // layer. Of two clips that stand still the one that is out poses the leg, whichever module it is.
+        [Theory]
+        [InlineData(true, false, 0.5f)]
+        [InlineData(false, true, 2f)]
+        [InlineData(true, true, 2f)]
+        [InlineData(false, false, 1f)]
+        public void OfTwoClipsAtRestOnOneLayer_TheOneThatIsOutPosesTheTransform(bool firstOut, bool secondOut, float scale)
+        {
+            Transform leg = FakeTransform();
+            DeployableGhostInfo cw = Clip(0, 2f), ccw = Clip(1, 2f);
+            cw.transforms.Add(Ts(leg, 1f, 0.5f));
+            ccw.transforms.Add(Ts(leg, 1f, 2f));
+            GhostPlaybackState state = Group(cw, ccw);
+            state.parachuteGrowthFloorUT = 0.0;
+            GhostPlaybackLogic.BindSharedDeployTransforms(cw.clips);
+            foreach (var (clip, isOut) in new[] { (cw, firstOut), (ccw, secondOut) })
+            {
+                clip.currentDeployed = isOut;
+                clip.deployFraction = isOut ? 1f : 0f;
+                clip.poseReleasedUT = double.NaN;
+            }
+            Assert.Equal((double)scale, BoxScale(cw), 4);
+
+            // A press takes the leg over, out or in.
+            Move(state, cw, 100.0, !firstOut);
+            cw.currentDeployed = !firstOut;
+            Assert.Equal(firstOut ? 1.0 : 0.5, BoxScale(cw), 4);
+        }
+
         [Fact]
         public void Binding_FindsTheSharedTransform_AndLeavesTheRestAlone()
         {

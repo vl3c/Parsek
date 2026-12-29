@@ -20,3 +20,8 @@ First flights, 2026-12-29 (one each, build c428132a49):
   gripper for two joints its model does not have (test corrected).
 - PP-149 `PARSEK-FAIL(results)`: a recorded base's flight hung after the build (Parsek, fixed). The idle base passed.
 - PP-150 `PARSEK-FAIL(log-contract)`: the cell passed; the spec now declares `recordingEndsInBackground`.
+
+PP-66, PP-67 and PP-69 on the same build, all PASS: 456 of 469, 139 of 166 and 135 of 142 cases match. One new
+fault of the replay (MKS's wide leg, fixed), the rest known or the test's own; sorted in the todo
+USI-KONSTRUCTION-AND-MKS. Four gaps of the test closed with it: root shipyards look their frames up, habitats are paid
+for, cradle legs have a limit that opens, the Orion carries charges. The three fly again.

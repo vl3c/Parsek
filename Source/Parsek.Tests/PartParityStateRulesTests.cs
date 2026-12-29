@@ -283,6 +283,18 @@ namespace Parsek.Tests
             }
         }
 
+        // MKS's cradle legs stop at 0 with the 100% they are built with; a fairing petal's 50% and a clip
+        // without a limit open.
+        [Theory]
+        [InlineData(true, 100f, true, false, true)]
+        [InlineData(true, 50f, true, false, false)]
+        [InlineData(true, 0f, false, false, true)]
+        [InlineData(true, 100f, false, false, false)]
+        [InlineData(false, 100f, true, false, false)]
+        [InlineData(true, 100f, true, true, false)]
+        public void ADeployLimitThatHoldsAPartShut_IsSeen(bool allow, float percent, bool revPercent, bool revSpeed, bool shut)
+            => Assert.Equal(shut, PartParityCaseAuthoring.DeployLimitHoldsShut(allow, percent, revPercent, revSpeed));
+
         [Theory]
         [InlineData("attach")]
         [InlineData(null)]
