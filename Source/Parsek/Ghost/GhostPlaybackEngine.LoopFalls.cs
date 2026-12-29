@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -465,14 +466,75 @@ namespace Parsek
                 ghostActive = false;
             }
 
+            var ends = new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false);
+            AddMissingOlderCopies(
+                i, traj, f, ctx, unitCycle, memberEndUT - memberStartUT, 0.0, memberStartUT, double.NaN, ends, unit);
             if (!overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> overlaps)
                 || overlaps == null || overlaps.Count == 0)
                 return false;
             UpdateExpireAndPositionOverlaps(i, traj, f, ctx, overlaps,
                 memberEndUT - memberStartUT, 0.0, memberStartUT, double.NaN, suppressVisualFx,
-                GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle), unit,
-                new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false));
+                GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle), unit, ends);
             return overlaps.Count > 0;
+        }
+
+        /// <summary>
+        /// Gives every launch before <paramref name="newestCycle"/> that is under way and has no copy an empty one in the
+        /// overlap list. The list's own update builds it, within the frame's spawn budget, and places it. Such a launch
+        /// lost its ghost to high warp, or was under way already when the scene was entered, the save loaded or the time
+        /// jumped. At most <see cref="GhostPlayback.MaxOverlapGhostsPerRecording"/> launches are drawn, the newest included.
+        /// Never called while high warp takes the older copies away.
+        /// </summary>
+        private void AddMissingOlderCopies(
+            int index, IPlaybackTrajectory slotTraj, TrajectoryPlaybackFlags flags, FrameContext ctx,
+            long newestCycle, double duration, double cycleDuration, double playbackStartUT, double scheduleStartUT,
+            in GhostPlaybackLogic.OverlapCopyEnds ends, GhostPlaybackLogic.LoopUnit? fallUnit = null)
+        {
+            long oldest = Math.Max(0L, GhostPlaybackLogic.OldestDrawnFallCycle(newestCycle));
+            int added = 0;
+            long last = -1;
+            for (long cycle = newestCycle - 1; cycle >= oldest; cycle--)
+            {
+                double phase = GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                    ctx.currentUT, cycle, scheduleStartUT, cycleDuration, playbackStartUT, fallUnit);
+                GhostPlaybackLogic.OlderCopy older = GhostPlaybackLogic.DecideOlderCopy(phase, duration);
+                if (older == GhostPlaybackLogic.OlderCopy.Over)
+                    break;
+                if (older != GhostPlaybackLogic.OlderCopy.UnderWay || TryGetCopyOfCycle(index, cycle, out _)
+                    || GhostPlaybackLogic.LaunchStayedHome(currentLoopUnits, index, slotTraj.LoopSyncParentIdx, cycle, ctx.currentUT))
+                    continue;
+                GhostPlaybackState copy = CreatePendingSpawnState(
+                    CopyTrajectory(index, slotTraj, cycle), playbackStartUT + phase, PendingSpawnLifecycle.None, flags);
+                copy.pendingSpawnFlags = default(TrajectoryPlaybackFlags);
+                copy.loopCycleIndex = cycle;
+                if (ends.AtOwnEnd)
+                {
+                    copy.fallClockOffsetUT = ctx.currentUT - phase - playbackStartUT;
+                    copy.recordedEndCopy = ends.Recorded;
+                }
+                if (fallUnit.HasValue)
+                {
+                    // What the copy would have kept from the slot: its own launch's turn with the planet, which stays the
+                    // same all through the fall.
+                    GhostPlaybackLogic.LoopUnit unit = fallUnit.Value;
+                    double headUT = playbackStartUT + phase;
+                    copy.launchCut = unit.TakesLaunchCut ? unit.LaunchCutForCycle(cycle, index) : null;
+                    copy.bodyFixedShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                        index, ctx.currentUT, headUT, currentLoopUnits);
+                }
+                if (!overlapGhosts.TryGetValue(index, out List<GhostPlaybackState> overlaps) || overlaps == null)
+                    overlapGhosts[index] = overlaps = new List<GhostPlaybackState>();
+                overlaps.Add(copy);
+                added++;
+                last = cycle;
+            }
+            if (added > 0)
+                ParsekLog.Info("Engine",
+                    "Older launches drawn again: #" + index.ToString(CultureInfo.InvariantCulture)
+                        + " \"" + (slotTraj.VesselName ?? "?") + "\" added=" + added.ToString(CultureInfo.InvariantCulture)
+                        + " oldest=" + last.ToString(CultureInfo.InvariantCulture)
+                        + " newest=" + newestCycle.ToString(CultureInfo.InvariantCulture)
+                        + " UT=" + ctx.currentUT.ToString("F2", CultureInfo.InvariantCulture));
         }
     }
 }

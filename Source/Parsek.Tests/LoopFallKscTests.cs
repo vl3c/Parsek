@@ -434,8 +434,9 @@ namespace Parsek.Tests
                 "GhostPlaybackLogic.NonUniformSlotFalls(state.loopCycleIndex, unitCycle, inWait)",
                 "GhostPlaybackEngine.IsStaleFallCopyNow(",
                 "GhostPlaybackLogic.NonUniformSlotJoinsFallCopies(",
-                "GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle)",
-                "new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false), unit);");
+                "new GhostPlaybackLogic.OverlapCopyEnds(memberEndUT, recorded: false);",
+                "AddMissingOlderCopyKsc(",
+                "GhostPlaybackLogic.OldestDrawnFallCycle(unitCycle), ends, unit);");
 
             // The member's hide and render paths spare the fall copies while they live (the
             // out-of-window hide, the station approach hide and the pre-activation hide).

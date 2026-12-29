@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next, SCANsat, ResearchBodies, Strategia, KRASH, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, Feline Utility Rovers, Starship Expansion with its launch tower, SCANsat, ResearchBodies, Strategia, KRASH, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -735,11 +735,16 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
-  ReStock+ (its ore converters stay closed on replays, see In work), Firefly reentry flames (from
+  ReStock+, Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
-- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
-  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
+- **Scorch marks, soot and dust** (1.0.7) - Losket's marks grow on a replayed ship along its flight.
+- **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
+  docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
+  Tethers are drawn on replays (1.0.7); ships and motors that
+  Dock Rotate turns do so on replays; Station Science needs nothing; the shots of Impact!'s gun fly
+  on replays and its large spectrometer unfolds (1.0.7).
+- **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
+  is let out or bursts.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   or Ferram Aerospace Research chutes counts as landed.
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
@@ -751,27 +756,44 @@ Done:
   packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
   Expansion), the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch, and the
   shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings (from 1.0.7 also
-  the shrouds and the sized decoupler of Decoupler Shroud). Since 2026-12-25
+  the shrouds and the sized decoupler of Decoupler Shroud, and the tiles of Procedural Tiled
+  Heatshield with their reentry glow and soot). Since 2026-12-25
   also Kerbal Atomics, Cryo Engines, Cryo Tanks, Far Future Technologies, B9 Aerospace, SXT
   Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration
   Technologies, Universal Storage 2, USI Exploration Pack, Freight Transport Technologies,
-  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. The
-  parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+  Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
+  1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
+  Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2 Lobes, Moldavite
+  Machines, Tea Kettle RCS, Impulse Party (without Blueshift), Heat Control, KARE, Kerbonov, Lithobrake
+  Exploration Technologies, NRAP's test weights, Starship Expansion Project and Starship Launch
+  Expansion, ReStock's ore converters and RealPlume's engine plumes. The parts were compared with
+  their ghosts; no whole flight with these
+  packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
-  KSC Switcher; KSC Enhanced since 1.0.7.
+  KSC Switcher; KSC Enhanced and larger stock systems (Sigma Dimensions, 2.5 times) since 1.0.7.
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
 - **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
-  ship's tanks as they are now, and a time jump makes nothing.
+  ship's tanks as they are now, and a time jump makes nothing. BonVoyage: replays show the drives
+  rovers and boats made while nobody flew them.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
+- **Lights** (1.0.7) - Aviation Lights flash on replays as they did, each lamp of Surface Mounted Lights
+  switches on its own, and Engine Lighting Relit's engines and decouplers light what is around them.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
   TUFX, Deferred, Distant Object Enhancement, PlanetShine, Chatterer and Lonapse. Watch and Mission
   Rewatch got fixes for the ground of Parallax and the skies of Scatterer, EVE and Deferred.
 - **Kerbal Engineer Redux** - its "Switch to Target" button follows Parsek's switch rules (1.0.6), and in a far watch
   and a Mission Rewatch it shows the ship on screen (1.0.7).
+- **Physics Range Extender** - your recording stays on the ship you fly while the mod loads far ships,
+  and its long range is off while the camera is away in a far watch or a Mission Rewatch (1.0.7).
 - **Easy Vessel Switch** - its click on another ship follows them too (1.0.7).
+- **Kerbal Alarm Clock** - so does its "Jump to Ship" button (1.0.7).
+- **Seamless** - its camera moves stay, but for the loads that cannot wait (1.0.7).
+- **Haystack and Tracking Station Evolved** - both ship lists show replays as the Tracking Station does,
+  and Haystack's Go and Terminate follow the rules of the stock controls (1.0.7).
 - **Career** - rewards a mod pays are kept once across a rewind. The science Kerbin Environmental
   Institute pays for the space center is one of them, booked without a long stop (1.0.7).
 - **KRASH** - a practice flight stays off the timeline, and only its price stays in the career
@@ -782,15 +804,14 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
+- **Orbit decay** - Space Weather and Atmospheric Orbital Decay, Orbital Keeper and Orbital Decay -
+  Next leave replays on the map alone (1.0.7; flown with the first of them).
+- **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
+  frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-terrain`, `modded-strategia`, `modded-background`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-starship`, `modded-range`, `modded-lights`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, `modded-seamless`, and `steam-mirror`, a copy of
   the owner's own modded game.
-
-In work (owner's go 2026-12-28), not supported yet:
-
-- **Parts** - Sterling Systems, ReStock's ore converters, Modular Launch Pads, Raidernick's packs, a
-  check of the part packs that probably work already, and RealPlume as a job of its own.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12
 (section 8 of the part list below), and ships built away from the space center with
@@ -805,7 +826,7 @@ Not supported yet: the README's table "Not supported yet" is the player's list, 
 owner, 2026-12-28: "we may support them in the future but not yet". But for the rescaled systems, nothing is built or
 tested for these, and each waits for the owner's word:
 
-- **Other star systems and planet packs** - ranked in the planet list. Rescaled stock systems (JNSQ) come first and are in work.
+- **Other star systems and planet packs** - ranked in the planet list. JNSQ, a larger stock system, comes first and is in work.
 - **Interstellar** - KSP Interstellar Extended, Kerbal Powers Interstellar.
 - **Warp drives and burns in time warp** - Alcubierre, Blueshift, FTL Drive, Persistent Thrust, Background Thrust.
 - **Building and colonies away from the space center** - except what is picked above.
@@ -826,7 +847,6 @@ Not tried yet:
 
 - **CustomBarnKit** - its building levels and costs are handled in code, with unit tests only. Strategia
   needs it, and flew with its stock number of levels.
-- **Physics range mods** - the ghost map vessel guard is not checked on a modded install.
 
 ---
 

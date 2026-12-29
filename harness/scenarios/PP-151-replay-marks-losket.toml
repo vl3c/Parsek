@@ -1,0 +1,79 @@
+schema = 1
+id = "PP-151-replay-marks-losket"
+tier = "operator"
+# =====================================================================================
+# LOSKET'S SCORCH, SOOT AND DUST ON REPLAYS (todo LOSKET-MARKS-ON-REPLAYS, owner go 2026-12-28).
+# One in-game category, `ReplayMarks`, three cells, in LKO on the install that has Losket and ReStock:
+#   1. a marked pod, tank and engine spawned for real beside their ghost: the shader values of every
+#      mark, then the picture from three sides after the ghost has turned
+#      (Screenshots/marks-real-and-replay.png: real, ghost, ghost without marks);
+#   2. an authored entry: the scorch grows with the heat, starts anew, leaves with its stage;
+#   3. the cost: five ghosts of 20 parts with all three marks, 60 frames each without, with still and
+#      with growing marks, three times. One line:
+#        [ReplayMarks] marks cost: ghosts=5 marks= drawn= grown= build plain= first= later= frame off= still= growing= own ...
+# NO MILLISECOND GATE: the numbers are the machine's, read by a person.
+#
+# Losket is a pin of modded-realchute since 2026-12-28.
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 its own lane, because the parity lanes of the install
+# carry recordings of other parts and this one is re-flown for its cost alone. 2 one explicit-UT wait,
+# into FGV-1's sunlit window. 3 the dwell is the timed frames, about 30 s. 6 every step expects OK.
+# 7 three cells. 8 tier operator (a measurement and a picture a person looks at). 9
+# flight_efficiency.py after the first green flight.
+#
+# FLOWN GREEN 2026-12-29_1215 (113 s), after two red flights the same day. The passed count is whole since.
+# =====================================================================================
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_1215; todo LOSKET-MARKS-ON-REPLAYS): Losket's scorch, soot and dust on ghosts: a marked ship beside its ghost, marks that grow along an entry and leave with their stage, and what they cost a frame."
+instanceProfile = "modded-realchute"
+tags = ["ingame-batch", "ghost-visual", "performance", "modded-realchute", "PP-151", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "ReplayMarks" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ReplayMarks scene=FLIGHT",
+  "\\[Parsek\\]\\[INFO\\]\\[GhostMarks\\] Losket found: replays show its scorch, soot and dust",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] real and ghost marks: compared=6 different=0 ",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks picture [a-z-]+: markedPx=[1-9][0-9]{3,} ",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] scorch along the replay: early=",
+  "\\[Parsek\\]\\[INFO\\]\\[ReplayMarks\\] marks cost: ghosts=5 marks=[1-9][0-9]{2} drawn=[1-9][0-9]* grown=[1-9][0-9]{2} ",
+]
+forbidden = [
+  "\\[GhostMarks\\] Marks failed to ",
+  "Losket is installed but its ",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1020
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

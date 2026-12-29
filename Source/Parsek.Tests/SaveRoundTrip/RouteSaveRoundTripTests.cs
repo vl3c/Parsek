@@ -51,6 +51,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
                         "LoopUnitStationReadingsEpoch", "LoopUnitInputsInPlace", "StayCutPlan", "StayCutPlanSignature",
                         "StayCutPlanMissingBody", "StayLoopCuts")
+                    .NotPersisted("where the route's bases on the ground belong and stand: read from the recordings and "
+                        + "the live vessels (RouteBaseGate)",
+                        "BaseReadings")
                     .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
                         "StaySwitch")
                     .NotPersisted("what a rewind's reset leaves for the restore of the cursors that follows it",

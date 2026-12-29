@@ -1654,7 +1654,7 @@ namespace Parsek
 
             try
             {
-                if (FlightGlobals.ActiveVessel == null || pendingSplitRecorder == null)
+                if (BorrowedFocus.FlownVessel() == null || pendingSplitRecorder == null)
                 {
                     ParsekLog.Warn("Flight", "DeferredUndockBranch: invalid state after deferral — aborting");
                     SplitBrancher.FallbackCommitSplitRecorder(pendingSplitRecorder);
@@ -1668,7 +1668,7 @@ namespace Parsek
                 // the pod that departed into the new vessel, KSP moves focus to it one frame
                 // later (Vessel.WaitAndSwitchFocus). Mirror DeferredEvaBranch: the recorder
                 // follows the focused side (active child), the OTHER side is backgrounded.
-                Vessel activeVessel = FlightGlobals.ActiveVessel;
+                Vessel activeVessel = BorrowedFocus.FlownVessel();
                 uint activePid = activeVessel.persistentId;
                 uint backgroundPid = SegmentBoundaryLogic.ResolveUndockBackgroundPid(
                     activePid, oldVesselPid, newVesselPid);
@@ -1751,7 +1751,7 @@ namespace Parsek
 
             try
             {
-                if (FlightGlobals.ActiveVessel == null || pendingSplitRecorder == null)
+                if (BorrowedFocus.FlownVessel() == null || pendingSplitRecorder == null)
                 {
                     ParsekLog.Warn("Flight", "DeferredEvaBranch: invalid state after deferral — aborting");
                     SplitBrancher.FallbackCommitSplitRecorder(pendingSplitRecorder);
@@ -1779,7 +1779,7 @@ namespace Parsek
                 }
 
                 // Determine which vessel is active by checking FlightGlobals.ActiveVessel
-                Vessel currentActive = FlightGlobals.ActiveVessel;
+                Vessel currentActive = BorrowedFocus.FlownVessel();
                 Vessel activeChild;
                 Vessel backgroundChild;
 
@@ -1862,7 +1862,7 @@ namespace Parsek
                     yield break;
                 }
 
-                Vessel currentActive = FlightGlobals.ActiveVessel;
+                Vessel currentActive = BorrowedFocus.FlownVessel();
                 Vessel activeChild;
                 Vessel backgroundChild;
                 uint currentActivePid = currentActive?.persistentId ?? 0u;
@@ -1911,7 +1911,7 @@ namespace Parsek
 
             try
             {
-                if (FlightGlobals.ActiveVessel == null)
+                if (BorrowedFocus.FlownVessel() == null)
                 {
                     ParsekLog.Verbose("Flight", "DeferredJointBreakCheck: no active vessel after deferral");
                     SplitBrancher.FallbackCommitSplitRecorder(pendingSplitRecorder);
@@ -2076,7 +2076,7 @@ namespace Parsek
                     // control part left on it: ModuleDecouple.WaitAndSwitchFocus runs before
                     // this deferred check). The recording still belongs to the vessel it was
                     // recording, so resume on that vessel, not on the active one.
-                    Vessel activeAfterSplit = FlightGlobals.ActiveVessel;
+                    Vessel activeAfterSplit = BorrowedFocus.FlownVessel();
                     uint activePidAfterSplit = activeAfterSplit != null ? activeAfterSplit.persistentId : 0u;
                     bool focusLeftRecordedVessel = ShouldResumeSplitOnRecordedVessel(
                         recordedPid,
@@ -2130,13 +2130,13 @@ namespace Parsek
                     if (focusLeftRecordedVessel
                         && recorder != null && recorder.IsRecording
                         && recorder.RecordingVesselId == recordedPid
-                        && FlightGlobals.ActiveVessel != null
-                        && FlightGlobals.ActiveVessel.persistentId != recordedPid)
+                        && BorrowedFocus.FlownVessel() != null
+                        && BorrowedFocus.FlownVessel().persistentId != recordedPid)
                     {
                         ParsekLog.Info("Flight",
                             $"DeferredJointBreakCheck: handing focus over after split " +
-                            $"(recordedPid={recordedPid}, activePid={FlightGlobals.ActiveVessel.persistentId})");
-                        OnVesselSwitchComplete(FlightGlobals.ActiveVessel);
+                            $"(recordedPid={recordedPid}, activePid={BorrowedFocus.FlownVessel().persistentId})");
+                        OnVesselSwitchComplete(BorrowedFocus.FlownVessel());
                     }
                 }
             }

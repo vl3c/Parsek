@@ -656,6 +656,10 @@ namespace Parsek
                         set.Add(pcm.name);
                 }
             }
+            // Frozen aboard: he has his place, and nobody stands in for him here.
+            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
+            if (frozen != null)
+                set.UnionWith(frozen.Aboard(av));
             return set;
         }
 
@@ -1024,6 +1028,9 @@ namespace Parsek
             foreach (ProtoCrewMember pcm in crew)
             {
                 ProtoCrewMember.RosterStatus was = pcm.rosterStatus;
+                // Missing and aboard all the same: frozen in a cryo tank.
+                if (was == ProtoCrewMember.RosterStatus.Missing && crewAboard != null && crewAboard.Contains(pcm.name))
+                    continue;
                 if (!ShouldRescueFromMissing(was, pcm.name, reserved)
                     && !ShouldFreeRemovedEvaKerbal(was, pcm.name, removedEvaCrew, crewAboard))
                     continue;
@@ -1040,6 +1047,7 @@ namespace Parsek
         private static HashSet<string> ReadCrewNamesAboard(List<Vessel> vessels)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
+            FrozenCrewReader.Ships frozen = FrozenCrewReader.ReadShips();
             for (int v = 0; v < vessels.Count; v++)
             {
                 if (vessels[v] == null || GhostMapPresence.IsGhostMapVessel(vessels[v].persistentId))
@@ -1048,6 +1056,8 @@ namespace Parsek
                 for (int i = 0; i < crew.Count; i++)
                     if (crew[i] != null && !string.IsNullOrEmpty(crew[i].name))
                         names.Add(crew[i].name);
+                if (frozen != null)
+                    names.UnionWith(frozen.Aboard(vessels[v]));
             }
             return names;
         }

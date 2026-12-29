@@ -95,6 +95,8 @@ namespace Parsek.Tests
             "GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);",
             // The Waterfall plumes read the powers every call above may still change.
             "GhostPlaybackLogic.UpdateWaterfallPlumes(state);",
+            // So do the lights of Engine Lighting Relit.
+            "GhostPlaybackLogic.UpdateEngineLights(state);",
         };
 
         [Fact]
@@ -111,7 +113,7 @@ namespace Parsek.Tests
                 Assert.DoesNotContain(absent, body);
             int calls = Regex.Matches(body, @"\b\w+\s*\(").Cast<Match>()
                 .Count(m => !m.Value.StartsWith("if", StringComparison.Ordinal));
-            Assert.Equal(10, calls);
+            Assert.Equal(11, calls);
         }
 
         [Fact]

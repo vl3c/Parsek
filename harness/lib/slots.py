@@ -54,11 +54,21 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-usi": 50400,
     "stock-nofixes": 50420,
     "modded-minor-planets": 50440,
+    "modded-sterling": 50460,
+    "modded-raidernick": 50480,
     "modded-terrain": 50500,
     "modded-strategia": 50520,
+    "modded-starship": 50540,
+    "modded-range": 50560,
     "modded-ferram": 50580,
+    "modded-lights": 50600,
     "modded-background": 50620,
+    "modded-realplume": 50640,
+    "modded-rescale": 50680,
+    "modded-cryo": 50700,
+    "modded-avalanche": 50720,
     "modded-krash": 50760,
+    "modded-seamless": 50840,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

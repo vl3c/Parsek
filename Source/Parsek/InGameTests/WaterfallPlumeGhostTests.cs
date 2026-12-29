@@ -56,13 +56,23 @@ namespace Parsek.InGameTests
             List<PartEvent> events = ghost.Recording.PartEvents;
             events.Clear();
             ghost.State.partEventIndex = 0;
+            ghost.State.drawnUT = ut;
             if (ghost.State.engineInfos != null)
                 foreach (EngineGhostInfo info in ghost.State.engineInfos.Values)
+                {
+                    // The start seed of an engine in the other state: what follows is a change, and an
+                    // ignition or flameout curve plays from it.
+                    events.Add(new PartEvent
+                    {
+                        ut = ut, partPersistentId = info.partPersistentId, moduleIndex = info.moduleIndex,
+                        eventType = on ? PartEventType.EngineShutdown : PartEventType.EngineIgnited, value = on ? 0f : 1f,
+                    });
                     events.Add(new PartEvent
                     {
                         ut = ut, partPersistentId = info.partPersistentId, moduleIndex = info.moduleIndex,
                         eventType = on ? PartEventType.EngineIgnited : PartEventType.EngineShutdown, value = on ? 1f : 0f,
                     });
+                }
             if (ghost.State.rcsInfos != null)
                 foreach (RcsGhostInfo info in ghost.State.rcsInfos.Values)
                     events.Add(new PartEvent
@@ -81,6 +91,12 @@ namespace Parsek.InGameTests
                     foreach (Renderer r in instance.root.GetComponentsInChildren<Renderer>(false))
                         if (r.enabled) lit++;
             return lit;
+        }
+
+        private static void DrawFrame(GhostPlaybackState state, double seconds)
+        {
+            state.drawnUT += seconds;
+            GhostPlaybackLogic.UpdateWaterfallPlumes(state);
         }
 
         private static bool AnyVisible(GhostPlaybackState state)
@@ -136,14 +152,15 @@ namespace Parsek.InGameTests
                     GhostPlaybackLogic.UpdateWaterfallPlumes(state);
                     if (LitRenderers(state) > 0) failures.Add(name + ": lit before ignition");
                     SetPower(ghost, true);
-                    for (int i = 0; i < 5; i++) GhostPlaybackLogic.UpdateWaterfallPlumes(state);
+                    // Into the middle of every ignition curve of the config packs, the shortest 2 s.
+                    for (int i = 0; i < 5; i++) DrawFrame(state, 0.2);
                     int drawn = LitRenderers(state);
                     if (drawn == 0) failures.Add(name + ": dark at full power");
                     else { lit++; renderers += drawn; }
                     SetPower(ghost, false);
                     // Longer than the slowest spool down of the config packs.
                     int left = 5000;
-                    while (left > 0 && AnyVisible(state)) { left--; GhostPlaybackLogic.UpdateWaterfallPlumes(state); }
+                    while (left > 0 && AnyVisible(state)) { left--; DrawFrame(state, 0.02); }
                     if (LitRenderers(state) > 0) failures.Add(name + ": still lit after shutdown");
                 }
                 finally

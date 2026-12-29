@@ -319,6 +319,8 @@ namespace Parsek.Tests
         [InlineData("FFL-24-forged-duna-base-route.toml", true)]
         [InlineData("FFL-146-route-of-1-0-6-under-way-past-ike.toml", false)]
         [InlineData("FFL-146-route-of-1-0-6-under-way-past-ike.toml", true)]
+        [InlineData("FFL-149-route-of-1-0-6-two-ships-under-way.toml", false)]
+        [InlineData("FFL-149-route-of-1-0-6-two-ships-under-way.toml", true)]
         [InlineData("FFL-124-duna-tilted-station-base-route.toml", false)]
         [InlineData("FFL-124-duna-tilted-station-base-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
@@ -327,6 +329,8 @@ namespace Parsek.Tests
         [InlineData("FFL-38-ground-station-duna-station-route.toml", true)]
         [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", false)]
         [InlineData("FFL-92-kerbin-past-eve-duna-station-route.toml", true)]
+        [InlineData("FFL-145-kerbin-past-eve-burn-duna-station-route.toml", false)]
+        [InlineData("FFL-145-kerbin-past-eve-burn-duna-station-route.toml", true)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", false)]
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
@@ -353,6 +357,8 @@ namespace Parsek.Tests
         [InlineData("OPM-3-kerbin-ground-sarnus-station-supply-route.toml", true)]
         [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", false)]
         [InlineData("OPM-4-jool-station-sarnus-station-supply-route.toml", true)]
+        [InlineData("PP-138-rescaled-mun-station-minmus-station-route.toml", false)]
+        [InlineData("PP-138-rescaled-mun-station-minmus-station-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -377,8 +383,8 @@ namespace Parsek.Tests
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
                 // Written over and over; the plan of a flight with several ships by the route's clock and by the scene.
-                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=" }
-                    .Concat(all.Contains(" flies ships=") ? new[] { "MissionLoopUnit: mission=", "ground launch " } : new string[0]).FirstOrDefault(p.Contains);
+                string many = new[] { "GhostNearVessel", "GhostCensus", "BLOCKED kind=WaitingForPartner", " flies ships=", " route ships=" }
+                    .Concat(all.Contains(" flies ships=") || all.Contains(" route ships=") ? new[] { "MissionLoopUnit: mission=", "ground launch " } : new string[0]).FirstOrDefault(p.Contains);
                 string rest = many != null ? string.Concat(Lines(all).Where(l => !l.Contains(many))) : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }

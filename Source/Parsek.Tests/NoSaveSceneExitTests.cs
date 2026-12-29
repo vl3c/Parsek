@@ -266,6 +266,86 @@ namespace Parsek.Tests
                 && l.Contains("keeps the usual exit handling")
                 && l.Contains("reFlyActive=True"));
         }
+
+        // ---- another mod holds the load back and repeats it (todo SEAMLESS-HELD-SCENE-LOADS) ----
+
+        private static void LoadOutcome(GameScenes destination, bool ran)
+        {
+            HighLogic_LoadScene_Outcome_Patch.Prefix(ran, out bool state);
+            HighLogic_LoadScene_Outcome_Patch.Postfix(destination, state);
+        }
+
+        // catches: the repeat seconds later reading as a normal exit, which commits the flight the
+        // player chose not to save.
+        [Fact]
+        public void HeldLoad_TheRepeatStillFollowsTheSave()
+        {
+            PendingTreeSlot.StashPendingTree(FinishedTree("pend"), PendingTreeState.Finalized);
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            Assert.Contains(logLines, l => l.Contains("[INFO][SceneExit]")
+                && l.Contains("Quit without saving held:") && l.Contains("dest=SPACECENTER"));
+            frame += 200;
+
+            Assert.True(HighLogic_LoadScene_Patch.Prefix(GameScenes.SPACECENTER));
+
+            Assert.True(NoSaveSceneExit.IsArmedFor(GameScenes.SPACECENTER));
+            Assert.True(SaveFileLoadIntent.IsArmed);
+            Assert.Equal(0, saves);
+            LoadOutcome(GameScenes.SPACECENTER, ran: true);
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.SPACECENTER));
+        }
+
+        [Theory]
+        [InlineData(true, GameScenes.SPACECENTER)]    // the game was saved while the load was held
+        [InlineData(false, GameScenes.TRACKSTATION)]  // another load than the held one
+        public void HeldLoad_ASaveOrAnotherDestinationEndsIt(bool saved, GameScenes next)
+        {
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            frame += 200;
+            if (saved)
+                NoSaveSceneExit.NoteGameSaved(frame);
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(next));
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.SPACECENTER));
+        }
+
+        [Fact]
+        public void HeldLoad_ALoadThatRanEndsIt()
+        {
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            LoadOutcome(GameScenes.FLIGHT, ran: true);
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.SPACECENTER));
+        }
+
+        // catches: the exit's own save throwing after it noted a new confirm-exit, and Parsek's
+        // refusal of that load read as another mod's hold, so a later exit drops a saved flight.
+        [Fact]
+        public void ParsekRefusingTheLoadItself_HoldsNothing()
+        {
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            NoSaveSceneExit.NoteOwnRefusal();
+            LoadOutcome(GameScenes.MAINMENU, ran: false);
+            frame += 200;
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.MAINMENU));
+        }
+
+        // A refusal after Parsek's own prefix read the note, or of a saved exit, holds nothing.
+        [Fact]
+        public void HeldLoad_OnlyAnUnreadUnsavedNoteOfThisFrameIsHeld()
+        {
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            NoSaveSceneExit.NoteGameSaved(frame);
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            NoSaveSceneExit.NoteConfirmExit(frame);
+            frame++;
+            LoadOutcome(GameScenes.SPACECENTER, ran: false);
+            Assert.False(NoSaveSceneExit.ConsumeAtLoadScene(GameScenes.SPACECENTER));
+            Assert.DoesNotContain(logLines, l => l.Contains("Quit without saving held:"));
+        }
+
         // ---- the dropped flight's files (owner ruling "if unused, delete") ----
 
         [Theory]

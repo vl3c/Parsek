@@ -298,7 +298,7 @@ namespace Parsek.Tests
             Assert.Contains("BuildWalkbackAltitudeRule(", walk);
             Assert.DoesNotContain("walkAlt > 0", walk);
             Assert.Contains("TryReadSeaFloorAltitude(endpointBodyName, lat, lon)", endpoint);
-            Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", endpoint);
+            Assert.Contains("ResolveSplashedEndAltitude(rec, endpointBodyName, lat, lon, alt, seaFloor,", endpoint);
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),", refloor);
             Assert.DoesNotContain("ClampSplashedSpawnAltitude", eor);
 
@@ -314,11 +314,11 @@ namespace Parsek.Tests
             var splashed = new Recording { RecordingId = "tip-sub", VesselName = "Sub", TerminalStateValue = TerminalState.Splashed };
             var landed = new Recording { RecordingId = "tip-rover", VesselName = "Rover", TerminalStateValue = TerminalState.Landed };
 
-            Assert.Equal(-3.5, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, -3.5, -40.0, "walkback chain tip"));
-            Assert.Equal(-18.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, -45.0, -20.0, "walkback chain tip"));
-            Assert.Equal(0.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, 1.5, -40.0, "ctx"));
-            Assert.Equal(-60.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, true, -60.0, -20.0, "ctx"));
-            Assert.Equal(-3.5, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(landed, false, -3.5, -40.0, "ctx"));
+            Assert.Equal(-3.5, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, "Kerbin", 0.0, 0.0, -3.5, -40.0, "walkback chain tip"));
+            Assert.Equal(-18.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, "Kerbin", 0.0, 0.0, -45.0, -20.0, "walkback chain tip"));
+            Assert.Equal(0.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, false, "Kerbin", 0.0, 0.0, 1.5, -40.0, "ctx"));
+            Assert.Equal(-60.0, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(splashed, true, "Kerbin", 0.0, 0.0, -60.0, -20.0, "ctx"));
+            Assert.Equal(-3.5, VesselGhoster.ResolveChainTipSurfaceSpawnAltitude(landed, false, "Kerbin", 0.0, 0.0, -3.5, -40.0, "ctx"));
             Assert.Contains(logLines, l => l.Contains("Clamped altitude for SPLASHED spawn #-1 (Sub): -45.0 -> -18.0")
                 && l.Contains("site=walkback chain tip"));
         }
@@ -718,9 +718,8 @@ namespace Parsek.Tests
                 "the de-overlap must run after the endpoint is resolved and before the spawn position and collision check");
 
             string helper = ExtractMethodBody(eor, "private static void ApplyEndOfRecordingLandedDeOverlap(");
-            Assert.Contains("GatherExistingLandedVesselPositions(", helper);
+            Assert.Contains("DeOverlapLandedSpawn(body, rec, spawnLat, spawnLon, spawnAlt, footprint,", helper);
             Assert.Contains("includeLoadedVessels: false", helper);
-            Assert.Contains("SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(", helper);
             Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,", helper);
 
             string gather = ExtractMethodBody(eor,
@@ -729,8 +728,8 @@ namespace Parsek.Tests
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.
             string ksc = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "ParsekKSC.cs")));
-            Assert.Contains("VesselSpawner.GatherExistingLandedVesselPositions(", ksc);
-            Assert.DoesNotContain("includeLoadedVessels", ksc);
+            Assert.Contains("VesselSpawner.DeOverlapLandedSpawn(", ksc);
+            Assert.Contains("includeLoadedVessels: true", ksc);
         }
 
         // ---- ground below the sea-level datum (todo SPAWN-BELOW-ZERO-ALTITUDE) ----

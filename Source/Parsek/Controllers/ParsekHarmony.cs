@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Parsek.Patches;
 using UnityEngine;
 
 namespace Parsek
@@ -58,10 +59,8 @@ namespace Parsek
             var assembly = typeof(ParsekHarmony).Assembly;
             var harmony = new Harmony(HarmonyId);
 
-            var patchTypes = assembly.GetTypes()
-                .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0);
             var failedPatchNames = new List<string>();
-            int applied = ApplyPatches(harmony, patchTypes, failedPatchNames);
+            int applied = ApplyPatches(harmony, PatchClasses(assembly, whenAGameIsUp: false), failedPatchNames);
             int failed = failedPatchNames.Count;
             LastAppliedPatchCount = applied;
             LastFailedPatchNames = failedPatchNames.AsReadOnly();
@@ -69,6 +68,7 @@ namespace Parsek
             initialized = true;
             instance = this;
             DontDestroyOnLoad(gameObject);
+            GameEvents.onLevelWasLoadedGUIReady.Add(ApplyPatchesOnceAGameIsUp);
             ParsekLog.Info("Init",
                 FormatSessionStartMessage(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
             ParsekLog.Info("Harmony", $"Harmony patches applied: {applied} succeeded, {failed} failed");
@@ -84,10 +84,37 @@ namespace Parsek
                 StartNoticePoster();
         }
 
-        /// <summary>Patch classes applied by this process's sweep (read by the in-game check).</summary>
+        /// <summary>The patch classes of the startup sweep, or those that wait for a game
+        /// (<see cref="PatchWhenAGameIsUpAttribute"/>).</summary>
+        internal static List<Type> PatchClasses(System.Reflection.Assembly assembly, bool whenAGameIsUp)
+        {
+            return assembly.GetTypes()
+                .Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0
+                    && t.IsDefined(typeof(PatchWhenAGameIsUpAttribute), false) == whenAGameIsUp)
+                .ToList();
+        }
+
+        // Stock starts a scene's addons when Unity has loaded it and fires this event a frame later,
+        // so a mod's own addon has run its Awake.
+        private void ApplyPatchesOnceAGameIsUp(GameScenes scene)
+        {
+            if (scene != GameScenes.SPACECENTER && scene != GameScenes.FLIGHT) return;
+            GameEvents.onLevelWasLoadedGUIReady.Remove(ApplyPatchesOnceAGameIsUp);
+            var failed = new List<string>();
+            int applied = ApplyPatches(new Harmony(HarmonyId),
+                PatchClasses(typeof(ParsekHarmony).Assembly, whenAGameIsUp: true), failed);
+            LastAppliedPatchCount += applied;
+            LastFailedPatchNames = LastFailedPatchNames.Concat(failed).ToList().AsReadOnly();
+            ParsekLog.Info("Harmony", $"Harmony patches applied once a game is up: {applied} succeeded, {failed.Count} failed");
+            if (failed.Count == 0) return;
+            StartupNotices.Enqueue(StartupNotices.BuildPatchFailureNotice(applied + failed.Count, failed));
+            StartNoticePoster();
+        }
+
+        /// <summary>Patch classes applied by this process's sweeps (read by the in-game check).</summary>
         internal static int LastAppliedPatchCount { get; private set; }
 
-        /// <summary>Patch classes that failed in this process's sweep.</summary>
+        /// <summary>Patch classes that failed in this process's sweeps.</summary>
         internal static IReadOnlyList<string> LastFailedPatchNames { get; private set; } = new string[0];
 
         /// <summary>

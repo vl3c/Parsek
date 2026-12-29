@@ -262,12 +262,12 @@ namespace Parsek.Tests
         {
             var cube = new GhostPlaybackLogic.GhostSplashBox
             { center = new Vector3(0f, 0.5f, 0f), size = new Vector3(1f, 2f, 3f), found = true };
-            GhostPlaybackLogic.GhostSplashBox big = GhostPlaybackLogic.ScaleSplashBox(cube, 2f);
+            GhostPlaybackLogic.GhostSplashBox big = GhostPlaybackLogic.ScaleSplashBox(cube, new Vector3(2f, 2f, 2f));
             Assert.Equal(new Vector3(0f, 1f, 0f), big.center);
             Assert.Equal(new Vector3(2f, 4f, 6f), big.size);
             Assert.True(big.found);
             GhostPlaybackLogic.GhostSplashBox byDefault = GhostPlaybackLogic.DefaultSplashBox();
-            Assert.Equal(byDefault.size, GhostPlaybackLogic.ScaleSplashBox(byDefault, 2f).size);
+            Assert.Equal(byDefault.size, GhostPlaybackLogic.ScaleSplashBox(byDefault, new Vector3(2f, 2f, 2f)).size);
         }
 
         [Fact]

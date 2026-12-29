@@ -557,6 +557,9 @@ namespace Parsek.Tests
             // The removed replay flags' Save cell: Replace(LoadFrom(node)).
             [typeof(RemovedReplayFlags)] = () => RemovedReplayFlags.Replace(
                 RemovedReplayFlags.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The away drives' Save cell: Replace(LoadFrom(node), LoadOrdersFrom(node)).
+            [typeof(AwayDriveLog)] = () => AwayDriveLog.Replace(
+                AwayDriveLog.LoadFrom(EmptyScenarioNode()), AwayDriveLog.LoadOrdersFrom(EmptyScenarioNode()), "load Cold"),
             // The rescue accept deferrals' Save cell: Replace(LoadFrom(node)).
             [typeof(RescueAcceptDeferrals)] = () => RescueAcceptDeferrals.Replace(
                 RescueAcceptDeferrals.LoadFrom(EmptyScenarioNode()), "load Cold"),
@@ -629,6 +632,7 @@ namespace Parsek.Tests
             LedgerHeldWindow.ResetForTesting();
             RewindVesselHold.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();

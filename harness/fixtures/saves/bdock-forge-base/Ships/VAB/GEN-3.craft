@@ -1,10 +1,10 @@
 ship = GEN-3
 version = 1.12.5
-description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (2 kerbals). Total delta-v 3930 m/s (vacuum), launch TWR 2.05. Mass 18.6 t, 18 parts.
+description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (2 kerbals). Total delta-v 4271 m/s (vacuum), launch TWR 1.90. Mass 20.1 t, 18 parts.
 type = VAB
-size = 2.535,13.6927823,1.875
+size = 2.535,14.6615323,1.875
 steamPublishedFileId = 0
-persistentId = 122786991
+persistentId = 1068299500
 rot = 0,0,0,1
 missionFlag = Squad/Flags/default
 vesselType = Ship
@@ -14,12 +14,12 @@ OverrideAxisControl = 0,0,0,0
 OverrideGroupNames = ,,,
 PART
 {
-	part = kv2Pod_4291764686
+	part = Mk2Pod_4293611856
 	partName = Part
-	persistentId = 1618840655
-	pos = 0,13.23762,0
+	persistentId = 1532750474
+	pos = 0,14.23137,0
 	attPos = 0,0,0
-	attPos0 = 0,13.23762,0
+	attPos0 = 0,14.23137,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -29,7 +29,7 @@ PART
 	rigidAttachment = False
 	istg = -1
 	resPri = 0
-	dstg = 1
+	dstg = 0
 	sidx = -1
 	sqor = -1
 	sepI = -1
@@ -38,10 +38,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = parachuteSingle_4291764687
-	link = Decoupler.1p5_4291764688
-	attN = top,parachuteSingle_4291764687_0|1.025|0_0|1|0_0|1.025|0_0|1|0
-	attN = bottom,Decoupler.1p5_4291764688_0|-0.675|0_0|-1|0_0|-0.675|0_0|-1|0
+	link = parachuteSingle_4293611857
+	link = Decoupler.1p5_4293611858
+	attN = top,parachuteSingle_4293611857_0|1|0_0|1|0_0|1|0_0|1|0
+	attN = bottom,Decoupler.1p5_4293611858_0|-0.5|0_0|-1|0_0|-0.5|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -54,19 +54,8 @@ PART
 	RESOURCE
 	{
 		name = ElectricCharge
-		amount = 50
-		maxAmount = 50
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-	RESOURCE
-	{
-		name = Ablator
-		amount = 20
-		maxAmount = 20
+		amount = 150
+		maxAmount = 150
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -76,12 +65,12 @@ PART
 }
 PART
 {
-	part = parachuteSingle_4291764687
+	part = parachuteSingle_4293611857
 	partName = Part
-	persistentId = 1710909879
-	pos = 0,14.2777011,0
+	persistentId = 122652712
+	pos = 0,15.2464511,0
 	attPos = 0,0,0
-	attPos0 = 0,1.0400811,0
+	attPos0 = 0,1.0150811,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -91,7 +80,7 @@ PART
 	rigidAttachment = False
 	istg = 0
 	resPri = 0
-	dstg = 2
+	dstg = 0
 	sidx = 0
 	sqor = 0
 	sepI = -1
@@ -100,7 +89,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,kv2Pod_4291764686_0|-0.0150811|0_0|-1|0_0|-0.0150811|0_0|-1|0
+	attN = bottom,Mk2Pod_4293611856_0|-0.0150811|0_0|-1|0_0|-0.0150811|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -113,12 +102,12 @@ PART
 }
 PART
 {
-	part = Decoupler.1p5_4291764688
+	part = Decoupler.1p5_4293611858
 	partName = Part
-	persistentId = 1023649317
-	pos = 0,12.48762,0
+	persistentId = 772565714
+	pos = 0,13.65637,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.75,0
+	attPos0 = 0,-0.575,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -128,7 +117,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 3
+	dstg = 1
 	sidx = 0
 	sqor = 1
 	sepI = 1
@@ -137,9 +126,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Size1p5.Size1.Adapter.02_4291764689
-	attN = top,kv2Pod_4291764686_0|0.075|0_0|1|0_0|0.075|0_0|1|0
-	attN = bottom,Size1p5.Size1.Adapter.02_4291764689_0|-0.075|0_0|-1|0_0|-0.075|0_0|-1|0
+	link = Size1p5.Tank.02_4293611859
+	attN = top,Mk2Pod_4293611856_0|0.075|0_0|1|0_0|0.075|0_0|1|0
+	attN = bottom,Size1p5.Tank.02_4293611859_0|-0.075|0_0|-1|0_0|-0.075|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -152,12 +141,12 @@ PART
 }
 PART
 {
-	part = Size1p5.Size1.Adapter.02_4291764689
+	part = Size1p5.Tank.02_4293611859
 	partName = Part
-	persistentId = 744668812
-	pos = 0,12.178245,0
+	persistentId = 1081156872
+	pos = 0,13.11262,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.309375,0
+	attPos0 = 0,-0.54375,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -167,7 +156,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -176,9 +165,15 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Size1p5.Tank.01_4291764690
-	attN = top,Decoupler.1p5_4291764688_0|0.234375|0_0|1|0_0|0.234375|0_0|1|0
-	attN = bottom,Size1p5.Tank.01_4291764690_0|-0.234375|0_0|-1|0_0|-0.234375|0_0|-1|0
+	link = LiquidEngineLV-T91_4293611860
+	link = monopropMiniSphere_4293611861
+	link = monopropMiniSphere_4293611862
+	link = RCSblock.01.small_4293611863
+	link = RCSblock.01.small_4293611864
+	link = RCSblock.01.small_4293611865
+	link = RCSblock.01.small_4293611866
+	attN = top,Decoupler.1p5_4293611858_0|0.46875|0_0|1|0_0|0.46875|0_0|1|0
+	attN = bottom,LiquidEngineLV-T91_4293611860_0|-0.46875|0_0|-1|0_0|-0.46875|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -191,8 +186,8 @@ PART
 	RESOURCE
 	{
 		name = LiquidFuel
-		amount = 72
-		maxAmount = 72
+		amount = 198
+		maxAmount = 198
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -202,8 +197,8 @@ PART
 	RESOURCE
 	{
 		name = Oxidizer
-		amount = 88
-		maxAmount = 88
+		amount = 242
+		maxAmount = 242
 		flowState = True
 		isTweakable = True
 		hideFlow = False
@@ -213,12 +208,12 @@ PART
 }
 PART
 {
-	part = Size1p5.Tank.01_4291764690
+	part = LiquidEngineLV-T91_4293611860
 	partName = Part
-	persistentId = 465601633
-	pos = 0,11.709495,0
+	persistentId = 519762980
+	pos = 0,11.80359,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.46875,0
+	attPos0 = 0,-1.30903,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -226,26 +221,237 @@ PART
 	symMethod = Radial
 	autostrutMode = Off
 	rigidAttachment = False
-	istg = 1
+	istg = 2
 	resPri = 0
-	dstg = 4
-	sidx = -1
-	sqor = -1
+	dstg = 2
+	sidx = 1
+	sqor = 2
 	sepI = 1
 	attm = 0
 	sameVesselCollision = False
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = LiquidEngineLV-T91_4291764691
-	link = monopropMiniSphere_4291764692
-	link = monopropMiniSphere_4291764693
-	link = RCSBlock.v2_4291764694
-	link = RCSBlock.v2_4291764695
-	link = RCSBlock.v2_4291764696
-	link = RCSBlock.v2_4291764697
-	attN = top,Size1p5.Size1.Adapter.02_4291764689_0|0.234375|0_0|1|0_0|0.234375|0_0|1|0
-	attN = bottom,LiquidEngineLV-T91_4291764691_0|-0.234375|0_0|-1|0_0|-0.234375|0_0|-1|0
+	link = Size1p5.Strut.Decoupler_4293611867
+	attN = top,Size1p5.Tank.02_4293611859_0|0.84028|0_0|1|0_0|0.84028|0_0|1|0
+	attN = bottom,Size1p5.Strut.Decoupler_4293611867_0|-1.635|0_0|-1|0_0|-1.635|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Size1p5.Strut.Decoupler_4293611867
+	partName = Part
+	persistentId = 569220290
+	pos = 0,9.91859,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.885,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 3
+	sidx = 0
+	sqor = 2
+	sepI = 2
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Size1p5.Tank.03_4293611868
+	attN = top,LiquidEngineLV-T91_4293611860_0|0.25|0_0|1|0_0|0.25|0_0|1|0
+	attN = bottom,Size1p5.Tank.03_4293611868_0|-0.25|0_0|-1|0_0|-0.25|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Size1p5.Tank.03_4293611868
+	partName = Part
+	persistentId = 648721998
+	pos = 0,8.73109,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.1875,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 2
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = LiquidEngineRK-7_4293611869
+	attN = top,Size1p5.Strut.Decoupler_4293611867_0|0.9375|0_0|1|0_0|0.9375|0_0|1|0
+	attN = bottom,LiquidEngineRK-7_4293611869_0|-0.9375|0_0|-1|0_0|-0.9375|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 405
+		maxAmount = 405
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 495
+		maxAmount = 495
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = LiquidEngineRK-7_4293611869
+	partName = Part
+	persistentId = 1723414393
+	pos = 0,7.04359,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.6875,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = 1
+	sqor = 3
+	sepI = 2
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Size1p5.Strut.Decoupler_4293611870
+	attN = top,Size1p5.Tank.03_4293611868_0|0.75|0_0|1|0_0|0.75|0_0|1|0
+	attN = bottom,Size1p5.Strut.Decoupler_4293611870_0|-1.125|0_0|-1|0_0|-1.125|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Size1p5.Strut.Decoupler_4293611870
+	partName = Part
+	persistentId = 985268764
+	pos = 0,5.66859,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.375,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 5
+	sidx = 0
+	sqor = 3
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Size1p5.Tank.01_4293611871
+	attN = top,LiquidEngineRK-7_4293611869_0|0.25|0_0|1|0_0|0.25|0_0|1|0
+	attN = bottom,Size1p5.Tank.01_4293611871_0|-0.25|0_0|-1|0_0|-0.25|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Size1p5.Tank.01_4293611871
+	partName = Part
+	persistentId = 1344502742
+	pos = 0,5.184215,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.484375,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 6
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Size1p5.Tank.03_4293611872
+	attN = top,Size1p5.Strut.Decoupler_4293611870_0|0.234375|0_0|1|0_0|0.234375|0_0|1|0
+	attN = bottom,Size1p5.Tank.03_4293611872_0|-0.234375|0_0|-1|0_0|-0.234375|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -280,229 +486,12 @@ PART
 }
 PART
 {
-	part = LiquidEngineLV-T91_4291764691
+	part = Size1p5.Tank.03_4293611872
 	partName = Part
-	persistentId = 276239612
-	pos = 0,10.63484,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.074655,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 2
-	resPri = 0
-	dstg = 4
-	sidx = 1
-	sqor = 2
-	sepI = 1
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = Decoupler.1p5_4291764698
-	attN = top,Size1p5.Tank.01_4291764690_0|0.84028|0_0|1|0_0|0.84028|0_0|1|0
-	attN = bottom,Decoupler.1p5_4291764698_0|-1.635|0_0|-1|0_0|-1.635|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = Decoupler.1p5_4291764698
-	partName = Part
-	persistentId = 1644057980
-	pos = 0,8.92484,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.71,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 2
-	resPri = 0
-	dstg = 5
-	sidx = 0
-	sqor = 2
-	sepI = 2
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = Size1p5.Tank.03_4291764699
-	attN = top,LiquidEngineLV-T91_4291764691_0|0.075|0_0|1|0_0|0.075|0_0|1|0
-	attN = bottom,Size1p5.Tank.03_4291764699_0|-0.075|0_0|-1|0_0|-0.075|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = Size1p5.Tank.03_4291764699
-	partName = Part
-	persistentId = 1312535156
-	pos = 0,7.91234,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.0125,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 2
-	resPri = 0
-	dstg = 6
-	sidx = -1
-	sqor = -1
-	sepI = 2
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = LiquidEngineRK-7_4291764700
-	attN = top,Decoupler.1p5_4291764698_0|0.9375|0_0|1|0_0|0.9375|0_0|1|0
-	attN = bottom,LiquidEngineRK-7_4291764700_0|-0.9375|0_0|-1|0_0|-0.9375|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	RESOURCE
-	{
-		name = LiquidFuel
-		amount = 405
-		maxAmount = 405
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-	RESOURCE
-	{
-		name = Oxidizer
-		amount = 495
-		maxAmount = 495
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-}
-PART
-{
-	part = LiquidEngineRK-7_4291764700
-	partName = Part
-	persistentId = 961725795
-	pos = 0,6.22484,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.6875,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 3
-	resPri = 0
-	dstg = 6
-	sidx = 1
-	sqor = 3
-	sepI = 2
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = Decoupler.1p5_4291764701
-	attN = top,Size1p5.Tank.03_4291764699_0|0.75|0_0|1|0_0|0.75|0_0|1|0
-	attN = bottom,Decoupler.1p5_4291764701_0|-1.125|0_0|-1|0_0|-1.125|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = Decoupler.1p5_4291764701
-	partName = Part
-	persistentId = 1525946000
-	pos = 0,5.02484,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.2,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 3
-	resPri = 0
-	dstg = 7
-	sidx = 0
-	sqor = 3
-	sepI = 3
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = Size1p5.Tank.03_4291764702
-	attN = top,LiquidEngineRK-7_4291764700_0|0.075|0_0|1|0_0|0.075|0_0|1|0
-	attN = bottom,Size1p5.Tank.03_4291764702_0|-0.075|0_0|-1|0_0|-0.075|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-}
-PART
-{
-	part = Size1p5.Tank.03_4291764702
-	partName = Part
-	persistentId = 1192355822
+	persistentId = 1438086928
 	pos = 0,4.01234,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.0125,0
+	attPos0 = 0,-1.171875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -512,7 +501,7 @@ PART
 	rigidAttachment = False
 	istg = 3
 	resPri = 0
-	dstg = 8
+	dstg = 6
 	sidx = -1
 	sqor = -1
 	sepI = 3
@@ -521,9 +510,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = LiquidEngineLV-TX87_4291764703
-	attN = top,Decoupler.1p5_4291764701_0|0.9375|0_0|1|0_0|0.9375|0_0|1|0
-	attN = bottom,LiquidEngineLV-TX87_4291764703_0|-0.9375|0_0|-1|0_0|-0.9375|0_0|-1|0
+	link = LiquidEngineLV-TX87_4293611873
+	attN = top,Size1p5.Tank.01_4293611871_0|0.9375|0_0|1|0_0|0.9375|0_0|1|0
+	attN = bottom,LiquidEngineLV-TX87_4293611873_0|-0.9375|0_0|-1|0_0|-0.9375|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -558,9 +547,9 @@ PART
 }
 PART
 {
-	part = LiquidEngineLV-TX87_4291764703
+	part = LiquidEngineLV-TX87_4293611873
 	partName = Part
-	persistentId = 1032398656
+	persistentId = 1749654142
 	pos = 0,2.307,0
 	attPos = 0,0,0
 	attPos0 = 0,-1.70534,0
@@ -573,7 +562,7 @@ PART
 	rigidAttachment = False
 	istg = 4
 	resPri = 0
-	dstg = 8
+	dstg = 6
 	sidx = 0
 	sqor = 4
 	sepI = 3
@@ -582,7 +571,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = top,Size1p5.Tank.03_4291764702_0|0.76784|0_0|1|0_0|0.76784|0_0|1|0
+	attN = top,Size1p5.Tank.03_4293611872_0|0.76784|0_0|1|0_0|0.76784|0_0|1|0
 	EVENTS
 	{
 	}
@@ -596,7 +585,7 @@ PART
 	{
 		name = ModuleEngines
 		isEnabled = True
-		thrustPercentage = 83
+		thrustPercentage = 89.5
 		stagingEnabled = True
 		EVENTS
 		{
@@ -611,12 +600,12 @@ PART
 }
 PART
 {
-	part = monopropMiniSphere_4291764692
+	part = monopropMiniSphere_4293611861
 	partName = Part
-	persistentId = 515145045
-	pos = 1.1175,11.6391825,0
+	persistentId = 781229460
+	pos = 1.1175,12.971995,0
 	attPos = 0,0,0
-	attPos0 = 1.1175,-0.0703125,0
+	attPos0 = 1.1175,-0.140625,0
 	rot = 0,1,0,0
 	attRot = 0,0,0,1
 	attRot0 = 0,1,0,0
@@ -626,7 +615,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -635,8 +624,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = monopropMiniSphere_4291764693
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = monopropMiniSphere_4293611862
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}
@@ -660,12 +649,12 @@ PART
 }
 PART
 {
-	part = monopropMiniSphere_4291764693
+	part = monopropMiniSphere_4293611862
 	partName = Part
-	persistentId = 1895694569
-	pos = -1.1175,11.6391825,0
+	persistentId = 432374152
+	pos = -1.1175,12.971995,0
 	attPos = 0,0,0
-	attPos0 = -1.1175,-0.0703125,0
+	attPos0 = -1.1175,-0.140625,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -675,7 +664,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -684,8 +673,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = monopropMiniSphere_4291764692
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = monopropMiniSphere_4293611861
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}
@@ -709,12 +698,12 @@ PART
 }
 PART
 {
-	part = RCSBlock.v2_4291764694
+	part = RCSblock.01.small_4293611863
 	partName = Part
-	persistentId = 1095010321
-	pos = 0.6567254,11.85012,0.6567254
+	persistentId = 1958755407
+	pos = 0.6629126,13.39387,0.6629126
 	attPos = 0,0,0
-	attPos0 = 0.6567254,0.140625,0.6567254
+	attPos0 = 0.6629126,0.28125,0.6629126
 	rot = 0,0.9238795,0,0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,0.9238795,0,0.3826834
@@ -724,7 +713,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -733,10 +722,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSBlock.v2_4291764695
-	sym = RCSBlock.v2_4291764696
-	sym = RCSBlock.v2_4291764697
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = RCSblock.01.small_4293611864
+	sym = RCSblock.01.small_4293611865
+	sym = RCSblock.01.small_4293611866
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}
@@ -749,12 +738,12 @@ PART
 }
 PART
 {
-	part = RCSBlock.v2_4291764695
+	part = RCSblock.01.small_4293611864
 	partName = Part
-	persistentId = 1941398222
-	pos = 0.6567254,11.85012,-0.6567254
+	persistentId = 1402078930
+	pos = 0.6629126,13.39387,-0.6629126
 	attPos = 0,0,0
-	attPos0 = 0.6567254,0.140625,-0.6567254
+	attPos0 = 0.6629126,0.28125,-0.6629126
 	rot = 0,0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,0.9238795,0,-0.3826834
@@ -764,7 +753,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -773,10 +762,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSBlock.v2_4291764694
-	sym = RCSBlock.v2_4291764696
-	sym = RCSBlock.v2_4291764697
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = RCSblock.01.small_4293611863
+	sym = RCSblock.01.small_4293611865
+	sym = RCSblock.01.small_4293611866
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}
@@ -789,12 +778,12 @@ PART
 }
 PART
 {
-	part = RCSBlock.v2_4291764696
+	part = RCSblock.01.small_4293611865
 	partName = Part
-	persistentId = 684313906
-	pos = -0.6567254,11.85012,-0.6567254
+	persistentId = 545971224
+	pos = -0.6629126,13.39387,-0.6629126
 	attPos = 0,0,0
-	attPos0 = -0.6567254,0.140625,-0.6567254
+	attPos0 = -0.6629126,0.28125,-0.6629126
 	rot = 0,-0.3826834,0,0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.3826834,0,0.9238795
@@ -804,7 +793,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -813,10 +802,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSBlock.v2_4291764694
-	sym = RCSBlock.v2_4291764695
-	sym = RCSBlock.v2_4291764697
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = RCSblock.01.small_4293611863
+	sym = RCSblock.01.small_4293611864
+	sym = RCSblock.01.small_4293611866
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}
@@ -829,12 +818,12 @@ PART
 }
 PART
 {
-	part = RCSBlock.v2_4291764697
+	part = RCSblock.01.small_4293611866
 	partName = Part
-	persistentId = 1590557164
-	pos = -0.6567254,11.85012,0.6567254
+	persistentId = 1222501771
+	pos = -0.6629126,13.39387,0.6629126
 	attPos = 0,0,0
-	attPos0 = -0.6567254,0.140625,0.6567254
+	attPos0 = -0.6629126,0.28125,0.6629126
 	rot = 0,0.3826834,0,0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,0.3826834,0,0.9238795
@@ -844,7 +833,7 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 4
+	dstg = 2
 	sidx = -1
 	sqor = -1
 	sepI = 1
@@ -853,10 +842,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = RCSBlock.v2_4291764694
-	sym = RCSBlock.v2_4291764695
-	sym = RCSBlock.v2_4291764696
-	srfN = srfAttach,Size1p5.Tank.01_4291764690
+	sym = RCSblock.01.small_4293611863
+	sym = RCSblock.01.small_4293611864
+	sym = RCSblock.01.small_4293611865
+	srfN = srfAttach,Size1p5.Tank.02_4293611859
 	EVENTS
 	{
 	}

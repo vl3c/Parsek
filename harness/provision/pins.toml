@@ -512,6 +512,18 @@ downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/relea
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
 
+[felineutilityrovers]
+# Feline Utility Rovers 1.3.6 (Nils277): rover bodies, hover engines and a boat engine (todo
+# FELINE-ROVER-PARTS). CC-BY-NC-4.0, so its files are never committed here. Compared with the source
+# repository on 2026-12-28: the DLL decompiles to the source, the parts are the same files. The loose
+# KSPModFileLocalizer.dll of the zip, which only localizes file names, stays out. 49953753 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.6"
+downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/1.3.6/Feline_Utility_Rovers-1.3.6.zip"
+sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
+gamedataFolders = ["KerbetrotterLtd"]
+
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
 # PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
@@ -603,6 +615,18 @@ version = "7.17"
 downloadUrl = "https://github.com/snjo/Firespitter/releases/download/v7.17/Firespitter_7.17.zip"
 sha256 = "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc"
 gamedataFolders = ["Firespitter"]
+
+[kerbalaircraftexpansion]
+# Kerbal Aircraft Expansion /L 2.8.1.2 (Lisias' continuation): propeller engines, a jump jet, a
+# helicopter's rotors and a small fuselage, on Firespitter modules, so it needs the firespitter
+# pin. Its files are the ones of the tagged source (compared 2026-12-28, KAX.dll by decompiling).
+# Code SKL-1.0 or GPL-2.0, assets under the LICENSE.KAX in the zip. 31053243 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.8.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/KAX/releases/download/RELEASE/2.8.1.2/KAX-2.8.1.2.zip"
+sha256 = "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2"
+gamedataFolders = ["KAX"]
 
 [interstellarfuelswitch]
 # Interstellar Fuel Switch 3.30.0 (FreeThinker): tanks that switch their contents and texture.
@@ -830,6 +854,17 @@ downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zi
 sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
 gamedataFolders = ["KAS"]
 
+[ksptethers]
+# KSP Tethers 1.1.0 (CritZit): safety lines of kerbals on EVA and cables between ships (todo
+# KSP-TETHERS-NOT-ON-REPLAYS). MIT. The digest is the one CKAN records. Needs only ModuleManager.
+# 96193 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.0"
+downloadUrl = "https://github.com/CritZitGaming/KSP-Tethers/releases/download/v1.1.0/KSPTethers-1.1.0.zip"
+sha256 = "697cb62390d097a47987944e15b5254ddaf42de5b96bae97a164ce4a607e4227"
+gamedataFolders = ["KSPTethers"]
+
 [hullcamvds]
 # HullcamVDS Continued 0.2.2.6 (linuxgurugamer, GPLv3): cameras mounted on parts, and a NavCam on
 # stock's docking ports (todo HULLCAM-CAMERAS-IN-WATCH). It needs ModuleManager (dev install).
@@ -852,6 +887,19 @@ version = "1.9.2"
 downloadUrl = "https://github.com/linuxgurugamer/kerbal-impact/releases/download/1.9.2/Impact-1.12.5-1.9.2.zip"
 sha256 = "7d0b7eb5766b4621833cea581c38e7361a4e49305cba3e796bb15691af4c065c"
 gamedataFolders = ["Impact"]
+
+[flexibledocking]
+# Flexible Docking 8.0.1.1 (DMagic, now linuxgurugamer, MIT): docking tubes that bend to the other
+# port (todo FLEXIBLE-DOCKING-TUBE). It needs ModuleManager (dev install).
+# The tag 8.0.1.1 is the commit whose source was read (dd35ec4). 1544347 bytes, checksum as GitHub
+# lists it. Its one DLL was decompiled and read against that source on 2026-12-28: the same code, no
+# network, file or process call; parts, models and textures are byte-identical to the repository.
+mode = "release"
+kind = "gamedata-mod"
+version = "8.0.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/KSP_Flexible_Docking/releases/download/8.0.1.1/FlexoDocking-1.12.0-8.0.1.1.zip"
+sha256 = "e49e1240f06f9a8dd117c19d016ce9cc5918fa49d5ad396365f8d7bbfc1a51f6"
+gamedataFolders = ["FlexoDocking"]
 
 [trajectories]
 # Trajectories 2.4.5.6 (linuxgurugamer, GPLv3): the path prediction mod the owner plays with
@@ -891,6 +939,33 @@ downloadUrl = "https://github.com/jrbudda/KerbalEngineer/releases/download/1.1.9
 sha256 = "821e5b8a4af1c4af87b1e6aadd02ee9662be78ab3343844f9711c324aa3c2a3a"
 gamedataFolders = ["KerbalEngineer"]
 
+[kerbalalarmclock]
+# Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, MIT): its "Jump to Ship" button (todo
+# KAC-JUMP-TO-SHIP-SKIPS-GATES). It needs ToolbarControl and ClickThroughBlocker, both dev-sourced
+# on this profile, and adds no parts. The checksum is also CKAN's.
+# Zip layout confirmed at the download of 2026-12-28: GameData/TriggerTech/KerbalAlarmClock/ only.
+# 1484655 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.14.2.7"
+downloadUrl = "https://github.com/linuxgurugamer/KerbalAlarmClock/releases/download/3.14.2.7/KerbalAlarmClock-1.12.5-3.14.2.7.zip"
+sha256 = "cdc06631ce478de4656d309ed04df08a2ebeb19e1d3b7fe79b221e38c1e04410"
+gamedataFolders = ["TriggerTech"]
+
+[kerballoons]
+# KerBalloons Continued 0.6.0.1 (linuxgurugamer/KerballoonsReinflated, MIT): balloons that lift a ship
+# through the air of Kerbin, Duna, Eve and Laythe, parachutes and service bays (todo KERBALLOONS-SUPPORT,
+# owner go 2026-12-28). It needs ModuleManager, B9PartSwitch, ToolbarControl, ClickThroughBlocker and
+# SpaceTuxLibrary (dev install). Its source was read whole and the DLL decompiles to it; the checksum is
+# also CKAN's. It keeps its balloon table under its own PluginData and writes nothing there.
+# Zip layout confirmed at the download of 2026-12-28: GameData/KerBalloons/. 2157732 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.0.1"
+downloadUrl = "https://github.com/linuxgurugamer/KerballoonsReinflated/releases/download/0.6.0.1/KerBalloons-1.12.0-0.6.0.1.zip"
+sha256 = "9c669aaa824b78deae9b16d19735d8fffa8e05d971be0bda892fa90f7bdf6f0c"
+gamedataFolders = ["KerBalloons"]
+
 [easyvesselswitch]
 # Easy Vessel Switch 2.3 (ihsoft, Unlicense): Alt + click on a ship switches to it, O + click aims
 # the camera at a part (todo EASY-VESSEL-SWITCH-SKIPS-GATES). It needs no other mod and adds no parts;
@@ -903,6 +978,89 @@ version = "2.3"
 downloadUrl = "https://github.com/ihsoft/EasyVesselSwitch/releases/download/2.3/EasyVesselSwitch_v2.3.zip"
 sha256 = "420576178a60c8259f4d147cb3de2e483a0800fdcc2e663e9b5a3583d7bb9ed4"
 gamedataFolders = ["EasyVesselSwitch"]
+
+[crewmanifest]
+# Crew Manifest 6.5.2 (linuxgurugamer, MIT): fills, moves and edits the crew of the ship on the pad
+# (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). It needs ToolbarController, ClickThroughBlocker (dev
+# install) and SpaceTuxLibrary (pinned here), and has no parts. 29702 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.5.2"
+downloadUrl = "https://github.com/linuxgurugamer/CrewManifest/releases/download/6.5.2/CrewManifest-1.12.5-6.5.2.zip"
+sha256 = "fc1cb2170acbc8bfe6da82836567931164ac38dae8c01dc812d9d9aab5c79dc1"
+gamedataFolders = ["CrewManifest"]
+
+[freeiva]
+# FreeIva 0.2.20.2 (FirstPersonKSP, GPL-2.0): a kerbal floats through the cabins and takes another
+# seat (todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL). It needs ModuleManager (dev install), changes cabins
+# and adds one docking port patch, no parts. The checksum is also CKAN's. Named by the owner for the
+# test copies on 2026-12-28. 22696608 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.20.2"
+downloadUrl = "https://github.com/FirstPersonKSP/FreeIva/releases/download/0.2.20.2/FreeIva-0.2.20.2.zip"
+sha256 = "d5c2efb437dd2c05095d34adb6df33485d6dce15a66b79f2d012fb8af3133f73"
+gamedataFolders = ["FreeIva"]
+
+[shipmanifest]
+# Ship Manifest 6.0.8.0 (PapaJoesSoup, CC-BY-NC-SA-4.0): moves, fills, edits and hires crew and pumps
+# resources (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no other mod and has no parts. The
+# checksum is also CKAN's. 728720 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.0.8.0"
+downloadUrl = "https://github.com/PapaJoesSoup/ShipManifest/releases/download/6.0.8.0/ShipManifest-6.0.8.0_20230428190356.zip"
+sha256 = "298f9a141d0d1bb51d07c2238a8f998cd831e3177f3ef415281a8da9367d0173"
+gamedataFolders = ["ShipManifest"]
+
+[trphire]
+# TRP-Hire 0.6.11.1 (linuxgurugamer/PHS, MIT): replaces the applicant list of the Astronaut Complex
+# with a hire of up to 20 kerbals at one price (todo CREW-MODS-SKIP-THE-KERBAL-RULES). It needs no
+# other mod and has no parts. The checksum is also CKAN's. 34482 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.11.1"
+downloadUrl = "https://github.com/linuxgurugamer/PHS/releases/download/0.6.11.1/TRP-Hire-1.12.5-0.6.11.1.zip"
+sha256 = "333076b22cbd23baeb3e2bf1dc1c68efb8bd46852306051e66209d0a8b7601f2"
+gamedataFolders = ["TRP-Hire"]
+
+[dockrotate]
+# Dock Rotate 1.12.1.57 (peteletroll, MIT; file name 1.12.5.57): turns docked ships and motor parts
+# (todo DOCK-ROTATE-TURNS). Its ModuleManager patch adds ModuleDockRotate to every docking port; the
+# ModuleManager 4.2.3 it bundles stays in the zip. Read before it was pinned: the
+# release DLL, decompiled, matches the tag's source. The checksum is also CKAN's. Zip layout
+# confirmed at the download of 2026-12-28: GameData/DockRotate/. 278021 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.1.57"
+downloadUrl = "https://github.com/peteletroll/DockRotate/releases/download/v1.12.1.57/DockRotate-1.12.5.57.zip"
+sha256 = "bd8168fc57b02fd5664c373c4772fccca61db194745901b1fe70326787df5aff"
+gamedataFolders = ["DockRotate"]
+
+[haystack]
+# Haystack Continued 0.5.7.7 (linuxgurugamer, MIT): a searchable ship list with its own Go and
+# Terminate buttons (todo HAYSTACK-LIST-SKIPS-THE-RULES). It needs Toolbar Controller and Click Through
+# Blocker, which every profile has, and adds no parts; its window stays closed until its button is
+# pressed. The code in the released DLL was compared with the public source on 2026-12-28: the same.
+# Zip layout confirmed at the download of 2026-12-28: GameData/HaystackContinued/. 129324 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.7.7"
+downloadUrl = "https://github.com/linuxgurugamer/HaystackContinued/releases/download/0.5.7.7/HaystackContinued-1.12.5-0.5.7.7.zip"
+sha256 = "6de8bf877357c2e5352d3a08aeb866ca5f44e0b95d4ecddafa9c4e6a62e605fe"
+gamedataFolders = ["HaystackContinued"]
+
+[trackingstationevolved]
+# Tracking Station Evolved 1.0.9.2 (linuxgurugamer, MIT): draws its own ship list in place of the
+# Tracking Station's (lane PP-133). It needs no other mod, adds no parts and does nothing in any
+# other scene. The code in the released DLL was compared with the public source on 2026-12-28: the same.
+# Zip layout confirmed at the download of 2026-12-28: GameData/TrackingStationEvolved/. 118839 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.9.2"
+downloadUrl = "https://github.com/linuxgurugamer/KSP_BetterTracking/releases/download/1.0.9.2/TrackingStationEvolved-1.12.5-1.0.9.2.zip"
+sha256 = "bef8161c10e982dfe034a52e2de85a0d36619f3280decd0f3a84f1ad2a47b6a1"
+gamedataFolders = ["TrackingStationEvolved"]
 
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
@@ -941,6 +1099,27 @@ version = "1.0.11"
 downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/v1.0.11/DockingFunctions_v1.0.11.zip"
 sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
 gamedataFolders = ["DockingFunctions"]
+
+[ircanadarm]
+# IR-Canadarm 1.0.3: the robot arms of the Shuttle and the station, with their latching ends and
+# grapple fixtures (todo INFERNAL-ROBOTICS-CONNECTION-PACKS). Parts only; its licence is
+# restricted, so none of its files is ever committed. 1480726 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.3"
+downloadUrl = "https://github.com/meirumeiru/IR-Canadarm/releases/download/v1.0.3/IR-Canadarm_v1.0.3.zip"
+sha256 = "ea370bd5fbfbd6f1cdad566dafdf6574deb858d9007f64861c566e70c97e0c69"
+gamedataFolders = ["IRCanadarm"]
+
+[irkinematics]
+# IR-Kinematics 1.0.307: a window that moves a whole arm to a point through the servos' own
+# interface. No parts. 128441 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.307"
+downloadUrl = "https://github.com/meirumeiru/IR-Kinematics/releases/download/v1.0.307/IR-Kinematics_v1.0.307.zip"
+sha256 = "53bf047677181252c04a46dfee23d06542201d9d54e8e248b07092ffc0295a9e"
+gamedataFolders = ["IRKinematics"]
 
 # ---------------------------------------------------------------------------
 # Procedural part mods of modded-procedural (2026-12-23, todo PROCEDURAL-PART-SUPPORT). Each
@@ -1202,6 +1381,30 @@ downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/downloa
 sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
 gamedataFolders = ["000_USITools"]
 
+[starshipexpansion]
+# Starship Expansion Project 3.4.0 (Kari1407), the ship and its booster. Art and plugin All
+# Rights Reserved, source to view only: nothing of it is in this repository. The plugin comes
+# only in the release zip; its code equals the source at the tag (compared 2026-12-28).
+# 647045991 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.0"
+downloadUrl = "https://github.com/Kari1407/Starship-Expansion-Project/releases/download/v3.4.0/Starship-Expansion-Project-3.4.0.zip"
+sha256 = "0c3f862f5766e6032962d0a2f9540108c225f09565f935e3f2d5bcfa17142779"
+gamedataFolders = ["StarshipExpansionProject"]
+
+[starshiplaunchexpansion]
+# Starship Launch Expansion 0.5 (SAMCG14), the launch tower. All Rights Reserved: nothing of it is
+# in this repository. GitHub has no release zip, so this is the repository's archive at the 0.5
+# commit; its plugin equals the source beside it (compared 2026-12-28). 16142248 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5"
+downloadUrl = "https://codeload.github.com/SAMCG14/StarshipLaunchExpansion/zip/2ae58f0f9133c7ec56ee39ad0c074b859d44388c"
+sha256 = "150de5147babb341d88b3397639362ff8219e61b2d5059ed2943bfced8a670ae"
+gamedataRoot = "StarshipLaunchExpansion-2ae58f0f9133c7ec56ee39ad0c074b859d44388c/GameData"
+gamedataFolders = ["StarshipLaunchExpansion"]
+
 [kerbalfoundries]
 # Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
 # repulsors. CC-BY-NC-SA-4.0. The KSPWheel and Textures Unlimited copies its zip bundles stay in
@@ -1266,6 +1469,17 @@ downloadUrl = "https://github.com/Phantomical/BurstPQS/releases/download/v1.0.36
 sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
+[spaceweatherdecay]
+# Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach, MIT), for lane PP-134 (todo
+# ORBIT-DECAY-MODS-MOVE-REPLAYS). Compared with its source at the tag (c017f342) on 2026-12-28: all
+# 155 methods identical, no network, no Harmony. It needs ClickThroughBlocker. 56335 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.1.0"
+downloadUrl = "https://github.com/Aebestach/SpaceWeatherAndAtmosphericOrbitalDecay/releases/download/v3.1.0/SWAOD.v.3.1.0.zip"
+sha256 = "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"
+gamedataFolders = ["SpaceWeatherAndAtmosphericOrbitalDecay"]
+
 [kspburst]
 # KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite), for BurstPQS and Ferram. It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.
@@ -1312,6 +1526,18 @@ downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/relea
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
 
+[bonvoyage]
+# BonVoyage 1.5.1.4 (LisiasT's edition): rovers and boats with an order drive while the player is
+# away; on modded-background (2026-12-28, todo BONVOYAGE-DRIVES-NOT-RECORDED). GPL-3.0, source read
+# at the tag and the release's DLL compared with it. Needs ModuleManager. The zip is a release
+# asset of the repository; its name is the author's. 179132 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.1.4"
+downloadUrl = "https://github.com/net-lisias-ksp/BonVoyage/releases/download/RELEASE/1.5.1.4/BonVoyage-1.5.1.4-SpaceDock.zip"
+sha256 = "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"
+gamedataFolders = ["BonVoyage"]
+
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
 mode = "release"
@@ -1320,6 +1546,35 @@ version = "1.12.1-257"
 downloadUrl = "https://github.com/Kopernicus/Kopernicus/releases/download/release-257/Kopernicus-1.12.1-257.zip"
 sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
+
+[sigmadimensions]
+# Sigma Dimensions 0.11.7 (R-T-B's continuation): resizes the planets of any Kopernicus system (todo
+# RESCALED-SYSTEMS-SUPPORT). Its source is public, its licence is All Rights Reserved, so its files are
+# never committed here. Digest from CKAN's metadata, equal to one download of 2026-12-28. The zip also
+# carries SigmaDimensions_BurstPQS.dll, which needs BurstPQS: this pin takes the entries it needs one by
+# one. 60559 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.11.7"
+downloadUrl = "https://github.com/R-T-B/Sigma-Dimensions/releases/download/0.11.7/SigmaDimensions.v0.11.7.zip"
+sha256 = "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"
+gamedataFolders = ["SigmaDimensions/Plugins/SigmaDimensions.dll", "SigmaDimensions/Configs", "SigmaDimensions/Settings.cfg"]
+
+# ---------------------------------------------------------------------------
+# The range mod of modded-range (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT).
+# ---------------------------------------------------------------------------
+
+[physicsrangeextender]
+# Physics Range Extender 1.22.0 (jrodrigv), Unlicense, source read at 7abbcd4. The digest is the one
+# CKAN records and the downloaded zip hashes to it; its DLL (sha256 f32b42ad...) is the repository's
+# own byte for byte, and that decompiles to the same code as a build of the source. No dependencies.
+# The bundled settings.cfg is the mod's default: 100 km, ground builder on. 23285 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.22.0"
+downloadUrl = "https://github.com/jrodrigv/PhysicsRangeExtender/releases/download/1.22.0/PhysicsRangeExtender.1.22_11282026.zip"
+sha256 = "96cfacac37cddcd188ca1018d463941e769268168082ac514833a8bf1801d5f6"
+gamedataFolders = ["PhysicsRangeExtender"]
 
 # ---------------------------------------------------------------------------
 # Nertea's engines and tanks of modded-nertea (2026-12-24, todo NERTEA-PARTS-2). Each zip hashed to
@@ -1379,3 +1634,567 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[aviationlights]
+# Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo
+# MOD-LIGHTS-ON-REPLAYS). GitHub release asset; its AviationLights.dll decompiles to the tagged source.
+# Hash computed from that asset. 301054 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.2.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/AviationLights/releases/download/RELEASE/4.2.1.2/AviationLights-4.2.1.2.zip"
+sha256 = "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0"
+gamedataFolders = ["AviationLights"]
+
+[surfacelights]
+# Surface Mounted Lights 1.19 (ihsoft), CC-BY-NC-SA-4.0. GitHub release asset; its SurfaceLights.dll
+# decompiles to the tagged source. The zip also carries an old ModuleManager, which gamedataFolders
+# leaves out. Hash computed from that asset. 265863 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.19"
+downloadUrl = "https://github.com/ihsoft/SurfaceLights/releases/download/1.19/SurfaceLights_v1.19.zip"
+sha256 = "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1"
+gamedataFolders = ["SurfaceLights"]
+
+[enginelightrelit]
+# Engine Lighting Relit 1.6.4.1 (linuxgurugamer), MIT. GitHub release asset; its DLL decompiles to the
+# tagged source. Needs ToolbarController and ClickThroughBlocker, which stock-minimal sources from the
+# dev install. Hash computed from that asset. 25288 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.4.1"
+downloadUrl = "https://github.com/linuxgurugamer/EngineLightRelit/releases/download/1.6.4.1/EngineLightRelit-1.12.0-1.6.4.1.zip"
+sha256 = "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88"
+gamedataFolders = ["EngineLightRelit"]
+
+# ---------------------------------------------------------------------------
+# Sterling Systems, launch pads, the Raidernick packs and smaller part packs (2026-12-28, todo
+# STERLING-AND-SMALL-PACKS), of modded-sterling, modded-raidernick and modded-usi. Every plugin in
+# them has public source; what Parsek follows of it was read. Each zip hashed to the digest CKAN records for it when it
+# was downloaded. None of their files is ever committed here. ModuleManager and B9PartSwitch copies
+# the zips bundle stay in the zips.
+# ---------------------------------------------------------------------------
+
+[sterlingcore]
+# Sterling Systems 0.7 (JadeOfMaar), the plugin (two-way solar panels and radiators), resources and tank types.
+# Configs CC-BY-SA-4.0, models and textures all rights reserved; it names no licence for the
+# plugin, whose source is public. Its nine zips share one GameData folder, so each pin owns its
+# own subfolders.
+# 684362 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Core_0.7.zip"
+sha256 = "a4b150d8253a02b62b718fe727ed5d4ab95cfde35d4732d99e357f5403b99038"
+gamedataFolders = ["SterlingSystems/Agency"]
+
+[sterlingcommunication]
+# Sterling Systems 0.7 (JadeOfMaar), fixed antennas.
+# 2848413 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Communication_0.7.zip"
+sha256 = "dc7e5ff54d75678780e676aefa7ce2da700ae909ed88341a9732b3f16b20e0dc"
+gamedataFolders = ["SterlingSystems/Communication"]
+
+[sterlingelectrics]
+# Sterling Systems 0.7 (JadeOfMaar), generators, fuel cells, solar panels.
+# 37093546 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Electrics_0.7.zip"
+sha256 = "fdca2d92807fd46037e8a5c8a0bba4fa1ac3d614ba89e1b3a48402e57bc9a1a5"
+gamedataFolders = ["SterlingSystems/Electrics", "SterlingSystems/ElectricsFuelCell", "SterlingSystems/ElectricsPhotoVoltaic"]
+
+[sterlingengines]
+# Sterling Systems 0.7 (JadeOfMaar), engines and thermal nozzles.
+# 44447196 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Engines_0.7.zip"
+sha256 = "f286e3691319510d62e08afd913b8980792a2f950a6e84da18a56e8b54a9fe4e"
+gamedataFolders = ["SterlingSystems/Engines", "SterlingSystems/EnginesAntimatter", "SterlingSystems/EnginesFission", "SterlingSystems/EnginesFusion", "SterlingSystems/EnginesThermalNozzle"]
+
+[sterlingstructural]
+# Sterling Systems 0.7 (JadeOfMaar), structural parts.
+# 5852913 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Structural_0.7.zip"
+sha256 = "779e9da210f9313ca21f0c1264814e03b6e96912f0a90ff3878d4ad23169f854"
+gamedataFolders = ["SterlingSystems/Structural"]
+
+[sterlingtankage]
+# Sterling Systems 0.7 (JadeOfMaar), tanks.
+# 13592645 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Tankage_0.7.zip"
+sha256 = "9192ba16e98010ad6db7c9f32220d16d2d62782f2570fdf71a66e46d9b51a823"
+gamedataFolders = ["SterlingSystems/Tankage"]
+
+[sterlingthermals]
+# Sterling Systems 0.7 (JadeOfMaar), reactors and radiators.
+# 63148941 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Thermals_0.7.zip"
+sha256 = "d78ae202fa18505dcc04e55ea79d31340b91df986db2be6cf0af832d6c9aae82"
+gamedataFolders = ["SterlingSystems/Thermals", "SterlingSystems/ThermalsExotic", "SterlingSystems/ThermalsPower"]
+
+[sterlingutilities]
+# Sterling Systems 0.7 (JadeOfMaar), converters, printers and excavators.
+# 31994730 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_Utilities_0.7.zip"
+sha256 = "56ccb2e4efb9e90f7466523cced5be60048a9842f5bdcc3c489aaf5bbed6ccfd"
+gamedataFolders = ["SterlingSystems/Utilities", "SterlingSystems/UtilitiesConstruction"]
+
+[sterlingworldpower]
+# Sterling Systems 0.7 (JadeOfMaar), large ground solar panels, antennas and turbines.
+# 53024661 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.7"
+downloadUrl = "https://github.com/JadeOfMaar/SterlingSystems/releases/download/0.7/SterlingSystems_WorldPower_0.7.zip"
+sha256 = "df00a0ed669c8cd7158c868979d2bb7f3ac7f9bf4f86722c75b3c9823f72fb24"
+gamedataFolders = ["SterlingSystems/WorldPower"]
+
+[communityresourcepack]
+# Community Resource Pack 112.0.1 (UmbraSpaceIndustries), its own release: resource definitions only.
+# CC-BY-NC-SA-4.0. 36328 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/CommunityResourcePack/releases/download/v112.0.1/CommunityResourcePack_112.0.1.zip"
+sha256 = "e6c264137c391bd96b2cdd996b163ec4d7f200eccee0b2555edaf8bae19db2ed"
+gamedataFolders = ["CommunityResourcePack"]
+
+[modularlaunchpads]
+# AlphaMensae's Modular Launch Pads 2.9.1: launch towers, stands and swing arms. CC-BY-NC-SA-4.0. This
+# pin also owns the StagedAnimation 2.0 (KSP-RO) and CommunityCategoryKit its zip bundles.
+# 56192047 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.9.1"
+downloadUrl = "https://github.com/AlphaMensae/Modular-Launch-Pads/releases/download/2.9.1/ModularLaunchPads_v2.9.1.zip"
+sha256 = "ff7931a094437a661432ed4fc4998462b7157caa0c289e3086176247fc18a958"
+gamedataFolders = ["ModularLaunchPads", "StagedAnimation", "CommunityCategoryKit"]
+
+[fueltanksplus]
+# Fuel Tanks Plus 2.2.1.1. CC-BY-NC-SA.
+# 10011880 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/FuelTanksPlus/releases/download/2.2.1.1/FuelTanksPlus-1.12.5-2.2.1.1.zip"
+sha256 = "7281d5f2d50af4b7c6caa53738ce6c695891a2b5e7f7629610abc69fe74c7aa7"
+gamedataFolders = ["FuelTanksPlus"]
+
+[munarindustries]
+# Munar Industries Fuel Tank Expansion 0.9.7.1. CC-BY-NC-SA-4.0.
+# 9343608 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.7.1"
+downloadUrl = "https://github.com/linuxgurugamer/ModularFuelTankExpansion/releases/download/0.9.7.1/FuelTankExpansion-1.12.0-0.9.7.1.zip"
+sha256 = "71b41d1fecf08c7eb8e99b760471dd90e262dc209629fd7acece6b697c0de09f"
+gamedataFolders = ["MunarIndustries"]
+
+[rationalresourcesparts]
+# Rational Resources Parts 3.9 (JadeOfMaar): the part folder of the zip only. MIT.
+# 43920192 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.9"
+downloadUrl = "https://github.com/JadeOfMaar/RationalResources/releases/download/3.9/RationalResources-3.9.zip"
+sha256 = "edcc1fc28be81896274fada9ff8c14937d16fce3cf38341b78a52ae9b4367d5a"
+gamedataFolders = ["RationalResourcesParts"]
+
+[knes]
+# Knes 1.9.9: European rockets and spacecraft. CC-BY-NC-ND-4.0. Needs Waterfall.
+# 105142628 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.9.9"
+downloadUrl = "https://github.com/AstroWell/Knes/releases/download/v1.9.9/Knes_1.9.9.zip"
+sha256 = "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe"
+gamedataFolders = ["Knes"]
+
+[mk2lobes]
+# Mk2 Lobes 0.9.6 (JadeOfMaar): rounded Mk2 fuselage halves, a strutjet and two VTOL engines. CC-BY-
+# NC-SA-4.0. 4040831 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.9.6"
+downloadUrl = "https://github.com/JadeOfMaar/Mk2Lobes/releases/download/0.9.6/Mk2Lobes-0.9.6.zip"
+sha256 = "91516ab50c89af3611bf775588e976143edb5969d2d45b84605095f12c9ebef0"
+gamedataFolders = ["Mk2Lobes"]
+
+[moldavitemachines]
+# Moldavite Machines 1.5.1 (JadeOfMaar): greenhouses, bioreactors and supply tanks. CC-BY-NC-SA. The
+# zip also holds MoldaviteMachinesKerbalism, left out. 11192823 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.1"
+downloadUrl = "https://github.com/JadeOfMaar/MoldaviteMachines/releases/download/1.5.1/MoldaviteMachines-1.5.1.zip"
+sha256 = "ad06acda6a16378e5d93b9cbb87f9fef093119dc1edb1c0f5e7fc43441bd8214"
+gamedataFolders = ["MoldaviteMachines"]
+
+[teakettlercs]
+# Tea Kettle RCS 1.4 (JadeOfMaar): two steam thruster blocks. MIT. 1911445 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4"
+downloadUrl = "https://github.com/JadeOfMaar/TeaKettleRCS/releases/download/1.4/TeaKettleRCS_1.4.zip"
+sha256 = "33f2e9c2f04540a6d7c9c850586176761abd9ac6a4c0f52fd5ae8448fb28ba5f"
+gamedataFolders = ["TeaKettleRCS"]
+
+[impulseparty]
+# Impulse Party 0.6.1 (JadeOfMaar): impulse engines, power cores, scoops and dishes. CC-BY-NC-ND.
+# Its Shields.cfg adds a hidden ModuleAblator to parts titled as a nose or a cockpit. The zip also
+# holds ImpulseParty_KerbalismShieldTest, left out. 25575792 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.1"
+downloadUrl = "https://github.com/JadeOfMaar/ImpulseParty/releases/download/0.6.1/ImpulseParty_0.6.1.zip"
+sha256 = "c77b8a9e8608f26532ae8d54235c3fddd497c85cdfa26d7684afea15ee71e3b3"
+gamedataFolders = ["ImpulseParty"]
+
+[heatcontrol]
+# Heat Control 0.6.2 (Nertea): radiators and heat exchangers. All rights reserved. Needs B9PartSwitch.
+# 6358903 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.2"
+downloadUrl = "https://github.com/post-kerbin-mining-corporation/HeatControl/releases/download/0.6.2/HeatControl_0_6_2.zip"
+sha256 = "dbe13f1492c825a9cc20c7c25c26ca30bfbe98f5ecf0098459281e4b5fce52b7"
+gamedataFolders = ["HeatControl"]
+
+[kare]
+# KARE 2.1.1 (JadeOfMaar): nuclear jet engines and intakes. CC-BY-NC-SA-4.0. Its intake cones need B9
+# Animation Modules, its Waterfall plumes Stock Waterfall Effects.
+# 8442352 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.1.1"
+downloadUrl = "https://github.com/JadeOfMaar/KARE/releases/download/2.1.1/KARE-2.1.1.zip"
+sha256 = "320f1b990aa9a16b241783fcf6bfc6b756f205c1089bbc9f846f3a90a6414762"
+gamedataFolders = ["KARE"]
+
+[nrap]
+# NRAP 1.6.1.1 (linuxgurugamer): two test weights resized in the editor. CC-BY-SA-4.0. Needs
+# ClickThroughBlocker and SpaceTuxLibrary.
+# 241193 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.1.1"
+downloadUrl = "https://github.com/linuxgurugamer/NRAP/releases/download/1.6.1.1/NRAP-1.12.0-1.6.1.1.zip"
+sha256 = "7e263307e7895fdbde00f7c5c356146d1170638e1a15302a75937665381e8ecf"
+gamedataFolders = ["NRAP"]
+
+[kerbonov]
+# Kerbonov 2.0.4 (linuxgurugamer): cockpits, side bays, grid fins and drop tanks. CC-BY-SA-3.0. Needs
+# Retractable Lifting Surface.
+# 11466909 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.4"
+downloadUrl = "https://github.com/linuxgurugamer/Kerbonov/releases/download/2.0.4/Kerbonov-1.12.5-2.0.4.zip"
+sha256 = "e068eafff29dc82aaaa153967ed65acf1eb3cec8181c70c0cb7834f15128b63d"
+gamedataFolders = ["Kerbonov"]
+
+[lithobrake]
+# Lithobrake Exploration Technologies 0.6.2 (linuxgurugamer): landers, bays, legs, ladders and
+# parachutes. CC-BY-NC-SA-4.0. CKAN's record names another host; GitHub's file has the same digest.
+# 4901537 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.2"
+downloadUrl = "https://github.com/linuxgurugamer/LithobrakeExplorationTechnologies/releases/download/0.6.2/LithobrakeExplorationTechnologies-1.12.5-0.6.2.zip"
+sha256 = "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8"
+gamedataFolders = ["LithobrakeExplorationTechnologies"]
+
+[bdanimationmodules]
+# BDAnimationModules 0.6.7.1 (Raidernick), the plugin of the seven packs below. CC-BY-SA-2.0. Its folder
+# is named BahaSP.
+# 125521 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.7.1"
+downloadUrl = "https://github.com/raidernick/BDAnimationModules/releases/download/v0.6.7.1/BDanim_v0.6.7.1.zip"
+sha256 = "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef"
+gamedataFolders = ["BahaSP"]
+
+[rnsovietrockets]
+# Raidernick Soviet Rockets 3.11. CC-BY-NC-ND-3.0.
+# 121685636 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.11"
+downloadUrl = "https://github.com/KSP-RO/SovietRockets/releases/download/v3.11/RN_Soviet_Rockets_v3.11.zip"
+sha256 = "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc"
+gamedataFolders = ["RN_Soviet_Rockets"]
+
+[rnusrockets]
+# Raidernick US Rockets 1.5.0. CC-BY-NC-ND-3.0.
+# 148075081 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.0"
+downloadUrl = "https://github.com/KSP-RO/USRockets/releases/download/v1.5.0/RN_US_Rockets_v1.5.0.zip"
+sha256 = "e66ba74b6348bfd03b4c2a1d6f28a632021ec4c278faf2da086125dbc3135ef0"
+gamedataFolders = ["RN_US_Rockets"]
+
+[rnsovietspacecraft]
+# Raidernick Soviet Spacecraft 1.8.9. CC-BY-NC-ND-3.0.
+# 103182291 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.9"
+downloadUrl = "https://github.com/KSP-RO/SovietSpacecraft/releases/download/v1.8.9/RN_SovietSpacecraft_v1.8.9.zip"
+sha256 = "4ac9a376122ce243a4d821a1240dff8dd67f1ff205a2a63de4ccdbbaa3e0486d"
+gamedataFolders = ["RN_Soyuz"]
+
+[rnsalyutstations]
+# Raidernick Salyut Stations 3.8. CC-BY-NC-ND-3.0.
+# 37414140 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.8"
+downloadUrl = "https://github.com/KSP-RO/SalyutStations/releases/download/v3.8/RN_SalyutStations_v3.8.zip"
+sha256 = "35086234951855d639979a61a6b7bea3ced33ec5a563d1cbed791299f5032b50"
+gamedataFolders = ["RN_Salyut"]
+
+[rnskylab]
+# Raidernick Skylab 1.8.7. CC-BY-NC-ND-3.0.
+# 7573072 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.7"
+downloadUrl = "https://github.com/KSP-RO/Skylab/releases/download/v1.8.7/RN_Skylab_v1.8.7.zip"
+sha256 = "ee853477752093610f0b1d699fecf024db78e463c2fbf2756b89313f6912010f"
+gamedataFolders = ["RN_Skylab"]
+
+[rnsovietprobes]
+# Raidernick Soviet Probes 3.5. CC-BY-NC-ND-3.0.
+# 42080591 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.5"
+downloadUrl = "https://github.com/KSP-RO/SovietProbes/releases/download/v3.5/RN_Soviet_Probes_v3.5.zip"
+sha256 = "d1d6d3e3e74c78000ac7dc082292c0570b699a414bdac43271657bb52b902fcb"
+gamedataFolders = ["RN_Soviet_Probes"]
+
+[rnusprobes]
+# Raidernick US Probes 0.88. CC-BY-NC-ND-3.0.
+# 139165935 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.88"
+downloadUrl = "https://github.com/KSP-RO/USProbesPack/releases/download/v0.88/RN_US_Probes_v0.88.zip"
+sha256 = "a964aecb118d8d83f549e11c3de3a113aaa1c0a1e60ffdcaef610c72028b71d4"
+gamedataFolders = ["RN_US_Probes"]
+
+[fasa]
+# FASA 7.2.7 (the KSP-RO release): Mercury, Gemini and Apollo parts. CC-BY-SA.
+# 93330738 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7.2.7"
+downloadUrl = "https://github.com/KSP-RO/FASA-RO/releases/download/v7.2.7/FASA_v7.2.7.zip"
+sha256 = "47474881ca5b643bc4495416f1be37ccf97cfb983eba05e39e3d4096380ac52c"
+gamedataFolders = ["FASA"]
+
+[asteroidrecycling]
+# Asteroid Recycling Technologies 112.0.1. Code and configs GPL-3.0, models and textures all rights
+# reserved, as for the next three. The core parts it bundles come from [freighttransport].
+# 53745493 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/ART/releases/download/v112.0.1/ART_112.0.1.zip"
+sha256 = "b1afe43f1ce36fcbf55819e64797238cafba903e31eecc0fdca037b373de42c8"
+gamedataFolders = ["UmbraSpaceIndustries/ART"]
+
+[malemuterover]
+# Malemute Rover 112.0.1.
+# 37475051 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Malemute/releases/download/v112.0.1/Malemute_112.0.1.zip"
+sha256 = "ceb12e352b646b7bf9445fa9d2c17b5bfd0078426f519af085a0c4c73c0d96df"
+gamedataFolders = ["UmbraSpaceIndustries/Malemute"]
+
+[usinuclearrockets]
+# USI Nuclear Rockets 112.0.1.
+# 54643417 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/NuclearRockets/releases/download/v112.0.1/NuclearRockets_112.0.1.zip"
+sha256 = "56fcf81aa8a64f9553a60560b395745fb7c832495fbd99d812c51d9212f74090"
+gamedataFolders = ["UmbraSpaceIndustries/NuclearRockets"]
+
+[soundingrockets]
+# USI Sounding Rockets 112.0.1.
+# 4240793 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/SoundingRockets/releases/download/v112.0.1/SoundingRockets_112.0.1.zip"
+sha256 = "7dc0e9cdf2df9fed0d157520c23241b122c9f5215ce2e86f56d0f05da01447c0"
+gamedataFolders = ["UmbraSpaceIndustries/SoundingRockets"]
+
+[animateddecouplers]
+# Animated Decouplers 1.5.0 (Starwaster). CC-BY-SA-4.0. With it the two payload fairings of Sounding
+# Rockets open as they decouple.
+# 6828 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.0"
+downloadUrl = "https://github.com/Starwaster/AnimatedDecouplers/releases/download/v1.5.0/AnimatedDecouplers_v1.5.0.zip"
+sha256 = "41feed4ae9628a2170adf0185383417370d9828f915a3be34c4feb4e21805493"
+gamedataFolders = ["AnimatedDecouplers"]
+
+[realplume]
+# RealPlume 13.3.2 (KSP-RO), the particle plumes SmokeScreen draws: configs, models, textures and
+# sounds, no plugin. CC-BY-NC-SA-4.0. 20225113 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "13.3.2"
+downloadUrl = "https://github.com/KSP-RO/RealPlume/releases/download/v13.3.2/RealPlume_v13.3.2.zip"
+sha256 = "1b30da749575f8d8e010d3aa0d985f32da197e0941f562dad07606c47f679e1a"
+gamedataFolders = ["RealPlume"]
+
+[realplumestockconfigs]
+# RealPlume Stock Configs 4.0.8 (KSP-RO), which gives the engines of KSP and of many part packs those
+# plumes. CC-BY-NC-SA-4.0. The zip has no GameData folder and bundles older copies of RealPlume,
+# SmokeScreen and ModuleManager, which have pins of their own here. 20624745 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.0.8"
+downloadUrl = "https://github.com/KSP-RO/RealPlume-StockConfigs/releases/download/v4.0.8/RealPlume-Stock_v4.0.8.zip"
+sha256 = "e4a6ac1771c9d20efc0a0a8e430d33ea1d2794892f30386946499bae9257b469"
+gamedataFolders = ["RealPlume-Stock"]
+
+[deepfreeze]
+# DeepFreeze Updated 1.33.0.3 (linuxgurugamer): kerbals frozen in cryo parts (todo
+# DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD). CC-BY-NC-SA-4.0, so its files are never committed here.
+# Source read before the pin; hash equal to CKAN's recorded digest. It needs Community Resource
+# Pack, Background Resources, ClickThroughBlocker and ToolbarController; the agencies folder CKAN
+# installs beside it carries flags only. 23329460 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.33.0.3"
+downloadUrl = "https://github.com/linuxgurugamer/DeepFreezeUpdated/releases/download/1.33.0.3/DeepFreezeContinued-1.12.5-1.33.0.3.zip"
+sha256 = "02dce49e33fbf10c92f490358a57927f40909e29f306737a80ca410c1d753893"
+gamedataFolders = ["REPOSoftTech/DeepFreeze"]
+
+[backgroundresources]
+# Background Resources 0.18.0.0, the plugin DeepFreeze needs, out of the TAC Life Support 0.18.0.0
+# zip (KSP-RO); the life support itself stays in the zip. 5269290 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.18.0.0"
+downloadUrl = "https://github.com/KSP-RO/TacLifeSupport/releases/download/v0.18.0.0/TacLifeSupport_V0.18.0.zip"
+sha256 = "1a69554df40972b26f1bd39abc882e11bece2198a7f47b80313a37dea741d56b"
+gamedataRoot = "TacLifeSupport_0.18.0.0/GameData"
+gamedataFolders = ["REPOSoftTech/BackgroundResources"]
+
+[usilifesupport]
+# USI Life Support 112.0.1 (Umbra Space Industries): its CryoTank keeps kerbals frozen (same todo).
+# GPL-3.0 code, models all rights reserved. Hash equal to CKAN's recorded digest. This pin owns
+# USITools and the Community Resource Pack and Category Kit of the install that takes it, so it
+# cannot stand beside [usiexploration] or [usitools]. 6807341 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/USI-LS/releases/download/v112.0.1/USI-LS_112.0.1.zip"
+sha256 = "2070bd2ecade35f11e45104d16da9af18175d8c3bd2cd04c099a5d6dff54df2b"
+gamedataFolders = ["UmbraSpaceIndustries/LifeSupport", "000_USITools", "CommunityResourcePack", "CommunityCategoryKit"]
+
+[shabby]
+# Shabby 0.4.2 (KSPModdingLibs, GPL-3.0): the shader loader [conformaldecals], [starshipexpansion] and
+# [avalanche] need; it uses the Harmony that KSPCommunityFixes needs too. Zip layout read and the plugin
+# compared with its source 2026-12-28. 28874 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://github.com/KSPModdingLibs/Shabby/releases/download/0.4.2/Shabby.zip"
+sha256 = "65a1bc1763c973623e6aad1452db913fb3ef1fb92d2854a199b95fdc71ba0031"
+gamedataFolders = ["Shabby"]
+
+[conformaldecals]
+# Conformal Decals 0.4.2 (Andrew Cassidy, code Apache-2.0): flags, texts and signs drawn on the part
+# they hang on (GhostDecal). Checksum from CKAN; the folder inside the zip is the one the mod's
+# packing script makes. 20075206 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.4.2"
+downloadUrl = "https://git.offworld.city/drewcassidy/KSP-Conformal-Decals/releases/download/0.4.2/ConformalDecals-0.4.2.zip"
+sha256 = "f3262f7ca91a9a0093e40a65c805098e86c9034515e08db9456a5d958a5a1b40"
+gamedataFolders = ["ConformalDecals"]
+gamedataRoot = "ConformalDecals-0.4.2/GameData"
+
+[proceduraltiledheatshield]
+# Procedural Tiled Heatshield 2.0.0 (timduebi, MIT): heat shield tiles laid on the part the shield is
+# glued to (GhostTiledShip). Needs ModuleManager. Its optional/ folder stays in the zip. Checksum from
+# CKAN, met by a download 2026-12-28. 20292218 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.0"
+downloadUrl = "https://github.com/timduebi/Procedural-Tiled-Heatshields/releases/download/v2.0.0/AblatorDecals-2.0.0.zip"
+sha256 = "44f368ba50dd248bad4d479985163490556c80b0298dd3948da5f6e6205028f7"
+gamedataFolders = ["AblatorDecals"]
+
+[avalanche]
+# Avalanche 1.0.7 (Adiri), flames and smoke for the solid boosters of KSP and many part packs: configs,
+# a smoke model, sounds and a shader bundle, no plugin. CC-BY-NC-SA. The hash is CKAN's. 1377620 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.7"
+downloadUrl = "https://github.com/Adiri-KSP/Avalanche-Plumes/releases/download/v1.0.7/Avalanche_1.0.7.zip"
+sha256 = "8c339110f32d255f21c21f886efcf724b1900f2e05edd0216e81e051362de8fb"
+gamedataFolders = ["Avalanche"]
+
+[pasiphae]
+# Pasiphae Launch Systems 0.6.1 (Adiri), Ariane 6 style parts, no plugin. CC-BY-NC-SA. The hash is
+# CKAN's. 48278451 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.6.1"
+downloadUrl = "https://github.com/Adiri-KSP/Pasiphae-Launch-Systems/releases/download/v0.6.1/PLS_0.6.1.zip"
+sha256 = "e719f9eb42a2a724b61c680642c05e4e534221677fdeed442135992b09d2ba51"
+gamedataFolders = ["PasiphaeLaunchSystems"]
+
+[seamless]
+# Seamless 1.4.0.0 (S4mpsa), GPL-3.0: camera flights in place of the loading screens (todo
+# SEAMLESS-HELD-SCENE-LOADS). Source read before the pin; the release DLL was compared with a build
+# of it. Zip layout read 2026-12-29: 12 files, all in GameData/Seamless. 347404 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.4.0.0"
+downloadUrl = "https://github.com/S4mpsa/ksp-seamless/releases/download/v1.4.0.0/Seamless_1.4.0.0.zip"
+sha256 = "e685b6784ea21b98828d6a120fe61e7a09230c137878624f40162832c24d240c"
+gamedataFolders = ["Seamless"]
+
+[losket]
+# Losket 1.2.4 (Wylgrif, code MIT): scorch, soot and dust on parts (GhostMarks). The zip is the one CKAN
+# lists, and its DLL is the tagged source (built and compared 2026-12-28). It needs only Module Manager.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.4"
+downloadUrl = "https://github.com/Wylgrif/Losket/releases/download/v1.2.4/Losket1.2.4.zip"
+sha256 = "6c160eb666640f17c9eb2b58ddc4dee0e9afe7e3786df436a08af2164a23dcdd"
+gamedataFolders = ["Losket"]

@@ -37,7 +37,11 @@ namespace Parsek.Tests
                 nameof(FlightGlobals.ForceSetActiveVessel), new[] { typeof(Vessel) });
         }
 
-        /// <summary>Patch classes whose TargetMethod() names ForceSetActiveVessel(Vessel).</summary>
+        /// <summary>
+        /// Patch classes whose TargetMethod() names ForceSetActiveVessel(Vessel). Only a
+        /// TargetMethod that loads the method's name is run: the patches of other mods search
+        /// every loaded type for one that is not there, which takes seconds for all of them.
+        /// </summary>
         private static Type[] PatchesTargetingForceSwitch()
         {
             MethodInfo target = ForceSetActiveVessel();
@@ -48,6 +52,8 @@ namespace Parsek.Tests
                     MethodInfo tm = t.GetMethod("TargetMethod",
                         BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
                     if (tm == null || tm.GetParameters().Length != 0) return false;
+                    if (!PatchProcessor.ReadMethodBody(tm).Any(
+                        i => Equals(i.Value, nameof(FlightGlobals.ForceSetActiveVessel)))) return false;
                     try { return Equals(tm.Invoke(null, null), target); }
                     catch (Exception) { return false; }
                 })

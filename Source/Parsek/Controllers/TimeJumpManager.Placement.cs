@@ -863,6 +863,14 @@ namespace Parsek
                 return false;
             }
 
+            if (BorrowedFocus.IsLent)
+            {
+                // The world is centred on the ship the mod chose; the group is placed around the flown one.
+                verdict = new MoveGateVerdict { Refusal = MoveRefusal.None, Detail = "focus-lent" };
+                ParsekLog.Info(PlacementTag, "Placement jump refused: reason=focus-lent ref=" + (recId ?? "(null)"));
+                return false;
+            }
+
             Vector3d? drawnT0 = drawnReference != null ? drawnReference() : null;
             if (!buildPlan(t0, drawnT0, out PlacementPlan plan, out verdict))
             {
