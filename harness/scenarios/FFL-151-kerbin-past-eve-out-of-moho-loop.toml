@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 # =====================================================================================
 # A LOOPED SHIP WHOSE RECORDING ENDS ON THE WAY OUT OF ITS LAST PLANET FLIES ON ROUND THE SUN, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-29, first flown the same day (PASS, 329 s) (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, first flown the same day (PASS, 329 s) (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET); with the older ship
+# followed past launch 1 (3. below) PASS `2026-12-29_0744`, 431 s. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"): after its last recording a ship goes on along the orbit
 # it was left on, through the spaces of moons and planets. Until 1.0.6 it stood still from the edge of Moho's space on.
@@ -24,8 +25,8 @@ id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 #      The follow is never let go on the way: the watch finds the newest ship only, once it has let go of the older one.
 # A RED MEANS: at `orbitsOfLeg=2`, the two launches had no leg in common, or one took the other's orbit away; at
 # `maxGhostDevM`, launch 0's ship stood on launch 1's orbit, or the camera went to launch 1's place in the flight
-# (2026-12-29_0709: 10.6 million km); at `drawn on after`, no orbit round the Sun was worked out for a launch; at `follow body=Sun`, the ship is not drawn past the edge or
-# is drawn at Moho.
+# (2026-12-29_0709: 10.6 million km); at `drawn on after`, no orbit round the Sun was worked out for a launch; at
+# `follow body=Sun`, the ship is not drawn past the edge or is drawn at Moho.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no recorded flight ends so; one boot, two launches.   2 waits: explicit-UT.
