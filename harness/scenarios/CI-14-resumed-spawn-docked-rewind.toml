@@ -50,7 +50,7 @@
 # (ASR-9); (8) operator until flown; (9) owed.
 #
 # STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_1958`, PASS, 191 s wall). Changed 2026-12-29 as
-# point 2 says; that form has not flown yet.
+# point 4 says; that form PASS `2026-12-29_0550`, 200 s wall.
 # =============================================================================
 schema = 1
 id = "CI-14-resumed-spawn-docked-rewind"
