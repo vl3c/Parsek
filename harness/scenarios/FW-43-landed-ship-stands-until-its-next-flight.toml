@@ -35,13 +35,13 @@ id = "FW-43-landed-ship-stands-until-its-next-flight"
 # (2) explicit-UT waits. (3) 1x: 25 s (under the 30 s from which an idle tail is trimmed) and 40 s of recording, 28 s and 27 s in act 1,
 # 39 s in act 2, which stop at 312, before the drills retract.
 # (4)(5) none. (6) retry none. (7) exact counts. (8) operator until measured, about 5 min
-# (four loads, a rewind). (9) owed. Takes no mouse and no focus.
+# (four loads, a rewind). (9) owed: 299 s wall on its first flight, `2026-12-29_0535`, PASS. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
 description = "A landed ship stands where its recording ended until its next flight starts: a rover is recorded and committed, taken again from the Tracking Station after a pause and recorded again; after a Rewind to Launch, seen from a second rover beside it and then watched, its replay stays drawn through the pause and gives way to the second one."
 instanceProfile = "stock-minimal"
 tags = ["FW-43", "watch-mode", "continuation", "switch-segment", "tracking-station-fly",
-        "terminal-spawn-superseded", "rewind-to-launch", "landed", "kerbin", "sandbox", "never-flown"]
+        "terminal-spawn-superseded", "rewind-to-launch", "landed", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-watched"
