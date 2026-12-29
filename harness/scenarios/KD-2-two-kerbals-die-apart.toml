@@ -103,7 +103,7 @@ steps = [
 
   # ---- the check: an unrecorded launch, the save, the ground truth ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
-  # Stock seats Jebediah, who is dead: the seat is cleared, and stock then asks about a ship with no crew.
+  # Stock seats Jebediah, who is dead: he leaves the seat, and the next free pilot gets it. Named all the same.
   { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
   { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Valentina Kerman" }, expect = "OK", budget = 60 },
   { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },

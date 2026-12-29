@@ -1,0 +1,16 @@
+# Stand-ins only for a kerbal who is at home and booked: one new lane, four older ones pinned again
+
+The rule is the owner's of 2026-12-29 (game actions design 9.4.1): after a rewind a free stand-in comes for a kerbal who is
+at home but booked for a later saved flight, and stays until that kerbal is real again. Nobody comes for one who is away.
+
+- New: RF-41. Its log patterns pass a made-up log of the new rule and red on two made-up logs of the old one.
+- Pinned again, NOT flown again yet: RW-2 (the stand-in now comes at the rewind, not at the commit), KD-1 (he covers the
+  kerbal who will die until the death), CL-4 (its stand-in is kept over the Re-Fly's load) and EVA-19.
+- EVA-19 asks for less than before: nobody stands in for the kerbal outside any more, so the crew swap does not look for her
+  and its two lines about her (`Kept reserved EVA vessel`, `Orphan placement: ... is outside on EVA`) cannot print. What stays
+  is the outcome: never removed, never Missing, nobody in her seat. The two branches are covered by unit tests only
+  (`ReservedEvaLiveContinuationTests`).
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| RF-41-stand-in-only-at-home | operator by the calibration discipline (stock-tree) | **NEVER FLOWN**, authored 2026-12-29. On `cs-career-mun4` Jebediah stays in orbit on a saved flight and nobody stands in for him; a rewind to the next ship's launch gives a stand-in to Valentina only; a rewind to his own launch gives him one, who is left on a ship of his own and is not replaced, and whose part is over when Jebediah's ship is there | D8 kerbals / recalc-engine, D9 rewind-to-launch, D12 stand-ins, D14 kerbin / career / scene-ksc / scene-ts / scene-editor / scene-flight |

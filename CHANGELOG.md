@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
+  that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for

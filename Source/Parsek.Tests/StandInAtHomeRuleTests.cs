@@ -423,6 +423,11 @@ namespace Parsek.Tests
         [Fact]
         public void AWarpToADate_IsJudgedOnTheDayItEndsOn()
         {
+            // The ledger's own module is handed the pending warp.
+            LedgerOrchestrator.ResetForTesting();
+            LedgerOrchestrator.Initialize();
+            module.WarpPending = LedgerOrchestrator.Kerbals.WarpPending;
+            LedgerOrchestrator.SetKerbalsForTesting(module);
             Flight("a", Day(10), Day(12), Jeb);
             Flight("b", Day(40), Day(45), Jeb);
             WarpToTimeRequest.Set(Day(42));

@@ -2724,6 +2724,8 @@ Bugs that wait for an answer of the owner
 - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
 - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
 
+- ~~S4-G2 and X1-G5: free stand-ins without any rewind.~~ BUILT 2026-12-29: a stand-in only for a kerbal who is at home and booked, until he is real again (game actions design 9.4.1, lane RF-41).
+
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
 - X1-G2, what is left of it: a rewind takes out of a ship the fuel and ore a route had brought, but stored parts a route brought stay aboard and can then exist twice. Owner, 2026-12-29: "we restore the state of the ship at that particular moment". `Logistics` chain tip cargo (`ChainTipRouteCargo`, `RetiredRouteCargo`): the rows carry no parts. Low to medium, size S to M.

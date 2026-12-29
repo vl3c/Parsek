@@ -54,6 +54,15 @@ namespace Parsek
         /// (<c>KspStatePatcher.ReadCrewUnderWay</c>).</summary>
         internal static Func<HashSet<string>> CrewUnderWayProviderForTesting;
 
+        /// <summary>Whether a Warp to time jump is still to come (<c>WarpToTimeConsumer</c>, handed in
+        /// by the ledger). Null: none.</summary>
+        internal Func<bool> WarpPending;
+
+        private bool IsWarpPending()
+        {
+            return WarpPending != null && WarpPending();
+        }
+
         private readonly Dictionary<string, List<FlightSpan>> flightSpans =
             new Dictionary<string, List<FlightSpan>>(StringComparer.Ordinal);
 
@@ -298,7 +307,7 @@ namespace Parsek
         private int ResolveCovers(HashSet<string> mayGet)
         {
             int created = 0;
-            bool warpPending = WarpToTimeRequest.HasPending && !WarpToTimeRequest.IsStale();
+            bool warpPending = IsWarpPending();
             foreach (string owner in mayGet)
             {
                 if (slots.ContainsKey(owner) || WhereaboutsOf(owner) != CrewWhereabouts.HomeBooked) continue;
@@ -386,7 +395,7 @@ namespace Parsek
         /// Not while a warp to a date is pending: its end recalculates.</summary>
         internal bool IsCoverRecheckDue()
         {
-            return coverRecheckDue && !(WarpToTimeRequest.HasPending && !WarpToTimeRequest.IsStale());
+            return coverRecheckDue && !IsWarpPending();
         }
 
         internal void ClearCoverRecheck()
