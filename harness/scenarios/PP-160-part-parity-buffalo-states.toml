@@ -27,8 +27,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, first flown 2026-12-29 (todo WILD-BLUE-MOTIONS): part ghost parity of Buffalo 2, DSEV and Airships on modded-buffalo: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO (instrument gates gating, part verdicts report-only), then the two WildBlueChoices cells: every choice of doors, flags, name tags, truss filling and mirrored blades beside the real part."
+# LIVE-PROVEN 2026-12-29 (authored 2026-12-28).
+description = "LIVE-PROVEN 2026-12-29 (todo WILD-BLUE-MOTIONS): part ghost parity of Buffalo 2, DSEV and Airships on modded-buffalo: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO (instrument gates gating, part verdicts report-only), then the two WildBlueChoices cells: every choice of doors, flags, name tags, truss filling and mirrored blades beside the real part."
 instanceProfile = "modded-buffalo"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-buffalo", "PP-160"]
 

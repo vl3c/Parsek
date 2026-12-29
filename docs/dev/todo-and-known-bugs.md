@@ -633,7 +633,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-159 to PP-161 flew 2026-12-29 and found six more faults, fixed the same day, second flights owed]
+## ~~WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays~~ [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 and 12-29, flown green 2026-12-29 in PP-159 to PP-161, small gaps below open]
 
 - Wrong before: tilting engines, crane and arm joints, sliding booms, the cargo lift, the turning rings and the gas turbine's fan stood still. Every choice of doors, flags, logos and truss filling, and both blade sets of a mirrored propeller, were drawn at once.
 - Fix: rows in `ModPartModuleTable` (poses of the new kind `Shift`, joints that turn the way the real one does, turning bodies whose names and rates come from the part's config) and mesh rules in `GhostMeshSwitches`. The existing events ModulePoseSet and ModuleSpinStarted / Stopped carry them, so no new event type. What each module replays: compatibility notes, "Buffalo 2, DSEV and Airships".
@@ -646,7 +646,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
   - The Homestead Mk3 was drawn folded. Its model unfolds by itself, with no module (`GhostVisualBuilder.PoseSelfPlayedClips`).
   - Two in-game cells were wrong, not the replay: the lift was compared in its scaled parent's units, and the turbine was awaited in the state that means spooling down.
 - OPEN, each small and cosmetic, unless the player asks for one:
-  - The two roof lamps of the Bison cab were white on the ghost and slightly yellow on the real part in one picture of PP-159 (382 pixels). They matched in PP-160.
+  - The two roof lamps of the Bison cab were white on the ghost and slightly yellow on the real part in one picture of PP-159 (382 pixels). The second flight showed the same (402 pixels). They matched in PP-160.
   - Airships' Bison jump jet folds itself while its engine is off, so PP-160 can not unfold it by its button and reads `state-timeout`.
   - The cargo lift's cables, the smoke of the gas turbine, the scrolling pictures of Buffalo 2's fusion reactor and warp core, and the glow and coolant spray of the Avatar radiator are not drawn.
   - The lift's Fine Control buttons move the floor without the module counting it, so that part of the way is missing.

@@ -244,9 +244,9 @@ Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenber
 - DSEV's Homestead Mk3 inflates by itself on every load: its model plays its clip without any module. The ghost stands inflated from the start (`GhostVisualBuilder.PoseSelfPlayedClips`, for every part with such a model, except one with stock's `ModuleAnimationGroup`, which stops every clip of its part at the start).
 - Known gaps: the lift's cables and its Fine Control buttons, the turbine's smoke, the scrolling pictures of Buffalo 2's fusion reactor and warp core (`WBIAnimatedTexture`, `WBIModuleGeneratorFX`), the Avatar radiator's glow and coolant spray (`WBIFixedHeatRadiator`).
 
-- Differences the picture lanes show that are no fault of the replay: the solar trusses in the stowed sweep, where the real panels have begun to turn to the sun and a stowed ghost is not driven; the angle at which a turning radar is caught; the sag of the Mountain Goat and the Estonian landing leg (owner ruling 2026-11-22).
+- Differences the picture lanes show that are no fault of the replay: the solar trusses in the stowed sweep, where the real panels have begun to turn to the sun and a stowed ghost is not driven; the angle at which a turning dish (`SearchRadar`, `WBI.AE35Array`) is caught; the large radiator's slow tracker (1.6 degrees); the radial airlock, whose clip changes nothing that is drawn; the sag of the Mountain Goat and the Estonian landing leg (owner ruling 2026-11-22).
 
-**Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); the second flights are owed.
+**Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). PP-159 to PP-161 flew on `modded-buffalo` on 2026-12-29 and found six faults, which are fixed (todo WILD-BLUE-MOTIONS); all three flew green the same day.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod

@@ -20,8 +20,8 @@ tier = "operator"
 # explicit-UT WarpToUT on rails. (3) Dwells are the motions measured. (4)/(5) No burns, no coasts. (6) No
 # retry. (7) Recording count pinned at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, first flown 2026-12-29 (todo WILD-BLUE-MOTIONS): the three WildBlueMotions cells on modded-buffalo in LKO: every tilting engine, crane joint, boom, cargo lift, turning ring and gas turbine of Buffalo 2, DSEV and Airships moves on a ghost as on the real part."
+# LIVE-PROVEN 2026-12-29 (authored 2026-12-28).
+description = "LIVE-PROVEN 2026-12-29 (todo WILD-BLUE-MOTIONS): the three WildBlueMotions cells on modded-buffalo in LKO: every tilting engine, crane joint, boom, cargo lift, turning ring and gas turbine of Buffalo 2, DSEV and Airships moves on a ghost as on the real part."
 instanceProfile = "modded-buffalo"
 tags = ["ingame-batch", "ghost-visual", "wild-blue", "modded-buffalo", "PP-161"]
 
