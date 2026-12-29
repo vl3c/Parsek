@@ -1477,7 +1477,7 @@ reason = "Moves: which of the crew mod's methods move a kerbal, filled once when
 [[type]]
 name = "Parsek.ModMoneyScope"
 default = "scoped"
-reason = "opened around one ResearchBodies, Kerbal Konstructs or Strategia method that pays or charges, closed by the patch's Finalizer"
+reason = "opened around one method of a supported mod that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.KerbalKonstructsCompat"
