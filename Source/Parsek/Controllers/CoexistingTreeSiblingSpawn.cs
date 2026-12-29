@@ -68,6 +68,28 @@ namespace Parsek
         None = 0,
         SameTree = 1,
         OtherTree = 2,
+        /// <summary>The spawning ship stood on another ship at its end, and that one is still there.</summary>
+        StoodOnShip = 3,
+    }
+
+    /// <summary>Outcome of <see cref="CoexistingTreeSiblingSpawn.ClassifyStoodOnShip"/>.</summary>
+    internal enum StoodOnShipVerdict
+    {
+        /// <summary>Out of the rule's reach: no note (an older recording, or a ship that stood on no
+        /// ship), a kerbal or a placed part, no surface end, or a walkback candidate.</summary>
+        NotApplicable = 0,
+        /// <summary>The blocker is a noted ship that has not moved, and so is a ship touched at the end.</summary>
+        Exempt = 1,
+        /// <summary>The recording now ends elsewhere than where the note was taken.</summary>
+        EndedElsewhere = 2,
+        /// <summary>The blocker did not stand there when the recording ended.</summary>
+        BlockerNotNoted = 3,
+        /// <summary>The blocker stood there, but has moved, turned or changed its pose since.</summary>
+        BlockerMoved = 4,
+        /// <summary>None of the ships touched at the end is in the world now.</summary>
+        TouchedShipGone = 5,
+        /// <summary>A ship touched at the end is there, but moved, turned or changed its pose since.</summary>
+        TouchedShipMoved = 6,
     }
 
     /// <summary>
@@ -97,6 +119,11 @@ namespace Parsek
     /// evidence from its own committed history that it was already standing there when the
     /// spawning member was recorded and has not moved since (<see cref="ClassifyOtherTree"/>;
     /// operator ruling 2026-09-29). A vessel that arrived later still pushes.</para>
+    ///
+    /// <para>A ship that stood ON another ship when its recording ended comes back on it while that
+    /// one is still there and has not moved (<see cref="ClassifyStoodOnShip"/>; owner ruling
+    /// 2026-12-28). The proof is the note taken at the end of the recording, never a guess from the
+    /// blocker's history: that is the same for a deck and for two deliveries to one spot.</para>
     ///
     /// <para>The time gate differs by site. At an end-of-recording spawn (no candidate UT) it asks
     /// whether the two recordings' existence overlapped; spawnable leaves persist past their end,
@@ -133,6 +160,24 @@ namespace Parsek
 
         /// <summary>Grep-stable literal of the Info line logged when an other-tree vessel still blocks.</summary>
         internal const string OtherTreeNotExemptLogLiteral = "Overlap not exempt: other-tree vessel";
+
+        /// <summary>
+        /// Grep-stable literal of the Info line logged when a blocker is exempted because the
+        /// spawning ship stood on a ship that is still there.
+        /// </summary>
+        internal const string StoodOnShipExemptLogLiteral = "Overlap exempt: stood on a ship that is still there";
+
+        /// <summary>Grep-stable literal of the Info line logged when a ship with such a note is moved
+        /// aside after all; the verdict and the reason follow.</summary>
+        internal const string StoodOnShipNotExemptLogLiteral = "Overlap not exempt: stood on a ship";
+
+        /// <summary>Height a noted ship may have moved and still count as unmoved: the lift a landed
+        /// spawn can get (see <see cref="PlacementToleranceMeters"/>).</summary>
+        internal const double StoodOnShipHeightToleranceMeters = 3.0;
+
+        /// <summary>How far a noted ship may have turned: a rover that turned on the spot keeps its
+        /// place, not its deck.</summary>
+        internal const double StoodOnShipTurnToleranceDegrees = 3.0;
 
         /// <summary>
         /// True when a recording's vessel stays in the world after its recorded end: a leaf whose
@@ -410,6 +455,130 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure verdict of the ship-on-ship rule (owner ruling 2026-12-28): a ship that stood on
+        /// another ship comes back exactly where it stood if the other is still there and has not
+        /// moved, "just like stock does when it loads a saved game". The note of the recording's end
+        /// (<see cref="SurfacePosition.standingShips"/>) must name the blocker and at least one
+        /// touched ship, and both (they may be the same) must stand in <paramref name="world"/>
+        /// unmoved (<see cref="WhyNotUnmoved"/>). Only at the recorded end
+        /// (<paramref name="candidateUT"/> NaN) and only for a vehicle: kerbals and placed parts have
+        /// their own rule. <paramref name="reason"/> says what failed, for the log.
+        /// </summary>
+        internal static StoodOnShipVerdict ClassifyStoodOnShip(
+            Recording spawning, SpawningMemberKind spawningKind, uint blockerPid, string blockerGuid,
+            IList<StandingShipView> world, IEnumerable<Recording> recordings, double bodyRadius,
+            double candidateUT, out string reason)
+        {
+            reason = null;
+            List<StandingShipNote> notes = spawning?.TerminalPosition?.standingShips;
+            if (notes == null || notes.Count == 0 || world == null || !double.IsNaN(candidateUT)
+                || spawningKind != SpawningMemberKind.Other
+                || (spawning.TerminalStateValue != TerminalState.Landed
+                    && spawning.TerminalStateValue != TerminalState.Splashed))
+                return StoodOnShipVerdict.NotApplicable;
+
+            SurfacePosition end = spawning.TerminalPosition.Value;
+            if (!(SiblingDisplacementMeters(spawning, end.body, end.latitude, end.longitude, bodyRadius)
+                    <= PlacementToleranceMeters))
+            {
+                reason = "the end place is not the spawn spot";
+                return StoodOnShipVerdict.EndedElsewhere;
+            }
+
+            StandingShipView blocker = null;
+            foreach (StandingShipView v in world)
+                if (v.persistentId == blockerPid && VesselLaunchIdentity.GuidsPositivelySameIdentity(v.guid, blockerGuid))
+                    blocker = v;
+            StandingShipNote blockerNote = blocker == null ? null
+                : notes.Find(n => IsNotedShip(n, blocker, recordings));
+            if (blockerNote == null)
+            {
+                reason = "the blocker did not stand there at the recording's end";
+                return StoodOnShipVerdict.BlockerNotNoted;
+            }
+            reason = WhyNotUnmoved(blockerNote, blocker, bodyRadius);
+            if (reason != null) return StoodOnShipVerdict.BlockerMoved;
+            if (blockerNote.touching) return StoodOnShipVerdict.Exempt;
+
+            var verdict = StoodOnShipVerdict.TouchedShipGone;
+            reason = "no ship touched at the recording's end is there";
+            foreach (StandingShipNote note in notes)
+            {
+                if (!note.touching) continue;
+                foreach (StandingShipView v in world)
+                {
+                    if (!IsNotedShip(note, v, recordings)) continue;
+                    string why = WhyNotUnmoved(note, v, bodyRadius);
+                    if (why == null)
+                    {
+                        reason = null;
+                        return StoodOnShipVerdict.Exempt;
+                    }
+                    verdict = StoodOnShipVerdict.TouchedShipMoved;
+                    reason = why;
+                }
+            }
+            return verdict;
+        }
+
+        /// <summary>
+        /// True when the real ship is the noted one: the same launch Guid, or, after a rewind, the
+        /// ship Parsek put back from its recording under a new Guid. That one is joined to the
+        /// recorded Guid by the link row of the spawn (both sides may be such spawns, so the
+        /// noted Guid's joined ones are asked too) and by the recording's own spawn stamp. Never a
+        /// bare persistentId: every launch of one craft shares it.
+        /// </summary>
+        internal static bool IsNotedShip(StandingShipNote note, StandingShipView ship, IEnumerable<Recording> recordings)
+        {
+            if (VesselLaunchIdentity.GuidsPositivelySameIdentity(ship.guid, note.guid)) return true;
+            List<string> joined = VesselLaunchIdentity.GuidsJoinedThroughLinks(note.guid);
+            for (int i = 0; joined != null && i < joined.Count; i++)
+                if (VesselLaunchIdentity.GuidsPositivelySameIdentity(ship.guid, joined[i])) return true;
+            if (recordings == null) return false;
+            foreach (Recording r in recordings)
+                if (r != null && VesselLaunchIdentity.GuidsPositivelySameIdentity(note.guid, r.RecordedVesselGuid)
+                    && MatchesSpawnStamp(r, ship.persistentId, ship.guid, strict: true))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Null when the ship stands as noted, else what differs: another body, its place, its
+        /// height, its attitude, or a module between the touched parts and the root that moves
+        /// colliders (a tower's arms, a hinge, a ramp) and now reads another state or none.
+        /// </summary>
+        internal static string WhyNotUnmoved(StandingShipNote note, StandingShipView ship, double bodyRadius)
+        {
+            if (!string.Equals(note.body, ship.body, StringComparison.Ordinal))
+                return "on another body (" + (ship.body ?? "?") + ")";
+            double moved = SpawnCollisionDetector.SurfaceDistance(
+                note.latitude, note.longitude, ship.latitude, ship.longitude, bodyRadius);
+            if (!(moved <= PlacementToleranceMeters))
+                return string.Format(IC, "moved {0:F1}m", moved);
+            double height = ship.altitude - note.altitude;
+            if (!(Math.Abs(height) <= StoodOnShipHeightToleranceMeters))
+                return string.Format(IC, "height changed {0:F1}m", height);
+            double turned = TurnDegrees(note.rotation, ship.rotation);
+            if (!(turned <= StoodOnShipTurnToleranceDegrees))
+                return string.Format(IC, "turned {0:F1}deg", turned);
+            foreach (StandingPartPose pose in note.pose)
+                if (!StandingShipPose.Matches(pose, ship.readModule?.Invoke(pose)))
+                    return string.Format(IC, "part {0} '{1}' {2} differs or is unreadable",
+                        pose.partIndex, pose.partName ?? "?", pose.moduleName ?? "?");
+            return null;
+        }
+
+        // By hand: UnityEngine.Quaternion.Angle would do, but gives 0 for a zero quaternion.
+        private static double TurnDegrees(UnityEngine.Quaternion a, UnityEngine.Quaternion b)
+        {
+            double lengths = Math.Sqrt(
+                ((double)a.x * a.x + (double)a.y * a.y + (double)a.z * a.z + (double)a.w * a.w)
+                * ((double)b.x * b.x + (double)b.y * b.y + (double)b.z * b.z + (double)b.w * b.w));
+            double dot = Math.Abs((double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z + (double)a.w * b.w);
+            return lengths > 0.0 ? 2.0 * Math.Acos(Math.Min(1.0, dot / lengths)) * 180.0 / Math.PI : double.NaN;
+        }
+
+        /// <summary>
         /// Pure core of both exemptions. Identifies the live candidate as the vessel of a
         /// committed recording (the spawning member's own tree first, then
         /// <paramref name="otherTreeRecordings"/>; never a segment of the spawning member's own
@@ -557,12 +726,15 @@ namespace Parsek
         /// (<paramref name="candidateUT"/> NaN at the end-of-recording position, the candidate's
         /// recorded UT during a walkback). Logs one Info line per (spawning recording, candidate)
         /// pair and verdict, rate-limited so walkback sub-steps and per-frame blocked rechecks do
-        /// not spam; logs nothing for a candidate that is no committed recording's vessel.
+        /// not spam; logs nothing for a candidate that is no committed recording's vessel. A
+        /// candidate that is no vessel of the spawning recording's own tree and is not exempt gets
+        /// the ship-on-ship rule (<see cref="ClassifyStoodOnShip"/>) with its own line;
+        /// <paramref name="world"/> is null outside tests, which reads the real ships.
         /// </summary>
         internal static OverlapExemptionScope ResolveExemption(
             Recording spawning, uint candidatePid, string candidateGuid, string candidateName,
             string candidateBodyName, double candidateLat, double candidateLon, double bodyRadius,
-            string site, double candidateUT = double.NaN)
+            string site, double candidateUT = double.NaN, IList<StandingShipView> world = null)
         {
             if (spawning == null || string.IsNullOrEmpty(spawning.TreeId) || candidatePid == 0)
                 return OverlapExemptionScope.None;
@@ -578,11 +750,15 @@ namespace Parsek
                 spawning, spawningKind,
                 candidatePid, candidateGuid, candidateBodyName, candidateLat, candidateLon, bodyRadius,
                 out Recording blocker, out OverlapBlockerKind kind, out double displacement, candidateUT);
-            if (verdict == TreeSiblingOverlapVerdict.NotTreeSibling || blocker == null)
-                return OverlapExemptionScope.None;
+            bool known = verdict != TreeSiblingOverlapVerdict.NotTreeSibling && blocker != null;
+            bool exempt = known && verdict == TreeSiblingOverlapVerdict.Exempt;
+            bool sameTree = known && string.Equals(blocker.TreeId, spawning.TreeId, StringComparison.Ordinal);
+            if (!exempt && !sameTree
+                && IsStoodOnShipBlocker(spawning, spawningKind, candidatePid, candidateGuid, candidateName,
+                    bodyRadius, site, candidateUT, world))
+                return OverlapExemptionScope.StoodOnShip;
+            if (!known) return OverlapExemptionScope.None;
 
-            bool exempt = verdict == TreeSiblingOverlapVerdict.Exempt;
-            bool sameTree = string.Equals(blocker.TreeId, spawning.TreeId, StringComparison.Ordinal);
             string kindWord = kind == OverlapBlockerKind.Original ? "original" : "spawn";
             string displacementText = double.IsInfinity(displacement) || double.IsNaN(displacement)
                 ? "unknown"
@@ -639,6 +815,35 @@ namespace Parsek
                 message);
             if (!exempt) return OverlapExemptionScope.None;
             return sameTree ? OverlapExemptionScope.SameTree : OverlapExemptionScope.OtherTree;
+        }
+
+        private static bool IsStoodOnShipBlocker(
+            Recording spawning, SpawningMemberKind spawningKind, uint candidatePid, string candidateGuid,
+            string candidateName, double bodyRadius, string site, double candidateUT, IList<StandingShipView> world)
+        {
+            // Before the world is read: most recordings have no note.
+            List<StandingShipNote> notes = spawning.TerminalPosition?.standingShips;
+            if (notes == null || notes.Count == 0 || !double.IsNaN(candidateUT)) return false;
+            StoodOnShipVerdict verdict = ClassifyStoodOnShip(
+                spawning, spawningKind, candidatePid, candidateGuid, world ?? StandingShipCapture.ReadWorld(),
+                EffectiveState.ComputeERS(), bodyRadius, candidateUT, out string reason);
+            if (verdict == StoodOnShipVerdict.NotApplicable) return false;
+            bool exempt = verdict == StoodOnShipVerdict.Exempt;
+            ParsekLog.InfoRateLimited(Tag,
+                "stood-on-ship-" + verdict + "-" + spawning.RecordingId + "-" + candidatePid.ToString(IC),
+                string.Format(IC,
+                    "{0}: site={1} tree={2} spawning='{3}' rec={4} blocker='{5}' pid={6} verdict={7} reason={8} notedShips={9}",
+                    exempt ? StoodOnShipExemptLogLiteral : StoodOnShipNotExemptLogLiteral,
+                    site ?? "?",
+                    spawning.TreeId,
+                    Recording.ResolveLocalizedName(spawning.VesselName),
+                    spawning.RecordingId,
+                    candidateName ?? "?",
+                    candidatePid,
+                    verdict,
+                    reason ?? "none",
+                    notes.Count));
+            return exempt;
         }
 
         private static RecordingTree FindCommittedTree(List<RecordingTree> trees, string treeId, out int index)

@@ -25,7 +25,8 @@ namespace Parsek
         /// <paramref name="spawningRecording"/> is given) vessels of other members of the same
         /// committed tree that stood beside it in the recording, and, for an EVA kerbal or placed
         /// ground part, a vessel of an earlier committed tree already standing there when it was
-        /// recorded (<see cref="CoexistingTreeSiblingSpawn"/>). Only same-body surface
+        /// recorded, and the ships a ship stood on or beside when it ended on another ship's deck
+        /// (<see cref="CoexistingTreeSiblingSpawn"/>). Only same-body surface
         /// vessels are returned — orbital/flying vessels do not constrain a ground footprint.
         ///
         /// <paramref name="includeLoadedVessels"/> false leaves out vessels loaded into
@@ -52,6 +53,7 @@ namespace Parsek
             int protoCount = 0;
             int siblingCount = 0;
             int otherTreeCount = 0;
+            int stoodOnShipCount = 0;
             int unresolvedFarCount = 0;
             int skippedLoadedCount = 0;
             try
@@ -80,7 +82,7 @@ namespace Parsek
                                 v.id.ToString("N", CultureInfo.InvariantCulture),
                                 Recording.ResolveLocalizedName(v.vesselName),
                                 body.name, v.latitude, v.longitude, body.Radius,
-                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount))
+                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
                             continue;
                         result.Add(new LandedSpot(v.latitude, v.longitude, footprint));
                         loadedCount++;
@@ -111,7 +113,7 @@ namespace Parsek
                                 VesselLaunchIdentity.ReadLaunchGuid(pv),
                                 Recording.ResolveLocalizedName(pv.vesselName),
                                 body.name, pv.latitude, pv.longitude, body.Radius,
-                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount))
+                                "landed-de-overlap"), ref siblingCount, ref otherTreeCount, ref stoodOnShipCount))
                             continue;
                         result.Add(new LandedSpot(pv.latitude, pv.longitude, footprint));
                         protoCount++;
@@ -129,6 +131,7 @@ namespace Parsek
             ParsekLog.Verbose("Spawner",
                 $"GatherExistingLandedVesselPositions: body={body.name} excludePid={excludePid} " +
                 $"loaded={loadedCount} proto={protoCount} coexistingTreeSiblings={siblingCount} otherTreeStanding={otherTreeCount} " +
+                $"stoodOnShip={stoodOnShipCount} " +
                 $"beyondExemptionRange={unresolvedFarCount} " +
                 (includeLoadedVessels ? "" : $"skippedLoaded={skippedLoadedCount} ") +
                 $"total={result.Count}");
@@ -222,10 +225,11 @@ namespace Parsek
         }
 
         internal static bool CountExemption(
-            OverlapExemptionScope scope, ref int sameTreeCount, ref int otherTreeCount)
+            OverlapExemptionScope scope, ref int sameTreeCount, ref int otherTreeCount, ref int stoodOnShipCount)
         {
             if (scope == OverlapExemptionScope.SameTree) sameTreeCount++;
             else if (scope == OverlapExemptionScope.OtherTree) otherTreeCount++;
+            else if (scope == OverlapExemptionScope.StoodOnShip) stoodOnShipCount++;
             return scope != OverlapExemptionScope.None;
         }
 
@@ -783,7 +787,7 @@ namespace Parsek
         /// Center's de-overlap with loaded vessels left out (they stay with
         /// <see cref="CheckSpawnCollisions"/>). Exemptions are the gather's: the recording's own
         /// tree siblings that stood beside it, and the earlier-tree vessel an EVA kerbal or
-        /// placed part was recorded next to. A nudged spawn re-runs its floor at the new spot
+        /// placed part was recorded next to, and the ship this one stood on. A nudged spawn re-runs its floor at the new spot
         /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) so a slope or a shallower sea floor
         /// neither buries it nor leaves it in the air.
         /// </summary>
@@ -1847,55 +1851,6 @@ namespace Parsek
             lon = endpointLon;
             alt = endpointAlt;
             return SpawnCoordinateSource.EndpointNoSnapshotPosition;
-        }
-
-        /// <summary>
-        /// Fires a top-down <see cref="Physics.Raycast"/> at <paramref name="lat"/>/<paramref name="lon"/>
-        /// to find the true surface altitude — including mesh objects the PQS terrain
-        /// query cannot see. Returns <see cref="double.NaN"/> if no collider is hit
-        /// (target area not loaded, space, etc.). It hits ships and kerbals too, so it serves
-        /// only the height stored under a packed vessel at its recording's end; a spawn looks
-        /// for its ground with <see cref="CastDownOntoScenery"/>.
-        /// </summary>
-        internal static double TryFindSurfaceAltitudeViaRaycast(
-            CelestialBody body, double lat, double lon, double startAltAboveSurface)
-        {
-            if (body == null)
-            {
-                ParsekLog.Verbose("Spawner",
-                    "TryFindSurfaceAltitudeViaRaycast: null body — returning NaN");
-                return double.NaN;
-            }
-
-            double originAlt = startAltAboveSurface + SurfaceRaycastOriginOffsetMeters;
-            Vector3d originWorld = body.GetWorldSurfacePosition(lat, lon, originAlt);
-            Vector3d upAxis = body.GetSurfaceNVector(lat, lon);
-
-            RaycastHit hit;
-            bool didHit = Physics.Raycast(
-                (Vector3)originWorld,
-                -(Vector3)upAxis,
-                out hit,
-                SurfaceRaycastMaxDistanceMeters,
-                SurfaceRaycastLayerMask,
-                QueryTriggerInteraction.Ignore);
-
-            if (!didHit)
-            {
-                ParsekLog.VerboseRateLimited("Spawner", "walkback-raycast-miss",
-                    $"TryFindSurfaceAltitudeViaRaycast: no hit at " +
-                    $"lat={lat.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)} " +
-                    $"lon={lon.ToString("F6", System.Globalization.CultureInfo.InvariantCulture)} " +
-                    $"(origin alt={originAlt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}) — returning NaN");
-                return double.NaN;
-            }
-
-            double hitAlt = FlightGlobals.getAltitudeAtPos((Vector3d)hit.point, body);
-            ParsekLog.VerboseRateLimited("Spawner", "walkback-raycast-hit",
-                $"TryFindSurfaceAltitudeViaRaycast: hit at alt={hitAlt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)} " +
-                $"(distance={hit.distance.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}m, " +
-                $"collider={(hit.collider != null ? hit.collider.name : "<null>")})");
-            return hitAlt;
         }
 
         /// <summary>

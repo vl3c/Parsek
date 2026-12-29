@@ -1,0 +1,90 @@
+schema = 1
+id = "SOS-1-ship-stands-on-a-ship-again"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (todo SHIP-STANDING-ON-A-SHIP-MOVED-OFF, owner ruling 2026-12-28). A small
+# ship ends its flight standing on top of another ship. After a rewind the other ship is still
+# there and has not moved, so the small one comes back on top of it, exactly where it stood. Before,
+# it was given up (its spot was blocked) or put on the ground beside the other ship.
+#
+# BATCH ONLY, SB-1's shape and host. Category ShipOnShip has two cells, for a two-part probe and
+# for a one-part probe (stock itself moves a landed ship of one part when it comes off rails). Each
+# spawns a flat 2.5 m tank on the grass 100 m north of the parked rover and the probe beside it,
+# sets the probe down on the tank and lets it settle. From there on only production code acts:
+#   1. `ParsekFlight.CaptureTerminalPosition` takes the end of the flight; its note must name the
+#      tank, and only it, as touched.
+#   2. The probe is removed, as a rewind does, and its recording is committed.
+#   3. `CoexistingTreeSiblingSpawn.ResolveExemption`: the tank does not block; it does when the note
+#      places it 10 m away or names another ship.
+#   4. `VesselSpawner.SpawnOrRecoverIfTooClose` puts the probe back. After 10 s of physics it must
+#      stand whole within 0.3 m of the recorded place, and the tank within 0.3 m of its own.
+#
+# NEVER FLOWN (authored 2026-12-29). READINGS to take on the first flight:
+#   ShipOnShip noted: cargoParts=<1|2> notes=1 [guid=.. touching=True ..] aboveDeck=<m> terrainHeightAtEnd=<m> deckGround=<m>
+#     (the last two are the same ground: the stored height is not the tank's top)
+#   ShipOnShip placed: cargoParts=<1|2> awayFromRecorded=<m> .. deckMoved=<m> .. packedAsked=<bool> packedTouches=<bool>
+#     (packedAsked=True: the capture was also asked while the probe was still on rails)
+# A SKIPPED line names the premise that did not hold.
+#
+# FAST-LANE CHECKLIST: SB-1's host, one load, one batch of two cells of about 40 s each; no warp, no
+# flight. It is not a cell of SB-1's category, whose tally is pinned whole.
+# =====================================================================================
+tier = "operator"
+description = "SOS-1: a small probe ends its flight standing on top of another ship; with that ship still there the end-of-recording spawn puts the probe back on it within 0.3 m of the recorded place, for a two-part and a one-part probe."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "spawn-safety", "SOS-1"]
+
+[fixture]
+# The active vessel is a parked rover 0.8 km north of the runway, outside every KSC retirement
+# circle; the cells build their ships on the grass within the 200 m at which stock takes a landed
+# ship off rails.
+saveTemplate = "fixtures/saves/miner-rover-landed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# verboseLogging=true is LOAD-BEARING: the runner's PASSED line is Verbose.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "RunTests",   args = { category = "ShipOnShip" },                  expect = "OK", budget = 400 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The cells take their recordings out of the store again.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+# total=2 is the category's declaration count; the split is open until the first flight.
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ShipOnShip scene=FLIGHT",
+  "PASSED: ShipOnShipInGameTests\\.AShipThatStoodOnAShipComesBackOnIt \\(",
+  "PASSED: ShipOnShipInGameTests\\.AOnePartShipComesBackOnItToo \\(",
+  "\\[SpawnCollision\\] Ships at the end: 'ParsekTestCargo-two' stands on or against 1 ship\\(s\\)",
+  "\\[SpawnCollision\\] Overlap exempt: stood on a ship that is still there: ",
+  "ShipOnShip noted: cargoParts=2 notes=1 ",
+  "ShipOnShip placed: cargoParts=2 awayFromRecorded=0\\.[0-9]+m ",
+  "ShipOnShip placed: cargoParts=1 awayFromRecorded=0\\.[0-9]+m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: ShipOnShipInGameTests\\.",
+  "SKIPPED: ShipOnShipInGameTests\\.",
+]
+
+[runtime]
+budgetSeconds = 700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

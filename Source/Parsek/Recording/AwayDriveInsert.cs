@@ -319,6 +319,7 @@ namespace Parsek
                 was.latitude = last.latitude;
                 was.longitude = last.longitude;
                 was.altitude = last.altitude;
+                was.standingShips = null;
             }
             was.rotation = last.rotation;
             was.rotationRecorded = true;
