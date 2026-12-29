@@ -24,8 +24,6 @@ namespace Parsek
             if (!(launch.Reaim is ReaimMissionPlan plan) || launch.RelaunchSchedule != null || launch.Parted != null
                 || !(plan.RecordedArrivalUT > plan.RecordedSoiExitUT))
                 return launch.Reaim;
-            // What was flown before the wait at a station at home reads its orbits by the live time already (ClimbLeadSeconds).
-            ClimbToStation climb = launch.ReaimSchedule?.MoonLaunch?.Climb;
             IReadOnlyList<Recording> committed = request.Committed;
             double exitUT = plan.RecordedSoiExitUT;
             IBodyInfo bodies = request.Bodies;
@@ -35,7 +33,7 @@ namespace Parsek
             for (int i = 0; i < committed.Count; i++)
             {
                 Recording rec = committed[i];
-                if (rec?.RecordingId == null || climb?.IsFlownBefore(rec.StartUT) == true)
+                if (rec?.RecordingId == null)
                     continue;
                 if (!(rec.EndUT > exitUT + 1.0))
                 {
@@ -67,7 +65,14 @@ namespace Parsek
             }
             if (left.Count == 0)
                 return launch.Reaim;
-            plan.GoOnAtHome = new LeftAtHome(left);
+            // What was flown before a wait docked at a station at home reads its orbits by the live time since the launch
+            // (ClimbLeadSeconds), and goes on with that.
+            ClimbToStation climb = launch.ReaimSchedule?.MoonLaunch?.Climb;
+            var sinceTheLaunch = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; climb != null && i < committed.Count; i++)
+                if (committed[i]?.RecordingId != null && left.Contains(committed[i].RecordingId) && climb.IsFlownBefore(committed[i].StartUT))
+                    sinceTheLaunch.Add(committed[i].RecordingId);
+            plan.GoOnAtHome = new LeftAtHome(left, sinceTheLaunch.Count > 0 ? sinceTheLaunch : null);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' left in orbit at {plan.LaunchBody}, " +
                     $"goes on by itself: {left.Count} [{string.Join(", ", left)}]");

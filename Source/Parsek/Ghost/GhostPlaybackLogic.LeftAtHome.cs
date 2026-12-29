@@ -16,15 +16,18 @@ namespace Parsek
         /// <summary>True when a recording is a ship left at the launch planet that goes on by the live time at
         /// <paramref name="loopUT"/>. Pure.</summary>
         internal static bool GoesOnAtHome(in LoopUnit unit, string recordingId, double loopUT)
-            => recordingId != null && unit.ReaimPlan?.GoOnAtHome?.Ids.Contains(recordingId) == true
-                && loopUT >= unit.ReaimPlan.Value.RecordedSoiExitUT;
+            => recordingId != null && unit.ReaimPlan?.GoOnAtHome is Parsek.Reaim.LeftAtHome left && left.Ids.Contains(recordingId)
+                && (loopUT >= unit.ReaimPlan.Value.RecordedSoiExitUT || left.SinceTheLaunch?.Contains(recordingId) == true);
 
         /// <summary>How far ahead of the loop clock such a ship reads its orbit: the live time since the clock of this launch
         /// came to the exit, less what the clock has run since. Whatever a launch waits or leaves out before the exit is none
-        /// of it: the ship stood or jumped with the clock there. 0 when the clock does not read
+        /// of it: the ship stood or jumped with the clock there. One flown before a wait docked at a station at home did not
+        /// (<see cref="ClimbLeadSeconds"/>), and goes on as it did. 0 when the clock does not read
         /// <paramref name="loopUT"/> now. Pure apart from the remembered exit.</summary>
-        internal static double LeftAtHomeLeadSeconds(in LoopUnit unit, double currentUT, double loopUT)
+        internal static double LeftAtHomeLeadSeconds(in LoopUnit unit, double currentUT, double loopUT, string recordingId)
         {
+            if (unit.ReaimPlan?.GoOnAtHome?.SinceTheLaunch?.Contains(recordingId) == true)
+                return SinceTheLaunchLeadSeconds(unit, currentUT, loopUT);
             Parsek.Reaim.LeftAtHome left = unit.ReaimPlan?.GoOnAtHome;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             if (left == null || !frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)

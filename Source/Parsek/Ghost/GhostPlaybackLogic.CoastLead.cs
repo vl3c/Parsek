@@ -121,7 +121,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
             if (GoesOnAtHome(unit, traj.RecordingId, loopUT))
-                return FliesOneOrbitAtHome(traj, loopUT) ? LeftAtHomeLeadSeconds(unit, currentUT, loopUT) : 0.0;
+                return FliesOneOrbitAtHome(traj, loopUT) ? LeftAtHomeLeadSeconds(unit, currentUT, loopUT, traj.RecordingId) : 0.0;
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT)
                 + PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
             if (lead == 0.0)
@@ -251,7 +251,7 @@ namespace Parsek
                     || (unit.Launches.AimsItsCoasts && TrajectoryMath.IsOpenRecordedOrbit(segment))))
                 return false;
             if (GoesOnAtHome(unit, recordingId, loopUT))
-                return WidenBoundsAtHome(LeftAtHomeLeadSeconds(unit, currentUT, loopUT), ref startUT, ref endUT);
+                return WidenBoundsAtHome(LeftAtHomeLeadSeconds(unit, currentUT, loopUT, recordingId), ref startUT, ref endUT);
             if (TryGetHoldFlownOnIn(unit, unit.AimedArrivalUT, segment, currentUT, recordingId, out LoopInsert arrival)
                 || TryGetHoldFlownOnIn(unit, unit.OrbitWaitUT, segment, currentUT, recordingId, out arrival))
                 return WidenBoundsByHolds(
