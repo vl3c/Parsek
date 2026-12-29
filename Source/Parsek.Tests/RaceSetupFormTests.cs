@@ -163,7 +163,7 @@ namespace Parsek.Tests
             Assert.InRange(RaceSetupText.PartsThatCount(true).Length, 176, 255);
         }
 
-        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create, three on Join, and one.</summary>
+        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create and on Join, and one.</summary>
         [Fact]
         public void HowToConnectIsSaidFirst()
         {
@@ -171,7 +171,7 @@ namespace Parsek.Tests
             Assert.Equal("Every player needs the same folder, synced by a program such as Dropbox, OneDrive, Google Drive or Syncthing.", RaceSetupText.ConnectCreate);
             Assert.StartsWith(RaceSetupText.ConnectCreate + " ", RaceSetupText.ConnectJoin);
             Assert.InRange(RaceSetupText.ConnectCreate.Length, 100, 160);
-            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 235);
+            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 172);
             Assert.InRange(RaceSetupText.HowToWin.Length, 40, 86);
             foreach (string text in new[] { RaceSetupText.ConnectCreate, RaceSetupText.ConnectJoin, RaceSetupText.HowToWin })
             {
@@ -247,8 +247,7 @@ namespace Parsek.Tests
             Assert.Equal("a, b, c and 2 more", RaceSetupText.Few(new[] { "a", "b", "c", "d", "e" }));
             Assert.StartsWith("1 player found.", RaceSetupText.PlayersFound(1));
             Assert.StartsWith("3 players found.", RaceSetupText.PlayersFound(3));
-            Assert.Equal(4, Enumerable.Range(0, RaceSlots.SeatCount).Select(RaceSetupText.PlaceOfSlot).Distinct().Count());
-            Assert.StartsWith("space center 2, on the other side", RaceSetupText.PlaceOfSlot(1));
+            Assert.Equal("space center 2", RaceSetupText.NumberOfSlot(1));
         }
     }
 
@@ -316,7 +315,7 @@ namespace Parsek.Tests
             Assert.Equal(1, form.PlayersFound);
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
-            Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
+            Assert.Null(form.NoRoom);
             Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that score: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
@@ -372,7 +371,7 @@ namespace Parsek.Tests
             RaceJoinForm form = Shown(shared);
             Assert.True(form.IsFull);
             Assert.False(form.CanJoin);
-            Assert.StartsWith("All four seats", form.Site());
+            Assert.StartsWith("All four seats", form.NoRoom);
             Assert.All(Enumerable.Range(0, 4), look => Assert.NotNull(form.WhoHasLook(look)));
             Assert.Equal(new[] { "Vera", "Ana", "Dan", "Eve" }, form.Players.Select(p => p.DisplayName));
 

@@ -124,16 +124,9 @@ namespace Parsek
             return notes;
         }
 
-        /// <summary>
-        /// Where the player will be. Not a promise: somebody who joins at the same moment can take it,
-        /// and then the join, or later the rule for two players at one site, gives him the next.
-        /// </summary>
-        internal string Site()
-        {
-            int slot = RaceSlots.FirstFreeSlot(settled);
-            return IsFull || slot < 0 ? RaceSetupText.Reasons[RaceSetupReasons.RaceFull] + " You can only start over as one of these players."
-                : "You will have " + RaceSetupText.PlaceOfSlot(slot) + ".";
-        }
+        /// <summary>What the page says of a game that nobody else can join; null while there is room.</summary>
+        internal string NoRoom => !IsFull ? null
+            : RaceSetupText.Reasons[RaceSetupReasons.RaceFull] + " You can only start over as one of these players.";
 
         internal RaceJoinRequest Request()
         {

@@ -1416,9 +1416,8 @@ Singleplayer / Multiplayer before the career type selection".
   - The summary says whether play without scoring is allowed (R1-19's `allowUnscoredPlay`);
     " - Test game" follows the name (R1-23's `RaceManifest.TitleOf`), as in the Continue rows; R1-20
     adds its refusal and its warning.
-  - **For R1-27:** the space center on the page is no promise. Its number and place come from
-    `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
-    a player was moved must use the same call, so "space center 3" means the same place in both (`NumberOfSlot`, which it calls too). The
+  - **For R1-27:** the page does not name the space center the player will get (owner, 2026-12-29: "redundant"; it did until then).
+    The message that a player was moved counts them from 1 in the order of the seats (`RaceSetupText.NumberOfSlot`). The
     look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
     the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a

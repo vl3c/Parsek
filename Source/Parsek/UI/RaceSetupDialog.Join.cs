@@ -39,10 +39,11 @@ namespace Parsek
                 PlayerNameRow(join.DisplayName, text => join.DisplayName = text),
                 new DialogGUILabel("Your color and suit:", true),
                 SuitRow(join.Look, join.Pick, join.WhoHasLook),
-                WhiteLabel(join.Site()),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check again", () => ReadRaceAgain(null)), WhiteLabel(RaceSetupText.PlayersFound(join.PlayersFound))),
             };
+            if (join.NoRoom != null)
+                parts.Insert(parts.Count - 1, WhiteLabel(join.NoRoom));
             if (join.StillArriving)
             {
                 parts.Add(WhiteLabel(Problem("The files of a player are still on their way, so a color or a space center here can be taken.")));

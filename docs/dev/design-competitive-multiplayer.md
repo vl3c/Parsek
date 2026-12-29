@@ -1651,7 +1651,7 @@ then shows the race name,
 mode, end date and house rules, and who has joined with which look. The player enters a
 display name (a name already used in the race is refused, so messages and the board never
 show two players alike), picks their color and suit from the same four pictures as on Create (a taken one is greyed and says
-who has it; owner, 2026-12-22), and sees the site they will get. Joining creates the player's id; it is stored in the new save. Join
+who has it; owner, 2026-12-22). The page does not say which space center they will get (owner, 2026-12-29). Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
 home site, all or nothing as for Create. A joiner whose gameplay mods are not the game's reads first on the

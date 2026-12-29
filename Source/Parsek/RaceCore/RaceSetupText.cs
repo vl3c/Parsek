@@ -15,7 +15,7 @@ namespace Parsek
         /// first lines"; shorter since 2026-12-29). A folder no program shares looks like any other, so this is said and nothing is refused.
         /// </summary>
         internal const string ConnectCreate = "Every player needs the same folder, synced by a program such as Dropbox, OneDrive, Google Drive or Syncthing.";
-        internal const string ConnectJoin = ConnectCreate + " The creator of the game shares it with you in that program. Type or paste where it is on this PC.";
+        internal const string ConnectJoin = ConnectCreate + " The creator of the game shares it with you in that program.";
         /// <summary>Short enough for one line of a page.</summary>
         internal const string HowToWin = "First to a milestone is the earliest by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
@@ -264,18 +264,7 @@ namespace Parsek
                 : set == RacePartSets.RestockPlus ? "ReStock+" : set;
         }
 
-        /// <summary>
-        /// A space center as a player knows it: numbered from one, and where it lies (design 7.3).
-        /// </summary>
-        internal static string PlaceOfSlot(int slot)
-        {
-            string where = slot == 0 ? "KSP's own"
-                : slot == 1 ? "on the other side of Kerbin"
-                : slot == 2 ? "a quarter turn east of KSP's own" : "a quarter turn west of KSP's own";
-            return NumberOfSlot(slot) + ", " + where;
-        }
-
-        /// <summary>The same without the place: what a player calls it.</summary>
+        /// <summary>A space center as a player knows it: numbered from one, in the order of the seats.</summary>
         internal static string NumberOfSlot(int slot)
         {
             return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture);
