@@ -40,6 +40,10 @@ namespace Parsek.Tests
         {
             { "Map orbit reseed forced by a head at the start of its next conic: ", "Ghost/GhostMapPresence.FlightMapLifecycle.cs" },
             { @"Orbit of another launch kept for the leg: cache=\S+ body=Moho [^\r\n]*orbitsOfLeg=2", "Controllers/ParsekFlightGhostPositioner.Orbit.cs" },
+            { @"Older launches drawn again: #\S+ [^\r\n]* added=1 oldest=0 newest=1 ", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
+            { @"Older launches drawn again: #[\s\S]*warptout rate requested=[5-7] applied=[4-7] [\s\S]*Older launches drawn again: #[\s\S]*loadgame complete scene=FLIGHT [\s\S]*Older launches drawn again: #", "Ghost/GhostPlaybackEngine.LoopFalls.cs" },
+            { @"Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
+            { @"Older launches on the map: rec=#[\s\S]*loadgame complete scene=TRACKSTATION [\s\S]*Older launches on the map: rec=#\S+ [^\r\n]* newest=1 underWay=1 live=1 created=1 ", "Ghost/GhostMapPresence.OlderLaunches.cs" },
         };
         private static readonly string[] FlownLanes =
         {

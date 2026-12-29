@@ -28,10 +28,14 @@ An entry that is only partly done stays here with what is left, and its full tex
 - Fix: `FlightOrbitCache` keeps the orbits of a leg side by side, found by their elements, and a placed ghost holds its own orbit (`GhostPosEntry.orbit`), which the late placement reads. Tests: `OrbitCacheElementsTests`.
 - Checked beside it, all right: the joins of orbits (compared by section and orbit, read at once), the predicted tail (keyed by its orbit), the Tracking Station's relay orbits (of the recording, no launch's), the map and the Space Center (no orbit kept by leg).
 
-## LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; OPEN]
+## ~~LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP: of several launches of a looped ship under way, only the newest is there after a high warp~~ [FOUND 2026-12-29 in the same flight; loops and supply routes between planets, visual, low; FIXED 2026-12-29, lane FFL-153 owed]
 
-- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game builds the newest launch of a row only, so the older ones are missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on.
-- By reading: the same after a load, a time jump and a scene change, in flight. The map, the Tracking Station and the Space Center are to be checked. An older launch past the cap on copies stays away by design.
+- Above 50x ghosts are hidden, and the older launches' ghosts go. Back at a lower warp the game built the newest launch of a row only, so the older ones were missing to the end of their orbits, against "The ship is always drawn" (`route-and-loop-rules.md`). Seen twice: a ship was gone for 13.9 million s, and one from the next launch on. The same after a load, a time jump and a scene change. The map and the Tracking Station had one icon for all launches of such a flight.
+- Fix, flight and Space Center: each frame every older launch that is under way and has no ghost gets one (`GhostPlaybackEngine.AddMissingOlderCopies`, `ParsekKSC.AddMissingOlderCopyKsc`), on its own launch's turn with the planet. The cap on copies stays: an older launch past it is not drawn, by design.
+- Fix, map and Tracking Station: each older launch has a map vessel of its own, or a marker where it has no orbit (`GhostMapPresence.OlderLaunches.cs`, `GhostPlaybackLogic.OlderLaunches.cs`; `design-map-ts-render-architecture.md` 11.3).
+- A supply route's launch that stayed home, because its station was gone or full, never gets a ghost: the route keeps those launches (`Route.LaunchesAtHome`, saved as `launchAtHome`).
+- Tests: `LoopFallEndTests` (older launches), `OlderLaunchMapTests`, `RouteCargoUnderWayTests`. Lane FFL-153.
+- Left: what a loop's first run keeps of its fall is not on the map once the loop begins, as before.
 
 ## ~~GHOST-COMPARE-FAR-SHIPS-AND-NEW-GHOSTS: the comparison of a flown loop called two right things a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
 

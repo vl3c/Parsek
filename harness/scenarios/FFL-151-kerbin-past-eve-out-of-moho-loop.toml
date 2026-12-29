@@ -21,7 +21,7 @@ id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 #      Sun (todo LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT). Launch 1's path has one leg more, so its way out of Moho has the number of
 #      launch 0's way round the Sun: `body=Moho ... orbitsOfLeg=2` says that both orbits are kept, and no `maxGhostDevM` of a
 #      million km that the ship stood on its own. The samples hold its place against the calculated one (compare_ghost_samples.py).
-#      The follow is never let go on the way: a jump or a warp over 50x drops the older of two ships that nobody watches.
+#      The follow is never let go on the way: the watch finds the newest ship only, once it has let go of the older one.
 # A RED MEANS: at `orbitsOfLeg=2`, the two launches had no leg in common, or one took the other's orbit away; at
 # `maxGhostDevM`, launch 0's ship stood on launch 1's orbit; at `drawn on after`, no orbit round the Sun was worked out for a launch; at `follow body=Sun`, the ship is not drawn past the edge or
 # is drawn at Moho.
