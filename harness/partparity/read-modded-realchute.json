@@ -1,0 +1,30 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-realchute",
+  "labels": {
+    "pp17": {
+      "runs": ["2026-12-21_0057_PP-17-part-parity-realchute-stowed", "2026-12-24_1206_PP-17-part-parity-realchute-stowed"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp17rd": {
+      "runs": ["2026-12-21_0057_PP-17-part-parity-realchute-stowed", "2026-12-24_1206_PP-17-part-parity-realchute-stowed"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 1,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp17st": {
+      "runs": ["2026-12-21_0057_PP-17-part-parity-realchute-stowed", "2026-12-24_1206_PP-17-part-parity-realchute-stowed"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

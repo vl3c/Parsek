@@ -1,0 +1,220 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-sterling",
+  "labels": {
+    "pp109": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 241,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp109mo": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp109st": {
+      "runs": ["2026-12-29_0334_PP-109-part-parity-jade-looks", "2026-12-29_0606_PP-109-part-parity-jade-looks"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 19,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp110": {
+      "runs": ["2026-12-29_0339_PP-110-part-parity-jade-fx", "2026-12-29_0624_PP-110-part-parity-jade-fx"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 17,
+      "notRun": [],
+      "why": {
+        "impp.*": "the mod shows the glow colours that are not chosen as well, engine off too; the replay shows the chosen one (JADEOFMAAR-PACKS)",
+        "mk2l-rcs*": "no puffs in the game or on the replay: its config names effects the mod does not ship (JADEOFMAAR-PACKS)"
+      },
+      "fails": {
+        "impp.impengmk2--default--burn-full--1d302509": {"missing-fx:FX/SCBlazeMk2Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesMk2Blue<FXNode": null, "missing-fx:FX/STSparklesMk2Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeMk2Pink<FXNode": null},
+        "impp.impengmk2--default--burn-low--2883f74a": {"fx:colour": 1.2, "missing-fx:FX/SCBlazeMk2Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesMk2Blue<FXNode": null, "missing-fx:FX/STSparklesMk2Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeMk2Pink<FXNode": null},
+        "impp.impengs1--default--burn-full--6eb2b861": {"missing-fx:FX/SCBlazeS1Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesS1Blue<FXNode": null, "missing-fx:FX/STSparklesS1Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeS1Pink<FXNode": null},
+        "impp.impengs1--default--burn-low--b0b907d2": {"missing-fx:FX/SCBlazeS1Blue<FXNode": null, "missing-fx:FX/SCGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Blue<FXNode": null, "missing-fx:FX/STGlowS1Yellow<FXNode": null, "missing-fx:FX/STSparklesS1Blue<FXNode": null, "missing-fx:FX/STSparklesS1Yellow<FXNode": null, "missing-fx:FX/SWConeS1Pink<FXNode": null, "missing-fx:FX/SWFumeS1Pink<FXNode": null},
+        "impp.impengs2--default--burn-full--d50a4468": {"missing-fx:FX/SCBlazeS2Blue<FXNode": null, "missing-fx:FX/SCGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Yellow<FXNode": null, "missing-fx:FX/STSparklesS2Blue<FXNode": null, "missing-fx:FX/STSparklesS2Yellow<FXNode": null, "missing-fx:FX/SWConeS2Pink<FXNode": null, "missing-fx:FX/SWFumeS2Pink<FXNode": null},
+        "impp.impengs2--default--burn-low--7ab0543d": {"fx:colour": 1.0, "missing-fx:FX/SCBlazeS2Blue<FXNode": null, "missing-fx:FX/SCGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Blue<FXNode": null, "missing-fx:FX/STGlowS2Yellow<FXNode": null, "missing-fx:FX/STSparklesS2Blue<FXNode": null, "missing-fx:FX/STSparklesS2Yellow<FXNode": null, "missing-fx:FX/SWConeS2Pink<FXNode": null, "missing-fx:FX/SWFumeS2Pink<FXNode": null},
+        "impp.impengs3--default--burn-full--d4f8c85b": {"missing-fx:FX/SCBlazeS3Blue<FXNode": null, "missing-fx:FX/SCGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Yellow<FXNode": null, "missing-fx:FX/STSparklesS3Blue<FXNode": null, "missing-fx:FX/STSparklesS3Yellow<FXNode": null, "missing-fx:FX/SWConeS3Pink<FXNode": null, "missing-fx:FX/SWFumeS3Pink<FXNode": null},
+        "impp.impengs3--default--burn-low--bc90a2b4": {"missing-fx:FX/SCBlazeS3Blue<FXNode": null, "missing-fx:FX/SCGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Blue<FXNode": null, "missing-fx:FX/STGlowS3Yellow<FXNode": null, "missing-fx:FX/STSparklesS3Blue<FXNode": null, "missing-fx:FX/STSparklesS3Yellow<FXNode": null, "missing-fx:FX/SWConeS3Pink<FXNode": null, "missing-fx:FX/SWFumeS3Pink<FXNode": null},
+        "mk2l-rcs--default--rcs-fire--e055d83e": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null}
+      }
+    },
+    "pp111": {
+      "runs": ["2026-12-29_0346_PP-111-part-parity-jade-air"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 6,
+      "notRun": ["mk2l-engsj--default--burn-full--air--284cfa8c", "mk2l-engsj--default--burn-low--air--fc449e2b"],
+      "why": {},
+      "fails": {}
+    },
+    "pp78": {
+      "runs": ["2026-12-28_1655_PP-78-part-parity-sterling-stowed"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 2279,
+      "notRun": ["strl-eng-375-ccgc--variantstructure-off--e4c05ca0", "strl-eng-375-ccgc--variantstructure-on--01cbf5fc"],
+      "why": {},
+      "fails": {}
+    },
+    "pp78pad": {
+      "runs": ["2026-12-28_1655_PP-78-part-parity-sterling-stowed"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 188,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp79": {
+      "runs": ["2026-12-28_1554_PP-79-part-parity-sterling-states", "2026-12-29_0057_PP-79-part-parity-sterling-states"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 213,
+      "notRun": [],
+      "why": {
+        "x.knes.l3s.engine.viking5*": "without its skin the test finds no shroud to compare; its pictures match (STERLING-AND-SMALL-PACKS)",
+        "x.knes.mrk.*": "lamp and colour changer switched together (compatibility notes)",
+        "x.knes.mrk.sm*": "two faces in one plane, different in every picture (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "x.knes.l3s.engine.viking5--bare--jettisoned--stacked--650a14ee": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "x.knes.mrk.cargo--default--lit--ea5ba360": {"color-blob": 3.5},
+        "x.knes.mrk.pod--default--lit--c18da907": {"color-blob": 5.5},
+        "x.knes.mrk.pod.rescue--default--lit--ae1f7f56": {"color-blob": 5.5},
+        "x.knes.mrk.sm.cargo--default--stowed--stacked--4e9ca227": {"color-blob": 2.1},
+        "x.knes.mrk.sm.extended--default--stowed--stacked--54316160": {"color-blob": 3.4}
+      }
+    },
+    "pp79pad": {
+      "runs": ["2026-12-28_1554_PP-79-part-parity-sterling-states", "2026-12-29_0057_PP-79-part-parity-sterling-states"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 335,
+      "notRun": ["am.mlp.generalcrewelevator2--default--deployed-m6--1d2fc160", "am.mlp.saturntowerbase--default--deployed-m2--c9a85d7a", "am.mlp.saturntowerbase--default--deployed-m4--121bd894", "am.mlp.saturntowerbasesquare--default--deployed-m2--5e6bfe09", "am.mlp.saturntowerbasesquare--default--deployed-m4--629525eb", "am.mlp.shuttlelauncherrss--default--deployed--37ae583c"],
+      "why": {
+        "am.mlp.generaltowerswingarm*": "the arm's umbilical plug starts 0.3 m off: two resting clips on one layer (compatibility notes)"
+      },
+      "fails": {
+        "am.mlp.generaltowerswingarm--default--deployed-m9--dcf7651f": {"shape-blob": 4.5},
+        "am.mlp.generaltowerswingarmlarge--default--deployed-m9--e5c611da": {"shape-blob": 2.2},
+        "am.mlp.generaltowerswingarmmedium--default--deployed-m9--fbedccc8": {"shape-blob": 2.0}
+      }
+    },
+    "pp80": {
+      "runs": ["2026-12-28_2034_PP-80-part-parity-sterling-motion"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 122,
+      "notRun": ["knes.hera.grapple--default--motion-deployed--7ab2802b", "strl-fuelcell-125--default--motion-deployed--9d74fa92", "strl-fuelcell-250--default--motion-deployed--204866e3", "strl-fuelcell-375--default--motion-deployed--0a61cb01", "strl-fuelcell-500--default--motion-deployed--fc29f1e3", "strl-fuelcell-cube--default--motion-deployed--819643cd", "strl-fuelcell-lug--default--motion-deployed--1e7b5cbc", "strl-fuelcell-mk2--default--motion-deployed--f712731e", "strl-preh-125--default--motion-deployed--90a19481", "strl-preh-250--default--motion-deployed--52da7354", "strl-preh-375--default--motion-deployed--5d62ed4e"],
+      "why": {},
+      "fails": {}
+    },
+    "pp80pad": {
+      "runs": ["2026-12-28_2034_PP-80-part-parity-sterling-motion"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 87,
+      "notRun": ["am.mlp.shuttlelauncherfssbase--default--motion-deployed-m6--9e41c458", "am.mlp.shuttlelauncherfssbase--default--motion-deployed-m8--61b8382e"],
+      "why": {
+        "am.mlp.generaltowerswingarm*": "the arm's umbilical plug starts 0.3 m off, which pulls the average the test times (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "am.mlp.generaltowerswingarm--default--motion-deployed-m11--daa02a3f": {"motion:curveShapeDev": 1.5, "motion:lagS": 1.4},
+        "am.mlp.generaltowerswingarm--default--motion-deployed-m9--863810e8": {"motion:curveShapeDev": 1.5, "motion:lagS": 1.6}
+      }
+    },
+    "pp81": {
+      "runs": ["2026-12-28_2153_PP-81-part-parity-sterling-fx", "2026-12-28_2232_PP-81-part-parity-sterling-fx"],
+      "writtenUtc": "2026-12-29T15:12:51Z",
+      "cases": 94,
+      "notRun": ["rrenginesrb.rt10--white--burn-low--d051f552"],
+      "why": {
+        "rrenginemet*": "a disc in the nozzle its model lights by itself (compatibility notes)",
+        "rrrcsquadcold*": "it has no effect on either side (STERLING-AND-SMALL-PACKS)",
+        "strl-preh-375*": "another module of the part writes the overheating glow too (compatibility notes)",
+        "strl-shl-wrap*": "another module of the part writes the overheating glow too (compatibility notes)",
+        "x.knes.l3s.separatron*": "faint sparks seen from right behind the nozzle (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "rrenginemet--default--burn-full--2406d0bb": {"color-blob": 142.2},
+        "rrenginemet--default--burn-low--3a56a194": {"color-blob": 142.2},
+        "rrrcsquadcold--default--rcs-fire--8ea2430a": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "strl-preh-375--default--heat-hot--c19af32f": {"color-blob": 384.1},
+        "strl-preh-375--default--heat-medium--aa019fe3": {"color-blob": 384.0},
+        "strl-shl-wrap-mk3adap--default--heat-medium--fbd256a4": {"color-blob": 712.9},
+        "strl-shl-wrap-mk3cockpit--default--heat-medium--66d7265f": {"color-blob": 204.3},
+        "x.knes.l3s.separatron--default--burn-full--8c87299b": {"fx:colour": 1.5, "fx:cross-section": 1.3}
+      }
+    },
+    "pp95": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 74,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp95d": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 26,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp95w": {
+      "runs": ["2026-12-29_1215_PP-95-part-parity-five-packs-states", "2026-12-29_1345_PP-95-part-parity-five-packs-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp96": {
+      "runs": ["2026-12-29_1223_PP-96-part-parity-five-packs-motion-fx"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 21,
+      "notRun": ["letbay2moct1--default--motion-open--3505c9a2", "letbay2moct2--default--motion-open--9b674843"],
+      "why": {
+        "letleg2*": "its time is read short once stock's suspension pulls the foot up (HEAT-CONTROL-AND-FOUR-PACKS)"
+      },
+      "fails": {
+        "letleg2--default--motion-deployed--ea7d5b3a": {"motion:durationRatio": 1.1}
+      }
+    },
+    "pp96fx": {
+      "runs": ["2026-12-29_1223_PP-96-part-parity-five-packs-motion-fx"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 10,
+      "notRun": ["letpod2m4k--default--lit--plate--1992b03e"],
+      "why": {},
+      "fails": {}
+    },
+    "pp97": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 6,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp97fx": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 10,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp97mo": {
+      "runs": ["2026-12-29_1233_PP-97-part-parity-three-packs-air"],
+      "writtenUtc": "2026-12-29T15:12:54Z",
+      "cases": 6,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

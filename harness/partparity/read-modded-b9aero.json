@@ -1,0 +1,154 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-b9aero",
+  "labels": {
+    "pp58": {
+      "runs": ["2026-12-25_1504_PP-58-part-parity-b9aero-stowed", "2026-12-26_0331_PP-58-part-parity-b9aero-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 723,
+      "notRun": [],
+      "why": {
+        "b9.engine.v*": "Firespitter turns the engine's holder on the active vessel only, which the test's part is not on (B9-SXT-VEN-PARTS)",
+        "b9.structure.hx1.g*": "the model's own animation turns the rings with no module behind it (B9-SXT-VEN-PARTS)"
+      },
+      "fails": {
+        "b9.engine.va1--default--ab8d8b29": {"color-blob": 1.2},
+        "b9.engine.vs1--default--66f35f9b": {"color-blob": 1.2},
+        "b9.structure.hx1.g--default--0a1ef9c4": {"color-blob": 8.9, "shape-blob": 5.4}
+      }
+    },
+    "pp58sq": {
+      "runs": ["2026-12-25_1504_PP-58-part-parity-b9aero-stowed", "2026-12-26_0331_PP-58-part-parity-b9aero-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp58sxt": {
+      "runs": ["2026-12-25_1504_PP-58-part-parity-b9aero-stowed", "2026-12-26_0331_PP-58-part-parity-b9aero-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 193,
+      "notRun": [],
+      "why": {
+        "sxtinline*": "the model's own animation turns the fan with no module behind it (B9-SXT-VEN-PARTS)",
+        "sxtrotatingmk2ring*": "until it is switched on the real ring creeps backwards with its windows lit (B9-SXT-VEN-PARTS)"
+      },
+      "fails": {
+        "sxtinlineairintake--default--87353a0c": {"color-blob": 6.9},
+        "sxtinlineairintaketlarge--default--b9c5ecd1": {"color-blob": 19.1},
+        "sxtrotatingmk2ring--default--8cea4811": {"color-blob": 5.2, "shape-blob": 19.3}
+      }
+    },
+    "pp58ven": {
+      "runs": ["2026-12-26_0331_PP-58-part-parity-b9aero-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 259,
+      "notRun": [],
+      "why": {
+        "toroidalaerospike*": "Ven's bare aerospike glows orange at its rim at the lowest texture setting; a tank above hides it (B9-SXT-VEN-PARTS)"
+      },
+      "fails": {
+        "toroidalaerospike--bare--6608363e": {"color-blob": 6.0}
+      }
+    },
+    "pp59": {
+      "runs": ["2026-12-25_0431_PP-59-part-parity-b9aero-states", "2026-12-25_1444_PP-59-part-parity-b9aero-states"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 239,
+      "notRun": ["sxtsolarpanelhex--default--deployed--0b7980c5"],
+      "why": {
+        "b9.structure.stackseparator*": "the small lights under its deflectors are not replayed, only their movement (B9-SXT-VEN-PARTS)",
+        "dockingport*": "the lens of Ven's docking port lamps stays dark on the real part (B9-SXT-VEN-PARTS)",
+        "memdescentmod*": "the mod names a fairing its model lacks (B9-SXT-VEN-PARTS)",
+        "orbitalscanner*": "the scanner's head turns all the time and stands at another angle (B9-SXT-VEN-PARTS)",
+        "toroidalaerospike*": "Ven's bare aerospike glows orange at its rim at the lowest texture setting; a tank above hides it (B9-SXT-VEN-PARTS)"
+      },
+      "fails": {
+        "b9.structure.stackseparator.msr--default--deployed--ef0b6399": {"color-blob": 14.8},
+        "dockingport1--default--lit--54e7422c": {"color-blob": 147.1},
+        "dockingport2--default--lit--f1063c8d": {"color-blob": 9.5},
+        "dockingportlarge--basic--lit--689ebb9b": {"color-blob": 3.6},
+        "dockingportlateral--default--lit--3187464c": {"color-blob": 140.5},
+        "memdescentmod--default--jettisoned--stacked--4b19249c": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "orbitalscanner--default--deployed--35b9ec6d": {"color-blob": 153.1, "shape-blob": 127.9},
+        "toroidalaerospike--bare--jettisoned--stacked--ed9d1bbd": {"color-blob": 6.1},
+        "toroidalaerospike--bare--stowed--stacked--cce46364": {"color-blob": 6.1}
+      }
+    },
+    "pp59mo": {
+      "runs": ["2026-12-25_0431_PP-59-part-parity-b9aero-states", "2026-12-25_1444_PP-59-part-parity-b9aero-states"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 119,
+      "notRun": ["sxtairlockanimated--default--motion-deployed-m2--7208afd6", "sxtsolarpanelhex--default--motion-deployed--4f416df6"],
+      "why": {},
+      "fails": {}
+    },
+    "pp60": {
+      "runs": ["2026-12-25_0450_PP-60-part-parity-b9aero-fx", "2026-12-29_0345_PP-60-part-parity-b9aero-fx"],
+      "writtenUtc": "2026-12-29T15:12:49Z",
+      "cases": 222,
+      "notRun": ["smallpointlight--default--lit--plate--04015a31", "smallspotlight--default--lit--plate--9e152763", "spotlight1--default--lit--plate--e82356cd", "spotlight2--default--lit--plate--25267bc0", "sxtefan--default--burn-full--87650326", "sxtefan--default--burn-low--3f556b93", "sxttruckcabin--default--lit--plate--f01086b9", "sxttruckcabinsmall--default--lit--plate--c4cb6dce", "sxttruckrear--default--lit--plate--48a72f18", "sxttruckrearsmall--default--lit--plate--7ae1de91"],
+      "why": {
+        "*dockingport*": "the lamp takes three seconds to come up and the sweep takes its picture on the way (B9-SXT-VEN-PARTS)",
+        "b9.engine.v*": "Firespitter turns the engine's holder on the active vessel only, which the test's part is not on (B9-SXT-VEN-PARTS)",
+        "heavyrcs*": "a thruster under a fifth of its power shows a faint puff on the replay only (owner ruling 2026-12-11)",
+        "rcsboonext*": "a thruster under a fifth of its power shows a faint puff on the replay only (owner ruling 2026-12-11)",
+        "toroidalaerospike*": "Ven's bare aerospike glows orange at its rim at the lowest texture setting; a tank above hides it (B9-SXT-VEN-PARTS)"
+      },
+      "fails": {
+        "b9.engine.vs1--default--burn-full--6689f5a0": {"color-blob": 2.8},
+        "b9.engine.vs1--default--burn-low--70bcaca5": {"color-blob": 1.1},
+        "dockingport1--default--lit--plate--e9f6b34b": {"color-blob": 161.3},
+        "dockingport2--default--lit--plate--ff62fcda": {"color-blob": 167.2},
+        "dockingport3--default--lit--plate--b14f3571": {"color-blob": 160.4},
+        "dockingportlarge--basic--lit--plate--c7e4c248": {"color-blob": 152.6},
+        "dockingportlateral--default--lit--plate--c696b76b": {"color-blob": 267.7},
+        "heavyrcs--default--rcs-fire--1d92baf0": {"fx:presence:flame:fx-extra": null},
+        "paradockingport--default--lit--plate--e7a80f08": {"color-blob": 167.3},
+        "rcsboonext--default--rcs-fire--3c4ac728": {"fx:cross-section": 15.5, "fx:origin": 1.5},
+        "toroidalaerospike--bare--burn-full--82bb9cf7": {"color-blob": 6.0},
+        "toroidalaerospike--bare--burn-low--3f800ab0": {"color-blob": 6.0}
+      }
+    },
+    "pp61": {
+      "runs": ["2026-12-25_1520_PP-61-part-parity-b9aero-air", "2026-12-29_0447_PP-61-part-parity-b9aero-air"],
+      "writtenUtc": "2026-12-29T15:12:49Z",
+      "cases": 54,
+      "notRun": ["sxtnuclearramjet--default--burn-full--air--b849dedc", "sxtnuclearramjet--default--burn-low--air--fe66dcdb"],
+      "why": {
+        "b9.engine.jet.pod.small*": "its fan stands at another angle of its turn (B9-SXT-VEN-PARTS)",
+        "b9.engine.jet.turbo*": "a grey puff of particles without life flickers at the real nozzle (B9-SXT-VEN-PARTS)",
+        "b9.engine.jet.turbofan.f119--default--burn-full-m2*": "a slightly different glow inside the nozzle (B9-SXT-VEN-PARTS)",
+        "b9.engine.v*": "Firespitter turns the engine's holder on the active vessel only, which the test's part is not on (B9-SXT-VEN-PARTS)",
+        "size0pulsejet*": "the smoke of a craft held still drifts away on the ghost (owner ruling 2026-11-24)"
+      },
+      "fails": {
+        "b9.engine.jet.pod.small--default--burn-full--air--a2a1dfaa": {"color-blob": 50.4},
+        "b9.engine.jet.pod.small--default--burn-low--air--d06b56f9": {"color-blob": 51.0},
+        "b9.engine.jet.turbofan.f119--default--burn-full-m1--air--6ff07e89": {"fx:smoke:smoke:smoke-missing": null},
+        "b9.engine.jet.turbofan.f119--default--burn-full-m2--air--ff991ba4": {"color-blob": 1.7},
+        "b9.engine.jet.turbojet--default--burn-full-m1--air--b30f2f4c": {"fx:smoke:smoke:smoke-missing": null},
+        "b9.engine.va1--default--burn-full--air--e3506c0d": {"color-blob": 1.1},
+        "b9.engine.va1--default--burn-low--air--a13d5540": {"color-blob": 1.1},
+        "size0pulsejet--default--burn-full--air--e2bb4c6f": {"fx:smoke:smoke:smoke-extra": null}
+      }
+    },
+    "pp61mo": {
+      "runs": ["2026-12-25_1520_PP-61-part-parity-b9aero-air", "2026-12-29_0447_PP-61-part-parity-b9aero-air"],
+      "writtenUtc": "2026-12-29T15:12:49Z",
+      "cases": 12,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp61st": {
+      "runs": ["2026-12-25_1520_PP-61-part-parity-b9aero-air", "2026-12-29_0447_PP-61-part-parity-b9aero-air"],
+      "writtenUtc": "2026-12-29T15:12:49Z",
+      "cases": 12,
+      "notRun": ["paradockingport--default--full--air--e084272c", "paradockingport--default--semi--air--a53c0407"],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

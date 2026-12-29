@@ -1,0 +1,48 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-raidernick",
+  "labels": {
+    "pp82": {
+      "runs": ["2026-12-28_1723_PP-82-part-parity-raidernick-stowed", "2026-12-28_1826_PP-82-part-parity-raidernick-stowed"],
+      "writtenUtc": "2026-12-29T15:12:52Z",
+      "cases": 803,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp83": {
+      "runs": ["2026-12-28_1635_PP-83-part-parity-raidernick-states", "2026-12-28_1836_PP-83-part-parity-raidernick-states"],
+      "writtenUtc": "2026-12-29T15:12:52Z",
+      "cases": 257,
+      "notRun": [],
+      "why": {
+        "skylab*": "its cover is in the model twice at one place and the copies are shaded differently (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "skylab--default--deployed-m11--dce2a902": {"color-blob": 9.0}
+      }
+    },
+    "pp84": {
+      "runs": ["2026-12-28_1732_PP-84-part-parity-raidernick-motion", "2026-12-28_1811_PP-84-part-parity-raidernick-motion"],
+      "writtenUtc": "2026-12-29T15:12:52Z",
+      "cases": 182,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp85": {
+      "runs": ["2026-12-28_2011_PP-85-part-parity-raidernick-fx", "2026-12-28_2210_PP-85-part-parity-raidernick-fx"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 135,
+      "notRun": [],
+      "why": {
+        "rn.dnepr1.silo.tube*": "its bright centre sat off in its smoke once (STERLING-AND-SMALL-PACKS)",
+        "rn.s3.vernier*": "a few loose puffs that stand differently in every picture (STERLING-AND-SMALL-PACKS)"
+      },
+      "fails": {
+        "rn.dnepr1.silo.tube--default--burn-full--f3cd925e": {"fx:cross-section": 1.4},
+        "rn.s3.vernier--default--burn-low--36ba9357": {"fx:origin": 2.4}
+      }
+    }
+  }
+}

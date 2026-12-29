@@ -4636,6 +4636,49 @@ def _fx_cases(n=3, **kw):
     return [_fx_case("engine%d--default--burn-full--0000aaa%d" % (i, i), **kw) for i in range(n)]
 
 
+class FxFewParticleStartTests(unittest.TestCase):
+    """The few particle start rule (PARTPARITY-FLAME-START-OF-SIX-PARTICLES): a flame of about six
+    live particles does not fail on a start offset the real part's own sample halves show in
+    another side view; a steadier or denser flame, or any other difference, still fails."""
+
+    SIX = {"real": 5.8, "ghost": 6.0, "ghostStart": 6.0}
+
+    def _judge(self, scatter, particles, flame=None, view="fx-side-b"):
+        doc, _masks, _tiles = _fx_case(event={"flame": flame or (_plume(x0=9), _disc())})
+        doc["fx"]["particles"] = {side: {"count": n} for side, n in particles.items()}
+        for e in doc["fx"]["views"]:
+            if e["view"] == view and e["layer"] == "flame":
+                odd = e["splitHalf"]["odd"]
+                odd["real"] = dict(odd["real"], originPx=odd["real"]["originPx"] + scatter)
+        return pp.judge_fx(doc)
+
+    def test_an_offset_within_the_real_parts_own_scatter_warns_and_names_the_rule(self):
+        j = self._judge(5.0, self.SIX)
+        side_a = [f for e in j.entries if (e.route, e.view, e.layer) == ("event", "fx-side-a", "flame")
+                  for f in e.findings]
+        self.assertEqual([("origin", pp.VERDICT_WARN, pp.FLAG_FX_FEW_PARTICLE_START)],
+                         [(f.measure, f.level, f.held_by) for f in side_a])
+        self.assertIn("flag:few-particle-start", j.reasons)
+        self.assertEqual(pp.VERDICT_WARN, j.verdict)
+
+    def test_a_real_flame_that_starts_in_one_place_still_fails_the_ghost(self):
+        for scatter, view in ((0.0, "fx-side-b"), (3.0, "fx-side-b"), (5.0, "fx-far")):
+            with self.subTest(scatter=scatter, view=view):
+                self.assertEqual(pp.VERDICT_FAIL, self._judge(scatter, self.SIX, view=view).verdict)
+
+    def test_a_dense_flame_and_an_uncounted_one_still_fail(self):
+        for counts in ({"real": 43.0, "ghost": 43.0}, {"real": 5.8, "ghost": 9.0},
+                       {"real": 5.8}, {"real": 0.0, "ghost": 0.0}):
+            with self.subTest(counts=counts):
+                self.assertEqual(pp.VERDICT_FAIL, self._judge(5.0, counts).verdict)
+
+    def test_any_other_failing_measure_keeps_every_fail_standing(self):
+        for name in ("shifted", "shifted-across", "short", "wide", "turned", "hue"):
+            with self.subTest(name=name):
+                j = self._judge(6.0, self.SIX, _broken(name)["flame"])
+                self.assertEqual(pp.VERDICT_FAIL, j.verdict)
+
+
 class FxNoiseRuleTests(unittest.TestCase):
     """The judge's noise rules (design E.4, "What the judge leaves to the picture's own noise"):
     each leaves a recorded difference unjudged only where the picture's own noise explains it,

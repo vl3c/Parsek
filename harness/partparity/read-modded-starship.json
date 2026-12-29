@@ -1,0 +1,60 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-starship",
+  "labels": {
+    "pp121fx": {
+      "runs": ["2026-12-29_0807_PP-121-part-parity-starship-ship", "2026-12-29_0907_PP-121-part-parity-starship-ship"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 63,
+      "notRun": [],
+      "why": {
+        "sep.24.ship.core*": "nozzles fire at different strength, a recording holds one for the block (owner ruling 2026-12-11)",
+        "sep.26.ship.core*": "the mod's plume controller names no nozzles, so there is no pose to compare (STARSHIP-EXPANSION-REPLAY)"
+      },
+      "fails": {
+        "sep.24.ship.core--default--rcs-fire--ce9c6a40": {"fx:origin": 8.9},
+        "sep.26.ship.core--default--rcs-fire-m10--d066f96d": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null}
+      }
+    },
+    "pp121mo": {
+      "runs": ["2026-12-29_0807_PP-121-part-parity-starship-ship", "2026-12-29_0907_PP-121-part-parity-starship-ship"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 25,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp121st": {
+      "runs": ["2026-12-29_0807_PP-121-part-parity-starship-ship", "2026-12-29_0907_PP-121-part-parity-starship-ship"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 23,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp122mo": {
+      "runs": ["2026-12-29_0803_PP-122-part-parity-starship-tower", "2026-12-29_0903_PP-122-part-parity-starship-tower"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 6,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp122st": {
+      "runs": ["2026-12-29_0803_PP-122-part-parity-starship-tower", "2026-12-29_0903_PP-122-part-parity-starship-tower"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 7,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp163": {
+      "runs": ["2026-12-29_0931_PP-163-part-parity-starship-air"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 42,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

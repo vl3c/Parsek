@@ -1,0 +1,30 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-lights",
+  "labels": {
+    "pp123": {
+      "runs": ["2026-12-28_2251_PP-123-mod-lights-beside-real", "2026-12-28_2336_PP-123-mod-lights-beside-real"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 11,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp123en": {
+      "runs": ["2026-12-28_2251_PP-123-mod-lights-beside-real", "2026-12-28_2336_PP-123-mod-lights-beside-real"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp123li": {
+      "runs": ["2026-12-28_2251_PP-123-mod-lights-beside-real", "2026-12-28_2336_PP-123-mod-lights-beside-real"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 3,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-procedural",
+  "labels": {
+    "pp49": {
+      "runs": ["2026-12-28_1800_PP-49-part-parity-procedural-stowed", "2026-12-28_1834_PP-49-part-parity-procedural-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 27,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp49s": {
+      "runs": ["2026-12-28_1800_PP-49-part-parity-procedural-stowed", "2026-12-28_1834_PP-49-part-parity-procedural-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 94,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp50fx": {
+      "runs": ["2026-12-23_1112_PP-50-part-parity-procedural-moving", "2026-12-23_1131_PP-50-part-parity-procedural-moving"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 5,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp50mo": {
+      "runs": ["2026-12-23_1112_PP-50-part-parity-procedural-moving", "2026-12-23_1131_PP-50-part-parity-procedural-moving"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 8,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp50st": {
+      "runs": ["2026-12-23_1112_PP-50-part-parity-procedural-moving", "2026-12-23_1131_PP-50-part-parity-procedural-moving"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 6,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp93": {
+      "runs": ["2026-12-28_1720_PP-93-part-parity-decoupler-shroud", "2026-12-28_1754_PP-93-part-parity-decoupler-shroud"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 1,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp93s": {
+      "runs": ["2026-12-28_1720_PP-93-part-parity-decoupler-shroud", "2026-12-28_1754_PP-93-part-parity-decoupler-shroud"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 53,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}

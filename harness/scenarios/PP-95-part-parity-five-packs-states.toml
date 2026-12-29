@@ -19,8 +19,8 @@ tier = "operator"
 # steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
-# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no baseline,
-# and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: five small packs share an
 # install and each lane holds several kinds of sweep. (2) The one game-time wait is an
@@ -30,7 +30,7 @@ tier = "operator"
 # mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # AUTHORED 2026-12-28, FLOWN 2026-12-29 (runs 2026-12-29_1215 and _1345): 88 pass, 16 warn, 0 fail after two fixes.
-description = "Authored 2026-12-28, first flown 2026-12-29 (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: every part stowed, NRAP's test weights at two sizes, and every transforming part deployed beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "Authored 2026-12-28, first flown 2026-12-29 (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: every part stowed, NRAP's test weights at two sizes, and every transforming part deployed beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-95"]
 
@@ -76,8 +76,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

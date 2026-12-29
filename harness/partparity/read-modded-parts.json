@@ -1,0 +1,335 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-parts",
+  "labels": {
+    "pp100": {
+      "runs": ["2026-12-28_1737_PP-100-part-parity-canadarm-stowed"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 20,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp101": {
+      "runs": ["2026-12-28_1739_PP-101-part-parity-canadarm-states", "2026-12-28_1807_PP-101-part-parity-canadarm-states"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp105": {
+      "runs": ["2026-12-28_1812_PP-105-part-parity-kerballoons-stowed"],
+      "writtenUtc": "2026-12-29T15:12:44Z",
+      "cases": 16,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp124": {
+      "runs": ["2026-12-28_2258_PP-124-part-parity-feline-stowed"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 63,
+      "notRun": [],
+      "why": {
+        "lynx.hoverenginerear*": "the mod turns the round housing half a turn when the part starts, seen on its blade seams (Feline Utility Rovers)"
+      },
+      "fails": {
+        "lynx.hoverenginerear--default--b093cb0f": {"color-blob": 10.7}
+      }
+    },
+    "pp125": {
+      "runs": ["2026-12-29_0512_PP-125-part-parity-feline-states", "2026-12-29_0632_PP-125-part-parity-feline-states"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 33,
+      "notRun": [],
+      "why": {
+        "lynx.hoverenginerear*": "the mod turns the round housing half a turn when the part starts, seen on its blade seams (Feline Utility Rovers)"
+      },
+      "fails": {
+        "lynx.hoverenginerear--default--jettisoned--stacked--d1b0dde0": {"color-blob": 10.7},
+        "lynx.hoverenginerear--default--lit--393623c8": {"color-blob": 10.7},
+        "lynx.hoverenginerear--default--stowed--stacked--b3c0d7c1": {"color-blob": 10.7}
+      }
+    },
+    "pp126": {
+      "runs": ["2026-12-28_2123_PP-126-part-parity-flexible-docking-states"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 3,
+      "notRun": [],
+      "why": {
+        "dmflexotube*": "a slightly different shade, same shape and folds; cause not traced (Flexible Docking)"
+      },
+      "fails": {
+        "dmflexotube--default--deployed--2d77b511": {"color-blob": 1.5}
+      }
+    },
+    "pp18eng": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18lit": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18lit0": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18rad": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18sol": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18sol0": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18tank": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 8,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18whl": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp18whl0": {
+      "runs": ["2026-12-22_0304_PP-18-part-parity-tweakscale", "2026-12-22_0403_PP-18-part-parity-tweakscale"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 8,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp20": {
+      "runs": ["2026-12-22_0311_PP-20-part-parity-sspx-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 1625,
+      "notRun": [],
+      "why": {
+        "sspx-adjusting-base*": "the real foot pads are still turning when the picture is taken, a few degrees (PART-MOD-SUPPORT-PRIORITY)",
+        "sspx-attach-375-1*": "the mod's model draws three end cap rings in one place",
+        "sspx-greenhouse-375-1*": "the greenhouse's glass differs slightly in shade"
+      },
+      "fails": {
+        "sspx-adjusting-base-1875-1--default--bb6a1210": {"color-blob": 6.3, "shape-blob": 10.8},
+        "sspx-adjusting-base-25-1--default--58b78844": {"color-blob": 3.0, "shape-blob": 4.2},
+        "sspx-attach-375-1--default--2cb89e80": {"color-blob": 22.0},
+        "sspx-attach-375-1--endcapswitch-black--f5ad6490": {"color-blob": 25.1},
+        "sspx-attach-375-1--endcapswitch-blackhandles--327ddb6b": {"color-blob": 22.0},
+        "sspx-attach-375-1--surfaceswitch-metal--bd7516fc": {"color-blob": 22.0},
+        "sspx-attach-375-1--surfaceswitch-white--153867d6": {"color-blob": 22.0},
+        "sspx-greenhouse-375-1--default--a362ae40": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch-black--d9116bd0": {"color-blob": 5.5},
+        "sspx-greenhouse-375-1--endcapswitch-blackhandles--74d0a5ab": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch-metal--7fc475d0": {"color-blob": 5.5},
+        "sspx-greenhouse-375-1--endcapswitch-metalhandles--8ff373ab": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch-white--466d25e2": {"color-blob": 5.5},
+        "sspx-greenhouse-375-1--endcapswitch-whitehandles--d07e2751": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-black--5d759798": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-blackhandles--a64e64d3": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-metal--9c100a38": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-metalhandles--ef7e3f33": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-white--081969ca": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--endcapswitch2-whitehandles--beab1f99": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--surfaceswitch-metal--f113803c": {"color-blob": 5.6},
+        "sspx-greenhouse-375-1--surfaceswitch-white--c5294316": {"color-blob": 5.6}
+      }
+    },
+    "pp21": {
+      "runs": ["2026-12-22_0237_PP-21-part-parity-nf-structure-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 619,
+      "notRun": ["nflv-cluster-mount-upper-5-2--shroudlength-black--5b814137", "nflv-cluster-mount-upper-5-2--shroudlength-white--fd6ce609", "orbital-engine-375--meshswitch-integrated--9ec7911e", "orbital-engine-375--meshswitch-none--bcea2237"],
+      "why": {
+        "nflv-cargo-nose-75-1*": "a renderer without a mesh (a collider): nothing to draw on either side"
+      },
+      "fails": {
+        "nflv-cargo-nose-75-1--default--3f64aad2": {"missing-rendered:CargoNoseBase/COL_CRG_NS_TOP": null}
+      }
+    },
+    "pp22": {
+      "runs": ["2026-12-22_0248_PP-22-part-parity-nf-power-stowed", "2026-12-22_0410_PP-22-part-parity-nf-power-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 705,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp23": {
+      "runs": ["2026-12-22_0426_PP-23-part-parity-sspx-states", "2026-12-22_1156_PP-23-part-parity-sspx-states"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 110,
+      "notRun": [],
+      "why": {
+        "sspx-adjusting-base*": "the real foot pads are still turning when the picture is taken, a few degrees (PART-MOD-SUPPORT-PRIORITY)",
+        "sspx-attach-375-1*": "the mod's model draws three end cap rings in one place",
+        "sspx-greenhouse-375-1*": "the greenhouse's glass differs slightly in shade"
+      },
+      "fails": {
+        "sspx-adjusting-base-1875-1--default--lit--0e9fce45": {"color-blob": 3.9, "shape-blob": 2.5},
+        "sspx-attach-375-1--default--lit--dcfe1095": {"color-blob": 22.0},
+        "sspx-greenhouse-375-1--default--lit--04857855": {"color-blob": 5.6}
+      }
+    },
+    "pp24": {
+      "runs": ["2026-12-22_0218_PP-24-part-parity-nf-structure-states", "2026-12-22_0352_PP-24-part-parity-nf-structure-states"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 78,
+      "notRun": [],
+      "why": {
+        "nflv-cargo-nose-75-1*": "a renderer without a mesh (a collider): nothing to draw on either side"
+      },
+      "fails": {
+        "nflv-cargo-nose-75-1--default--open--03a7b332": {"missing-rendered:CargoNoseBase/COL_CRG_NS_TOP": null}
+      }
+    },
+    "pp25": {
+      "runs": ["2026-12-22_0227_PP-25-part-parity-nf-power-states"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 59,
+      "notRun": [],
+      "why": {
+        "nfs-panel*": "probably the panel following the Sun between the two pictures; the cause was not noted when it was read (PP-25, 2026-12-22)",
+        "pit-125*": "one colour spot in one view; the cause was not noted when it was read (PP-25, 2026-12-22)"
+      },
+      "fails": {
+        "nfs-panel-deploying-advanced-2x6x6-lab-1--default--deployed--b8dfec2e": {"color-blob": 1.7},
+        "nfs-panel-deploying-concentrator-1x3x1-juice-1--default--deployed--4b51dd74": {"color-blob": 3.2, "shape-blob": 3.7},
+        "nfs-panel-deploying-concentrator-1x4-juno-1--default--deployed--bd4f9cce": {"shape-blob": 1.7},
+        "pit-125--default--stowed--stacked--d547d716": {"color-blob": 4.1}
+      }
+    },
+    "pp26": {
+      "runs": ["2026-12-22_0358_PP-26-part-parity-dmagic-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 23,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp27": {
+      "runs": ["2026-12-22_0452_PP-27-part-parity-dmagic-states", "2026-12-22_1203_PP-27-part-parity-dmagic-states"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 2,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp28": {
+      "runs": ["2026-12-22_2154_PP-28-part-parity-kpbs-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 68,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp29": {
+      "runs": ["2026-12-22_2150_PP-29-part-parity-kpbs-states"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 17,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp46": {
+      "runs": ["2026-12-23_0125_PP-46-part-parity-scansat-stowed", "2026-12-23_0134_PP-46-part-parity-scansat-stowed"],
+      "writtenUtc": "2026-12-29T15:12:47Z",
+      "cases": 27,
+      "notRun": [],
+      "why": {
+        "scansat.scanner*": "its small folded arm is shaded slightly differently; similar is enough (owner ruling 2026-11-30)"
+      },
+      "fails": {
+        "scansat.scanner--default--d6577fe7": {"color-blob": 7.4}
+      }
+    },
+    "pp47": {
+      "runs": ["2026-12-23_0425_PP-47-part-parity-kas-ir-states", "2026-12-28_1742_PP-47-part-parity-kas-ir-states"],
+      "writtenUtc": "2026-12-29T15:12:47Z",
+      "cases": 7,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp48": {
+      "runs": ["2026-12-23_0226_PP-48-part-parity-kas-ir-stowed", "2026-12-28_1746_PP-48-part-parity-kas-ir-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 110,
+      "notRun": [],
+      "why": {
+        "kas.ch1*": "its hasp stands in another pose (KAS-CH1-HASP-POSE)"
+      },
+      "fails": {
+        "kas.ch1--default--cb73fe91": {"color-blob": 21.0, "shape-blob": 96.6}
+      }
+    },
+    "pp51": {
+      "runs": ["2026-12-24_1303_PP-51-part-parity-hullcam-stowed", "2026-12-28_1934_PP-51-part-parity-hullcam-stowed"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 23,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp52": {
+      "runs": ["2026-12-24_1305_PP-52-part-parity-hullcam-states"],
+      "writtenUtc": "2026-12-29T15:12:48Z",
+      "cases": 1,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp91": {
+      "runs": ["2026-12-28_1730_PP-91-part-parity-impact-stowed"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 12,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    },
+    "pp92": {
+      "runs": ["2026-12-28_1733_PP-92-part-parity-impact-states", "2026-12-28_1754_PP-92-part-parity-impact-states"],
+      "writtenUtc": "2026-12-29T15:12:53Z",
+      "cases": 1,
+      "notRun": [],
+      "why": {},
+      "fails": {}
+    }
+  }
+}
