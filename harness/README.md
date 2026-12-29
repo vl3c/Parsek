@@ -2253,7 +2253,7 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-range` (stock-minimal plus Physics Range Extender,
   operator lanes PP-98 and PP-99 only), then `modded-ferram` (modded-restock plus Ferram Aerospace Research,
   operator lanes FERR-1, FERR-2, PP-88 and PP-90 only), then `modded-background` (stock-minimal plus Background Resource
-  Processing, operator lane PP-130 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
+  Processing and BonVoyage, operator lanes PP-130 / PP-131 only), then `modded-rescale` (stock-minimal with the stock planets 2.5 times
   larger, operator lanes PP-135 / PP-136 only), then `modded-cryo` (stock-minimal plus
   DeepFreeze and USI Life Support, operator lane FRZ-1 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`

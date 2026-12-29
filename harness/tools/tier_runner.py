@@ -219,7 +219,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # ReStrategia, operator lanes SGA-1 and SGA-2 only),
 # modded-range (stock-minimal plus Physics Range Extender, operator lanes PP-98 and PP-99 only),
 # modded-ferram (modded-restock plus Ferram Aerospace Research, operator lanes FERR-1, FERR-2,
-# PP-88 and PP-90 only), modded-background (stock-minimal plus Background Resource Processing, operator lane PP-130 only)
+# PP-88 and PP-90 only), modded-background (stock-minimal plus Background Resource Processing
+# and BonVoyage, operator lanes PP-130 / PP-131 only),
 # modded-rescale (stock-minimal with planets 2.5 times larger, operator lanes PP-135 / PP-136 only)
 # and modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only)
 # are last.

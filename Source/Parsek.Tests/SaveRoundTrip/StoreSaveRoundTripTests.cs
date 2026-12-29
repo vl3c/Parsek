@@ -26,6 +26,7 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(LedgerHeldWindow))]
     [SaveRoundTripCovers(typeof(PlaybackScopeTracker))]
     [SaveRoundTripCovers(typeof(RemovedReplayFlags))]
+    [SaveRoundTripCovers(typeof(AwayDriveLog))]
     [SaveRoundTripCovers(typeof(RescueAcceptDeferrals))]
     [SaveRoundTripCovers(typeof(UnrecordedDepartures))]
     [SaveRoundTripCovers(typeof(RestoredWorldCarry))]
@@ -59,6 +60,7 @@ namespace Parsek.Tests.SaveRoundTrip
             LedgerHeldWindow.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
             RemovedReplayFlags.ResetForTesting();
+            AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
@@ -229,6 +231,20 @@ namespace Parsek.Tests.SaveRoundTrip
                 Spec = () => new FieldSpec(typeof(RemovedReplayFlags))
                     .NotPersisted("re-entry guard held only for the length of a Die() call", "parsekRemovalDepth"),
                 NestedSpecs = () => new[] { new FieldSpec(typeof(RemovedReplayFlags.Tombstone)) },
+            },
+            new StoreCase
+            {
+                Name = "AwayDriveLog", Store = typeof(AwayDriveLog),
+                Save = n => AwayDriveLog.SaveInto(n), Reset = AwayDriveLog.ResetForTesting,
+                Load = n => AwayDriveLog.Replace(AwayDriveLog.LoadFrom(n), AwayDriveLog.LoadOrdersFrom(n), "round-trip test"),
+                Spec = () => new FieldSpec(typeof(AwayDriveLog)),
+                NestedSpecs = () => new[]
+                {
+                    new FieldSpec(typeof(AwayDrive))
+                        .NotPersisted("a load keeps the newest point as it is and starts a new stretch", "last", "lastDistance"),
+                    new FieldSpec(typeof(AwayDrivePoint)),
+                    new FieldSpec(typeof(AwayDriveOrderChange)),
+                },
             },
             new StoreCase
             {

@@ -1686,6 +1686,21 @@ kept = "process: at most 256, found again only by equal terms (orbits, times and
 keptInOrder = "process: the terms of kept in the order they came, for which one goes first"
 
 [[type]]
+name = "Parsek.AwayDriveLog"
+default = "save"
+reason = "Replace installs the save's drives on a cold load; a load back in time drops what lies after the loaded world's UT"
+
+[[type]]
+name = "Parsek.BonVoyageBridge"
+reason = "the types and members of the mod BonVoyage, and what its controllers of the loaded world were seen doing"
+[type.fields]
+resolved = "process: whether the mod was looked for"
+members = "process: the reflection handles of the mod's types, null without the mod"
+nextSampleRealtime = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+orders = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+driving = "scene: ResetForLoad on every load; the mod makes new controllers for each scene"
+
+[[type]]
 name = "Parsek.BorrowedFocus"
 default = "scene"
 reason = "the focus Physics Range Extender borrows for about two seconds and the ships it lifts; Reset drops them when the flight scene goes"
