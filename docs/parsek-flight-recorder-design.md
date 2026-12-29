@@ -1351,7 +1351,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 1. Switching to another vessel in flight never asks a question. Leaving a vessel by switching is treated like leaving the flight for the Space Center, which already merges without asking.
 2. When you switch away from a vessel you took over (by Switch-To, Fly or a Jump), Parsek looks at what happened to it since you took it over. If nothing changed - no thrust, no orbit change, no landing or take-off, no driving, no staging or separation, no docking or undocking, no deploys, no flag, no science paid by a lab, no kerbal taken out of the ship by a crew mod, the vessel was not destroyed - the recording made for it is dropped, and the vessel keeps the history it had before. If it belongs to the flight you are recording, it simply goes back to being recorded in the background.
 3. A fresh flight that never left the launch site is dropped the same way when you switch away from it, as it is when you leave for the Space Center.
-4. Anything else is merged into the timeline at the switch, with no confirmation. A change you did not mean to make is undone with a quickload (F5 / F9), not with a dialog.
+4. Anything else is merged into the timeline at the switch, with no confirmation. One message says so: "Flight saved to the timeline.", and, while the game's pause menu still offers a revert, "Revert will no longer remove it." (owner, 2026-12-29). A change you did not mean to make is undone with a quickload (F5 / F9), not with a dialog.
 5. Lights, warp, sitting still and coasting on an unchanged orbit do not count as a change. When in doubt Parsek keeps the recording.
 6. A switch the game itself refuses (the vessel is accelerating, in the atmosphere, throttled up, and so on) changes nothing: the recording is neither merged nor dropped, and the game shows its own refusal.
 7. During a Re-Fly, switching between the re-flown vessel and its own crew is the one case that still asks, because the Re-Fly decides how its flight is merged.
@@ -2418,6 +2418,8 @@ The player is at UT=6000 and rewinds to Recording B's launch at UT=2000:
 4. Player resumes at UT=2000 with correct state.
 ```
 
+**What the question says (owner, 2026-12-29).** `Confirm: Rewind` opens with the date it is now, then the date the clock goes back to, that the player arrives at the Space Center 15 seconds before it, and how many recordings replay after the launch. Then: "What you bought since then stays on the timeline and arrives on its date." It is true because a purchase is a ledger row at its own time. `Confirm: Warp to Time` ends the same way when it goes back. Nothing is said about lost progress: a rewind takes no committed flight away. While a flight is being recorded the button is greyed: "Leave the flight first, then rewind" (Fast-Forward: "... then fast-forward"). Code: `RewindLauncher.ComposeRewindQuestion`, `WarpToTimeController.BuildConfirmMessage`.
+
 ### 14.3 Spawn at Recording End
 
 At each recording's end UT: if the vessel doesn't exist in the game world, spawn it from the recording's snapshot. If it already exists (from the quicksave), skip. On revert, spawn state is reconciled after vessel stripping (Section 13.11) to ensure re-spawn is not blocked by stale PID references.
@@ -2589,7 +2591,7 @@ Ghosts are visible scenery. They make the world feel alive but do not participat
 
 ### 15.4 Ghost Visual Identity
 
-A ghost has no label in the flight view. On the map and in the Tracking Station it is named `Ghost: <vessel name>`. The state of a ghost chain (when it becomes real, blocked, ended) is in the hover of its Recordings row.
+A ghost has no label in the flight view. On the map and in the Tracking Station it is named `Ghost: <vessel name>`. The state of a ghost chain is in the hover of its Recordings row, with a date and never a raw UT: "Ghost until <date>, then the real ship appears.", or, when the chain ends in a lost, recovered or dismantled ship, "Ghost: this ship was lost, recovered or dismantled later, so it does not come back." (owner, 2026-12-29).
 
 A visual treatment (transparency, color tint, outline) is not built. One would have to leave the vessel's shape readable and look the same on every kind of ghost.
 
@@ -2867,7 +2869,7 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
 
 ### 19.2 Sidecar File Errors
 
-- **Damaged sidecar (present but unreadable):** Log warning. The whole mission is set aside unchanged and does not play; its ledger rows stay, and the next load tries again.
+- **Damaged sidecar (present but unreadable):** Log warning. The whole mission is set aside unchanged and does not play; its ledger rows stay, and the next load tries again. One message per load says how many missions could not be read (owner, 2026-12-29).
 - **Missing trajectory file:** Log warning. The recording loads with no flight path, so it has no ghost. Its timeline metadata and ledger rows stay, and the mission is not set aside.
 - **Incompatible schema (format version or generation mismatch):** Reject on load via `RecordingStore.IsRecordingSchemaCompatible` with a clear reason (`generation-missing`/`generation-older`/`generation-newer`/`format-version-mismatch`). Do not attempt to parse. The one exception is an Upgradable stamp (at or after the 1.0 baseline, below current) whose `SaveFormat` upgrade steps are registered: it is upgraded on read (section 17.1).
 
@@ -2974,7 +2976,7 @@ The ghost chain system, spawn safety, time jump, and ghost world presence are im
 | 6a — Ghost Chain Infrastructure | Chain walker, claiming logic, intermediate spawn suppression, PID preservation | Done (105 tests) |
 | 6b — Ghost Conversion + Chain-Aware Spawn | Real-to-ghost conversion, chain-aware spawn-at-end, save/load re-evaluation | Done (79 tests) |
 | 6c — Spawn Safety | Bounding box collision, ghost extension, terrain correction, trajectory walkback | Done (93 tests) |
-| 6d - UI | Chain status in the Recordings row hover | Done. The spawn warning was removed 2026-09-11; the floating ghost labels were never drawn (Section 15.4) |
+| 6d - UI | Chain status in the Recordings row hover | Done. The spawn warning was removed 2026-09-11; the floating ghost labels were never drawn and their code was removed 2026-12-29 (Section 15.4) |
 | 6e — Relative-State Time Jump | Discrete UT skip, TIME_JUMP event | Done (27 tests) |
 | 6f — Ghost World Presence | Map view, tracking station, CommNet relay (stock API), antenna specs | Done (47 tests); CommNet relay: see 15.6 |
 

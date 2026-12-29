@@ -541,6 +541,7 @@ namespace Parsek
             bool permanent, double endUT, double deathRespawnUT, double openEndedStartUT, bool touristRow)
         {
             bool dead = endState == KerbalEndState.Dead;
+            NoteHoldBeforeHeJoinsAgain(name, meta.StartUT, permanent ? double.PositiveInfinity : endUT);
             string standsInFor = dead ? null : FindChainOwner(name);
             if (standsInFor != null)
                 ParsekLog.Verbose(Tag,

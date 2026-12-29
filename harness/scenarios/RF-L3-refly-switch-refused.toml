@@ -85,6 +85,10 @@ required = [
   "(?s)MISSIONMARK label=rfl3-switch (?:(?!MISSIONMARK label=rfl3-refused ).)*?Switch refused sess=\\S+ path=mapSwitchTo target=[0-9]+ reason=notSessionVessel",
   # ... and the seam verb's refusal, naming the same target.
   "(?s)Switch refused sess=\\S+ path=mapSwitchTo target=([0-9]+) reason=notSessionVessel.*?switchclick refused reason=refly-switch-refused:notSessionVessel targetPid=\\1(?![0-9])",
+  # Since 2026-12-29 (S5-G7) the map menu's own entry for the station is greyed with the reason:
+  # the seam builds stock's FocusObject for the target and reads its enabled state and tooltip.
+  "Switch control greyed path=mapSwitchTo target=[0-9]+ reason=notSessionVessel",
+  "switchclick refused reason=refly-switch-refused:notSessionVessel targetPid=[0-9]+ mapEntryEnabled=false mapEntryReason=true",
   # The session survives the refused click and ends by the merge dialog's Discard (S4.3).
   "End reason=discardReFlyAttemptFromMergeDialog",
 ]

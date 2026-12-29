@@ -1812,9 +1812,6 @@ namespace Parsek
                 watchMode.ReleaseWatchOverlayInput("not-drawn");
             }
 
-            // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
-            SpawnHost.DrawGhostLabels();
-
             if (showUI && !parsekDialogOpen)
             {
                 using (ParsekUiScale.BeginHost("Flight"))
@@ -4562,7 +4559,7 @@ namespace Parsek
                 chains.TryGetValue(rec.VesselPersistentId, out vesselChain))
             {
                 var info = vesselChain;
-                return SpawnWarningUI.FormatChainStatus(info, rec.VesselName);
+                return SpawnWarningUI.FormatChainStatus(info, rec.VesselName, ParsekTimeFormat.PrintGameDate);
             }
 
             // Check if this recording is the tip recording for any chain
@@ -4570,9 +4567,7 @@ namespace Parsek
             {
                 if (kvp.Value.TipRecordingId == rec.RecordingId)
                 {
-                    return string.Format(CultureInfo.InvariantCulture,
-                        "Chain tip -- will spawn vessel at UT={0}",
-                        kvp.Value.SpawnUT.ToString("F0", CultureInfo.InvariantCulture));
+                    return SpawnWarningUI.FormatChainStatus(kvp.Value, rec.VesselName, ParsekTimeFormat.PrintGameDate);
                 }
             }
 

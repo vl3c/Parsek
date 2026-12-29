@@ -179,10 +179,12 @@ hover does the same. Examples (date prefix left out):
 
 - burn: `Transfer burn: 29 s at 82 km on the LV-T45, 862 m/s spent, 1,022 m/s left. Orbit after: Ap 11,524 km, Pe 82 km, 0.9 deg; Mun encounter, Pe 229 km.`
 - burn group: `Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn. Orbit after: ...` (the last burn's orbit, when known)
-- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`; a transfer says where it arrives (`..., into Mun orbit, 2 burns.`), a dock which ship was absorbed, an orbit left on an escape or an encounter says so
+- phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`; a transfer says where it arrives (`..., into Mun orbit, 2 burns.`), an orbit left on an escape or an encounter says so
 - SOI change, touchdown: `Entered Mun SOI: Pe 140 km.`, `Touchdown: landed 3,854 m.`
-- inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.`
+- inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.` (the last half only when the hover shows no delta-v figure; owner, 2026-12-29)
 - data gap: `Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.`
+- unknown span: `In space: 8m 20s, orbit unknown.` Why no phase rule could name it is said once (owner, 2026-12-29);
+  it used to stand there twice.
 - vessel header: `Kerbal X Probe: separated (decoupled) at T+0:05:01; 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
   (the line's final composition, the Missions tab's `Aboard:` label of the vessel row's last interval;
   a re-flown line reads the fork's row; an EVA line has none)
@@ -648,7 +650,8 @@ guid). The profile follows the mission's own ship either way: its line shows `Do
 (own ship absorbed) or `Docked: <partner> aboard` (partner absorbed) until the undock, and resumes
 after it on the side `VesselIdentity` links to the own ship (identity edge 6, the re-pidded undock
 continuation; `MissionStructureListBuilder.ResolveUndockOwnChild` gives the same side). The partner's
-side after the undock is named, never expanded, when it belongs to another mission.
+side after the undock is named, never expanded, when it belongs to another mission. Which ship KSP kept is the
+game's bookkeeping, so the rows and hovers do not say it (owner, 2026-12-29).
 
 ### 4.6 Numbers
 
@@ -2394,8 +2397,8 @@ whose coast reaches the partner's orbit (4.5).
 | T+2:02:32 | Rendezvous with Kerbal X (mission 'Kerbal X') | Kerbin | 20m 5s |  |  |  |
 | T+2:02:32 | - Phasing burn |  | 9s | ~17 |  | 117 x 85 km, 0.1 deg |
 | T+2:17:15 | - Approach burns (3) |  | 20s | - |  | 117 x 102 km, 0.1 deg |
-| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s |  |  | own ship absorbed into the partner |
-| T+2:22:39 | - Undocked: Kerbal X (mission 'Kerbal X') |  |  |  |  | own ship resumes |
+| T+2:22:38 | Docked to Kerbal X (mission 'Kerbal X') | Kerbin | 1s |  |  |  |
+| T+2:22:39 | - Undocked: Kerbal X (mission 'Kerbal X') |  |  |  |  |  |
 | T+2:22:39 | Kerbin orbit | Kerbin | 0s |  |  | 117 x 102 km, 0.1 deg |
 | T+2:22:40 | - End: Orbiting Kerbin |  |  |  |  |  |
 

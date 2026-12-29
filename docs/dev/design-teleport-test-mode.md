@@ -16,7 +16,9 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    "Teleport and leave the Parsek timeline?". It says that nothing after this moment is recorded
    by Parsek (no flight data, no milestones, no funds, science or reputation, no contracts, no
    kerbal changes), that Parsek first saves the game as the return save, and that loading the
-   return save, or any save from before now, takes you back. Buttons: Teleport / Cancel. Cancel
+   return save, or any save from before now, takes you back. In a game whose difficulty options do not
+   allow quickloading it adds that they must be switched on first, or the game will not load that save
+   (owner, 2026-12-29). Buttons: Teleport / Cancel. Cancel
    changes nothing.
 2. **Teleport saves, reloads once, then teleports.** Parsek writes the return save
    (`Parsek - before teleport.sfs` in the save folder, listed by stock's Load dialog), the flight
@@ -27,7 +29,8 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
    cheats included (Hack Gravity works there).
 4. **Every save made off the timeline stays off.** Loading one keeps Parsek off and says once:
    "Parsek is off in this save (it was made after a cheat teleport). Load 'Parsek - before
-   teleport' or an older save to return to your timeline." When that file is no longer in the
+   teleport' or an older save to return to your timeline." A Revert to Launch that stays off says it
+   once too (owner, 2026-12-29). When that file is no longer in the
    save folder, it says to load any save from before the teleport instead.
 5. **Loading the return save, or any save from before the teleport, puts you back on the
    timeline exactly as that save was.** Nothing from the test session comes along: not its
@@ -58,7 +61,8 @@ rule 9 of `design-cheat-menu-compatibility.md` for the player's own teleports.
   Parsek stays off.
 - **Revert.** On a resumed flight stock offers Revert to Launch only for a vessel on the pad.
   A revert lands on a marked state (stays off) or on the original launch's pre-launch state
-  (unmarked, so a Cold return). The dialog therefore never promises revert.
+  (unmarked, so a Cold return). The dialog therefore never promises revert, and a Revert to Launch
+  that stays off posts the rule 4 notice once; a revert to the editor posts none (owner, 2026-12-29).
 - **Teleport from a Re-Fly.** Refused: "Teleport is not available during a Re-Fly: finish or
   discard it first."
 
@@ -211,7 +215,8 @@ Owner calls left as built:
 - The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted (closed 2026-12-22,
   owner rulings Q1 / S7). Parsek writes the return save itself, so a game that disables
   quicksaving can still teleport. The way back is stock's own Load menu, which refuses while
-  quickloading is off (the Hard preset): the player first allows it in the difficulty options.
+  quickloading is off (the Hard preset): the player first allows it in the difficulty options,
+  which the question says since 2026-12-29 (`CheatTeleportTestMode.ReadQuickloadAllowed`).
   Stock's F5 rule (`QuickSaveLoad.QuickSaveClearToSave`) is consulted.
 - `ExecuteEntry` runs from the scenario module's `Update` (the `RewindInvoker` / Mission Rewatch
   precedent: a confirm queues, the next frame loads). A next-frame coroutine on a non-scenario host
