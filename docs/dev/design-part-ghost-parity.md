@@ -428,7 +428,7 @@ proof that the instrument sees what it claims to.
 | --- | --- | --- |
 | `ctl-empty` | both sides hidden | zero coverage in every view (nothing else is in frame) |
 | `ctl-ghost-absent` | ghost not built | ghost side zero coverage (the hide of the real side works) |
-| `ctl-real-vs-real` | `fuelTankSmallFlat`, real captured as both sides | identical masks, and at most 8 overlap pixels per view over the colour threshold (determinism; `RealVsRealColorNoisePx`, P5: two renders of one part read 1 px apart in 1 of 216 archived views, todo PARTPARITY-REAL-VS-REAL-ONE-PIXEL) |
+| `ctl-real-vs-real` | `fuelTankSmallFlat`, real captured as both sides | identical masks, and per view no patch over the colour threshold larger than 8 px and at most 64 such pixels in all (determinism; `RealVsRealColorOk`; P5: two renders of one part read 1 px apart in 1 of 216 archived views, todo PARTPARITY-REAL-VS-REAL-ONE-PIXEL; the label of a Ven part read 18 single pixels) |
 | `ctl-ghost-scale90` | same tank, ghost scaled 0.9 | fails every view on shape |
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |

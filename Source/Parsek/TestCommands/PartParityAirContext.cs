@@ -606,7 +606,13 @@ namespace Parsek.TestCommands
                 Finish(ctx, wc, solo, capture: true);
                 return true;
             }
-            if (!run.Done)
+            if (run.Done)
+            {
+                // The wait below goes on over more frames; the hold is measured over consecutive ones.
+                PartParitySweepRunner.AnimationMoves(wc, wc.Real.rootPart,
+                    PartParitySweepRunner.AnyAnimationPlaying(wc.Real.rootPart));
+            }
+            else
             {
                 PartParitySweepRunner.Guard(ctx, wc, "state-wait", () => PartParityStateDriver.Step(wc));
                 if (wc.Status != null) { Finish(ctx, wc, solo, capture: false); return true; }
@@ -621,6 +627,8 @@ namespace Parsek.TestCommands
             // The chute must still be in its state at the capture (a semi chute stock opened
             // fully on the way down would photograph the wrong state).
             PartParityStateObservation o = PartParityStateDriver.Observe(wc.Real.rootPart, run.Option, out string f, out string val);
+            // As the wait reads it: a clip held at speed 0 (a docking port's bumper) plays for good.
+            o.AnimationPlaying = wc.AnimationMoving;
             if (run.Reached && run.Option.Action != null && !PartParityStateRules.StateReached(run.Option, o))
             {
                 wc.Status = TestCommandPartParitySweep.SetupStateTimeout;

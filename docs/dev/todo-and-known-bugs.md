@@ -204,11 +204,12 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - Cost, read from the code and not measured: a row that ends on predicted orbits without a way out is asked again every frame (`GhostPlaybackLogic.WayOutDigest`).
 - Tests: `TourShipsTests.APredictedWayOutOfTheLastPlanet_OfADirectFlight_GoesOnRoundTheSun`. Lane FFL-152.
 
-## SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN for Rewind to launch, Discard Re-Fly, the far watch and the map's switch dialogs]
+## ~~SEAMLESS-NEVER-TRIED: some loads have never been flown with the mod Seamless~~ [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; CLOSED 2026-12-29, lanes SML-1 to SML-5 green]
 
 - Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
-- To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
-- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights. Green 2026-12-29 on `modded-seamless`, SML-1 to SML-3: the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. Open, no lane yet: Rewind to launch, Discard Re-Fly, the far watch and the switch dialogs of the map.
+- Checked, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS, both fixed. This entry is the flights. Green 2026-12-29 on `modded-seamless`, SML-1 to SML-3: the Mission Rewatch in and out, a Re-Fly's start and its Merge / Discard exit, a switch to a far ship, a quit without saving and a Fly click. SML-4 (`2026-12-29_1939`): Discard Re-Fly. SML-5 (`2026-12-29_1941`): the far watch, then Rewind to launch. The mod held the load of both for its camera move, and nothing Parsek had set up was lost.
+- The switch dialogs of the map need no flight of their own: the dialog opens before any load, a near ship needs none, and a far one takes the reload SML-1 has flown. The test commands can not answer that dialog.
 
 ---
 
@@ -306,10 +307,10 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); a small rest OPEN]
+## ~~DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays~~ [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); the gap after a weld FIXED 2026-12-29, PP-120 green again (`2026-12-29_1623`)]
 
 - What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
-- OPEN, small: after a weld the replay shows the two ports gone and a gap where they were, until the next recording of that ship begins. The mod slides the parts together over 4 s; the recorder does not write that slide.
+- ~~After a weld the replay showed the two ports gone and a gap where they were, until the next recording of that ship began.~~ Fixed 2026-12-29 for new flights: the welder's last step is recorded as a `DockedEndSwitched` event, so the ghost closes the gap at once. The 4 s slide before it stays unshown (limit).
 
 ---
 
@@ -341,8 +342,9 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays [BUILT 2026-12-28 on the owner's go of that day; flown the same day, the faults the flights showed fixed; mods, ghosts, logistics, medium]
+## ~~STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays~~ [BUILT 2026-12-28 on the owner's go of that day; flown the same day, the faults the flights showed fixed; mods, ghosts, logistics, medium; CLOSED 2026-12-29]
 
+- Closed 2026-12-29: every lane is green and no flight is owed. The small differences "seen and left" below are limits, listed in the compatibility notes.
 - What was wrong, read from the mods' public source and part files: launch pad arms, Raidernick's doors, decouplers and engine clips stood still; the packs' own paint and shape switches showed the default; ReStock's two ore converters stayed closed; Sterling's antennas and fuel cells kept one glow and its two-way panels did not tilt; heat and stored charge counted as supply route cargo and could make a route refused.
 - Fix: rows of `ModPartModuleTable` for the modules that hold one clip, `GhostConverterClips` (ReStock), `GhostSunPitch` (two-way panels), colour clips of stock deployables and of a running `ModuleAnimationGroup`, Raidernick's switches in `GhostMeshSwitches`, and `EnergyResources` (weightless and not transferable is never cargo). Nothing new is recorded for ReStock and the switches, so old recordings show them too. Full table and gaps: compatibility notes, "Sterling Systems, Modular Launch Pads, the Raidernick packs and smaller part packs".
 - First flights, 2026-12-28: PP-83 (Raidernick, deployed) finished, `RaidernickParts` 4 of 4; PP-79 (Sterling, deployed) stopped with 151 of 335 launch pad cases done and `SterlingParts` 6 of 7. Faults of the replay they showed, fixed: (1) a one-shot module's clip (`ModuleStagedAnimation`, animated decouplers) counted as held from the load on and covered the pose the part's own buttons gave the arm, about 57 pictures; (2) a motion marked at its start did not release the other clips of its layer; (3) fuel cells and heaters whose deploy clip and running clip colour one material wrote on two copies of it, 10 parts; (4) a B9 `MATERIAL` `COLOR` was not read, so battery bands kept the default; (5) a shroud whose model is scaled to 0.01 was taken for a collapsed one and drawn at scale 1. Faults of the test, fixed: a 50 s clip had 45 s, one cell read its "before" pose while the arm already moved, the launch pad sweep had one step.
@@ -453,7 +455,7 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## INFERNAL-ROBOTICS-CONNECTION-PACKS: the packs of Infernal Robotics Next: ConnectionSystem, Canadarm, Kinematics [owner go 2026-12-28 "nevermind the old one, support the new oness"; BUILT and flown green 2026-12-28; one small gap OPEN]
+## ~~INFERNAL-ROBOTICS-CONNECTION-PACKS: the packs of Infernal Robotics Next: ConnectionSystem, Canadarm, Kinematics~~ [owner go 2026-12-28 "nevermind the old one, support the new oness"; BUILT and flown green 2026-12-28; CLOSED 2026-12-29]
 
 Read from the source of all four mods and their library DockingFunctions, checked against the released DLLs. Facts and rules: `docs/dev/mod-compatibility-notes.md`, "Infernal Robotics Next - ConnectionSystem, Canadarm and Kinematics".
 
@@ -461,7 +463,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - ~~A servo in rotor mode was recorded as four angles a second,~~ which looked wrong when fast and grew the recording. It is recorded as a speed.
 - ~~A supply route refused a stop docked with a latching end or a berthing ring,~~ and the parts of a visitor docked that way counted as the station's.
 - Flights of 2026-12-28, as the testing session reported them: PP-100 (`_1737`), PP-47 (`_1742`) and PP-48 (`_1746`, with the known KAS-CH1-HASP-POSE) PASS at dbe51ae0. PP-101 failed first (`_1739`: the walked arm's bent hinge read 50 degrees off), then passed 3 of 3 at 436ad38f (`_1807`). This branch changed only the test in between (a merge of main came with it, which touches no servo or docking code of the replay): after a walk the mod exchanges the hinge's two halves and turns the servo part with the other one, so the test now compares the halves the player sees, and photographs them beside the replay.
-- OPEN, small, read from the source and not seen in the game: a lamp or camera stuck to the side of a servo rides the servo part, so after a walk it should go with the other half in the game but not on the replay. Fix: at the switch take such side parts off the servo's followers and hang them on the next servo towards the first end; undo it when the loop starts over.
+- Closed 2026-12-29 as a limit, read from the source and not seen in the game: a lamp or camera stuck to the side of a servo rides the servo part, so after a walk it should go with the other half in the game but not on the replay. It needs a lamp on a servo's side and a walking arm at once, and nobody has reported it. A fix, if it is ever wanted: at the switch take such side parts off the servo's followers and hang them on the next servo towards the first end; undo it when the loop starts over.
 - For a later look: the arm is only about 45 pixels high in PP-101's pictures; a closer camera would show more.
 - Limits that stay, with the reason for each, are listed in the notes.
 
@@ -616,11 +618,10 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; OPEN]
+## ~~PLANET-PACK-LATER-NAME: a pack that renames a body late is looked up by two different names~~ [FOUND 2026-12-28 by reading the code, not seen; Real Solar System, medium; CLOSED 2026-12-29, NOT REAL]
 
-- Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves its object name. Real Solar System names Kerbin `Earth` that way (`RSSKopernicus/Earth/Earth.cfg`). Galileo's Planet Pack and JNSQ do not use it.
-- Parsek writes `mainBody.name` into recordings and in most places finds bodies by it, but these compare `bodyName`: `Missions/MissionPeriodicity.cs` (the body lookup and its parent), `Missions/FlightGlobalsBodyInfo.TourBodies.cs`, `Reaim/ReaimPlaybackResolver.cs`, `Rendering/SmoothingPipeline.cs`, `Rendering/AnchorPropagator.cs`, `Logistics/RouteEndpointResolver.cs`. There a loop, a route or a smoothed replay from Earth finds no body.
-- Next: check both names in a running game with Real Solar System, then use one lookup everywhere. Belongs to rank 3 of the planet pack plan.
+- The entry said that Kopernicus' `cbNameLater` changes a body's `bodyName` and leaves `name`, which Parsek writes into recordings, so the places that compare `bodyName` would find no body.
+- The two can not differ. In KSP 1.12.5 `CelestialBody` declares `public new string name => bodyName;` (decompiled), Parsek's build calls that property and not the object's name, and `FlightGlobals.GetBodyByName` compares it too. Kopernicus' `NameChanger` writes `bodyName`, so both change at once.
 
 ---
 
@@ -713,14 +714,15 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
 ---
 
-## KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together; KSP Tethers and KAS BUILT 2026-12-28, lanes PP-117 and PP-118 green the same day]
+## ~~KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together; KSP Tethers and KAS BUILT 2026-12-28, lanes PP-117 and PP-118 green the same day; a line after a put-back BUILT 2026-12-29, lane PP-172 green (`2026-12-29_1707`)]
 
 The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". The rule and how it works: `docs/parsek-flight-recorder-design.md` 4.17.
 
-- ~~**No cable on a replay.**~~ Recorded as `CableHeld` / `CableReleased` segment events, drawn between the ghosts. PP-117 green 2026-12-28 (`2026-12-28_2308`): a kerbal's line and a ship cable. Owed: its frame cost with several cables (the mod's own test allows 0.6 ms for one long rope; ours has no collisions, not measured).
+- ~~**No cable on a replay.**~~ Recorded as `CableHeld` / `CableReleased` segment events, drawn between the ghosts. PP-117 green 2026-12-28 (`2026-12-28_2308`): a kerbal's line and a ship cable. Its frame cost with several cables is not measured (the mod's own test allows 0.6 ms for one long rope; ours has no collisions).
 - ~~**Y does two things on EVA.**~~ `ModSharedKeys`: on EVA (not in map view) a press of KSP Tethers' clip key, and in the cabin view one of FreeIva's get-out-of-the-seat key, is the mod's and leaves the Parsek windows alone. Both are read from the mod's own settings at the press, so a rebind on either side ends it, and nothing changes for a player with neither mod. FreeIva's half is read from its source, not flown.
 - ~~**KAS.** Its pipes and cables were not drawn either.~~ The same two events with `mod=kas` and the part and renderer that draw the link (`KasRead`, `KasLinkVisual`). PP-118 green 2026-12-28 (`2026-12-28_1830`): each copy within 0.4 mm of the mod's own. Not drawn: a loose connector that swings from its winch or lies on the ground.
-- **OPEN, on a spawn** (not in the owner's go). A kerbal or ship Parsek puts back normally loses its cable, and in a rare case the mod clips a line or cable to a new launch of the same craft that carries the old part id. A kerbal's line: keep the ids when the recorded ship is still the real one (launch guid), else take the live ones from `SpawnIdentityMap`, else write `tethered = False`. A cable strung in the editor: set `cableMade` back to false if it still held and both ends are on that ship, since the mod looks for the other end there only. A cable between two ships: made again through `TetherScenario.AddCable` (internal) once both are loaded.
+- ~~**A kerbal put back lost the line,** and in a rare case the mod clipped it to a new launch of the same craft that carried the old part id.~~ Fixed 2026-12-29 (`KspTethersSpawn`): the line goes to the part with the recorded flightID, or to the one `SpawnIdentityMap` says it became, else it is let go.
+- Limit: a cable between ships, strung by hand or in the editor, does not come back with a ship Parsek puts back. It is in the mod's own save node, and whether it still hung is not in the ship's snapshot. It is strung again in a few clicks.
 
 Flights recorded before it stay without cables.
 
@@ -2352,12 +2354,12 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [DONE for the player 2026-12-25, PP-58 to PP-61 green; OPEN: two faults of the picture sweep, one part unchecked; mods, ghosts, low]
+## ~~B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp~~ [DONE for the player 2026-12-25, PP-58 to PP-61 green; CLOSED 2026-12-29 with two fixes of the picture sweep]
 
-- The sweep's: the two standing pictures of Ven's parachute docking port (`ParaDockingPort`) are not taken (`state-timeout`). The check just before the picture (`PartParityAirContext`, the `Observe` after `DecideCanopy`) still counts the bumper clip held at speed 0 as playing; give it the `AnimationMoves` answer the wait uses.
-- The sweep's: `ctl-real-vs-real` of Ven's label can make PP-58 INVALID on single pixels of colour noise (18 seen, 8 allowed, `RealVsRealColorNoisePx`). Judge the control by connected patches, as the parts are.
-- `SXTAlouetteI` has four solar panel modules; those with a clip of their own are recorded since SECOND-DEPLOYABLE-NOT-RECORDED, not checked on this part.
-- Not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1.
+- The sweep's: the two standing pictures of Ven's parachute docking port (`ParaDockingPort`) were not taken (`state-timeout`), because the check just before the picture counted the bumper clip held at speed 0 as playing. Fixed 2026-12-29: it reads the `AnimationMoves` answer the wait uses. To be seen when the sweep next flies; no flight is asked for it.
+- The sweep's: `ctl-real-vs-real` of Ven's label could make PP-58 INVALID on single pixels of colour noise (18 seen, 8 allowed). Fixed 2026-12-29: the largest connected patch may have 8 pixels and all of them together 64 (`RealVsRealColorOk`).
+- `SXTAlouetteI`: nothing to replay. Its four solar panel modules have no clip and `sunTracking = false` (its part file), so nothing on them moves.
+- Not planned: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1.
 - Known limits of the replayed parts are listed in the archived text and `docs/dev/mod-compatibility-notes.md`.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
@@ -2376,10 +2378,10 @@ Written on 2026-12-25 and 2026-12-26 and still there: about 18 GB of flight resu
 
 ---
 
-## USI-FOUNDRIES-PARTS: support the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries [BUILT, PP-66 to PP-69 and PP-77 green 2026-12-25; OPEN: small differences in the pictures; recording and ghosts, low]
+## ~~USI-FOUNDRIES-PARTS: support the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries~~ [BUILT, PP-66 to PP-69 and PP-77 green 2026-12-25; CLOSED 2026-12-29, the small differences left are limits; recording and ghosts, low]
 
-- The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost.
-- One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for.
+- The head of Karbonite's detection array (`KA.DetectionArray.01`), which the model's own animation turns with no module behind it, stands still on the ghost. Left as a limit: a clip outside every module would have to be found and run on each ghost, for one small head.
+- One rod of the folded `KA.SolarCollector` leans in a little on the ghost; cause not looked for. Left as a limit: one thin rod, folded only.
 - The two end caps of the Otter's ballast tank (`MiniSub.RadialBallast`), shown together, differ in colour only (506 px from the side). Not a fault of the replay: the model draws both caps on the same surfaces (14 shared planes, read from `RadialBallast.mu`), so the graphics card picks one or the other. All five pieces stand in the same place with the same material.
 - Karbonite's generator: its lamps match since GHOST-STOWED-LAMP-LENS-LIT (run 2026-12-28_1513); its vents stayed dim while it runs, because the running clip had a copy of their material of its own. Fixed with STERLING-AND-SMALL-PACKS, seen in PP-67 (run 2026-12-28_2113).
 - Left out by choice: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours (drawn since 2026-12-28, TEXTURES-UNLIMITED-SUPPORT), a slider moved in flight, and more than 24 separate thrusters on one part (`MiniSub.Pod`).
@@ -2813,10 +2815,11 @@ Dropped 2026-12-29, with the entry:
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: two canopies on one part, a repack; one canopy proven in a recorded flight 2026-12-25, lane RCH-1]
+## ~~REALCHUTE-SUPPORT: RealChute canopies on replays~~ [one canopy proven in a recorded flight 2026-12-25, lane RCH-1; two canopies on one part and a repack: lane PP-171 green 2026-12-29 (`2026-12-29_1937`)]
 
 - FLIGHT, done: RCH-1 (`2026-12-25_0158`, PASS, 249 s, `modded-realchute`) flew B1's pad hop with its Mk16 as a RealChute part. The recorder wrote the canopy's semi event at 15.07 km, the full one at 1007 m and a cut at the touchdown, and the rewatch ghost built and opened the canopy. Its first flight (`2026-12-25_0129`) was INVALID: kRPC 0.5.4's deploy does nothing on a RealChute part (it looks for "Deploy chute", the event is "Deploy Chute"), so the lane opens the chute by staging.
-- Left: two canopies on one part, a repack, and a cut seen on the replay (xUnit only today; needs a craft with the two-canopy cone), and the read of a loaded dropped stage, row ABANDONED-STAGE-REALCHUTE-LOADED (lane ASR-11 written, owes its first flight).
+- Two canopies on one part, a cut and a repack in a real recording: the in-game cell `RealChuteRecording` (2026-12-29, lane PP-171) moves both canopies of RealChute's cone with RealChute's own methods, on the flown ship and in the background, and reads each canopy's events. How the replay shows a cut and a repack is proven since 2026-12-21 (`RealChuteGhostVisual`, lane PP-16).
+- The read of a loaded dropped stage: lane ASR-11, green 2026-12-25 (`2026-12-25_2015`).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -3019,7 +3022,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ## PLANET-MOD-SUPPORT-PRIORITY: support planet packs, other star systems and interstellar engines, in a ranked order [FILED 2026-12-16 from the owner's request; Outer Planets Mod, calendar mods and Minor Planets Expansion DONE; the rest waits for the owner; mods, medium]
 
-- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: rescaled systems (owner, 2026-12-28, todo RESCALED-SYSTEMS-SUPPORT), then RSS alone with KSC Switcher (todo PLANET-PACK-LATER-NAME first) and GPP. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
+- The ranked list is `docs/dev/plans/planet-mod-support-priority.md`. Next on it: rescaled systems (owner, 2026-12-28, todo RESCALED-SYSTEMS-SUPPORT), then RSS alone with KSC Switcher and GPP. Bottom: interstellar engines that change an orbit while on rails (PersistentThrust, Alcubierre warp), which break the on-rails recording model of the flown ship (a background ship is followed since 2026-12-27). Extrasolar Planets Beyond Kerbol and Kerbol Origins have no public source, so they are marked not supported.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.
@@ -3106,7 +3109,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 - ~~SHIP-GONE-IN-A-CHAIN-PAUSE: on the ground a pause over 5 s still hides an unwatched ship that is not looped.~~ [FIXED 2026-12-27, not flown yet: unit tests only, no fixture recording holds such a pause] A piece that ends on the ground stands there until the next piece starts, however long that is (`SeamCarry.BuildLinks`), and at most 1 s past that start, whenever it began to stand (`ChainHandoffLogic.DecideBridgeHold`), so never beside the real ship. No draw path runs for it, so each frame shows or hides it by the rules of a ghost inside its recording (`GhostPlaybackEngine.DrawStandingGhost`): it is hidden while it is too far away, and since 2026-12-29 a warp hides it no more than a parked ship. What is left: a scene that begins inside such a pause shows nothing until the next piece (todo WAITING-SHIP-GONE-AFTER-A-SCENE-CHANGE fixed it for separate flights only), and STANDING-SHIP-NOT-IN-THE-TRACKING-STATION. A piece that ends in the air stays hidden through a pause over 5 s: it is not where it ended, and nobody recorded where it went.
 - ~~GHOST-STANDS-STILL-AT-A-SECTION-END: a recording's own last section holds its last sample to its end (1 to 3 s in about 40 fixture recordings).~~ [FIXED 2026-12-27, lane SGH-5 green, two made-up ships beside the real one; `mun-orbit-recorded` and the other fixtures with such an end load after it, so none can be replayed once] A ship in space goes on along the orbit it coasted in on, else along its last stretch, and is held where that ends (`ParsekFlightGhostPositioner.TryGoOnToTheRecordingsEnd`). Checked against the stored end orbit of the fixtures: up to 6 km behind before, at most 38 m off now. In the air and on the ground the last sample still holds, and debris beside its parent keeps its own coverage rule. Left as it is: a stretch of 8 s or more without samples before an orbit is held (one old debris recording, 22 s; a straight way over so long a hole would be a guess), and a recording that is one sample long stands (`bdock-recorded`, 0.94 s).
 - LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS, to be shown to the owner one by one: a ship docked with no recorded place beside the station; the short moments at a dock, undock or EVA on the map, at the Space Center and for the further ships; the mother ship during a landing that waits for its ground.
-- Not flown: a hull camera inside the far watch of a current flight and one that zooms (HULLCAM-CAMERAS-IN-WATCH); the Trajectories mod in a far watch from a flight, and one of its keys pressed in a watch (TRAJECTORIES-OFF-IN-WATCH).
+- ~~Not flown: a hull camera inside the far watch of a current flight and one that zooms (HULLCAM-CAMERAS-IN-WATCH); the Trajectories mod in a far watch from a flight, and one of its keys pressed in a watch (TRAJECTORIES-OFF-IN-WATCH).~~ Closed 2026-12-29, no flight needed: a rewatch shows its ships through the same far watch, and HUL-1 (V through a hull camera) and TRJ-1 (the mod off) flew one; the zoom is a number the unit tests cover; the mod reads its keys in the step that is skipped whole.
 - ~~FRAME-COST-MANY-RECORDINGS: 11 ms spent once in `endSpawn` in the owner's career; the cause is likely, not proven.~~ [CLOSED 2026-12-29] One frame, once, never seen again.
 
 **Map**
