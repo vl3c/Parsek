@@ -499,17 +499,32 @@ namespace Parsek.Tests.Race
         }
 
         private LaneDialog dialog;
+        private bool isWelcomed;
+
+        /// <summary>KSP's welcome window of a new career is open, until its button is pressed.</summary>
+        protected void IsWelcomed()
+        {
+            isWelcomed = true;
+        }
 
         /// <summary>From now on the dialog comes up where the game would open it: at the Space Center.</summary>
         protected void AsksWhatNext()
         {
-            ParsekRaceStageEnd.CanAskForTesting = () => !inFlight && (dialog == null || dialog.Page == RaceSetupPage.Closed);
+            ParsekRaceStageEnd.CanAskForTesting = () => !inFlight && !isWelcomed && (dialog == null || dialog.Page == RaceSetupPage.Closed);
             ParsekRaceStageEnd.DialogForTesting = on => dialog = new LaneDialog(on, RaceFolder.ForSave(SaveDirectory));
         }
 
         /// <summary><c>RaceCommand action=press</c>: the button is there, and it is pressed.</summary>
         protected void PressButton(string text)
         {
+            if (text == TestCommandRaceCommand.WelcomeButton)
+            {
+                Assert.True(isWelcomed);
+                ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildPressPayload(TestCommandRaceCommand.WelcomeDialog, text)));
+                isWelcomed = false;
+                ParsekRaceStageEnd.Tick(session);
+                return;
+            }
             Assert.True(dialog != null && dialog.Page == (text == "Choose" ? RaceSetupPage.NewStage : RaceSetupPage.StageEnd), "no dialog with " + text);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildPressPayload(RaceSetupDialog.NamePrefix + dialog.Page, text)));
             if (text == "Choose")

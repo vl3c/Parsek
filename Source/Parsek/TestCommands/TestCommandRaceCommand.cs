@@ -17,7 +17,8 @@ namespace Parsek.TestCommands
     /// exchange off every shared folder and let it back, also before a race is joined; no file is touched.
     /// <c>clock ahead=</c> (R7-16, single-phase) moves the clock a multiplayer game reads, so that an end date passes
     /// without the wait for it. <c>press button=</c> (R7-16, two-phase) waits until the open multiplayer dialog has
-    /// that button and presses it, as the player does; for "Stop here" it answers at the main menu.
+    /// that button and presses it, as the player does; for "Stop here" it answers at the main menu. It also presses the button
+    /// of the welcome window of a new career (<see cref="WelcomeButton"/>), because no multiplayer dialog comes over it.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
@@ -35,6 +36,9 @@ namespace Parsek.TestCommands
         internal const string ActionPress = "press";
         internal const string AheadKey = "ahead";
         internal const string ButtonKey = "button";
+
+        /// <summary><c>dialog=</c> of KSP's welcome window of a new career (stock's <c>ScenarioNewGameIntro</c>), and its one button.</summary>
+        internal const string WelcomeDialog = "ScenarioNewGameIntro", WelcomeButton = "Thanks, I've got it";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
         internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync, ActionOffline, ActionOnline, ActionClock, ActionPress };

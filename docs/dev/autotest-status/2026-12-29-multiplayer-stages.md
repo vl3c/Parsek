@@ -9,9 +9,13 @@ Two new actions of the seam verb `RaceCommand`: `clock ahead=<seconds>` and `pre
 `RaceFixtureFolders`. `Race57LaneLogTests` plays the lane on the disk before a flight, with 20 kinds of defects that each turn it red. What several players do at the same moment is in `RaceStagesTwoPcTests`,
 which runs whole games between simulated PCs.
 
+First flights on adca306216: `RACE-57` (`2026-12-29_0358`) and `RACE-14` (`2026-12-29_0400`) found no `Play another stage` / `Play on without points`. KSP's welcome window of a new career was open, and the
+dialog comes over no other window. The message stood in its place, as designed. Both lanes now press that window's button first, as a player does, and
+`[Race] The end of a stage: the question waits: reason=` says what the dialog waits for. In `RACE-57` the first result so comes as a message, the second in the dialog.
+
 The lanes whose game ends at the Space Center accept the dialog in the place of the message `The game has ended`: `RACE-14` (which now presses `Play on without points` before its pictures), `RACE-41` and
 the four final boards of `RACE-35`. `RACE-9` and `RACE-10` count 24 sample boards of the window.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RACE-57-two-stages | operator by the calibration discipline (stock-tree, one copy; tag `race`) | AUTHORED 2026-12-29, never flown (multiplayer R7-16). The end of a stage: who won, the dialog and its three choices, a new end date from its page, the points gained in the second stage, the stop with its last share and save, and both results after a load | D14 career, scene-ksc; D19 scoring-marks, stages |
+| RACE-57-two-stages | operator by the calibration discipline (stock-tree, one copy; tag `race`) | AUTHORED 2026-12-29 (multiplayer R7-16). First flight `2026-12-29_0358` on adca306216: INVALID, `racecommand-press-timeout`; not green yet. The end of a stage: who won, the dialog and its three choices, a new end date from its page, the points gained in the second stage, the stop with its last share and save, and both results after a load | D14 career, scene-ksc; D19 scoring-marks, stages |

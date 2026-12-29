@@ -6684,7 +6684,8 @@ game reads from now on). REJECTED `racecommand-ahead-arg-invalid` for anything e
 can be pressed, then runs that button's own code, as a click does: `Play another stage`, `Choose`, `Play on without points`, `Stop here`. A greyed button is waited for like
 one that is not there. `Stop here` answers once the main menu is up. OK payload: `action`, `dialog` (the popup's name), `button`; the log line comes before
 what the button does. REJECTED: `racecommand-no-race`. ERROR: `racecommand-press-timeout` after 60 s. Buttons of the Space Race window are none of a
-popup, and it does not press them.
+popup, and it does not press them. It also presses the one button of KSP's welcome window of a new career
+(`button=Thanks, I've got it`, `dialog=ScenarioNewGameIntro`), because the dialog at the end of a stage does not come over another window.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

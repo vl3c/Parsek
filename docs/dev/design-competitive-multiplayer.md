@@ -3018,7 +3018,8 @@ How every PC gets the same result from the files alone (principle 4):
 **The dialog at the end of a stage** (owner, 2026-12-28). At the Space Center, once for each end, when the rivals were looked at for
 the first time after it, a stock popup in the look of the setup dialog takes the place of the message "The game has ended". Who is flying
 gets the message and finds the dialog on coming home. It does not come over another dialog, in a Mission Rewatch, or when
-the next stage is known already.
+the next stage is known already. Who has another window open then, as KSP's welcome window in a new career, gets the message first
+and the dialog when that window is closed.
 
 > **The game has ended.** So far Ana leads with 122 points. Bogdan 69, Carol 31.
 > Carol has not synced since the end, so this can still change.

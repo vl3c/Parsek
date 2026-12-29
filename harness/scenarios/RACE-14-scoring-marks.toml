@@ -68,7 +68,8 @@ steps = [
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race14-board" },                            expect = "OK" },
 
-  # ---- the dialog at the end of the game goes away, or it stands before the window ----
+  # ---- KSP's welcome window of a new career, then the dialog at the end of the game: gone, or they stand before the window ----
+  { cmd = "RaceCommand",       args = { action = "press", button = "Thanks, I've got it" },  expect = "OK", budget = 60 },
   { cmd = "RaceCommand",       args = { action = "press", button = "Play on without points" }, expect = "OK", budget = 60 },
 
   # ---- the final board in the window; the third line of its Milestones tab says who is not scoring ----

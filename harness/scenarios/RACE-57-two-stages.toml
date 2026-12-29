@@ -3,16 +3,18 @@ id = "RACE-57-two-stages"
 tier = "operator"
 # =====================================================================================
 # THE GAME GOES ON AFTER ITS END DATE (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md, R7-16; design
-# docs/dev/design-competitive-multiplayer.md 7.10 "Stages"). AUTHORED 2026-12-29, never flown.
+# docs/dev/design-competitive-multiplayer.md 7.10 "Stages"). AUTHORED 2026-12-29. First flight `2026-12-29_0358`: INVALID, the welcome
+# window of its career kept the dialog away.
 #
 # WHAT IT PROVES. The game is over when Ana opens it. Bob reached an orbit before the end, and after it he chose another
 # stage, until a day that is past by now; Ana's flights are in her save, but were synced only after the end:
-#   stage 1    everybody has synced, so Bob wins it. The dialog at its end opens by itself, so no message says who won. "Play
-#              another stage" asks Ana for a new date, because Bob's is too near.
+#   stage 1    everybody has synced, so Bob wins it. KSP's welcome window is open in this career, so a message says who won and
+#              the dialog waits; once the lane has closed that window, the dialog opens by itself. "Play another stage" asks
+#              Ana for a new date, because Bob's is too near.
 #   running    her "Choose" starts the stage at once, being the second: the game has a new end, 28 days later. Her flights count
 #              from then on: she takes the first orbit from him, and what she had reached before counts for the new stage.
 #   stage 2    the clock goes past the new end. She leads with all her points, he gained none and has not synced since. The dialog
-#              opens again.
+#              opens again, and no message says who leads.
 #   menu       "Stop here" syncs that she stopped, saves the game and leaves to the main menu.
 #   end        loaded again: the winner of stage 1 is still Bob, the leader of stage 2 still Ana, nobody is asked a third
 #              time, and her next share takes the stop back.
@@ -26,8 +28,9 @@ tier = "operator"
 # PRE-REGISTERED READINGS:
 #   - `racecommand-press-timeout` for "Play another stage": the dialog did not open, or her own first share was not out. The picture
 #     race57-stage1 says which. A product defect, unless another window of stock's stands open there.
-#   - `Message posted: The game has ended` in place of `left to the dialog`: the Space Center was not free yet when the
-#     result came. Told twice then, by the message and by the dialog: a product defect.
+#   - `question waits: reason=` other than `dialog-open` before race57-stage1, or any before race57-stage2: something else
+#     holds the Space Center; the reason names it.
+#   - `racecommand-press-timeout` for the welcome button: the window did not open, or stock's text for it is another one.
 #   - no `race57-menu`: the way to the main menu does not end there.
 #
 # TIME. Two loads and no flight: about 120 s expected.
@@ -56,12 +59,14 @@ slot = 0
 
 [driver]
 kind = "seam"
-# Budgets: LoadGame 2 x 300, 7 sync or press at 60 = 1020; runtime 1300 adds the reads and FlushAndQuit.
+# Budgets: LoadGame 2 x 300, 8 sync or press at 60 = 1080; runtime 1300 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  # ---- KSP's welcome window goes away, and the question comes ----
+  { cmd = "RaceCommand",       args = { action = "press", button = "Thanks, I've got it" },  expect = "OK", budget = 60 },
   { cmd = "MissionMark",       args = { label = "race57-stage1" },                           expect = "OK" },
   { cmd = "UiAction",          args = { op = "dialog" },                                     expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race57-stage1" },                           expect = "OK" },
@@ -113,10 +118,10 @@ gating = true
 
 [expectations.logContracts]
 required = [
-  # ---- stage 1: Bob wins, her dates are after the end, and the dialog says so in place of a message ----
-  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
+  # ---- stage 1: Bob wins, a message says so while the welcome window is open, and her dates are after the end ----
+  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
   "listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
-  "\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s",
+  "\\[Race\\] The end of a stage: the question waits: reason=\\S+\\s[\\s\\S]*?racecommand press: dialog=ScenarioNewGameIntro button=Thanks, I've got it\\s[\\s\\S]*?\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s",
 
   # ---- the new end holds, what counted before it is written down, and her flights count now ----
   "racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s[\\s\\S]*?\\[RaceSync\\] stage set: from=\\S+ to=(\\S+) with=p_2{32} counted=p_2{32}:1\\s[\\s\\S]*?\\[RaceBoard\\] Stage running: stage=2 ends=\\1\\s[\\s\\S]*?MISSIONMARK label=race57-running ut=",

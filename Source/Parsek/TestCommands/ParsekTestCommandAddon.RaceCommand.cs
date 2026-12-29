@@ -170,7 +170,7 @@ namespace Parsek.TestCommands
             EmitExecutedTerminal(id, seq, verb, "ERROR", null, TestCommandRaceCommand.PressTimeoutReason, dequeueHead: true);
         }
 
-        /// <summary>The button with this text in an open multiplayer dialog, when it can be pressed; else null.</summary>
+        /// <summary>The button with this text in an open multiplayer dialog or the welcome window, when it can be pressed; else null.</summary>
         private static DialogGUIButton FindRaceButton(string text, out string dialog)
         {
             dialog = null;
@@ -186,7 +186,12 @@ namespace Parsek.TestCommands
                 if (button != null && IsInteractable(button))
                     return button;
             }
-            return null;
+            // KSP's welcome window of a new career, which the dialog at the end of a stage waits for.
+            DialogGUIButton welcome = FindNewGameIntroButton(out _);
+            if (welcome == null || welcome.OptionText != text)
+                return null;
+            dialog = TestCommandRaceCommand.WelcomeDialog;
+            return welcome;
         }
 
         private void BeginRaceSync(string nowArg)

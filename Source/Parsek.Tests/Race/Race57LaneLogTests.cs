@@ -1,4 +1,5 @@
 using System;
+using Parsek.TestCommands;
 using Xunit;
 
 namespace Parsek.Tests.Race
@@ -21,9 +22,11 @@ namespace Parsek.Tests.Race
                     return played;
                 EndsAt("2026-12-22T19:00:00Z");
                 AsksWhatNext();
+                IsWelcomed();
                 Overlay("cs-career/slot0", "cs-career-ts1");
                 Sync();
                 ListBoard();
+                PressButton(TestCommandRaceCommand.WelcomeButton);
                 Mark("race57-stage1");
                 PressButton(SpaceRaceText.PlayStage);
                 PressButton("Choose");
@@ -51,8 +54,10 @@ namespace Parsek.Tests.Race
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("her late flights win the first stage", "Final board: winners=p_2{32}", "Final board: winners=p_1")]
-        [InlineData("a message says the result as well", "Message left to the dialog: The game", "Message posted: The game has ended: Bob wins\n$0")]
-        [InlineData("only a message says it", "left to the dialog: The game", "posted: The game")]
+        [InlineData("a message says the result again", ".*the player is asked what next", "Message posted: The game has ended: Bob wins\n$0")]
+        [InlineData("the result is left to a dialog that cannot come yet", "posted: The game", "left to the dialog: The game")]
+        [InlineData("the dialog comes over the welcome window", "question waits: reason=\\S+", "player is asked what next")]
+        [InlineData("a message says the second result as well", "Message left to the dialog: Stage 2", "Message posted: Stage 2 has ended: so far you lead\n$0")]
         [InlineData("the dialog does not open", ".*the player is asked what next[^\n]*\n", "")]
         [InlineData("another button is pressed", "button=Play another stage", "button=Play on without points")]
         [InlineData("the new end is another one", "Stage running: stage=2 ends=", "Stage running: stage=2 ends=x")]
