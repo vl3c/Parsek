@@ -221,9 +221,13 @@ namespace Parsek
         };
 
         internal const string EngineFxModuleName = "ModuleEnginesFX";
+        internal const string RunningEffectKey = "runningEffectName";
+        internal const string PowerEffectKey = "powerEffectName";
+        internal const string SpoolEffectKey = "spoolEffectName";
+        internal const string DirectThrottleEffectKey = "directThrottleEffectName";
 
         /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.
-        /// The effect groups an engine plays are read (<see cref="GhostEngineEffectNames"/>).</summary>
+        /// The effect groups an engine plays are read (<c>GhostEngineEffectNames</c>).</summary>
         internal static readonly string[] LooklessModules =
         {
             "ModuleEngines", EngineFxModuleName, "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
@@ -480,9 +484,13 @@ namespace Parsek
             ConfigNode data = rule.GetNode("DATA");
             for (int i = 0; data != null && i < data.values.Count; i++)
                 if (NamesALook(data.values[i].name)
-                    && !(name == EngineFxModuleName && GhostEngineEffectNames.IsKey(data.values[i].name))) return false;
+                    && !(name == EngineFxModuleName && IsEngineEffectKey(data.values[i].name))) return false;
             return true;
         }
+
+        private static bool IsEngineEffectKey(string field)
+            => field == RunningEffectKey || field == PowerEffectKey || field == SpoolEffectKey
+                || field == DirectThrottleEffectKey;
 
         private static bool NamesALook(string field)
             => field.IndexOf("effect", StringComparison.OrdinalIgnoreCase) >= 0

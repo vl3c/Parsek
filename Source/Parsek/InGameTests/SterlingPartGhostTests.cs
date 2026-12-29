@@ -217,7 +217,7 @@ namespace Parsek.InGameTests
                     foreach (ConfigNode subtype in b9.GetNodes(GhostB9Subtypes.SubtypeNodeName))
                         foreach (ConfigNode rule in subtype.GetNodes("MODULE"))
                         {
-                            string group = rule.GetNode("DATA")?.GetValue(GhostEngineEffectNames.RunningKey);
+                            string group = rule.GetNode("DATA")?.GetValue(GhostB9Subtypes.RunningEffectKey);
                             ConfigNode flame = group == null ? null : effects.GetNode(group);
                             if (rule.GetNode("IDENTIFIER")?.GetValue("name") != GhostB9Subtypes.EngineFxModuleName
                                 || flame == null || !flame.HasNode("MODEL_MULTI_PARTICLE")) continue;

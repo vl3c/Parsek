@@ -217,18 +217,10 @@ namespace Parsek
     /// <summary>The EFFECTS groups a <c>ModuleEnginesFX</c> plays while it burns; empty for any other engine.</summary>
     internal struct GhostEngineEffectNames
     {
-        internal const string RunningKey = "runningEffectName";
-        internal const string PowerKey = "powerEffectName";
-        internal const string SpoolKey = "spoolEffectName";
-        internal const string DirectThrottleKey = "directThrottleEffectName";
-
         internal string running;
         internal string power;
         internal string spool;
         internal string directThrottle;
-
-        internal static bool IsKey(string field)
-            => field == RunningKey || field == PowerKey || field == SpoolKey || field == DirectThrottleKey;
 
         /// <summary>These names with the ones the shown B9 subtypes load into the engine whose config
         /// node is <paramref name="module"/>, in B9's order. A name no subtype gives stays.</summary>
@@ -239,10 +231,10 @@ namespace Parsek
             foreach (B9ModuleRule rule in GhostB9Subtypes.ModuleRulesFor(
                 selections, module.GetValue("name")?.Trim(), module.GetValue))
             {
-                names.running = rule.Data?.GetValue(RunningKey) ?? names.running;
-                names.power = rule.Data?.GetValue(PowerKey) ?? names.power;
-                names.spool = rule.Data?.GetValue(SpoolKey) ?? names.spool;
-                names.directThrottle = rule.Data?.GetValue(DirectThrottleKey) ?? names.directThrottle;
+                names.running = rule.Data?.GetValue(GhostB9Subtypes.RunningEffectKey) ?? names.running;
+                names.power = rule.Data?.GetValue(GhostB9Subtypes.PowerEffectKey) ?? names.power;
+                names.spool = rule.Data?.GetValue(GhostB9Subtypes.SpoolEffectKey) ?? names.spool;
+                names.directThrottle = rule.Data?.GetValue(GhostB9Subtypes.DirectThrottleEffectKey) ?? names.directThrottle;
             }
             return names;
         }
