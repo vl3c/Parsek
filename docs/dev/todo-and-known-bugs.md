@@ -127,7 +127,8 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - What the player saw: a ship is left in orbit or on the ground, and its next flight is a docking recorded in another mission, or a flight from before the marks of 1.0.6. After a rewind the ship's own icon stayed beside the icon of the ship it had joined: in the Tracking Station for good, in flight for a few frames, or about 10 s for a watched ship.
 - Cause: the question "did a later flight take this ship over?" read the mark, the switch link and the chain of the same tree. Here only the ghost chain that refuses the end spawn knows.
 - Fix: `GhostMapPresence.TryDecideVesselGonePastEnd` asks that chain too (`TryDecideGhostChainTookOverPastEnd`): the icon stays until the docking, as the ship really waits there, and ends with it. In flight `ShouldRetainMapPresenceForTerminalRealSpawn` waits for no real ship when a chain holds the end, and in orbit `ShouldRetainMapPresenceForContinuationHold` keeps the icon until the docking instead. A chain whose joined ship was destroyed or recovered later holds nothing in flight, as the real ship is spawned there (`ChainHoldingTheEndInFlight`). The chains are walked once for each state of the committed list (`GhostChainWalker.LiveChainHoldingTheEndOf`).
-- Tests: `MapShipHeldByAGhostChainTests`, `DepotDockedElsewhereTests`. Lane CI-16 (not flown to its end yet).
+- Found by lane CI-16 (run 2026-12-29_1906, `line-blink`): the orbit line and the icon went off for two frames at the end of the recording, when the map vessel is parked on its end orbit. The park drops the recorded window but left the Director's seed of the frame before, which reads fresh for two more frames, and the line patch hides a vessel that has a seed and no window (`director-terminal-suppress`). Older than this change, by reading: every map vessel parked at its recording's end had it, also one that waits for its marked next flight or for its own end spawn. The park now drops the seed too (`DropStoredOrbitWindow`).
+- Tests: `MapShipHeldByAGhostChainTests`, `DepotDockedElsewhereTests`, `FarWatchMunFixTests`. Lane CI-16 (owed a flight on the build that drops the seed).
 
 ## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
 
@@ -1715,7 +1716,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; FIXED 2026-12-29, unit tests, not flown yet]
+## ~~MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES: the map icon is up to half a km beside the ghost on a fast low pass~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; map, every replay, cosmetic; FIXED 2026-12-29, unit tests; map lanes S1.7 and V23M green 2026-12-29]
 
 - Mission 51: 208 m at Bop (recorded 223103399.0) and 475 m over Vall's pole (223072875.7), the check's A9.
 - Cause: between two samples the flight view draws a straight line, or a coast's curve, and the map went evenly in latitude, longitude and height. The ship passes at 4 to 6 km/s with a sample every 3 s, so that way bends round the moon.
@@ -2569,14 +2570,14 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship~~ [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; FIXED 2026-12-29, unit tests, not flown yet]
+## ~~MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR: the map draws some burns of a looped flight between planets beside the ship~~ [FILED 2026-12-27 from the flight matrix with LOOP-LANDING-WAIT-ENDS-WITH-A-SMALL-STEP; computed, not looked at in the game; loops and supply routes, low; FIXED 2026-12-29, flown green 2026-12-29]
 
 - What: the map's line, icon and marker of a burn between two orbits were laid on those two orbits (`TryAnchorLegToConicSeam`). A launch turns the two by different angles, or comes to the later one at another place on it, and the burn was then stretched between them while it lasted.
 - Measured on 860 burns of 215 made-up flights: up to 1,167 km at Eve (`kerbin-eve-orbit-duna-orbit-and-back`), 210 km at Duna (`kerbin-duna-orbit-and-back`), 273 km at Tylo (`kerbin-bop-tylo-landing`), 454 km at the Mun (`mun-station-kerbin-station-duna-station`), 0.05 to 2.1 km at some departures. The very large numbers of burns round the Sun were the test's own: those are on an orbit that is aimed again, and the burn is not drawn.
 - Fix: the burn the looped ship is on is drawn through the ship, each sample placed and turned as the flight view does it (`IsDrawnAsFlown`), and the published head with it. 0 m off on all 836 burns that are flown.
 - Found on the way: a tour that no longer passes a planet on this launch (`kerbin-past-duna-jool`, `kerbin-past-duna-dres`) still drew the burn of that pass, with the icon on it, 14 to 44 million km from the ship. `ReaimedLegFilter` now leaves out a burn the launch flies an orbit in place of (`ILaunchPath.FliesAnArcAt`).
 - Not changed, not worth building: a burn still AHEAD of the ship is laid on the two orbits as before, because its place in space is not known across a wait. On those few tours its short line (about 40 km) stands beside the orbit until the ship gets there.
-- Tests: `MapBurnLineTests`.
+- Tests: `MapBurnLineTests`. Lanes FFL-31 (run 2026-12-29_1850: the burns at Eve and Duna drawn as flown) and FFL-33 (2026-12-29_1857: no burn of the pass left out), green.
 
 ---
 
@@ -2986,7 +2987,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 
 **Map**
 
-- ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP: a coast at the end of a recording that is reached from a flown path shows no line, only the icon.~~ [FIXED 2026-12-29, unit tests, not flown yet] A coast into the ground after which nothing is flown is drawn on its own orbit also straight after the burn into it (`GhostRenderDirector.Decide`). Where a landing burn follows, the flown path is drawn on over the coast as before.
+- ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP: a coast at the end of a recording that is reached from a flown path shows no line, only the icon.~~ [FIXED 2026-12-29, unit tests; map lanes RF-7M, RF-7T and V23M green 2026-12-29] A coast into the ground after which nothing is flown is drawn on its own orbit also straight after the burn into it (`GhostRenderDirector.Decide`). Where a landing burn follows, the flown path is drawn on over the coast as before.
 - ~~GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN: a ghost the Director does not seed in that frame is still driven at loop time, off by the body's rotation.~~ [CLOSED 2026-12-29, no case seen] It would last one frame, in a loop, low over the turning planet. The map trace raises `icon-off-orbit` for it, which reds a map lane, and no run reported one since the fix of 2026-12-24.
 - ~~LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: beside a station the map draws the recorded place and flight the live one: 48 m, 7.8 km and 11 km apart on the three recorded flights.~~ [Was FIXED on the way, checked 2026-12-29] The map takes the live station's side too (`Ghost/BesideStationPaths.cs`). `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost` holds the three flights to 500 m.
 

@@ -190,6 +190,7 @@ Not released yet.
   and leaves out a burn the launch does not make. (MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR)
 - **A ship left in space or on the ground no longer keeps a second icon on the map** once a flight
   of another mission docked with it. (MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END)
+- **A replayed ship's orbit line and icon no longer blink on the map** as its recording ends.
 - **The map shows the way down after a last burn towards the ground,** not only the ship's icon.
   (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
 - **The map icon stays on the ship on a fast low pass,** where it could stand half a km aside.

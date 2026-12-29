@@ -429,6 +429,8 @@ namespace Parsek.Tests
             string drop = Body(Read("Ghost/GhostMapPresence.WatchedEndOrbit.cs"), "private static void DropStoredOrbitWindow(");
             Assert.Contains("ghostOrbitBounds.Remove(pid);", drop);
             Assert.Contains("ghostBodyFrameOrbitBounds.Remove(pid);", drop);
+            // catches: the seed of the frame before kept, which hides line and icon for two frames (line-blink, CI-16).
+            Assert.Contains("ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(pid, Time.frameCount);", drop);
         }
 
         // ---------------------------------------------------------------- camera
