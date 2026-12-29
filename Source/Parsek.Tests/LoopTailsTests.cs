@@ -477,41 +477,82 @@ namespace Parsek.Tests
         [InlineData(1.0, 0.0, false)]
         public void ADepotDockedTwice_IsJudgedByItsOwnPlace(double depotAway, double shipAway, bool hides)
         {
-            Recording Of(string id, uint pid, double start, double end, TerminalState? terminal, double? lon = null)
-            {
-                Recording rec = Piece(id, start, end, terminal);
-                rec.VesselPersistentId = pid; rec.ChainId = null; rec.ChainIndex = -1;
-                if (lon.HasValue) rec.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = -0.1, longitude = lon.Value };
-                return rec;
-            }
-            Recording ship = Of("ship", 1, 100, 200, TerminalState.Docked), docked = Of("docked", 7, 200, 300, null),
-                on = Of("on", 1, 300, 700, TerminalState.Docked), depot = Of("depot", 7, 300, 311, TerminalState.Landed, -74.6),
-                again = Of("again", 7, 585, 700, TerminalState.Docked), docked2 = Of("docked2", 7, 700, 710, null),
-                home = Of("home", 1, 710, 900, TerminalState.Landed, -70.0), depot3 = Of("depot3", 7, 710, 721, TerminalState.Landed, -74.6);
+            Recording ship = Leg("ship", 1, 100, 200, TerminalState.Docked), docked = Leg("docked", 7, 200, 300, null),
+                on = Leg("on", 1, 300, 700, TerminalState.Docked), depot = Leg("depot", 7, 300, 311, TerminalState.Landed, -74.6),
+                again = Leg("again", 7, 585, 700, TerminalState.Docked), docked2 = Leg("docked2", 7, 700, 710, null),
+                home = Leg("home", 1, 710, 900, TerminalState.Landed, -70.0), depot3 = Leg("depot3", 7, 710, 721, TerminalState.Landed, -74.6);
             var recs = new List<Recording> { ship, docked, on, depot, again, docked2, home, depot3 };
             var tree = new RecordingTree { Id = "t", RootRecordingId = "ship" };
             foreach (Recording rec in recs) tree.Recordings[rec.RecordingId] = rec;
-            BranchPoint At(string id, double ut, BranchPointType type, Recording[] parents, params Recording[] children)
-            {
-                var point = new BranchPoint { Id = id, UT = ut, Type = type };
-                foreach (Recording p in parents) { point.ParentRecordingIds.Add(p.RecordingId); p.ChildBranchPointId = id; }
-                foreach (Recording c in children) { point.ChildRecordingIds.Add(c.RecordingId); c.ParentBranchPointId = id; }
-                tree.BranchPoints.Add(point);
-                return point;
-            }
-            At("dock", 200, BranchPointType.Dock, new[] { ship }, docked).TargetVesselPersistentId = 7;
-            At("undock", 300, BranchPointType.Undock, new[] { docked }, on, depot);
-            At("switch", 585, BranchPointType.VesselSwitchContinuation, new[] { depot }, again);
-            At("dock2", 700, BranchPointType.Dock, new[] { on, again }, docked2).TargetVesselPersistentId = 7;
-            At("undock2", 710, BranchPointType.Undock, new[] { docked2 }, home, depot3);
+            Join(tree, "dock", 200, BranchPointType.Dock, new[] { ship }, docked).TargetVesselPersistentId = 7;
+            Join(tree, "undock", 300, BranchPointType.Undock, new[] { docked }, on, depot);
+            Join(tree, "switch", 585, BranchPointType.VesselSwitchContinuation, new[] { depot }, again);
+            Join(tree, "dock2", 700, BranchPointType.Dock, new[] { on, again }, docked2).TargetVesselPersistentId = 7;
+            Join(tree, "undock2", 710, BranchPointType.Undock, new[] { docked2 }, home, depot3);
             var world = new DockBranchStationConstraintTests.Stations();
-            StationLiveOrbit Stand(double lon) => new StationLiveOrbit { Found = true, OnSurface = true, Latitude = -0.1, Longitude = lon,
-                Elements = new OrbitSegment { bodyName = "Kerbin" }, BodyRadius = 600000.0 };
-            world.Live[7] = Stand(-74.6 + depotAway); world.Live[1] = Stand(-70.0 + shipAway);
+            world.Live[7] = StandsAt(-74.6 + depotAway); world.Live[1] = StandsAt(-70.0 + shipAway);
             var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 5000 };
             GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0, world);
             Assert.Equal((585.0, "again"), TailOf(units, 3));
             Assert.Equal(hides, units.UnitsByOwner.Values.Single().HasStationTails);
+        }
+
+        // catches: one moved depot counting for every depot judged after it, so the next one, still in its place, was drawn twice.
+        [Theory]
+        [InlineData(0.0, 0.0, true, true)]
+        [InlineData(1.0, 0.0, false, true)]
+        [InlineData(0.0, 1.0, true, false)]
+        public void TwoDepots_AreEachJudgedByTheirOwnPlace(double firstAway, double secondAway, bool hidesFirst, bool hidesSecond)
+        {
+            Recording ship = Leg("ship", 1, 100, 200, TerminalState.Docked), docked = Leg("docked", 7, 200, 300, null),
+                on = Leg("on", 1, 300, 700, TerminalState.Docked), depot = Leg("depot", 7, 300, 311, TerminalState.Landed, -74.6),
+                again = Leg("again", 7, 585, 600, TerminalState.Landed, -74.6), docked2 = Leg("docked2", 8, 700, 750, null),
+                home = Leg("home", 1, 750, 1000, TerminalState.Landed, -70.0), second = Leg("second", 8, 750, 761, TerminalState.Landed, -60.0),
+                secondAgain = Leg("secondAgain", 8, 900, 920, TerminalState.Landed, -60.0);
+            var recs = new List<Recording> { ship, docked, on, depot, again, docked2, home, second, secondAgain };
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "ship" };
+            foreach (Recording rec in recs) tree.Recordings[rec.RecordingId] = rec;
+            Join(tree, "dock", 200, BranchPointType.Dock, new[] { ship }, docked).TargetVesselPersistentId = 7;
+            Join(tree, "undock", 300, BranchPointType.Undock, new[] { docked }, on, depot);
+            Join(tree, "switch", 585, BranchPointType.VesselSwitchContinuation, new[] { depot }, again);
+            Join(tree, "dock2", 700, BranchPointType.Dock, new[] { on }, docked2).TargetVesselPersistentId = 8;
+            Join(tree, "undock2", 750, BranchPointType.Undock, new[] { docked2 }, home, second);
+            Join(tree, "switch2", 900, BranchPointType.VesselSwitchContinuation, new[] { second }, secondAgain);
+            var world = new DockBranchStationConstraintTests.Stations();
+            world.Live[7] = StandsAt(-74.6 + firstAway); world.Live[8] = StandsAt(-60.0 + secondAway);
+            var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 5000 };
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0, world);
+            Assert.Equal((585.0, "again"), TailOf(units, 3));
+            Assert.Equal((900.0, "secondAgain"), TailOf(units, 7));
+            GhostPlaybackLogic.LoopUnit unit = units.UnitsByOwner.Values.Single();
+            Assert.Equal((hidesFirst, hidesSecond), (unit.StationTailAt(3, 400.0) != null, unit.StationTailAt(7, 800.0) != null));
+        }
+
+        private static StationLiveOrbit StandsAt(double lon) => new StationLiveOrbit
+        {
+            Found = true, OnSurface = true, Latitude = -0.1, Longitude = lon,
+            Elements = new OrbitSegment { bodyName = "Kerbin" }, BodyRadius = 600000.0,
+        };
+
+        private static Recording Leg(string id, uint pid, double start, double end, TerminalState? terminal, double? lon = null)
+        {
+            Recording rec = Piece(id, start, end, terminal);
+            rec.VesselPersistentId = pid;
+            rec.ChainId = null;
+            rec.ChainIndex = -1;
+            if (lon.HasValue)
+                rec.TerminalPosition = new SurfacePosition { body = "Kerbin", latitude = -0.1, longitude = lon.Value };
+            return rec;
+        }
+
+        private static BranchPoint Join(
+            RecordingTree tree, string id, double ut, BranchPointType type, Recording[] parents, params Recording[] children)
+        {
+            var point = new BranchPoint { Id = id, UT = ut, Type = type };
+            foreach (Recording parent in parents) { point.ParentRecordingIds.Add(parent.RecordingId); parent.ChildBranchPointId = id; }
+            foreach (Recording child in children) { point.ChildRecordingIds.Add(child.RecordingId); child.ParentBranchPointId = id; }
+            tree.BranchPoints.Add(point);
+            return point;
         }
 
         [Fact]

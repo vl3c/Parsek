@@ -855,7 +855,12 @@ namespace Parsek
             bool aStationWasMoved = false;
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> DrawnWindows(bool stationsRecordedAgain) => WithSeams(WithDrawnTails(
                 launch.MemberWindows ?? memberWindowByIndex, structure, committed, indexById, (launch.Parted == null ? spanEndUT : launch.SpanEndUT) + restSeconds, realStations, launch.Parted, memberWindowByIndex, stationsRecordedAgain,
-                rec => aStationWasMoved |= IsStationElsewhere(mission, tree, rec, committed, indexById, bodyInfo)), committed);
+                rec =>
+                {
+                    bool elsewhere = IsStationElsewhere(mission, tree, rec, committed, indexById, bodyInfo);
+                    aStationWasMoved |= elsewhere;
+                    return elsewhere;
+                }), committed);
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> mainWindows = DrawnWindows(
                 // A supply route flies to the real one and holds without it, so there is none to draw in its place.
                 stationsRecordedAgain: launch.Parted == null && settings.ReadsStationsAsFlown);
