@@ -4,9 +4,9 @@ The rule is the owner's of 2026-12-29 (game actions design 9.4.1): after a rewin
 at home but booked for a later saved flight, and stays until that kerbal is real again. Nobody comes for one who is away.
 
 - New: RF-41. Its log patterns pass a made-up log of the new rule and red on two made-up logs of the old one.
-- Pinned again, NOT flown again yet: RW-2 (the stand-in now comes at the rewind, not at the commit), KD-1 (he covers the
-  kerbal who will die until the death), CL-4 (its stand-in is kept over the Re-Fly's load) and EVA-19.
-- KD-2 is changed too, NOT flown again yet: the seat of the dead pilot goes to the next free one now, so the lane no longer
+- Pinned again and flown green (`2026-12-29_2019`, `_2023`, `_2033`): RW-2 (the stand-in now comes at the rewind, not at the commit), KD-1 (he covers the
+  kerbal who will die until the death), CL-4 (its stand-in is kept over the Re-Fly's load). EVA-19 is pinned again too.
+- KD-2 is changed too, flown green (`2026-12-29_2030`): the seat of the dead pilot goes to the next free one now, so the lane no longer
   seats Valentina itself and asks for the line that says so.
 - RF-41 does not show rule 4 (a stand-in who was used up is not replaced) while the kerbal is still at home: its check runs
   just after his launch. A unit test has that case.
@@ -17,4 +17,4 @@ at home but booked for a later saved flight, and stays until that kerbal is real
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| RF-41-stand-in-only-at-home | operator by the calibration discipline (stock-tree) | **NEVER FLOWN**, authored 2026-12-29. On `cs-career-mun4` Jebediah stays in orbit on a saved flight and nobody stands in for him; a rewind to the next ship's launch gives a stand-in to Valentina only; a rewind to his own launch gives him one, who is left on a ship of his own and is not replaced, and whose part is over when Jebediah's ship is there | D8 kerbals / recalc-engine, D9 rewind-to-launch, D12 stand-ins, D14 kerbin / career / scene-ksc / scene-ts / scene-editor / scene-flight |
+| RF-41-stand-in-only-at-home | operator by the calibration discipline (stock-tree) | **LIVE-PROVEN 2026-12-29: `2026-12-29_2015` PASS** on its first flight (213 s, 37 recordings, build of 39311c05). On `cs-career-mun4` Jebediah stays in orbit on a saved flight and nobody stands in for him; a rewind to the next ship's launch gives a stand-in to Valentina only; a rewind to his own launch gives him one, who is left on a ship of his own and is not replaced, and whose part is over when Jebediah's ship is there | D8 kerbals / recalc-engine, D9 rewind-to-launch, D12 stand-ins, D14 kerbin / career / scene-ksc / scene-ts / scene-editor / scene-flight |

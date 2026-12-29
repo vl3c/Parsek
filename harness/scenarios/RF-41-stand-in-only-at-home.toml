@@ -31,7 +31,7 @@ id = "RF-41-stand-in-only-at-home"
 # burn, no coast. (6) seam steps, each budgeted, retry once. (7) 37 recordings: the host's 34 and
 # three. (8) operator, stock-tree. (9) owed.
 #
-# STATUS: NEVER FLOWN.
+# STATUS: FLOWN GREEN on its first flight, 2026-12-29_2015.
 # =============================================================================
 tier = "operator"
 description = "Stand-ins only for a kerbal who is at home and booked: on cs-career-mun4 Jebediah stays in orbit on a committed flight and nobody stands in for him, a rewind to the next ship's launch gives one to Valentina only, a rewind to his own launch gives him one, who is left on a ship of his own and not replaced, and who is done when Jebediah's ship is there."
