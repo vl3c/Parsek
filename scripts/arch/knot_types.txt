@@ -642,6 +642,7 @@ TimelineEntryDisplay                    core
 TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
+TourAim                                 cut 1
 TourAimer                               cut 1
 TourArc                                 cut 1
 TourBurns                               cut 1
@@ -662,6 +663,7 @@ TourShipLaunches                        cut 1
 TourStation                             cut 1
 TourStationVisit                        cut 1
 TourTie                                 cut 1
+TourWayThere                            cut 1
 TracedPathTreatment                     core
 TrackingStationGhostActionPresentation  core
 TrackingStationScene                    core

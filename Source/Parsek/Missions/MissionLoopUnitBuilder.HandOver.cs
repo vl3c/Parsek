@@ -452,6 +452,8 @@ namespace Parsek
             Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, IStationGeometrySource source)
         {
             double nowUT = mission.RouteLadderBuildUT;
+            if (!TurnsWithStations(unit) && unit.MoonLaunch?.Station != null && nowUT > 0.0 && unit.EarlierRun == null && unit.ShipOnItsWay == null)
+                return KeepsTheWayOut(mission, unit, committed, nowUT);
             if (!TurnsWithStations(unit) || !(nowUT > 0.0) || unit.EarlierRun != null)
                 return unit;
             string flight = RowsKey(mission, unit, committed);
@@ -496,6 +498,59 @@ namespace Parsek
             }
             StationLaunchCommitment.KeepRun(mission.Id, now);
             return now.Finishing != null ? unit.WithShipOnItsWay(now.Finishing) : unit;
+        }
+
+        /// <summary>
+        /// The same for a route that leaves a station for another planet: its launch and its whole way there are read off that
+        /// station, so a move of it would carry a ship along that left weeks before. From its undock on the ship is drawn as it
+        /// left, to the end of its run. A station it is still to dock with is followed as it is now, since the ship is aimed at
+        /// it on the way: where one of those has moved too, the ship is drawn by this unit.
+        /// </summary>
+        private static GhostPlaybackLogic.LoopUnit KeepsTheWayOut(
+            Mission mission, in GhostPlaybackLogic.LoopUnit unit, IReadOnlyList<Recording> committed, double nowUT)
+        {
+            string flight = RowsKey(mission, unit, committed);
+            StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight);
+            var now = new StationLaunchCommitment.LoopRun { Flight = flight, Unit = unit, OwnClock = unit };
+            GhostPlaybackLogic.LoopUnit read = unit;
+            double windowSeconds = WindowSeconds(unit);
+            double launchUT = double.NaN, untilUT = double.NaN;
+            // The ship in the air by both, which left the station before now and comes to the same stations.
+            bool FliesIt(StationLaunchCommitment.LoopRun run)
+                => run?.Unit.MoonLaunch?.Station != null
+                    && TryGetRunUnderWay(run.Unit, nowUT, out launchUT, out untilUT, out double recordedUT)
+                    && TryGetRunUnderWay(read, nowUT, out double readUT, out _)
+                    && Math.Abs(launchUT - readUT) < 0.5 * windowSeconds
+                    && recordedUT > run.Unit.MoonLaunch.Station.UndockUT
+                    && SameArrivalStation(run.Unit, read);
+            // What an earlier ship left by is over with.
+            bool sameShip = FliesIt(last?.LeftBy) && Math.Abs(launchUT - last.WayFromUT) <= SameLaunchSeconds;
+            StationLaunchCommitment.LoopRun by = sameShip ? last.LeftBy : last;
+            if (sameShip || FliesIt(by))
+            {
+                now.LeftBy = by;
+                now.WayFromUT = launchUT;
+                by.LeftBy = null;
+                if (!SameStartStation(by.Unit, unit))
+                {
+                    now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(by.Unit, untilUT, untilUT);
+                    if (!sameShip || last.Finishing == null)
+                        ParsekLog.Info("Mission",
+                            $"MissionLoopUnit: mission='{mission.Name}' the station it left was moved while its ship is on its way: the ship " +
+                            $"launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until " +
+                            untilUT.ToString("F1", CultureInfo.InvariantCulture));
+                }
+            }
+            StationLaunchCommitment.KeepRun(mission.Id, now);
+            return now.Finishing != null ? unit.WithShipOnItsWay(now.Finishing) : unit;
+        }
+
+        // Both leave the same station on the same orbit at the same time of its lap.
+        private static bool SameStartStation(in GhostPlaybackLogic.LoopUnit a, in GhostPlaybackLogic.LoopUnit b)
+        {
+            Parsek.Reaim.LaunchStation x = a.MoonLaunch?.Station, y = b.MoonLaunch?.Station;
+            return x == null || y == null ? x == y
+                : x.Pid == y.Pid && Parsek.Reaim.StationLap.Same(x.Lap, y.Lap) && Math.Abs(x.LateSeconds - y.LateSeconds) <= SameLaunchSeconds;
         }
 
         // The way of a ship from one stop to the next: the recorded instant it left at, and when it did and docks next on the
@@ -690,7 +745,11 @@ namespace Parsek
         // The builder's one question to the ghost clock about a run in the air.
         private static bool TryGetRunUnderWay(
             in GhostPlaybackLogic.LoopUnit unit, double atUT, out double launchUT, out double endUT)
-            => GhostPlaybackLogic.TryGetRunUnderWay(unit, atUT, out launchUT, out endUT);
+            => TryGetRunUnderWay(unit, atUT, out launchUT, out endUT, out _);
+
+        private static bool TryGetRunUnderWay(
+            in GhostPlaybackLogic.LoopUnit unit, double atUT, out double launchUT, out double endUT, out double recordedUT)
+            => GhostPlaybackLogic.TryGetRunUnderWay(unit, atUT, out launchUT, out endUT, out recordedUT);
 
         // The game's clock as the unit's destination station is read with it (a build is handed none); NaN when
         // that station cannot be read.

@@ -232,6 +232,39 @@ the station by many km) is fitted the same way, by the coast, not by a faster ap
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
+**The new limit (owner, 2026-12-29; NOT BUILT, to be shown to him on the simulator first).** His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
+parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
+
+1. Pushes of up to 5 m/s in total never stop a route. Beyond that it goes on while the ship can reach the station by changing its last coast by at most 100 m/s (12-24 11:15).
+   Farther off it waits, says how far off the station is and how far the ship can follow, and goes on by itself.
+2. Pushes count together from the recorded flight on, and opposite pushes cancel. What the recorded flight itself did does not count (as above). So small steps never add up to a free move.
+3. Where the station is on its orbit does not matter; the launch waits for the right moment, as now.
+4. In slow orbits the numbers shrink with the station's speed: 5% of it for the push, 10% for the reach. At Gilly (20 m/s) that is 1 m/s and 2 m/s.
+5. Loops use the same limit: within it they dock with the real station, beyond it with a ghost of it, and never stop.
+6. Following costs no extra fuel, like every aimed coast today.
+
+What the ship has to change to meet a station raised over a 100 km orbit round Kerbin (calculated twice, apart from each other; not flown):
+
+| Station is higher by | Coast of 15 minutes | 5 minutes | Under 2 minutes |
+|---|---|---|---|
+| 1 km | 5 m/s | 8 m/s | 20 m/s |
+| 6 km, the most a push of 5 m/s does | 33 | 49 | 128, too much |
+| 20 km | 104, just too much | 156 | too much |
+| 100 km | 497 | too much | too much |
+
+So the reach is about 12 to 20 km in low orbit: it covers a station that sinks between two boosts, not one raised from 100 to 300 km on purpose, which needs a new recorded delivery.
+Why both numbers: the reach alone would stop a ship with a short last coast after the very push he wants to allow; 5 m/s alone would stop a route whose ship could reach the station.
+Not taken: 5 m/s and no more; the reach alone, with 2 m/s for ships without a coast (Fable); a limit in AP and PE (100 x 120 km turned by half a lap has the same numbers and stands 20 km away,
+and high up one docking passes 5 km); a limit from the fuel the ship had left (a tug would lose its route over any bump, a tanker could go anywhere); a button that accepts the new orbit
+(a station could wander to Minmus in small steps with a flight recorded to low orbit behind it).
+
+For the build: a push of 5 m/s changes the speed on the far side of the orbit by up to 15 m/s, so the speed test needs 15. Do not raise `StationMoveToleranceDeltaV` as it is: `StationOverhead.cs` and
+`StationTurn.cs` read it for other questions, and `SlantLimit` drops launches; a route must never read as running while no launch passes those filters. A ship that has no coast to aim, or one too
+short, starts its slide 5 minutes before the dock, at 30 m/s at most, instead of in the last 20 seconds. A coast flown without warp has no recorded orbit and is not aimed today, and only the first
+dock of a route is (todo TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK). Work the reach out once per build, not per launch, or the state flickers. Lanes LSD-3, LSD-5 and LSD-6 take 20 km as "moved": use 60. New lanes: nearly 5 m/s
+for a route, a loop and a second stop. The part with 5 m/s comes first and is useful alone.
+
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
 player's own pushes. When the undock is recorded and the station gets no piece of its own after it, the last orbit of the docked pair counts, and the 2% share of G8
@@ -399,7 +432,7 @@ section says where, for every situation below and for any new one. Each line say
 For loops and routes alike (12-23 21:04), the first one that is possible:
 
 1. Turn the whole path, so that there is nothing to wait for (12-23 17:08, 17:13 and 19:15).
-2. Wait docked at the stop before (12-20 14:43). Also at another planet's station for the landing place, where no one turn fits both (built 2026-12-26, section 8).
+2. Wait docked at the stop before (12-20 14:43), or standing on the ground there. Also at another planet's station for the landing place, where no one turn fits both (built 2026-12-26, section 8).
 3. Add or trim laps in an orbit that the recording has: at the body it leaves until the two bodies are in position, at the
    target until the station comes round (12-23 20:17 and 20:21). Before a landing from a level orbit less than one lap (12-23 23:15).
    A round, level orbit may be left at any point of a lap (12-24 10:57); in any other orbit loops fly whole laps. On a trip there and back
@@ -591,7 +624,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A loop from a station round the planet to the moon and back to the same station is timed to that station twice, when it leaves and when
   it docks. A supply route does the same when it brings its cargo to a base on the moon and comes back to that station.
 - When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
-  Built for loops, and since 12-27 for routes between moons and between stations round one body (section 4); a route's ship between planets still moves (`ROUTE-SHIP-MOVES-WITH-A-PUSHED-PLANET-STATION`).
+  Built for loops, and since 12-27 for routes between moons and between stations round one body (section 4), and since 12-29 for a route's ship between planets when the station it LEFT is moved. A station it is still to dock with at another planet it follows:
+  the way there is aimed at that station until the dock, so the drawn ship moves when the station does and still docks with it when the cargo is delivered.
   A route's ship keeps the way it left on only until its next dock: docked it is at the real station, and leaves with it. It comes in at that real station, without a step, while that is up to
   50 km from the place it left for, which covers a nudge too small to hold the route; farther off it flies on to that place and is at the station from the dock on.
 - A station round the moon on a tilted orbit (12-25): that orbit keeps its direction among the stars and does not turn with the path. So the part
@@ -697,7 +731,7 @@ in the low orbit before the landing. 2. A flight that starts at a station round 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
 | **Decided** | Leaves up to 3.3 days earlier or later, when the Mun is in place, with no wait and no jump (12-24 11:13 "yes"; "Rare alignments", line 7). Without an orbit before leaving, the launch site has to fit as well. | Same as loops (12-23 21:04). |
-| **Today** | One launch at every transfer window, within half a lap of the Mun of its best time, when the Mun stands where the path passes it. From a round, level low orbit (tilted by 2 degrees at most) both the launch site and the Mun are exact: the ship launches from its own ground and goes on round that orbit for less than a lap more, until the Mun is met. An orbit tilted by a degree or two has no smooth way on about half a lap round; then the ship goes round a few times more, 7 at the most. From a stretched or tilted low orbit both are exact too: the ship goes round whole laps more, 12 at the most, and leaves up to 4 degrees off its best direction, on the hour at which the Mun and the launch site fit together. From an orbit so high that the ship hardly moves over the ground, or with something of the mission left standing at the launch site, or straight up, it leaves on the day of the site on which the Mun fits best, which is up to about 10 degrees off; a loop makes that up with a small burn on the way to the Mun and one on the way from it, on the same launches as before (2026-12-28; before, the ship stepped at the edge of the Mun's space, by up to 0.83 of it on a flown career mission). A landing on a moon that turns under its own orbit (Gilly) after a pass of the Mun is still timed by the landing alone, so it jumps at the Mun. | As recorded: every route meets a station or a base. |
+| **Today** | One launch at every transfer window, within half a lap of the Mun of its best time, when the Mun stands where the path passes it. From a round, level low orbit (tilted by 2 degrees at most) both the launch site and the Mun are exact: the ship launches from its own ground and goes on round that orbit for less than a lap more, until the Mun is met. An orbit tilted by a degree or two has no smooth way on about half a lap round; then the ship goes round a few times more, 7 at the most. From a stretched or tilted low orbit both are exact too: the ship goes round whole laps more, 12 at the most, and leaves up to 4 degrees off its best direction, on the hour at which the Mun and the launch site fit together. From an orbit so high that the ship hardly moves over the ground, or with something of the mission left standing at the launch site, or straight up, it leaves on the day of the site on which the Mun fits best, which is up to about 10 degrees off; a loop makes that up with a small burn on the way to the Mun and one on the way from it, on the same launches as before (2026-12-28; before, the ship stepped at the edge of the Mun's space, by up to 0.83 of it on a flown career mission). A landing on a moon that turns under its own orbit (Gilly) after a pass of the Mun is still timed by the landing alone, so it jumps at the Mun. **A stop at the moon on the way** (built 2026-12-29, follows line 2 of "Where a wait goes"): a ship that lands on the Mun or Minmus, or docks with a station or base there, and then goes on to another planet, waits at that stop until its window. The way to the moon is timed for itself: the ship comes to the moon where that is then, at the last moment from which it still makes the window, and waits there, on the ground or going round with the station, from 10 seconds to about one beat of what it comes to. So most of a long recorded stay goes. An orbit round Minmus alone, without a stop to wait at, keeps its laps, and the way there and on is aimed at Minmus. One launch for every window, and no jump: before, such a flight was timed for the other planet alone and stepped at the moon's edge by up to 41 of its spaces. Not yet, and as before: a station round Kerbin first and then Minmus, two moons one after the other, a station on a stretched orbit round the moon, two stops that each have to be in place at the moon (its station and then its ground), Minmus out of a tilted low orbit, and Duna's ground by way of Ike, which turn together. | The same for a route by way of a stop at a moon to a station or base of another planet (2026-12-29). Else as recorded: every route meets a station or a base. |
 
 ## 13. `burn-round-the-sun`: a big burn on the way between two planets
 

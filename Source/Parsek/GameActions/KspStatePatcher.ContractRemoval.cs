@@ -518,9 +518,10 @@ namespace Parsek
 
         /// <summary>
         /// Files each removed Active contract the plan names into stock's finished list,
-        /// silently (<see cref="TryRetireContractSilently"/>), one Info line per move, and takes
+        /// silently (<see cref="TryRetireContractSilently"/>), one Info line per move, takes
         /// back the part an experimental part test lent
-        /// (<see cref="ReturnExperimentalPartOfClosedContract"/>).
+        /// (<see cref="ReturnExperimentalPartOfClosedContract"/>) and sends a tour's tourists home
+        /// (<see cref="SendTouristsOfClosedContractHome"/>).
         /// </summary>
         internal static void ArchiveRetiredActiveContracts(
             List<Contract> removedCurrent,
@@ -554,6 +555,7 @@ namespace Parsek
                     $"as {move.FinishedState} (outcome={move.Outcome}, " +
                     $"finishedUT={move.FinishedUT.ToString("R", IC)}) silently: no GameEvents, no reward or penalty");
                 ReturnExperimentalPartOfClosedContract(c, logPrefix);
+                SendTouristsOfClosedContractHome(c, logPrefix);
             }
         }
 
@@ -709,6 +711,7 @@ namespace Parsek
                     $"as {f.FinishedState} (outcome={f.Outcome}, finishedUT={f.FinishedUT.ToString("R", IC)}): " +
                     $"it was in neither stock list; silently: no GameEvents, no reward or penalty");
                 ReturnExperimentalPartOfClosedContract(c, "PatchContracts");
+                SendTouristsOfClosedContractHome(c, "PatchContracts");
             }
         }
 

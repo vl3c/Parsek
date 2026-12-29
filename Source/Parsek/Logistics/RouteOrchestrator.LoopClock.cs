@@ -334,9 +334,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps of that launch,
-        /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way) and what that window's own path takes longer or shorter to a dock at the target, or what the
-        /// clock of a flight from a moon or a station says. The plain run length for every other route and
+        /// or, to another planet, what that launch's own clock says. The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -354,15 +352,11 @@ namespace Parsek.Logistics
                     out long window, out double launchUT, out double earlySeconds))
             {
                 GhostPlaybackLogic.LoopUnit ship = RouteLoopClock.UnitOfLaunch(unit.Value, window, out long own);
-                // One that starts at a station or a moon, or goes up to a station first, leaves waits out and adds
-                // others, and so does one that waits docked for a moon at the target: its clock says when the run ends.
-                double endUT = (ship.MoonLaunch != null && ship.MoonLaunch.Ground == null)
-                    || ship.ArrivalTurnSource?.SecondWait != null ? ship.Launches.EndUT(own) : double.NaN;
-                if (endUT > launchUT)
-                    return endUT - launchUT;
-                return route.RunSeconds + earlySeconds
-                    + (ship.PathClock != null && route.RecordedDockUT >= ship.AimedArrivalUT
-                        ? ship.PathClock.AtTargetLaterSeconds(own, route.RecordedDockUT) : 0.0);
+                // Its own clock says when it docks: the laps cut from a parking orbit, the waits on the way and at the target,
+                // the early launch and the window's own path are all in it.
+                double dockUT = route.RecordedDockUT > 0.0 ? Math.Min(route.RecordedDockUT, ship.SpanEndUT) : ship.SpanEndUT;
+                return GhostPlaybackLogic.TryResolveLiveUTOfLaunch(ship, own, dockUT, out double liveDockUT) && liveDockUT > launchUT
+                    ? liveDockUT - launchUT : route.RunSeconds + earlySeconds;
             }
             return unit.HasValue ? route.RunSeconds + unit.Value.Launches.NextExtraSeconds(nowUT) : route.RunSeconds;
         }
