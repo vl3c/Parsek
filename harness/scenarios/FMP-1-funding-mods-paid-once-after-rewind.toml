@@ -28,7 +28,7 @@ id = "FMP-1-funding-mods-paid-once-after-rewind"
 #              Period 3 as before.
 #   end        1900: the same funds, science and reputation as before the rewind.
 #
-# FIRST THINGS TO READ if the first flight reds:
+# FIRST THINGS TO READ if a flight reds:
 #   - `Money scope resolved on` fewer than 11 methods, or `was not found`: a DLL is not its source.
 #   - `REJECTED warp-locked`: a mod's window took the controls. Mission Controller shows what is
 #     new at the first Space Center visit, KerbalChangelog in the main menu; both are drawn windows
@@ -41,7 +41,7 @@ id = "FMP-1-funding-mods-paid-once-after-rewind"
 # NOT COVERED: Mission Controller's stage recovery, revert fee and seat bonus (unit tests only); the
 # lane proves that its hooks find their methods and that it runs beside Parsek.
 #
-# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# STATUS: LIVE-PROVEN 2026-12-29 on its first flight (docs/dev/autotest-status/2026-12-28-funding-mods.md).
 # =====================================================================================
 tier = "operator"
 description = "State Funding, Bureaucracy and Mission Controller 3 across a rewind (todo CALENDAR-MODS-MONEY): in a career with nine-minute budget periods both budget mods pay three periods, a probe is recorded in orbit across the end of the second one, and after a Rewind-to-Launch into the middle the second and the third period are paid again, the second while the probe's replay is in orbit: each period counts once and the pools end where the rewind began."
@@ -156,8 +156,7 @@ required = [
   "MISSIONMARK label=fmp1-review-beside-replay ut=(?:(?!MISSIONMARK label=fmp1-crossed )[\\s\\S])*?\\[LiveOnlyIncome\\] Counted once: reason=State Funding: review \\[period 3\\] currency=funds ",
   # The pools end where the rewind began (SGA-1's row).
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+?)(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=fmp1-before-rewind ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3(?:\\.[0-9]*)? (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=fmp1-crossed ut=",
-  # Never flown: the split of the three cells is read from the first flight.
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
 ]
 forbidden = [
