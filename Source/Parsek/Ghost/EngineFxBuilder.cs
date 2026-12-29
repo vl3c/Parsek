@@ -1533,17 +1533,6 @@ namespace Parsek
                             $"filtered {allGroups.Length} EFFECTS groups to {effectGroups.Length} " +
                             $"by module effects=[{string.Join(",", moduleGroups)}]");
                     }
-                    else if (engine.GetType() == typeof(ModuleEngines))
-                    {
-                        // Stock's plain ModuleEngines never calls Part.Effect (decompiled): it plays
-                        // the part's legacy fx_* children, and the groups are another module's (the
-                        // control thrusters of KIU's CZ-2F escape tower).
-                        effectGroups = new ConfigNode[0];
-                        effectGroupNames = new string[0];
-                        LogHotPathVerbose($"effects-not-engine-{partName}-{moduleIndex}",
-                            $"'{partName}' midx={moduleIndex}: plain ModuleEngines, " +
-                            $"{allGroups.Length} EFFECTS group(s) left to other modules");
-                    }
                     else
                     {
                         effectGroups = allGroups;
@@ -1566,6 +1555,8 @@ namespace Parsek
                 bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
                 // Nor does one whose Waterfall templates are not installed: the game shows no flame.
                 bool flameless = !hasPlume && flamelessModules != null && flamelessModules.Contains(moduleIndex);
+                // Either keeps its entry without a particle: the nozzle steers while the engine runs.
+                bool keepsEntry = hasPlume || flameless;
                 if (flameless)
                     LogHotPathVerbose($"waterfall-flameless-{partName}-{moduleIndex}",
                         $"'{partName}' midx={moduleIndex}: Waterfall template not installed, the game " +
@@ -1693,7 +1684,7 @@ namespace Parsek
                     // Only process once per part — legacy FX are shared, not per-module.
                     if (moduleIndex != legacyModule)
                     {
-                        if (hasPlume)
+                        if (keepsEntry)
                         {
                             info.fxSource = EngineFxSource.Waterfall;
                             result.Add(info);
@@ -1715,7 +1706,7 @@ namespace Parsek
                         info.fxSource = ClassifyEngineFxSource(0, 0, info.legacySystemCount);
                         result.Add(info);
                     }
-                    else if (hasPlume)
+                    else if (keepsEntry)
                     {
                         info.fxSource = EngineFxSource.Waterfall;
                         result.Add(info);
@@ -1751,9 +1742,9 @@ namespace Parsek
                 info.fxSource = ClassifyEngineFxSource(
                     info.effectsNodeSystemCount, info.supplementSystemCount, 0);
 
-                if (info.particleSystems.Count == 0 && hasPlume)
+                if (info.particleSystems.Count == 0 && keepsEntry)
                     info.fxSource = EngineFxSource.Waterfall;
-                if (info.particleSystems.Count > 0 || hasPlume)
+                if (info.particleSystems.Count > 0 || keepsEntry)
                     result.Add(info);
             }
 
