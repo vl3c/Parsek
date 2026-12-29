@@ -527,6 +527,7 @@ namespace Parsek
             ConfigNode partNode, ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics,
             SnapshotPartBaseline baseline)
         {
+            string partName = partNode.GetValue("name");
             if (!HasTableModule(modules, partName)) return;
             List<string> names = SnapshotModuleNames(modules);
             bool deploys = false;

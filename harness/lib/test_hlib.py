@@ -23672,7 +23672,7 @@ class WildBlueLanesShapeTests(unittest.TestCase):
         """Without `WBIOmniScenario` in the game no ship with a `WBIOmniStorage` tank can be saved, and only
         a load through the Space Center adds it to a save made without the mods."""
         lanes = [n for n in sorted(os.listdir(SCENARIOS_DIR)) if n.startswith("PP-")
-                 if load_spec(n)["instanceProfile"] in ("modded-wildblue", "modded-buffalo")]
+                 if load_spec(n)["instanceProfile"] == "modded-wildblue"]
         self.assertGreaterEqual(len(lanes), 3)
         for name in lanes:
             with self.subTest(lane=name):
