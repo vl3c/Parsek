@@ -1365,18 +1365,20 @@ namespace Parsek.TestCommands
                     string fallback = null, fallbackVariant = null;
                     foreach (string n in PartParitySweepPlan.WrongSkinCandidates)
                     {
-                        if (!ctx.EntriesByName.TryGetValue(n, out var e) || e.BaseVariant == null) continue;
-                        ModulePartVariants mv = e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>();
-                        ghostVariant = FairingGhostVisualMath.ChooseColourVariant(mv != null ? mv.GetVariantNames() : null, e.BaseVariant);
-                        if (ghostVariant == null) continue;
-                        if (!e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
+                        if (!ctx.EntriesByName.TryGetValue(n, out var e)) continue;
+                        ModulePartVariants mv = e.BaseVariant != null
+                            ? e.Info.partPrefab.FindModuleImplementing<ModulePartVariants>() : null;
+                        ghostVariant = mv != null
+                            ? FairingGhostVisualMath.ChooseColourVariant(mv.GetVariantNames(), e.BaseVariant) : null;
+                        PartParitySkinOption paint = PartParitySweepPlan.WrongPaint(e.SkinOptions);
+                        if (ghostVariant == null && paint == null) continue;
+                        if (ghostVariant != null && !e.Info.partPrefab.Modules.Contains(TexturesUnlimitedPaint.SwitchModule)
                             && PartParitySweepPlan.SkinsShowTheSameObjects(
                                 SkinObjects(mv, e.BaseVariant), SkinObjects(mv, ghostVariant)))
                         {
                             ghostPaint = null;
                             return n;
                         }
-                        PartParitySkinOption paint = PartParitySweepPlan.WrongPaint(e.SkinOptions);
                         if (fallback != null && (ghostPaint != null || paint == null)) continue;
                         fallback = n;
                         fallbackVariant = ghostVariant;

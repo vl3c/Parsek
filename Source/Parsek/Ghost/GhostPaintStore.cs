@@ -130,6 +130,7 @@ namespace Parsek
     {
         private const string Tag = "GhostVisual";
         internal const int MaxLooks = 500;
+        internal const int MaxCopies = 2000;
 
         private sealed class Look
         {
@@ -181,6 +182,30 @@ namespace Parsek
                 $"{look.Materials.Count.ToString(CultureInfo.InvariantCulture)} painted mesh(es) " +
                 $"({reader.LookKey})", 60.0);
             return painted > 0 || look.Materials.Count == 0;
+        }
+
+        // One material in one look (SharedCopy).
+        private static readonly Dictionary<(int source, string look), Material> copies
+            = new Dictionary<(int source, string look), Material>();
+
+        internal static int CopyCount => copies.Count;
+
+        /// <summary>
+        /// A copy of a material nobody owns with a look written on it, one per material and look, for a paint
+        /// that only sets values (<see cref="TechnicolorPaint"/>). A material of <paramref name="user"/>'s own
+        /// ghost must not come in here: its copy would outlive it, once per ghost. Past
+        /// <see cref="MaxCopies"/> the copy belongs to the ghost.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static Material SharedCopy(Material source, string look, Component user, Action<Material> write)
+        {
+            var key = (source.GetInstanceID(), look);
+            if (copies.TryGetValue(key, out Material copy) && copy != null) return copy;
+            bool kept = copies.Count < MaxCopies || copies.ContainsKey(key);
+            copy = kept ? new Material(source) : GhostAssetOwner.CopyMaterial(source, user);
+            write(copy);
+            if (kept) copies[key] = copy;
+            return copy;
         }
 
         /// <summary>Pure: a look belongs to one prefab (a procedural part's hidden copy is another one).</summary>

@@ -1556,6 +1556,15 @@ namespace Parsek
                     5.0);
             }
 
+            // Technicolor's colours go on the materials all of the above has left on the part.
+            TechnicolorPaint colours = TechnicolorPaint.For(prefab, partNode);
+            if (colours != null && colours.Apply(partRoot.transform, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.technicolor = colours.LookKey;
+            }
+
             // The part's look is complete here, and nothing has moved yet.
             tiledShip?.Keep(partIndex, prefab, partNode, persistentId, partSize.Factor, partRoot.transform, cloneMap);
 
