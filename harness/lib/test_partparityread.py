@@ -126,6 +126,20 @@ class ReadGateTests(unittest.TestCase):
         # A layer that was dark when it was read owes nothing.
         self.assertTrue(_gate({A: case(real=no_smoke)}, _section({A: case(real=no_smoke)})[0]).ok)
 
+    def test_a_wisp_in_one_view_that_an_older_flight_lacks_is_not_asked_for(self):
+        def case(**kw):
+            return dict(tp._fx_case(**kw)[0], caseId=A)
+        lit, dark = case(), case(real=dict(tp.REAL_FX, smoke=tp.FX_DARK))
+        flames = ["event:flame", "start:flame"]
+        # Smoke in every view now and none before is a change (a fault that was fixed): kept.
+        self.assertEqual(ppr.judged_layers(pp.judge_case(lit)), _section({A: dark}, {A: lit})[0]["judged"][A])
+        wisp = dict(lit, fx=dict(lit["fx"], views=[
+            on if on["layer"] == "flame" or on["view"] == "fx-far" else off
+            for on, off in zip(lit["fx"]["views"], dark["fx"]["views"])]))
+        self.assertEqual(ppr.judged_layers(pp.judge_case(lit)), _section({A: wisp})[0]["judged"][A])
+        self.assertEqual(flames, _section({A: dark}, {A: wisp})[0]["judged"][A])
+        self.assertEqual(ppr.judged_layers(pp.judge_case(lit)), _section({A: wisp}, {A: wisp})[0]["judged"][A])
+
     def test_an_effect_that_did_not_settle_is_lost_only_far_past_its_line(self):
         def gate(lines, listed=None):
             finding = pp.FxFinding("length", pp.VERDICT_WARN, "length", "length+", True, "lengthRatio", lines)

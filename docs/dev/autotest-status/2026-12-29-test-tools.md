@@ -28,4 +28,7 @@ flights still owed are at the end.
 - **PP-35 fell on the test, not on the replay**: the Voyager scan platform turns to the planet the ship is
   at, and the sweep never told its ghosts which one that is (`PartParityStateDriver.TellPlanet` does now).
 
-Owed: PP-35 (on the fix) and PP-65, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
+- **PP-66, PP-67 and PP-69 armed** (USI and MKS), off the flights of PR 4068, whose fails were read there. The
+  Orion's fails differ from flight to flight with the height of its plate, so its list holds those of both.
+
+Owed: PP-35 (on the fix), PP-65, PP-68 and PP-77, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.

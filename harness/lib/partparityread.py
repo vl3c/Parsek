@@ -97,14 +97,23 @@ def case_fails(verdict: "pp.CaseVerdict", sidecar: Optional[Dict]) -> Dict[str, 
     return out
 
 
-def judged_layers(verdict: "pp.CaseVerdict") -> List[str]:
-    """``<route>:<layer>`` of each effects layer judged in some view: drawn, on either side. The
-    view is left out because a small flame is there in one flight's bottom view and not in the
-    next one's. An effect that goes dark on both sides differs in nothing and fails nothing."""
+def judged_views(verdict: "pp.CaseVerdict") -> Dict[str, List[str]]:
+    """``<route>:<layer>`` of each effects layer judged (drawn, on either side) -> the views that
+    show it."""
+    out: Dict[str, List[str]] = {}
     if verdict.fx is None or verdict.verdict in (pp.VERDICT_ERROR, pp.VERDICT_REFERENCE):
-        return []
-    return sorted({"%s:%s" % (e.route, e.layer) for e in verdict.fx.entries
-                   if not e.reference and e.verdict not in (pp.VERDICT_SKIPPED, pp.VERDICT_EMPTY)})
+        return out
+    for e in verdict.fx.entries:
+        if not e.reference and e.verdict not in (pp.VERDICT_SKIPPED, pp.VERDICT_EMPTY):
+            out.setdefault("%s:%s" % (e.route, e.layer), []).append(e.view)
+    return out
+
+
+def judged_layers(verdict: "pp.CaseVerdict") -> List[str]:
+    """The layers of :func:`judged_views`. The view is left out because a small flame is there in
+    one flight's bottom view and not in the next one's. An effect that goes dark on both sides
+    differs in nothing and fails nothing."""
+    return sorted(judged_views(verdict))
 
 
 def unsettled(verdict: "pp.CaseVerdict") -> Dict[str, float]:
@@ -136,7 +145,7 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
                        why: Dict[str, str], stamp: str) -> Tuple[Dict, List[str]]:
     """(the label's section from the flights that were read, newest last; the failing cases no
     ``why`` pattern gives a reason). What fails is what the newest one shows; an older one only
-    widens the size of a fail both have."""
+    widens the size of a fail both have and takes out a wisp of an effect it does not show."""
     _run, manifest, sidecars = runs[-1]
     planned = planned_cases(manifest)
     fails: Dict[str, Dict[str, Optional[float]]] = {}
@@ -163,6 +172,18 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
                 for name, size in case_fails(pp.judge_case(side), side).items():
                     if size is not None and got.get(name) is not None and size > got[name]:
                         got[name] = size
+        # A wisp at the edge of a single view that an older flight shows on neither side is there by
+        # chance: no later flight is asked to show it. In more views it is a change, and stays.
+        for cid in list(judged):
+            side = older.get(cid)
+            if isinstance(side, dict):
+                cv = pp.judge_case(side)
+                if cv.verdict in (pp.VERDICT_ERROR, pp.VERDICT_REFERENCE):
+                    continue
+                newest = judged_views(pp.judge_case(sidecars[cid]))
+                judged[cid] = [n for n in judged[cid] if len(newest[n]) > 1 or n in judged_layers(cv)]
+                if not judged[cid]:
+                    del judged[cid]
     used = {p: t for p, t in why.items() if any(fnmatch.fnmatchcase(c, p) for c in fails)}
     section = {
         "runs": [r for r, _m, _s in runs], "writtenUtc": stamp, "cases": len(planned),

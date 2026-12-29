@@ -56,10 +56,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | read list |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | read list |
 | PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | read list |
-| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | no |
-| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
+| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | read list |
+| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | read list |
 | PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
-| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
+| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | read list |
 | PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
 | PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | read list |
 | PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | read list |
@@ -166,7 +166,8 @@ Not armed on 2026-12-29:
   out, so a list from that flight would excuse fails that are gone. Fly it once, then pin.
 - PP-35: read on 2026-12-29 (`2026-12-29_1707`); the sweep had not told its ghosts the planet, so the
   Voyager scan platform stood still. Fixed; fly it once more, then pin.
-- PP-66 to PP-69 and PP-77: with their own open pull request.
+- PP-68: 14 habitats and cradles could not be set up on its last flight and were prepared since.
+- PP-77: last flown before 2026-12-28, as PP-65. Both: fly once, then pin.
 
 Why the first lanes stay report-only (2026-12-11):
 

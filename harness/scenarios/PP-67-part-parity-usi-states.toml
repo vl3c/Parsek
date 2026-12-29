@@ -32,9 +32,9 @@ tier = "operator"
 # steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
-# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
-# there is no baseline, and a difference is a finding to file in docs/dev/todo-and-known-
-# bugs.md. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
+# gate. The part verdicts gate against the read
+# list (`harness/partparity/read-modded-usi.json`): a fail that is not on it, or that grew, reds
+# the lane. The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's
 # OK line, the `state cases:` line, and no `[Parsek][ERROR]`.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: one lane per kind of sweep
@@ -50,7 +50,7 @@ tier = "operator"
 # SINCE 2026-12-28 the install also has Asteroid Recycling Technologies, Malemute Rover, USI Nuclear
 # Rockets and USI Sounding Rockets (todo STERLING-AND-SMALL-PACKS), about 57 parts more under the same
 # `source=`. The flight with them is owed.
-description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-67"]
 
@@ -90,8 +90,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [
