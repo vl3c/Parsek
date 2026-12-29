@@ -1032,6 +1032,8 @@ Todo STARSHIP-EXPANSION-REPLAY. Read 2026-12-28 from both repositories (ship mod
 - A Waterfall controller of type `custom` that nothing sets is 0 in the game. Parsek reads it so only on a part with one of the mod's two controller modules; on any other part the setter is unknown and the effect stays left out.
 - A ship caught by the arms does not dock. Stock counts it as Landed, so no supply route can end there.
 
+- The mod leaves a piece that has just stopped up to one frame past its target (centimetres, or a fifth of a degree) until the ship is loaded again. The replay stands at the target.
+
 Known gaps. The arms move on a replay only when the tower belongs to the recorded flight: a tower of an earlier flight is another ship. The Raptors' outward splay, a plume colour switched in flight, engines taken off in flight, and flaps told in flight to ignore pitch, yaw or roll are not followed.
 
 **Status:** xUnit-proven (`StarshipPoseTests`, `StarshipBoosterTests`). The in-game cells `ModPartPoses` play every flap and tower piece against the module's own formula and the game's own animation. Lanes PP-121 and PP-122 on the install `modded-starship` are not flown yet.

@@ -116,6 +116,21 @@ namespace Parsek.Tests
                 PartParityPoseRules.AuthoredValues(cases[0]).Select(v => v.Key + "=" + v.Value));
         }
 
+        // Both controllers of the tower, each with its pair of arms or pushers, and no other module.
+        [Fact]
+        public void ATowerArm_StartsAtRest_WithItsControllersHeld()
+        {
+            PartParityPosePress press = PartParityPoseRules.FindPress(ModPartModuleTable.StarshipTowerModuleName, "ExtensionLimit");
+            var part = new ConfigNode("PART");
+            foreach (string name in new[] { "ModuleSLEController", ModPartModuleTable.StarshipTowerModuleName, "ModuleSLEController" })
+                part.AddNode("MODULE").AddValue("name", name);
+            part.GetNodes("MODULE")[2].AddValue("CurrentOpenCloseLimit", "0");
+            Assert.Equal(2, PartParityPoseRules.HoldDriver(part, press));
+            Assert.Equal(new[] { "5", null, "5" }, part.GetNodes("MODULE").Select(m => m.GetValue("CurrentOpenCloseLimit")));
+            Assert.True(press.StandsAtTargetOnLoad);
+            Assert.Equal(0, PartParityPoseRules.HoldDriver(part, PartParityPoseRules.FindPress(Brake, "targetAngle")));
+        }
+
         [Fact]
         public void AFerramSurface_IsPressedAsAFlapAndAsASpoiler()
         {

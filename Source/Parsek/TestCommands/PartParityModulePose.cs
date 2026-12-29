@@ -51,6 +51,15 @@ namespace Parsek.TestCommands
 
         /// <summary>Saved values the case part starts with, name then value.</summary>
         internal string[] Authored = new string[0];
+
+        /// <summary>Another module of the part that writes this one's target, and the saved values that keep
+        /// it from doing so; null for none.</summary>
+        internal string Driver;
+        internal string[] DriverAuthored = new string[0];
+
+        /// <summary>The module saves a stopped clip at its target but leaves the model at the last frame drawn,
+        /// up to a frame past it, until its next load. Its own <c>OnLoad</c> puts the model there.</summary>
+        internal bool StandsAtTargetOnLoad;
     }
 
     /// <summary>The pose a <c>module-pose</c> case presses (<see cref="PartParityStateOption.Pose"/>).</summary>
@@ -127,6 +136,10 @@ namespace Parsek.TestCommands
             {
                 Module = ModPartModuleTable.StarshipTowerModuleName, TargetField = "ExtensionLimit",
                 EndField = "MaxExtension", EndValue = 0.5f, CurrentField = "ExtendedCurrent",
+                // The tower's controllers turn their pair of arms (or pushers) to the middle on a tower that was
+                // never saved, because the opening they hold reads 0. 5 is inside both controllers' range.
+                Driver = "ModuleSLEController", DriverAuthored = new[] { "CurrentOpenCloseLimit", "5" },
+                StandsAtTargetOnLoad = true,
             },
             // A lone part is its own reference, which Ferram reads as a flap that goes the positive way.
             new PartParityPosePress
@@ -274,6 +287,18 @@ namespace Parsek.TestCommands
         private static void Put(List<KeyValuePair<string, string>> values, string name, string value)
         {
             if (name != null && !values.Exists(v => v.Key == name)) values.Add(new KeyValuePair<string, string>(name, value));
+        }
+
+        /// <summary>Writes <see cref="PartParityPosePress.DriverAuthored"/> into every such module of the part;
+        /// returns how many there are.</summary>
+        internal static int HoldDriver(ConfigNode subject, PartParityPosePress press)
+        {
+            if (press.Driver == null) return 0;
+            ConfigNode[] drivers = Array.FindAll(subject.GetNodes("MODULE"), n => n.GetValue("name") == press.Driver);
+            foreach (ConfigNode driver in drivers)
+                for (int i = 0; i + 1 < press.DriverAuthored.Length; i += 2)
+                    driver.SetValue(press.DriverAuthored[i], press.DriverAuthored[i + 1], true);
+            return drivers.Length;
         }
 
         /// <summary>Presses once, or, for a pose that moves by a step a press, until the target stands
@@ -453,6 +478,8 @@ namespace Parsek.TestCommands
                 node.SetValue(v.Key, v.Value, true);
                 written.Add(v.Key + "=" + v.Value);
             }
+            int drivers = PartParityPoseRules.HoldDriver(subject, option.Pose.Press);
+            if (drivers > 0) written.Add(option.Pose.Press.Driver + " held=" + drivers.ToString(CultureInfo.InvariantCulture));
             ParsekLog.Verbose(Tag, $"authored pose rest {prefab.partInfo?.name} {option.Module}[{option.ModuleIndex.ToString(CultureInfo.InvariantCulture)}]: " +
                 string.Join(" ", written.ToArray()));
         }
@@ -581,6 +608,16 @@ namespace Parsek.TestCommands
                 $" poseEvents={events.ToString(CultureInfo.InvariantCulture)}" +
                 (run.Pose.Tick != null ? $" activeVesselTicks={run.Pose.Tick.Ticks.ToString(CultureInfo.InvariantCulture)}" : string.Empty));
             if (press.StepsPerFrame && !double.IsNaN(fps)) wc.Flags.Add(PartParityPoseRules.FrameRateFlag(fps));
+        }
+
+        /// <summary>Once reached, before the settle and the pictures: see
+        /// <see cref="PartParityPosePress.StandsAtTargetOnLoad"/>.</summary>
+        internal static void StandAtTarget(WaveCase wc)
+        {
+            PartParityPoseRun p = wc.State.Pose;
+            if (p?.Module == null || !wc.State.Option.Pose.Press.StandsAtTargetOnLoad) return;
+            p.Module.OnLoad(new ConfigNode("MODULE"));
+            ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {p.Module.moduleName}.OnLoad called: the model stands where the module saved it");
         }
 
         internal static void Release(PartParityStateRun run) => run?.Pose?.Tick?.Stop();
