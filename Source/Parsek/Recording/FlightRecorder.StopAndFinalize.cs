@@ -249,6 +249,8 @@ namespace Parsek
                     $"robotics={activeRoboticKeys?.Count ?? 0}) pid={RecordingVesselId}");
             }
 
+            FinishPaint(stopUT);
+
             // Sort part/flag events chronologically with STABLE semantics so same-UT
             // events retain their insertion order. See #263/#287 for the root-cause
             // narrative — LINQ OrderBy is stable; List<T>.Sort(Comparison) is not.

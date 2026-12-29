@@ -28,7 +28,7 @@ namespace Parsek.Logistics
     /// <remarks>
     /// All target-side KSP-state mutation funnels through this class; the
     /// policy gates (<see cref="RouteOrchestrator.ShouldDeliverToResource"/>,
-    /// <see cref="RouteOrchestrator.LookupResourceFlowMode"/>) are shared
+    /// <see cref="RouteOrchestrator.StockMovesResource(string)"/>) are shared
     /// with <see cref="LiveOriginCargoProbe"/> so the probe counts only what
     /// the writer may touch (design D4 gate/writer symmetry).
     /// </remarks>
@@ -101,7 +101,7 @@ namespace Parsek.Logistics
             // Snapshot the origin tank pool BEFORE the write so the debit log
             // can show what the tanks held before vs after. Read over the SAME
             // debitable-tank set the writer mutates (same loaded/unloaded
-            // branch + flow-state / NO_FLOW gate), so tankBefore - tankAfter
+            // branch + flow-state / unmovable-resource gate), so tankBefore - tankAfter
             // equals the removed amount and the numbers are coherent.
             double tankBefore;
             ReadResourceStoredTotal(resourceName, out tankBefore);
@@ -148,7 +148,7 @@ namespace Parsek.Logistics
             // write:" line): log requested-vs-debited plus the origin tank
             // pool before/after. Bounded (one resource set per route per
             // cycle), so Info is appropriate. debited==0 means the tanks were
-            // already empty, NO_FLOW, or the resource is absent on the origin.
+            // already empty, unmovable, or the resource is absent on the origin.
             ParsekLog.Info(Tag,
                 $"Origin debit: route={routeIdForLog ?? "<none>"} origin={vessel?.vesselName ?? "<none>"} " +
                 $"pid={(vessel != null ? vessel.persistentId : 0u).ToString(IC)} " +
@@ -167,7 +167,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Sums the currently-stored amount of <paramref name="resourceName"/>
         /// across the origin tanks the writer would debit from: the same
-        /// loaded/unloaded branch and the same flow-state / NO_FLOW gate as
+        /// loaded/unloaded branch and the same flow-state / unmovable-resource gate as
         /// <see cref="WriteResourceDebitLoaded"/> /
         /// <see cref="WriteResourceDebitUnloaded"/>. Reading over exactly the
         /// debitable pool keeps the "tank before / after" debit log coherent
@@ -202,8 +202,8 @@ namespace Parsek.Logistics
                 if (p == null || p.Resources == null) continue;
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 stored += pr.amount;
             }
         }
@@ -212,7 +212,7 @@ namespace Parsek.Logistics
         {
             ProtoVessel pv = vessel.protoVessel;
             if (pv == null || pv.protoPartSnapshots == null) return;
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
             {
                 if (!EndpointPartScope.Includes(partScope, i)) continue;
@@ -223,7 +223,7 @@ namespace Parsek.Logistics
                     ProtoPartResourceSnapshot prs = pps.resources[j];
                     if (prs == null) continue;
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     stored += prs.amount;
                 }
             }
@@ -248,12 +248,12 @@ namespace Parsek.Logistics
                 if (p == null || p.Resources == null) continue;
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
-                // Mirror the probe's flowState gate AND suppress NO_FLOW
+                // Mirror the probe's flowState gate AND suppress unmovable
                 // resources at the seam. ShouldDeliverToResource is the
                 // single policy point shared with the unloaded writer and
                 // the origin-cargo probe so stored/actual stay symmetric.
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 double held = pr.amount;
                 if (held <= 0.0) continue;
                 double delta = held < remaining ? held : remaining;
@@ -279,10 +279,10 @@ namespace Parsek.Logistics
             ProtoVessel pv = vessel.protoVessel;
             if (pv == null || pv.protoPartSnapshots == null) return 0.0;
 
-            // NO_FLOW gate is per-resource definition, not per-tank - look
+            // unmovable-resource gate is per-resource definition, not per-tank - look
             // it up once outside the part loop so we don't hammer the
             // library for every proto-part. flowState stays per-snapshot.
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
 
             for (int i = 0; i < pv.protoPartSnapshots.Count && remaining > 0.0; i++)
             {
@@ -295,8 +295,8 @@ namespace Parsek.Logistics
                     if (prs == null) continue;
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
                     // Mirror the probe + loaded-writer gate. Closed proto
-                    // tanks and NO_FLOW resources are never drained.
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    // tanks and unmovable resources are never drained.
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     double held = prs.amount;
                     if (held <= 0.0) continue;
                     double delta = held < remaining ? held : remaining;

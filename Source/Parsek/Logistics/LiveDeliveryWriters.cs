@@ -16,7 +16,7 @@ namespace Parsek.Logistics
     /// the 1500+ LOC orchestrator file can be split along its three natural
     /// seams (env, capacity probe, writers). All KSP-state mutation funnels
     /// through this class; the policy gates (<see cref="RouteOrchestrator.ShouldDeliverToResource"/>,
-    /// <see cref="RouteOrchestrator.LookupResourceFlowMode"/>) are reused
+    /// <see cref="RouteOrchestrator.StockMovesResource(string)"/>) are reused
     /// across-file via internal static surface.
     /// </remarks>
     internal sealed class LiveDeliveryWriters
@@ -67,7 +67,7 @@ namespace Parsek.Logistics
             // Snapshot the destination tank pool BEFORE the write so the delivery
             // log can show what the tanks held before vs after, plus capacity.
             // Read over the SAME deliverable-tank set the writer mutates (same
-            // loaded/unloaded branch + flow-state / NO_FLOW gate), so tankAfter -
+            // loaded/unloaded branch + flow-state / unmovable-resource gate), so tankAfter -
             // tankBefore equals the written amount and the numbers are coherent.
             double tankBefore, capacity;
             ReadResourceTotals(resourceName, out tankBefore, out capacity);
@@ -117,7 +117,7 @@ namespace Parsek.Logistics
             // Log requested-vs-written plus the tank pool before/after and its
             // capacity. Bounded (one resource per route per cycle), so Info is
             // appropriate. written==0 means the tank was full (tankBefore==capacity),
-            // NO_FLOW, or the resource is absent on the destination (capacity==0).
+            // unmovable, or the resource is absent on the destination (capacity==0).
             ParsekLog.Info(Tag,
                 $"Delivery write: route={route?.Id ?? "<none>"} dest={vessel?.vesselName ?? "<none>"} " +
                 $"pid={(vessel != null ? vessel.persistentId : 0u).ToString(IC)} " +
@@ -132,7 +132,7 @@ namespace Parsek.Logistics
         /// Sums the currently-stored amount and total capacity of
         /// <paramref name="resourceName"/> across the destination tanks the
         /// writer would deliver into: the same loaded/unloaded branch and the
-        /// same flow-state / NO_FLOW gate as <see cref="WriteResourceLoaded"/> /
+        /// same flow-state / unmovable-resource gate as <see cref="WriteResourceLoaded"/> /
         /// <see cref="WriteResourceUnloaded"/>. Reading over exactly the
         /// deliverable pool keeps the "tank before / after" delivery log coherent
         /// (after - before equals the written amount) and read-only.
@@ -168,8 +168,8 @@ namespace Parsek.Logistics
                 if (p == null || p.Resources == null) continue;
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 stored += pr.amount;
                 capacity += pr.maxAmount;
             }
@@ -179,7 +179,7 @@ namespace Parsek.Logistics
         {
             ProtoVessel pv = vessel.protoVessel;
             if (pv == null || pv.protoPartSnapshots == null) return;
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
             {
                 if (!EndpointPartScope.Includes(partScope, i)) continue;
@@ -190,7 +190,7 @@ namespace Parsek.Logistics
                     ProtoPartResourceSnapshot prs = pps.resources[j];
                     if (prs == null) continue;
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     stored += prs.amount;
                     capacity += prs.maxAmount;
                 }
@@ -288,12 +288,12 @@ namespace Parsek.Logistics
                 if (p == null || p.Resources == null) continue;
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
-                // Mirror the probe's flowState gate AND suppress NO_FLOW
+                // Mirror the probe's flowState gate AND suppress unmovable
                 // resources at the seam. ShouldDeliverToResource is the
                 // single policy point shared with the unloaded writer and
                 // both probe paths so capacity/actual stay symmetric.
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 double free = pr.maxAmount - pr.amount;
                 if (free <= 0.0) continue;
                 double delta = free < remaining ? free : remaining;
@@ -318,10 +318,10 @@ namespace Parsek.Logistics
             ProtoVessel pv = vessel.protoVessel;
             if (pv == null || pv.protoPartSnapshots == null) return 0.0;
 
-            // NO_FLOW gate is per-resource definition, not per-tank — look
+            // unmovable-resource gate is per-resource definition, not per-tank — look
             // it up once outside the part loop so we don't hammer the
             // library for every proto-part. flowState stays per-snapshot.
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
 
             for (int i = 0; i < pv.protoPartSnapshots.Count && remaining > 0.0; i++)
             {
@@ -334,8 +334,8 @@ namespace Parsek.Logistics
                     if (prs == null) continue;
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
                     // Mirror the probe + loaded-writer gate. Closed proto
-                    // tanks and NO_FLOW resources never receive a write.
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    // tanks and unmovable resources never receive a write.
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     double free = prs.maxAmount - prs.amount;
                     if (free <= 0.0) continue;
                     double delta = free < remaining ? free : remaining;

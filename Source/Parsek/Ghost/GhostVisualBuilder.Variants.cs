@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace Parsek
@@ -510,9 +511,12 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>Puts a variant's TEXTURE rules on the cloned renderers. <paramref name="outOfReach"/>
+        /// holds those whose material a paint mod replaced after stock took hold of it
+        /// (<see cref="GhostPaintCopy.MarkReplaced"/>): the rules do not show there.</summary>
         internal static int ApplyVariantTextureRules(
             Transform modelRoot, List<VariantTextureRule> rules,
-            string partName, uint persistentId)
+            string partName, uint persistentId, HashSet<Renderer> outOfReach = null)
         {
             if (modelRoot == null || rules == null || rules.Count == 0)
                 return 0;
@@ -528,6 +532,7 @@ namespace Parsek
             {
                 Renderer renderer = renderers[ri];
                 if (renderer == null) continue;
+                if (outOfReach != null && outOfReach.Contains(renderer)) continue;
 
                 Material[] mats = renderer.sharedMaterials;
                 if (mats == null || mats.Length == 0) continue;
@@ -754,6 +759,75 @@ namespace Parsek
             for (int i = 0; i < names.Count; i++)
                 if (!seen.Add(names[i])) later.Add(i);
             return later;
+        }
+
+        // Per part model, the renderers whose material a variant replaces by its earlier namesake's; null
+        // for the usual model without one. Cleared with laterNamesakesCache.
+        private static readonly Dictionary<int, List<KeyValuePair<Transform, Material>>> namesakeMaterialsCache =
+            new Dictionary<int, List<KeyValuePair<Transform, Material>>>();
+
+        /// <summary>
+        /// Stock <c>PartVariant.TryCopyMaterial</c> keeps one material of each name, the first in the
+        /// model's order, and <c>ModulePartVariants.ApplyVariant</c> writes that one's shader and values to
+        /// every first material of the name (KSP 1.12.5, decompiled), whichever variant is chosen. A model
+        /// with two unlike materials of one name (MOLE's MOBL, both called MOLEWhite) so loses the second
+        /// on every live part, and here on its ghost.
+        /// </summary>
+        private static void ApplyVariantNamesakeMaterials(
+            Transform modelRoot, Dictionary<Transform, Transform> cloneMap, string partName, uint persistentId)
+        {
+            List<KeyValuePair<Transform, Material>> replaced = NamesakeMaterials(modelRoot);
+            for (int i = 0; replaced != null && i < replaced.Count; i++)
+            {
+                Transform source = replaced[i].Key;
+                if (!cloneMap.TryGetValue(source, out Transform cloned) || cloned == null) continue;
+                Renderer renderer = cloned.GetComponent<Renderer>();
+                Material[] mats = renderer != null ? renderer.sharedMaterials : null;
+                // A mod's switch has already given it another one.
+                if (mats == null || mats.Length == 0
+                    || !ReferenceEquals(mats[0], source.GetComponent<Renderer>().sharedMaterial)) continue;
+                mats[0] = replaced[i].Value;
+                renderer.sharedMaterials = mats;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"variant-namesake-{partName}-{source.name}",
+                    $"Part '{partName}' pid={persistentId}: '{source.name}' wears the first material named " +
+                    $"'{replaced[i].Value.name}' of the model, as stock's variants write it", 60.0);
+            }
+        }
+
+        private static List<KeyValuePair<Transform, Material>> NamesakeMaterials(Transform modelRoot)
+        {
+            if (modelRoot == null) return null;
+            int id = modelRoot.GetInstanceID();
+            if (namesakeMaterialsCache.TryGetValue(id, out List<KeyValuePair<Transform, Material>> replaced)) return replaced;
+            // Stock's order: depth first, one renderer an object.
+            List<Renderer> all = modelRoot.GetComponentsInChildren<Renderer>(true)
+                .Where(r => r.sharedMaterial != null).GroupBy(r => r.transform).Select(g => g.First()).ToList();
+            int[] first = FirstOfEachName(all.ConvertAll(r => r.sharedMaterial.name));
+            for (int i = 0; i < first.Length; i++)
+            {
+                Material own = all[i].sharedMaterial, kept = all[first[i]].sharedMaterial;
+                if (first[i] == i || ReferenceEquals(own, kept)
+                    || (own.shader == kept.shader && own.ComputeCRC() == kept.ComputeCRC())) continue;
+                if (replaced == null) replaced = new List<KeyValuePair<Transform, Material>>();
+                replaced.Add(new KeyValuePair<Transform, Material>(all[i].transform, kept));
+            }
+            namesakeMaterialsCache[id] = replaced;
+            return replaced;
+        }
+
+        /// <summary>Pure: for each material name the position of the first of that name, which a variant
+        /// writes to it; its own position where stock leaves it alone
+        /// (<see cref="IsVariantExemptMaterial"/>).</summary>
+        internal static int[] FirstOfEachName(IList<string> names)
+        {
+            var seen = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            var first = new int[names.Count];
+            for (int i = 0; i < names.Count; i++)
+            {
+                if (!seen.TryGetValue(names[i], out first[i])) seen[names[i]] = first[i] = i;
+                if (IsVariantExemptMaterial(names[i])) first[i] = i;
+            }
+            return first;
         }
 
         /// <summary>

@@ -64,12 +64,12 @@ namespace Parsek
     /// Pure rules for the mesh and texture switch modules that are not B9PartSwitch: Firespitter's
     /// (Firespitter 7.17, also in Airplane Plus and SpaceY, and under other names in the Raidernick packs), Interstellar Fuel Switch's (3.30.0),
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
-    /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0) and the
-    /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12),
-    /// objects Feline Utility Rovers never shows in flight (1.3.6; its switches are <see cref="ModPoseRow"/>s),
-    /// from their decompiled <c>OnStart</c>. Each leaves the part
-    /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
-    /// the prefab, applies the snapshot's choice itself. The module lists come from the part config,
+    /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0), the
+    /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12), Wild
+    /// Blue's skin of the old Mole tank (MOLE 1.31) and the objects Feline Utility Rovers never shows in
+    /// flight (1.3.6; its switches are <see cref="ModPoseRow"/>s), from their source or decompiled
+    /// <c>OnStart</c>. Each leaves the part prefab untouched and applies the saved choice when the part
+    /// starts, so the ghost, which clones the prefab, applies the snapshot's choice itself. The module lists come from the part config,
     /// the choice from the snapshot's module of the same name and position among its name.
     /// A repaint during the recording is not followed: the snapshot's look stays.
     /// </summary>
@@ -96,6 +96,8 @@ namespace Parsek
         internal const string HabTechItem = "ModuleHabTechItem";
         internal const string StarshipEngineSet = "ModuleSEPProceduralEngineGUI";
 
+        internal const string WildBlueTextureSwitch = "WBITextureSwitcher";
+
         internal const string KerbetrotterMeshHide = "ModuleKerbetrotterMeshHide";
         internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
 
@@ -105,7 +107,7 @@ namespace Parsek
             BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
             StarshipEngineSet,
             KerbetrotterMeshHide, KerbetrotterEditorMesh,
-            BdFsMeshSwitch, BdFsTextureSwitch2,
+            BdFsMeshSwitch, BdFsTextureSwitch2, WildBlueTextureSwitch,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -174,6 +176,9 @@ namespace Parsek
                     bool inFlight = name == KerbetrotterEditorMesh && IsTrue(config.GetValue("availableInFlight") ?? "True");
                     foreach (string target in (config.GetValue("transformNames") ?? string.Empty).Split(','))
                         AddShown(plan, name, target, inFlight, true);
+                    break;
+                case WildBlueTextureSwitch:
+                    AddWildBlueTextures(plan, config, saved);
                     break;
                 case FsTextureSwitch2:
                 case BdFsTextureSwitch2:
@@ -456,6 +461,21 @@ namespace Parsek
                 AddTexture(plan, name, target, false, "_MainTex", textures[selected], false);
                 if (selected < maps.Count) AddMap(plan, name, config, target, false, maps[selected]);
             }
+        }
+
+        /// <summary><c>WBITextureSwitcher.SetTexture</c>: the chosen TEXTURE node's two maps, both loaded as
+        /// plain textures, on every object of the one name.</summary>
+        private static void AddWildBlueTextures(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            ConfigNode[] options = config.GetNodes("TEXTURE");
+            int selected = ReadIndex("selectedIndex", config, saved);
+            string diffuse = selected >= 0 && selected < options.Length ? options[selected].GetValue("diffuseMap")?.Trim() : null;
+            if (string.IsNullOrEmpty(diffuse)) return;
+            string normal = options[selected].GetValue("normalMap")?.Trim();
+            string target = config.GetValue("transformName");
+            if (string.IsNullOrEmpty(target)) return;
+            AddTexture(plan, WildBlueTextureSwitch, target, true, "_MainTex", diffuse, false);
+            if (!string.IsNullOrEmpty(normal)) AddTexture(plan, WildBlueTextureSwitch, target, true, "_BumpMap", normal, false);
         }
 
         private static void AddMap(

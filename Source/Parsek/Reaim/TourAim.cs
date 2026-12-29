@@ -38,6 +38,8 @@ namespace Parsek.Reaim
         /// than the first piece the flight up to it is turned. Set once the times are exact.</summary>
         internal LadderCircling LowOrbit;
         internal double LowOrbitDeg;
+        /// <summary>The way to the stop near home it begins with (<see cref="TourPlan.WayThere"/>), null on every other flight.</summary>
+        internal TourWayThere.FlownWay WayThere;
         /// <summary>The largest corner at an edge or bend on the way, or miss of a moon, degrees.</summary>
         internal double CornerDeg;
 

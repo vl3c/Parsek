@@ -34,7 +34,7 @@ namespace Parsek
         internal bool MeetsAMoonPastTheLaunchSite { get; private set; }
 
         /// <summary>True for a flight whose launches 1.0.6 worked out otherwise.</summary>
-        internal bool ChangedSince106 => !Plan.Limits.AreStock || Plan.FarBurns.Count > 0 || Plan.CountsLapsAnew || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed
+        internal bool ChangedSince106 => !Plan.Limits.AreStock || Plan.WayThere != null || Plan.FarBurns.Count > 0 || Plan.CountsLapsAnew || MeetsAMoonBesideTheGround || MeetsAMoonOnlyPassed
             || MeetsAMoonPastTheLaunchSite;
         /// <summary>The bodies it was read against, for its search.</summary>
         internal TourBodyMemo Bodies { get; private set; }
@@ -106,7 +106,7 @@ namespace Parsek
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations = null,
             Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null, bool keepsFarBurns = true, bool meetsMoonsBesideTheGround = true, bool lapsAsFlown = false,
-            SpeedLimits limits = default)
+            SpeedLimits limits = default, bool waitsAtAMoonOfHome = true)
         {
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
@@ -161,7 +161,8 @@ namespace Parsek
             TourShipPlaces PlacesFor(List<Leg> ship) => stations == null || rotations == null || !new List<TourTie>(stations).Exists(tie => tie.Station.Body != null)
                 ? null : PlacesOf(ship, committed, windows, rotations, known);
             if (!ways.Exists(way => IsOneOfItsOwn(way, line)))
-                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null, keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits);
+                return ReadShip(line, null, double.NaN, committed, windows, new List<int>(windows.Keys), known, spanStartUT, spanEndUT, out reason, stations, PlacesFor, null, null, keepsFarBurns, meetsMoonsBesideTheGround, lapsAsFlown, limits,
+                    waitsAtAMoonOfHome, rotations);
             if (stations != null && stations.Count > 0)
             {
                 // A station's place is read by the one ship that comes to it.
@@ -210,7 +211,8 @@ namespace Parsek
         private static MissionTour ReadShip(List<Leg> line, MissionTour from, double partsUT, IReadOnlyList<Recording> committed,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, List<int> members, TourBodyMemo known,
             double spanStartUT, double spanEndUT, out string reason, IReadOnlyList<TourTie> stations, Func<List<Leg>, TourShipPlaces> places,
-            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, in SpeedLimits limits)
+            TourPartings partings, Func<string, double, bool> aShipThatPartsGoes, bool keepsFarBurns, bool meetsMoonsBesideTheGround, bool lapsAsFlown, in SpeedLimits limits,
+            bool waitsAtAMoonOfHome = false, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations = null)
         {
             List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
             if (from != null && orbits.Count > 0)
@@ -224,7 +226,8 @@ namespace Parsek
             TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons, stands,
                 (start, until, maySomethingStand) => IsAlone(line, committed, windows, start, until, maySomethingStand),
                 (planet, since) => StaysAt(planet, since, others, committed, windows, known) || (aShipThatPartsGoes?.Invoke(planet, since) ?? false),
-                stations, places(line), from != null, partings, keepsFarBurns, lapsAsFlown, limits);
+                stations, places(line), from != null, partings, keepsFarBurns, lapsAsFlown, limits, waitsAtAMoonOfHome,
+                (body, ut) => rotations == null ? null : PlaceAt(line, committed, body, ut, rotations));
             if (plan == null)
                 return null;
             if (from != null && !plan.StartsAtThePoint
@@ -257,6 +260,12 @@ namespace Parsek
                 if (plan.Clip(tour.LineUntilUT(index), ref start, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(start, until);
             }
+            if (plan.WayThere != null && known.Source is IBodyInfo around && known.Find(plan.WayThere.Moon) is TourBody stopsAt
+                // A station turns what is flown at the moon about its own axis.
+                && (plan.WayThere.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
+                AimAt(plan.WayThere.Plan, 0, plan.WayThere.Moon, false, tour, committed, around);
+            if (plan.WayThere != null)
+                tour.DigestWithoutStations = plan.WayThere.Mix(tour.DigestWithoutStations);
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
                 // A ship that leaves this one there starts from its recorded path.
@@ -287,16 +296,30 @@ namespace Parsek
             return tour;
         }
 
+        // Where the ship was by its samples, from the centre of the body.
+        private static Vector3d? PlaceAt(List<Leg> line, IReadOnlyList<Recording> committed, string body, double ut, Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?> rotations)
+        {
+            foreach (Leg leg in line)
+                if (ut >= leg.FromUT && ut < leg.UntilUT && ut <= committed[leg.Index].EndUT
+                    && StationMeetingPointMath.TryShipAt(committed[leg.Index], ut, rotations, out StationMeetingPoint at) && at.BodyName == body)
+                    return at.Inertial;
+            return null;
+        }
+
         private static bool AimAt(
             int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
+            => AimAt(tour.Plan, at, moon, atItsOwnTime, tour, committed, bodies, passesWithThePlanet, limitsTheLaunch);
+
+        private static bool AimAt(
+            TourPlan plan, int at, string moon, bool atItsOwnTime, MissionTour tour, IReadOnlyList<Recording> committed, IBodyInfo bodies, bool? passesWithThePlanet = null, bool limitsTheLaunch = true)
         {
-            TourPiece piece = tour.Plan.Pieces[at];
+            TourPiece piece = plan.Pieces[at];
             var there = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in tour.drawn)
-                if (member.Value.StartUT < tour.Plan.UntilUT(at))
-                    there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, tour.Plan.UntilUT(at)));
-            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, tour.Plan.FromUT(at), MoonArrivalAim.MoonPart.TurnsWithPath,
-                there, committed, new List<Recording>(), tour.Members, bodies, tour.Plan.Limits, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
+                if (member.Value.StartUT < piece.UntilUT)
+                    there[member.Key] = new GhostPlaybackLogic.LoopUnit.MemberWindow(member.Value.StartUT, Math.Min(member.Value.EndUT, piece.UntilUT));
+            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(piece.Planet, moon, piece.FromUT, MoonArrivalAim.MoonPart.TurnsWithPath,
+                there, committed, new List<Recording>(), tour.Members, bodies, plan.Limits, out string reason, goesOn: piece.HasExit, stationAxis: piece.MoonAxis, passesWithThePlanet: passesWithThePlanet);
             // The new coast takes as long as the recorded one, so nothing may be left out on it.
             if (aim != null && piece.Cuts.Exists(cut => aim.AimsBetween(cut.StartUT, cut.StartUT + cut.LengthSeconds)))
             {
@@ -304,7 +327,7 @@ namespace Parsek
                 aim = null;
             }
             if (aim != null)
-                tour.Plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees, limitsTheLaunch));
+                plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees, limitsTheLaunch));
             else
                 ParsekLog.InfoRateLimited("Mission", "tour-moon|" + moon + "|" + reason,
                     $"MissionLoopUnit: the way to and from {moon} is turned with the way past {piece.Planet} and not aimed: {reason}", 60.0);

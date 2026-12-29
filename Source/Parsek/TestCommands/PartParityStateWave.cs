@@ -195,9 +195,10 @@ namespace Parsek.TestCommands
 
         // ----- the stepped primes (D.5) -----
 
-        /// <summary>How many 1 s primes follow a sun tracker's first prime (10 steps cover
-        /// 180 deg at the 20 deg/s slew).</summary>
-        internal const int SunTrackerPrimeSteps = 10;
+        /// <summary>How many 1 s primes follow a sun tracker's first prime. One joint needs 9
+        /// for 180 deg at the 20 deg/s slew; a joint that sits on another one (MOLE's SPF-3) knows
+        /// its aim only when that one is there, so 10 left it up to 53 deg short.</summary>
+        internal const int SunTrackerPrimeSteps = 20;
 
         /// <summary>The spacing of the stepped primes, at the synthesized-motion sample cap
         /// (<c>GhostPlaybackLogic.MaxSynthSampleSeconds</c>, 1 s): a longer step re-seeds and
@@ -210,7 +211,7 @@ namespace Parsek.TestCommands
         /// <summary>
         /// The event route's prime UTs (D.5): <c>tE</c> = the last event's UT (the stowed seed
         /// UT when no event was recorded) + the clamped clip + 1 s, so the animated deploy path
-        /// completes; then, for a sun tracker, 10 more primes 1 s apart. Never before
+        /// completes; then, for a sun tracker, 20 more primes 1 s apart. Never before
         /// <paramref name="notBefore"/>, the real part's own time, for motion that runs on past
         /// the clip (a propeller's run-up).
         /// </summary>
@@ -227,7 +228,7 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The start route's prime UTs (D.5): <c>t1</c> (the first frame a player
-        /// sees), then, for a sun tracker, 10 more primes 1 s apart.</summary>
+        /// sees), then, for a sun tracker, 20 more primes 1 s apart.</summary>
         internal static List<double> StartRoutePrimeUTs(double startUT, bool sunTracker)
             => Stepped(startUT, sunTracker);
 

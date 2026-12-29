@@ -1139,7 +1139,8 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1)
+            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
+            bool withFairingPanels = false)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1302,6 +1303,7 @@ namespace Parsek
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.proceduralShape = true;
+                appliedSkin.paint = ProceduralPartCopy.PaintOf(prefab);
             }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
@@ -1445,6 +1447,20 @@ namespace Parsek
             if (skinnedCloned > 0)
                 added = true;
 
+            // Paint before every rule below: the mod puts it on as the part loads. A hidden copy wears its
+            // own skins already, and lacks the one of its stock variant.
+            var paintedOver = new HashSet<Renderer>();
+            IGhostPaintReader paint = proceduralShape
+                ? TexturesUnlimitedPaint.ForShapedCopy(prefab, partNode, selectedVariantName)
+                : TexturesUnlimitedPaint.For(prefab, partNode, selectedVariantName);
+            if (paint != null && GhostPaintStore.Apply(prefab, paint, cloneMap, partRoot.transform, partName,
+                persistentId, paintedOver))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.paint = TexturesUnlimitedPaint.JoinLooks(appliedSkin.paint, paint.LookKey);
+            }
+
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyMeshSwitches(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
@@ -1462,13 +1478,14 @@ namespace Parsek
 
             if (hasPartVariants)
             {
+                ApplyVariantNamesakeMaterials(modelRoot, cloneMap, partName, persistentId);
                 if (TryGetSelectedVariantTextureRules(prefab, partNode,
                     out string texVariantName, out List<VariantTextureRule> texRules))
                 {
                     ParsekLog.VerboseRateLimited("GhostVisual", $"variant_tex_{partName}",
                         $"Part '{partName}' pid={persistentId}: variant '{texVariantName}' has {texRules.Count} TEXTURE rules");
                     int applied = ApplyVariantTextureRules(
-                        modelNode.transform, texRules, partName, persistentId);
+                        modelNode.transform, texRules, partName, persistentId, paintedOver);
                 }
             }
 
@@ -1547,6 +1564,8 @@ namespace Parsek
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
             {
+                if (withFairingPanels)
+                    fairingInfo = BuildFairingVisual(partNode, prefab, modelNode.transform, persistentId, partName);
                 SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
                 return added;
             }
