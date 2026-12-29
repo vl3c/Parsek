@@ -3662,8 +3662,7 @@ namespace Parsek
                             chainActive: true,
                             currentUT: currentUT,
                             firstClaimUT: claim.FirstClaimUT,
-                            coveredByRecording: ClaimedVesselHoldGhost.CoveredByRecording(
-                                claim.Pid, claim.LaunchGuid, ers, currentUT));
+                            coveredByRecording: IsHeldShipDrawn(claim, ers, currentUT));
                         if (reason != null) continue;
                         claimedVesselHoldDesiredScratch[claim.Pid] =
                             new KeyValuePair<GhostChain, ChainClaimedVessel>(chain, claim);
@@ -3682,7 +3681,7 @@ namespace Parsek
                     if (info == null || info.snapshot == null || currentUT >= claim.FirstClaimUT)
                         continue;
                     if (ers == null) ers = EffectiveState.ComputeERS();
-                    if (DecideReFlyInvokeHoldHideReason(claim, currentUT, ers) != null)
+                    if (DecideReFlyInvokeHoldHideReason(claim, currentUT, ers, IsHeldShipDrawn(claim, ers, currentUT)) != null)
                         continue;
                     claimedVesselHoldDesiredScratch[claim.Pid] =
                         new KeyValuePair<GhostChain, ChainClaimedVessel>(null, claim);
@@ -3741,28 +3740,35 @@ namespace Parsek
                         return ClaimedVesselHoldGhost.DecideHideReason(
                             hasSnapshot: true, chainActive: true, currentUT: currentUT,
                             firstClaimUT: held[h].FirstClaimUT,
-                            coveredByRecording: ClaimedVesselHoldGhost.CoveredByRecording(
-                                pid, held[h].LaunchGuid, EffectiveState.ComputeERS(), currentUT))
+                            coveredByRecording: IsHeldShipDrawn(held[h], EffectiveState.ComputeERS(), currentUT))
                             ?? "unknown";
                     }
                 }
             }
             ChainClaimedVessel invokeClaim;
             if (host.reFlyInvokeHolds.TryGetValue(pid, out invokeClaim))
-                return DecideReFlyInvokeHoldHideReason(invokeClaim, currentUT, EffectiveState.ComputeERS())
+                return DecideReFlyInvokeHoldHideReason(invokeClaim, currentUT, EffectiveState.ComputeERS(),
+                        IsHeldShipDrawn(invokeClaim, EffectiveState.ComputeERS(), currentUT))
                     ?? "unknown";
             return "chain-inactive";
         }
 
+        /// <summary>Does a ghost of the held ship's own recording draw it, inside its window or kept past its end?</summary>
+        private bool IsHeldShipDrawn(ChainClaimedVessel claim, IReadOnlyList<Recording> ers, double currentUT)
+        {
+            return ClaimedVesselHoldGhost.CoveredByRecording(claim.Pid, claim.LaunchGuid, ers, currentUT)
+                || (host.policy != null && host.policy.DrawsShipPastItsEnd(claim.Pid, claim.LaunchGuid, currentUT));
+        }
+
         internal static string DecideReFlyInvokeHoldHideReason(
-            ChainClaimedVessel claim, double currentUT, IReadOnlyList<Recording> ers)
+            ChainClaimedVessel claim, double currentUT, IReadOnlyList<Recording> ers, bool drawn = false)
         {
             return ClaimedVesselHoldGhost.DecideHideReason(
                 hasSnapshot: true,
                 chainActive: true,
                 currentUT: currentUT,
                 firstClaimUT: claim.FirstClaimUT,
-                coveredByRecording: ClaimedVesselHoldGhost.CoveredByRecording(
+                coveredByRecording: drawn || ClaimedVesselHoldGhost.CoveredByRecording(
                     claim.Pid, claim.LaunchGuid, ers, currentUT));
         }
 
@@ -4163,7 +4169,8 @@ namespace Parsek
                 return false;
             if (host.policy != null
                 && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
-                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place, traj, coast.Takeover);
+                return coast.Stands ? TryResolveStandingPlace(id, out place)
+                    : host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place, traj, coast.Takeover);
             if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
                 return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place, traj);
             WatchedHoldGhost h = watchedHoldGhost;
@@ -4174,6 +4181,20 @@ namespace Parsek
             if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
                 return false;
             place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
+        private static bool TryResolveStandingPlace(string recordingId, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            Recording rec = RecordingStore.TryFindCommittedRecordingById(recordingId);
+            if (!RecordingEndpointResolver.TryGetRecordingEndpointCoordinates(
+                    rec, out string bodyName, out double lat, out double lon, out double alt))
+                return false;
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (body == null)
+                return false;
+            place = body.GetWorldSurfacePosition(lat, lon, alt);
             return ParsekFlight.IsFiniteVector3d(place);
         }
 
