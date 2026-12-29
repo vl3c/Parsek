@@ -24,8 +24,8 @@ tier = "operator"
 # `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
-# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane. The
 # log pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's
 # OK line, and no `[Parsek][ERROR]`.
 #
@@ -37,7 +37,7 @@ tier = "operator"
 # 1107 s. (9) flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-23 (run `2026-12-23_0636`, PASS attempt 1, 1107 s).
-description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT (Continued, Legacy, Reconfig), Airplane Plus, Firespitter and Interstellar Fuel Switch on modded-planes: every part stowed beside its Parsek ghost in LKO, every skin except for OPT (base skin), over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT (Continued, Legacy, Reconfig), Airplane Plus, Firespitter and Interstellar Fuel Switch on modded-planes: every part stowed beside its Parsek ghost in LKO, every skin except for OPT (base skin), over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-planes"
 tags = ["part-parity", "ghost-visual", "modded-planes", "flown", "PP-30"]
 
@@ -81,8 +81,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

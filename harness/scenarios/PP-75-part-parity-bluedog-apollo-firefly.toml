@@ -12,7 +12,8 @@ tier = "operator"
 # `FlameShapesAreNotHull` gates the same thing over every loaded part; this lane has the pictures.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
-# verdicts are REPORT-ONLY, as PP-34's: a difference is a finding for the todo file.
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane.
 #
 # SIZING. The group is at most about 100 parts at 0.5 to 0.85 s each at the base skin. If the run
 # step answers `done=false` the run reads INVALID(parity-incomplete): add a run step.
@@ -21,7 +22,7 @@ tier = "operator"
 #
 # LIVE-PROVEN 2026-12-25 (run 2026-12-25_0252, 165 s, commit af58acd2b): 75 cases, 72 pass, no silhouette
 # difference; 1 colour fail (todo GHOST-STOWED-LAMP-LENS-LIT) and 2 setup faults that PP-34 has too.
-description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): part ghost parity of Bluedog Design Bureau's Apollo parts, stowed, with Firefly installed: the flame shapes some of them carry for Firefly must not show as a second hull on their ghosts (part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo FIREFLY-ON-GHOSTS): part ghost parity of Bluedog Design Bureau's Apollo parts, stowed, with Firefly installed: the flame shapes some of them carry for Firefly must not show as a second hull on their ghosts (part verdicts gated by the read list)."
 instanceProfile = "modded-bluedog"
 tags = ["part-parity", "ghost-visual", "modded-bluedog", "flown", "PP-75"]
 
@@ -58,8 +59,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

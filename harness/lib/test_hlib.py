@@ -17,6 +17,7 @@ import glob
 import gzip
 import inspect
 import io
+import json
 import math
 import os
 import re
@@ -13396,6 +13397,10 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
     # pin (body -> Eeloo), V15M `2026-09-10_1914` and V15T `2026-09-10_1917`, each
     # red on exactly the inverted element, drift gate met.
     ARMED_ALLOWLIST = {"S4.1-rewind-merge.toml",
+                       # DBR-1, LFH-1: `rewind` and `recordings.structure` armed 2026-12-29, each
+                       # off the two flights its spec names (todo LANE-REVIEW-LEFTOVERS). ASR-3,
+                       # ASR-4 and ASR-8 (listed below) got `recordings.structure` the same day.
+                       "DBR-1-float-drop-recorded.toml", "LFH-1-load-fault-hold.toml",
                        # MC-7: S4.1's modded-compat twin, `rewind` armed 2026-11-23 off its
                        # reading run `2026-11-23_2122` (supersedeRows 0, tombstones 0).
                        "MC-7-rewind-merge-modded.toml",
@@ -22596,6 +22601,27 @@ class PartParityAirLaneShapeTests(unittest.TestCase):
                 self.assertTrue(any("state cases: states=all contexts=air" in p for p in required), required)
 
 
+def part_parity_read_labels():
+    """Every label with a committed read list (`harness/partparity/read-<profile>.json`)."""
+    folder = os.path.join(HARNESS_ROOT, partparity.BASELINE_DIR_NAME)
+    labels = set()
+    for name in sorted(os.listdir(folder)):
+        if name.startswith("read-") and name.endswith(".json"):
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                labels |= set(json.load(fh)["labels"])
+    return labels
+
+
+def assert_armed_when_read(test, spec):
+    """A parity lane's part verdicts gate when it is on the band roster or each of its labels has
+    a read list, and only then."""
+    labels = partparity.sweep_labels(spec)
+    read = part_parity_read_labels()
+    test.assertEqual(spec["id"] + ".toml" in PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS
+                     or all(label in read for label in labels),
+                     partparity.gating_armed(spec["expectations"]))
+
+
 class PartParityAirFxLaneShapeTests(unittest.TestCase):
     """The air FX label (design-part-ghost-parity.md E.8 / E.9 row F7) of PP-5 and PP-6, after
     their chute label on the same pad host, and of PP-10, the install with no other air lane: its
@@ -22641,7 +22667,7 @@ class PartParityAirFxLaneShapeTests(unittest.TestCase):
                 pre = steps[:steps.index(every[0])]
                 self.assertEqual(load_spec("PP-5-part-parity-chutes-stock.toml")["driver"]["steps"][:len(pre)], pre)
                 self.assertEqual(labels, partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 total = sum(int(s.get("budget", 0) or 0) for s in steps)
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
@@ -22720,7 +22746,7 @@ class PartParityBurstDustLaneShapeTests(unittest.TestCase):
                                       "controls": "true", "maxSeconds": "480"}, step["args"])
                     self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
                 self.assertEqual(partparity.CONTROL_IDS_BURST, partparity.control_set({"fx": fx, "contexts": contexts}))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         total = sum(int(s.get("budget", 0) or 0) for s in steps)
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
         self.assertEqual("none", spec["retry"]["policy"])
@@ -22785,8 +22811,7 @@ class PartParityLaneShapeTests(unittest.TestCase):
                         self.assertNotIn(key, a)
                     self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertEqual(name in PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS,
-                                 partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 self.assertIn(partparity.PART_PARITY_BLOCK, spec["expectations"])
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
@@ -22834,8 +22859,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
                 self.assertNotIn(key, a)
             self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
         self.assertEqual(["pp11"], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
-        self.assertNotIn(self.NAME, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+        assert_armed_when_read(self, spec)
         total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
         self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
         self.assertEqual("none", spec["retry"]["policy"])
@@ -22920,8 +22944,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                                       "controls": "true", "maxSeconds": "480"}, step["args"])
                     self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
-                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                assert_armed_when_read(self, spec)
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
@@ -23040,8 +23063,7 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                         self.assertEqual(dict(selection, label=label, op="run", controls="true"),
                                          args)
                         self.assertEqual(box + 60, step["budget"])
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
-                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                assert_armed_when_read(self, spec)
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
@@ -23117,7 +23139,7 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 self.assertEqual("operator", spec["tier"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 steps = spec["driver"]["steps"]
                 sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
                 self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
@@ -23178,7 +23200,7 @@ class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
         self.assertEqual("operator", spec["tier"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual([base + suffix for suffix, _ in groups], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         required = spec["expectations"]["logContracts"]["required"]
         lines = []
@@ -23263,7 +23285,7 @@ class PartParityJadeLanesShapeTests(unittest.TestCase):
         self.assertEqual(save, spec["fixture"]["saveTemplate"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual([row[0] for row in labels], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         lines = []
         for label, sweep, reset, count, source in labels:
@@ -23323,7 +23345,7 @@ class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
                 self.assertEqual("fixtures/saves/" + save, spec["fixture"]["saveTemplate"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([label for label, _, _ in labels], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 steps = spec["driver"]["steps"]
                 lines = ["[Parsek][INFO][PartParity] smokescreen limit 1000 -> 1000000"]
                 for label, kind, count in labels:
@@ -23370,7 +23392,7 @@ class PartParityPasiphaeLaneShapeTests(unittest.TestCase):
         self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual([row[0] for row in self.LABELS], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         want = []
         for label, reset, run, count in self.LABELS:
@@ -23463,7 +23485,7 @@ class PartParityFivePacksLanesShapeTests(unittest.TestCase):
                 self.assertEqual("fixtures/saves/" + save, spec["fixture"]["saveTemplate"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([l[0] for l in labels], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 steps = spec["driver"]["steps"]
                 lines = []
                 for label, source, kind, reset, count in labels:
@@ -23510,7 +23532,7 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual(["pp77"], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
         kind = {"label": "pp77", "contexts": "air", "fx": "all"}
@@ -23585,7 +23607,7 @@ class PartParityKaxLaneShapeTests(unittest.TestCase):
         self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         for label, (selection, reset, runs) in self.LABELS.items():
             mine = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
@@ -23733,7 +23755,7 @@ class PartParityStationMovingLanesShapeTests(unittest.TestCase):
                 self.assertEqual("operator", spec["tier"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 self.assertEqual({"label": label, "op": "reset"}, sweeps[0]["args"])
                 self.assertEqual(runs, len(sweeps[1:]))
@@ -23769,8 +23791,7 @@ class PartParityFirespitterPoseLanesShapeTests(unittest.TestCase):
                 self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
-                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                assert_armed_when_read(self, spec)
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 self.assertEqual([
                     {"label": label, "op": "reset"},
@@ -23855,7 +23876,7 @@ class PartParityStarshipLanesShapeTests(unittest.TestCase):
                 self.assertEqual("operator", spec["tier"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([x[0] for x in labels], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 steps = spec["driver"]["steps"]
                 want = []
                 for label, axis, runs in labels:
@@ -23900,7 +23921,7 @@ class PartParityStarshipLanesShapeTests(unittest.TestCase):
         self.assertEqual("fixtures/saves/b1-pad-craft", spec["fixture"]["saveTemplate"])
         self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
         self.assertEqual(["pp163"], partparity.sweep_labels(spec))
-        self.assertFalse(partparity.gating_armed(spec["expectations"]))
+        assert_armed_when_read(self, spec)
         steps = spec["driver"]["steps"]
         air = {"label": "pp163", "contexts": "air", "fx": "plume-air"}
         self.assertEqual([dict(air, op="reset")] + [dict(air, op="run", source="StarshipExpansionProject",
@@ -23951,7 +23972,7 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
                 self.assertEqual("operator", spec["tier"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual(list(labels), partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 contracts = spec["expectations"]["logContracts"]
                 for label, (selection, runs) in labels.items():
@@ -24004,7 +24025,7 @@ class PartParityNerteaLanesShapeTests(unittest.TestCase):
                 self.assertEqual("operator", spec["tier"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
                 self.assertEqual(runs, len(sweeps[1:]))
@@ -24075,7 +24096,7 @@ class PartParityB9AeroLanesShapeTests(unittest.TestCase):
                 self.assertEqual("fixtures/saves/" + host, spec["fixture"]["saveTemplate"])
                 self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
                 self.assertEqual(list(labels), partparity.sweep_labels(spec))
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
                 required = spec["expectations"]["logContracts"]["required"]
                 for label, (selection, runs, kind) in labels.items():
@@ -24152,8 +24173,7 @@ class PartParityStateLaneShapeTests(unittest.TestCase):
                     self.assertEqual(partparity.CONTROL_IDS_ORBIT_STATE,
                                      partparity.control_set(settings))
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertEqual(name in PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS,
-                                 partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 self.assertIn(partparity.PART_PARITY_BLOCK, spec["expectations"])
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
@@ -24243,8 +24263,7 @@ class PartParityFxLaneShapeTests(unittest.TestCase):
                 self.assertEqual(load_spec("PP-3-part-parity-states-stock.toml")["driver"]["steps"][:len(pre)], pre)
                 self.assertEqual("WarpToUT", pre[-1]["cmd"])
                 self.assertEqual([label], partparity.sweep_labels(spec))
-                self.assertEqual(name in PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS,
-                                 partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 self.assertIn(partparity.PART_PARITY_BLOCK, spec["expectations"])
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
@@ -24395,7 +24414,7 @@ class PartParityMotionLaneShapeTests(unittest.TestCase):
                 self.assertEqual(partparity.CONTROL_IDS_MOTION_AIR,
                                  partparity.control_set({"motion": a["motion"], "contexts": a["contexts"]}))
                 # The lane stays report-only, so the label meets no P5 baseline gate.
-                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                assert_armed_when_read(self, spec)
                 total = sum(int(s.get("budget", 0) or 0) for s in steps)
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual(3000, spec["runtime"]["budgetSeconds"])
@@ -24471,11 +24490,22 @@ class PartParityArmedRosterTests(unittest.TestCase):
                               "PP-15-part-parity-motion-modded.toml"}
 
     def test_no_committed_spec_arms_part_parity_gating(self):
+        # A lane off the band roster is armed by the read list of each of its labels
+        # (`tools/part_parity_baseline.py read`, design Appendix I), from a flight whose fails
+        # were looked at. A pack's first flight stays a reading.
+        read = part_parity_read_labels()
         armed = []
+        by_list = set()
         for name in corpus.scenario_names():
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
-            if partparity.gating_armed(spec.get("expectations") or {}):
+            if not partparity.gating_armed(spec.get("expectations") or {}):
+                continue
+            labels = partparity.sweep_labels(spec)
+            if labels and all(label in read for label in labels):
+                by_list.update(labels)
+            else:
                 armed.append(name)
+        self.assertEqual(sorted(read), sorted(by_list), "a read list whose lane is not armed")
         self.assertEqual(sorted(self.PARTPARITY_ARMED_SPECS), armed,
                          "the set of specs arming part-parity gating changed; arming is a "
                          "per-scenario operator decision taken after a report-only reading run "

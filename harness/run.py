@@ -55,6 +55,7 @@ import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
 import ledgerverify  # noqa: E402  (the ledger-oracle verifier's decision core, shared with mutledger)
 import partparity  # noqa: E402  (the part ghost parity pure sibling behind the partParity row)
+import partparityread  # noqa: E402  (its gate for a label with a read list instead of bands)
 import missionverify  # noqa: E402  (the mission-verdict decision core, shared with mutmission)
 import machinelock  # noqa: E402  (shared lock I/O; pure decisions live in provlib)
 import leaseio  # noqa: E402  (copy-lease file I/O; pure decisions live in lib/leases)
@@ -7184,14 +7185,11 @@ def load_part_parity_accepted(base_dir: str = PARTPARITY_BASELINE_DIR
     return partparity.parse_accepted(doc)
 
 
-def load_part_parity_baseline_section(profile: Optional[str], label: str,
-                                      base_dir: str = PARTPARITY_BASELINE_DIR
-                                      ) -> Tuple[Optional[Dict], List[str]]:
-    """The label's section of ``baseline-<profile>.json`` -> (section or None, errors).
-    An absent file or label is (None, []): the gate names it ``no-baseline``."""
+def _load_part_parity_section(profile: Optional[str], label: str, base_dir: str,
+                              file_name, validate) -> Tuple[Optional[Dict], List[str]]:
     if not profile:
         return None, ["no install profile to pick a baseline file by"]
-    path = os.path.join(base_dir, partparity.baseline_file_name(profile))
+    path = os.path.join(base_dir, file_name(profile))
     if not os.path.isfile(path):
         return None, []
     try:
@@ -7199,11 +7197,28 @@ def load_part_parity_baseline_section(profile: Optional[str], label: str,
             doc = json.load(fh)
     except (OSError, ValueError) as exc:
         return None, ["%s unreadable (%s: %s)" % (os.path.basename(path), type(exc).__name__, exc)]
-    errors = partparity.validate_baseline(doc, profile)
+    errors = validate(doc, profile)
     if errors:
         return None, errors[:5]
     section = (doc.get("labels") or {}).get(label)
     return (section if isinstance(section, dict) else None), []
+
+
+def load_part_parity_baseline_section(profile: Optional[str], label: str,
+                                      base_dir: str = PARTPARITY_BASELINE_DIR
+                                      ) -> Tuple[Optional[Dict], List[str]]:
+    """The label's section of ``baseline-<profile>.json`` -> (section or None, errors).
+    An absent file or label is (None, []): the gate names it ``no-baseline``."""
+    return _load_part_parity_section(profile, label, base_dir, partparity.baseline_file_name,
+                                     partparity.validate_baseline)
+
+
+def load_part_parity_read_section(profile: Optional[str], label: str,
+                                  base_dir: str = PARTPARITY_BASELINE_DIR
+                                  ) -> Tuple[Optional[Dict], List[str]]:
+    """The label's section of ``read-<profile>.json``, the same way."""
+    return _load_part_parity_section(profile, label, base_dir, partparityread.read_file_name,
+                                     partparityread.validate_read)
 
 
 def evaluate_part_parity(spec: Dict, run_id: str, harvest: Optional[Dict],
@@ -7232,8 +7247,11 @@ def evaluate_part_parity(spec: Dict, run_id: str, harvest: Optional[Dict],
                  else read_part_parity_sweep(label_dir, label))
         profile = partparity.profile_of(sweep.manifest, spec.get("instanceProfile"))
         section, baseline_errors = load_part_parity_baseline_section(profile, label)
+        read, read_errors = (None, []) if section is not None or baseline_errors \
+            else load_part_parity_read_section(profile, label)
         gate_input = partparity.GateInput(profile, section, tuple(accepted),
-                                          tuple(accepted_errors + baseline_errors))
+                                          tuple(accepted_errors + baseline_errors + read_errors),
+                                          read)
         res = partparity.evaluate_sweep(sweep, run_id, gating, read_png,
                                         lambda name, d=label_dir: os.path.join(d, name),
                                         gate_input)
