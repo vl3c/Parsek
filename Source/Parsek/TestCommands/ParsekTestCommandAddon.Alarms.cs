@@ -140,7 +140,7 @@ namespace Parsek.TestCommands
         private static List<KeyValuePair<string, string>> DescribeAlarm(AlarmTypeBase alarm)
         {
             bool inTheWorld = alarm.vesselId != 0u
-                && AlarmShipLinks.ReadWorld().GuidByPid.ContainsKey(alarm.vesselId);
+                && AlarmShipLinks.ReadWorld(GhostMapPresence.IsGhostOrDroneVessel).GuidByPid.ContainsKey(alarm.vesselId);
             return TestCommandAlarms.Entry(alarm.Id, alarm.GetType().Name, alarm.ut, alarm.vesselId, inTheWorld,
                 alarm is AlarmTypeManeuver maneuver && maneuver.Maneuver != null, alarm.Triggered);
         }

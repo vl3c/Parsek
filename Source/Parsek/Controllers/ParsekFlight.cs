@@ -1562,7 +1562,7 @@ namespace Parsek
             // live tree gained a leg (vessel names design 7.4). Inert with no decision.
             VesselNameStore.SelfHealTick(inFlight: true, realtime: Time.realtimeSinceStartup);
             // Alarms kept across a rewind follow their ships (flight recorder design 14.1).
-            AlarmShipLinks.Tick(Time.realtimeSinceStartup);
+            AlarmShipLinks.Tick(Time.realtimeSinceStartup, GhostMapPresence.IsGhostOrDroneVessel);
             // The post-load live write pass (design 7.6 step 2), once the flight is ready and
             // no Re-Fly strip is still pending (RewindInvoker runs it itself after its strip).
             VesselNameLiveSync.FlightHostTick(Time.realtimeSinceStartup);

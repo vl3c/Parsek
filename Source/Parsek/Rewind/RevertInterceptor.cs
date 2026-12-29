@@ -963,7 +963,8 @@ namespace Parsek
                 // the rewind-point game is written to persistent.sfs from CurrentGame next.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("DiscardReFly");
                 // A rewind keeps every alarm (owner ruling 2026-12-29).
-                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("DiscardReFly");
+                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,
+                    GhostMapPresence.FindRecordingIdByVesselPid, EffectiveState.ComputeERS);
                 // The session world's vessels, for the unrecorded ones the rewind point's world
                 // lacks (todo REWIND-RESTORED-WORLD-PHASE-3 part B); vessels only.
                 PreRewindWorldCapture.CaptureLiveVessels("DiscardReFly", GhostMapPresence.IsGhostOrDroneVessel,

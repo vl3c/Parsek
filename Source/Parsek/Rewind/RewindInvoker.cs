@@ -278,7 +278,8 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1).
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive("Re-Fly");
                 // A rewind keeps every alarm (owner ruling 2026-12-29).
-                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("Re-Fly");
+                AlarmCapture liveAlarms = AlarmCarry.CaptureLive("Re-Fly", GhostMapPresence.IsGhostOrDroneVessel,
+                    GhostMapPresence.FindRecordingIdByVesselPid, EffectiveState.ComputeERS);
                 // The pre-rewind world's ground-science clusters and crew, for the restored
                 // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
                 PreRewindWorldCapture.CaptureLive("Re-Fly", RewindLauncher.ReadPreRewindSpawnLineage,

@@ -203,14 +203,16 @@ namespace Parsek
         // ------------------------------------------------------------------ live
 
         /// <summary>A vessel Parsek spawned is in the world: an alarm that waits for it names it
-        /// again. Called before the ship's flight plan loads. Never throws.</summary>
-        internal static void OnVesselSpawned(string vesselGuid, uint vesselPid, string context)
+        /// again. Called before the ship's flight plan loads. Never throws.
+        /// <paramref name="isReplay"/> tells map ghosts and the camera drone from ships.</summary>
+        internal static void OnVesselSpawned(
+            string vesselGuid, uint vesselPid, string context, Func<uint, bool> isReplay)
         {
             if (rows.Count == 0)
                 return;
             try
             {
-                RelinkCore(vesselGuid, vesselPid, "spawn " + (context ?? "(none)"), letGo: false);
+                RelinkCore(vesselGuid, vesselPid, "spawn " + (context ?? "(none)"), false, isReplay);
             }
             catch (Exception ex)
             {
@@ -221,14 +223,14 @@ namespace Parsek
 
         /// <summary>Once a second in the flight, Space Center and Tracking Station hosts, and
         /// only while there are rows. Never throws.</summary>
-        internal static void Tick(float realtime)
+        internal static void Tick(float realtime, Func<uint, bool> isReplay)
         {
             if (rows.Count == 0 || (realtime >= lastTickRealtime && realtime - lastTickRealtime < TickSeconds))
                 return;
             lastTickRealtime = realtime;
             try
             {
-                RelinkCore(null, 0u, "tick", letGo: true);
+                RelinkCore(null, 0u, "tick", true, isReplay);
             }
             catch (Exception ex)
             {
@@ -238,7 +240,8 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void RelinkCore(string spawnedGuid, uint spawnedPid, string context, bool letGo)
+        private static void RelinkCore(
+            string spawnedGuid, uint spawnedPid, string context, bool letGo, Func<uint, bool> isReplay)
         {
             AlarmClockScenario clock = AlarmClockScenario.Instance;
             if (clock == null || clock.alarms == null || FlightGlobals.fetch == null)
@@ -247,7 +250,7 @@ namespace Parsek
             foreach (AlarmTypeBase a in clock.alarms.Values)
                 if (a != null)
                     alarms[a.Id] = a.vesselId;
-            AlarmWorld world = ReadWorld();
+            AlarmWorld world = ReadWorld(isReplay);
             world.Add(spawnedPid, spawnedGuid);
             foreach (KeyValuePair<uint, uint> change in Relink(alarms, world, context, letGo))
                 if (AlarmClockScenario.TryGetAlarm(change.Key, out AlarmTypeBase alarm) && alarm != null)
@@ -309,9 +312,10 @@ namespace Parsek
             return changes;
         }
 
-        /// <summary>The ships in the world, dead ones, map ghosts and the camera drone left out.</summary>
+        /// <summary>The ships in the world, dead ones and those <paramref name="isReplay"/> names
+        /// (map ghosts, the camera drone) left out.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static AlarmWorld ReadWorld()
+        internal static AlarmWorld ReadWorld(Func<uint, bool> isReplay)
         {
             var world = new AlarmWorld();
             if (FlightGlobals.fetch == null || FlightGlobals.Vessels == null)
@@ -319,7 +323,7 @@ namespace Parsek
             for (int i = 0; i < FlightGlobals.Vessels.Count; i++)
             {
                 Vessel v = FlightGlobals.Vessels[i];
-                if (v == null || v.state == Vessel.State.DEAD || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))
+                if (v == null || v.state == Vessel.State.DEAD || isReplay(v.persistentId))
                     continue;
                 world.Add(v.persistentId, VesselLaunchIdentity.LaunchGuidToText(v.id));
             }

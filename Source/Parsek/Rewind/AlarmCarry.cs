@@ -59,12 +59,15 @@ namespace Parsek
         // ------------------------------------------------------------------ capture
 
         /// <summary>The live alarm list, or null when there is none to read. Never fails the
-        /// load. Called before <c>LoadGame</c>, which empties the vessel tables.</summary>
-        internal static AlarmCapture CaptureLive(string label)
+        /// load. Called before <c>LoadGame</c>, which empties the vessel tables.
+        /// <paramref name="isReplay"/> and <paramref name="recordingOfGhost"/> read the map ghosts
+        /// (<c>GhostMapPresence</c>), <paramref name="recordings"/> the effective recordings.</summary>
+        internal static AlarmCapture CaptureLive(string label, Func<uint, bool> isReplay,
+            Func<uint, string> recordingOfGhost, Func<IEnumerable<Recording>> recordings)
         {
             try
             {
-                AlarmCapture capture = CaptureLiveCore();
+                AlarmCapture capture = CaptureLiveCore(isReplay, recordingOfGhost, recordings);
                 ParsekLog.Info(Tag, capture == null
                     ? label + ": no live alarm clock to keep across the load"
                     : string.Format(IC, "{0}: live alarms captured: alarms={1} withShip={2}",
@@ -81,7 +84,8 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static AlarmCapture CaptureLiveCore()
+        private static AlarmCapture CaptureLiveCore(Func<uint, bool> isReplay,
+            Func<uint, string> recordingOfGhost, Func<IEnumerable<Recording>> recordings)
         {
             AlarmClockScenario clock = AlarmClockScenario.Instance;
             if (clock == null || clock.alarms == null)
@@ -95,8 +99,8 @@ namespace Parsek
                 alarm.Save(node);
                 nodes.Add(node);
             }
-            return Capture(nodes, AlarmShipLinks.ReadWorld(), pid => RecordedShipGuid(
-                pid, GhostMapPresence.FindRecordingIdByVesselPid(pid), EffectiveState.ComputeERS()));
+            return Capture(nodes, AlarmShipLinks.ReadWorld(isReplay),
+                pid => RecordedShipGuid(pid, recordingOfGhost(pid), recordings()));
         }
 
         /// <summary>
@@ -164,8 +168,12 @@ namespace Parsek
         /// Merges the captured list into the loaded game's alarm clock and writes the ships of
         /// its alarms into the game's PARSEK node. Called after the load and before the game is
         /// written, started or made the current one. Never fails the load.
+        /// <paramref name="strippedShips"/>: the ships (persistentId, launch guid) the save itself
+        /// held, for a plain rewind, which takes its own ship and the ones that come back later
+        /// out of the file before it is parsed.
         /// </summary>
-        internal static void ApplyTo(Game game, AlarmCapture live, string label)
+        internal static void ApplyTo(Game game, AlarmCapture live, string label,
+            IEnumerable<(uint pid, string guid)> strippedShips = null)
         {
             if (game == null || live == null)
                 return;
@@ -176,7 +184,7 @@ namespace Parsek
                     ParsekLog.Info(Tag, label + ": a Mission Rewatch holds the alarms, none merged");
                     return;
                 }
-                ApplyToCore(game, live, label);
+                ApplyToCore(game, live, label, strippedShips);
             }
             catch (Exception ex)
             {
@@ -187,12 +195,10 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void ApplyToCore(Game game, AlarmCapture live, string label)
+        private static void ApplyToCore(Game game, AlarmCapture live, string label,
+            IEnumerable<(uint pid, string guid)> strippedShips)
         {
-            ConfigNode clock = null;
-            for (int i = 0; game.scenarios != null && i < game.scenarios.Count && clock == null; i++)
-                if (game.scenarios[i] != null && game.scenarios[i].moduleName == StockModuleName)
-                    clock = game.scenarios[i].GetData();
+            ConfigNode clock = FindModule(game, StockModuleName);
             if (clock == null)
             {
                 ParsekLog.Warn(Tag, label + ": the loaded game has no alarm clock, the live alarms are not kept");
@@ -200,11 +206,9 @@ namespace Parsek
             }
 
             var landed = new AlarmWorld();
-            // The ships the save itself held: a plain rewind takes its own ship and the ones that
-            // come back later out of the file before it is parsed.
             var saved = new Dictionary<uint, string>();
-            if (RewindContext.IsRewinding && RewindContext.RewindSaveInventory != null)
-                foreach ((uint pid, string guid) in RewindContext.RewindSaveInventory.Vessels)
+            if (strippedShips != null)
+                foreach ((uint pid, string guid) in strippedShips)
                     saved[pid] = guid;
             if (game.flightState?.protoVessels != null)
                 foreach (ProtoVessel pv in game.flightState.protoVessels)
@@ -215,7 +219,7 @@ namespace Parsek
                         saved[pv.persistentId] = guid;
                     }
 
-            ConfigNode parsek = RevertInterceptor.FindParsekScenarioProtoNode(game);
+            ConfigNode parsek = FindModule(game, nameof(ParsekScenario));
             double landingUT = game.flightState != null ? game.flightState.universalTime : double.NaN;
             MergeResult r = Merge(clock, live, AlarmShipLinks.LoadFrom(parsek), saved, landed, landingUT);
             if (parsek != null)
@@ -226,6 +230,14 @@ namespace Parsek
                 "{0}: alarms merged: total={1} saveOnly={2} both={3} nowOnly={4} onShip={5} waiting={6} armedAgain={7} landingUT={8:F1}",
                 label, r.FromSave + r.Both + r.FromNow, r.FromSave, r.Both, r.FromNow, r.OnShip, r.Waiting,
                 r.ArmedAgain, landingUT));
+        }
+
+        private static ConfigNode FindModule(Game game, string moduleName)
+        {
+            for (int i = 0; game.scenarios != null && i < game.scenarios.Count; i++)
+                if (game.scenarios[i] != null && game.scenarios[i].moduleName == moduleName)
+                    return game.scenarios[i].GetData();
+            return null;
         }
 
         /// <summary>
