@@ -92,7 +92,7 @@ namespace Parsek.Tests.LoopRules
                 return Vector3d.zero;
             double clock = ClockUT(move.Told, move.Flies, ut);
             StandingLoopPart part = move.Flies.Parts.LastOrDefault(p => p.Beside > 0 && clock >= move.Told.UT + p.AfterSeconds && clock <= move.Told.UT + p.UntilSeconds);
-            string id = part == null ? null : move.Flies.Besides[part.Beside - 1].RecordingId;
+            string id = part.Beside == 0 ? null : move.Flies.Besides[part.Beside - 1].RecordingId;
             return id != null && stationSeen.ContainsKey(id) ? StationSeen(positioner, id, ut, true) - StationSeen(positioner, id, ut, false) : Vector3d.zero;
         }
 
@@ -103,12 +103,12 @@ namespace Parsek.Tests.LoopRules
             return (off - shift * share).magnitude;
         }
 
-        // The scenes draw it joined; a test host has no live bodies to do that with.
+        // The scenes draw it joined; a test host has no live bodies to do that with. The positioner keeps a join by its index, so each way has its own.
         private Vector3d StationSeen(ParsekFlightGhostPositioner positioner, string recordingId, double ut, bool joined)
         {
             var live = positioner.OrbitJoinBodies;
             positioner.OrbitJoinBodies = joined ? world.BridgeBodyOf : live;
-            Assert.True(positioner.TryResolvePlaybackWorldPosition(0, stationSeen[recordingId], new GhostPlaybackState(), ut, out Vector3d station));
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(joined ? 1000 : 0, stationSeen[recordingId], new GhostPlaybackState(), ut, out Vector3d station));
             positioner.OrbitJoinBodies = live;
             return station;
         }
