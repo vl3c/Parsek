@@ -3881,8 +3881,20 @@ seeds the Mk1-3 pod) and the kerbal takes each part out with `EvaGroundScience
 action=take`. The container's slot count and volume are part-config properties the
 save does not carry, so the patch does not check them. A duplicate `kerbal`, or a
 duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies the
-patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`, all on
+patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, `partPose`,
+`windowRootParts`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
+
+### The root part of an old dock window (`[fixture] windowRootParts = [<pid>, ...]`)
+
+A dock window recorded since 1.0 names the root part of the vessel it docked with
+(`endpointRootPartUId`); the hosts recorded before 1.0 have no such key, so a route made from
+them knows a base by its `persistentId` alone, and Parsek never takes cargo back out of a ship
+known only that way. For each named pid the staged copy gets the key a recording of today
+writes: the root part `uid` of the one FLIGHTSTATE vessel with that `persistentId`, in every
+window that docked with it (`windowRootParts patched pid=... endpointRootPartUId=... windows=N`).
+Fails closed pre-boot `INVALID(staging)` on not exactly one vessel with the pid, no root part
+uid, no window for the pid, or a window that names another root.
 
 ### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)
 
