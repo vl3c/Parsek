@@ -456,6 +456,9 @@ namespace Parsek.Tests
                 owner.harmony.Patch(
                     AccessTools.Method(typeof(ParsekScenario), "ApplyOffTimelineStateOnLoad"),
                     transpiler: new HarmonyMethod(typeof(OffTimelineFixture), nameof(TranspileNotice)));
+                owner.harmony.Patch(
+                    AccessTools.Method(typeof(ParsekScenario), "QueuePracticeNotice"),
+                    transpiler: new HarmonyMethod(typeof(OffTimelineFixture), nameof(TranspilePracticeNotice)));
             }
 
             public static IEnumerable<CodeInstruction> TranspileNotice(IEnumerable<CodeInstruction> instructions)
@@ -471,6 +474,22 @@ namespace Parsek.Tests
                 }
             }
 
+            public static IEnumerable<CodeInstruction> TranspilePracticeNotice(IEnumerable<CodeInstruction> instructions)
+            {
+                return instructions.MethodReplacer(
+                    AccessTools.Method(typeof(ParsekHarmony), nameof(ParsekHarmony.QueueNoticeWhileWanted)),
+                    AccessTools.Method(typeof(OffTimelineFixture), nameof(PracticeNoticeSeam)));
+            }
+
+            /// <summary>Asked by the poster when the last practice notice is about to show.</summary>
+            internal static Func<GameScenes, bool> LastNoticeStillWanted;
+
+            public static void PracticeNoticeSeam(string notice, Func<GameScenes, bool> stillWanted)
+            {
+                LastNoticeStillWanted = stillWanted;
+                NoticeSeam(notice);
+            }
+
             public static void NoticeSeam(string notice)
             {
                 StepRecorder.QueueNoticeSeam(notice);
@@ -478,10 +497,12 @@ namespace Parsek.Tests
             }
 
             /// <summary>Puts the return save file in the save folder, as the entry writes it.</summary>
-            internal void WriteReturnSaveFile()
+            internal void WriteReturnSaveFile(string name = OffTimelineMode.ReturnSaveName)
             {
-                File.WriteAllText(Path.Combine(saveRoot, OffTimelineMode.ReturnSaveName + ".sfs"), "GAME\n{\n}\n");
+                File.WriteAllText(Path.Combine(saveRoot, name + ".sfs"), "GAME\n{\n}\n");
             }
+
+            internal string SaveRoot => saveRoot;
 
             internal ConfigNode NewSaveTarget()
             {
@@ -503,6 +524,7 @@ namespace Parsek.Tests
             public void Dispose()
             {
                 NoticeSink = null;
+                LastNoticeStillWanted = null;
                 GravityHackDetector.RestoreOverrideForTesting = null;
                 CheatTeleportTestMode.ResetForTesting();
                 ParsekScenario.ResetOffTimelineReturnCheckForTesting();

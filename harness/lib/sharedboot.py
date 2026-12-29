@@ -45,6 +45,7 @@ SOLO_VERBS: Dict[str, str] = {
     "FrameProbe": "measures frame times",
     "Rewatch": "its return point survives a process restart by design",
     "CheatTeleport": "arms a process-wide test mode",
+    "KrashPractice": "KRASH keeps its practice state in statics for the whole process",
     "MenusKey": "rewrites the stock key binding of the process",
     "ExportRenderManifest": "needs the render manifest recorder armed at boot",
     "PartParitySweep": "builds hundreds of parts, so it grows the process",

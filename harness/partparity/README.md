@@ -83,6 +83,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | read list |
 | PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | read list |
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | read list |
+| PP-116 | modded-parts | `pp116` (Orbital Material Science, stowed, every skin) | no |
 | PP-126 | modded-parts | `pp126` (Flexible Docking, three docking tubes out) | read list |
 | PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
 | PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |

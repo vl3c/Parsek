@@ -746,6 +746,10 @@ namespace Parsek
                 FundsAwarded = (float)delta,
                 FundsSource = FundsEarningSource.Recovery,
                 DedupKey = dedupKey,
+                // A payout a recording owns goes by its recording: the recording's next commit
+                // builds the same row without this id, and the two must share one key.
+                RecoveredPartId = string.IsNullOrEmpty(recordingId)
+                    ? RecoveryPayoutContextStore.UncoveredPartOf(matched.detail) : 0u,
                 Sequence = sequence
             };
 
@@ -782,7 +786,7 @@ namespace Parsek
             return false;
         }
 
-        private static bool HasRecoveryActionForDedupKey(IReadOnlyList<GameAction> actions, string dedupKey)
+        internal static bool HasRecoveryActionForDedupKey(IReadOnlyList<GameAction> actions, string dedupKey)
         {
             if (string.IsNullOrEmpty(dedupKey))
                 return false;

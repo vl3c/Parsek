@@ -33,15 +33,23 @@ namespace Parsek
         {
             if (exitingForWatchSwitch)
                 return;
-            lostWatchView = default(LostWatchView);
+            lostWatchView = TakeViewForLostWatch();
+        }
+
+        /// <summary>
+        /// The view of the running watch, for the lost-watch retry; nothing outside a rewatch. A switch takes it
+        /// before its exit and keeps it only when the new watch did not start.
+        /// </summary>
+        private LostWatchView TakeViewForLostWatch()
+        {
             if (ReferenceEquals(host, null) || !host.IsRewatchForWatch)
-                return;
+                return default(LostWatchView);
             RememberCurrentWatchCameraState(); // a mode ease under way keeps the view it is going to
             if (!TryGetRememberedWatchCameraState(currentCameraMode, out WatchCameraTransitionState camera))
-                return;
+                return default(LostWatchView);
             camera.Mode = currentCameraMode;
             camera.UserModeOverride = userModeOverride;
-            lostWatchView = new LostWatchView
+            return new LostWatchView
             {
                 Valid = true,
                 RecordingId = watchedRecordingId,

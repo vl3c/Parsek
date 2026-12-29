@@ -1961,6 +1961,18 @@ namespace Parsek
                 return true;
             }
 
+            // Before the first orbit of a recording that begins with missing seconds the ship flies that
+            // orbit, and the terminal one can be round another planet. The plain icon shows it until then.
+            if (currentUT >= PlaybackTrajectoryBoundsResolver.ResolveOrbitLeadInStartUT(traj)
+                && currentUT < traj.TrackSections[0].startUT)
+            {
+                skipReason = checkpointFallbackRejectReason ?? "before-first-orbit";
+                detail = CombineSourceDetails(
+                    string.Format(ic, "firstOrbitUT={0:F1}", traj.TrackSections[0].startUT),
+                    checkpointFallbackDetail);
+                return true;
+            }
+
             bool allowSparseOrbitGapFallback =
                 traj.HasOrbitSegments
                 && currentUT < traj.EndUT
