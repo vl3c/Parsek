@@ -1159,7 +1159,7 @@ namespace Parsek
                 ParsekLog.Verbose("Optimizer",
                     $"FindSplitCandidatesForOptimizer: held {skippedNewerRules.ToString(CultureInfo.InvariantCulture)} " +
                     $"recording(s) whole: split rules newer than this build " +
-                    $"(v{SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)}), kept verbatim");
+                    $"(v{SplitRuleVersionNewest.ToString(CultureInfo.InvariantCulture)}), kept verbatim");
             }
 
             return candidates;

@@ -1383,8 +1383,9 @@ refFieldsByType = "process: reflection cache per stock node type"
 
 [[type]]
 name = "Parsek.SplitRuleV4"
-reason = "the version-4 split rules; only the static below is tagged"
+reason = "the version-4 and version-5 split rules; only the statics below are tagged"
 [type.fields]
+judgedBy = "scoped: per thread; set by JudgeBy around the judgment of one line and cleared when that scope is disposed"
 activePass = "scoped: set by BeginPass at the start of one RunOptimizationPass and cleared by EndPass and the pass's finally (ForgetPass)"
 
 [[type]]
@@ -1552,6 +1553,11 @@ reason = "opened by a stock player entry point's Prefix and closed by its Finali
 name = "Parsek.ClawGrabScope"
 default = "scoped"
 reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
+
+[[type]]
+name = "Parsek.JointWeld"
+default = "scoped"
+reason = "opened around one call of Dock Rotate's JointWelder (staticizeJoints, destroy) by the DockRotateWeld patches' Prefix, closed by their Finalizer"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"
