@@ -754,6 +754,15 @@ Not flown: the original Strategia (same effect code, last built for 1.10), Massi
 
 ---
 
+## ~~CALENDAR-MODS-MONEY: State Funding, Bureaucracy and Mission Controller 3 pay the same period again after a rewind~~ [owner go 2026-12-28 "yes to all, each one separate"; career with mods, medium; DONE 2026-12-29, lane FMP-1 green]
+
+- **Fault:** the three mods keep their dates in the save and book under `None` or a stock channel's reason. After a rewind the period that already stood on the timeline was paid again, as a nameless pool adjustment, and counted twice. Costs the same way round: a training fee or a penalty was taken twice. Mission Controller 3 also pays for dropped stages without a recovery event, so a stage's recording ended destroyed and a Re-Fly paid for it again.
+- **Fix:** one table of paying methods (`PayingMods.Methods`) opens a money scope named after the mod, the money and the period or subject, so each period counts once, at the larger amount (design 3.15 step 9). Trial payments are left out, a cost is filed at what was paid, a stage the mod paid for ends recovered, and Bureaucracy no longer retires a kerbal a later flight needs. `PayingModTests`.
+- **Flown:** FMP-1 (`2026-12-29_1428`): after the rewind periods 2 and 3 of both budget mods count once. Mission Controller's own payments have unit tests only.
+- **Known limits, no work planned:** listed in `mod-compatibility-notes.md` (the mods' own progress after a rewind, "use it or lose it", money from before the update).
+
+---
+
 ## KK-RECOVERY-MONEY-NAMED-BY-SHIP: Kerbal Konstructs' extra recovery money can be paid twice after a Re-Fly, when the ship split off after the rewind point [FILED 2026-12-28 with STRATEGIA-SUPPORT, read from the code, not seen; career with mods, low; OPEN]
 
 - `KerbalKonstructsCompat.RecoveryReason` tells recoveries apart by the ship's id (`Vessel.id`). A ship that undocks or decouples after the rewind point gets a new id when that part of the flight is flown again, so its second recovery is another payment and not a repeat. The crew's recovery reputation had the same fault and is now named by the kerbal and `Part.missionID`, which every part keeps from its launch (`CrewRecoveryScope`).

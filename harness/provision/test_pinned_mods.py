@@ -794,6 +794,28 @@ class PinnedModArtifactTests(unittest.TestCase):
                          [n for n in names if any(o.get("pin") == "researchbodies"
                                                   for o in _load("profiles/" + n).get("optionalMods", []))])
 
+    def test_the_funding_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "statefundingcontinued": ("0.6.19.1", "a0ed39fe6fb4e4b1fdfc8cbde922f8de7fe974e21012d32f2a279f772317901e",
+                                      ["StateFunding"]),
+            "bureaucracy": ("1.8.14", "82ebcb602be455900e7acd8701ec0533927b3e451a8536964acd605fd8a9bcda",
+                            ["Bureaucracy"]),
+            "missioncontroller": ("3.4.1", "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f",
+                                  ["Missioncontroller"]),
+            "flighttracker": ("3.0.0.3", "0e1c9dc23eaee5b8fc11d142e7d1a18be76a65a6dc65bbfb332a8cd703dc09ae",
+                              ["FlightTracker"]),
+            "kerbalchangelog": ("1.4.2", "1b657e1618fc732ab607db03a8ab2769ef9ce63b31f2d75a4234f732e5b48b26",
+                                ["KerbalChangelog"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-funding.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
     def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
         want = {
             "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
@@ -806,7 +828,10 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
-            self.assertEqual(["modded-strategia.toml"],
+            users = ["modded-strategia.toml"]
+            if key == "custombarnkit":  # Bureaucracy needs it too
+                users.insert(0, "modded-funding.toml")
+            self.assertEqual(users,
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

@@ -108,15 +108,15 @@ namespace Parsek.Tests
         [Fact]
         public void CheatReason_IsTheModsOnlyInAScopeOpenedForIt()
         {
-            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating));
+            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating, -1));
             int before = ModMoneyScope.Open("A");
-            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating));
-            Assert.Equal("A", ModMoneyScope.ReasonFor(TransactionReasons.None));
+            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating, -1));
+            Assert.Equal("A", ModMoneyScope.ReasonFor(TransactionReasons.None, -1));
             ModMoneyScope.Open("B", takesCheatReason: true);
-            Assert.Equal("B", ModMoneyScope.ReasonFor(TransactionReasons.Cheating));
+            Assert.Equal("B", ModMoneyScope.ReasonFor(TransactionReasons.Cheating, -1));
             ModMoneyScope.CloseTo(before);
             ModMoneyScope.Open("C");
-            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating));
+            Assert.Null(ModMoneyScope.ReasonFor(TransactionReasons.Cheating, -1));
         }
 
         [Fact]
@@ -125,7 +125,7 @@ namespace Parsek.Tests
             KerbalKonstructsCompat.EnterSiteWindow();
             Assert.Null(ModMoneyScope.CurrentReason);
             KerbalKonstructsCompat.NoteSiteChange("Launch Pad 2", false);
-            Assert.Equal("Kerbal Konstructs: Launch Pad 2", ModMoneyScope.ReasonFor(TransactionReasons.Cheating));
+            Assert.Equal("Kerbal Konstructs: Launch Pad 2", ModMoneyScope.ReasonFor(TransactionReasons.Cheating, -1));
             KerbalKonstructsCompat.ExitSiteWindow();
             Assert.Null(ModMoneyScope.CurrentReason);
 
