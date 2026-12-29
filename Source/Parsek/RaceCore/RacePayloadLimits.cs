@@ -73,6 +73,26 @@ namespace Parsek
             return HoldsBadNumber(text, 0, MaxAbsNumber);
         }
 
+        /// <summary>The same for a value of any other node, by its key: a size has the limit of every size.</summary>
+        internal static bool HoldsBadNumber(string key, string text)
+        {
+            switch (key)
+            {
+                // An NRAP test weight's, and a KerBalloon's in thick and in thin air.
+                case "baseDiameter":
+                case "height":
+                case "minScale":
+                case "maxScale":
+                case "minAtmoPressure":
+                    return HoldsBadNumber(text, 0, MaxShapeNumber);
+                // The balloon's size is divided by its square.
+                case "maxAtmoPressure":
+                    return HoldsBadNumber(text, 0.01, MaxShapeNumber);
+                default:
+                    return HoldsBadNumber(text);
+            }
+        }
+
         /// <summary>The same for a value of a module <see cref="IsProceduralShapeModule"/> names.</summary>
         internal static bool HoldsBadShapeNumber(string key, string text)
         {

@@ -782,6 +782,14 @@ namespace Parsek.Tests
             Assert.DoesNotContain("maxRad", shared);
             Assert.Contains("noseConeSegments = 7", shared);
             Assert.Contains("cylEnd = 4", shared);
+            shared = Project(Snapshot("PART\n{\nname = weight\nMODULE\n{\nname = " + GhostTestWeightSize.ModuleName
+                + "\nbaseDiameter = 1e30\nheight = 1e17\n}\nMODULE\n{\nname = " + KerBalloonModule.ModuleName + "\nminScale = 1e17\nmaxScale = 5\n"
+                + "minAtmoPressure = 0.5\nmaxAtmoPressure = 1e-30\n}\n}"), out reason);
+            Assert.Null(reason);
+            foreach (string gone in new[] { "baseDiameter", "height", "minScale", "maxAtmoPressure" })
+                Assert.DoesNotContain(gone, shared);
+            Assert.Contains("maxScale = 5", shared);
+            Assert.Contains("minAtmoPressure = 0.5", shared);
         }
 
         [Fact]

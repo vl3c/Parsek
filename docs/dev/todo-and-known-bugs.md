@@ -5032,6 +5032,9 @@ Decided in it:
   `RivalFlightLoader` reads it too. Such a flight holds back its mission with a reason. A flight with
   neither snapshot does too (`no-ghost`). The load budget (3 million units, R3W-04) is split: a craft may
   have 150 different parts, and the trajectory gets the other half. A flight past either is not shared.
+  A size no part has (a procedural part's, a test weight's, a balloon's) is left out alone, on both sides.
+- **Open:** the harness's leak scan (`harness/lib/racefolder.py`) does not know the shape modules
+  (`RacePayloadLimits.IsProceduralShapeModule`) yet, so a lane that shares such a part would be red there. No race lane does.
 
 Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixture flight through the real
 loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, green on

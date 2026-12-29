@@ -1270,12 +1270,21 @@ namespace Parsek.Tests
         [InlineData(ProceduralPartShape.ShroudModuleName, "nSides", "24", true)]
         [InlineData(ProceduralPartShape.ShroudModuleName, "vertOffset", "-0.1", true)]
         [InlineData(ProceduralPartShape.DecouplerSizeModuleName, "diameter", "7.5", true)]
+        [InlineData(GhostTestWeightSize.ModuleName, GhostTestWeightSize.DiameterKey, "1e30", false)]
+        [InlineData(GhostTestWeightSize.ModuleName, GhostTestWeightSize.DiameterKey, "1e17", false)]
+        [InlineData(GhostTestWeightSize.ModuleName, GhostTestWeightSize.HeightKey, "1e17", false)]
+        [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MinScaleField, "1e17", false)]
+        [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxScaleField, "1e17", false)]
+        [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxPressureField, "1e-30", false)]
+        [InlineData(GhostTestWeightSize.ModuleName, GhostTestWeightSize.DiameterKey, "10", true)]
+        [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxScaleField, "5", true)]
+        [InlineData(KerBalloonModule.ModuleName, KerBalloonModule.MaxPressureField, "7.3", true)]
         [InlineData("ProceduralFairingSide", "numSegs", "12", true)]
         [InlineData("ProceduralShapePolygon", "cornerCount", "24", true)]
         [InlineData("ProceduralSRB", "thrust", "25000", true)]
         [InlineData("ProceduralShapeCylinder", "diameter", "2.5", true)]
         [InlineData("ModuleTest", "diameter", "NaN", true)]
-        public void ABadSizeOfAProceduralPart_IsLeftOut(string module, string key, string value, bool stays)
+        public void ABadSizeOfAPart_IsLeftOut(string module, string key, string value, bool stays)
         {
             Recording rec = Recorded(1, Flown(T0, T0 + 10));
             ConfigNode craft = Craft("proceduralTank");

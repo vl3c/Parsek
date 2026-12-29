@@ -302,7 +302,7 @@ namespace Parsek
             // A name is a name, also one that reads like a number.
             if (key != "name" && (frame.HasShape
                 ? RacePayloadLimits.HoldsBadShapeNumber(key, value)
-                : RacePayloadLimits.HoldsBadNumber(value)))
+                : RacePayloadLimits.HoldsBadNumber(key, value)))
             {
                 if (frame.Keys.Places.Contains(key))
                     Reason = ReasonBadNumber;
