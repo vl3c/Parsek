@@ -16,7 +16,7 @@ id = "WSH-4-relay-terminated-later-flies-on-until-then"
 # never comes near the relay, so the wait has to work for a ghost out of sight. A save made at 85
 # is loaded for the second half: there no replay ends in the scene.
 #
-# READ ON THE FIRST FLIGHT: the termination UT (the patterns take 300 to 339, the last 1x leg ends
+# THE PATTERNS LEAVE OPEN: the termination UT (they take 300 to 339, the last 1x leg ends
 # at 330), and that the probe is on the runway before the replay starts at 53.
 #
 # FAST-LANE CHECKLIST: (1) TSD-1 looks from the Tracking Station (which kept a ship in orbit
@@ -25,11 +25,11 @@ id = "WSH-4-relay-terminated-later-flies-on-until-then"
 # first flight, 10 s and 45 s in the second. (4)(5) none. (6) retry none. (7) exact counts.
 # (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2244`).
 tier = "operator"
 description = "A relay terminated later stays in orbit and relays until that day: a relay is put into orbit, recorded, and terminated in the Tracking Station minutes later; after a Rewind to Launch its ghost flies on past the end of its replay and keeps its signal until the termination, and does the same in a flight that begins during the wait."
 instanceProfile = "stock-minimal"
-tags = ["WSH-4", "waiting-ship", "terminate", "tracking-station", "rewind-to-launch", "ghost-commnet", "commnet-relay", "kerbin", "sandbox", "pending-flight"]
+tags = ["WSH-4", "waiting-ship", "terminate", "tracking-station", "rewind-to-launch", "ghost-commnet", "commnet-relay", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b17-duna-pad"
@@ -97,7 +97,9 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight.
+D6  = ["basic-playback", "commnet-relay"]   # asserted: the relay registered until the termination
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []

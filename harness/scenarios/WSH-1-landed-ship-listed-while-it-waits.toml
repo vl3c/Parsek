@@ -22,7 +22,7 @@ id = "WSH-1-landed-ship-listed-while-it-waits"
 #   300-340  B: the rover from the Tracking Station; it retracts them (a flight that changes
 #            nothing is thrown away).
 #
-# READ ON THE FIRST FLIGHT: the tick order at 300 (the release may say `claimed` or
+# THE PATTERNS LEAVE OPEN: the tick order at 300 (the release may say `claimed` or
 # `covered-by-recording`), and that both rewinds go through from the Space Center.
 #
 # FAST-LANE CHECKLIST: (1) FW-43 looks from flight and never opens the Tracking Station after its
@@ -30,11 +30,11 @@ id = "WSH-1-landed-ship-listed-while-it-waits"
 # act 1, 70 s in act 2. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
 # measured. (9) owed. Takes no mouse and no focus.
 # =====================================================================================
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2229`).
 tier = "operator"
 description = "A ship on the ground that waits for its next flight is listed in the Tracking Station: a rover is flown, another rover is flown, the first one is flown on; after a Rewind to Launch of the flight in between, and after one of the first flight, the Tracking Station lists it where it stands until its second flight starts."
 instanceProfile = "stock-minimal"
-tags = ["WSH-1", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "switch-segment", "landed", "kerbin", "sandbox", "pending-flight"]
+tags = ["WSH-1", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "switch-segment", "landed", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-watched"
@@ -124,7 +124,10 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight.
+D1  = ["switch-segment"]
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []

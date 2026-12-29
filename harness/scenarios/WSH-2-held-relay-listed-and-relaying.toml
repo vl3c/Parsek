@@ -35,11 +35,11 @@ id = "WSH-2-held-relay-listed-and-relaying"
 # (4)(5) none.
 # (6) retry none. (7) exact counts. (8) operator until measured. (9) owed. No mouse, no focus.
 # =====================================================================================
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2250`).
 tier = "operator"
 description = "A relay that waits for its next flight is listed in the Tracking Station and relays there and in flight: a relay is put into orbit, another mission is flown, the relay is flown on; after a Rewind to Launch of the mission in between a test receiver reaches home through the held relay, and only through it, in both scenes, until its second flight takes it over."
 instanceProfile = "stock-minimal"
-tags = ["WSH-2", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "ghost-commnet", "commnet-relay", "ingame-batch", "switch-segment", "kerbin", "sandbox", "pending-flight"]
+tags = ["WSH-2", "waiting-ship", "tracking-station", "rewind-to-launch", "rewind-hold", "ghost-commnet", "commnet-relay", "ingame-batch", "switch-segment", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/b17-duna-pad"
@@ -132,7 +132,10 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight.
+D1  = ["switch-segment"]
+D6  = ["commnet-relay"]   # asserted: the held relay registered, the route home through it and its cut control
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []

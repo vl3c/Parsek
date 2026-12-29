@@ -15,7 +15,7 @@ id = "WSH-3-ship-recovered-later-stands-until-then"
 # ACT 2 a flight that begins during the wait, so no replay ends in it.
 # ACT 3 the Tracking Station from the same clock.
 #
-# READ ON THE FIRST FLIGHT: the recovery UT (the Tracking Station's own load runs the clock; the
+# READ ON 2026-12-29_2237: the recovery at UT 200.2 (the Tracking Station's own load runs the clock; the
 # patterns take 200 to 239, the last 1x leg ends at 235).
 #
 # FAST-LANE CHECKLIST: (1) RLH-2 and RW-4 recover a ship whose recording is over before the
@@ -23,11 +23,11 @@ id = "WSH-3-ship-recovered-later-stands-until-then"
 # 65 s in each of the others. (4)(5) none. (6) retry none. (7) exact counts. (8) operator until
 # measured. (9) owed. Takes no mouse and no focus.
 # =====================================================================================
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_2254`).
 tier = "operator"
 description = "A ship recovered later stands where it landed until that day: a rover is recorded, left standing and recovered minutes later; after a Rewind to Launch its ghost stands past the end of its replay until the recovery, seen from a second rover, in a flight that begins during the wait, and in the Tracking Station."
 instanceProfile = "stock-minimal"
-tags = ["WSH-3", "waiting-ship", "recover", "tracking-station", "rewind-to-launch", "landed", "kerbin", "sandbox", "pending-flight"]
+tags = ["WSH-3", "waiting-ship", "recover", "tracking-station", "rewind-to-launch", "landed", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-watched"
@@ -106,7 +106,9 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight.
+D6  = ["basic-playback"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-ksc", "scene-ts", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []
