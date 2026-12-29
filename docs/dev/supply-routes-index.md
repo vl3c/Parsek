@@ -327,7 +327,7 @@ Looped missions:
 - 2026-12-29, the design review (`plans/plan-design-review-2026-12-23.md`, his marks and comments, 17:23 to 17:45 his time):
   - What a route brought to a ship is taken out again when a rewind goes back to before it: "when we rewind, we restore the state of the ship at that
     particular moment - so if it was half empty, it goes back to being half empty, and requires the routes to play out to fill it back up". Built since
-    2026-10-07 for fuel and ore (design 10.6); stored parts still stay aboard, a fault (plan item 5).
+    2026-10-07 for fuel and ore and since 2026-12-29 for stored parts (design 10.6).
   - A base built later on the spot of a lost depot takes its route over: "yes, if we build something there, it can take the route cargo". As built.
   - A route comes back running after a plain rewind too, as after a Re-Fly: yes. Not built yet (plan item 15).
   - A flight that only took cargo is not offered as a route; routes that exist keep running: yes. Not built yet (plan item 23).

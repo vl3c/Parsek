@@ -2596,6 +2596,7 @@ pairs = [ { reference = "rwff1-ref", candidate = "rwff1-cycle1" } ]
 known = [ { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" } ]
 minCompared = { milestones = 10, vessels = 1 }   # optional, per pair
 tolerances = { "pools.funds" = 1.0 }               # optional overrides
+also = ["vessels.resources", "vessels.storedParts", "routes"]   # optional extra facets
 ```
 
 Facets: `pools.funds` / `pools.science` / `pools.reputation` (tolerances 1.0 /
@@ -2615,6 +2616,13 @@ and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
 saved). The other tolerance keys are `kerbals.experience`, `facilities`,
 `vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
 `vessels.altM`.
+
+Three more facets are compared only when the block names them in `also`, because most
+rewinds let a ship burn, fill or route differently on purpose: `vessels.resources` (the
+sum of each resource over a paired vessel's parts, tolerance 0.1, without ElectricCharge
+and IntakeAir), `vessels.storedParts` (units of each part name in its inventories) and
+`routes` (by route id: in use or dormant, status, completed and skipped cycles). First
+users: FFL-168 and FFL-169.
 
 Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
 Missing scenario on both sides skips the facet; on one side it is a mismatch.
