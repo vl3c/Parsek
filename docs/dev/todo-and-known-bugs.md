@@ -91,6 +91,16 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.
 - Fix: the step may be off by the precision at that distance, and the first line of a ghost is not judged where the next, within a second, says that its mesh is on or why it is not. Tests: `test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers`, `test_a_ghost_just_built_is_not_drawn_yet`.
 
+## ~~SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED: a replayed ship still vanishes until its next flight when its recording does not name that flight~~ [FOUND 2026-12-29 by the comparison of a flown career loop (mission 40); ghosts, watch, map and CommNet, medium; FIXED 2026-12-29, unit tests; lane owed]
+
+- What the player sees: a depot lands and is flown on 274 s later. In the replay it is gone for that time, although LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT is fixed. In orbit the same happens.
+- Rule: as there, between two flights a ship is where it was left.
+- Cause: the wait asked for one thing only, the mark on the end spawn (`terminalSpawnSupersededBy`). Inside one tree `TreeCommitService.ShouldMarkSupersededTerminalSpawn` sets it only when Parsek had taken a real vessel for the ship that was left. A ship flown on before that has only the switch link. That link already refuses the end spawn, so neither a real ship nor a ghost stood there. Version 1.0.4 wrote the recording, and today's commit leaves the mark out in the same case.
+- A second shape: the next flight is a docking recorded in another mission, with neither mark nor link. The ghost chain refuses the end spawn; CommNet's hold read that, the ghost's wait did not.
+- Fix: reading only, no recording changes, so old saves are helped too. `GhostPlaybackLogic.LaterFlightOwnsTheEnd` (the mark, or the switch link to a recording of the same launch) is asked by the ghost's wait, CommNet's hold and the flight map alike; the wait also takes a spawn that only a ghost chain refused (`TrajectoryPlaybackFlags.endSpawnLeftToGhostChain`). A switch child that flies on the ship Parsek put back, under a PID of its own, is found as well (`GhostCommNetMath.CarriesTheVesselOn`). Without the mark nothing waits where a real vessel of the ship stands.
+- Not changed: the Tracking Station's own rule already follows the switch child (`TryResolveStructuralSuccessor`); a standing ship is not listed there yet (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
+- Tests: `LandedShipBetweenFlightsTests`, `ContinuationCoastSwitchChildTests` (both with and without the mark), `MapPresenceSourcePhaseTests`.
+
 ## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
 
 - What the player sees: a ship lands and is left there, and a later flight takes it on, by a Fly from the Tracking Station, a switch or a docking of another ship. After a rewind the first flight replays, and at its end the ship was gone until the later flight began. A watched one went after 45 s.

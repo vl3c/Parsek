@@ -1984,6 +1984,7 @@ namespace Parsek
                 bool reFlySuppressedDebris = rec.IsDebris
                     && activeReFlyMarker != null
                     && SessionSuppressionState.IsSuppressedRecordingIndex(i);
+                bool endSpawnLeftToGhostChain = spawnResult.needsSpawn && chainSuppressed.suppressed;
                 bool finalNeedsSpawn = GhostPlaybackLogic.ComposeFlightFinalNeedsSpawn(
                     spawnResult.needsSpawn,
                     chainSuppressed.suppressed,
@@ -2061,7 +2062,7 @@ namespace Parsek
                 {
                     GhostCommNetMath.ApplyContinuationHold(
                         ref commNetInput, rec, committed, host.activeGhostChains,
-                        spawnResult.needsSpawn && chainSuppressed.suppressed,
+                        endSpawnLeftToGhostChain,
                         RealVesselExistsForRecordingDelegate,
                         "FLIGHT", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, timelineInactiveIds);
                 }
@@ -2076,6 +2077,7 @@ namespace Parsek
                     chainEndUT = chainEndUT,
                     endIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(rec),
                     needsSpawn = finalNeedsSpawn,
+                    endSpawnLeftToGhostChain = endSpawnLeftToGhostChain,
                     isActiveChainMember = false,
                     isChainLooping = chainLooping,
                     isChainSeamSuccessor = IsChainSeamSuccessorAtFrame(rec, currentUT),

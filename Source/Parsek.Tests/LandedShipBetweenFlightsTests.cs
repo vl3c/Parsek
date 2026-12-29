@@ -21,6 +21,7 @@ namespace Parsek.Tests
         public LandedShipBetweenFlightsTests()
         {
             Reset();
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -52,12 +53,14 @@ namespace Parsek.Tests
         }
 
         // The later flight as a recording linked under the first one (a Tracking Station Fly), or in a tree of its own.
-        private static void TwoFlights(bool linked, TerminalState ending, out Recording first, out Recording later)
+        private static void TwoFlights(bool linked, TerminalState ending, out Recording first, out Recording later,
+            bool marked = true)
         {
             first = Flight("first", 100, 200, ending);
             later = Flight("later", 5000, 5500, TerminalState.Landed);
             RecordingStore.AddRecordingWithTreeForTesting(first);
-            first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
+            if (marked)
+                first.TerminalSpawnSupersededByRecordingId = later.RecordingId;
             if (linked)
             {
                 string treeId = first.TreeId;
@@ -93,13 +96,17 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(true, TerminalState.Landed, false)]
-        [InlineData(true, TerminalState.Landed, true)]
-        [InlineData(false, TerminalState.Landed, false)]
-        [InlineData(false, TerminalState.Splashed, false)]
-        public void LandedShip_StandsUntilItsNextFlight_WhichThenTakesItOver(bool linked, TerminalState ending, bool watched)
+        [InlineData(true, TerminalState.Landed, false, true)]
+        [InlineData(true, TerminalState.Landed, true, true)]
+        [InlineData(false, TerminalState.Landed, false, true)]
+        [InlineData(false, TerminalState.Splashed, false, true)]
+        [InlineData(true, TerminalState.Landed, false, false)]
+        [InlineData(true, TerminalState.Landed, true, false)]
+        [InlineData(true, TerminalState.Splashed, false, false)]
+        public void LandedShip_StandsUntilItsNextFlight_WhichThenTakesItOver(
+            bool linked, TerminalState ending, bool watched, bool marked)
         {
-            TwoFlights(linked, ending, out Recording first, out Recording later);
+            TwoFlights(linked, ending, out Recording first, out Recording later, marked);
             int fi = IndexOf(first), li = IndexOf(later);
             var world = new ChainPauseCoastTests.StandingWorld();
             GhostPlaybackEngine engine = Engine(world, first);
@@ -147,6 +154,69 @@ namespace Parsek.Tests
             Assert.False(policy.DrawsShipPastItsEnd(4242, Guid, 5000.1));
             Assert.False(engine.StandsPastItsEnd(fi, first, 5000.1));
             Assert.Equal(watched ? new[] { "transfer:" + li } : new string[0], calls.Where(c => c.StartsWith("transfer:")));
+        }
+
+        // One end of a ship whose recording does not name the later flight; does it stand on, and until when?
+        private double? StandsUntil(Recording first, Recording later, bool leftToChain, Dictionary<uint, GhostChain> chains)
+        {
+            int fi = IndexOf(first);
+            GhostPlaybackEngine engine = Engine(new ChainPauseCoastTests.StandingWorld(), first);
+            ParsekPlaybackPolicy policy = ContinuationCoastSwitchChildTests.MakePolicy(
+                engine, () => 200.5, () => 10f, () => -1, calls, () => false, chains: chains);
+            TrajectoryPlaybackFlags flags = Flags(first);
+            flags.endSpawnLeftToGhostChain = leftToChain;
+            engine.RunPastEndFrameTailForTesting(fi, first, flags, 200.5, queueCompletion: true);
+            if (!policy.continuationCoasts.TryGetValue(first.RecordingId, out ContinuationCoast held))
+                return null;
+            Assert.True(held.Stands);
+            Assert.Equal(later.RecordingId, held.TakeoverRecordingId);
+            return held.TakeoverUT;
+        }
+
+        [Fact]
+        public void UnmarkedShip_ThatParsekPutBackForItsNextFlight_Stands()
+        {
+            TwoFlights(true, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            later.VesselPersistentId = 777;
+            later.RecordedVesselGuid = "dddddddd-0000-0000-0000-00000000000d";
+            later.SwitchSegmentSessionId = "switch-1";
+            Assert.Equal(5000.0, StandsUntil(first, later, false, null));
+        }
+
+        [Fact]
+        public void UnmarkedShip_WithARealVesselThere_DoesNotStand()
+        {
+            TwoFlights(true, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => pid == first.VesselPersistentId);
+            Assert.Null(StandsUntil(first, later, false, null));
+            Assert.Contains(logLines, l => l.Contains("No continuation coast for") && l.Contains("a real vessel of it is already there"));
+        }
+
+        // The next flight is a docking recorded in another mission: neither mark nor link, and the ghost chain refuses the
+        // end spawn. The docking's own recording starts at the time of the claim.
+        [Theory]
+        [InlineData(true, 5000.0, true)]
+        [InlineData(true, 3000.0, false)]    // another vessel's recording carries it first
+        [InlineData(false, 5000.0, false)]   // the end spawn was refused for another reason
+        public void UnmarkedShip_ClaimedByAnotherMission_StandsUntilThatFlight(bool leftToChain, double claimUT, bool stands)
+        {
+            TwoFlights(false, TerminalState.Landed, out Recording first, out Recording later, marked: false);
+            var chain = new GhostChain
+            {
+                OriginalVesselPid = first.VesselPersistentId, LaunchGuid = Guid, SpawnUT = 5500, TipRecordingId = "later",
+            };
+            chain.Links.Add(new ChainLink { recordingId = "later", ut = claimUT, interactionType = "MERGE" });
+            double? until = StandsUntil(first, later, leftToChain,
+                new Dictionary<uint, GhostChain> { { first.VesselPersistentId, chain } });
+            Assert.Equal(stands ? 5000.0 : (double?)null, until);
+        }
+
+        [Fact]
+        public void SourceGate_TheFlightHostTellsThePolicyThatAGhostChainRefusedTheEndSpawn()
+        {
+            string host = FarWatchMunFixTests.Read("Controllers/ParsekFlightPlaybackHost.cs");
+            Assert.Contains("bool endSpawnLeftToGhostChain = spawnResult.needsSpawn && chainSuppressed.suppressed;", host);
+            Assert.Contains("endSpawnLeftToGhostChain = endSpawnLeftToGhostChain,", host);
         }
 
         [Fact]

@@ -902,8 +902,7 @@ namespace Parsek
             }
 
             string noSegmentReason = hasFutureSegment ? "gap-between-orbit-segments"
-                : !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId) && effUT >= rec.EndUT
-                    && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
+                : effUT >= rec.EndUT && !double.IsNaN(takeoverUT) && effUT >= takeoverUT
                     ? "continuation-taken-over"
                     : "left-orbit-segments";
 

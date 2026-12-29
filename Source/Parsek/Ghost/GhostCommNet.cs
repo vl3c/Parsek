@@ -907,7 +907,8 @@ namespace Parsek
         /// vessel it ended as keeps existing, on rails at its end state, until that
         /// continuation takes it over (design 15.6 scenario 15)? Either the ghost-chain walker
         /// suppressed an otherwise ready spawn because a later claim continues the vessel, or
-        /// the terminal spawn was superseded by a continuation recording. The superseded case
+        /// a later recording owns the end (<see cref="GhostPlaybackLogic.LaterFlightOwnsTheEnd"/>).
+        /// The superseded case
         /// is checked structurally: a spawnable terminal on a leaf that is not debris or an
         /// undock branch, and has not spawned, been adopted or been destroyed.
         /// </summary>
@@ -992,7 +993,10 @@ namespace Parsek
                 // Two that start together: the one that flies on. A recording of a single sample
                 // draws nothing, so a watch that waits for it waits in vain.
                 bool together = untilCarrier >= 0 && Math.Abs(start - until) <= tol;
-                if (together ? end > untilEnd : start < until)
+                // A docking claims the vessel at the very time its own recording starts: the recording
+                // is what flies on, so it wins that tie too.
+                bool withClaim = untilCarrier < 0 && start <= until + tol;
+                if (together ? end > untilEnd : start < until || withClaim)
                 {
                     until = start;
                     untilEnd = end;
@@ -1132,7 +1136,6 @@ namespace Parsek
                 for (int i = 0; i < chain.Links.Count; i++)
                     claims.Add(chain.Links[i].ut);
             }
-            string supersededBy = rec.TerminalSpawnSupersededByRecordingId;
             int count = committed != null ? committed.Count : 0;
             for (int i = 0; i < count; i++)
             {
@@ -1142,9 +1145,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(rec.RecordingId)
                     && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                     continue;
-                bool isSuperseder = !string.IsNullOrEmpty(supersededBy)
-                    && string.Equals(other.RecordingId, supersededBy, StringComparison.Ordinal);
-                if (!isSuperseder && !VesselLaunchIdentity.RecordingsShareLaunch(rec, other))
+                if (!CarriesTheVesselOn(rec, other))
                     continue;
                 if (!IsContinuationCarrierCandidate(other, timelineInactiveIds))
                 {
@@ -1156,6 +1157,24 @@ namespace Parsek
                 if (carrierRecordings != null)
                     carrierRecordings.Add(other);
             }
+        }
+
+        /// <summary>
+        /// Is <paramref name="other"/> a recording of the vessel <paramref name="rec"/> ended as: one of the same
+        /// launch, the one its mark names, or the switch child that flies on the ship Parsek put back, which has
+        /// a PID of its own (<see cref="RecordingTree.ChildFliesVesselOn(Recording, Recording)"/>)? Whether it
+        /// comes later is the caller's question. Pure.
+        /// </summary>
+        internal static bool CarriesTheVesselOn(Recording rec, Recording other)
+        {
+            if (rec == null || other == null)
+                return false;
+            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                && string.Equals(other.RecordingId, rec.TerminalSpawnSupersededByRecordingId, StringComparison.Ordinal))
+                return true;
+            // The same PID says nothing when the launch differs: a relaunch of the craft reuses it.
+            return VesselLaunchIdentity.RecordingsShareLaunch(rec, other)
+                || (other.VesselPersistentId != rec.VesselPersistentId && RecordingTree.ChildFliesVesselOn(rec, other));
         }
 
         /// <summary>
@@ -1213,7 +1232,7 @@ namespace Parsek
             input.ContinuationHoldUntilUT = 0.0;
             if (rec == null)
                 return;
-            bool superseded = !string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId);
+            bool superseded = GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec);
             if (!chainIntermediateWouldSpawn && !superseded)
                 return;
 
