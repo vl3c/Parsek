@@ -215,6 +215,31 @@ namespace Parsek.Tests.LoopRules
             Assert.True(farthest > 0.5, "the join moved nothing: " + farthest);
         }
 
+        private static Recording Flight(string id, double from, double to, TerminalState ends, uint ship = 7) => new Recording
+        {
+            RecordingId = id, VesselName = id, VesselPersistentId = ship, TerminalStateValue = ends, ExplicitStartUT = from, ExplicitEndUT = to,
+        };
+
+        // catches: a ship that vanishes between two of its flights and is not asked for, and one asked for that crashed, that nothing takes
+        // on, or that was flown again.
+        [Fact]
+        public void AShipWaits_BetweenTwoOfItsRecordings()
+        {
+            string Of(params Recording[] all) => string.Join(" ", GhostExpectations.WaitsOf(all).Select(w => w.Rec.RecordingId + ">" + w.Next.RecordingId));
+            Recording later = Flight("later", 500, 600, TerminalState.Destroyed);
+            foreach (TerminalState ends in new[] { TerminalState.Landed, TerminalState.Splashed, TerminalState.Orbiting })
+                Assert.Equal("first>later", Of(later, Flight("first", 100, 200, ends)));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Destroyed), later));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed)));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed, ship: 8), later));
+            Assert.Equal("", Of(Flight("first", 100, 499.5, TerminalState.Landed), later));
+            Assert.Equal("first>second second>later", Of(Flight("first", 100, 200, TerminalState.Landed), Flight("second", 300, 400, TerminalState.Landed), later));
+            Assert.Equal("", Of(Flight("first", 100, 200, TerminalState.Landed), Flight("again", 150, 300, TerminalState.Destroyed), later));
+            Recording taken = Flight("first", 100, 200, TerminalState.Landed, ship: 8);
+            taken.TerminalSpawnSupersededByRecordingId = "later";
+            Assert.Equal("first>later", Of(taken, later));
+        }
+
         // catches: a place read in between along the ground, 34 m above the straight line the ship is drawn on low over a small moon.
         [Fact]
         public void BetweenTwoPoints_TheRecordedPlace_IsOnTheStraightLine()
