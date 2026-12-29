@@ -1918,7 +1918,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good~~ [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; FIXED 2026-12-29 on the coordinator's word, the owner may object; unit tests, lane TOUR-2 owes its flight with the new check]
+## ~~TOURIST-LEFT-AFTER-REWOUND-TOUR: after a rewind, a tourist whose tour ends again stays in the save for good~~ [FILED 2026-12-27 while writing lane TOUR-2; crew and contracts, low: nothing on screen shows him; read from the code, not seen in a flight; FIXED 2026-12-29 on the coordinator's word, the owner may object; unit tests, lane TOUR-2 flown green, `2026-12-29_1635`]
 
 - The first time: when the tour's ship is recovered, stock completes the contract and removes the tourist from the roster (`TourismContract.OnFinished` -> `ClearKerbalsSoft`, then `ScenarioContractEvents.TouristDepartures`, decompiled 1.12.5).
 - After a rewind to before the recovery he is held as a passenger, a Tourist marked Assigned, which is right (owner answer 2026-10-25, REWIND-LEAVES-A-STRIPPED-TOURIST-ASSIGNED). When the clock passes the recovery, `KspStatePatcher.ContractRemoval` files the contract as Completed without stock's end-of-contract code, and `ReturnExperimentalPartOfClosedContract` (the one thing done in its place) leaves tourists alone on purpose. No other Parsek code sets `hasToured` for him or removes him: only `VesselSpawner.CrewRoster` sets it, for a tourist it creates.
@@ -1928,7 +1928,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: the kerbals of a terminated ship are free the moment the clock passes the terminate again~~ [FILED 2026-12-27 while writing lane TSD-1; crew, low, rare; FIXED 2026-12-29, the owner agreed the same day ("sounds right"); unit tests, lane TSD-1 owes its flight with the new checks]
+## ~~TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND: the kerbals of a terminated ship are free the moment the clock passes the terminate again~~ [FILED 2026-12-27 while writing lane TSD-1; crew, low, rare; FIXED 2026-12-29, the owner agreed the same day ("sounds right"); unit tests, lane TSD-1 flown green, `2026-12-29_1631`]
 
 - The first time: stock's Terminate (`SpaceTracking.OnVesselDeleteConfirm`, decompiled) calls `ProtoCrewMember.StartRespawnPeriod()` for each kerbal aboard: Missing, back after the career's respawn time (7200 s), or dead at that moment when crew respawn is off (`CheckRespawnTimer`).
 - After a rewind to before the terminate: the ship's crew is reserved until the terminate's date, where `KerbalsModule.CollectTerminationClosures` ends the hold. No stock Terminate runs again, and nothing in Parsek sets a kerbal Missing, so he is available at once. With respawn off he lives, though the first time he died two hours later.
@@ -2024,13 +2024,11 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## REFLY-PAD-PART-SINKS-DURING-THE-HOLD: a part released on the pad after physics started may load a little inside the pad on its Re-Fly [FILED 2026-12-27 with REFLY-PAD-SPLIT-NAN-ORBIT; Re-Fly, low; read from stock's code only, not seen; OPEN]
+## ~~REFLY-PAD-PART-SINKS-DURING-THE-HOLD: a part released on the pad after physics started may load a little inside the pad on its Re-Fly~~ [FILED 2026-12-27 with REFLY-PAD-SPLIT-NAN-ORBIT; Re-Fly, low; read from stock's code only; CLOSED 2026-12-29, a part that stands on the pad does not sink]
 
-- Such a part is stored FLYING with a good orbit. Stock keeps a loaded FLYING ship packed for 25 frames (`Vessel.PhysicsHoldExpired`) and moves it along that orbit, which is a fall of about 1 to 5 m; a stand on the pad is about 1 m above it.
-- To see it: a lane that lets the part go some seconds after the start, while the ship still stands, and re-flies the part. If it happens, the same repair (LANDED until physics starts) fits, with the stored height above the terrain as the condition.
-- Read again 2026-12-29: likelier than it sounds. The point is saved one frame after the split, so the part is stored where it was let go, FLYING. A part standing on the pad's deck keeps reading FLYING (`Vessel.Landed` does not count the deck, seen in RW-11's first flight). So every part let go on the pad once physics runs should fall about 1 m on its Re-Fly, not only one still in the air. In 25 frames at 60 per second that is about 0.9 m.
-- Lane RF-33 does this (written 2026-12-29, not flown yet). The fix waits for what it shows.
-- What the fix must not do: hold a part that was let go by a ship rolling along the runway. "A ship of the split stands on the ground" is true for that one too, so the stored speed over the ground has to be small as well.
+- The worry: a part stored FLYING is kept packed for 25 frames on load (`Vessel.PhysicsHoldExpired`) and moved along its orbit, a fall of about 1 m into the pad.
+- Seen in lane RF-33 (`2026-12-29_1628`): a probe stand let go 15 s after the start is stored LANDED, not FLYING, because it touches the pad (`Part.LandedCollisionChecks`). Its Re-Fly loads it at exactly the stored height, 70.6468 m; fourteen seconds later it had settled 1.4 cm, against 3.7 cm in the first flight.
+- Left as it is: a part that hangs less than about 1 m above the pad when it is let go. It touches nothing, is stored FLYING and may load inside the deck. Never seen, and loading a stock quicksave of that moment does the same. If it is ever seen, the repair of REFLY-PAD-SPLIT-NAN-ORBIT (LANDED until physics starts) fits, but only for a small speed over the ground: a part let go by a ship rolling along the runway must not be held.
 
 ---
 

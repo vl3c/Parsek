@@ -37,7 +37,7 @@ id = "TSD-1-terminate-a-ship-and-rewind-it"
 # budgeted, retry once. (7) 35 recordings: the host's 34 and the ship. (8) operator. (9) owed.
 #
 # STATUS: LIVE-PROVEN 2026-12-27 (`2026-12-27_0803`, 239 s); the crew's hold after the rewind, added
-# 2026-12-29, owes its flight.
+# 2026-12-29, flown green that day (`2026-12-29_1631`, 234 s).
 # =============================================================================
 tier = "operator"
 description = "Terminate in the Tracking Station: on cs-career-mun4 a crewed recorded ship in orbit is terminated through stock's button; it costs nothing, its kerbal is Missing, it stays gone after a save and load and in the next flight, and after a Rewind to Launch of its own mission only its ghost is there, until the moment it was terminated; the pools end where they were and LedgerGroundTruth closes the career."
