@@ -29,6 +29,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~GHOST-COMPARE-WRONG-MESH-RANGE: the comparison of a flown loop called far debris a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
+
+- `harness/lib/ghostcompare.py` expected a mesh up to 120 km from the watched ship. The game hides a ghost nobody watches from 50 km on (flight recorder design 11.4), and a stage dropped on the way up was hidden at 50.1 km in all four passes.
+- Fix: the range is 50 km. Test: `test_hidden_as_too_far_away`.
+
+---
+
 ## LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
 
 - Stock asks for the new scene inside the call, so the command read any main menu afterwards as "fell back to the menu". Seamless keeps the menu open and asks later; the load was called failed after 0.3 s. A load from the Space Center to the Space Center would have been answered OK by the old scene.

@@ -769,7 +769,8 @@ class GhostCompareTests(unittest.TestCase):
     def test_hidden_as_too_far_away(self):
         for rec, scene, far, verdict in ((SHIP, 0.0, "Following", gc.FAULT), (SHIP, 5e5, "Following", gc.FAULT), (SHIP, None, "Following", gc.FAULT),     # the watched one
                                          (POD, 200.0, "Following", gc.FAULT), (POD, None, "Following", gc.FAULT), (POD, 5e5, "Following", gc.NOT_MEASURED),
-                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED)):
+                                         (POD, 200.0, "Idle", gc.FAULT), (POD, 5e5, "Idle", gc.NOT_MEASURED),
+                                         (POD, 4.9e4, "Following", gc.FAULT), (POD, 5.1e4, "Following", gc.NOT_MEASURED)):     # no mesh from 50 km on
             self.run_ = Run()
             self.hide(rec, 35, 44, scene, far)
             self.assertEqual(verdict, self.ship(self.run_.compare(), rec)["verdict"], (rec[:1], scene, far))

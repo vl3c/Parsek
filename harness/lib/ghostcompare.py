@@ -31,7 +31,7 @@ _WORSE = {OK: 0, NOTE: 0, PLANNED: 1, NOT_MEASURED: 2, FAULT: 3}
 PLACE_METERS = 5.0
 BEND_METERS = 40.0                         # a way that bends, or may bend, by more than this between two points proves no place on it
 STANDS_SPEED = 1.0                         # a ship slower than this over the ground stands: nothing happens between its points
-VISUAL_RANGE = 120000.0                    # ParsekConfig.GhostVisualRangeMeters: farther from the scene a ghost has no mesh
+MESH_RANGE = 50000.0                       # LoopSimplifiedMeters: a ghost nobody watches has no mesh from here on (GhostPlaybackLogic.ApplyDistanceLodPolicy)
 TURN_METERS = 30.0                         # a second squared: more than a ship under way bends off a straight line
 JUMP_METERS = 100.0                        # GhostSampleLog.JumpMeters
 DOCK_GAP_METERS = 15.0                     # two reference points on the station are not the same point
@@ -340,12 +340,12 @@ class _Comparison(object):
             return "near"
         at = x and self.bodies.place(x)
         if at is not None and frame.get("sbody") is not None:
-            return "near" if frame["sbody"] == x["body"] and _apart(at, self.bodies.place(frame, "s")) <= VISUAL_RANGE - PLACE_METERS else "far"
+            return "near" if frame["sbody"] == x["body"] and _apart(at, self.bodies.place(frame, "s")) <= MESH_RANGE - PLACE_METERS else "far"
         # A file that does not say where the scene is: it is where the watched ship is.
         if following and at is not None and key is not None:
             for (rid, _), other in self.g.get(key, {}).items():
                 there = self.bodies.place(other)
-                if rid == frame["watch"] and there is not None and other["body"] == x["body"] and _apart(at, there) <= VISUAL_RANGE - PLACE_METERS:
+                if rid == frame["watch"] and there is not None and other["body"] == x["body"] and _apart(at, there) <= MESH_RANGE - PLACE_METERS:
                     return "near"
         return "far" if following else "alone"
 
