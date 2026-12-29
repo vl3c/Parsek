@@ -21,7 +21,7 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
-## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, lane owed]
+## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, LIVE-PROVEN by lane FFL-151 (`2026-12-29_0744`)]
 
 - Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.
 - Cause: every launch flies its own aimed orbit, and the orbits were kept by row and leg alone, so the two launches took turns in one entry: it was built again twice a frame (about 120 times a second). The place at once was right, as the orbit was built for it. The place given again at the end of the frame asked for the entry by its leg and got the one built last. The dry flight reads the place at once and could not see it.
