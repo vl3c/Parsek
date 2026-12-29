@@ -6681,7 +6681,7 @@ the files' own times are not touched; what is shared meanwhile is stamped with t
 game reads from now on). REJECTED `racecommand-ahead-arg-invalid` for anything else.
 
 **`press` (R7-16, TWO-PHASE).** Waits until an open popup of the setup dialog (its name begins with `ParsekRaceSetup`) has a button with exactly this text that
-can be pressed, then runs that button's own code, as a click does: `Play another stage`, `Start`, `Play on without points`, `Stop here`. A greyed button is waited for like
+can be pressed, then runs that button's own code, as a click does: `Play another stage`, `Choose`, `Play on without points`, `Stop here`. A greyed button is waited for like
 one that is not there. `Stop here` answers once the main menu is up. OK payload: `action`, `dialog` (the popup's name), `button`; the log line comes before
 what the button does. REJECTED: `racecommand-no-race`. ERROR: `racecommand-press-timeout` after 60 s. Buttons of the Space Race window are none of a
 popup, and it does not press them.

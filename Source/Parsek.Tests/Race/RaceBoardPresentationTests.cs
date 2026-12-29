@@ -429,7 +429,7 @@ namespace Parsek.Tests.Race
         {
             var view = new SpaceRaceView();
             var winners = new List<RacePlayerBlock>();
-            view.Stages.Add(new RaceStageView { Stage = 1, Winners = winners });
+            view.Stages.Add(new RaceStageView { Stage = 1, IsSettled = true, Winners = winners });
             Assert.Equal("Nobody has points.", SpaceRaceText.Winner(view));
             foreach (string name in new[] { "Ana", "Carol", "Dan <3" })
                 winners.Add(new RacePlayerBlock { DisplayName = name, Gained = RacePoints.FromWhole(19).Share(2) });

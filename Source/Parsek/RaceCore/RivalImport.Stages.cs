@@ -50,14 +50,32 @@ namespace Parsek
         /// <summary>Once the rivals were gone through: whether that has to be done again for a new end.</summary>
         private bool GoesThroughAgain()
         {
+            string counted = Counted();
             if (!FindStages())
+            {
+                // A player named another standing for an end that is over: it is asked for now, not a poll later.
+                if (Counted() != counted)
+                {
+                    foreach (RivalState rival in rivals.Values)
+                        AskFirstOnes(rival);
+                }
                 return false;
+            }
             foreach (RivalState rival in rivals.Values)
             {
                 rival.Tried.Clear();
                 WalkAgain(rival);
             }
             return true;
+        }
+
+        /// <summary>The numbers of all standings that count at the ends that were gone on from.</summary>
+        private string Counted()
+        {
+            var all = new List<string>();
+            foreach (string player in rivals.Keys)
+                all.Add(string.Join(" ", Stages.CountedOf(player)));
+            return string.Join(",", all);
         }
 
         /// <summary>What the rival's own newest standing says to count at the current end.</summary>

@@ -606,11 +606,12 @@ def final_winners(view: BoardView) -> List[Player]:
 
 
 def end_text(winners: Sequence[Player], me: Player) -> str:
-    """What the game says to ``me`` at the end (RaceMessages.AtTheEnd), for one winner."""
+    """What the game says to ``me`` at the end (RaceMessages.AtTheEnd), for one winner: a winner only once every
+    rival has synced since, which depends on the lanes flown before."""
     if len(winners) != 1:
         raise ScheduleError("the race ends level between %s: choose flights with one winner"
                             % " and ".join(p.name for p in winners))
-    return "you win" if winners[0] == me else "%s wins" % winners[0].name
+    return "(?:so far you lead|you win)" if winners[0] == me else "(?:so far {0} leads|{0} wins)".format(winners[0].name)
 
 
 def structure_block(schedule: Schedule, lane: Lane) -> Dict:

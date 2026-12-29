@@ -314,7 +314,13 @@ namespace Parsek
         /// <summary>The end that a new stage is offered: the evening four weeks ahead, as <see cref="TryReadEnd"/> reads it.</summary>
         internal static string EndToOffer(DateTime localNow)
         {
-            return localNow.Date.AddDays(28).AddHours(20).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            return EndToType(localNow.Date.AddDays(28).AddHours(20));
+        }
+
+        /// <summary>A time of this PC as <see cref="TryReadEnd"/> reads it.</summary>
+        internal static string EndToType(DateTime local)
+        {
+            return local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         }
 
         /// <summary>The path when it fits, else its end: a text field shows the beginning, and the folder it ends in is what matters.</summary>

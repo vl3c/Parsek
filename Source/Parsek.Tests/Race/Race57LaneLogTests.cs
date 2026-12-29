@@ -7,7 +7,7 @@ namespace Parsek.Tests.Race
     [Collection("Sequential")]
     public class Race57LaneLogTests : RaceLaneStage
     {
-        public Race57LaneLogTests() : base("campaign-rival-stopped", "RACE-57-two-stages")
+        public Race57LaneLogTests() : base("campaign-rival-goes-on", "RACE-57-two-stages")
         {
         }
 
@@ -19,14 +19,14 @@ namespace Parsek.Tests.Race
             {
                 if (played != null)
                     return played;
-                EndsIn(-60);
+                EndsAt("2026-12-22T19:00:00Z");
                 AsksWhatNext();
                 Overlay("cs-career/slot0", "cs-career-ts1");
                 Sync();
                 ListBoard();
                 Mark("race57-stage1");
                 PressButton(SpaceRaceText.PlayStage);
-                PressButton("Start");
+                PressButton("Choose");
                 SyncNow();
                 ListBoard();
                 Mark("race57-running");
@@ -56,7 +56,9 @@ namespace Parsek.Tests.Race
         [InlineData("the dialog does not open", ".*the player is asked what next[^\n]*\n", "")]
         [InlineData("another button is pressed", "button=Play another stage", "button=Play on without points")]
         [InlineData("the new end is another one", "Stage running: stage=2 ends=", "Stage running: stage=2 ends=x")]
-        [InlineData("her share counts for the first stage", "counted=p_2{32}:2", "counted=p_1:1,p_2:2")]
+        [InlineData("her share counts for the first stage", "counted=p_2{32}:1", "counted=p_1:1,p_2:1")]
+        [InlineData("her choice alone starts it", "with=p_2{32}", "with=")]
+        [InlineData("he is not waited for at the second end", "Stage 2 has ended: so far you lead", "Stage 2 has ended: you win")]
         [InlineData("her orbit does not take the first", ".*Holder changed: milestone=Kerbin/Orbit [^\n]*\n", "")]
         [InlineData("what she reached before the new end does not count", "marks='' ", "marks='p_1@533:after-the-end' ")]
         [InlineData("the second end passes unnoticed", ".*Final board: stage=2 [^\n]*\n", "")]
@@ -67,7 +69,7 @@ namespace Parsek.Tests.Race
         [InlineData("she does not leave", ".*The player stopped: to the main menu[^\n]*\n", "")]
         [InlineData("she is asked again", "(.*label=race57-end)", "[Parsek][INFO][Race] The end of a stage: the player is asked what next\n$1")]
         [InlineData("the first result changes", "(label=race57-menu[\\s\\S]*?Final board: winners=)p_2{32}", "$1p_1")]
-        [InlineData("she is told again", "(.*label=race57-end)", "[Parsek][INFO][RaceSync] Message left to the dialog: Stage 2 has ended: you win\n$1")]
+        [InlineData("she is told again", "(.*label=race57-end)", "[Parsek][INFO][RaceSync] Message left to the dialog: Stage 2 has ended: so far you lead\n$1")]
         public void ADefect_TurnsTheLaneRed(string defect, string from, string to)
         {
             AssertRed(Played, defect, from, to);

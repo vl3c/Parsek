@@ -110,12 +110,12 @@ required = [
   "MISSIONMARK label=race41-flying ut=[\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(?!1 )\\d+ ownFlights=[1-9]\\d* rivals=1 [\\s\\S]*?MISSIONMARK label=race41-after ut=",
 
   # ---- one message before the end, and one in the flight when it passes ----
-  "\\[RaceSync\\] Message posted: This game ends in [1-5] minutes?, at \\d\\d:\\d\\d\\. Only what is synced by then counts[\\s\\S]*?MISSIONMARK label=race41-before ut=",
+  "\\[RaceSync\\] Message posted: This game ends in [1-5] minutes?, at \\d\\d:\\d\\d\\. Only what you have finished by then counts[\\s\\S]*?MISSIONMARK label=race41-before ut=",
   "MISSIONMARK label=race41-flying ut=[\\s\\S]*?\\[RaceSync\\] Message posted: Time is up: [\\s\\S]*?MISSIONMARK label=race41-in-orbit ut=",
 
   # ---- too late: her date is marked, and he keeps the first ----
   "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_2{32} names='Bob' ut=1200 points=\\S+ marks='[^'\\n]*p_1{32}@[0-9.]+:after-the-end[^\\n]*\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
-  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
+  "MISSIONMARK label=race41-in-orbit ut=[\\s\\S]*?\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_1{32}:1,p_2{32}:3 held [^\\n]*Kerbin/Orbit=p_2{32}@1200[\\s\\S]*?\\[RaceSync\\] Message (?:posted|left to the dialog): The game has ended: so far Bob leads\\s[\\s\\S]*?MISSIONMARK label=race41-after ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

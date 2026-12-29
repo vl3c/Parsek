@@ -502,7 +502,10 @@ namespace Parsek.UI.Gallery
                 showFinal = show;
                 end = DateTime.UtcNow.AddHours(-3);
                 foreach (Standing s in standings)
+                {
                     beforeEnd[s.PlayerId] = Copy(s);
+                    s.Counts = new StandingCounts { At = end.Value, Share = new CountingShare { Seq = s.Seq, Proof = Proof } };
+                }
                 return this;
             }
 
@@ -550,7 +553,7 @@ namespace Parsek.UI.Gallery
                 RaceBoard board = RaceBoard.Compute(race, players, bodies);
                 if (stages.Count > 0)
                     race.EndRealTime = stages[0].Key;
-                var said = new Standing();
+                var said = new Standing { PlayerId = Own };
                 said.Stages.AddRange(Extensions());
                 RaceStages ends = RaceStages.Of(race.EndRealTime, new[] { said });
                 List<RaceFinal> finals = RaceFinal.ComputeAll(race, ends, players, bodies, DateTime.UtcNow);

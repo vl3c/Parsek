@@ -905,7 +905,7 @@ namespace Parsek.Tests
             }
             Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a2."));
             Assert.Single(messages, m => m.StartsWith("The game has ended"));
-            Assert.Contains(messages, m => m.Contains("Ana wins"));
+            Assert.Contains(messages, m => m.Contains("so far Ana leads"));
             Assert.DoesNotContain(messages, m => m.Contains("changed the final board"));
         }
 
@@ -1042,7 +1042,7 @@ namespace Parsek.Tests
             Assert.Empty(messages);
             Poll();
             Assert.Equal(2, VerdictOf(Ana).Kept(2).Seq);
-            Assert.Single(messages, m => m.StartsWith("The game has ended: Ana wins"));
+            Assert.Single(messages, m => m.StartsWith("The game has ended: so far Ana leads"));
             Poll();
             Assert.Single(messages);
         }

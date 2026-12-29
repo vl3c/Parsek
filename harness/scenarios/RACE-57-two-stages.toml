@@ -5,15 +5,16 @@ tier = "operator"
 # THE GAME GOES ON AFTER ITS END DATE (multiplayer; docs/dev/plans/multiplayer/r7-owner-review.md, R7-16; design
 # docs/dev/design-competitive-multiplayer.md 7.10 "Stages"). AUTHORED 2026-12-29, never flown.
 #
-# WHAT IT PROVES. The game is over when Ana opens it. Bob reached an orbit before the end and then said that he stopped
-# playing; Ana's flights are in her save, but were synced only after the end:
-#   stage 1    Bob wins it. The dialog at its end opens by itself, so no message says who won, and "Play another stage" can be
-#              pressed: Bob is not waited for.
-#   running    her "Start" gives the game a new end, 28 days later. Her flights count from then on: she takes the first orbit
-#              from him, and what she had reached before the end counts for the new stage.
-#   stage 2    the clock goes past the new end. She wins with all her points, he gained none. The dialog opens again.
+# WHAT IT PROVES. The game is over when Ana opens it. Bob reached an orbit before the end, and after it he chose another
+# stage, until a day that is past by now; Ana's flights are in her save, but were synced only after the end:
+#   stage 1    everybody has synced, so Bob wins it. The dialog at its end opens by itself, so no message says who won. "Play
+#              another stage" asks Ana for a new date, because Bob's is too near.
+#   running    her "Choose" starts the stage at once, being the second: the game has a new end, 28 days later. Her flights count
+#              from then on: she takes the first orbit from him, and what she had reached before counts for the new stage.
+#   stage 2    the clock goes past the new end. She leads with all her points, he gained none and has not synced since. The dialog
+#              opens again.
 #   menu       "Stop here" syncs that she stopped, saves the game and leaves to the main menu.
-#   end        loaded again: the winner of stage 1 is still Bob, the winner of stage 2 still Ana, nobody is asked a third
+#   end        loaded again: the winner of stage 1 is still Bob, the leader of stage 2 still Ana, nobody is asked a third
 #              time, and her next share takes the stop back.
 #
 # WHAT IT DOES NOT PROVE. Nobody else plays here: RaceStagesTwoPcTests has two and three players who extend at the same
@@ -23,7 +24,7 @@ tier = "operator"
 # save, overlay and folder; each kind of defect turns a pattern red.
 #
 # PRE-REGISTERED READINGS:
-#   - `racecommand-press-timeout` for "Play another stage": the dialog did not open, or Bob is waited for. The picture
+#   - `racecommand-press-timeout` for "Play another stage": the dialog did not open, or her own first share was not out. The picture
 #     race57-stage1 says which. A product defect, unless another window of stock's stands open there.
 #   - `Message posted: The game has ended` in place of `left to the dialog`: the Space Center was not free yet when the
 #     result came. Told twice then, by the message and by the dialog: a product defect.
@@ -36,7 +37,7 @@ tier = "operator"
 # (7) recordings {7,7}: the save's own; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
 # first flight.
 # =====================================================================================
-description = "A game that is over goes on: Bob won the first stage, Ana starts another from the dialog, wins it when the new end date passes, stops, and finds both results again when she comes back."
+description = "A game that is over goes on: Bob won the first stage, Bob chose another, Ana sets its end from the dialog, leads when the new end date passes, stops, and finds both results again when she comes back."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-57", "career", "board", "stages", "main-menu"]
 
@@ -46,8 +47,8 @@ injectedRecordings = "none"
 craft              = []
 
 [fixture.race]
-sharedFolder = "fixtures/race/campaign-rival-stopped"
-endDate = "now"
+sharedFolder = "fixtures/race/campaign-rival-goes-on"
+endDate = "2026-12-22T19:00:00Z"
 
 [fixture.raceOverlay]
 from = "fixtures/race-overlay/cs-career"
@@ -68,7 +69,7 @@ steps = [
   # ---- the game goes on ----
   { cmd = "RaceCommand",       args = { action = "press", button = "Play another stage" },   expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "race57-new-stage" },                        expect = "OK" },
-  { cmd = "RaceCommand",       args = { action = "press", button = "Start" },                expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",       args = { action = "press", button = "Choose" },                expect = "OK", budget = 60 },
   { cmd = "RaceCommand",       args = { action = "sync", now = "true" },                     expect = "OK", budget = 60 },
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
   { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
@@ -110,16 +111,16 @@ gating = true
 [expectations.logContracts]
 required = [
   # ---- stage 1: Bob wins, her dates are after the end, and the dialog says so in place of a message ----
-  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:2 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
+  "\\[RaceBoard\\] Final board: winners=p_2{32} cutoffs=p_2{32}:1 held Kerbin/Orbit=p_2{32}@1200\\s[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: The game has ended: Bob wins\\s[\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
   "listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='p_1{32}@[0-9.]+:after-the-end' [\\s\\S]*?MISSIONMARK label=race57-stage1 ut=",
-  "\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Start\\s",
+  "\\[Race\\] The end of a stage: the player is asked what next[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupStageEnd button=Play another stage\\s[\\s\\S]*?racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s",
 
   # ---- the new end holds, what counted before it is written down, and her flights count now ----
-  "racecommand press: dialog=ParsekRaceSetupNewStage button=Start\\s[\\s\\S]*?\\[RaceSync\\] stage set: from=\\S+ to=(\\S+) counted=p_2{32}:2\\s[\\s\\S]*?\\[RaceBoard\\] Stage running: stage=2 ends=\\1\\s[\\s\\S]*?MISSIONMARK label=race57-running ut=",
+  "racecommand press: dialog=ParsekRaceSetupNewStage button=Choose\\s[\\s\\S]*?\\[RaceSync\\] stage set: from=\\S+ to=(\\S+) with=p_2{32} counted=p_2{32}:1\\s[\\s\\S]*?\\[RaceBoard\\] Stage running: stage=2 ends=\\1\\s[\\s\\S]*?MISSIONMARK label=race57-running ut=",
   "MISSIONMARK label=race57-stage1 ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_2{32} to=p_1{32} [\\s\\S]*?listhandles board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' [^\\n]* marks='' [\\s\\S]*?MISSIONMARK label=race57-running ut=",
 
   # ---- stage 2: she gained all her points in it ----
-  "racecommand clock: ahead=2592000 [\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} cutoffs=p_1{32}:[1-9]\\d*,p_2{32}:2 gained=64\\.00,0\\.00 leaders=p_1{32} held [^\\n]*Kerbin/Orbit=p_1{32}@[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: Stage 2 has ended: you win\\s[\\s\\S]*?MISSIONMARK label=race57-stage2 ut=",
+  "racecommand clock: ahead=2592000 [\\s\\S]*?\\[RaceBoard\\] Final board: stage=2 winners=p_1{32} cutoffs=p_1{32}:[1-9]\\d*,p_2{32}:2 gained=64\\.00,0\\.00 leaders=p_1{32} held [^\\n]*Kerbin/Orbit=p_1{32}@[\\s\\S]*?\\[RaceSync\\] Message left to the dialog: Stage 2 has ended: so far you lead\\s[\\s\\S]*?MISSIONMARK label=race57-stage2 ut=",
 
   # ---- she stops: synced, saved, at the main menu ----
   "racecommand press: dialog=ParsekRaceSetupStageEnd button=Stop here\\s[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) [^\\n]* stopped=true\\s[\\s\\S]*?\\[RaceSync\\] copied out seq=\\1 [\\s\\S]*?The player stopped: to the main menu[\\s\\S]*?MISSIONMARK label=race57-menu ut=",

@@ -347,11 +347,12 @@ Owner: "we need notification messages in the color of the player when they do so
 - **Status:** ruled by the owner on 2026-12-28 (design section 0), built 2026-12-29 (todo MP-STAGES), lane RACE-57 not flown yet. It goes into
   the first release with multiplayer: a build that does not know `STAGES` would pass over it and show another result.
 - **As built:** `RaceStages` (the line of ends, who counted, who is waited for), `RaceFinal.ComputeAll` (one result for each end), `RaceSync.Stages` (the
-  COUNTS and STAGES of the own standing, `Extend`), `StandingCodec.Stages`, `RivalImport.Stages` (a counted share of a rival is fetched and kept),
+  COUNTS, NEXT and STAGES of the own standing, `Choose`, `StartStage`, and `WithOwn`, by which a late share corrects a finished stage), `StandingCodec.Stages`, `RivalImport.Stages` (a counted share of a rival is fetched and kept),
   `ParsekRaceStageEnd` and `RaceSetupDialog.Stages` (the dialog), `SpaceRaceText.Stages`. The dialog and the window ask `RaceSyncDriver` (`Finals`, `WaitsFor`,
-  `CanExtend`, `Extend`, `StopPlaying`). The page for joining shows the end the game has now, from the standings in the folder.
-- **New rule** (owner, 2026-12-28 23:53 UTC): a winner is declared at the end, waiting for nobody, and the next stage starts when two players have chosen it. The design has it;
-  the build still has the rule before it (one player extends once everybody has synced).
+  `CanChoose`, `OwnChoice`, `Offer`, `Choose`, `StopPlaying`). The page for joining shows the end the game has now, from the standings in the folder.
+- **Changed while it was built** (owner, 2026-12-28 23:53 to 23:57 UTC): two players start a stage; the winner is final when everybody has synced or the next stage starts; a late share still
+  changes the finished stage ("if Bogdan ends up as the winner later, we change the results of stage 1"), with one correction and one message and nothing more. An agent with a clean context looked for a
+  better rule on his wish and came to the same one; from it come the wait for only those who were in the last stage, and the message that names every stage changed.
 - **What the player gets:** design 7.10 "Stages" and "The dialog at the end of a stage", with cases 19a to 19h.
 - **The steps:**
   1. One pure function for the ends: the date in `race.cfg` and every extension in the applied standings, own ones included, made into one line of ends by the rules of 7.10 ("Two at once"). It answers which ends have passed,
@@ -382,8 +383,8 @@ Owner: "we need notification messages in the color of the player when they do so
   players when the points gained count, and in 76, 64 and 58% when they add up. Holding ships back over an end (2,000 games) lifts the chance in the next stage from 50 to at most 66% (2 players)
   with points gained, and does nothing with points that add up. At 20 hours of play in a stage each player still gains about 750 points in the
   fourth (970 in the first); at 40 hours the table runs dry there.
-- **Not part of it:** a PC clock set back behind an end can still change a result until somebody extends (6.5); whether that is worth a rule of its own is looked at
-  after this.
+- **Not part of it:** a PC clock set back behind an end can still change the result of a game that nobody goes on with (6.5, todo MP-CLOCK-SET-BACK-AFTER-END); a rule of its own
+  for that is a later item.
 - **Size:** L. **Depends on:** the end-date messages. **PC:** a lane.
 
 ### R7-11 A multiplayer save opens only with Parsek

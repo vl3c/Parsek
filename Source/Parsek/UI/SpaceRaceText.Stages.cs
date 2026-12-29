@@ -15,17 +15,20 @@ namespace Parsek
         internal const string WholeGameHover = "The points of all stages together.";
 
         internal const string PlayStage = "Play another stage";
-        internal const string PlayStageAbout = "Sets a new end date for everybody. The points of the new stage start at 0.";
+        internal const string PlayStageAbout = "You choose its end date. It starts when one more player chooses it too, and everybody starts at 0 points.";
         internal const string PlayOn = "Play on without points";
-        internal const string PlayOnAbout = "As before, with your rivals. If somebody sets a new end date later, these flights count for that stage.";
+        internal const string PlayOnAbout = "As before, with your rivals. If two players start another stage later, you are in it, with what you flew since the end.";
+        internal const string PlayStageNow = "You choose its end date. It starts at once for everybody, at 0 points.";
+        internal const string PlayStageAgain = "Changes the end date you proposed.";
+        internal const string PlayOnTakesBack = "Takes back your choice. ";
         internal const string StopHere = "Stop here";
         internal const string StopHereAbout = "Saves the game and goes to the main menu. You keep your points and can come back at any time.";
         internal const string Stopping = "Syncing what you flew. Then the game goes to the main menu.";
         internal const string OwnFirst = "What you flew has to be synced first.";
         internal const string StageEndUnreadable = "Write the end like this: 2027-01-31 20:00.";
-        internal const string StageNotNow = "Not now: somebody has to sync first, or the next stage was started already.";
+        internal const string StageNotNow = "Not now: what you flew has to be synced first, or the next stage has started already.";
         internal const string NotSaved = "The game could not be saved, so it stays open.";
-        internal const string StageLength = "The new end is at least a week and at most half a year from now. It holds for everybody and cannot be changed.";
+        internal const string StageLength = "The new end is at least a week and at most half a year from now. You can change it until the stage starts.";
 
         /// <summary>The stages have something to say beside the winner's line: there is more than one.</summary>
         internal static bool HasStages(SpaceRaceView view)
@@ -41,15 +44,18 @@ namespace Parsek
             return last.Stage == 1 ? winner : winner + " " + WholeGame(view, "with ") + ".";
         }
 
-        private static string Wins(RaceStageView stage, bool isSoFar = false)
+        /// <summary>While somebody has not synced since the end nobody has won yet: <c>So far Ana leads with 122 points.</c></summary>
+        private static string Wins(RaceStageView stage)
         {
             List<string> names = stage.Winners.ConvertAll(Name);
-            string before = isSoFar ? "So far " : "", what = stage.Stage == 1 ? "" : " this stage";
+            string soFar = stage.IsSettled ? "" : "So far ", what = stage.Stage == 1 ? "" : " this stage";
             if (names.Count == 0)
-                return before + (isSoFar ? "nobody" : "Nobody") + (stage.Stage == 1 ? " has points." : " gained points in this stage.");
+                return soFar + (stage.IsSettled ? "Nobody" : "nobody") + (stage.Stage == 1 ? " has points." : " gained points in this stage.");
             string points = PointsOf(stage.Winners[0].Gained);
-            return names.Count == 1 ? before + names[0] + " wins" + what + " with " + points + "."
-                : (isSoFar ? "So far joint winners" : "Joint winners") + (stage.Stage == 1 ? ": " : " of this stage: ") + RaceText.Listed(names) + ", " + points + " each.";
+            if (names.Count == 1)
+                return soFar + names[0] + (stage.IsSettled ? " wins" : " leads") + what + " with " + points + ".";
+            return stage.IsSettled ? "Joint winners" + (stage.Stage == 1 ? ": " : " of this stage: ") + RaceText.Listed(names) + ", " + points + " each."
+                : soFar + RaceText.Listed(names) + " lead" + what + ", " + points + " each.";
         }
 
         /// <summary><c>Whole game: Ana leads, 191 points</c>.</summary>
@@ -66,9 +72,9 @@ namespace Parsek
         internal static string StageLine(RaceStageView stage)
         {
             List<string> names = stage.Winners.ConvertAll(Name);
-            return "To " + stage.End.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture) + ": " + (names.Count == 0
+            return "To " + stage.End.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture) + ": " + (stage.IsSettled ? "" : "so far ") + (names.Count == 0
                 ? "nobody " + (stage.Stage == 1 ? "had" : "gained") + " points"
-                : RaceText.Listed(names) + " won, " + PointsOf(stage.Winners[0].Gained) + (names.Count == 1 ? "" : " each"));
+                : RaceText.Listed(names) + (stage.IsSettled ? " won, " : names.Count == 1 ? " leads, " : " lead, ") + PointsOf(stage.Winners[0].Gained) + (names.Count == 1 ? "" : " each"));
         }
 
         internal static string StageLineHover(RaceStageView stage, bool isShown)
@@ -112,7 +118,7 @@ namespace Parsek
         {
             RaceStageView last = view.Stages[view.Stages.Count - 1];
             string text = last.Stage == 1 ? "The game has ended." : "Stage " + last.Stage.ToString(Ic) + " has ended.";
-            text += " " + Wins(last, waitsFor.Count > 0);
+            text += " " + Wins(last);
             string others = Others(last), missing = NotArrived(last);
             if (others.Length > 0)
                 text += " " + others + ".";
@@ -124,11 +130,29 @@ namespace Parsek
             return missing.Length > 0 ? text + "\n" + missing : text;
         }
 
-        /// <summary>Why no new end can be set yet.</summary>
-        internal static string WaitingFor(SpaceRaceView view, List<string> waitsFor)
+        /// <summary>
+        /// What the players chose so far, in a line of its own: <c>Ana wants to play another stage, until 28 Feb 2027, 20:00.</c> Empty
+        /// while nobody chose another stage.
+        /// </summary>
+        /// <param name="own">The end that this player chose; null for none.</param>
+        /// <param name="offer"><see cref="RaceStages.OfferTo"/>.</param>
+        internal static string Choices(SpaceRaceView view, DateTime? own, StageOffer offer, DateTime now)
         {
-            List<string> rivals = waitsFor.FindAll(id => !IsLocal(view, id));
-            return rivals.Count == 0 ? OwnFirst : "Waiting for " + RaceText.Listed(NamesOf(view, rivals)) + " to sync.";
+            if (offer != null)
+                return NamesOf(view, new List<string> { offer.By })[0] + " wants to play another stage"
+                    + (offer.To.HasValue ? ", until " + RaceSetupText.LocalTime(offer.To.Value) + "." : ". The end date has to be a new one.");
+            if (own == null)
+                return "";
+            string until = RaceSetupText.LocalTime(own.Value);
+            return RaceSync.IsFarEnough(own.Value, now) ? "You chose another stage, until " + until + ". It starts when one more player chooses it too."
+                : "You chose another stage, but its end, " + until + ", is less than a week away now.";
+        }
+
+        /// <summary>What the first button of the dialog does.</summary>
+        internal static string PlayStageDoes(DateTime? own, StageOffer offer)
+        {
+            return offer == null ? own.HasValue ? PlayStageAgain : PlayStageAbout
+                : offer.To.HasValue ? "Starts it now for everybody, until " + RaceSetupText.LocalTime(offer.To.Value) + ". Everybody starts at 0 points." : PlayStageNow;
         }
 
         private static List<string> NamesOf(SpaceRaceView view, List<string> players)
@@ -136,7 +160,7 @@ namespace Parsek
             return players.ConvertAll(id =>
             {
                 RacePlayerBlock player = view.Players.Find(p => p.PlayerId == id);
-                return player == null ? "a rival" : Name(player);
+                return player == null ? "A rival" : Name(player);
             });
         }
 

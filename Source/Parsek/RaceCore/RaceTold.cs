@@ -23,8 +23,8 @@ namespace Parsek
         internal string[] Players;
         /// <summary>The hash of who holds what and of everybody's points.</summary>
         internal string Held;
-        /// <summary>The player knows that everybody has synced since, so the game can go on.</summary>
-        internal bool CanGoOn;
+        /// <summary>The player knows that nobody was missing any more, so that those are the winners for good.</summary>
+        internal bool IsSettled;
     }
 
     /// <summary>
@@ -43,8 +43,10 @@ namespace Parsek
         private const string KeyPlayers = "players";
         private const string KeyHeld = "held";
         private const string KeyAt = "at";
-        private const string KeyCanGoOn = "canGoOn";
+        private const string KeySettled = "settled";
         private const string KeyGoesOnTo = "goesOnTo";
+        private const string KeyOffer = "offer";
+        private const string NodeWon = "WON";
         private const string NodeReached = "REACHED";
         private const string NodePlayer = "PLAYER";
         private const string KeyRows = "rows";
@@ -57,6 +59,12 @@ namespace Parsek
 
         /// <summary>The end of the last extension that the player knows of, as its stamp; null before the first.</summary>
         internal string GoesOnTo;
+
+        /// <summary>By the stamp of an end that the game went on from: who won there, as the player knows it; ids with a comma between them.</summary>
+        internal readonly SortedDictionary<string, string> Won = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The last choice of a rival for another stage that the player was told: the end it follows, the rival's id and the new end.</summary>
+        internal string Offer;
 
         /// <summary>
         /// By player id: the ladder rows in which this player knows the other one's date. A row stays when the date
@@ -93,7 +101,7 @@ namespace Parsek
         {
             if (node == null)
                 return null;
-            var told = new RaceTold { GoesOnTo = node.GetValue(KeyGoesOnTo) };
+            var told = new RaceTold { GoesOnTo = node.GetValue(KeyGoesOnTo), Offer = node.GetValue(KeyOffer) };
             foreach (ConfigNode row in node.GetNodes(NodeRow))
             {
                 double ut;
@@ -108,8 +116,13 @@ namespace Parsek
                 told.End = new RaceToldEnd
                 {
                     At = end.GetValue(KeyAt), Winners = List(end, KeyWinners), Players = List(end, KeyPlayers), Held = end.GetValue(KeyHeld),
-                    CanGoOn = end.GetValue(KeyCanGoOn) == bool.TrueString,
+                    IsSettled = end.GetValue(KeySettled) == bool.TrueString,
                 };
+            foreach (ConfigNode won in node.GetNodes(NodeWon))
+            {
+                if (won.HasValue(KeyAt))
+                    told.Won[won.GetValue(KeyAt)] = won.GetValue(KeyWinners) ?? "";
+            }
             ConfigNode reached = node.GetNode(NodeReached);
             if (reached == null)
                 return told;
@@ -140,11 +153,19 @@ namespace Parsek
                 end.AddValue(KeyWinners, string.Join(",", End.Winners));
                 end.AddValue(KeyPlayers, string.Join(",", End.Players));
                 end.AddValue(KeyHeld, End.Held);
-                if (End.CanGoOn)
-                    end.AddValue(KeyCanGoOn, bool.TrueString);
+                if (End.IsSettled)
+                    end.AddValue(KeySettled, bool.TrueString);
             }
             if (GoesOnTo != null)
                 node.AddValue(KeyGoesOnTo, GoesOnTo);
+            if (Offer != null)
+                node.AddValue(KeyOffer, Offer);
+            foreach (KeyValuePair<string, string> stage in Won)
+            {
+                ConfigNode won = node.AddNode(NodeWon);
+                won.AddValue(KeyAt, stage.Key);
+                won.AddValue(KeyWinners, stage.Value);
+            }
             if (Reached != null)
             {
                 ConfigNode reached = node.AddNode(NodeReached);

@@ -13,7 +13,7 @@ namespace Parsek
         /// <summary>How long before the end the first message comes.</summary>
         internal static readonly TimeSpan Ahead = TimeSpan.FromHours(1);
         /// <summary>
-        /// Outside a flight the look at the shared folder within a minute of the end names the winner
+        /// Outside a flight the look at the shared folder within a minute of the end shows the result
         /// (<see cref="RaceMessages"/>). For so long the second message waits, and is not said when that one is.
         /// </summary>
         internal static readonly TimeSpan ResultWait = TimeSpan.FromSeconds(90);
@@ -78,7 +78,7 @@ namespace Parsek
             }
             awaited = null;
             return IsNew(end.Value, ref PassedOf) && resultOf != end
-                ? "Time is up: the end date of this game has passed. The next sync names the winner" : null;
+                ? "Time is up: the end date of this game has passed. The next sync shows the result" : null;
         }
 
         private bool IsNew(DateTime end, ref string said)
@@ -95,7 +95,7 @@ namespace Parsek
             int minutes = Math.Max(1, (int)Math.Round((end - now).TotalMinutes));
             return "This game ends in " + (minutes == 60 ? "1 hour" : minutes == 1 ? "1 minute"
                     : minutes.ToString(CultureInfo.InvariantCulture) + " minutes")
-                + ", at " + end.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + ". Only what is synced by then counts";
+                + ", at " + end.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + ". Only what you have finished by then counts";
         }
     }
 }

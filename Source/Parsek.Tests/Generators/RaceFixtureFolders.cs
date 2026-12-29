@@ -17,7 +17,7 @@ namespace Parsek.Tests.Generators
         {
             { "campaign-noretakes", CampaignNoRetakes },
             { "campaign-rival", CampaignRival },
-            { "campaign-rival-stopped", CampaignRivalStopped },
+            { "campaign-rival-goes-on", CampaignRivalGoesOn },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "friend-loops", FriendLoops },
@@ -178,15 +178,16 @@ namespace Parsek.Tests.Generators
         }
 
         /// <summary>
-        /// The same race for the end of a stage (RACE-57): Bob has a station in orbit, and then he stopped playing, so
-        /// nobody waits for him when the game goes on.
+        /// The same race for the end of a stage (RACE-57, which ends the game at 19:00 of that day): Bob has a station in orbit
+        /// from before the end. After it he chose another stage, whose last day is long past when Ana comes.
         /// </summary>
-        private static RaceFolderBuilder CampaignRivalStopped()
+        private static RaceFolderBuilder CampaignRivalGoesOn()
         {
             RaceFolderBuilder race = CampaignStart();
             race.Players[1]
                 .Fly(ToOrbit(2, "bob-station", 1000, 9000, "Bob Station", VesselSnapshotBuilder.RelaySatellite("Bob Station", 7)))
-                .Reaches("Kerbin/Orbit", 1200, "bob-station").Share("2026-12-22T18:30:00Z").Stops().Share("2026-12-22T19:00:00Z");
+                .Reaches("Kerbin/Orbit", 1200, "bob-station").Share("2026-12-22T18:30:00Z")
+                .Chooses("2026-12-22T19:00:00Z", "2026-12-30T20:00:00Z").Share("2026-12-22T19:30:00Z");
             return race;
         }
 

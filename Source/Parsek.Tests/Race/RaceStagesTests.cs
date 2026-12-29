@@ -63,9 +63,16 @@ namespace Parsek.Tests.Race
         public void OfTwoAtOnce_TheEarlierHolds_AndTheLowerNumberCounts()
         {
             AssertLine("bogdan>30(ana3,bogdan7,carol2)",
-                Of(Ana, Row(Ana, First, Third, Ana, 3, Bogdan, 7, Carol, 2)), Of(Bogdan, Row(Bogdan, First, Second, Ana, 4, Bogdan, 7)), Of(Carol));
+                Of(Ana, Row(Ana, First, Third, Ana, 3, Bogdan, 7, Carol, 2)), Of(Bogdan, Row(Bogdan, First, Second, Ana, 4, Bogdan, 7, Carol, 4)), Of(Carol));
             // The same end twice.
             AssertLine("ana>30(ana3,bogdan7)", Of(Ana, Row(Ana, First, Second, Ana, 3)), Of(Bogdan, Row(Bogdan, First, Second, Bogdan, 7)));
+        }
+
+        /// <summary>What a player's own standing says of an end holds for that player against all others, also that nothing counts.</summary>
+        [Fact]
+        public void WhatThePlayersOwnSays_Counts()
+        {
+            AssertLine("ana>30(bogdan8,carol2)", Of(Ana, Row(Ana, First, Second, Bogdan, 7, Carol, 2)), Of(Bogdan, Row(Ana, First, Second, Ana, 1, Bogdan, 8, Carol, 3)));
         }
 
         [Fact]
@@ -73,7 +80,7 @@ namespace Parsek.Tests.Race
         {
             StageRow one = Row(Ana, First, Second, Ana, 3), other = Row(Bogdan, First, Second);
             other.Counted[Ana] = new CountingShare { Seq = 3, Proof = "a-smaller-one" };
-            foreach (var order in new[] { new[] { Of(Ana, one), Of(Bogdan, other) }, new[] { Of(Bogdan, other), Of(Ana, one) } })
+            foreach (var order in new[] { new[] { Of(Carol, one), Of(Bogdan, other) }, new[] { Of(Bogdan, other), Of(Carol, one) } })
                 Assert.Equal("a-smaller-one", RaceStages.Of(First, order).Extensions[0].Counted[Ana].Proof);
         }
 
@@ -112,6 +119,7 @@ namespace Parsek.Tests.Race
             row.Counted[Me] = new CountingShare { Seq = 4, Proof = Proof };
             row.Counted[Rival] = new CountingShare { Seq = 9, Proof = OtherProof };
             standing.Stages.Add(row);
+            standing.Next = new StageChoice { From = Second, To = Third };
             return standing;
         }
 
@@ -131,6 +139,7 @@ namespace Parsek.Tests.Race
             StageRow row = Assert.Single(back.Stages);
             Assert.Equal(new object[] { First, Second, Rival, First.AddHours(3) }, new object[] { row.From, row.To, row.By, row.MadeAt });
             Assert.Equal(standing.Stages[0].Counted, row.Counted);
+            Assert.Equal(new[] { Second, Third }, new[] { back.Next.From, back.Next.To });
             Assert.Equal(StandingCodec.Write(standing, 1), StandingCodec.Write(back, 1));
 
             // It joined after the end.
@@ -148,6 +157,8 @@ namespace Parsek.Tests.Race
             var digests = new HashSet<string> { StandingCodec.Digest(standing) };
             standing.Stopped = false;
             Assert.True(digests.Add(StandingCodec.Digest(standing)));
+            standing.Next = null;
+            Assert.True(digests.Add(StandingCodec.Digest(standing)));
             standing.Stages.Clear();
             Assert.True(digests.Add(StandingCodec.Digest(standing)));
         }
@@ -162,6 +173,9 @@ namespace Parsek.Tests.Race
             Assert.Contains("seq", reason);
             standing = WithStages();
             standing.Stages[0].To = First;
+            Assert.Null(Back(standing, out reason));
+            standing = WithStages();
+            standing.Next.To = Second;
             Assert.Null(Back(standing, out reason));
             standing = WithStages();
             standing.Stages[0].By = "../x";
@@ -184,7 +198,7 @@ namespace Parsek.Tests.Race
             var view = new SpaceRaceView { Leaders = new List<RacePlayerBlock> { ana } };
             view.Players.AddRange(new[] { ana, bogdan, vera });
             var last = new RaceStageView { Stage = stage, End = First, Winners = new List<RacePlayerBlock> { stage == 1 ? ana : bogdan },
-                Missing = new List<string>(), Others = new List<RacePlayerBlock> { stage == 1 ? bogdan : ana, vera } };
+                IsSettled = true, Missing = new List<string>(), Others = new List<RacePlayerBlock> { stage == 1 ? bogdan : ana, vera } };
             view.Stages.Add(last);
             return view;
         }
@@ -194,14 +208,36 @@ namespace Parsek.Tests.Race
         {
             var nobody = new List<string>();
             Assert.Equal("The game has ended. Ana wins with 122 points. Bogdan 69, Vera 31.", SpaceRaceText.AtTheEnd(After(1), nobody));
-            Assert.Equal("The game has ended. So far Ana wins with 122 points. Bogdan 69, Vera 31.\nBogdan has not synced since the end, so this can still change.",
-                SpaceRaceText.AtTheEnd(After(1), new List<string> { "Bogdan" }));
+            SpaceRaceView waits = After(1);
+            waits.Stages[0].IsSettled = false;
+            Assert.Equal("The game has ended. So far Ana leads with 122 points. Bogdan 69, Vera 31.\nBogdan has not synced since the end, so this can still change.",
+                SpaceRaceText.AtTheEnd(waits, new List<string> { "Bogdan" }));
+            Assert.DoesNotContain("synced since", SpaceRaceText.AtTheEnd(waits, new List<string> { "Vera" }));
+            Assert.EndsWith(": so far Ana leads, 122 points", SpaceRaceText.StageLine(waits.Stages[0]));
+            waits.Stages[0].Winners.Add(waits.Players[1]);
+            Assert.Equal("So far Ana and Bogdan lead, 122 points each.", SpaceRaceText.Winner(waits));
+            waits.Stages[0].Winners.Clear();
+            Assert.Equal("So far nobody has points.", SpaceRaceText.Winner(waits));
             Assert.Equal("Stage 2 has ended. Bogdan wins this stage with 115 points. Ana 69, Vera 31.\nWhole game: Ana leads with 191 points.",
                 SpaceRaceText.AtTheEnd(After(2), nobody));
-            Assert.Equal("Waiting for Ana and Bogdan to sync.", SpaceRaceText.WaitingFor(After(1), new List<string> { "Ana", "Bogdan" }));
-            // What the player flew is not out yet: nobody else is to blame.
-            Assert.Equal(SpaceRaceText.OwnFirst, SpaceRaceText.WaitingFor(After(1), new List<string> { "Vera" }));
-            Assert.DoesNotContain("synced since", SpaceRaceText.AtTheEnd(After(1), new List<string> { "Vera" }));
+        }
+
+        [Fact]
+        public void TheDialog_SaysWhatWasChosen()
+        {
+            SpaceRaceView view = After(1);
+            string until = RaceSetupText.LocalTime(Second);
+            var offer = new StageOffer { By = "Ana", To = Second };
+            Assert.Equal("", SpaceRaceText.Choices(view, null, null, First));
+            Assert.Equal("Ana wants to play another stage, until " + until + ".", SpaceRaceText.Choices(view, null, offer, First));
+            Assert.Equal("You chose another stage, until " + until + ". It starts when one more player chooses it too.", SpaceRaceText.Choices(view, Second, null, First));
+            Assert.Contains("less than a week away", SpaceRaceText.Choices(view, Second, null, Second.AddDays(-1)));
+            Assert.Equal(SpaceRaceText.PlayStageAbout, SpaceRaceText.PlayStageDoes(null, null));
+            Assert.Equal(SpaceRaceText.PlayStageAgain, SpaceRaceText.PlayStageDoes(Second, null));
+            Assert.Equal("Starts it now for everybody, until " + until + ". Everybody starts at 0 points.", SpaceRaceText.PlayStageDoes(null, offer));
+            offer.To = null;
+            Assert.Equal("Ana wants to play another stage. The end date has to be a new one.", SpaceRaceText.Choices(view, null, offer, First));
+            Assert.Equal(SpaceRaceText.PlayStageNow, SpaceRaceText.PlayStageDoes(Second, offer));
         }
 
         [Fact]

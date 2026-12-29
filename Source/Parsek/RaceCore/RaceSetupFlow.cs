@@ -99,7 +99,7 @@ namespace Parsek
                     return page == RaceSetupPage.Closed ? RaceSetupPage.ChangePlayer : page;
                 case RaceSetupAct.Saved:
                     return page == RaceSetupPage.ChangeFolder || page == RaceSetupPage.ChangePlayer || page == RaceSetupPage.NewStage
-                        ? RaceSetupPage.Closed : page;
+                        || page == RaceSetupPage.StageEnd ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.WhatNext:
                     return page == RaceSetupPage.Closed ? RaceSetupPage.StageEnd : page;
                 case RaceSetupAct.NewStage:

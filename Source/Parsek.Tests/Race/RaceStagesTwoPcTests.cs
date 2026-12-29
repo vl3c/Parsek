@@ -114,9 +114,32 @@ namespace Parsek.Tests.Race
                 pc.Clock.SetUtc(now);
         }
 
-        private void Extends(string name, DateTime to)
+        private void Chooses(string name, DateTime to)
         {
-            Syncs(name, driver => Assert.True(driver.Extend(to), name + " cannot go on; waits for " + string.Join(",", driver.WaitsFor)));
+            Syncs(name, driver => Assert.True(driver.Choose(to), name + " cannot choose; waits for " + string.Join(",", driver.WaitsFor)));
+        }
+
+        /// <summary>One proposes the end, and the other accepts it.</summary>
+        private void StartStage(string first, string second, DateTime to)
+        {
+            Chooses(first, to);
+            Accepts(second, first, to);
+        }
+
+        private void Accepts(string name, string from, DateTime to)
+        {
+            Syncs(name, driver =>
+            {
+                Assert.Equal(from, NameOf(driver.Offer.By));
+                Assert.Equal(to, driver.Offer.To);
+                Assert.True(driver.Choose(driver.Offer.To));
+            });
+            Assert.Equal(to, pcs[name].Driver.CurrentEnd);
+        }
+
+        private int Said(string begin)
+        {
+            return said.Count(s => s.StartsWith(begin, StringComparison.Ordinal));
         }
 
         private Standing LatestOf(string name)
@@ -179,12 +202,16 @@ namespace Parsek.Tests.Race
         public void TheSecondStage_IsWonByThePointsGainedInIt()
         {
             FirstStageIsOver();
-            Extends(Ana, End.AddDays(30));
+            StartStage(Ana, Bogdan, End.AddDays(30));
             AllSync();
             Assert.Equal("1:Ana", WinnersOn(Bogdan));
-            Assert.Null(pcs[Bogdan].Driver.WaitsFor.FirstOrDefault());
-            Assert.Contains(said, s => s.Contains("Ana extended the game to "));
-            Assert.Single(said.Where(s => s.StartsWith("You extended the game to ")));
+            Assert.Empty(pcs[Bogdan].Driver.WaitsFor);
+            // In her color.
+            Assert.Single(said.Where(s => s.Contains(">Ana wants to play another stage, until ")));
+            Assert.DoesNotContain(said, s => s.Contains("Bogdan wants to play"));
+            Assert.Equal(2, Said("The next stage has started and ends on "));
+            // Both knew the winner already.
+            Assert.DoesNotContain(said, s => s.Contains(" won stage "));
 
             Reaches(Bogdan, Minmus, 40);
             AllSync();
@@ -205,35 +232,157 @@ namespace Parsek.Tests.Race
             Reaches(Bogdan, Duna, 60);
             AllSync();
             Assert.Equal("1:Ana", WinnersOn(Bogdan));
-            Extends(Bogdan, End.AddDays(30));
+            StartStage(Bogdan, Ana, End.AddDays(30));
             AllAt(End.AddDays(31));
             AllSync();
             Assert.Equal("1:Ana 2:Bogdan", WinnersOn(Ana));
             AssertAllAgree();
         }
 
-        /// <summary>Case 19c.</summary>
+        /// <summary>
+        /// Case 19c: Carol was away with flights from before the end. The others go on, and once Carol syncs the finished stage has
+        /// another winner. What she got there is no gain of the next stage, nor of the one after it.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhatWasFlownBeforeTheEnd_CountsThere_HoweverLateItComes(bool afterTheSecondStageToo)
+        {
+            Joins(Carol, '3');
+            Reaches(Ana, Orbit, 3);
+            AllSync();
+            store.SetOnline(Carol, false);
+            Reaches(Carol, Duna, 8);
+            Reaches(Carol, Landing, 7);
+            Syncs(Carol);
+            AllAt(End.AddDays(1));
+            AllSync(Ana, Bogdan);
+            Assert.Equal(new[] { Carol }, WaitsFor(Ana));
+            Assert.Equal("1:Ana", WinnersOn(Ana));
+            Assert.Equal(1, Said("The game has ended: so far Ana leads"));
+            Assert.Equal(1, Said("The game has ended: so far you lead"));
+            StartStage(Ana, Bogdan, End.AddDays(20));
+            AllSync(Ana, Bogdan);
+            Assert.Equal(1, Said("Ana won stage 1"));
+            Assert.Equal(1, Said("You won stage 1"));
+            Reaches(Bogdan, Minmus, 40);
+            AllSync(Ana, Bogdan);
+            if (afterTheSecondStageToo)
+            {
+                AllAt(End.AddDays(21));
+                AllSync(Ana, Bogdan);
+                // Carol was not in the second stage, as far as they know.
+                Assert.Empty(WaitsFor(Ana));
+                StartStage(Bogdan, Ana, End.AddDays(50));
+                AllSync(Ana, Bogdan);
+                Assert.Equal("1:Ana 2:Bogdan", WinnersOn(Ana));
+            }
+
+            store.SetOnline(Carol, true);
+            AllSync();
+            AllSync();
+            foreach (string name in pcs.Keys)
+                Assert.StartsWith("1:Carol", WinnersOn(name));
+            Assert.True(said.Count(l => l == "A late share changed stage 1: Carol wins it now") == 2, string.Join("\n", said));
+            Assert.Equal(2, Said("You won stage 1"));
+            Assert.Equal(2, Said("A late share changed"));
+            AllAt(End.AddDays(51));
+            AllSync();
+            foreach (string name in pcs.Keys)
+                Assert.Equal(afterTheSecondStageToo ? "1:Carol 2:Bogdan 3:" : "1:Carol 2:Bogdan", WinnersOn(name));
+            for (int stage = 1; stage < pcs[Ana].Driver.Finals.Count; stage++)
+            {
+                RaceFinal final = pcs[Ana].Driver.Finals[stage];
+                int carol = final.Board.Players.Select(p => p.DisplayName).ToList().IndexOf(Carol);
+                Assert.True(carol >= 0);
+                Assert.True(final.Gained[carol].IsNone);
+            }
+            AssertAllAgree();
+        }
+
+        /// <summary>Who chose the stage is in it, and waited for at its end, also when nothing was heard of them since.</summary>
         [Fact]
-        public void TheNewEnd_WaitsForWhoHasNotSyncedSinceTheEnd()
+        public void WhoChoseAStage_IsWaitedForAtItsEnd()
+        {
+            FirstStageIsOver();
+            Chooses(Ana, End.AddDays(30));
+            Accepts(Bogdan, Ana, End.AddDays(30));
+            AllAt(End.AddDays(31));
+            Syncs(Bogdan);
+            Syncs(Bogdan);
+            Assert.Equal(new[] { Ana }, WaitsFor(Bogdan));
+            AllSync();
+            Assert.Empty(WaitsFor(Bogdan));
+        }
+
+        /// <summary>Nothing went on yet: then a late share changes the final board, and the winner is final with the last one.</summary>
+        [Fact]
+        public void TheWinner_IsFinal_OnceEverybodyHasSynced()
         {
             Reaches(Ana, Orbit, 3);
             AllSync();
             AllAt(End.AddDays(1));
             Syncs(Ana);
-            Assert.Equal(new[] { Bogdan }, WaitsFor(Ana));
-            Assert.False(pcs[Ana].Driver.Extend(End.AddDays(30)));
-            Syncs(Bogdan);
             Syncs(Ana);
-            Assert.True(pcs[Ana].Driver.CanExtend);
-            Assert.False(pcs[Ana].Driver.Extend(End.AddDays(7)), "less than 7 days ahead");
-            Assert.False(pcs[Ana].Driver.Extend(End.AddDays(200)), "more than half a year ahead");
-            Assert.True(pcs[Ana].Driver.Extend(End.AddDays(9)));
+            Assert.Equal(1, Said("The game has ended: so far you lead"));
+            Assert.Equal(0, Said("Everybody has synced"));
+            Syncs(Bogdan);
+            Assert.Equal(1, Said("The game has ended: Ana wins"));
+            Syncs(Ana);
+            Syncs(Ana);
+            Assert.Equal(1, Said("Everybody has synced: you win"));
+        }
+
+        /// <summary>Cases 19g and 19h.</summary>
+        [Fact]
+        public void OnePlayerAlone_StartsNothing_AndAChoiceCanBeTakenBack()
+        {
+            FirstStageIsOver();
+            RaceSyncDriver ana = pcs[Ana].Driver;
+            Assert.True(ana.CanChoose);
+            Assert.False(ana.Choose(End.AddDays(7)), "less than 7 days ahead");
+            Assert.False(ana.Choose(End.AddDays(200)), "more than half a year ahead");
+            Chooses(Ana, End.AddDays(20));
+            AllSync();
+            Assert.Equal(End.AddDays(20), pcs[Ana].Driver.OwnChoice);
+            Assert.Equal(End, pcs[Bogdan].Driver.CurrentEnd);
+            Syncs(Ana, driver => Assert.True(driver.Choose(null)));
+            AllSync();
+            Assert.Null(pcs[Ana].Driver.OwnChoice);
+            Assert.Null(pcs[Bogdan].Driver.Offer);
+
+            Chooses(Ana, End.AddDays(20));
+            AllAt(End.AddDays(15));
+            Syncs(Bogdan, driver =>
+            {
+                Assert.Null(driver.Offer.To);
+                Assert.True(driver.Choose(End.AddDays(40)));
+            });
+            Assert.Equal(End.AddDays(40), pcs[Bogdan].Driver.CurrentEnd);
+            AllSync();
+            Assert.Equal(End.AddDays(40), pcs[Ana].Driver.CurrentEnd);
+        }
+
+        /// <summary>Case 19d: they chose before they heard of each other.</summary>
+        [Fact]
+        public void TwoWhoChoseOnTheirOwn_StartAtTheNextSync_WithTheEarlierEnd()
+        {
+            FirstStageIsOver();
+            store.SetOnline(Ana, false);
+            Chooses(Ana, End.AddDays(40));
+            Chooses(Bogdan, End.AddDays(20));
+            store.SetOnline(Ana, true);
+            AllSync();
+            foreach (string name in pcs.Keys)
+                Assert.Equal(End.AddDays(20), pcs[name].Driver.CurrentEnd);
+            AssertAllAgree();
         }
 
         /// <summary>Case 19c: stopped before the end. The points stay.</summary>
         [Fact]
         public void WhoStopped_IsNotWaitedFor_UntilTheyPlayAgain()
         {
+            Joins(Carol, '3');
             Reaches(Bogdan, Orbit, 3);
             AllSync();
             Syncs(Bogdan, driver =>
@@ -244,10 +393,10 @@ namespace Parsek.Tests.Race
             Assert.True(pcs[Bogdan].Driver.IsStopDone);
             pcs[Bogdan].LeaveScene(true);
             AllAt(End.AddDays(1));
-            Syncs(Ana);
+            AllSync(Ana, Carol);
             Assert.Empty(WaitsFor(Ana));
             Assert.Equal("1:Bogdan", WinnersOn(Ana));
-            Extends(Ana, End.AddDays(30));
+            StartStage(Ana, Carol, End.AddDays(30));
 
             // Case 19f.
             AllAt(End.AddDays(5));
@@ -255,7 +404,7 @@ namespace Parsek.Tests.Race
             Reaches(Bogdan, Landing, 9);
             AllSync();
             AllAt(End.AddDays(31));
-            Syncs(Ana);
+            AllSync(Ana, Carol);
             Assert.Equal(new[] { Bogdan }, WaitsFor(Ana));
             AllSync();
             Assert.Empty(WaitsFor(Ana));
@@ -263,31 +412,35 @@ namespace Parsek.Tests.Race
             AssertAllAgree();
         }
 
-        /// <summary>Case 19d.</summary>
+        /// <summary>Two start it with Carol before they hear of each other.</summary>
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public void OfTwoNewEndsAtOnce_TheEarlierHolds(bool bogdanFlewInBetween)
         {
             FirstStageIsOver();
+            Joins(Carol, '3');
+            AllSync();
+            Chooses(Carol, End.AddDays(40));
+            AllSync();
             store.SetOnline(Ana, false);
             if (bogdanFlewInBetween)
             {
                 Reaches(Bogdan, Minmus, 40);
                 Syncs(Bogdan);
             }
-            Extends(Bogdan, End.AddDays(40));
-            Extends(Ana, End.AddDays(20));
+            Accepts(Bogdan, Carol, End.AddDays(40));
+            Chooses(Ana, End.AddDays(20));
+            Assert.Equal(End.AddDays(20), pcs[Ana].Driver.CurrentEnd);
             store.SetOnline(Ana, true);
             AllSync();
             foreach (string name in pcs.Keys)
                 Assert.Equal(End.AddDays(20), pcs[name].Driver.CurrentEnd);
-            Assert.Contains(said, s => s.Contains("Ana extended the game to "));
             Assert.Equal("1:Ana", WinnersOn(Bogdan));
 
             AllAt(End.AddDays(21));
             AllSync();
-            Extends(Bogdan, End.AddDays(60));
+            StartStage(Bogdan, Ana, End.AddDays(60));
             AllSync();
             Assert.Equal(End.AddDays(60), pcs[Ana].Driver.CurrentEnd);
             AssertAllAgree();
@@ -298,9 +451,14 @@ namespace Parsek.Tests.Race
         public void AnEarlierEnd_HeardOfManySharesLater_StillFindsWhatCounted()
         {
             FirstStageIsOver();
+            Joins(Carol, '3');
+            AllSync();
+            Chooses(Carol, End.AddDays(90));
+            AllSync();
             store.SetOnline(Ana, false);
-            Extends(Ana, End.AddDays(9));
-            Extends(Bogdan, End.AddDays(90));
+            Chooses(Ana, End.AddDays(9));
+            Assert.Equal(End.AddDays(9), pcs[Ana].Driver.CurrentEnd);
+            Accepts(Bogdan, Carol, End.AddDays(90));
             Reaches(Bogdan, Minmus, 40);
             Syncs(Bogdan);
             // Nothing but the earlier end asks for this one: no date came with it.
@@ -317,7 +475,7 @@ namespace Parsek.Tests.Race
             }
             Reaches(Bogdan, Duna, 60);
             Syncs(Bogdan);
-            pcs[Ana].Clock.SetUtc(pcs[Bogdan].Clock.UtcNow);
+            AllAt(pcs[Bogdan].Clock.UtcNow);
             store.SetOnline(Ana, true);
             AllSync();
             AllSync();
@@ -335,50 +493,16 @@ namespace Parsek.Tests.Race
             AssertAllAgree();
         }
 
-        /// <summary>Bogdan stopped, comes back without the folder and goes on alone from the same end.</summary>
-        [Fact]
-        public void WhoStoppedAndGoesOnAlone_TakesTheOthersEnds_WhenTheyMeet()
-        {
-            FirstStageIsOver();
-            Joins(Carol, '3');
-            AllSync();
-            Syncs(Bogdan, driver => driver.StopPlaying(true));
-            Syncs(Ana);
-            store.SetOnline(Bogdan, false);
-            pcs[Bogdan].NewGame();
-            Extends(Bogdan, End.AddDays(10));
-            Extends(Ana, End.AddDays(20));
-            AllSync(Ana, Carol);
-            Reaches(Carol, Landing, 7);
-            AllSync(Ana, Carol);
-            AllAt(End.AddDays(21));
-            AllSync(Ana, Carol);
-            Assert.Empty(WaitsFor(Ana));
-            Extends(Carol, End.AddDays(50));
-            AllSync(Ana, Carol);
-            Assert.Equal("1:Ana 2:Carol", WinnersOn(Ana));
-
-            Reaches(Bogdan, Duna, 60);
-            store.SetOnline(Bogdan, true);
-            AllSync();
-            Assert.Equal(End.AddDays(50), pcs[Bogdan].Driver.CurrentEnd);
-            Assert.Equal("1:Ana 2:Carol", WinnersOn(Bogdan));
-            AllAt(End.AddDays(51));
-            AllSync();
-            Assert.Equal("1:Ana 2:Carol 3:Bogdan", WinnersOn(Ana));
-            AssertAllAgree();
-        }
-
         [Fact]
         public void AClockSetBackBetweenTwoExtensions_ChangesNoFinishedStage()
         {
             FirstStageIsOver();
-            Extends(Ana, End.AddDays(20));
+            StartStage(Ana, Bogdan, End.AddDays(20));
             AllSync();
             Reaches(Bogdan, Minmus, 40);
             AllAt(End.AddDays(21));
             AllSync();
-            Extends(Ana, End.AddDays(60));
+            StartStage(Ana, Bogdan, End.AddDays(60));
             AllSync();
             string before = string.Join("\n", pcs[Ana].Driver.Finals.Select(f => f.Describe()));
 
@@ -397,7 +521,7 @@ namespace Parsek.Tests.Race
         public void WhoJoinsLater_CanWinTheRunningStage()
         {
             FirstStageIsOver();
-            Extends(Ana, End.AddDays(30));
+            StartStage(Ana, Bogdan, End.AddDays(30));
             AllSync();
             Joins(Carol, '3');
             Reaches(Carol, Minmus, 12);

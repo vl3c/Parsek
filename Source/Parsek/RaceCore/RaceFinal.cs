@@ -29,6 +29,12 @@ namespace Parsek
         /// <summary>Of the players who count here or at an end before it, those whose standing did not arrive: their points are not known yet.</summary>
         internal readonly SortedSet<string> Missing = new SortedSet<string>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The players without whom it can still change (<see cref="RaceStages.WaitsFor"/>). Empty once everybody has synced, and at an end that the
+        /// game went on from: then the winners are declared.
+        /// </summary>
+        internal readonly List<string> WaitsFor = new List<string>();
+
         private RaceFinal(RaceBoard board, DateTime end, int stage, RaceFinal before)
         {
             Board = board;
@@ -152,6 +158,7 @@ namespace Parsek
                 return null;
             NoteShares(board, end);
             var final = new RaceFinal(board, end.Value, stages.CurrentStage, before);
+            final.WaitsFor.AddRange(stages.WaitsFor(players));
             if (before != null)
                 final.Missing.UnionWith(before.Missing);
             return final;

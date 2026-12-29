@@ -186,6 +186,8 @@ namespace Parsek.Tests.Generators
         private readonly List<RaceFault> faults = new List<RaceFault>();
         private readonly List<GameAction> milestones = new List<GameAction>();
 
+        private DateTime? endOfTheGame;
+
         /// <summary>The name, look and site of the next standing; the join record keeps the first ones.</summary>
         internal StandingLook Look;
 
@@ -303,10 +305,15 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
-        /// <summary>Every share from now on says that the player stopped playing (design 7.10).</summary>
-        internal RacePlayerBuilder Stops()
+        /// <summary>
+        /// Every share from now on is from after the end of the game, and says that the player chose another stage (design 7.10). The
+        /// folder's own <c>race.cfg</c> gets no end: staging writes it.
+        /// </summary>
+        internal RacePlayerBuilder Chooses(string end, string to)
         {
-            memory.Stopping = true;
+            endOfTheGame = RaceFolderBuilder.Utc(end);
+            memory.ChoiceMade = true;
+            memory.Choice = new StageChoice { From = endOfTheGame.Value, To = RaceFolderBuilder.Utc(to) };
             return this;
         }
 
@@ -375,6 +382,7 @@ namespace Parsek.Tests.Generators
             var inputs = new SyncInputs
             {
                 PlayerId = Id, RaceFormat = race.Manifest.RaceFormat, Look = Look, Memory = memory, Mirror = OwnMirror.Scan(mirror, Id),
+                Race = endOfTheGame.HasValue ? new RaceManifest { EndRealTime = endOfTheGame } : null,
             };
             SyncResult result = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Deriving)

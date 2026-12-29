@@ -958,7 +958,7 @@ class WriterSourceSyncTests(unittest.TestCase):
             value = re.search(r"\b(\w+)\.AddValue\((?:\w+\.)?(Key\w+),", line) \
                 or re.search(r"\bAddIfSet\((\w+), (Key\w+),", line)
             # A row that came in as a parameter is written for several nodes; the names above cover it.
-            if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks)\(", line):
+            if re.search(r"static void (?:WriteOrbit|AddNames|AddMarks|AddShare)\(", line):
                 at.pop("row", None)
             if "static void AddLaunches(" in line:
                 at["row"] = ("STANDING", "LOOPS", "LOOP")

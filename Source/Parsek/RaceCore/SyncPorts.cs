@@ -52,8 +52,12 @@ namespace Parsek
         internal List<RaceFinal> Finals;
         /// <summary><see cref="SyncResult.WaitsFor"/> of the last run.</summary>
         internal List<string> WaitsFor;
-        /// <summary><see cref="SyncResult.CanExtend"/> of the last run.</summary>
-        internal bool CanExtend;
+        /// <summary><see cref="SyncResult.CanChoose"/> of the last run.</summary>
+        internal bool CanChoose;
+        /// <summary>The player chose in this visit of the save what comes after the end; until then the newest own standing says it.</summary>
+        internal bool ChoiceMade;
+        /// <summary>That choice: another stage; null for none.</summary>
+        internal StageChoice Choice;
         /// <summary>The extension this player made, until it is in a standing.</summary>
         internal StageRow Extension;
         /// <summary>The player chose to stop, in this visit of the save: the standings say so until it is left.</summary>
@@ -237,10 +241,10 @@ namespace Parsek
         internal List<RaceFinal> Finals;
         /// <summary>The ends as this run knew them; null with <see cref="Board"/>.</summary>
         internal RaceStages Stages;
-        /// <summary>The players who have to sync before the game can go on, by id; null while a stage runs.</summary>
+        /// <summary><see cref="RaceFinal.WaitsFor"/> of <see cref="Final"/>; null while a stage runs.</summary>
         internal List<string> WaitsFor;
-        /// <summary>The player may set a new end.</summary>
-        internal bool CanExtend;
+        /// <summary>The player can choose another stage: the last one is over, and what counts for the player in it is said.</summary>
+        internal bool CanChoose;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<RaceMessage> Messages = new List<RaceMessage>();
         /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>

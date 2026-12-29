@@ -68,6 +68,8 @@ namespace Parsek
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
         private bool noteSync;
+        /// <summary>A stage that this player started is on its way out already.</summary>
+        private bool startSaid;
         /// <summary>The last line said of each kind: a poll a minute repeats most of them.</summary>
         private readonly Dictionary<string, string> said = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -80,13 +82,18 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.WaitsFor"/>; never null.</summary>
         internal List<string> WaitsFor => inputs?.Memory.WaitsFor ?? new List<string>();
-        /// <summary><see cref="SyncMemory.CanExtend"/>.</summary>
-        internal bool CanExtend => inputs != null && inputs.Memory.CanExtend;
+        /// <summary><see cref="SyncMemory.CanChoose"/>.</summary>
+        internal bool CanChoose => inputs != null && inputs.Memory.CanChoose;
+        /// <summary>The end of the next stage that this player chose, while it has not started; null when not.</summary>
+        internal DateTime? OwnChoice => inputs == null ? null : RaceSync.OwnChoice(inputs, inputs.Memory.Rivals.Stages)?.To;
+        /// <summary><see cref="RaceStages.OfferTo"/>; null while a stage runs.</summary>
+        internal StageOffer Offer => inputs?.Memory.Final == null || Board == null ? null
+            : inputs.Memory.Rivals.Stages.OfferTo(inputs.PlayerId, Board.Players, ports.Clock.UtcNow);
 
-        /// <summary><see cref="RaceSync.Extend"/>, and out with it.</summary>
-        internal bool Extend(DateTime to)
+        /// <summary><see cref="RaceSync.Choose"/>, and out with it.</summary>
+        internal bool Choose(DateTime? to)
         {
-            if (inputs == null || stopped || !RaceSync.Extend(inputs, to, ports.Clock.UtcNow))
+            if (inputs == null || stopped || !RaceSync.Choose(inputs, to, ports.Clock.UtcNow))
                 return false;
             RequestSyncNow();
             return true;
@@ -752,7 +759,11 @@ namespace Parsek
             inputs.Memory.Final = result.Final;
             inputs.Memory.Finals = result.Finals;
             inputs.Memory.WaitsFor = result.WaitsFor;
-            inputs.Memory.CanExtend = result.CanExtend;
+            inputs.Memory.CanChoose = result.CanChoose;
+            // A stage that this run started is for the others to know at once.
+            if (inputs.Memory.Extension != null && !startSaid)
+                RequestSyncNow();
+            startSaid = inputs.Memory.Extension != null;
             LogBoard(result);
         }
 

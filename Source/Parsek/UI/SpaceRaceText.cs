@@ -305,7 +305,7 @@ namespace Parsek
             if (view.End == null)
                 return "";
             if (KeepRule.IsAfterEnd(utcNow, view.End))
-                return view.Winners != null ? "Final" : "Ended";
+                return view.Winners != null && view.Stages[view.Stages.Count - 1].IsSettled ? "Final" : "Ended";
             TimeSpan left = view.End.Value - utcNow;
             return left.TotalDays >= 1 ? string.Format(Ic, "{0}d {1}h left", (int)left.TotalDays, left.Hours)
                 : left.TotalHours >= 1 ? string.Format(Ic, "{0}h {1}m left", left.Hours, left.Minutes)

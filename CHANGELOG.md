@@ -34,7 +34,7 @@ Not released yet.
   or takes a first from you, in their color, also after you were away. (MP-RACE-MESSAGES)
 - **When a multiplayer game's end date has passed, the winner is named, and you can play on.**
   Messages come an hour before it and when it passes, also in flight. (MP-RACE-END)
-- **After somebody won a multiplayer game, any player can start another stage** with a new end date;
+- **After a multiplayer game has ended, two players can start another stage** with a new end date;
   most points gained in it wins. The Space Race window lists who won each. (MP-STAGES)
 - **Your rivals' flights replay beside yours, on the map and in the Tracking Station too,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)

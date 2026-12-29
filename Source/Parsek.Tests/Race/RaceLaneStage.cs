@@ -219,6 +219,11 @@ namespace Parsek.Tests.Race
             end = RaceTimestamp.Format(DateTime.UtcNow.AddSeconds(seconds));
         }
 
+        protected void EndsAt(string stamp)
+        {
+            end = stamp;
+        }
+
         private string end;
 
         private void WriteEnd(string folder)
@@ -505,12 +510,16 @@ namespace Parsek.Tests.Race
         /// <summary><c>RaceCommand action=press</c>: the button is there, and it is pressed.</summary>
         protected void PressButton(string text)
         {
-            Assert.True(dialog != null && dialog.Page == (text == "Start" ? RaceSetupPage.NewStage : RaceSetupPage.StageEnd), "no dialog with " + text);
+            Assert.True(dialog != null && dialog.Page == (text == "Choose" ? RaceSetupPage.NewStage : RaceSetupPage.StageEnd), "no dialog with " + text);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildPressPayload(RaceSetupDialog.NamePrefix + dialog.Page, text)));
-            if (text == "Start")
+            if (text == "Choose")
                 dialog.StartStage(RaceSetupText.EndToOffer(DateTime.Now));
+            else if (text == SpaceRaceText.PlayStage)
+                dialog.PlayAnotherStage();
+            else if (text == SpaceRaceText.PlayOn)
+                dialog.PlayOn();
             else
-                dialog.Press(text == SpaceRaceText.PlayStage ? RaceSetupAct.NewStage : text == SpaceRaceText.StopHere ? RaceSetupAct.Stop : RaceSetupAct.Cancel);
+                dialog.Press(RaceSetupAct.Stop);
             for (int i = 0; text == SpaceRaceText.StopHere && i < 10 && !dialog.Left; i++)
             {
                 Step();

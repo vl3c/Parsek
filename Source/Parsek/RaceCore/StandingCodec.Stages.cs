@@ -3,12 +3,13 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
-    // What a standing says of the ends of the game (design 6.1, 7.10): what counts for its player at the last one, the
-    // extensions, and that the player stopped. All of it is left out of a standing that has nothing to say of it.
+    // What a standing says of the ends of the game (design 6.1, 7.10): what counts for its player at the last one, that the
+    // player chose another stage, the extensions, and that the player stopped. All of it is left out of a standing that has nothing to say of it.
     internal static partial class StandingCodec
     {
         internal const string KeyStopped = "stopped";
         internal const string NodeCounts = "COUNTS";
+        internal const string NodeNext = "NEXT";
         internal const string NodeStages = "STAGES";
         internal const string NodeStage = "STAGE";
         internal const string NodeCounted = "COUNTED";
@@ -31,14 +32,19 @@ namespace Parsek
                 if (s.Counts.Share.Seq >= s.Seq)
                     return Bad(KeySeq, out reason);
             }
+            ConfigNode next = node.GetNode(NodeNext);
+            if (next != null)
+            {
+                s.Next = new StageChoice();
+                if (!TryReadEnds(next, out s.Next.From, out s.Next.To, out reason))
+                    return false;
+            }
             foreach (ConfigNode child in Rows(node.GetNode(NodeStages), NodeStage))
             {
                 var row = new StageRow();
-                if (!TryReadStamp(child, KeyFrom, out row.From, out reason) || !TryReadStamp(child, KeyTo, out row.To, out reason)
+                if (!TryReadEnds(child, out row.From, out row.To, out reason)
                     || !TryReadStamp(child, KeyMadeAt, out row.MadeAt, out reason) || !TryReadPlayer(child, KeyBy, out row.By, out reason))
                     return false;
-                if (row.To <= row.From)
-                    return Bad(KeyTo, out reason);
                 foreach (ConfigNode counted in child.GetNodes(NodeCounted))
                 {
                     string id;
@@ -52,6 +58,12 @@ namespace Parsek
                 s.Stages.Add(row);
             }
             return true;
+        }
+
+        private static bool TryReadEnds(ConfigNode node, out DateTime from, out DateTime to, out string reason)
+        {
+            to = default(DateTime);
+            return TryReadStamp(node, KeyFrom, out from, out reason) && TryReadStamp(node, KeyTo, out to, out reason) && (to > from || Bad(KeyTo, out reason));
         }
 
         private static bool TryReadStamp(ConfigNode node, string key, out DateTime utc, out string reason)
@@ -85,6 +97,12 @@ namespace Parsek
                 if (s.Counts.Share.Seq != 0)
                     AddShare(counts, s.Counts.Share);
             }
+            if (s.Next != null)
+            {
+                ConfigNode next = node.AddNode(NodeNext);
+                next.AddValue(KeyFrom, RaceTimestamp.Format(s.Next.From));
+                next.AddValue(KeyTo, RaceTimestamp.Format(s.Next.To));
+            }
             if (s.Stages.Count == 0)
                 return;
             ConfigNode stages = node.AddNode(NodeStages);
@@ -104,10 +122,10 @@ namespace Parsek
             }
         }
 
-        private static void AddShare(ConfigNode node, CountingShare share)
+        private static void AddShare(ConfigNode row, CountingShare share)
         {
-            node.AddValue(KeySeq, Number(share.Seq));
-            node.AddValue(KeyProof, share.Proof);
+            row.AddValue(KeySeq, Number(share.Seq));
+            row.AddValue(KeyProof, share.Proof);
         }
     }
 }

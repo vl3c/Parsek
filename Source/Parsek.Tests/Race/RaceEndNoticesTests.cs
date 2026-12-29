@@ -12,12 +12,12 @@ namespace Parsek.Tests.Race
     public class RaceEndNoticesTests : IDisposable
     {
         private static readonly DateTime End = new DateTime(2026, 12, 30, 19, 0, 0, DateTimeKind.Utc);
-        private const string Passed = "Time is up: the end date of this game has passed. The next sync names the winner";
+        private const string Passed = "Time is up: the end date of this game has passed. The next sync shows the result";
         private RaceEndNotices notices = new RaceEndNotices();
 
         private static string Soon(string left, DateTime end)
         {
-            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what is synced by then counts";
+            return "This game ends in " + left + ", at " + end.ToLocalTime().ToString("HH:mm") + ". Only what you have finished by then counts";
         }
 
         private string At(double secondsToEnd, bool inFlight = true, DateTime? end = null)

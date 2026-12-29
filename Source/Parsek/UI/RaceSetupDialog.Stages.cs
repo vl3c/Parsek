@@ -14,7 +14,7 @@ namespace Parsek
         /// <summary>What the page says now; another text makes it anew.</summary>
         private string stageText;
         private RaceBoard stageBoard;
-        private bool stageCanExtend;
+        private bool stageCanChoose;
         private string newEnd;
 
         internal void AskWhatNext()
@@ -28,43 +28,63 @@ namespace Parsek
         private SpaceRaceView ReadStage()
         {
             stageBoard = session.Sync.Board;
-            stageCanExtend = session.Sync.CanExtend;
+            stageCanChoose = session.Sync.CanChoose;
             SpaceRaceView view = session.Runtime.View();
             return view?.Winners == null ? null : view;
         }
 
-        private static string StageText(SpaceRaceView view, List<string> waitsFor, bool canExtend, out string blocked)
+        /// <param name="about">What the first button does, or why it does nothing yet.</param>
+        private string StageText(SpaceRaceView view, out string about)
         {
-            blocked = canExtend ? null : SpaceRaceText.WaitingFor(view, waitsFor);
-            return SpaceRaceText.AtTheEnd(view, waitsFor);
+            RaceSyncDriver sync = session.Sync;
+            about = sync.CanChoose ? SpaceRaceText.PlayStageDoes(sync.OwnChoice, sync.Offer) : SpaceRaceText.OwnFirst;
+            string choices = SpaceRaceText.Choices(view, sync.OwnChoice, sync.Offer, DateTime.UtcNow);
+            return SpaceRaceText.AtTheEnd(view, sync.WaitsFor) + (choices.Length > 0 ? "\n" + choices : "");
         }
 
         private List<DialogGUIBase> StageEndPage()
         {
-            string blocked, text = StageText(ReadStage(), session.Sync.WaitsFor, session.Sync.CanExtend, out blocked);
-            stageText = text + "|" + blocked;
+            string does, text = StageText(ReadStage(), out does);
+            stageText = text + "|" + does;
+            bool hasChosen = session.Sync.OwnChoice.HasValue;
             // Names stand as they were typed.
-            DialogGUILabel said = WhiteLabel(text), about = WhiteLabel(blocked ?? SpaceRaceText.PlayStageAbout);
+            DialogGUILabel said = WhiteLabel(text), about = WhiteLabel(does);
             typedText.Add(said);
             typedText.Add(about);
             return new List<DialogGUIBase>
             {
                 said,
-                Choice(SpaceRaceText.PlayStage, RaceSetupAct.NewStage, about, blocked == null),
-                Choice(SpaceRaceText.PlayOn, RaceSetupAct.Cancel, WhiteLabel(SpaceRaceText.PlayOnAbout), true),
+                Choice(SpaceRaceText.PlayStage, PlayAnotherStage, about, session.Sync.CanChoose),
+                Choice(SpaceRaceText.PlayOn, PlayOn, WhiteLabel((hasChosen ? SpaceRaceText.PlayOnTakesBack : "") + SpaceRaceText.PlayOnAbout), true),
                 Choice(SpaceRaceText.StopHere, RaceSetupAct.Stop, WhiteLabel(SpaceRaceText.StopHereAbout), true),
             };
         }
 
+        /// <summary>Accepts the end that a rival chose, or asks for one.</summary>
+        internal void PlayAnotherStage()
+        {
+            DateTime? to = session.Sync.Offer?.To;
+            Press(to.HasValue && session.Sync.Choose(to) ? RaceSetupAct.Saved : RaceSetupAct.NewStage);
+        }
+
+        internal void PlayOn()
+        {
+            if (session.Sync.OwnChoice.HasValue)
+                session.Sync.Choose(null);
+            Press(RaceSetupAct.Cancel);
+        }
+
         private List<DialogGUIBase> NewStagePage()
         {
-            newEnd = newEnd ?? RaceSetupText.EndToOffer(DateTime.Now);
+            DateTime? own = session.Sync.OwnChoice;
+            newEnd = newEnd ?? (own.HasValue && RaceSync.IsFarEnough(own.Value, DateTime.UtcNow) ? RaceSetupText.EndToType(own.Value.ToLocalTime())
+                : RaceSetupText.EndToOffer(DateTime.Now));
             return new List<DialogGUIBase>
             {
                 WhiteLabel(SpaceRaceText.StageLength),
                 FieldRow("Ends on (your time):", newEnd, "2027-01-31 20:00", 16, text => newEnd = text),
                 WhiteLabel(() => changeAnswer),
-                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Start", () => StartStage(newEnd))),
+                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Choose", () => StartStage(newEnd))),
             };
         }
 
@@ -73,7 +93,7 @@ namespace Parsek
             DateTime? end;
             string problem = !RaceSetupText.TryReadEnd(typed, out end) || end == null ? SpaceRaceText.StageEndUnreadable
                 : !RaceSync.IsStageLength(end.Value, DateTime.UtcNow) ? SpaceRaceText.StageLength
-                : !session.Sync.Extend(end.Value) ? SpaceRaceText.StageNotNow : null;
+                : !session.Sync.Choose(end.Value) ? SpaceRaceText.StageNotNow : null;
             if (problem == null)
                 Press(RaceSetupAct.Saved);
             else
@@ -105,7 +125,7 @@ namespace Parsek
                     LeaveGame();
                 return;
             }
-            if (session.Sync.Board == stageBoard && session.Sync.CanExtend == stageCanExtend)
+            if (session.Sync.Board == stageBoard && session.Sync.CanChoose == stageCanChoose)
                 return;
             SpaceRaceView view = ReadStage();
             if (view == null)
@@ -114,8 +134,8 @@ namespace Parsek
                 Press(RaceSetupAct.Cancel);
                 return;
             }
-            string blocked;
-            if (Page == RaceSetupPage.StageEnd && StageText(view, session.Sync.WaitsFor, session.Sync.CanExtend, out blocked) + "|" + blocked != stageText)
+            string does;
+            if (Page == RaceSetupPage.StageEnd && StageText(view, out does) + "|" + does != stageText)
                 ShowOrStock(Popup);
         }
 

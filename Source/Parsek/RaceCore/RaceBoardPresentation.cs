@@ -110,6 +110,8 @@ namespace Parsek
         internal List<RacePlayerBlock> Others;
         /// <summary>The names of the players whose standing for it did not arrive; null for one without a name here.</summary>
         internal List<string> Missing;
+        /// <summary>The result is final: nobody is waited for (<see cref="RaceFinal.WaitsFor"/>).</summary>
+        internal bool IsSettled;
     }
 
     /// <summary>
@@ -179,7 +181,7 @@ namespace Parsek
                     .Select(p => BlockOf(ended.Board, ended.Gained, p, sites, race, view.Calendar, ownPlayerId, isShown)).ToList();
                 view.Stages.Add(new RaceStageView
                 {
-                    Stage = ended.Stage, End = ended.End, Winners = ended.Winners.ConvertAll(p => all[p]),
+                    Stage = ended.Stage, End = ended.End, Winners = ended.Winners.ConvertAll(p => all[p]), IsSettled = ended.WaitsFor.Count == 0,
                     Others = all.Where((b, p) => !ended.Winners.Contains(p)).OrderByDescending(b => b.Gained)
                         .ThenBy(b => b.DisplayName, StringComparer.Ordinal).ToList(),
                     Missing = ended.Missing.Select(id => now.Players.FirstOrDefault(p => p.PlayerId == id)?.DisplayName).ToList(),

@@ -9,6 +9,8 @@ namespace Parsek.Tests
     {
         internal static List<RaceFinal> All(RaceManifest race, IReadOnlyList<RacePlayerRecord> players, ICollection<string> bodies, DateTime now)
         {
+            foreach (RacePlayerRecord player in players.Where(p => p.Applied != null && p.Applied.Counts == null && race.EndRealTime.HasValue))
+                player.Applied.Counts = new StandingCounts { At = race.EndRealTime.Value, Share = new CountingShare { Seq = player.BeforeEnd?.Seq ?? 0 } };
             return RaceFinal.ComputeAll(race, RaceStages.Of(race.EndRealTime, players.Select(p => p.Applied)), players, bodies, now);
         }
 

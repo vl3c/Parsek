@@ -19,14 +19,41 @@ namespace Parsek
         internal CountingShare Share;
     }
 
+    /// <summary>A player chose another stage (<c>NEXT</c>, design 7.10): after this end, and until that one.</summary>
+    internal sealed class StageChoice
+    {
+        internal DateTime From, To;
+    }
+
+    /// <summary>What a rival's choice of another stage offers this player.</summary>
+    internal sealed class StageOffer
+    {
+        /// <summary>The rival's player id.</summary>
+        internal string By;
+        /// <summary>The end that the rival chose; null when it is too near by now, so this player has to choose one.</summary>
+        internal DateTime? To;
+    }
+
     /// <summary>One extension of the game (<c>STAGE</c>, design 7.10): it goes on from an end that has passed to a new one.</summary>
     internal sealed class StageRow
     {
         internal DateTime From, To, MadeAt;
-        /// <summary>The player who made it.</summary>
+        /// <summary>The player whose choice started it, being the second.</summary>
         internal string By;
-        /// <summary>By player id: what counts at <see cref="From"/>, for good. Who is not in it is not in that result.</summary>
+        /// <summary>By player id: what counts at <see cref="From"/>. Who is not in it is not in that result.</summary>
         internal readonly SortedDictionary<string, CountingShare> Counted = new SortedDictionary<string, CountingShare>(StringComparer.Ordinal);
+
+        /// <summary>The same with another standing of one player counting; number 0 for none.</summary>
+        internal StageRow With(string playerId, CountingShare share)
+        {
+            var row = new StageRow { From = From, To = To, MadeAt = MadeAt, By = By };
+            foreach (KeyValuePair<string, CountingShare> counted in Counted)
+                row.Counted.Add(counted.Key, counted.Value);
+            row.Counted.Remove(playerId);
+            if (share.Seq > 0)
+                row.Counted.Add(playerId, share);
+            return row;
+        }
     }
 
     /// <summary>
@@ -79,7 +106,7 @@ namespace Parsek
             List<StageRow> next;
             // Every extension ends after it begins, so the line does too.
             for (DateTime? end = firstEnd; end.HasValue && from.TryGetValue(end.Value, out next); end = line[line.Count - 1].To)
-                line.Add(Join(next, Holding(next, from)));
+                line.Add(Join(next, Holding(next, from), standings));
             bool isKnown = line.Count == 0 || standings.TrueForAll(s => s.Stopped || s.Stages.Exists(r => r.To == line[line.Count - 1].To));
             return new RaceStages(firstEnd, line, isKnown);
         }
@@ -97,8 +124,11 @@ namespace Parsek
             return best.To;
         }
 
-        /// <summary>One row of all that go on from one end: what counted there is asked of every one of them.</summary>
-        private static StageRow Join(List<StageRow> rows, DateTime to)
+        /// <summary>
+        /// One row of all that go on from one end. What counts there for a player is what their own says; while they have none,
+        /// what the others found.
+        /// </summary>
+        private static StageRow Join(List<StageRow> rows, DateTime to, List<Standing> standings)
         {
             StageRow maker = null;
             foreach (StageRow row in rows)
@@ -117,6 +147,15 @@ namespace Parsek
                         || counted.Value.Seq == known.Seq && string.CompareOrdinal(counted.Value.Proof, known.Proof) < 0)
                         joined.Counted[counted.Key] = counted.Value;
                 }
+            }
+            foreach (Standing standing in standings)
+            {
+                CountingShare share;
+                StageRow own = standing.Stages.Find(r => r.From == joined.From);
+                if (own == null)
+                    continue;
+                own.Counted.TryGetValue(standing.PlayerId, out share);
+                joined = joined.With(standing.PlayerId, share);
             }
             return joined;
         }
@@ -147,8 +186,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The players who have to sync before the game can go on from <see cref="CurrentEnd"/>, by id. Who said that they
-        /// stopped is waited for only when they named what counts for them, and it is not here yet; who never shared
+        /// The players without whom the result at <see cref="CurrentEnd"/> can still change, by id: those who have not synced since. At a
+        /// later end only of those who chose its stage or synced while it ran, or one who left long ago would be waited for at every end.
+        /// Who said that they stopped is one only when they named what counts for them, and it is not here yet; who never shared
         /// anything is not.
         /// </summary>
         internal List<string> WaitsFor(IEnumerable<RacePlayerRecord> players)
@@ -157,10 +197,18 @@ namespace Parsek
             foreach (RacePlayerRecord player in players)
             {
                 StandingCounts counts = CountsOf(player);
-                if (player.HasNewerShare || player.Applied != null && (counts != null ? !IsHere(player, counts.Share) : !player.Applied.Stopped))
+                bool wasHere = Extensions.Count == 0 || player.Applied != null && (player.Applied.Stages.Exists(r => r.To == CurrentEnd)
+                    || player.Applied.Next?.From == Extensions[Extensions.Count - 1].From);
+                if (player.HasNewerShare || player.Applied != null && (counts != null ? !IsHere(player, counts.Share) : !player.Applied.Stopped && wasHere))
                     missing.Add(player.PlayerId);
             }
             return missing;
+        }
+
+        /// <summary>The player's newest standing says what counts at <see cref="CurrentEnd"/>; so does one who never shared anything.</summary>
+        internal bool HasSaid(RacePlayerRecord player)
+        {
+            return player.Applied == null || CountsOf(player) != null;
         }
 
         /// <summary>What the player's newest standing says of <see cref="CurrentEnd"/>; null when nothing.</summary>
@@ -176,7 +224,28 @@ namespace Parsek
             return share.Seq == 0 || player.ProofOf?.Invoke(share.Seq) == share.Proof && player.StandingOf(share.Seq) != null;
         }
 
-        /// <summary>The extension from <see cref="CurrentEnd"/> that a player makes now. Only when <see cref="WaitsFor"/> names nobody.</summary>
+        /// <summary>
+        /// What the rivals' choices of another stage offer: the earliest end of theirs that is still far enough away. Null when none
+        /// of them chose one.
+        /// </summary>
+        internal StageOffer OfferTo(string playerId, IEnumerable<RacePlayerRecord> players, DateTime now)
+        {
+            StageOffer best = null;
+            foreach (RacePlayerRecord player in players)
+            {
+                StageChoice choice = player.PlayerId == playerId || player.Applied == null || player.Applied.Stopped ? null : player.Applied.Next;
+                if (choice == null || choice.From != CurrentEnd)
+                    continue;
+                DateTime? to = RaceSync.IsFarEnough(choice.To, now) ? choice.To : (DateTime?)null;
+                if (best == null || to.HasValue && !(best.To <= to))
+                    best = new StageOffer { By = player.PlayerId, To = to };
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// The extension from <see cref="CurrentEnd"/> that a player makes now. Of who has not synced since, what is here counts.
+        /// </summary>
         internal StageRow Extend(IEnumerable<RacePlayerRecord> players, DateTime to, string by, DateTime now)
         {
             // Whole seconds, as the file has them.

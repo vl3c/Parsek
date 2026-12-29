@@ -723,7 +723,12 @@ namespace Parsek
 
         private DialogGUIBase Choice(string text, RaceSetupAct act, DialogGUIBase about, bool leads)
         {
-            var button = new DialogGUIButton(text, () => Press(act), ControlWidth, ControlHeight, false)
+            return Choice(text, () => Press(act), about, leads);
+        }
+
+        private DialogGUIBase Choice(string text, Callback press, DialogGUIBase about, bool leads)
+        {
+            var button = new DialogGUIButton(text, press, ControlWidth, ControlHeight, false)
             {
                 OptionInteractableCondition = () => leads,
             };

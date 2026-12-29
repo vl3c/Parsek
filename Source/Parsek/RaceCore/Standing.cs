@@ -87,6 +87,8 @@ namespace Parsek
         internal readonly Dictionary<string, string> SeenProofs = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>What counts for the player at the last end that had passed; null while there is none, and once the game went on from it.</summary>
         internal StandingCounts Counts;
+        /// <summary>The player chose another stage, which has not started yet; null when not.</summary>
+        internal StageChoice Next;
         /// <summary>Every extension of the game that the writer knew, each going on from the end of the one before it.</summary>
         internal readonly List<StageRow> Stages = new List<StageRow>();
         /// <summary>The player chose to stop: nobody waits for the next share.</summary>

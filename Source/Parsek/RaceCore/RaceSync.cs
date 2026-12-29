@@ -57,14 +57,20 @@ namespace Parsek
             result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
             result.Finals = RaceFinal.ComputeAll(inputs.Race, stages, players, inputs.KnownBodies, ports.Clock.UtcNow);
             result.Final = result.Finals.Count == stages.CurrentStage ? result.Finals[result.Finals.Count - 1] : null;
-            result.WaitsFor = result.Final != null ? stages.WaitsFor(players) : null;
-            result.CanExtend = result.WaitsFor != null && result.WaitsFor.Count == 0 && inputs.Memory.Extension == null;
+            result.WaitsFor = result.Final?.WaitsFor;
+            result.CanChoose = result.WaitsFor != null && !result.WaitsFor.Contains(inputs.PlayerId) && inputs.Memory.Extension == null
+                && stages.HasSaid(players.Find(p => p.PlayerId == inputs.PlayerId));
             if (result.Final != null)
                 RaceFinal.NoteShares(result.Board, stages.CurrentEnd);
             if (result.Board != null && result.ImportHold == null
                 && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !inputs.Memory.Rivals.AwaitsFirstOnes
                     && !IsOwnEndOnItsWay(inputs, result)))
-                Tell(inputs, result);
+            {
+                if (result.CanChoose)
+                    StartStage(inputs, stages, players, ports.Clock.UtcNow);
+                result.CanChoose &= inputs.Memory.Extension == null;
+                Tell(inputs, result, ports.Clock.UtcNow);
+            }
         }
 
         /// <summary>
@@ -78,12 +84,20 @@ namespace Parsek
                 && !KeepRule.IsAfterEnd(s.Value, EndOf(inputs)) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
         }
 
-        private static void Tell(SyncInputs inputs, SyncResult result)
+        private static void Tell(SyncInputs inputs, SyncResult result, DateTime now)
         {
             GameCalendar calendar;
             RaceCalendar.TryRead(inputs.Race.Calendar, out calendar);
             RaceNews news = RaceMessages.Since(inputs.Memory.Told ?? inputs.Told, result.Board, inputs.PlayerId, calendar,
-                inputs.Memory.Told == null, result.Final, new RaceMessages.StageNews { Stages = result.Stages, WaitsFor = result.WaitsFor });
+                inputs.Memory.Told == null, result.Final, new RaceMessages.StageNews
+                {
+                    Stages = result.Stages,
+                    Finals = result.Stages.Extensions.All(e => inputs.Mirror.Latest != null && inputs.Mirror.Latest.Stages.Exists(r => r.From == e.From))
+                        ? result.Finals : new List<RaceFinal>(),
+                    // Who chose the same already reads that it starts.
+                    Offer = result.Final != null && OwnChoice(inputs, result.Stages) == null
+                        ? result.Stages.OfferTo(inputs.PlayerId, result.Board.Players, now) : null,
+                });
             result.Told = news.Told;
             result.Messages.AddRange(news.Messages);
             LogSome(news.Changes, "Holder changed: ");
