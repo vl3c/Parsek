@@ -6,4 +6,4 @@ launches running. Its place on every frame is compared offline by `harness/tools
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FFL-151-kerbin-past-eve-out-of-moho-loop | operator by the calibration discipline (stock-minimal) | NOT FLOWN YET. A looped ship on the predicted ending of its recording: over the edge of the last planet's space and on round the Sun, two launches | D9 fast-forward, D11 reaim-lambert, D14 kerbin, eve, moho, scene-flight, sandbox |
+| FFL-151-kerbin-past-eve-out-of-moho-loop | operator by the calibration discipline (stock-minimal) | PASS `2026-12-29_0327`, 329 s: the ship crosses out of Moho's space with a gap of 0 m on both launches and is still followed 100,000 s later. A looped ship on the predicted ending of its recording: over the edge of the last planet's space and on round the Sun, two launches | D9 fast-forward, D11 reaim-lambert, D14 kerbin, eve, moho, scene-flight, sandbox |

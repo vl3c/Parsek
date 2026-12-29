@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-151-kerbin-past-eve-out-of-moho-loop"
 # =====================================================================================
 # A LOOPED SHIP WHOSE RECORDING ENDS ON THE WAY OUT OF ITS LAST PLANET FLIES ON ROUND THE SUN, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-29, NOT FLOWN YET (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-29, first flown the same day (PASS, 329 s) (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "The ship is always drawn"): after its last recording a ship goes on along the orbit
 # it was left on, through the spaces of moons and planets. Until 1.0.6 it stood still from the edge of Moho's space on.
