@@ -8,7 +8,8 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// One recording's ghost kept past its end, coasting on the orbit it ended on, because a
+    /// One recording's ghost kept past its end, coasting on the orbit it ended on or standing
+    /// where it landed (<see cref="Stands"/>), because a
     /// later recording of the same vessel owns the continuation (the whole mission is one
     /// continuous ghost playback, owner ruling 2026-11-29). Keyed by recording id, so a
     /// committed-list shift needs no reindex; the slot index is resolved each frame.
@@ -26,6 +27,8 @@ namespace Parsek
         public OrbitSegment Segment;
         public string SegmentSource;
         public bool EncodeEndAttitude;
+        /// <summary>The ship ended on the ground or the water: no orbit, the ghost stands there.</summary>
+        public bool Stands;
         public long OrbitCacheKey;
         public GhostPlaybackState State;
         public float ReachedTakeoverRealTime = float.NaN;
@@ -1011,7 +1014,8 @@ namespace Parsek
         private readonly List<Recording> coastCandidateScratch = new List<Recording>();
 
         /// <summary>
-        /// At a recording's completion: keep its ghost coasting on its end orbit when a later
+        /// At a recording's completion: keep its ghost coasting on its end orbit, or standing where it landed
+        /// (todo LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT), when a later
         /// recording of the same vessel owns the continuation. False (and the caller keeps
         /// today's end behaviour) for a loop, a ghost already gone, or no owning later recording.
         /// </summary>
@@ -1031,6 +1035,12 @@ namespace Parsek
             {
                 LogNoContinuationCoast(evt.Index, rec, watched, why);
                 return false;
+            }
+            if (rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed)
+            {
+                BeginContinuationCoast(evt.Index, rec, state, watched, takeoverIndex, takeoverUT,
+                    default(OrbitSegment), false, "none:" + rec.TerminalStateValue, stands: true);
+                return true;
             }
             if (!TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(evt.CurrentUT, rec.EndUT),
                     out OrbitSegment segment, out bool encode, out string segmentSource))
@@ -1109,7 +1119,8 @@ namespace Parsek
         }
 
         private void BeginContinuationCoast(int index, Recording rec, GhostPlaybackState state, bool watched,
-            int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource)
+            int takeoverIndex, double takeoverUT, OrbitSegment segment, bool encode, string segmentSource,
+            bool stands = false)
         {
             Recording takeover = RecordingStore.CommittedRecordings[takeoverIndex];
             continuationCoastSerial++;
@@ -1125,14 +1136,16 @@ namespace Parsek
                 Segment = segment,
                 SegmentSource = segmentSource,
                 EncodeEndAttitude = encode,
+                Stands = stands,
                 OrbitCacheKey = ContinuationCoastOrbitCacheKeyBase - continuationCoastSerial,
                 State = state,
             };
             continuationCoasts[rec.RecordingId] = coast;
             ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
-                "{0} past its end for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
+                "{0} for the later recording: #{1} \"{2}\" id={3} endUT={4:F1} until={5:F1} " +
                 "takeover=#{6} id={7} orbit={8} body={9}",
-                watched ? "Watch hold extended: the watched ghost coasts" : "Ghost coasts",
+                (watched ? "Watch hold extended: the watched ghost " : "Ghost ")
+                    + (stands ? "stands where it ended" : "coasts past its end"),
                 index, rec.VesselName, rec.RecordingId, rec.EndUT, takeoverUT,
                 takeoverIndex, takeover.RecordingId, segmentSource, segment.bodyName ?? "(none)"));
         }
@@ -1145,7 +1158,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Per frame, after the engine: draw each coasting ghost on its orbit, hand the watch to
+        /// Per frame, after the engine: draw each coasting ghost on its orbit or where it stands, hand the watch to
         /// the later recording once its ghost is drawn, or release the coast.
         /// </summary>
         internal void UpdateContinuationCoasts()
@@ -1194,6 +1207,11 @@ namespace Parsek
                 LogCoastPastTakeoverEnd(coast, index, takeoverIndex, currentUT, takeoverCompleted, takeoverDrawn);
                 if (step == ContinuationCoastStep.Hold)
                 {
+                    if (coast.Stands)
+                    {
+                        engine.DrawStandingGhost(index, committed[index], coast.State, currentUT);
+                        continue;
+                    }
                     PositionContinuationCoast(coast, index, currentUT);
                     ApplyContinuationCoastMeshVisibility(coast, index, currentUT);
                     continue;

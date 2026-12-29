@@ -4162,7 +4162,8 @@ namespace Parsek
                 return false;
             if (host.policy != null
                 && host.policy.continuationCoasts.TryGetValue(id, out ContinuationCoast coast))
-                return host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place, traj, coast.Takeover);
+                return coast.Stands ? TryResolveStandingPlace(id, out place)
+                    : host.Positioner.TryResolveOrbitPlace(coast.Segment, coast.OrbitCacheKey, currentUT, out place, traj, coast.Takeover);
             if (heldOrbitGhosts.TryGetValue(id, out HeldOrbitGhost held))
                 return host.Positioner.TryResolveOrbitPlace(held.Segment, held.OrbitCacheKey, currentUT, out place, traj);
             WatchedHoldGhost h = watchedHoldGhost;
@@ -4173,6 +4174,20 @@ namespace Parsek
             if (h.Placement != WatchedHoldPlacement.BodyFixed || !h.HasPose || h.Body == null)
                 return false;
             place = h.Body.GetWorldSurfacePosition(h.Lat, h.Lon, h.Alt);
+            return ParsekFlight.IsFiniteVector3d(place);
+        }
+
+        private static bool TryResolveStandingPlace(string recordingId, out Vector3d place)
+        {
+            place = Vector3d.zero;
+            Recording rec = RecordingStore.TryFindCommittedRecordingById(recordingId);
+            if (!RecordingEndpointResolver.TryGetRecordingEndpointCoordinates(
+                    rec, out string bodyName, out double lat, out double lon, out double alt))
+                return false;
+            CelestialBody body = FlightGlobals.GetBodyByName(bodyName);
+            if (body == null)
+                return false;
+            place = body.GetWorldSurfacePosition(lat, lon, alt);
             return ParsekFlight.IsFiniteVector3d(place);
         }
 

@@ -21,6 +21,15 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 not flown yet]
+
+- What the player sees: a ship lands and is left there, and a later flight takes it on, by a Fly from the Tracking Station, a switch or a docking of another ship. After a rewind the first flight replays, and at its end the ship was gone until the later flight began. A watched one went after 45 s.
+- Rule: a mission is one continuous replay (owner ruling 2026-11-29), and between two flights a ship is where it was left. In orbit it coasted there already (todo WATCH-END-CONTINUATION-COAST), and so did a landed one between two pieces of one chain (todo SHIP-GONE-IN-A-CHAIN-PAUSE).
+- Cause: no real ship comes at the end, because the end spawn belongs to the later flight. `ParsekPlaybackPolicy.TryStartContinuationCoast` keeps the ghost for that time, but it asked for an end orbit and gave up on a landed ship, and `SeamCarry` carries only the pieces of one chain. Shown without a flight on `rover-relay-recorded`: a rover's recording ends at UT 53.8, and the other rover docks with it at 218.
+- Fix: a ship that ended landed or splashed gets the same hold without an orbit (`ContinuationCoast.Stands`): `GhostPlaybackEngine.DrawStandingGhost` draws it at its recorded end each frame, with the warp and distance rules of a ghost inside its recording, and the later recording takes the ghost's place and the watch as it does from a coast.
+- Tests: `LandedShipBetweenFlightsTests` (linked and in a tree of its own, landed and splashed, watched and not, the recorded rovers). Lane FW-43.
+- Not changed, as for a pause in a chain: a ghost whose model was unloaded by distance when it ended does not come back during the pause, a flight scene entered in the middle of the pause shows nothing (a rewind INTO the pause does show the ship, lane RW-30), and the map, the Tracking Station and the Space Center do not draw it.
+
 ## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
 
 - Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.

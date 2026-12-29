@@ -32,12 +32,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// One frame of a ghost that stands where its recording ended until the next piece of its chain starts: placed
-        /// again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
+        /// One frame of a ghost that stands where its recording ended until the next piece of its chain
+        /// or the next flight of its ship starts: placed again, because the world's origin moves with the player's ship, and shown or hidden by the rules of a ghost
         /// inside its recording. No draw path runs for it, so a warp or a distance that hid it once would otherwise keep
         /// it hidden for the rest of a pause of any length.
         /// </summary>
-        private void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
+        internal void DrawStandingGhost(int i, IPlaybackTrajectory traj, GhostPlaybackState state, double currentUT)
         {
             if (positioner == null || !HasLoadedGhostVisuals(state))
                 return;

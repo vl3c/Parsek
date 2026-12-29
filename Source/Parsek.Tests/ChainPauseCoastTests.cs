@@ -308,7 +308,7 @@ namespace Parsek.Tests
             Assert.True(ShownAt(2004, 1f));
         }
 
-        private static UnityEngine.GameObject FakeLoadedGhost()
+        internal static UnityEngine.GameObject FakeLoadedGhost()
         {
             var ghost = (UnityEngine.GameObject)System.Runtime.Serialization.FormatterServices
                 .GetUninitializedObject(typeof(UnityEngine.GameObject));
@@ -317,7 +317,7 @@ namespace Parsek.Tests
             return ghost;
         }
 
-        private sealed class StandingWorld : IGhostPositioner
+        internal sealed class StandingWorld : IGhostPositioner
         {
             internal double Distance = 300;
             internal bool HasNoPlace;
