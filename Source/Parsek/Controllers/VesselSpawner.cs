@@ -60,7 +60,8 @@ namespace Parsek
             int index,
             string logContext,
             bool allowPreferredRotation = true,
-            bool stripEvaLadder = true)
+            bool stripEvaLadder = true,
+            Quaternion? groundTurn = null)
         {
             if (spawnSnapshot == null)
                 return;
@@ -87,7 +88,7 @@ namespace Parsek
                     snapshotLabel,
                     rotationBodyName,
                     rotationBodyRotation,
-                    surfaceRelativeRotation,
+                    TurnWithGround(groundTurn, surfaceRelativeRotation),
                     rotationSource);
             }
             else

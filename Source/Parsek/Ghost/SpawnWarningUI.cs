@@ -23,12 +23,15 @@ namespace Parsek
         private const string Tag = "SpawnWarning";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
+        /// <summary>The owner's text S2-G6 (2026-12-29).</summary>
+        internal const string StatusSpawnBlocked =
+            "Spawn blocked: something stands on its spot. It appears when the spot is clear.";
+
         /// <summary>
         /// Pure: compute chain status text for display in the recording list UI.
         /// Active chain: "Ghosted -- spawns at UT={SpawnUT:F0}"
         /// Terminated chain: "Ghosted -- chain terminated"
-        /// Blocked chain: "Spawn blocked -- waiting for clearance"
-        /// Walkback exhausted: "Spawn blocked -- spot occupied, appears when it clears"
+        /// Blocked chain: <see cref="StatusSpawnBlocked"/>
         /// </summary>
         internal static string FormatChainStatus(GhostChain chain, string vesselName)
         {
@@ -41,15 +44,11 @@ namespace Parsek
             string name = string.IsNullOrEmpty(vesselName) ? "(unknown)" : vesselName;
             string status;
 
-            if (chain.SpawnBlocked && chain.WalkbackExhausted)
+            if (chain.SpawnBlocked)
             {
-                // Operator ruling 2026-10-01: an exhausted chain-tip walkback keeps the ghost
-                // and keeps retrying, so nothing is abandoned and there is no placement UI.
-                status = "Spawn blocked -- spot occupied, appears when it clears";
-            }
-            else if (chain.SpawnBlocked)
-            {
-                status = "Spawn blocked -- waiting for clearance";
+                // Also after an exhausted walkback: the ghost stays and the spawn retries until the
+                // spot is clear (operator ruling 2026-10-01).
+                status = StatusSpawnBlocked;
             }
             else if (chain.IsTerminated)
             {

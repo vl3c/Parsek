@@ -87,7 +87,7 @@ namespace Parsek.Tests
             string status = SpawnWarningUI.FormatChainStatus(chain, "Station Alpha");
 
             Assert.Contains("blocked", status.ToLowerInvariant());
-            Assert.Contains("clearance", status);
+            Assert.Contains("appears when the spot is clear", status);
             Assert.Contains(logLines, l => l.Contains("[SpawnWarning]") && l.Contains("FormatChainStatus"));
         }
 

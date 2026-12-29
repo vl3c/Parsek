@@ -17,8 +17,13 @@ namespace Parsek
         /// box is then the cube that holds the craft at any attitude.</summary>
         public Quaternion? WorldRotation;
 
-        public SpawnBox(Bounds local, Quaternion? worldRotation)
+        /// <summary>The craft part by part, for the check of its recorded place; null when not known
+        /// or placed by an orbit.</summary>
+        public StandingShape Shape;
+
+        public SpawnBox(Bounds local, Quaternion? worldRotation, StandingShape shape = null)
         {
+            Shape = shape;
             Local = local;
             WorldRotation = worldRotation;
         }
@@ -101,7 +106,7 @@ namespace Parsek
                 && GhostVisualBuilder.TryParseVector3(vesselSnapshot.GetValue("CoM"), out Vector3 centreOfMass)
                 && !float.IsNaN(centreOfMass.sqrMagnitude) && !float.IsInfinity(centreOfMass.sqrMagnitude))
                 local.center -= centreOfMass;
-            return new SpawnBox(local, worldRotation);
+            return new SpawnBox(local, worldRotation, placedByOrbit ? null : ReadStandingShape(vesselSnapshot));
         }
 
         /// <summary>
