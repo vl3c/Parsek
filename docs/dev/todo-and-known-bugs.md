@@ -1809,7 +1809,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw~~ [FOUND 2026-12-28 by reading; mission loops, visual, low; FIXED 2026-12-29, lane FFL-163 not flown yet]
+## ~~LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw~~ [FOUND 2026-12-28 by reading; mission loops, visual, low; FIXED 2026-12-29, lane FFL-163 flown green 2026-12-29]
 
 - The rules (`route-and-loop-rules.md`, The ship is always drawn) draw the ghost of a station recorded in the flight when the real one is gone or was moved. "Moved" is only asked where the loop is timed by the station (`LoopStationApproachPlan.AsRecorded`); the check in the scenes knows only whether the vessel exists (`LoopStationAnchor.DecideIdentity`).
 - So a landed depot that was moved, or a station the loop is not timed by, still leaves the stretch between two visits undrawn. Not new: before LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK the stretch was never drawn at all.
@@ -3106,7 +3106,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 **Map**
 
 - MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP: a coast at the end of a recording that is reached from a flown path shows no line, only the icon.
-- GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN: a ghost the Director does not seed in that frame is still driven at loop time, off by the body's rotation.
+- ~~GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN: a ghost the Director does not seed in that frame is still driven at loop time, off by the body's rotation.~~ [FIXED 2026-12-29, flights of V24W, S1.6 and LH-3 owed] Seen in lane V24W (`2026-12-29_1941`, PARSEK-FAIL(anomaly): `icon-teleport` 7,029 km and `icon-off-orbit` 154.41 degrees in frame 11006): the probe left at Kerbin was placed again in the frame the map's refresh timer ran out. The placement drops the Director's seed, and the refresh after it put the recorded epoch back and drove it at loop time. Any ghost of a loop could meet that; since the probe is kept drawn at home this lane does. A refresh with no fresh seed now puts its orbit on the live clock too (`GhostMapPresence.PutUnseededOrbitOnLiveClock`). Tests: `LoopGhostFirstDriveTests.RefreshedInTheFrameItIsPlaced_...`, and the in-game `LoopGhostCreationFrameIconTest` refreshes in the frame of the placement.
 - LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: beside a station the map draws the recorded place and flight the live one: 48 m, 7.8 km and 11 km apart on the three recorded flights.
 
 **Loops and routes, near home**

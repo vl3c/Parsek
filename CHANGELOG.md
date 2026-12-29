@@ -36,6 +36,8 @@ Not released yet.
   with reaches another planet. (LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL)
 - **A looped or supply ship that lets a probe or stage go in orbit at another planet** no longer
   jumps as it gets there; both arrive together. (REAIM-LANDING-ARRIVAL-TURN)
+- **The map icon of a looped ship no longer shows in a wrong place** for one frame when a launch
+  starts. (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN)
 - **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
   (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **A depot you moved is drawn at its recorded place between two visits** of a looped mission, no

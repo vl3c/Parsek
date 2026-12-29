@@ -1056,7 +1056,9 @@ or `TracedPathTreatment`.
 - An orbit says which clock it is on by its own epoch: `ghostOrbitLiveClockEpoch` holds the epoch it
   was given with the shift in it, and the entry counts only while the orbit still carries that value
   (`IsOrbitOnLiveClock`). The icon drive without a fresh seed, the arc clip and the probe's fallback
-  clock read it. A refresh (`ApplyOrbitToVessel`) stores the recorded epoch: loop time again.
+  clock read it. A refresh (`ApplyOrbitToVessel`) with a fresh Director seed leaves the orbit to the seed's
+  drive; without one it puts its own orbit on the live clock (`PutUnseededOrbitOnLiveClock`, 2026-12-29): the
+  refresh timer can run out in the frame of a placement, which drops the seed.
 - Whoever puts a shifted epoch on a ghost's orbit marks it (`MarkOrbitOnLiveClock`); without the mark
   the next unseeded drive takes the shift off twice (todo GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN).
 

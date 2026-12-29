@@ -329,6 +329,43 @@ namespace Parsek.Tests
             Assert.Equal(0, GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(0, 50, units, 2050), 6);
         }
 
+        // catches: a refresh with no fresh Director seed that puts a further launch's vessel on the orbit its caller turned,
+        // which leaves out the knob's share, in place of the one the Director's next drive gives it.
+        [Fact]
+        public void ARefreshedLaunch_IsTurnedAsTheDirectorTurnsIt()
+        {
+            const uint pid = 70_222u;
+            const double live = 4500, head = 1500, shift = live - head; // behind the 1000 s added to launch 1
+            using (var bodies = new StockReaimBodies())
+            {
+                CelestialBody kerbin = bodies["Kerbin"];
+                var fall = new OrbitSegment
+                {
+                    startUT = 1400, endUT = 1900, epoch = 1400, bodyName = "Kerbin", isPredicted = true,
+                    semiMajorAxis = 640000, eccentricity = 0.12, meanAnomalyAtEpoch = 2.6
+                };
+                var rec = new Recording
+                {
+                    RecordingId = "falls", VesselName = "Falls", ExplicitStartUT = 0, ExplicitEndUT = 1900,
+                    TerminalStateValue = TerminalState.Destroyed, OrbitSegments = { fall }
+                };
+                RecordingStore.AddCommittedInternal(rec);
+                ((Dictionary<uint, int>)typeof(GhostMapPresence).GetField("vesselPidToRecordingIndex",
+                    BindingFlags.NonPublic | BindingFlags.Static).GetValue(null))[pid] = 0;
+                GhostMapPresence.NoteMapLoopUnits(SetOf(KnobUnit()));
+                GhostMapPresence.CurrentUTNow = () => live;
+
+                OrbitSegment byTheDirector = GhostMapPresence.TurnDisplayedSegmentForGhost(pid, fall, shift, kerbin, "test");
+                OrbitSegment byItsCaller = GhostPlaybackLogic.TurnMapTailSegment(rec, fall, shift, kerbin, "test");
+                Assert.True(Math.Abs(byItsCaller.longitudeOfAscendingNode - byTheDirector.longitudeOfAscendingNode) > 1.0);
+
+                var orbit = new Orbit { referenceBody = kerbin };
+                Assert.True(GhostMapPresence.PutUnseededOrbitOnLiveClock(pid, 10, orbit, fall, kerbin, shift, () => live));
+                Assert.Equal(byTheDirector.longitudeOfAscendingNode, orbit.LAN, 9);
+                Assert.Equal(fall.epoch + shift, orbit.epoch, 6);
+            }
+        }
+
         [Fact]
         public void LiveTimeOfTheLaunchDrawn_MovesForAnOlderLaunchOnly()
         {

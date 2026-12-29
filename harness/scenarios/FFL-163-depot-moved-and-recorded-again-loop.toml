@@ -3,7 +3,7 @@ id = "FFL-163-depot-moved-and-recorded-again-loop"
 # =====================================================================================
 # A DEPOT ON THE MUN THAT THE PLAYER MOVED IS DRAWN AT ITS OLD PLACE BETWEEN THE TWO TIMES THE FLIGHT RECORDED IT.
 # AUTHORED 2026-12-29. First flight `2026-12-29_1922` stopped at its first watch: 0.4 s after the jump the ship on the pad
-# still settled (`NOT_WHILE_MOVING_OVER_SURFACE`). Not flown to the end yet. Flown dry by `ReplayLaneSpecTests`.
+# still settled (`NOT_WHILE_MOVING_OVER_SURFACE`). Flown green `2026-12-29_1952`. Flown dry by `ReplayLaneSpecTests`.
 #
 # THE FLIGHT IS MADE UP: `mun-depot-moved-recorded-again` of `RetouchedFlights`: pad, dock with a depot on the ground of the Mun,
 # undock, three laps 50 km up. The depot is recorded until the ship is away and once more for 20 s, 1,800 s after the undock.
