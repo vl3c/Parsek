@@ -24,6 +24,8 @@ namespace Parsek.Tests.LoopRules
     internal sealed partial class ForgeWriter
     {
         internal const uint ProbePid = 2710513000u;
+        // The probes of one flight are numbered up from that one.
+        internal static bool IsProbe(Recording r) => r.VesselPersistentId >= ProbePid && r.VesselPersistentId < ProbePid + 100u;
         // Two ships that undock in orbit are sampled while they are near each other, then on rails.
         private const double NearSeconds = 60.0;
         private int probes;
