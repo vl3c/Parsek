@@ -38,13 +38,15 @@ namespace Parsek
                         ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out missing)
                         : pose.kind == ModPoseKind.LimitClip
                         ? BindModPoseClip(pose, module, prefab, modelRoot, modelNode, cloneMap, out missing)
+                        : pose.kind == ModPoseKind.LabArm
+                        ? BindLabArm(prefab, modelRoot, modelNode, cloneMap, out missing)
                         : pose.IsChoice
                         ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out missing)
                         : BindModPose(pose, module, saved, left, prefab.transform, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
                         LogModPartMiss(partName, persistentId, row.moduleName,
-                            $"no {(pose.kind == ModPoseKind.LimitClip ? "clip" : "transform")} '{missing}'");
+                            $"no {(pose.kind == ModPoseKind.LimitClip || pose.kind == ModPoseKind.LabArm ? "clip" : "transform")} '{missing}'");
                         continue;
                     }
                     if (info.limitClip != null && i + 1 < row.poses.Length && row.poses[i + 1].kind == ModPoseKind.ClipSpeed)
@@ -198,6 +200,28 @@ namespace Parsek
             info.spawnUnitsPerSecond = info.unitsPerSecond;
             info.maxValue = info.clipFull;
             info.minValue = 0.0;
+            return info;
+        }
+
+        /// <summary>A lab's robot arm; null when the model lacks one of its clips or a clip moves nothing.</summary>
+        private static ModPoseGhostInfo BindLabArm(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            missing = null;
+            int count = MepLabArm.Clips.Length;
+            var info = new ModPoseGhostInfo { armClips = new ModClipGhostInfo[count], armSeconds = new double[count] };
+            for (int c = 0; c < count; c++)
+            {
+                missing = MepLabArm.Clips[c];
+                ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), missing);
+                ModClipGhostInfo clip = samples == null ? null
+                    : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+                if (clip == null || clip.transforms.Count == 0) return null;
+                clip.kind = ModClipKind.Held;
+                info.armClips[c] = clip;
+                info.armSeconds[c] = samples.seconds;
+            }
+            info.transform = info.armClips[1].transforms[0].t;
             return info;
         }
 

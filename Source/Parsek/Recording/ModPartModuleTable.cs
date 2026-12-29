@@ -55,6 +55,11 @@ namespace Parsek
         /// property) and in the saved MODULE node. Unused by <see cref="ModPartStateFamily.HeatGlow"/>.
         /// </summary>
         internal string stateField;
+        /// <summary>The key the module saves <see cref="stateField"/> under, when it is not the field's name.</summary>
+        internal string savedStateKey;
+
+        /// <summary>The key of the state in the saved MODULE node.</summary>
+        internal string SavedStateKey => savedStateKey ?? stateField;
         /// <summary>The state texts of the on end (deployed, jettisoned, lit), '|' between two; case is ignored.</summary>
         internal string onValue = "True";
         /// <summary>The state texts of the off end, '|' between two. Any other text is no opinion.</summary>
@@ -257,7 +262,7 @@ namespace Parsek
         {
             if (module == null || string.IsNullOrEmpty(stateField)) return ModPartStateRead.Unreadable;
             if (transformField != null && module.GetValue(PanelKeptKey) == "True") return ModPartStateRead.Off;
-            return WithVeto(WithPresence(Classify(module.GetValue(stateField)),
+            return WithVeto(WithPresence(Classify(module.GetValue(SavedStateKey)),
                 presentField != null ? module.GetValue(presentField) : null),
                 vetoField != null ? module.GetValue(vetoField) : null);
         }
@@ -423,6 +428,8 @@ namespace Parsek
         internal const string MultiPointLightModuleName = "ModuleMultiPointSurfaceLight";
         /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
         internal const string FlexoTubeModuleName = "FlexoTube";
+        /// <summary>Orbital Material Science's exposure lab: a platform that folds out and a robot arm.</summary>
+        internal const string MepLabModuleName = "MEP_Module";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -885,7 +892,32 @@ namespace Parsek
                     },
                 },
             },
+            // Orbital Material Science's MEP-825 lab. Its clip names are fixed in its code, it saves its state
+            // under another name than the field's, and the state flips when a clip has ENDED: the platform goes
+            // by the way its clip was sent, the arm by the clip that runs (MepLabArm).
+            new ModPartModuleRow
+            {
+                moduleName = MepLabModuleName, family = ModPartStateFamily.Deploy,
+                stateField = MepLabStateField, savedStateKey = MepLabSavedStateKey,
+                onValue = "READY|RUNNING|ERROR_ON_START|ERROR_ON_STOP", offValue = "NOT_READY",
+                clipName = "Deploy", startMarked = true, ownClip = true, clipSpeedIsState = true,
+            },
+            new ModPartModuleRow
+            {
+                moduleName = MepLabModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        // Between the end of a clip and the flip of the state the old state still reads.
+                        kind = ModPoseKind.LabArm, targetField = MepLabStateField, savedKey = MepLabSavedStateKey,
+                        settleSeconds = 1.0,
+                    },
+                },
+            },
         };
+
+        private const string MepLabStateField = "MEPlabState";
+        private const string MepLabSavedStateKey = "Mep_State";
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
         private static readonly Dictionary<string, ModPartModuleRow[]> ByName = IndexRows();

@@ -29,6 +29,9 @@ namespace Parsek
         /// <summary>A KerBalloons balloon with its rope and cap. The target is <see cref="KerBalloonModule"/>'s
         /// state, read from several flags; <see cref="ModPoseRow.targetField"/> names the main one.</summary>
         Balloon,
+        /// <summary>The robot arm of a lab, which three clips move between four places. The target is
+        /// <see cref="MepLabArm"/>'s place, read from the clip that runs or from the module's state.</summary>
+        LabArm,
         /// <summary>Of several groups of objects only the one the target counts is shown.</summary>
         Show,
         /// <summary>The place on its texture that a label shows, by the text of the target.</summary>
@@ -124,6 +127,9 @@ namespace Parsek
         internal string unsetFlag, unsetGate;
         internal string[] unsetMethods;
 
+        /// <summary>LabArm: the key the module saves <see cref="targetField"/> under.</summary>
+        internal string savedKey;
+
         /// <summary>ClipPair: the clip, and the place in the row of the pose it is blended with.</summary>
         internal string clipName;
         internal int partner;
@@ -205,8 +211,8 @@ namespace Parsek
         internal int ordinal;
         internal ModPoseRow row;
         internal ModPartMember target;
-        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>);
-        /// null for every other pose.</summary>
+        /// <summary>A balloon's state, read from several members (<see cref="KerBalloonModule.BindState"/>), or
+        /// an arm's place (<see cref="MepLabArm.BindPlace"/>); null for every other pose.</summary>
         internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
         internal ModPartMember onlyWhile, busy;
@@ -234,9 +240,9 @@ namespace Parsek
         }
 
         /// <summary>Whether the module has the row's pose at all: its config names the transform. A clip
-        /// pair is the module's own and named in the row.</summary>
+        /// pair and a lab's arm are the module's own.</summary>
         internal static bool HasPose(ModPoseRow pose, object module)
-            => pose.kind == ModPoseKind.ClipPair
+            => pose.kind == ModPoseKind.ClipPair || pose.kind == ModPoseKind.LabArm
                 || !string.IsNullOrEmpty(ModPartMember.ReadText(module, pose.transformField));
 
         internal static bool ReadFlag(object module, string field)
@@ -262,6 +268,7 @@ namespace Parsek
         internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
         {
             if (pose.kind == ModPoseKind.Balloon) return KerBalloonModule.StateInNode(module);
+            if (pose.kind == ModPoseKind.LabArm) return MepLabArm.Place(module.GetValue(pose.savedKey), null);
             float? target = pose.ReadTarget(module.GetValue(pose.targetField));
             if (!target.HasValue) return null;
             if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
@@ -291,6 +298,7 @@ namespace Parsek
                 Func<float?> readState = null;
                 if (pose.kind == ModPoseKind.Balloon
                     && (readState = KerBalloonModule.BindState(module, out failure)) == null) continue;
+                if (pose.kind == ModPoseKind.LabArm) readState = MepLabArm.BindPlace(module, target);
                 if (entries == null) entries = new List<ModPartPoseEntry>();
                 entries.Add(new ModPartPoseEntry
                 {

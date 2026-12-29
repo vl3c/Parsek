@@ -50,6 +50,10 @@ namespace Parsek
         /// <summary>A KerBalloons balloon, posed by <see cref="GhostPlaybackLogic.UpdateKerBalloons"/>; null
         /// for every other pose.</summary>
         public KerBalloonGhost balloon;
+        /// <summary>LabArm: the clips of <see cref="MepLabArm.Clips"/> on this ghost and their lengths. The
+        /// target is then a point of <see cref="MepLabArm.SecondsAt"/>; null for every other kind.</summary>
+        public ModClipGhostInfo[] armClips;
+        public double[] armSeconds;
         /// <summary>The rate on the way to the rest; NaN when it is the same.</summary>
         public double backUnitsPerSecond = double.NaN;
 
@@ -135,6 +139,11 @@ namespace Parsek
             p.segmentRate = double.NaN;
             p.target = target;
         }
+
+        /// <summary>Pure: the target a recorded value stands for on this ghost.</summary>
+        internal static double ModPoseTargetOf(ModPoseGhostInfo p, float recorded)
+            => p.balloon != null ? KerBalloonModule.StateOf(recorded)
+                : p.armClips != null ? (float)MepLabArm.SecondsAt(recorded, p.armSeconds) : recorded;
 
         /// <summary>Pure: a clip's speed changes at <paramref name="ut"/>, from where it stands.</summary>
         internal static void SetModPoseSpeed(ModPoseGhostInfo p, float speed, double ut)
@@ -238,7 +247,7 @@ namespace Parsek
                     if (baseline.modPoseTargets[n].Key == p.speedOrdinal)
                         p.unitsPerSecond = p.spawnUnitsPerSecond = p.unitsPerSpeed * baseline.modPoseTargets[n].Value;
                 }
-                SetModPoseSpawn(p, saved);
+                SetModPoseSpawn(p, p.armClips != null ? (float)ModPoseTargetOf(p, saved) : saved);
                 if (p.balloon != null) DriveKerBalloon(state, p, KerBalloonFillAt(p, 0.0));
                 else if (MayWriteModPose(state, p)) WriteModPose(p, ModPoseShown(p, p.spawnTarget));
                 applied++;
@@ -290,9 +299,10 @@ namespace Parsek
             p.held = evt.value;
             p.refolded = false;
             if (p.folded) return GhostPartEventOutcome.Applied;
-            if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
+            if (p.target == ModPoseTargetOf(p, evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
-            SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
+            SendModPose(p, p.armClips != null ? ModPoseTargetOf(p, evt.value) : evt.value, evt.ut,
+                IsAtTrajectoryStart(evt, trajectoryStartUT));
             // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
             if (p.clip != null && since > 0.0) p.segmentRate = Math.Abs(p.target - p.segmentStartValue) / since;
             return GhostPartEventOutcome.Applied;
@@ -430,6 +440,14 @@ namespace Parsek
             if (p.limitClip != null)
             {
                 WriteModClip(p.limitClip, value / p.clipFull);
+                return;
+            }
+            if (p.armClips != null)
+            {
+                int clip = MepLabArm.ClipAt(value, p.armSeconds, out double position);
+                // The two jams move less than the way out does, so it puts the rest of the arm in its place first.
+                if (clip != 1) WriteModClip(p.armClips[1], clip == 0 ? 0.0 : 1.0);
+                WriteModClip(p.armClips[clip], position);
                 return;
             }
             if (p.groups != null || p.labels != null || p.heldClip != null)

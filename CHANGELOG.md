@@ -290,6 +290,8 @@ Not released yet.
   transition mods do. (REWATCH-HELD-SCENE-LOAD)
 - **Seamless is supported:** its camera moves stay, except where Parsek asks or reloads at once:
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
+- **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
+  replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
 
 ## 1.0.6
 

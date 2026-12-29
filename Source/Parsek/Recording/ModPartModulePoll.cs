@@ -525,7 +525,7 @@ namespace Parsek
         /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row and names no clip.</summary>
         internal static bool IsOneWay(ModPartModuleRow row, object module)
             => (row.oneWayField != null && ReadsTrue(module, row.oneWayField))
-                || (row.clipSpeedIsState && string.IsNullOrEmpty(ModPartMember.ReadText(module, row.clipField)));
+                || (row.clipSpeedIsState && string.IsNullOrEmpty(DeployClipOf(row, module)));
 
         /// <summary>The second clip the module's deploy plays with its first
         /// (<see cref="ModPartModuleRow.secondClipField"/>); null for none.</summary>
