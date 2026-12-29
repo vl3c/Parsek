@@ -85,6 +85,7 @@ DockedStay                              core
 DrawnTail                               with DrawnTail
 Driver                                  core
 EarlierLoopRun                          cut 1
+EarningsWindowCheck                     core
 EffectiveState                          core
 EligibilityInputs                       with ClimbToStation
 EndpointOwner                           cut 4

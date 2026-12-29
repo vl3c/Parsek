@@ -160,6 +160,16 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
+## ~~EARNINGS-CHECK-CUT-IN-MERGED-PAY: the commit's money check warns when a recording is cut within 0.1 s after a payout~~ [FOUND 2026-12-28 in a multiplayer lane, run `2026-12-28_2113`; log only, no money was wrong; FIXED 2026-12-28, unit test]
+
+- Seen: `Earnings reconciliation (funds): store delta=240000.0 vs ledger emitted delta=144000.0` for the piece before the cut and `0.0 vs 96000.0` for the one after it, each with an `[ERROR] Science reconcile dump (commit)`. Two milestones came 0.02 s apart and the optimizer cut the flight at the second one.
+- Cause: `GameStateStore.AddEvent` merges the pay of one reason within 0.1 s under the first one's time, so all of it stays with the first piece, while the later milestone moves to the second (`RetagEventsForSplitSecondHalf`). `ReconcileEarningsWindow` looked at each piece alone.
+- The money itself was right: a milestone's row carries its own reward, read from the milestone and not from the merged event (`GameStateEventConverter`), so a Re-Fly or a rewind of the second piece takes the milestone and its pay together.
+- Fix: a tree commit measures all its recordings first. Two that meet at a cut, with merged pay in the last 0.1 s before it and differences that cancel out, get one Verbose line; everything else warns as before.
+- Test: `OptimizerSplitCommitAttributionTests.CutInsideOneMergedPay_WarnsOnlyWhenThePiecesTogetherAreOff`.
+
+---
+
 ## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; flown at 2.5 times the same day; loops and routes, medium; the ground and the recording cuts are fixed, the owner's go for the rest is given]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
