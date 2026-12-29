@@ -870,11 +870,12 @@ namespace Parsek
             {
                 moduleName = KerbetrotterLight, family = ModPartStateFamily.Lamp, stateField = "animState",
             },
-            // The rover's airlock switches its windows and its tail lamps with one stock module each.
+            // A second lamp a stock module switches: the rover airlock's tail lamps beside its windows, the
+            // Spyglass's windows beside its spotlight.
             new ModPartModuleRow
             {
                 moduleName = ColorChangerModuleName, family = ModPartStateFamily.Lamp, stateField = "animState",
-                lampPartName = "Lynx.RearAirlock",
+                lampPartName = "Lynx.RearAirlock|WBI.Spyglass",
             },
             // Wild Blue Industries (MOLE 1.31, Pathfinder 1.45, Mk-33 1.3), the same classes in two libraries.
             // Skins, engine mounts and hatches: one group of several, chosen in the editor or on the part.

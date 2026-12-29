@@ -204,6 +204,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 | `WBICoolingTower` (smoke pipe) | its unfolding, and ModulePoseSet for the smoke | the pipe rises; its own emitters smoke while the real one did |
 | `WBILight`, `WBIGaslight`, `MOLEModuleLight` | `isDeployed`: LightOn / LightOff with the lamp's number | the clip `animationName` faded to its end: lights and glowing lens; colour and brightness the player picked, from the snapshot |
 | `ModuleAnimateGeneric` on Mk-33's two gears | `animSwitch`: the same | the same |
+| `ModuleColorChanger` on the Spyglass (cabin windows) | `animState`: the same, apart from its spotlight | the windows' glow |
 | `ModuleStatusLight` on the same gears (brake light) | `IsOn`: the same | the lens in the module's on or off colour |
 | `WBITextureSwitcher` | nothing | the objects it lists are left out as the mod leaves them |
 
@@ -211,7 +212,7 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 - A lamp's colour or brightness that changes in flight is not recorded; the replay keeps the one at the start of the recording. An older recording has no events of these modules and shows the part as it was at its start.
 - Known gaps: the pictures on logo panels are the default ones; the lamps of Pathfinder's sample arm (`WBILightController`) are not followed; with Angel-125's Decals, Mk-33 shows every decal and tile set. DockRotate would be a job of its own, and so would turning dishes and the other KerbalActuators motions.
 
-**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). In-game cells `WildBlueParts` (4, FLIGHT) and the lanes PP-152 to PP-155 are not flown yet.
+**Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). PP-152 (every part in every skin), PP-154 (Mk-33 alone) and PP-155 (the renamed drills) flew green on 2026-12-29. PP-153 (the deployed states and the in-game cells `WildBlueParts`, 4, FLIGHT) is not green yet.
 
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod

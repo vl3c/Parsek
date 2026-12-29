@@ -579,12 +579,16 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, Pathfinder and Mk-33 looked wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests, lanes PP-152 to PP-154 not flown yet]
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, Pathfinder and Mk-33 looked wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-152, PP-154 and PP-155 green 2026-12-29, PP-153 not yet]
 
 - Wrong before: a wet workshop drew tank and workshop at once, and its conversion was not recorded; all variants and logo panels were drawn; both sides of the Skylab solar panel showed; the lamps, Mk-33's landing and brake lights and the smoke pipe stayed dark or folded.
 - Fix: rows in `ModPartModuleTable` for each module, with the existing events ModulePoseSet and LightOn / LightOff, so no new event type. A lamp's ghost samples the module's own clip for the strength and colour of its lights. What each module replays: compatibility notes, "How the looks replay".
+- Found by the flights of 2026-12-29 and fixed:
+  - The wall of the MOBL in its white skin was white on replays and is grey on the real ship. Its model has two unlike materials called `MOLEWhite`. Stock's variants keep one material of each name, the first in the model, and write it to all others (`PartVariant.TryCopyMaterial`, `ModulePartVariants.ApplyVariant`, decompiled). The ghost of every part with variants now does the same (`GhostVisualBuilder.ApplyVariantNamesakeMaterials`).
+  - The Spyglass's cabin windows lit up with its spotlight. They are a stock colour changer with a switch of its own, and are now a lamp of their own (`ModPartModuleRow.lampPartName`). In a recording made before, they stay dark. A stock or modded part with both and no row still lights both by the spotlight.
 - OPEN, each small and cosmetic:
   - Tracking dishes do not turn.
+  - MOLE's retired Corvette engine (hidden in the parts list) has two covers for two sizes, each with a `ModuleJettison`; its mesh switch hides one. `PartStatePoller.PollJettisons` reads the hidden one as thrown, and an event covers the whole part, so the replay shows neither. An engine of another mod with two covers would do the same.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
   - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 

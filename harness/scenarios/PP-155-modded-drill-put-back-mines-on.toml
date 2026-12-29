@@ -27,8 +27,8 @@ tier = "operator"
 # (6) retry once. (7) count pinned 1. (8) operator, 220 s expected (MINE-9). (9) flight_efficiency.py
 # after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY): a mining rover whose drills are Wild Blue's renamed ones is recorded for half an hour, committed, rewound and put back by Real Spawn Control beside a second rover; its four drills run again and its tanks fill over another half hour of warp."
+# FLOWN: 2026-12-29_1606 PASS attempt 1, 205 s, aa45ee0939.
+description = "LIVE-PROVEN 2026-12-29 (todo RENAMED-DRILL-STOPS-AFTER-A-REPLAY): a mining rover whose drills are Wild Blue's renamed ones is recorded for half an hour, committed, rewound and put back by Real Spawn Control beside a second rover; its four drills run again and its tanks fill over another half hour of warp."
 instanceProfile = "modded-wildblue"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "warp-rails", "mod-support", "wild-blue", "modded-wildblue", "PP-155"]
 

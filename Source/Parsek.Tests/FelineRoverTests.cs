@@ -196,9 +196,22 @@ namespace Parsek.Tests
                 side.Events().Select(e => (e.ut, e.eventType, e.moduleIndex)));
         }
 
-        // A pod with two lit colour changers lists no lamp: only the airlock has a row for them.
+        // catches: Pathfinder's Spyglass showing lit windows on a replay when only its spotlight was on.
+        [Theory]
+        [InlineData("WBI.Spyglass", new[] { 3 })]
+        [InlineData("mk2LanderCabin.v2", null)]
+        public void WindowsBesideASpotlight_AreALampOfTheirOwn_OnTheNamedPartsAlone(string part, int[] numbered)
+        {
+            Part p = MakeVessel(part, Module<SwitchStub>(Look), Module<ModuleLight>("ModuleLight"), LampModule(Changer)).parts[0];
+            Assert.Equal(numbered, ModPartModulePoll.LampNumbers(p)?.ToArray());
+            Assert.Equal(1, ModPartLamps.StockLampIndex(p));
+            Assert.Equal(0, ModPartLamps.StockModLamp(p));
+        }
+
+        // A pod with two lit colour changers lists no lamp: only the airlock and the Spyglass have a row for them.
         [Theory]
         [InlineData(Airlock, true)]
+        [InlineData("WBI.Spyglass", true)]
         [InlineData("mk1pod", false)]
         public void TheSnapshot_ListsTheAirlocksTailLamps_AndNoPods(string part, bool listed)
         {
