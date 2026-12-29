@@ -20,17 +20,18 @@ tier = "nightly"
 #     (RealSpawn, the player's click path: an epoch-shift jump to the recording's end and
 #     the end spawn). The spawned miner's tanks must equal the end snapshot.
 #   * THE LOADED JUMP: the spawned miner is loaded, its converters still on (the snapshot
-#     carries IsActivated), and a TimeJump of about an hour follows. A Parsek jump is not
-#     production time (ConverterJumpPolicy, TA-6), so after the jump the tanks must STILL
-#     equal the end snapshot within 0.01: an hour of the rover's production (about 0.44 LF
-#     on MINE-2's flight) would break that, a few seconds of live play would not.
+#     carries IsActivated), and a TimeJump of about an hour follows. A Parsek jump is working
+#     time for a ship that is there, as stock time warp is (owner ruling 2026-12-29), so a few
+#     seconds of 1x after it stock has worked the 3670 s off: about 4.27 Ore, as this lane's first
+#     flight measured for a catch-up of the same length. A few seconds of live play alone make
+#     under 0.01. Until 2026-12-29 the lane proved the opposite rule here.
 #   * THE SPAWN AFTER A JUMP: reload the rewound save and TimeJump straight past the
 #     recording's end with the ghost beside the watcher, so the miner does not exist during
 #     the jump and spawns after it, loaded. It must arrive with its end snapshot (owner ruling
 #     2026-10-17): the spawn removes the jumped span from its converter clocks
 #     (`Converter jump policy (spawn)`). Its first flight caught 3670 s of stock catch-up here
 #     (Ore 4.27 against 0).
-description = "MINE-9: V's mining rover records half an hour of drilling and ISRU, then after commit and Rewind-to-Launch its ghost is spawned through Real Spawn Control beside a neighbouring rover with tanks equal to its end snapshot, a TimeJump with the spawned miner loaded and its converters on produces nothing over the jumped hour, and after a reload a TimeJump past the end spawns the miner with its end-snapshot tanks."
+description = "MINE-9: V's mining rover records half an hour of drilling and ISRU, then after commit and Rewind-to-Launch its ghost is spawned through Real Spawn Control beside a neighbouring rover with tanks equal to its end snapshot, a TimeJump with the spawned miner loaded and its converters on gives it the jumped hour's Ore, and after a reload a TimeJump past the end spawns the miner with its end-snapshot tanks."
 instanceProfile = "stock-minimal"
 tags = ["mining", "isru", "rewind", "real-spawn-control", "time-jump", "MINE-9"]
 
@@ -82,7 +83,9 @@ steps = [
   # THE LOADED JUMP: about an hour past the spawn, the miner loaded with its converters on.
   { cmd = "TimeJump",            args = { ut = "5500" },                                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "mine9-after-loaded-jump" },            expect = "OK" },
-  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant", expectSnapshot = "true", tolerance = "0.01" }, label = "rj", expect = "OK" },
+  # A few seconds of 1x: stock works the jump off on the miner's next physics steps.
+  { cmd = "WarpToUT",            args = { ut = "5505", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "Ore,LiquidFuel,Oxidizer,MonoPropellant" }, label = "rj", expect = "OK" },
   { cmd = "PartAction",          args = { button = "inspect", part = "MiniISRU", pid = "${c2.rec0spawnedPid}" }, expect = "OK" },
   # THE SPAWN AFTER A JUMP: back to the rewound save, jump past the end with the ghost beside us.
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "mine9-rewound" },  expect = "OK", budget = 300 },
@@ -124,9 +127,10 @@ required = [
   "realspawn complete rec=[0-9a-f]{32} pid=[0-9]+ vessel=Mining Rover RC loaded=(?:true|false) ",
   "MISSIONMARK label=mine9-rsc-spawned-true-[0-9]+ ",
   "(?s)MISSIONMARK label=mine9-rsc-spawned-(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
-  # The jump shifted the LOADED miner's converter clocks, and its tanks did not move.
-  "Converter jump policy \\([^)]*\\): pre=[0-9.]+ post=55[0-9][0-9]\\.[0-9] loadedShifted=[1-9]",
-  "(?s)MISSIONMARK label=mine9-after-loaded-jump(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*snapshotMatch=true",
+  # The jump was working time for the LOADED miner: the Ore of an hour in its tanks, or the fuel the
+  # ISRU made of it since (0 Ore and 0.22 LiquidFuel before the jump).
+  "Converter jump policy \\([^)]*\\): pre=18[0-9][0-9]\\.[0-9] post=55[0-9][0-9]\\.[0-9] working time for every ship here, ",
+  "(?s)MISSIONMARK label=mine9-after-loaded-jump(?:(?!cmd=ReadVesselResources start).)*?cmd=ReadVesselResources start(?:(?!cmd=ReadVesselResources start).)*?readvesselresources total vessels=1 (?:Ore=[1-9]|Ore=0\\.[0-9]+/[0-9.]+ LiquidFuel=(?:0\\.[5-9]|[1-9]))",
   # The miner spawned after the jump had the jumped span (5500 - 1829.9 = 3670 s) removed
   # from its converter clocks (ConverterJumpPolicy.ApplyToSpawnSnapshot), and its tanks match.
   "Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=Mining Rover RC modules=[1-9][0-9]* removed=36[67][0-9]\\.[0-9] ",
