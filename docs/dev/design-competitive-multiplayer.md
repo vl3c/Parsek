@@ -3026,7 +3026,7 @@ How every PC gets the same result from the files alone (principle 4):
   - A share that was dated this way says so and names the date of the player's newest share that was dated by the clock (`lastByClock`, 6.1). Only dates from a clock are signs, for a rival and for
     the player. So two PCs that both ran fast for an evening do not hold each other in February, and once the clock has passed the player's own last date the rule is over.
   - While the PC's clock reads a time before the player's own newest share and the end is still to come by it, nothing goes out until the rivals' newest shares were read, once
-    in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end. What waited was flown without the news of
+    since the clock went back and once in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end. What waited was flown without the news of
     that look, and its share says so ("no retakes", 7.11).
   - Everybody else goes by the date in the file, so all PCs show the same result. No message. How long something lies in the folder still goes by the plain clock.
 - **Known limits of it.**

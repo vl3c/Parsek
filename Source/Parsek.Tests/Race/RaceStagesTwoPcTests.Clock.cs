@@ -101,6 +101,29 @@ namespace Parsek.Tests.Race
             AssertAllAgree();
         }
 
+        /// <summary>KSP stayed open while Ana played and Bogdan's clock went back: what was read before that is no answer.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASlowClock_WaitsForALook_AlsoInAGameThatStayedOpen(bool loads)
+        {
+            Reaches(Ana, Landing, 20);
+            Reaches(Bogdan, Orbit, 5);
+            AllSync();
+            Plays(Bogdan, 12, TimeSpan.Zero);
+            Plays(Ana, 13, TimeSpan.Zero);
+            int shares = LatestOf(Bogdan).Seq;
+            pcs[Bogdan].Clock.SetUtc(Start.AddDays(20) - Month);
+            if (loads)
+                LoadsAgain(Bogdan);
+            Syncs(Bogdan);
+            Assert.Equal(shares, LatestOf(Bogdan).Seq);
+            Reaches(Bogdan, Minmus, 30);
+            Syncs(Bogdan);
+            Assert.Equal(1, FlightsAtTheEnd(Bogdan));
+            Assert.Equal(shares + 1, LatestOf(Bogdan).Seq);
+        }
+
         /// <summary>One PC that ran fast for an evening is set right as before: no rival says that date.</summary>
         [Fact]
         public void AFastEvening_CostsNothing_WhenTheRivalsWereRight()

@@ -871,7 +871,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # as the other player has them. `science-game` (RACE-40-science-game and RACE-52a1-first-hop, RACE-52a2-engineering,
 # RACE-52b1-same-hop, RACE-52b2-engineering): a race in a science game. `end-in-flight`
 # (RACE-41-game-ends-in-flight): the end date passes while the player flies. `stages` (multiplayer R7-16,
-# RACE-57-two-stages): the game goes on from its end date to a new one, and each stage keeps its winner.
+# RACE-57-two-stages): the game goes on from its end date to a new one, and each stage keeps its winner. `clock-set-back`
+# (RACE-61-clock-set-back): the PC's clock goes back to before the end, and the result stays.
 # `save-lock` (multiplayer R7-11, claimed by RACE-42-saves-need-parsek): a save of the game opens only in a KSP
 # with Parsek, from the Load windows, with F9 and from the main menu.
 # `rival-loops` (multiplayer R7-12, claimed by RACE-43-friends-loop, RACE-44-friends-mun-loop, RACE-45-thirty-loops,
@@ -882,5 +883,5 @@ values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "pla
           "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export",
           "scoring-marks", "retake", "no-retakes", "refly", "paired-copies",
           "gameplay-mods", "load-rule", "synced-folders", "ship-left-alone",
-          "beside-a-rival", "long-absence", "look-change", "science-game", "end-in-flight", "stages",
+          "beside-a-rival", "long-absence", "look-change", "science-game", "end-in-flight", "stages", "clock-set-back",
           "save-lock", "rival-loops"]

@@ -107,7 +107,7 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
-        /// <summary>The rivals' newest results were taken in from the shared folder, once in this visit of the save.</summary>
+        /// <summary>The rivals' newest results were taken in from the shared folder, since the save was loaded and since the clock is unsure (<see cref="RaceSync.ReasonClockUnsure"/>).</summary>
         internal bool RivalsSeen;
         /// <summary>What was seen of the rivals while <see cref="RaceSync.ReasonClockUnsure"/> held the export, and the changes that were there then; null when nothing waited.</summary>
         internal Standing WaitedWith;

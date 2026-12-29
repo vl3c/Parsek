@@ -194,6 +194,7 @@ namespace Parsek
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             // Who opens the game again plays again.
             inputs.Memory.Stopping = false;
+            inputs.Memory.RivalsSeen &= !inputs.LoadedSave;
             inputs.Memory.EndNotices = inputs.Memory.EndNotices ?? inputs.EndNotices ?? new RaceEndNotices();
             Guarded(() =>
             {

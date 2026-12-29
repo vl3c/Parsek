@@ -3471,7 +3471,8 @@ Found by reading on 2026-12-28.
 - The review of PR 4053 found two faults of the first version, both fixed there: a corrected date served as the player's own sign, so one slow evening could last until the end; and what waited
   for the look was said to know the rivals' news, which could cost a first under "no retakes".
 - What stays, by design: the known limits in 7.10.
-- Tests: `RaceStagesTwoPcTests.Clock.cs`, two PCs over a synced folder; the slow-clock cells fail without the rule.
+- Tests: `RaceStagesTwoPcTests.Clock.cs`, two PCs over a synced folder; the slow-clock cells fail without the rule. Lane
+  RACE-61-clock-set-back (not flown yet).
 
 ---
 

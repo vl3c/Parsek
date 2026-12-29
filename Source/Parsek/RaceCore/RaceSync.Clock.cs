@@ -58,8 +58,17 @@ namespace Parsek
         private static string HoldForClock(SyncPorts ports, SyncInputs inputs)
         {
             SyncMemory memory = inputs.Memory;
-            if (memory.RivalsSeen || !IsBeforeOwnNewest(inputs, ports.Clock.UtcNow))
-                return null;
+            // What was read while the clock was right says nothing of the time since.
+            if (!IsBeforeOwnNewest(inputs, ports.Clock.UtcNow))
+                memory.RivalsSeen = false;
+            else if (!memory.RivalsSeen)
+                return WaitForLook(ports, inputs);
+            return null;
+        }
+
+        private static string WaitForLook(SyncPorts ports, SyncInputs inputs)
+        {
+            SyncMemory memory = inputs.Memory;
             var seen = new Standing();
             memory.Rivals.AddReceipts(ports, PlayerOf(inputs), seen);
             // A part of a look that did not come to its end is news too.
