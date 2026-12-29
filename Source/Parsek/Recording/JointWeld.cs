@@ -47,6 +47,20 @@ namespace Parsek
         internal static PartEventType DeathEvent(uint partPersistentId, PartEventType deathType)
             => portPid != 0 && partPersistentId == portPid ? PartEventType.InventoryPartRemoved : deathType;
 
+        /// <summary>
+        /// The welded half stands straight on the other from now on, closer by the two ports: on the
+        /// replay it changes the part it hangs by, like an arm that walks. The port that held it is
+        /// still in its body of parts until the mod removes it. Poses are the ship's own
+        /// (<c>Part.orgPos</c> / <c>orgRot</c>), which the mod has moved by now.
+        /// </summary>
+        internal static DockedEndSwitch Closed(uint holdingPid, uint onPid, uint portPid,
+            Vector3 onPos, Quaternion onRot, Vector3 holdingPos, Quaternion holdingRot)
+        {
+            var closed = new DockedEndSwitch { HoldingPid = holdingPid, OnPid = onPid, ReleasedPid = portPid };
+            DockedEndSwitch.RelativePose(onPos, onRot, holdingPos, holdingRot, out closed.Pos, out closed.Rot);
+            return closed;
+        }
+
         /// <summary>A shorter way is no slide: the game keeps part positions to about a millimetre.</summary>
         internal const float MinSlideMetres = 0.005f;
 

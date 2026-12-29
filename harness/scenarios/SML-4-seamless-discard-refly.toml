@@ -1,0 +1,85 @@
+schema = 1
+id = "SML-4-seamless-discard-refly"
+# =====================================================================================
+# DISCARD RE-FLY WITH THE MOD SEAMLESS INSTALLED (todo SEAMLESS-NEVER-TRIED).
+# AUTHORED 2026-12-29. LIVE-PROVEN the same day (`2026-12-29_1939`, PASS, 94 s wall).
+#
+# QL-5's flight (its header): the B9 split's crashed booster is flown again, then thrown away with
+# Esc > Revert Flight > Discard Re-Fly. That button puts the game of the separation back and loads
+# the Space Center itself. Parsek asks nothing on the way, so Seamless may hold that load and
+# repeat it some seconds later; what Parsek has set up for it must still be there on the repeat.
+#
+# READ A RED: with no `DiscardReFly load intent consumed` the load never came or came twice; look
+# for the `[Seamless]` lines between the two marks, which say whether the mod held it. The lane does
+# not ask for a held load: both ways are right.
+#
+# FAST LANE: QL-5's steps without its handle listings; no wait but its TimeJump past the rewind
+# point; tier operator (own install).
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-29 `2026-12-29_1939` (todo SEAMLESS-NEVER-TRIED). Seamless installed: Discard Re-Fly from the Esc menu brings back the game of the separation at the Space Center, with the slot still open and no attempt left, whether or not the mod holds that load."
+instanceProfile = "modded-seamless"
+tags = ["SML-4", "seamless", "rewind", "refly", "discard", "scene-load", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 240 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "TimeJump",       args = { deltaSeconds = "61.0" },                        expect = "OK", budget = 120 },
+  { cmd = "InvokeRewind",   args = { rp = "rp_b9_root", slot = "1" },                expect = "OK", budget = 300 },
+  { cmd = "RecordingState", args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "sml4-discard" },                       expect = "OK" },
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "sml4-discard-out" },                   expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation", "revert-during-refly-dialog"]
+D14 = ["sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# QL-5's reading for the same discard.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "\\[Seamless\\] Seamless found: version=1\\.4\\.",
+  "\\[Seamless\\] loading-screen transitions ready",
+  "\\[Seamless\\] Scene load goes through at once, without Seamless's camera move: dest=FLIGHT reason=refly-start",
+  "MISSIONMARK label=sml4-discard ut=(?:(?!MISSIONMARK label=sml4-discard-out )[\\s\\S])*?DiscardReFly load intent armed target=Launch (?:(?!MISSIONMARK label=sml4-discard-out )[\\s\\S])*?DiscardReFly load intent consumed at ParsekScenario.OnLoad: target=Launch sess=\\S+ scene=SPACECENTER(?:(?!MISSIONMARK label=sml4-discard-out )[\\s\\S])*?reflyrevert complete choice=discard target=launch scene=SPACECENTER sess=\\S+ rp=rp_b9_root rpKept=true slot=b9-booster-a slotListed=true [^\\r\\n]*marker=none",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Seamless\\] Seamless has another shape",
+  "\\[Seamless\\] deciding on a scene load threw",
+  "In-session load found no staged-list handoff",
+  "DiscardReFly load intent dropped as stale",
+  "Reaped rp=rp_b9_root",
+]
+
+[expectations.rewind]
+# Report-only until the first green flight; QL-5 arms the same windows.
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+rewindPoints  = { min = 1 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
