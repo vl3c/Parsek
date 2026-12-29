@@ -5,7 +5,7 @@ STANDING
 	playerId = p_11111111111111111111111111111111
 	exportedRealTime = 2026-12-22T20:00:00Z
 	prevSeq = 3
-	prevHash = 4e4d78a6853feba7c13ad32c032be303843f48d2b47fd2465b14cdf318be5a5f
+	prevHash = 8b777319755a8d919fbd8270e0d21fb80cdfc56663f7cb4e5f96ddc7771c6678
 	frontierUT = 109121.61203729453
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 100231.76445405063
 			endUT = 105130.0762790297
 			prec = 2e289d348c0c2235
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 108042.42152927806
 			endUT = 108629.69429661406
 			prec = f423835ddf81fc9a
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -44,7 +44,7 @@ STANDING
 			startUT = 109097.61203729453
 			endUT = 109121.61203729453
 			prec = 856ba87d6de9fad9
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -55,7 +55,7 @@ STANDING
 			startUT = 105130.0762790297
 			endUT = 105730.0762790297
 			prec = 52177546fd43064e
-			ghost = 9647990a0a527f77
+			ghost = 6ce7bdc3ff72603a
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -66,7 +66,7 @@ STANDING
 			startUT = 100000
 			endUT = 100179.83566561672
 			prec = 2692d2191e024e41
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 			launchSite = Launch Pad
@@ -78,7 +78,7 @@ STANDING
 			startUT = 105730.0762790297
 			endUT = 108042.42152927806
 			prec = 8a4b724c01a717aa
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -89,7 +89,7 @@ STANDING
 			startUT = 108629.69429661406
 			endUT = 109097.61203729453
 			prec = e8e3dc3ce5e918e5
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -100,7 +100,7 @@ STANDING
 			startUT = 100179.83566561672
 			endUT = 100231.76445405063
 			prec = 771b277129ca4758
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -111,7 +111,7 @@ STANDING
 			startUT = 105730.0762790297
 			endUT = 105740.0762790297
 			prec = 677b6b9915534d95
-			ghost = 14a29677d8486dc0
+			ghost = d059c91aabe16615
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -121,8 +121,8 @@ STANDING
 		TREE
 		{
 			id = 1d6656c13331fcf0e620b61f0f7d30a6
-			hash = 1a0b6d78a322b59c
-			proof = a73eba88aa545dc9ffc9e5ee2e048f879390c70e957f007eb66e2c31fe8e3725
+			hash = 4e24840e89e95e92
+			proof = 9a744507d377055e446fd20747215e06fb760618278f00cd1a7c75e91de08fa5
 		}
 	}
 	LEFTOVERS
@@ -157,8 +157,8 @@ STANDING
 					recordingId = 054779bbffb42ecdea923d05f37f92fb
 					part = 231.76445405062987 100231.76445405063 4084.494550958043 0 -
 					part = 4316.2599276235851 104316.25992762359 725.5738819076214 0 0
-					part = 5041.8338095312065 105041.83380953121 0.09963898008572869 0 0 1
-					part = 5041.9341217476467 105041.93412174765 88.142122881254181 0 - 1
+					part = 5041.8338095312065 105041.83380953121 0.099669276707572863 0 0 1
+					part = 5041.9344016715768 105041.93440167158 88.141842957324116 0 - 1
 					BESIDE
 					{
 						recordingId = dca6b2c553fce174a3f4d33f2a342b1c
@@ -275,8 +275,8 @@ STANDING
 					recordingId = 054779bbffb42ecdea923d05f37f92fb
 					part = 231.76445405062987 100231.76445405063 4326.3525115939556 0 -
 					part = 4558.1178882594686 104558.11788825947 483.7159212717379 0 0
-					part = 5041.8338095312065 105041.83380953121 0.09963898008572869 0 0 1
-					part = 5041.9341217476467 105041.93412174765 88.142122881254181 0 - 1
+					part = 5041.8338095312065 105041.83380953121 0.099669276707572863 0 0 1
+					part = 5041.9344016715768 105041.93440167158 88.141842957324116 0 - 1
 					BESIDE
 					{
 						recordingId = dca6b2c553fce174a3f4d33f2a342b1c
@@ -466,4 +466,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 21988 8cb6695d5322054678580bf6259954812cdbed79503397a327e21c1f1a082b5f
+// parsek-proof 21990 4dc0fab7f0b204d070c6b661b7fb8e7c7d1e0f4dee4647ab2f7dd4673066b25b

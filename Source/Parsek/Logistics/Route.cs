@@ -760,13 +760,13 @@ namespace Parsek.Logistics
         }
 
         /// <summary>Starts the launch check anew: launches after <paramref name="checkedUT"/> are checked, and a
-        /// ship then in the air counts as sent. NaN = the next tick says from when.</summary>
+        /// ship then in the air counts as sent. NaN = the next tick says from when. What
+        /// <see cref="LaunchesHomeToTell"/> holds from before stays told: the next check cuts it at its launch.</summary>
         internal void ClearLaunchChecks(double checkedUT = double.NaN)
         {
             LaunchesCheckedUT = checkedUT;
             HeldLaunches = null;
             LaunchesAtHome = null;
-            LaunchesHomeToTell = null;
             NextLaunchUT = double.NaN;
         }
 

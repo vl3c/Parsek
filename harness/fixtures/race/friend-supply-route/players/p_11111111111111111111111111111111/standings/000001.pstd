@@ -20,7 +20,7 @@ STANDING
 			startUT = 100231.76445405063
 			endUT = 105130.0762790297
 			prec = 2e289d348c0c2235
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -31,7 +31,7 @@ STANDING
 			startUT = 108042.42152927806
 			endUT = 108629.69429661406
 			prec = f423835ddf81fc9a
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -42,7 +42,7 @@ STANDING
 			startUT = 109097.61203729453
 			endUT = 109121.61203729453
 			prec = 856ba87d6de9fad9
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -53,7 +53,7 @@ STANDING
 			startUT = 105130.0762790297
 			endUT = 105730.0762790297
 			prec = 52177546fd43064e
-			ghost = 9647990a0a527f77
+			ghost = 6ce7bdc3ff72603a
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -64,7 +64,7 @@ STANDING
 			startUT = 100000
 			endUT = 100179.83566561672
 			prec = 2692d2191e024e41
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 			launchSite = Launch Pad
@@ -76,7 +76,7 @@ STANDING
 			startUT = 105730.0762790297
 			endUT = 108042.42152927806
 			prec = 8a4b724c01a717aa
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -87,7 +87,7 @@ STANDING
 			startUT = 108629.69429661406
 			endUT = 109097.61203729453
 			prec = e8e3dc3ce5e918e5
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -98,7 +98,7 @@ STANDING
 			startUT = 100179.83566561672
 			endUT = 100231.76445405063
 			prec = 771b277129ca4758
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -109,7 +109,7 @@ STANDING
 			startUT = 105730.0762790297
 			endUT = 105740.0762790297
 			prec = 677b6b9915534d95
-			ghost = 14a29677d8486dc0
+			ghost = d059c91aabe16615
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -119,8 +119,8 @@ STANDING
 		TREE
 		{
 			id = 1d6656c13331fcf0e620b61f0f7d30a6
-			hash = 1a0b6d78a322b59c
-			proof = a73eba88aa545dc9ffc9e5ee2e048f879390c70e957f007eb66e2c31fe8e3725
+			hash = 4e24840e89e95e92
+			proof = 9a744507d377055e446fd20747215e06fb760618278f00cd1a7c75e91de08fa5
 		}
 	}
 	LEFTOVERS
@@ -155,8 +155,8 @@ STANDING
 					recordingId = 054779bbffb42ecdea923d05f37f92fb
 					part = 231.76445405062987 100231.76445405063 4084.494550958043 0 -
 					part = 4316.2599276235851 104316.25992762359 725.5738819076214 0 0
-					part = 5041.8338095312065 105041.83380953121 0.09963898008572869 0 0 1
-					part = 5041.9341217476467 105041.93412174765 88.142122881254181 0 - 1
+					part = 5041.8338095312065 105041.83380953121 0.099669276707572863 0 0 1
+					part = 5041.9344016715768 105041.93440167158 88.141842957324116 0 - 1
 					BESIDE
 					{
 						recordingId = dca6b2c553fce174a3f4d33f2a342b1c
@@ -273,8 +273,8 @@ STANDING
 					recordingId = 054779bbffb42ecdea923d05f37f92fb
 					part = 231.76445405062987 100231.76445405063 4568.21047222981 0 -
 					part = 4799.975848895323 104799.97584889532 241.8579606358835 0 0
-					part = 5041.8338095312065 105041.83380953121 0.09963898008572869 0 0 1
-					part = 5041.9341217476467 105041.93412174765 88.142122881254181 0 - 1
+					part = 5041.8338095312065 105041.83380953121 0.099669276707572863 0 0 1
+					part = 5041.9344016715768 105041.93440167158 88.141842957324116 0 - 1
 					BESIDE
 					{
 						recordingId = dca6b2c553fce174a3f4d33f2a342b1c
@@ -391,8 +391,8 @@ STANDING
 					recordingId = 054779bbffb42ecdea923d05f37f92fb
 					part = 231.76445405062987 100231.76445405063 4326.3525115939556 0 -
 					part = 4558.1178882594686 104558.11788825947 483.7159212717379 0 0
-					part = 5041.8338095312065 105041.83380953121 0.09963898008572869 0 0 1
-					part = 5041.9341217476467 105041.93412174765 88.142122881254181 0 - 1
+					part = 5041.8338095312065 105041.83380953121 0.099669276707572863 0 0 1
+					part = 5041.9344016715768 105041.93440167158 88.141842957324116 0 - 1
 					BESIDE
 					{
 						recordingId = dca6b2c553fce174a3f4d33f2a342b1c
@@ -654,4 +654,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 33533 eac2c93932b2373dce17dfac4604ad34a28481847d8de1623ecd22aab4424673
+// parsek-proof 33536 469632dbb459ce7dedc6b4ab4cee29ec4c5f2dd958b323c924e5e7d6709ca28f

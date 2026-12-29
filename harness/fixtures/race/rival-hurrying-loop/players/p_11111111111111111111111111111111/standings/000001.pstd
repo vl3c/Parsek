@@ -20,7 +20,7 @@ STANDING
 			startUT = 647.03153320277954
 			endUT = 10445.549849853347
 			prec = 03b1aa961890241e
-			ghost = f514233f8de8b02c
+			ghost = 47807feec21f013a
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -31,7 +31,7 @@ STANDING
 			startUT = 12643.989786382641
 			endUT = 20750.009786382732
 			prec = f2945a0d8a5ad64e
-			ghost = 2a721f21867b2aef
+			ghost = b438e8c14065bcb0
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -42,7 +42,7 @@ STANDING
 			startUT = 12638.229786382515
 			endUT = 12643.989786382641
 			prec = 5fe850539bfd0fd8
-			ghost = c7724c29f230f577
+			ghost = 21bd0aa3736cfa1a
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -53,7 +53,7 @@ STANDING
 			startUT = 471.5315332029391
 			endUT = 12638.269786382516
 			prec = d5f80d1bf5eac510
-			ghost = 5245e1aa022f77ab
+			ghost = 84c76b28b7c7344d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -64,7 +64,7 @@ STANDING
 			startUT = 471.5315332029391
 			endUT = 647.03153320277954
 			prec = 02c9b1b74c5f2e1d
-			ghost = b3a428e8305414d8
+			ghost = 3552bea9778217be
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -75,7 +75,7 @@ STANDING
 			startUT = 10445.549849853347
 			endUT = 12638.229786382515
 			prec = b3d145f0e48b3e5a
-			ghost = eb27b5a237caa808
+			ghost = 431f2ee9c2e2c16b
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -86,7 +86,7 @@ STANDING
 			startUT = 465.1515332029449
 			endUT = 471.5315332029391
 			prec = 61d5eadec88b3fdc
-			ghost = 442ca0568779349e
+			ghost = a08414ae4f692ccb
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -97,7 +97,7 @@ STANDING
 			startUT = 357.23153320304306
 			endUT = 465.1515332029449
 			prec = ba450d66d48892ec
-			ghost = 6ca078bc01dc4fad
+			ghost = 0bbb2a53a7dd2092
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -108,7 +108,7 @@ STANDING
 			startUT = 10445.549849853347
 			endUT = 10458.469849853629
 			prec = a491c383dd2636ed
-			ghost = 8bbac98cad6a6528
+			ghost = 0c81af615c18c370
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -119,7 +119,7 @@ STANDING
 			startUT = 12643.989786382641
 			endUT = 20749.989786382732
 			prec = 3624b1a2d2487cf3
-			ghost = ceb7474c768e81a2
+			ghost = 8bd20a08d99a4baa
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -129,8 +129,8 @@ STANDING
 		TREE
 		{
 			id = fc76ecde43e645a1ab78a3e92f36bb61
-			hash = ed97b04efb16d685
-			proof = f8af7015c92cc28aa71f2f331151df3e078cec75dd8693dd32007d291bde831f
+			hash = b28f308bb49f547a
+			proof = 7c7b5a9e9e5cd5873c866275ebd8dc49065598953a82490117de1e9f9d3510ad
 		}
 	}
 	LEFTOVERS
@@ -6687,4 +6687,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 471877 c8ce17f22e52473ee665ee0ec283bb8ae45ac4b4225875375924d4fdcd2e7e8b
+// parsek-proof 471877 19f688ce1ee90b0f2b88ed4a0e93ae47d2fb35344905de3a92b7be5561b900bf

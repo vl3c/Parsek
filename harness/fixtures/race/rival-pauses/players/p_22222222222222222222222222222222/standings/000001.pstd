@@ -20,7 +20,7 @@ STANDING
 			startUT = 50
 			endUT = 1400
 			prec = 18f4c107f856c6a6
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -31,7 +31,7 @@ STANDING
 			startUT = 1401.76
 			endUT = 1460
 			prec = 28835df918288ff9
-			ghost = 461c6d21bd88e592
+			ghost = 5dc0e28a2198ff2d
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -42,7 +42,7 @@ STANDING
 			startUT = 1000
 			endUT = 2000
 			prec = f81874b6a5a32ff4
-			ghost = 93a29017a0e2485c
+			ghost = 803cd6c6eb270f17
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -53,7 +53,7 @@ STANDING
 			startUT = 2001.34
 			endUT = 9000
 			prec = f1fd3e64bff5fd86
-			ghost = 93a29017a0e2485c
+			ghost = 803cd6c6eb270f17
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -63,14 +63,14 @@ STANDING
 		TREE
 		{
 			id = tree-bob-camp-1
-			hash = b1227928fcc3384f
-			proof = 5d572850a99b73b3e21dbc294a97ee6e02f816c2c9a87b7666fd1143758224c6
+			hash = fa24f8b7b5cc1c71
+			proof = d9d39a96677b1695e05c56efad97e9c2c0d1028431601737d406f2b448cd0917
 		}
 		TREE
 		{
 			id = tree-bob-tug-1
-			hash = 6eae90bfac12e1f0
-			proof = 72b129e7d16973e268c9a41a6afcce7765267cad3a0791936ab5bdecdca335a5
+			hash = 2abc0de8d4595119
+			proof = 3807020e46be59cd497d8711ecd6f620d1a4a2d308c3e7e290bf9fe74589e75d
 		}
 	}
 	MILESTONES
@@ -134,4 +134,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2007 07e9a1dc7800a7d00a76a9a64def5e719927a3fb9b3e479e8fc7917bd3c431f8
+// parsek-proof 2007 136dfa9aa50be8fe7f646fd2503dd4c6cb32b2e75e485f9ce4945e19c7fe952e
