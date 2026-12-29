@@ -8286,6 +8286,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "GhostCommNetLive": 3,
             "Watch": 3,
         }),
+        "PP-123-mod-lights-beside-real": ("FLIGHT", {
+            "LightMods": 4,
+            "LightModsCost": 1,
+        }),
         "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
             "InfernalRobotics": 1,
             "KasLinks": 4,
@@ -23231,6 +23235,30 @@ class PartParityUsiAirSeaLaneShapeTests(unittest.TestCase):
         self.assertEqual(len(lines), len(required))
         self.assertNotRegex(lines[0].replace("crashed=0", "crashed=1"), required[0])
         self.assertNotRegex(lines[4].replace("the sea", "the air"), required[4])
+
+
+class ModLightsLaneShapeTests(unittest.TestCase):
+    """PP-123 (todo MOD-LIGHTS-ON-REPLAYS): the lane on the one install with the three light mods."""
+
+    LANE = "PP-123-mod-lights-beside-real.toml"
+
+    def test_the_cells_lines_match_their_pins(self):
+        required = load_spec(self.LANE)["expectations"]["logContracts"]["required"]
+        lamp = ("[Parsek][INFO][LightMods] lamp part='%s' flashes=%s frames=610 lit=204 apart=0.3 %% "
+                "realAfter=0 ghostAfter=0")
+        cost = ("[Parsek][INFO][LightMods] Engine light cost: replays=%d engines=%d lights=%d apart=%d offMs=4.10 "
+                "onMs=5.00 lightMs=0.90 p95=(5.00,6.10) pixelLights=8")
+        good = [lamp % ("lightnav.red", "True"), lamp % ("W485.Surface4WayLight", "False"),
+                "[Parsek][INFO][LightMods] engine part='liquidEngine3.v2' throttle=0.60 frames=180 thrusting=180 lit=(180,180) "
+                "real=[Point at (0.00,-1.00,0.00) i=0.80 r=13.8] ghost=[..] after=(real 0.00, ghost 0.00) stockFlame=180 [..]",
+                cost % (1, 9, 8, 4), cost % (6, 54, 24, 4), cost % (6, 54, 24, 40)]
+        for line in good:
+            with self.subTest(line=line):
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+        # A lamp that never shone, and more lights than the budget allows, match nothing.
+        for line in (good[0].replace("lit=204", "lit=0"), cost % (6, 54, 48, 4)):
+            with self.subTest(line=line):
+                self.assertEqual(0, sum(bool(re.search(p, line)) for p in required))
 
 
 class FireflyLanesShapeTests(unittest.TestCase):
