@@ -44,9 +44,9 @@ id = "GEN-2-stock-probe-four-liquid-boosters"
 # were the climb and 30 the park dwell; nothing to save. LIVE-PROVEN 2026-12-29 (run
 # `2026-12-29_1512`, PASS on its first flight with the fairing held closed): orbit 103.9 x
 # 95.5 km, 1509 m/s left, 36/36 parts on the replay. The fairing opened between 65.25 and
-# 65.45 km, on the flight and on the replay. The pictures show the whole ship in the climb and
-# the same bare probe and upper stage in orbit as in the real flight; the engine is dark on
-# the replay's picture because the burn started 14 s later.
+# 65.45 km and opens on the replay too. The pictures show the whole ship in the climb and the
+# same bare probe and upper stage in orbit as in the real flight; the engine is dark on the
+# replay's picture because the burn started 14 s later.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 2 of 6: stock relay probe with four liquid boosters and a fairing (36 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
