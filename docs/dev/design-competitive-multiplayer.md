@@ -3029,11 +3029,16 @@ How every PC gets the same result from the files alone (principle 4):
     in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end. What waited was flown without the news of
     that look, and its share says so ("no retakes", 7.11).
   - Everybody else goes by the date in the file, so all PCs show the same result. No message. How long something lies in the folder still goes by the plain clock.
-- **Known limits of it.** As without the rule: the player's own newest share, or every rival's that was read, is older than what the slow clock shows, also when a clock
-  that stays slow comes past the player's own last date; all of them are from before the end; two slow clocks at once; the player's own newest share does not read. New with it, and only for a player whose own clock showed a later date than now
-  at an earlier share: when a rival's clock ran fast past the end as well, what the player shares is dated after the end until that rival has synced with a right clock or the player's
-  clock has passed that earlier date, whichever is first; and when the shared folder is away from then until after the end, what was flown meanwhile is dated when the
-  folder is back. Once a player's game knows of the next stage its word for the old one stands, whatever a clock says.
+- **Known limits of it.**
+  - As without the rule: the player's own newest share, or every rival's that was read, is older than what the slow clock shows, or a rival's from before the end is less than a day later;
+    all of them are from before the end; two slow clocks at once; the player's own newest share does not read.
+  - A clock that stays slow comes past the player's own last date by the clock. From then on it is taken for right, as it is after one slow evening, and the next sync dates the player's
+    flights before the end again, also those that an earlier share had dated after it.
+  - New with it, and only for a player whose own clock showed a later date than now at an earlier share: when a rival's clock ran fast too, one of the two past the end, what the player shares
+    is dated after the end until that rival has synced with a right clock or the player's clock has passed that earlier date, whichever is first; and when the
+    shared folder is away from then until after the end, what was flown meanwhile is dated when the folder is back.
+  - "No retakes": a player who leaves the Space Center in the middle of such a first look and flies again shares both flights as flown with what that look had read.
+  - Once a player's game knows of the next stage its word for the old one stands, whatever a clock says.
 - **One chain.** So the ends make one line, each stage starts where the one before it ended, and at most one stage runs.
 
 **The dialog at the end of a stage** (owner, 2026-12-28). At the Space Center, once for each end, when the rivals were looked at for
