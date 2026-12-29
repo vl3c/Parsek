@@ -1785,14 +1785,14 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw~~ [FOUND 2026-12-28 by reading; mission loops, visual, low; FIXED 2026-12-29, tested, not seen in the game]
+## ~~LOOP-MOVED-DEPOT-HIDES-ITS-GHOST: a depot the player moved still hides the ghost of it that a loop should draw~~ [FOUND 2026-12-28 by reading; mission loops, visual, low; FIXED 2026-12-29, lane FFL-163 not flown yet]
 
 - The rules (`route-and-loop-rules.md`, The ship is always drawn) draw the ghost of a station recorded in the flight when the real one is gone or was moved. "Moved" is only asked where the loop is timed by the station (`LoopStationApproachPlan.AsRecorded`); the check in the scenes knows only whether the vessel exists (`LoopStationAnchor.DecideIdentity`).
 - So a landed depot that was moved, or a station the loop is not timed by, still leaves the stretch between two visits undrawn. Not new: before LOOP-OTHER-MISSIONS-SHIP-GONE-AFTER-THE-UNDOCK the stretch was never drawn at all.
 - Fix: the place is judged once, where the loop is planned (`MissionLoopUnitBuilder.IsStationElsewhere`, `StationTailPlace`): on the ground over 100 m from where the latest recording of it in the flight leaves it, in orbit by `StationOrbitMatch`, or on another body or no longer landed. Such a station gets no `StationTail`, so no scene hides the stretch. A check per frame would make the ghost blink in and out while the player drives the depot. A depot moved since the last scene load counts as moved from the next one on.
 - Log: `the real '...' was moved (...): its ghost is drawn between two visits`.
 - Where the latest recording of it says no place (it ends docked), it still counts as in its place.
-- Tests: `LoopTailsTests.ADepotThePlayerMoved_HidesNothing`, `ADepotDockedTwice_IsJudgedByItsOwnPlace`, `AStationIsElsewhere_OffTheOrbitItWasLeftOn`.
+- Tests: `LoopTailsTests.ADepotThePlayerMoved_HidesNothing`, `ADepotDockedTwice_IsJudgedByItsOwnPlace`, `AStationIsElsewhere_OffTheOrbitItWasLeftOn`, `RetouchedFlightsTests.TheDepotRecordedAgain_IsDrawnInBetween_WhileTheRealOneIsNotThere`.
 
 ---
 
