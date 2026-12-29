@@ -4978,7 +4978,8 @@ namespace Parsek
         {
             if (!TryComputeUnitLoopUT(unit, ut, out double loopUT, out long c))
                 return false;
-            return c > cycle || loopUT >= targetLoopUT;
+            // The run before is still on its way when a launch leaves early: near its end, it has not reached anything.
+            return c > cycle || (c == cycle && loopUT >= targetLoopUT);
         }
 
         /// <summary>

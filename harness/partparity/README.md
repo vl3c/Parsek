@@ -44,8 +44,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | read list |
 | PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | read list |
 | PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | read list |
-| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no |
-| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no |
+| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | read list |
+| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | read list |
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | read list |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | read list |
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | read list |
@@ -56,11 +56,11 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`; since 2026-12-28 also their decoupler with a Decoupler Shroud) | read list |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | read list |
 | PP-93 | modded-procedural | `pp93` (Decoupler Shroud's own decoupler as placed), `pp93s` (every stock, ReStock+ and mod decoupler with a top node in each shroud shape, `skins=shaped`) | read list |
-| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | no |
-| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
-| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
-| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
-| PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | no |
+| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, since 2026-12-28 also Asteroid Recycling, Malemute, Nuclear and Sounding Rockets, stowed, every skin) | read list |
+| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | read list |
+| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | read list |
+| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | read list |
+| PP-77 | modded-usi | `pp77` (the engines of PP-66's mods that need air or water, over the KSC and in the sea off it) | read list |
 | PP-78 | modded-sterling | `pp78` (Sterling Systems, Fuel Tanks Plus, Munar Industries, Rational Resources Parts, Knes, stowed, every skin), `pp78pad` (Modular Launch Pads, stowed, base skin) | read list |
 | PP-79 | modded-sterling | `pp79`, `pp79pad` (PP-78's mods, deployed states) | read list |
 | PP-80 | modded-sterling | `pp80`, `pp80pad` (PP-78's mods, motion) | read list |
@@ -77,7 +77,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-85 | modded-raidernick | `pp85` (PP-82's mods, effects) | read list |
 | PP-86 | modded-realplume | `pp86` (the rocket engines of KSP and Making History with RealPlume's plumes, in orbit) | read list |
 | PP-87 | modded-realplume | `pp87` (PP-86's engines in air, `fx=plume-air`), `pp87jet` (the engines that need air) | read list |
-| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | no |
+| PP-141 | modded-avalanche | `pp141` (Pasiphae's engines burning in air, `fx=plume-air`), `pp141sq` (KSP's boosters with Avalanche's flame and smoke), `pp141st` (Pasiphae stowed, every skin) | read list |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | read list |
 | PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | read list |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | read list |
@@ -92,8 +92,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-152 | modded-wildblue | `pp152` (MOLE, Pathfinder, Mk-33, stowed, every skin) | no |
 | PP-153 | modded-wildblue | `pp153` (the same packs, deployed states) | no |
 | PP-154 | modded-lights | `pp154` (Mk-33 without the Wild Blue plugins, stowed, every skin), `pp154st` (its deployed states) | no |
-| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
-| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
+| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | read list |
+| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | read list |
 | PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
 | PP-56 | modded-nertea | `pp56` (the same mods, motion) | read list |
 | PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | read list |
@@ -103,7 +103,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | read list |
 | PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | read list |
 | PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | read list |
-| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no |
+| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | read list |
 | PP-70 | modded-planes | `pp70` (Firespitter, motion: flap, slat, air brake, tilting engines, control surfaces) | read list |
 | PP-71 | modded-planes | `pp71` (Firespitter, deployed states of the same parts) | read list |
 | PP-127 | modded-planes | `pp127` (Kerbal Aircraft Expansion: propellers and rotors in air), `pp127st` (the whole mod, stowed, every skin), `pp127fx` (its electric propeller and heat glow in orbit) | read list |
@@ -155,8 +155,9 @@ fail whose fault is fixed after the flight, or that was chance, is taken out of 
 hand, so that it reds if it comes back (PP-20's foot pads and PP-78's green mouse-over highlight,
 2026-12-29).
 
-A fail that comes and goes by itself does not belong on a list: a list says "this always looks so".
-Leave the lane report-only until the sweep can compare the two at the same moment.
+A lane whose failing cases change with every flight cannot have a list: leave it report-only until the
+sweep can compare the two at the same moment (PP-55). One known measure that moves by itself, such as a
+billow of smoke, may stand on a list, with the values of the flights that show it.
 
 Not armed on 2026-12-29:
 
@@ -165,10 +166,6 @@ Not armed on 2026-12-29:
 - PP-11: has bands and its newest flight passes them; the owner arms it.
 - PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
   moment; which cases fail changes with every flight (read 2026-12-29).
-- PP-34, PP-35, PP-53, PP-54, PP-65: last flown before 2026-12-28, when the sweep learned to
-  leave an unlit engine's plume mesh out, so a list from those flights would excuse fails that are
-  gone. PP-141: the sweep waits longer for a slow plume since 2026-12-29. Fly each once, then pin.
-- PP-66 to PP-69 and PP-77: with their own open pull request.
 
 Why the first lanes stay report-only (2026-12-11):
 

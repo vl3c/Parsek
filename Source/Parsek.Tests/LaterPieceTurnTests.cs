@@ -30,7 +30,6 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             OrbitArrivalTurn.LandingPieceSwitchOnForTesting = false;
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
-            OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = false;
             ResetResolver();
         }
 
@@ -38,7 +37,6 @@ namespace Parsek.Tests
         {
             OrbitArrivalTurn.LandingPieceSwitchOnForTesting = false;
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = false;
-            OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = false;
             ResetResolver();
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
@@ -167,25 +165,22 @@ namespace Parsek.Tests
         // ================================================================== the switches
 
         [Fact]
-        public void LandingSwitch_ShipsOn_ParkedReflySwitch_ShipsOff()
+        public void LandingSwitch_ShipsOn_AndALineOfAParkedShipAsksItsRecordings()
         {
             Assert.True(OrbitArrivalTurn.LandingPieceSwitch);
-            Assert.False(OrbitArrivalTurn.ParkedReflyPieceSwitch);
             Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing));
             Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
             Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.None));
-            // The test-only off wins over everything, the re-fly test-only on is independent.
+            // The test-only off wins over everything.
             OrbitArrivalTurn.LandingPieceSwitchOnForTesting = true;
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing));
-            OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = true;
-            Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly));
         }
 
         // catches: the last orbit of a flight, cut off as a row of its own, that stays where it was recorded while the way in
-        // turns; and a ship flown again with samples, whose switch waits for a recorded flight.
+        // turns. A line with samples is asked about row by row (OrbitCompanyTests).
         [Fact]
-        public void ALaterRowOfOrbitsAlone_TurnsWithoutTheReflySwitch()
+        public void ALaterRowOfOrbitsAlone_TurnsWithItsLine()
         {
             List<Recording> line = ReflyLine(out Recording tm);
             LaterPieceSet set = Identify(line, tm);
@@ -193,8 +188,7 @@ namespace Parsek.Tests
             Assert.True(OrbitArrivalTurn.IsPieceSwitchOn(set));
             Assert.True(MissionLoopUnitBuilder.SettleLaterPieces("m", set, true, false).SwitchOn);
             Assert.False(MissionLoopUnitBuilder.SettleLaterPieces("m", set, false, false).SwitchOn);
-            Assert.Single(MissionLoopUnitBuilder.OrbitTurnLinePieces(set, line, out bool accepted));
-            Assert.True(accepted);
+            Assert.Single(MissionLoopUnitBuilder.OrbitTurnLinePieces(set, line));
 
             line[1].Points.Add(new TrajectoryPoint { ut = 5500.0, bodyName = "Duna", altitude = 100000.0 });
             Assert.False(OrbitArrivalTurn.IsPieceSwitchOn(Identify(line, tm)));
@@ -439,15 +433,11 @@ namespace Parsek.Tests
             OrbitArrivalTurn.EligibilityInputs i = OrbitInputs(line);
             Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget, OrbitArrivalTurn.DecideEligibility(i));
             i.LinePieces = new List<Recording> { line[1] };
-            i.LinePiecesAccepted = true;
             Assert.Null(OrbitArrivalTurn.DecideEligibility(i));
-            i.LinePiecesAccepted = false;
-            Assert.Equal(OrbitArrivalTurn.ReasonPieceNotTurnable, OrbitArrivalTurn.DecideEligibility(i));
             // Another member at the target still declines first.
             Recording other = Rec("other", 5000.0, 6000.0, guid: "g2");
             other.OrbitSegments.Add(Seg("Duna", 5000.0, 6000.0));
             line.Add(other);
-            i.LinePiecesAccepted = true;
             Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget, OrbitArrivalTurn.DecideEligibility(i));
         }
 
@@ -501,27 +491,6 @@ namespace Parsek.Tests
         // ================================================================== the per-window turn
 
         [Fact]
-        public void BodyFixedTurn_IsZeroForALanding_AndPsiForAnOrbitArrival()
-        {
-            double[] psis = { 37.0, -151.0, 179.0, 0.0 };
-            foreach (double psi in psis)
-            {
-                // The landing's clock waits the turn (W' = (W + S) mod T), including across the wrap.
-                double[] holds = { 0.0, 0.9 * DunaTrot, 0.5 * DunaTrot };
-                foreach (double w in holds)
-                {
-                    double s = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, DunaTrot);
-                    double wPrime = ((w + s) % DunaTrot + DunaTrot) % DunaTrot;
-                    Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, wPrime - w, DunaTrot));
-                }
-                Assert.Equal(OrbitArrivalTurn.Wrap180(psi), OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, 0.0, DunaTrot), 12);
-            }
-            Assert.Equal(-160.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(200.0, 0.0, DunaTrot), 9);
-            Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(double.NaN, 0.0, DunaTrot));
-            Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(30.0, 100.0, double.NaN));
-        }
-
-        [Fact]
         public void TurnPieceSurface_TurnsTargetConicsAndCheckpoints_DelegatesBodyFixedOnALanding()
         {
             var segs = new List<OrbitSegment> { Seg("Duna", 1500, 1600, lan: 350.0), Seg("Ike", 1600, 1700),
@@ -537,7 +506,7 @@ namespace Parsek.Tests
             };
             var points = new List<TrajectoryPoint> { Pt("Duna", 1600), Pt("Duna", 1700) };
             OrbitArrivalTurn.TurnedPieceSurface s =
-                OrbitArrivalTurn.TurnPieceSurface(segs, sections, points, "Duna", 25.0, 0.0);
+                OrbitArrivalTurn.TurnPieceSurface(segs, sections, "Duna", 25.0);
             Assert.Equal(15.0, s.Segments[0].longitudeOfAscendingNode, 9);
             Assert.Equal(segs[1].longitudeOfAscendingNode, s.Segments[1].longitudeOfAscendingNode);
             Assert.Equal(35.0, s.Segments[2].longitudeOfAscendingNode, 9);
@@ -548,64 +517,11 @@ namespace Parsek.Tests
             Assert.Same(sections[1].frames, s.Sections[1].frames); // body-fixed: no turn on a landing
             Assert.Null(s.Points);
 
-            // No target checkpoint and no body-fixed turn: the sections are delegated too.
+            // No target checkpoint: the sections are delegated too.
             OrbitArrivalTurn.TurnedPieceSurface plain = OrbitArrivalTurn.TurnPieceSurface(
-                segs, new List<TrackSection> { sections[1] }, points, "Duna", 25.0, 0.0);
+                segs, new List<TrackSection> { sections[1] }, "Duna", 25.0);
             Assert.Null(plain.Sections);
             Assert.Null(plain.Points);
-        }
-
-        [Fact]
-        public void TurnPieceSurface_OrbitArrivalShiftsBodyFixedData_OnTheTargetOnly()
-        {
-            var sections = new List<TrackSection>
-            {
-                Frames(ReferenceFrame.Absolute, "Duna", 5000, 5100),
-                Frames(ReferenceFrame.Absolute, "Kerbin", 5100, 5200),
-            };
-            sections[0] = WithBodyFixed(sections[0]);
-            var points = new List<TrajectoryPoint> { Pt("Duna", 5000, lon: 170.0), Pt("Kerbin", 5100) };
-            OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                new List<OrbitSegment>(), sections, points, "Duna", 25.0, 25.0);
-            Assert.Equal(-165.0, s.Points[0].longitude, 9); // wrapped
-            Assert.Equal(points[1].longitude, s.Points[1].longitude);
-            Assert.Equal(27.0, s.Sections[0].frames[0].longitude, 9);
-            Assert.Equal(27.0, s.Sections[0].bodyFixedFrames[0].longitude, 9);
-            Assert.Same(sections[1].frames, s.Sections[1].frames);
-            Assert.Equal(170.0, points[0].longitude); // the recording is untouched
-        }
-
-        private static TrackSection WithBodyFixed(TrackSection sec)
-        {
-            sec.bodyFixedFrames = new List<TrajectoryPoint> { Pt("Duna", sec.startUT), Pt("Duna", sec.endUT) };
-            return sec;
-        }
-
-        [Fact]
-        public void ShiftBodyFixedPoint_TurnsTheAttitudeWithThePosition_AboutTheBodysUpAxis()
-        {
-            // The sign: the body-local position at lon + D is AngleAxis(-D, up) times the one at lon,
-            // so the shifted attitude keeps its pose against the local surface.
-            const double R = 320000.0, D = 40.0;
-            TrajectoryPoint p = Pt("Duna", 5000, lon: 12.0, alt: 5000.0);
-            p.latitude = 23.0;
-            TrajectoryPoint q = OrbitArrivalTurn.ShiftBodyFixedPoint(p, D);
-            Assert.Equal(52.0, q.longitude, 9);
-            Assert.Equal(p.latitude, q.latitude);
-            Assert.Equal(p.altitude, q.altitude);
-            Quaternion turn = TrajectoryMath.PureAngleAxis((float)-D, Vector3.up);
-            Vector3d before = GhostCoastAttitudePlan.BodyLocalPosition(p.latitude, p.longitude, p.altitude, R);
-            Vector3d after = GhostCoastAttitudePlan.BodyLocalPosition(q.latitude, q.longitude, q.altitude, R);
-            Vector3 moved = TrajectoryMath.PureRotateVector(turn, new Vector3((float)before.x, (float)before.y, (float)before.z));
-            Assert.True((new Vector3d(moved.x, moved.y, moved.z) - after).magnitude < 1.0,
-                "position rotation sign: " + (new Vector3d(moved.x, moved.y, moved.z) - after).magnitude);
-            foreach (Vector3 axis in new[] { Vector3.forward, Vector3.up, Vector3.right })
-            {
-                Vector3 expected = TrajectoryMath.PureRotateVector(turn, TrajectoryMath.PureRotateVector(p.rotation, axis));
-                Vector3 got = TrajectoryMath.PureRotateVector(q.rotation, axis);
-                Assert.True((expected - got).magnitude < 1e-5f, axis + ": " + (expected - got).magnitude);
-            }
-            Assert.Equal(p, OrbitArrivalTurn.ShiftBodyFixedPoint(p, 0.0));
         }
 
         [Fact]
@@ -661,9 +577,7 @@ namespace Parsek.Tests
                 out double lat, out double lon, out double alt));
 
             OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                new List<OrbitSegment> { deorbit }, null, null, "Eve", psi,
-                OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi,
-                    Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, eve.RotationPeriod), eve.RotationPeriod));
+                new List<OrbitSegment> { deorbit }, null, "Eve", psi);
             double liveUT = seamUT + Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, eve.RotationPeriod);
 
             double Gap(OrbitSegment conic)
@@ -689,7 +603,7 @@ namespace Parsek.Tests
             Recording piece = line[1];
             piece.PartEvents.Add(new PartEvent { ut = 5001.0 });
             OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                piece.OrbitSegments, piece.TrackSections, piece.Points, "Duna", 30.0, 0.0);
+                piece.OrbitSegments, piece.TrackSections, "Duna", 30.0);
             var w = new ReaimedPieceTrajectory(piece, s, 30.0, "Duna");
             Assert.Same(piece, w.Inner);
             Assert.Same(piece.Points, w.Points);
@@ -784,7 +698,7 @@ namespace Parsek.Tests
             Assert.Equal(30.0, turned.TurnDeg);
             Assert.Equal(2, ReaimPlaybackResolver.Shared.CachedWindowCount); // transfer + piece
             Assert.Contains(logLines, l => l.Contains("[Reaim]") && l.Contains("later piece turned: piece=again")
-                && l.Contains("use=parked-refly") && l.Contains("psi=30") && l.Contains("bodyFixedTurn=30"));
+                && l.Contains("use=parked-refly") && l.Contains("psi=30"));
             int lines = logLines.Count(l => l.Contains("later piece turned"));
             IPlaybackTrajectory b = ResolvePiece(line[1], plan, out long w1);
             Assert.Equal(w0, w1);
@@ -819,7 +733,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Resolver_LandingPiece_TakesNoBodyFixedTurn()
+        public void Resolver_LandingPiece_KeepsItsSamples()
         {
             ArmFakeBuilder(45.0);
             List<Recording> line = LandingLine(out Recording tm);
@@ -829,7 +743,7 @@ namespace Parsek.Tests
             var w = Assert.IsType<ReaimedPieceTrajectory>(ResolvePiece(deorbit, plan, out _));
             Assert.Same(deorbit.Points, w.Points);
             Assert.Equal(75.0, w.OrbitSegments[0].longitudeOfAscendingNode, 9);
-            Assert.Contains(logLines, l => l.Contains("later piece turned: piece=deorbit") && l.Contains("bodyFixedTurn=0 "));
+            Assert.Contains(logLines, l => l.Contains("later piece turned: piece=deorbit"));
         }
 
         // ================================================================== committed fixtures
@@ -922,12 +836,8 @@ namespace Parsek.Tests
             LaterPieceSet set = u.Plan.LaterPieces;
             Assert.Equal(LaterPieceUse.ParkedRefly, set.Use);
             Assert.Equal(OrbitArrivalTurn.ReasonPieceNotLater, set.Decline);
-            Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget, u.Plan.OrbitArrivalTurnDecline);
-            // With the re-fly switch on the decline names the pieces instead.
-            OrbitArrivalTurn.ParkedReflyPieceSwitchOnForTesting = true;
-            OrbitArrivalTurnFixtureTests.LoadedUnit on = OrbitArrivalTurnFixtureTests.BuildUnit("interbody-route-recorded");
-            Assert.False(on.Plan.LaterPieces.SwitchOn);
-            Assert.Equal(OrbitArrivalTurn.ReasonPieceNotTurnable, on.Plan.OrbitArrivalTurnDecline);
+            Assert.Equal(OrbitArrivalTurn.ReasonMemberAtTarget + ":" + OrbitArrivalTurn.CompanionReleasedBeforeArrival,
+                u.Plan.OrbitArrivalTurnDecline);
         }
         // ================================================================== E2: readers that see a piece
 
@@ -937,7 +847,7 @@ namespace Parsek.Tests
             List<Recording> line = ReflyLine(out _);
             Recording piece = line[1];
             OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                piece.OrbitSegments, piece.TrackSections, piece.Points, "Duna", 30.0, 30.0);
+                piece.OrbitSegments, piece.TrackSections, "Duna", 30.0);
             var w = new ReaimedPieceTrajectory(piece, s, 30.0, "Duna");
             var window = new ReaimedTrajectory(w, new List<OrbitSegment>());
 
@@ -1316,13 +1226,11 @@ namespace Parsek.Tests
                 if (psi == 0.0)
                     continue;
                 double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, target.RotationPeriod);
-                Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, target.RotationPeriod));
                 foreach (string id in set.TurnedIds)
                 {
                     Recording piece = committed.Single(r => r.RecordingId == id);
                     OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                        piece.OrbitSegments, piece.TrackSections, piece.Points, target.BodyName, psi,
-                        OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, target.RotationPeriod));
+                        piece.OrbitSegments, piece.TrackSections, target.BodyName, psi);
                     var w = new ReaimedPieceTrajectory(piece, s, psi, target.BodyName);
                     Assert.Same(piece.Points, w.Points);
                     // The sections are a copy only because their on-rails checkpoints turn; every
@@ -1436,7 +1344,7 @@ namespace Parsek.Tests
             {
                 Recording piece = committed.Single(r => r.RecordingId == id);
                 var w = new ReaimedPieceTrajectory(piece, OrbitArrivalTurn.TurnPieceSurface(
-                    piece.OrbitSegments, piece.TrackSections, piece.Points, "Moho", psi, 0.0), psi, "Moho");
+                    piece.OrbitSegments, piece.TrackSections, "Moho", psi), psi, "Moho");
                 foreach (TrackSection sec in w.TrackSections.Where(s => s.checkpoints != null))
                     foreach (OrbitSegment turned in sec.checkpoints.Where(c => c.bodyName == "Moho"))
                     {
