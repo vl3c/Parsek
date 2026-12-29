@@ -31,6 +31,12 @@ const by = (k = W.k, v = W.v) => (k == "push" ? { push: v } : { raise: k == "rai
   far1 = (m) => (m < 950 ? nf(m) + " m" : nf(m / 1e3, m < 9950 && Math.abs(m / 1e3 - Math.round(m / 1e3)) > 0.05 ? 1 : 0) + " km"),
   ms1 = (v) => nf(v, v < 9.95 && Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0) + " m/s",
   isLoop = () => REP == "loop",
+  // what a loop docks with when the station is out of reach: a ghost of it, in today's game the recorded place alone
+  ghosts = () => isLoop() && mo != "old",
+  // how far off the station is, and how far the ship can follow: never rounded so that a station out of reach reads as one in reach
+  up = (k) => (k < 100 ? nf(Math.ceil(k * 10 - 1e-6) / 10, 1) : nf(Math.ceil(k))) + " km",
+  down = (k) => (k < 100 ? nf(Math.floor(k * 10 + 1e-6) / 10, 1) : nf(Math.floor(k))) + " km",
+  offBy = () => (G.how == "far" && G.gap > 950 ? up(G.gap / 1e3) : far1(G.gap)),
   rule = () => (mo == "old" ? "game" : "new"),
   goes = (g) => g.how != "far";
 // the heights that are offered: low, middle, and where a station stands still over the ground or near it
@@ -68,20 +74,19 @@ function places(s) {
 // ---- what is said
 const what = () => (W.k == "push" ? `pushed by ${nf(W.v, W.v % 1 ? 1 : 0)} m/s` : W.k == "raise" ? `raised by ${nf(W.v)} km` : `sank by ${nf(W.v)} km`);
 function verdict() {
-  if (G.how == "far") return isLoop() ? "The loop goes on, with a ghost of the station" : "The route waits";
+  if (G.how == "far") return ghosts() ? "The loop goes on, with a ghost of the station" : isLoop() ? "The loop goes on, and docks at the recorded place" : "The route waits";
   const who = isLoop() ? "The loop" : "The route";
   return G.how == "same" ? `${who} goes on as recorded` : G.how == "aim" ? `${who} goes on: the ship changes its path by ${ms1(G.aimed.cost)}` : `${who} goes on: the ship slides over to the station`;
 }
 function because() {
   const old = mo == "old",
-    r1 = reachKm(F),
-    r2 = reachKm(F, -1),
-    off = `It now passes ${far1(G.gap)} from the place where the ship met it`;
+    off = `It now passes ${offBy()} from the place where the ship met it`;
   if (old)
     return G.how == "far"
       ? `${off}. Today's game takes more than about ${far1(gapOf(F, station(F, { push: NOW_PUSH })))}, or ${ms1(Math.min(NOW_SPEED, NOW_SHARE * F.vs))} more or less speed there, as "moved".`
       : `${off}. That is so little that today's game goes on too.`;
-  const reach = r2 >= 0.5 ? `up to ${nf(r1)} km higher or ${nf(r2)} km lower` : `up to ${nf(r1)} km higher`;
+  const low = reachKm(F, -1),
+    reach = W.k == "push" ? `when it is pushed up to ${down(pushedKm(F))} off` : `up to ${down(reachKm(F))} higher` + (low >= 0.5 ? ` or ${down(low)} lower` : "");
   if (G.how == "far") return `${off}, more than a push of ${ms1(pushMost(F))} can do, and ${G.coast ? `the ship would have to change its coast by ${ms1(G.coast.cost)}, over the limit of ${nf(reachMost(F))}` : "it has no coast that reaches there"}. This flight follows the station ${reach}. When it is back in reach, ${isLoop() ? "the loop docks with the real one again" : "the route goes on by itself"}.`;
   if (G.how == "slide")
     return `${off}. A push of up to ${ms1(pushMost(F))} never stops ${isLoop() ? "a loop" : "a route"}. ${W.way == "0" ? "This flight has no coast to change" : `To change the last coast would take ${G.coast ? ms1(G.coast.cost) : "far more"}, over the limit of ${nf(reachMost(F))}`}, so the ship slides over in the last ${dur(G.lead)}, at ${ms1(G.slide)} at most.`;
@@ -92,10 +97,12 @@ function saying(s) {
     left = dur(-s);
   if (G.how == "far")
     return !isLoop()
-      ? `No ship leaves. The real station passes ${far1(G.gap)} away from where a ship would dock.`
+      ? `No ship leaves. The real station passes ${offBy()} away from where a ship would dock.`
       : s < 0
-        ? `The ship flies the recorded path, to a ghost of the station. ${left} to the dock.`
-        : "The ship is docked with the ghost of the station, where the recording had it.";
+        ? `The ship flies the recorded path, to ${ghosts() ? "a ghost of the station" : "the place where the station was"}. ${left} to the dock.`
+        : ghosts()
+          ? "The ship is docked with the ghost of the station, where the recording had it."
+          : "The ship is docked at the recorded place, as the recording shows it.";
   if (s > 0) return isLoop() ? "Docked with the real station." : "Docked with the real station. The cargo is delivered.";
   if (G.how == "aim")
     return s < G.aimed.from
@@ -125,7 +132,7 @@ const line = (n, f) => {
   },
   mark = (id, col, l, up, open) =>
     `<g id="${id}" style="display:none"><circle r="${open ? 11 : 7}" ${open ? `fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"` : `fill="${col}" stroke="var(--bg)" stroke-width="2"`}/><text y="${up ? -15 : 24}" text-anchor="middle" class="tg">${l}</text></g>`,
-  ghost = () => G.how == "far" && isLoop();
+  ghost = () => G.how == "far" && ghosts();
 function pictures() {
   // the whole orbits
   const T = per(F.mu, 1 / (2 / len(G.now[0]) - (G.now[1][0] ** 2 + G.now[1][1] ** 2) / F.mu)),
@@ -248,35 +255,24 @@ E("pv").oninput = (e) => {
   work();
 };
 // ---- every case at once
-function cell(g) {
-  if (g.how == "far") return `<td class="no">${isLoop() ? "Ghost" : "Waits"}</td>`;
+function cell(g, old) {
+  if (g.how == "far") return `<td class="no">${!isLoop() ? "Waits" : old ? "Recorded place" : "Ghost"}</td>`;
   return `<td>${g.how == "aim" ? ms1(g.aimed.cost) : g.how == "slide" ? "Slides over" : "As recorded"}</td>`;
 }
 function table() {
   const ways = WAYS.filter((w) => w == "half" || +w < F.half),
     list = CASES.filter(([k, v]) => k != "sink" || v <= most("sink")),
-    // it is the same for every coast: today's game stops before it asks
-    today = (k, v) => cell(follow(flown(W.b, W.h, Infinity), by(k, v), "game"));
+    // for the coast that is chosen: where today's game goes on, the coast decides how
+    today = (k, v) => cell(follow(F, by(k, v), "game"), 1);
   E("ptab").innerHTML =
-    `<thead><tr><th rowspan="2">The station was</th><th colspan="${ways.length}">Ideal, by the last coast before the dock</th><th rowspan="2">Today's game</th></tr><tr>${ways.map((w) => `<th>${w == "0" ? "None" : w == "half" ? dur(F.half) : dur(+w)}</th>`).join("")}</tr></thead><tbody>` +
+    `<thead><tr><th rowspan="2">The station was</th><th colspan="${ways.length}">Ideal, by the last coast before the dock</th><th rowspan="2">Today's game, with the coast chosen above</th></tr><tr>${ways.map((w) => `<th>${w == "0" ? "None" : w == "half" ? dur(F.half) : dur(+w)}</th>`).join("")}</tr></thead><tbody>` +
     list
       .map(([k, v, l, more]) => {
         const me = k == W.k && v == W.v;
         return `<tr${me ? ' class="on"' : ""}><td><button type="button" class="ln" data-k="${k}" data-v="${v}">${l}</button>${more ? `<small>${more}</small>` : ""}</td>${ways.map((w) => cell(follow(flown(W.b, W.h, lasts(w)), by(k, v), "new"))).join("")}${today(k, v)}</tr>`;
       })
       .join("") +
-    `<tr class="sum"><td>Follows it up to</td>${ways.map((w) => `<td>${nf(reachKm(flown(W.b, W.h, lasts(w))))} km higher</td>`).join("")}<td>${far1(reachToday())} higher</td></tr></tbody>`;
-}
-function reachToday() {
-  const f = flown(W.b, W.h, Infinity);
-  let lo = 0,
-    hi = 100;
-  for (let i = 0; i < 20; i++) {
-    const m = (lo + hi) / 2;
-    if (goes(follow(f, { raise: m }, "game"))) lo = m;
-    else hi = m;
-  }
-  return lo * 1e3;
+    `<tr class="sum"><td>Follows it up to</td>${ways.map((w) => `<td>${nf(Math.floor(reachKm(flown(W.b, W.h, lasts(w)))))} km higher</td>`).join("")}<td>${far1(1e3 * reachKm(F, 1, "game"))} higher</td></tr></tbody>`;
 }
 E("ptab").onclick = (e) => {
   const b = e.target.closest("button");
@@ -295,7 +291,7 @@ function work() {
   at = Math.min(till, Math.max(from, at));
   E("pttl").textContent = verdict();
   E("pwhy").textContent = `The station, ${km(W.h)} over ${the(W.b)}, was ${what()}`.replace("was sank", "sank") + `. ${because()}`;
-  const text = G.how != "far" ? "" : isLoop() ? "" : mo == "old" ? "Supply route Fuel Run paused: Station A was moved off the orbit the route was recorded to. Put it back to resume deliveries." : `Station A is ${far1(G.gap)} off this route's orbit. The ship can follow it up to ${nf(reachKm(F, W.k == "sink" ? -1 : 1))} km.`;
+  const text = G.how != "far" ? "" : isLoop() ? "" : mo == "old" ? "Supply route Fuel Run paused: Station A was moved off the orbit the route was recorded to. Put it back to resume deliveries." : `Station A is ${offBy()} off this route's orbit. The ship can follow it up to ${down(W.k == "push" ? pushedKm(F) : reachKm(F, W.k == "sink" ? -1 : 1))}.`;
   E("ptext").hidden = !text;
   E("ptext").innerHTML = text && `<b>What the game says:</b> ${text}`;
   E("psoon").hidden = mo == "old";
@@ -318,8 +314,8 @@ function show1() {
 // ---- the address: #pushed&at=Kerbin,100&raise=20&coast=300
 const link = () => `&at=${W.b.replace(/ /g, "_")},${num(W.h)}&${W.k}=${num(W.v)}&coast=${W.way}`;
 function read1(h) {
-  const a = /&at=([^,&]+),([\d.]+)/.exec(h),
-    k = /&(push|raise|sink)=([\d.]+)/.exec(h),
+  const a = /&at=([^,&]+),(\d+(?:\.\d+)?)/.exec(h),
+    k = /&(push|raise|sink)=(\d+(?:\.\d+)?)/.exec(h),
     w = /&coast=(\w+)/.exec(h),
     b = a && a[1].replace(/_/g, " ");
   if (a && NAMES.includes(b)) Object.assign(W, { b, h: +a[2] });

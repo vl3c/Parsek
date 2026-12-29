@@ -3,8 +3,8 @@ require("./rules.js")("push.js");
 let bad = 0,
   n = 0;
 const say = (ok, what) => (n++, ok || (bad++, console.log("wrong:", what)));
-require("vm").runInThisContext("globalThis.P = { flown, station, aim, follow, reachKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem }");
-const { flown, station, aim, follow, reachKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem } = globalThis.P;
+require("vm").runInThisContext("globalThis.P = { flown, station, aim, follow, reachKm, pushedKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem }");
+const { flown, station, aim, follow, reachKm, pushedKm, gapOf, pushMost, reachMost, fly, len, add2, O, NAMES, hmin, hmax, useSystem } = globalThis.P;
 // The game's own numbers: the rows of Source/Parsek.Tests/LoopRules/SimulatorPushTests.cs. coast s, raised km, pushed m/s, change of speed m/s
 for (const [coast, raise, push, cost] of [
   [900, 5, 0, 21.8],
@@ -41,6 +41,10 @@ for (const sys of ["stock", "opm", "x25", "jnsq"]) {
         }
         const r = reachKm(f);
         say(r >= 0.99 * (gapOf(f, station(f, { push: pushMost(f) })) / 1e3), `${at}: reach ${r} km is less than what a push does`);
+        // a pushed station that stops the route is farther off than the page says a ship can follow it
+        const far = pushedKm(f);
+        for (const v of [1.05, 1.5, 3].map((k) => k * pushMost(f)))
+          if (follow(f, { push: v }, "new").how == "far") say(gapOf(f, station(f, { push: v })) / 1e3 > far - 1e-6, `${at}: ${v} m/s stops it within the ${far} km that are followed`);
         say(follow(f, { raise: 1.02 * r }, "new").how == "far" || r >= 49 * (f.rs / 1e3), `${at}: reach ${r} km is not where it ends`);
       }
 }

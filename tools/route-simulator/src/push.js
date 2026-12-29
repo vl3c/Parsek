@@ -133,14 +133,11 @@ function follow(f, by, mode, coast = aim(f, station(f, by))) {
     lead = mode == "new" ? Math.max(SLIDE, (STEEP * gap) / SLIDE_FAST) : 20;
   return { now, gap, speed, small, most, coast, aimed: how == "aim" ? aimed : null, how, lead, slide: (STEEP * gap) / lead };
 }
-// The farthest that a ship of this flight can follow a station that was raised, or sank (sign -1), km
-function reachKm(f, sign = 1) {
+// The most that a change may be, 0 to top, while the ship still follows
+function most1(top, ok) {
   let lo = 0,
-    hi = 1;
-  const ok = (k) => follow(f, { raise: sign * k }, "new").how != "far",
-    top = sign > 0 ? 50 * (f.rs / 1e3) : f.h - O[f.b].min;
-  while (hi < top && ok(hi)) ((lo = hi), (hi *= 2));
-  hi = Math.min(hi, top);
+    hi = Math.min(1, top);
+  while (hi < top && ok(hi)) ((lo = hi), (hi = Math.min(top, 2 * hi)));
   if (ok(hi)) return hi;
   for (let i = 0; i < 24; i++) {
     const m = (lo + hi) / 2;
@@ -149,3 +146,7 @@ function reachKm(f, sign = 1) {
   }
   return lo;
 }
+// The farthest that a ship of this flight can follow a station that was raised, or sank (sign -1), km
+const reachKm = (f, sign = 1, mode = "new") => most1(sign > 0 ? 50 * (f.rs / 1e3) : f.h - O[f.b].min, (k) => follow(f, { raise: sign * k }, mode).how != "far"),
+  // and how far off a station may pass that was pushed, km
+  pushedKm = (f) => gapOf(f, station(f, { push: most1(0.35 * f.vs, (v) => follow(f, { push: v }, "new").how != "far") })) / 1e3;
