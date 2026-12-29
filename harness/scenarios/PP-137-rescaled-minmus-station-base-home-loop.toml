@@ -3,7 +3,9 @@ id = "PP-137-rescaled-minmus-station-base-home-loop"
 tier = "operator"
 # =====================================================================================
 # PLANETS 2.5 TIMES LARGER: A LOOP ROUND A MINMUS STATION AND A BASE THAT NEEDS THE GROWN SPEED LIMITS (RULE G9).
-# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-28 (todo RESCALED-SYSTEMS-SUPPORT). FLOWN ONCE, 2026-12-29_0353: everything as said below but the second the
+# made-up flight docks back at, 492241.62 on the PC and 492242.74 where the lane was written: the last digits of a number decide
+# that second (`ForgedFlightSteadyTests`), so the lane takes 492240 to 492244. To fly again. Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6 and G9): the ground of Minmus turns under the station, so the ship goes
 # round Minmus until the base is where it was recorded, and its way down begins where it then is. What that may cost is a
@@ -153,7 +155,7 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Minmus verdict=clean ",
   "(?s)MISSIONMARK label=pp137-before0 (?:(?!MISSIONMARK label=pp137-waits0 ).)*?circling starts: scene=map rec=9018f60a7e09fa961f257e0c8c41c754 holdUT=431687\\.[0-9]+ ",
   "(?s)MISSIONMARK label=pp137-waits0 (?:(?!MISSIONMARK label=pp137-left0 ).)*?circling ends: scene=map rec=9018f60a7e09fa961f257e0c8c41c754",
-  "(?s)MISSIONMARK label=pp137-back0 (?:(?!MISSIONMARK label=pp137-again0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=492242\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=pp137-back0 (?:(?!MISSIONMARK label=pp137-again0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=49224[0-4]\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Minmus to=Kerbin verdict=clean ",
   # LAUNCH 2.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Minmus verdict=clean ",
@@ -161,7 +163,7 @@ required = [
   "(?s)MISSIONMARK label=pp137-waits2 (?:(?!MISSIONMARK label=pp137-left2 ).)*?circling ends: scene=map rec=9018f60a7e09fa961f257e0c8c41c754",
   # The step the stock limits leave: 5.4 km, taken up for more than 100 m/s.
   "way down after the wait: rec=9018f60a7e09fa961f257e0c8c41c754 body=Minmus launched [0-9.]+s after the recorded flight, waited 514[0-9]{2}\\.[0-9]+s, 5[0-9]{3}m beside its recorded place: taken up by the coast [0-9.]+, 1[0-5][0-9]\\.[0-9]m/s",
-  "(?s)MISSIONMARK label=pp137-back2 (?:(?!MISSIONMARK label=pp137-again2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=2 mode=LiveApproach origin=[a-z-]+ dockUT=492242\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=pp137-back2 (?:(?!MISSIONMARK label=pp137-again2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=2 mode=LiveApproach origin=[a-z-]+ dockUT=49224[0-4]\\.[0-9]+ [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Minmus to=Kerbin verdict=clean ",
 ]
 forbidden = [
