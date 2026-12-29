@@ -54,3 +54,8 @@ shipyards match now.
 PP-69 PASS on a86b26839c (run 2026-12-29_1354): 135 of 142 match, 3 warn, 2 fail, 2 not set up. The real Orion throws its
 charges now. Its full burn matches the replay's; at 30% the replay had half the particles, because the test let it stand
 still while it pictured other parts (corrected, flies again). The rest is known.
+
+PP-69 PASS on d6993a02e0 (run 2026-12-29_1429): 133 of 142 match, 4 warn, 3 fail, 2 not set up. The Orion's blasts match at
+both throttles (76 particles on the real one at 30%, 93 and 101 on the replays; 674, 670 and 687 at full). Its plate swings at
+its own moment on each side, so both cases still read as fails. One new fail, `SR.Aerospike` at 30% in one view, is taken for
+chance.

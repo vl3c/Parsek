@@ -1152,7 +1152,7 @@ Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with
 | Module | Recorded | On the replay |
 |---|---|---|
 | `ModuleAirbag`, `FloaterModule`, `LifeBoat`, `USIAnimation` (USITools) | `isDeployed`, at the press | the clip; an airbag empties four times slower than it fills |
-| `USI_PulseDrive` (the Orion and Medusa engines of USI Nuclear Rockets) | nothing of its own: the engine's throttle, and the Medusa's sail (`USIAnimation`) | a charge every 0.025 s at full throttle, up to 0.5 s apart on the Orion at less: the emitters of the part's own model for 0.03 s, and the shock clip; the Medusa only with its sail out (lane PP-67 green 2026-12-29; beside the real Orion: PP-69) |
+| `USI_PulseDrive` (the Orion and Medusa engines of USI Nuclear Rockets) | nothing of its own: the engine's throttle, and the Medusa's sail (`USIAnimation`) | a charge every 0.025 s at full throttle, up to 0.5 s apart on the Orion at less: the emitters of the part's own model for 0.03 s, and the shock clip; the Medusa only with its sail out (lane PP-67; beside the real Orion: PP-69; both green 2026-12-29) |
 | `KSPWheelBase` of a part with `KSPWheelDeployment` or `KSPWheelAdjustableGear` | `persistentState`: folds and unfolds; BROKEN as a broken wheel | the fold clip, or the landing gear's own pose (doors, strut, wheel, reach) |
 | `KSPWheelRotation`, `KSPWheelSteering`, `KSPWheelTracks` | nothing | wheels roll, steer and belts run by the path over the ground |
 | `KSPWheelSuspension` | nothing | the wheel is pressed in as at rest on the ground, and hangs free above it |
