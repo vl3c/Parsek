@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using static Parsek.InGameTests.B9AeroPartGhostTests;
@@ -87,9 +88,8 @@ namespace Parsek.InGameTests
         public void EveryEngineLightsItsPlumes()
             => OnEveryPart("plumes", HasSmokeScreenEngine, prefab => LitPlumeProblem(prefab, Category), Category);
 
-        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "The particles of a recoloured plume carry the model's colours with the node's multipliers, within the size limit")]
-        public IEnumerator ParticlesCarryTheNodesColourAndSize()
+        /// <summary>Ghosts of up to twelve plumes that colour each particle, lit at full power.</summary>
+        private static List<(string part, GameObject root, GhostSmokeScreenEmitter emitter)> LightRecolouredPlumes()
         {
             var subjects = new List<(string part, GameObject root, GhostSmokeScreenEmitter emitter)>();
             foreach (AvailablePart ap in PartLoader.LoadedPartsList)
@@ -102,6 +102,8 @@ namespace Parsek.InGameTests
                 AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f);
                 GhostBuildResult build = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(rec, "ParsekTest_Plume");
                 if (build?.root == null) continue;
+                // A ghost is built switched off, and an emitter on a switched-off object never runs.
+                build.root.SetActive(true);
                 var state = new GhostPlaybackState { ghost = build.root, vesselName = rec.VesselName };
                 GhostPlaybackLogic.PopulateGhostInfoDictionaries(state, build);
                 Play(rec, state, t0 + 11.0);
@@ -112,6 +114,14 @@ namespace Parsek.InGameTests
                 if (subjects.Count == before) UnityEngine.Object.Destroy(build.root);
             }
             if (subjects.Count == 0) InGameAssert.Skip("no loaded engine has a recoloured SmokeScreen plume");
+            return subjects;
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "The particles of a recoloured plume carry the model's colours with the node's multipliers, within the size limit")]
+        public IEnumerator ParticlesCarryTheNodesColourAndSize()
+        {
+            List<(string part, GameObject root, GhostSmokeScreenEmitter emitter)> subjects = LightRecolouredPlumes();
             for (int frame = 0; frame < 20; frame++) yield return null;
 
             var wrong = new List<string>();
@@ -127,6 +137,37 @@ namespace Parsek.InGameTests
             foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{Category} particles wrong: {line}");
             InGameAssert.IsTrue(drawn > 0, "no plume drew a particle");
             InGameAssert.IsTrue(wrong.Count == 0, $"{wrong.Count} plumes are wrong, first {(wrong.Count > 0 ? wrong[0] : "")}");
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "Over SmokeScreen's particle limit the plumes of all ghosts are thinned together, as SmokeScreen thins real ones")]
+        public IEnumerator PlumesAreThinnedOverTheLimit()
+        {
+            List<(string part, GameObject root, GhostSmokeScreenEmitter emitter)> subjects = LightRecolouredPlumes();
+            var all = new List<GhostSmokeScreenEmitter>();
+            foreach (GameObject root in subjects.Select(x => x.root).Distinct())
+                all.AddRange(root.GetComponentsInChildren<GhostSmokeScreenEmitter>());
+            foreach (GhostSmokeScreenEmitter e in all) e.settings.particleLimit = int.MaxValue;
+            for (int frame = 0; frame < 60; frame++) yield return null;
+            // Small plumes are never thinned, so only the large ones are measured.
+            List<GhostSmokeScreenEmitter> large =
+                all.Where(e => e.ParticleCount > 3 * GhostSmokeScreenThinning.Floor).ToList();
+            int full = large.Sum(e => e.ParticleCount), limit = Math.Max(1, full / 3), drawn = 0;
+            foreach (GhostSmokeScreenEmitter e in all) e.settings.particleLimit = limit;
+            for (int frame = 0; frame < 60; frame++) yield return null;
+            const int measured = 20;
+            for (int frame = 0; frame < measured; frame++)
+            {
+                drawn += large.Sum(e => e.ParticleCount);
+                yield return null;
+            }
+            drawn /= measured;
+            foreach (var x in subjects) if (x.root != null) UnityEngine.Object.Destroy(x.root);
+            ParsekLog.Info("TestRunner",
+                $"{Category} thinned: plumes={all.Count} large={large.Count} full={full} limit={limit} drawn={drawn}");
+            if (large.Count == 0) InGameAssert.Skip("no loaded plume is large enough to be thinned");
+            InGameAssert.IsTrue(drawn > 0 && drawn < full * 3 / 4,
+                $"{drawn} particles are drawn at a limit of {limit}, {full} without one");
         }
     }
 }

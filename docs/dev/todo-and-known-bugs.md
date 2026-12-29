@@ -21,6 +21,64 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~DOCKING-PORT-TURNS: ships turned at a docking port stayed unturned on the replay~~ [owner request 2026-12-28: "make sure we correctly record the stock docking port rotation"; ghosts, medium; DONE 2026-12-28, lanes PP-119 and NCF-4 green]
+
+- KSP 1.12 turns two docked ships against each other at the port (`ModuleDockingNode`: Rotation Locked off, then the angle). It moves the parts, never a servo, so no recorder saw it: the replay kept the ships as they stood when that recording began.
+- Built: the active and the background recorder read the angle on the parts themselves while a port says it turns, and write it as servo events under module numbers no servo has; the ghost turns the part and everything beyond it, and the rings of the ports. What counts as a turn, the numbers and the replay: `docs/dev/dock-undock-recording-structure.md` 2.3.
+- A visit that only turned a port is an action, like a servo's motion: the visit is kept. Settling after a dock is not one.
+- Older recordings do not turn: the angle is not in them.
+- Found by the first flight (`2026-12-28_1910`, 1 of 3 cells passed): with KSPCommunityFixes, the bug-fix mod our test installs carry, a turn at the port of the station's side was recorded whole but never ended, because that mod leaves the port's `IsRotating` on. Fixed: the end is read from the port's angle, and a ring's from the ring.
+- Lane PP-119 (`2026-12-28_2007`, 3 of 3), and NCF-4 without KSPCommunityFixes (`2026-12-28_2143`, 3 of 3): a turn at either port, an undock in the middle of a turn, a loop's next pass, and both recorders. The unit tests are `JointTurnTests`.
+
+---
+
+## DOCK-ROTATE-TURNS: the mod Dock Rotate's turns and welds on replays [owner go 2026-12-28; mod support, medium; BUILT 2026-12-28, lane PP-120 green (`2026-12-28_2148`, 4 of 4); a small rest OPEN]
+
+- What is supported and why: `docs/dev/mod-compatibility-notes.md`, "Dock Rotate". Same events and ghost code as DOCKING-PORT-TURNS.
+- OPEN, small: after a weld the replay shows the two ports gone and a gap where they were, until the next recording of that ship begins. The mod slides the parts together over 4 s; the recorder does not write that slide.
+
+---
+
+## TURNED-PORT-VISITS: a looped ship or supply ship docks where the port was, not where it has been turned to since [FOUND 2026-12-28 by reading the code, not seen; loops and routes, visual, low; OPEN]
+
+- Near a station the visitor is drawn relative to the station as one body (`route-and-loop-rules.md`, "Near a station the ghost is drawn relative to it"), and a station counts as moved by its orbit alone. So when the player turns the part of the station that carries the port after the recorded flight, by KSP's port rotation, Dock Rotate or any servo, the visitor still comes to the port's old place and hangs there beside it.
+- The design. A supply route always docks with the real station, "on its port up to the undock", so its ship belongs on the port as it stands now. A loop docks with the real station while that is where the recording left it, else with a ghost of it; a station with a turned port has not left its orbit, so the loop meets the real one, and its ship belongs on the port too. Deliveries, timing and holds are right in both.
+- Direction: draw the docked time, and the last metres before and after it, relative to the port's part instead of the station's root. The rule is written; nothing for the owner to decide, but a route or loop change goes on the simulator first.
+
+---
+
+## ~~KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays~~ [owner go 2026-12-28, "one test flight"; ghosts, low; DONE 2026-12-28, flown in PP-127]
+
+- Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.
+- Built: the pin, the mod on the `modded-planes` install, lane PP-127 (every engine in the air, every part stowed, the electric propeller and the jump jet's glow in orbit, and the `PartPacks` cells for its propellers and paints).
+- First flight, `2026-12-28_1857`, PASS (verdicts report-only), pictures read: the 16 stowed parts are alike. 20 of the 42 cases failed the comparison and 2 did not run.
+  - 14 of them, and the colour patches on two vintage propellers: the blades stood at another angle, nothing else (every difference in the lists is a turn of a blade, hub or disc; blades and discs are drawn alike). The mod's eleven propellers and rotors are in `partparity.SPIN_TRANSFORMS` now, which excuses the angle alone.
+  - 6, the vintage propellers Extra, S and SS: FIXED, a real fault of the replay. A `PREFAB_PARTICLE` goes on the first transform of its name in stock and went on every one in ours; these models have two. Any engine with such an effect and two mounts of one name had it. Here neither side gives a particle, so nobody saw it.
+  - 2, the jump jet: stock cannot start it (`mod-compatibility-notes.md`). The sweep leaves such an engine out as `fx-engine-cannot-start`.
+  - The batch: 4 of 8, the 4 skipped are for modules of Bluedog, Tantares and Tundra, as in PP-31.
+- Second flight, `2026-12-28_1938`, PASS: all 40 cases match, the three vintage propellers with one emitter on both sides. PP-7 on the same build, `2026-12-28_1951`, PASS: nothing past the baseline on the stock engines.
+- PP-60 (B9, SXT, Ven's engines) with it, `2026-12-28_2325`: INVALID, out of time after 217 of 222 cases, 185 pass, 13 warn, 11 fail, 8 error. The smoke rule met no engine there (its log line never appears), so nothing in it comes from this change. Two fails are new since `2026-12-25_0450`: `b9.engine.vs1` at both throttles, its glow bands turned by half a turn, the limit of the test in `done/todo-and-known-bugs-v14.md` (Firespitter turns the holder only on the active vessel; the ghost poses it since later that day). Six cases went from pass to warn with the same flames on both sides. The five cases not reached (three solid boosters, two spotlights) fly with the next PP-60.
+
+---
+
+## ENGINE-SOUND-BY-PROPELLANT: a propeller plane sounds like a jet on a replay [FOUND 2026-12-28 by reading, with KERBAL-AIRCRAFT-EXPANSION; ghost sound, low; a known limit, no work planned]
+
+- `GhostAudioPresets` picks a ghost engine's loop by its propellant and thrust from stock's clips, by design (`parsek-flight-recorder-design.md`, "Audio"). An engine that burns intake air gets `sound_jet_deep` and one that burns electric charge `sound_rocket_mini`, so the propellers of Kerbal Aircraft Expansion, Airplane Plus, Firespitter and SXT Continued never play their own sound.
+- A fix would read the part's own sound (its `EFFECTS` `AUDIO` clips or Firespitter's `FSengineSounds`) and fall back to the preset. Sound mods change those clips too, which is why the design does not read them.
+
+---
+
+## ~~KERBALLOONS-SUPPORT: a KerBalloons balloon stays folded on a replay while the real one lifted the ship~~ [owner go 2026-12-28, "i want the baloons, they're cool"; mod support; DONE 2026-12-28, flown in BLN-1 and PP-105]
+
+- KerBalloons Continued 0.6.0.1 (github.com/linuxgurugamer/KerballoonsReinflated, MIT). Its one balloon part has a module of its own, `ModuleKerBalloon`, that scales and turns three objects of the model every physics frame. Parsek knew nothing of it, so a replayed ship rose with a folded balloon.
+- Built: one more pose in `ModPartModulePoll` (`ModPoseKind.Balloon`, rules in `Recording/KerBalloonModule.cs`, the drawing in `Ghost/GhostKerBalloon.cs`). Only the state is recorded (folded, out, gone), with the share it was let out from: at most two events a flight, unless a kerbal repacks it. Size and tilt are worked out where the replay is. No save format change.
+- Left as it is: a balloon still filling when a recording starts, or when a ship splits, stands full at once on the replay; one that fills in physics warp fills at the normal pace; replays are silent for the mod's inflate and burst sounds, as they are for parachutes.
+- Not a fault of the replay: a balloon ship left behind in the air ends as a crash. KSP itself deletes a ship it stops simulating in thick air, and nothing brings a balloon down. Land it before you leave it.
+- Lanes: BLN-1 (a probe goes up under a balloon, lands under parachutes, then the rewatch and the Space Center show it again; category `KerBalloonGhost`), PP-105 (the mod's parts beside their ghosts in every look). Both on `modded-parts`. Both green 2026-12-28 (`2026-12-28_2259`, `2026-12-28_1812`).
+- The mod does not save how full a balloon is, so one let out after a load vanishes at once in place of emptying over 2 s, and the replay shows the same.
+
+---
+
 ## STERLING-AND-SMALL-PACKS: Sterling Systems, Modular Launch Pads, the Raidernick packs, ReStock's converters and ten smaller packs on replays [BUILT 2026-12-28 on the owner's go of that day; flown the same day, the faults the flights showed fixed; mods, ghosts, logistics, medium]
 
 - What was wrong, read from the mods' public source and part files: launch pad arms, Raidernick's doors, decouplers and engine clips stood still; the packs' own paint and shape switches showed the default; ReStock's two ore converters stayed closed; Sterling's antennas and fuel cells kept one glow and its two-way panels did not tilt; heat and stored charge counted as supply route cargo and could make a route refused.
@@ -123,14 +181,26 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; computed, never flown; recording cuts, loops and routes, medium; the ground fix is built, the rest waits for the owner]
+## ~~EARNINGS-CHECK-CUT-IN-MERGED-PAY: the commit's money check warns when a recording is cut within 0.1 s after a payout~~ [FOUND 2026-12-28 in a multiplayer lane, run `2026-12-28_2113`; log only, no money was wrong; FIXED 2026-12-28, unit test]
+
+- Seen: `Earnings reconciliation (funds): store delta=240000.0 vs ledger emitted delta=144000.0` for the piece before the cut and `0.0 vs 96000.0` for the one after it, each with an `[ERROR] Science reconcile dump (commit)`. Two milestones came 0.02 s apart and the optimizer cut the flight at the second one.
+- Cause: `GameStateStore.AddEvent` merges the pay of one reason within 0.1 s under the first one's time, so all of it stays with the first piece, while the later milestone moves to the second (`RetagEventsForSplitSecondHalf`). `ReconcileEarningsWindow` looked at each piece alone.
+- The money itself was right: a milestone's row carries its own reward, read from the milestone and not from the merged event (`GameStateEventConverter`), so a Re-Fly or a rewind of the second piece takes the milestone and its pay together.
+- Fix: a tree commit measures all its recordings first. Two that meet at a cut, with merged pay in the last 0.1 s before it and differences that cancel out, get one Verbose line; everything else warns as before.
+- Test: `OptimizerSplitCommitAttributionTests.CutInsideOneMergedPay_WarnsOnlyWhenThePiecesTogetherAreOff`.
+
+---
+
+## RESCALED-SYSTEMS-SUPPORT: play in a rescaled system (JNSQ, Rescale and other Sigma Dimensions sizes) [FILED 2026-12-28 from the owner's request; flown at 2.5 times the same day; loops and routes, medium; the ground and the recording cuts are fixed, the owner's go for the rest is given]
 
 - Asked 2026-12-28: "look into how we can support JNSQ and other rescales, seems like a good first step before any other star systems". What was read and computed, and the steps with their sizes: `docs/dev/plans/planet-mod-support-priority.md` section 6.
 - Works, read in the code: home world, calendar, body sizes, air, warp limits, launch sites, records and heat effects all come from the running game. 406 made-up flights each as a loop and as a route: JNSQ 366 as in stock, 9 better, 29 worse; stock 2.5 times larger 384, 8, 10; 10 times larger 364, 4, 34 (the rest cannot be made up there). 62 of them are tests now (`RescaledMatrixTests`).
-- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, green 2026-12-28 (`2026-12-28_1527`); the scaled side needs the test install of step 4.
-- OPEN, recording cuts: `SplitRuleV4.BodyOf` takes a body by its name alone, though its design (3.1) says a body whose radius or SOI does not match is not known. So in JNSQ or a rescale Kerbin counts as the stock one, a climb reads as an orbit from 670 km on, and rows can be cut in the wrong place when a flight is saved, for good. The replay is right. Needs split rule version 5, with the bodies' own numbers kept beside the recording; version 4 is never edited. `RescaledTableTests.SplitRule4_TakesALargerKerbinForTheStockOne` holds what happens today.
+- FIXED 2026-12-28: ghosts were kept above the ground only up to 10 km. The limit is now the body's own highest ground (`DistanceThresholds.GhostFlight.ResolveTerrainClampCeiling`), and launch dust above 25 km follows the same number. In stock Bop has ground that high. Sigma Dimensions scales the ground after the game has worked out that highest point, so its factor is read from its own terrain part and applied (`OrbitClearance.ResolveMaxTerrainAltitude`, which the low-orbit checks read too). Lane H43 has a cell for the stock side, green 2026-12-28 (`2026-12-28_1527`); the scaled side green in PP-136 (`2026-12-28_1931`: ground up to 40.6 km on Bop, none above its limit).
+- FIXED 2026-12-28 for new flights (owner's go, card "Yes, both parts"), green in PP-136: rows cut at the wrong place. Split rule 4 finds a body by its name alone and reads stock's numbers, so in JNSQ or a rescale a climb read as an orbit. Split rule version 5 is the same rules with the running game's bodies, stamped only where those are not stock's (`Recording/SplitRuleV4.Bodies.cs`, `docs/dev/design-split-rule-v4.md` 13); version 4 is unchanged and saved flights keep their rows (`SplitRuleV4JudgmentTests.OwnBodies.cs`). A supply route's visits read the running game's radius too.
 - OPEN, loops and routes that step aside: a Minmus trip with a station and a base jumps 3 to 16 km at the edge of Minmus' space. Cause proven: the limit of 100 m/s for aiming (`ShipCoast.MaxCostMetersPerSecond`) is a stock speed, and speeds in a larger system are higher (JNSQ 1.6 times, 10 times larger 3.2). With 160 m/s the step is gone in JNSQ and at 2.5 times. DECIDED 2026-12-28: the 100, 700 and 1,000 m/s grow with the home planet's orbit speed (rule G9), on the simulator now, the game next. Measured over the 406 flights, each as a loop and as a route, worse than stock before and after: JNSQ 29 and 25, 2.5 times 10 and 4, 10 times 34 and 26. The one that gets worse: a landing on Gilly at 2.5 times waits 5.8 days at the edge.
 - OPEN, cause not known: Duna station and base 10 times larger (165 km); from a Mun orbit to a Duna station and a landing at 2.5 times (52 km), the same trips from the Mun in JNSQ (waits of 953 and 1,402 s at the edge); from a Duna station to a base on Ike and back in JNSQ (not in place at the station); a landing from a tilted orbit at 2.5 times (waits 14 h); a route to an Ike station 10 times larger (seen beside its place for 15 s); two rare launches (Laythe and Tylo at 2.5 times, Moho past Eve at 10 times).
+- Simulator, checked 2026-12-28 by a fresh agent (all numbered examples at stock, 2.5 times and JNSQ, as route and loop): the times between launches are right, the paths keep the parts and shapes of stock. All 32 bodies of the JNSQ table equal its own files (version 0.10.2, commit d868c8eb of its public repository, without Principia). Two faults, FIXED: in JNSQ the ship on a direct Minmus trip was drawn in a wrong place for moments (the place on a very stretched path did not settle; the views now share `kepE`), and a route past a moon straight down to the ground circled the planet first wherever that moon goes at its own pace (example 74 in larger systems, Eve past Gilly in stock), against "a replay never gets an orbit that was not flown". Such a way in is turned to the moon and the ground together, and the page now takes a path whose corner at the edge of the planet's space is at most 90 degrees and names it (loops had up to 180 there without a word; 89 at most in 40 launches now). `check/ground.js` and `check/larger.js` hold these. OPEN, small, at every size: straight out of a Moho base (example 54) some windows take a path up to 84, 156 and 240 m/s dearer than the cheapest one with a corner of at most 90 degrees (`turnedOut`), and a loop from a Minmus station to a Duna station up to 18, 29 and 26 m/s (only 12 laps of the moon each side are tried); past Gilly or Ike up to 20 m/s (`settle` tries one moment per lap of the moon). No window is skipped.
+- Test install `modded-rescale` (stock planets 2.5 times larger) with its first two lanes, both green 2026-12-28 on the first flight (`_1927`, `_1931`): PP-135 (a looped landing on Duna, and the bodies held to the table) and PP-136 (a flight on the pad, committed with split rule 5; the ground of every body). PP-137 and PP-138, a loop and a route that need the grown limits, come with that change.
 - Not looked at in the game: far watch and Rewatch cameras, Space Center replays, a launch flown there.
 
 ---
@@ -214,6 +284,18 @@ A kerbal frozen by DeepFreeze, or by the CryoTank of USI Life Support, is in no 
 
 ---
 
+## ~~BONVOYAGE-DRIVES-NOT-RECORDED: a rover the mod BonVoyage drives while nobody flies it stood still on its replay and then jumped~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 1.5.1.4; BUILT 2026-12-28, unit tests, lane PP-131 live-proven the same day (`2026-12-28_2159`)]
+
+The mod moves unloaded ships along a path once per real second. What went wrong beside Parsek, and what is done now (`BonVoyageBridge`, `AwayDriveLog`, `AwayDriveInsert`; rules in `docs/parsek-flight-recorder-design.md` 5.4):
+
+- **The drive was on no recording.** It is logged while it happens and saved with the game; the commit of the next visit puts it into the timeline as a recording between the old one and the visit, or into the hole of a recording that is not committed yet. Committed recordings are not changed.
+- **A visit that only gave a drive order was dropped as "nothing changed".** An order given, changed or cancelled keeps the visit now.
+- **A rover put back after a rewind with an order stood still until the next scene change.** It gets the mod's controller at once.
+- Checked, nothing to do: after a rewind or a Re-Fly the mod's own state is in the loaded save; a time jump lets the drive go on, as a ship in orbit flies on.
+- A supply route waits while its depot is away on a drive (ROUTE-SERVES-A-BASE-DRIVEN-AWAY, merged the same day).
+
+---
+
 ## ~~BACKGROUND-RESOURCE-PROCESSING: the mod Background Resource Processing changes the tanks of ships nobody flies, and Parsek did not know~~ [2026-12-28, owner go the same day ("yes to all, each one separate"); found by reading the mod's source at 0.3.4; BUILT 2026-12-28, unit tests, lane PP-130 live-proven the same day (`2026-12-28_1852`)]
 
 The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
@@ -247,23 +329,16 @@ Details: `mod-compatibility-notes.md`, "Umbra Space Industries".
 
 ---
 
-## KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together, after the kerbal animations (PR 3938); OPEN]
+## KSP-TETHERS-NOT-ON-REPLAYS: the lines and cables of the mod KSP Tethers are not drawn on replays [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, ghosts, visual; owner go 2026-12-28 for KSP Tethers and KAS together; KSP Tethers and KAS BUILT 2026-12-28, lanes PP-117 and PP-118 green the same day]
 
-The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". Three gaps, worst first:
+The mod and what works beside it: `docs/dev/mod-compatibility-notes.md`, "KSP Tethers". The rule and how it works: `docs/parsek-flight-recorder-design.md` 4.17.
 
-- **No cable on a replay.** Neither a kerbal's safety line nor a cable between ships.
-- **A kerbal or ship Parsek puts back normally loses its cable,** and in a rare case the mod clips a line or cable to a new launch of the same craft that carries the old part id.
-- **Y does two things on EVA:** the mod's clip and Parsek's windows. FreeIva shares Y with Parsek too; look at both together. Nothing changes for a player who has neither mod.
+- ~~**No cable on a replay.**~~ Recorded as `CableHeld` / `CableReleased` segment events, drawn between the ghosts. PP-117 green 2026-12-28 (`2026-12-28_2308`): a kerbal's line and a ship cable. Owed: its frame cost with several cables (the mod's own test allows 0.6 ms for one long rope; ours has no collisions, not measured).
+- ~~**Y does two things on EVA.**~~ `ModSharedKeys`: on EVA (not in map view) a press of KSP Tethers' clip key, and in the cabin view one of FreeIva's get-out-of-the-seat key, is the mod's and leaves the Parsek windows alone. Both are read from the mod's own settings at the press, so a rebind on either side ends it, and nothing changes for a player with neither mod. FreeIva's half is read from its source, not flown.
+- ~~**KAS.** Its pipes and cables were not drawn either.~~ The same two events with `mod=kas` and the part and renderer that draw the link (`KasRead`, `KasLinkVisual`). PP-118 green 2026-12-28 (`2026-12-28_1830`): each copy within 0.4 mm of the mod's own. Not drawn: a loose connector that swings from its winch or lies on the ground.
+- **OPEN, on a spawn** (not in the owner's go). A kerbal or ship Parsek puts back normally loses its cable, and in a rare case the mod clips a line or cable to a new launch of the same craft that carries the old part id. A kerbal's line: keep the ids when the recorded ship is still the real one (launch guid), else take the live ones from `SpawnIdentityMap`, else write `tethered = False`. A cable strung in the editor: set `cableMade` back to false if it still held and both ends are on that ship, since the mod looks for the other end there only. A cable between two ships: made again through `TetherScenario.AddCable` (internal) once both are loaded.
 
-Direction for the cable (checked against the code, not built):
-
-- **Record** only changes, as segment events like `HeldPartPose`: clipped, length changed by a coarse step, let go. An event names kind, length and both ends (part id and clip point, or the kerbal's backpack), and for the far end the ship's id and launch guid. Every cable that holds is stated again at the start of a recording, at an optimizer cut (`HeldPartTrack.SeedSecondPieceAtSplit`, as for a held part) and when the part at either end changes ship. New `SegmentEventType` members with their data in `details` need no format bump, but `GhostingTriggerClassifier` and `SwitchSegmentNoOpClassifier` read an unknown one as a real change, so both must name them. `TetherRegistry.All` holds every line and cable, also released ones and ones still looking for a part (record only `Attached`); the classes are internal, so it is read by reflection. The recording of the ship or kerbal at end A holds the events, else that of end B.
-- **Find the far end** on the replay by launch guid and part id among the ghosts in play, not by recording id, because a flight is cut into several recordings. In a loop both ends come from the same ship number (`ShipRowId.ShipOf`) and the same pass (`GhostPlaybackState.loopCycleIndex`), because one row can draw several copies. A far ship that is still real is found through `VesselLaunchIdentity`, or `SpawnIdentityMap` when Parsek put it back. With no far end in the scene nothing is drawn.
-- **Draw** one curve once all ghosts are placed: straight when taut, hanging under gravity on the ground, a loose bow in orbit. It is a pure function of the two ends, the length and the time, so a loop or a jump shows the same picture. Texture and thickness are the ones picked in the mod, which keeps no style per cable. The mod's own rope is not used: it depends on every frame before it, so it is never the same twice, and its best trick, lying over a hull, needs colliders, which ghosts do not have. Its own desktop test allows 0.6 ms a frame for one long rope, without collisions, and says the game is slower. Known limit: where the real rope went round a hull, the replay's goes through it.
-- **KAS** (its pipes and cables are not drawn either) can use the same events, search and pass: `KASAPIv2` has `OnLinkCreated` and `OnLinkBroken`. Its links are straight pipes or telescopes instead of a rope, so their drawing is a step of its own, after the ropes (in the owner's go).
-- **On a spawn,** a step of its own. A kerbal's line: keep the ids when the recorded ship is still the real one (launch guid), else take the live ones from `SpawnIdentityMap`, else write `tethered = False`. A cable strung in the editor: set `cableMade` back to false if it still held and both ends are on that ship, since the mod looks for the other end there only. A cable between two ships: made again through `TetherScenario.AddCable` (internal) once both are loaded.
-
-Flights recorded before it stay without cables. Needs the mod in a test install and a lane: a line on a spacewalk, a cable between two ships, a loop.
+Flights recorded before it stay without cables.
 
 ---
 
@@ -293,8 +368,10 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 
 - What was wrong, read from RealPlume's configs and SmokeScreen's public source: the ghost drew RealPlume's plumes since B9-SXT-VEN-PARTS, but without the settings only RealPlume uses: the cone the particles leave in, their spread along and across the plume, the push that differs along and across it, the colour, brightness and transparency multipliers, the spreading of one frame's particles, and SmokeScreen's own settings file, whose `atmDensityExp` changes how every curve reads the air.
 - Fix: `GhostSmokeScreenPlume` reads them and `GhostSmokeScreenEmitter` applies them, particle by particle only on plumes that need it. Nothing new is recorded, so old recordings show it too. Facts and gaps: compatibility notes, "RealPlume".
+- Second fix, from the flights: SmokeScreen thins all plumes above 1,000 particles and the replays were not thinned, so a replay's booster or Mammoth plume was denser than the real one. Replays now follow the player's own limit, counted apart from the real ships (`GhostSmokeScreenThinning`). The picture sweeps lift the limit for both sides, because a wave burns several engines at once.
 - Tooling: the sweep word `fx=plume-air` holds the rocket engines' burns in the air (`design-part-ghost-parity.md` E.5).
-- Owed: the first flights of PP-86 and PP-87 (install `modded-realplume`), and PP-60 and PP-61 again, whose B9 plumes take the same code.
+- PP-86 (`2026-12-29_0002`) and PP-87 (`2026-12-29_0017`) flew once: the plumes match wherever the limit did not thin the real one; PP-86's one red was a fault of the test, fixed (`autotest-status/2026-12-28-realplume.md`).
+- Owed: PP-86 and PP-87 again (install `modded-realplume`), and PP-60 and PP-61 again, whose B9 plumes take the same code.
 
 ---
 
@@ -303,6 +380,20 @@ Flights recorded before it stay without cables. Needs the mod in a test install 
 - What was wrong: Mk2 Expansion, Near Future Aeronautics and Rational Resources give every intake a second gas, the Community Resource Pack's `IntakeAtm`. Routes ignored only stock's IntakeAir. Firespitter's electric propellers (its own and Kerbal Aircraft Expansion's) do the same with `FSCoolant`, Feline Utility Rovers' engines with `FURIntakeOxygen` and `FURIntakeLiquid`, Mk2 Expansion's lift fans with `FanIntakeAir`. On a run from an orbital depot down to a base in air the intakes filled on the way, so the ship docked with more of it than it started with and the run read as having gained cargo nobody saw it take.
 - Fix: one rule for all of them (`EnergyResources.IsFreeScoop`, logistics design 19.4, the transferability rule): a resource that an intake of a loaded part scoops and that has no price is no cargo. `IntakeLqd` (sea water) has a price and stays cargo. Old recordings gain it as well: the check reads what was recorded. Proof: `IsFreeScoop_ScoopedAndWithoutPrice`, `ScoopedBy_StockIntakesAndModulesNamedSo`, `ComputeFullRunGains_EnvironmentalResourcesSkipped_UndefinedNamesKept`, `ComputeFlowClosure_IntakeGasNoise_Ignored`.
 - Owed: PP-79 once more (install `modded-sterling`). Its cell `EnergiesAreNoCargo` now asks the game itself that `IntakeAtm` is no cargo and `IntakeLqd` still is.
+
+---
+
+## ~~ORBIT-DECAY-MODS-MOVE-REPLAYS: mods that lower orbits lower replays on the map too, and remove them~~ [FILED 2026-12-28 by reading, owner go the same day ("yes to all, each one separate"); mod support, small; DONE 2026-12-28, lane PP-134 green]
+
+- Space Weather and Atmospheric Orbital Decay and Orbital Decay - Next take every orbiting vessel for a ship, so a replay's marker sank and the first of them removed it. What each mod does: `mod-compatibility-notes.md`, "Orbit decay and station keeping mods".
+- **Fix:** `OrbitModFence.Gates` answers "not a ship" for markers and the far watch camera in each mod's own check, and `GhostVesselDiePatch` refuses any `Vessel.Die()` on them that is not Parsek's.
+- Proven by lane PP-134 with Space Weather and Atmospheric Orbital Decay 3.1.0 (`2026-12-28_2322`). The hooks for Orbital Keeper and Orbital Decay - Next are not flown.
+
+---
+
+## FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends [FILED 2026-12-28 by reading; replays with orbit decay mods, low]
+
+- `FlightRecorder` keeps the orbit from the moment the ship went on rails until it comes off them or changes its body. The ship then steps to its real place. The end orbit is right. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~ (`BackgroundRecorder.MovedOrbit.cs`).
 
 ---
 
@@ -1088,6 +1179,12 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
+## LOOP-BIG-BURN-ARCS-MEET-1-KM-APART: where a looped flight makes a big burn round the Sun, one launch in four steps 0.9 km [FOUND 2026-12-28 on a made-up flight, computed; mission loops and supply routes, re-aim, cosmetic; OPEN]
+
+- `kerbin-past-eve-burn-duna-station`, launch 3: 864.4 m where the two aimed arcs meet at the burn, 0 m on the other launches; loops and routes alike. The path solver stops there. Too small to see on the map, far from any planet.
+
+---
+
 ## LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS: a looped landing from a level orbit flies up to 10 laps before it comes down [FOUND 2026-12-28 on made-up flights, computed; mission loops and supply routes, re-aim, medium; OPEN, a change of its own]
 
 - Rule (owner, 2026-12-23 19:16 and 23:15): about one lap; more only where a landing needs it, and from a level orbit a ship lands within one lap.
@@ -1117,7 +1214,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Cause: a tour made ONE aimed arc of everything between two planets (`TourPlan.ReadArc`). The two places that keep a burn (`TourLeadOut.TryTake`, `TourParting.TakeTheBurn`) fly it with the planet's piece, through `TourBurns.CountBeforeABigBurn`, which stops 10 degrees of the planet's lap past its edge (from 250 m/s up, not 700: 700 is what the test checker calls big). Widening it would not do: a burn half a year out is not tied to that planet.
 - Fix: a burn of 700 m/s or more anywhere else on an arc splits it into two aimed arcs that meet where the launch chooses (`TourKeptBurn`; design `plans/plan-slingshot-missions.md`, "A big burn far from any planet"). As strong as flown, the difference counted in the 1,000 m/s; its engines are lit and the ship turned for it. A loop under way at the update ends its run on the old times. The tour's log line says `farBurn=`, and `farBurnLeftOut=` with the reason.
 - `LoopCheck` could not see this fault (A2 judged cuts only) and now asks for every big burn round the Sun. Tests: `FarBurnTests`, rows `kerbin-past-eve-burn-moho` and `-duna`.
-- Open: a supply route still leaves the burn out (`LaunchSettings.KeepsFarBurns`), because its deliveries are counted by launches it has no date to change from. Two big burns between the same two planets: only the stronger is kept. The owner's missions 41 and 48 were not at hand.
+- Supply routes make the burn too since 2026-12-28 (ROUTES-KEEP-RULES-OF-1-0-6). Open: two big burns between the same two planets: only the stronger is kept. One launch 0.9 km off at the burn: LOOP-BIG-BURN-ARCS-MEET-1-KM-APART. The owner's missions 41 and 48 were not at hand.
 
 ---
 
@@ -1218,18 +1315,18 @@ after a wheel turn, the main window kept its height (318) every time and a windo
   few metres higher, the launch got no coast from the station and the ship slid 1 to 39 km over to its own path. It takes the piece the orbit was made
   from now (the best match, for one 2 m higher passed as the first and started the ship 100 m off), and starts where the first one does. Found by review; no recording has it (test: `AWaitOnTwoOrbits_DrawnOnTheSecond_IsStillLeftFromTheStation`).
 - Left: a wait really flown on two orbits less than 10 m apart, for many laps each, is drawn on one of them, as before. A lap differs by up to 94 m, so 200 laps of the other put the ship up to 19 km off at one end of the wait; a supply route, and a loop whose wait has no one right lap length, count by the first orbit and may step by more than before where they leave laps out. By calculation; no wait recorded in the career has that shape.
-- Left with the lap of the first orbit, though the same timing rules hold for them: supply routes, and the coast between stations whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`). Filed as ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT.
+- Left with the lap of the first orbit: the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`). Filed as ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT.
 - Mission 20 is flown as a tour, so the first build of the fix did not reach it (sweep `depot-laps-1`: still 328 m). `TourPlan.Read` now takes the same count (`lapsAsFlown`), and the digest of a tour's launches knows the laps left out in a piece.
 - Tests: `ReaimLoiterCompressorTests` (`DetectRuns_...`, five, and `ALoopCountsItsLapsAsFlown_...`), `LaunchPlannerTests.TheSettings_TellALoopFromARoute`, `ShipsAtTheUpdateTests.EveryShipBetweenPlanets_FliesToItsEnd_AndTheNextOnesCountTheirLapsAsFlown` (a flight with several ships, and a tour). For tours: `TourPlanTests.LapsOfATour_...`. Sweep `depot-laps-2` against `main-1`, 56 missions: mission 20 without this fault, no other mission's result differs but mission 40's (the next entry).
 
 ---
 
-## ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT: a supply route, and a coast between two stations, still count a long wait's laps by its first orbit [FOUND 2026-12-28 by reading; visual, low; OPEN]
+## ROUTE-LAPS-COUNTED-ON-THE-FIRST-ORBIT: a coast between two stations still counts a long wait's laps by its first orbit [FOUND 2026-12-28 by reading; visual, low; done for supply routes otherwise 2026-12-28; OPEN for that coast]
 
-- The fault of the entry above, left in two places: supply routes (`LaunchSettings.CountsLapsAsFlown` is false for them) and the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`).
+- The fault of the entry above, left in one place: the coast between stations, whose laps are saved with the launches (`StationLadder`, `ReadCoastBack`).
 - Seen in no recorded flight: it takes a wait of hundreds of laps whose first recorded orbit differs a little from the one the ship stayed on.
-- Between planets such a ship steps where the laps are left out; until 2026-12-28 it did so where it leaves the wait, by as much (the entry above, on the orbit it is drawn on).
-- Direction: routes with the date and hand-over of new timing that loops have (`Mission.LoopRules107FromUT`, `TourLaunches.HandedOver`). A saved coast needs its laps read again for launches after that date only.
+- Everywhere else a supply route counts its laps as flown from its first launch after the update on (`LaunchSettings.CountsLapsAsFlown`, ROUTES-KEEP-RULES-OF-1-0-6).
+- Direction: a saved coast needs its laps read again for launches after the route's date (`Route.LoopRules107FromUT`) only: the launch on record says how many laps of which length it changes (`StationCommittedLaunch.CoastLapSeconds`).
 
 ---
 
@@ -1284,6 +1381,16 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 - Fix: `CareerLoopSweepTests.Load` runs the same pass. It also cuts recordings in two (three cuts in that save), and a second half has a new id at every load and its ship from the first half. So the craft files are read before the pass, `--dry` takes samples and expectations from one load, a run is compared with the save it left behind, and `make_loop_lane.py` refuses a watch on a recording the save does not hold.
 - Also: a flight whose recording ends in the space of its last planet was read as one that passes that planet, by the way out of its predicted orbit, and its corner on the way in as "not measured" (`LoopCheck.Rules.cs`, `Edges`). It passes nothing there and is held to the rule for a way in.
 - Tests: `GhostExpectationsTests.OnAnOrbit_TheExpectedPlace_IsJoinedToThePointsBesideIt`, `TheDrySamples_OfASaveTheLoadCutsAnew_AreTheRecordingsTheExpectationsName`; `test_looplanes.py`.
+
+---
+
+## ~~LOOP-LANE-REFUSED-AT-THE-END-OF-A-PASS: no lane could be written for three of the 56 career missions~~ [FOUND 2026-12-29 writing the lanes of the other career missions; test tooling, no fault of the game; FIXED 2026-12-29]
+
+- `make_loop_lane.py --estimate` does not run the dry check, so the plan counted missions 6, 28 and 54 and nobody saw that their lanes were refused.
+- 6: the 1x stretch of the landing ended 0.04 s before the pass, and both waits were written with the same tenth of a second. A stretch shorter than a tenth gets no wait now.
+- 28: it lands 1.2 s before the last wait of the pass, which is written up to 0.05 s early. The dry check allows for a tenth.
+- 54: a ship's recording ends 9.8 s after it touches down while another ship of the flight goes on, and the watch left it 1.7 s after the landing. It stays 3 s after a landing or a dock now, and still leaves at least 3 s before the recording ends.
+- All 56 missions have a lane in both plans; only those of 6 and 54 changed. Tests: `test_looplanes.py`.
 
 ---
 
@@ -1952,21 +2059,23 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## ~~ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon~~ [FOUND 2026-12-28 by reading the code, shown by a test the same day; supply routes, medium; FIXED 2026-12-28, lane FFL-146 green for one ship under way; a route with several ships keeps the old path for now: ROUTES-KEEP-RULES-OF-1-0-6]
+## ~~ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON: a supply route's ship under way at the update to 1.0.7 jumps to a new path when its flight lands past a moon~~ [FOUND 2026-12-28 by reading the code, shown by a test the same day; supply routes, medium; FIXED 2026-12-28, lane FFL-146 green for one ship under way; several ships: ROUTES-KEEP-RULES-OF-1-0-6]
 
 - A route's landing past a moon is turned since LOOP-LANDING-PAST-A-MOON-GOES-THROUGH-THE-PLANET. A loop finishes the run it was in as it was (`Mission.LoopRules107FromUT`); a route had no such date, so the ship under way was on the new path at once. No delivery was lost or paid twice.
 - Rule (owner, 2026-12-23 21:04): "A run already under way is finished as it was started."
 - Fix: a route saves the same date (sparse key `loopRules107FromUT`, no format bump) and hands it to its backing mission. The run under way ends as it left and is paid once, through the hand-over built for 1.0.5 (`RouteOrchestrator.SettleHandOver`); `MissionLoopUnitBuilder.TryBuildOnItsClock` no longer stops at a clock that stayed the same. A route made or started again on 1.0.7 has no older run. Going back to an earlier save moves the date back (`RouteLoadReconcile.RulesOf107From`).
 - With the date, routes also take the other landings and moons of 1.0.7: a landing past Ike with its probe or stage, what is let go after Ike, and Ike on a flight past several planets (`LaunchSettings.LandsWithItsProbes`, `RidesPastMoons`, `MeetsMoonsBesideTheGround`).
-- Tests: `RouteRules107HandOverTests`; FFL-146 loads a save of 1.0.6 with a route under way past Ike. What is left: ROUTES-KEEP-RULES-OF-1-0-6.
+- Tests: `RouteRules107HandOverTests`; FFL-146 loads a save of 1.0.6 with a route under way past Ike. The other rules, and a route with several ships: ROUTES-KEEP-RULES-OF-1-0-6.
 
 ---
 
-## ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet [FILED 2026-12-28; supply routes, medium, OPEN: the next change, after the loops' own laps and ships are in]
+## ~~ROUTES-KEEP-RULES-OF-1-0-6: supply routes do not follow every loop rule of 1.0.7 yet~~ [FILED 2026-12-28; supply routes, medium; FIXED 2026-12-28, flown by FFL-145 and FFL-149]
 
-- Left out: a big burn far from every planet (`LaunchSettings.KeepsFarBurns`, LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon (`KeepsEarlyBurns`), a lone vessel in orbit that is no stop (`KnowsLoneStands`), and laps counted as flown. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
-- **Known gap, for part 2 of the routes to remove:** a route that 1.0.6 saved with several ships gets no rule of 1.0.7 at all: it keeps its old landing past a moon until part 2 or until it is started again (found in review, 2026-12-28). It flies on as it did: nothing jumps, and its landings stay as wrong as they were. The load gives it no date (`RouteLoadReconcile.RulesOf107From`), and `LaunchSettings` turns the rules off for a route without one. The reason: the route saved the clock of all its ships (`backingCadenceSeconds` is the time between two launches), and `TryBuildOnItsClock` compares it with a loop of one ship, so with a date every ship under way would be on the new path at once. Recognising the clock is not enough: `CursorClock` would then count one ship's launches with cursors that count all of them, and a dock could be lost. Fix with the runs of several ships of the loops (`RunsOf106`), then give such a route its date too, and test that every window has its ship and every dock is paid once. Until then: `RouteRules107HandOverTests.ARouteWithTwoShipsUnderWay_FliesOnAsItDid_UntilItIsStartedAgain`.
+- What was left out: a big burn far from every planet (LOOP-TOUR-LEAVES-OUT-A-BIG-BURN), a burn soon after leaving a moon, a lone vessel in orbit that is no stop, laps counted as flown, and every rule of 1.0.7 for a route that 1.0.6 saved with several ships. The owner's rule is one set of timing rules for both (2026-12-23 21:04).
+- Fix: `LaunchSettings` turns these on for a route with its date (`KeepsFarBurns`, `KeepsEarlyBurns`, `KnowsLoneStands`, `CountsLapsAsFlown`). A route with several ships gets the date too and changes over launch by launch (`MissionLoopUnitBuilder.RouteShips.cs`, `GhostPlaybackLogic.FlightShips`): each ship that has left ends its run as it left and is paid once, the next launch flies by the new rules, and launch numbers go on in one row. The player-level rule is in `docs/parsek-logistics-supply-routes-design.md` 8.2.
+- Where it still flies on by the rules of 1.0.6 until it is started again: when the new rules need another number of ships, or a ship cannot be worked out by them. The log line says so (`keep the rules of 1.0.6`).
 - Stays different by ruling: real stations only, circling between stations, stops of 10 seconds (`UntouchedFliesOneShip` and `LeavesOutOwnShips` are for loops).
+- Tests: `RouteRules107HandOverTests`, `FarBurnTests`, `LaunchPlannerTests`; FFL-145 flies a route with a big burn, FFL-149 loads a save of 1.0.6 with two ships under way.
 
 ---
 
@@ -2138,7 +2247,7 @@ Closed 2026-12-24: GPE1-7 (the loop-anchor walk of a debris ghost allocates noth
 Small items, listed only here ("once" = read once, not checked again):
 
 - Left by small items that are fixed and archived
-  - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version 5.
+  - Engine burns across a recording seam (GAP3-1): split rule 4's `EngineFirings` keeps its unstable sort, which is frozen; it waits for a rule version that changes the judgment (version 5 changes only the bodies it reads).
   - Seen in the game on 2026-12-25: FLT-2 (EVA-26 `_2008`), REC2-5 (COL-1 `_2010`), REC2-6 (DKN-10 `_2012`), SCN-1 (CI-15 `_2001`), PAT-4 (KSG-1 `_2008`), GPE2-5 and PAT-6 (KSG-2 `_2015`). REC2-3 rests on its unit tests: COL-1 has both ships shed pieces in one physics step and each piece recorded once, but which ship breaks first inside a step is the physics engine's choice, so no lane can make one ship find the other's piece.
 - Windows and upkeep
   - From GUI-14: the 26 px period field of a looped mission needs a look in the game; `RecordingsTableUI.ScrollToRecording` has only test callers and goes with the dead code.
@@ -2335,7 +2444,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Ghost solar panels and smoke lighting read `Planetarium.fetch.Sun`, wrong in another star system; a few "Kerbin" fallbacks remain.
 - Read what RSS DateTimeFormatter prints.
 - Not flown: a recording made around a body of Minor Planets Expansion.
-- Outer Planets Mod (rows and stored points only, no replay stands wrong): `SplitRuleV4.BodyOf` / `IsParentOf` (`Recording/SplitRuleV4.Facts.cs`) read a frozen stock table, so a burn around a body of the pack is never cut and an SOI change into or out of one does not count; the same table keeps Eeloo as a planet of the Sun. A fix is a new rule version.
+- ~~Outer Planets Mod: a burn around a body of the pack was never cut into rows, and an SOI change into or out of one did not count (split rule 4 reads a frozen stock table).~~ Fixed 2026-12-28 for new flights by split rule version 5 (todo RESCALED-SYSTEMS-SUPPORT); a flight saved before keeps its rows.
 - Next step: the owner reviews and reorders the list; then the small fixes.
 
 Full history: `done/todo-and-known-bugs-v14.md` and `-v13.md`.

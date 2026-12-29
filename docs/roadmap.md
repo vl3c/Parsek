@@ -538,7 +538,7 @@ Point release maturing the re-aim / looping engine and expanding Supply Routes i
 - **Looped missions** - launches at the true transfer windows, gravity assists, starts and landings on moons, docks with the real station, and landers that rejoin their mother ship.
 - **Several ships on their way at once, and tours of several moons.**
 - **IVA camera and hull cameras** - V in a watch shows the cabin with the kerbals in their recorded seats, and HullcamVDS Continued's cameras.
-- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
+- **Mod support** - part packs, sizes and shapes, Waterfall plumes, RealChute, Ferram Aerospace Research's parachutes, flaps and spoilers, Infernal Robotics Next with its arm packs, Flexible Docking, KerBalloons Reinflated, SCANsat, ResearchBodies, Strategia, Kerbal Konstructs, KSC Enhanced, Firefly's flames, Camera Tools Continued, Outer Planets Mod and Minor Planets Expansion.
 - **Install in a running career** - contracts, buildings, tech and science are taken over at the install date.
 - **Recording** - parts dropped on purpose are recorded whatever their size, and replayed ships move without jumps during long coasts.
 - **Performance** - fewer freezes in large careers, in flight, at the end of a time warp and with Parsek's windows open.
@@ -738,8 +738,12 @@ Done:
   ReStock+, Firefly reentry flames (from
   1.0.6 Firefly's own, with its smoke), B9PartSwitch subtypes, Utility Weight, PicoPort, KSPCommunityFixes.
 - **Robotics, links and stations** - Infernal Robotics Next arms move, walk and spin on replays; KAS links and
-  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
-  nothing; the shots of Impact!'s gun fly on replays and its large spectrometer unfolds (1.0.7).
+  docks are recorded as KSP sees them; its pipes, cables and hoses and the lines and cables of KSP
+  Tethers are drawn on replays (1.0.7); ships and motors that
+  Dock Rotate turns do so on replays; Station Science needs nothing; the shots of Impact!'s gun fly
+  on replays and its large spectrometer unfolds (1.0.7).
+- **Balloons** (1.0.7) - KerBalloons Reinflated: a replayed balloon fills, grows as it climbs, and
+  is let out or bursts.
 - **Stages** - a stage StageRecovery recovers ends recovered; a dropped stage under RealChute
   or Ferram Aerospace Research chutes counts as landed.
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
@@ -758,15 +762,17 @@ Done:
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
-  Nuclear and Sounding Rockets, HabTech Robotics, ReStock's ore converters and RealPlume's engine plumes. The
-  parts were compared with their ghosts; no whole flight with these packs is recorded yet.
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, ReStock's ore converters
+  and RealPlume's engine plumes. The parts were compared with their ghosts; no whole flight with these
+  packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped
   missions and supply routes at their bodies, Kronometer's calendar, Kerbal Konstructs launch sites,
   KSC Switcher; KSC Enhanced since 1.0.7.
 - **Faster terrain** (1.0.7) - BurstPQS builds the ground; landed ships and replays on it were
   flown on the Mun. Together with Parallax it is not flown yet.
 - **Production while you are away** (1.0.7) - Background Resource Processing: routes read a far-away
-  ship's tanks as they are now, and a time jump makes nothing.
+  ship's tanks as they are now, and a time jump makes nothing. BonVoyage: replays show the drives
+  rovers and boats made while nobody flew them.
 - **Watching** (1.0.6) - V steps through HullcamVDS Continued's hull cameras, Camera Tools Continued
   films the watched ship in a Mission Rewatch and a far watch, and Trajectories is off in a watch.
 - **Played beside Parsek, no known problems** - MechJeb, Community Tech Tree, Scatterer, EVE, Parallax,
@@ -785,11 +791,13 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Strategia / ReStrategia and contract packs** - after a rewind a strategy or a contract you take
   later on the timeline keeps its place, and what the mods pay is counted once (1.0.7).
+- **Orbit decay** - Space Weather and Atmospheric Orbital Decay, Orbital Keeper and Orbital Decay -
+  Next leave replays on the map alone (1.0.7; flown with the first of them).
 - **DeepFreeze, and the CryoTank of USI Life Support** - a frozen kerbal counts as aboard and is still
   frozen in his ship when it comes back (1.0.7).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-background`, `modded-cryo`, `modded-avalanche`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations`, `modded-usi`, `modded-sterling`, `modded-raidernick`, `modded-realplume`, `modded-terrain`, `modded-strategia`, `modded-range`, `modded-background`, `modded-rescale`, `modded-cryo`, `modded-avalanche`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Picked by the owner on 2026-12-28, not built yet: 12 more jobs from a sorting of all CKAN mods for KSP 1.12

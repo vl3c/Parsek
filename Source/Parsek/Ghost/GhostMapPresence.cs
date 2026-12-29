@@ -217,6 +217,8 @@ namespace Parsek
         /// <c>FlightGlobals.Vessels</c> scan can itself throw during teardown, leaving the
         /// classifier with zeroed counts and no evidence. This flag is the scan-INDEPENDENT
         /// attribution signal: it is set only while OUR teardown is running.
+        /// It is also what lets a <c>Die()</c> of a ghost or of the camera drone through
+        /// (<see cref="Parsek.Patches.GhostVesselDiePatch"/>), so every one of ours runs inside it.
         /// </summary>
         private static int ghostTeardownDepth;
 

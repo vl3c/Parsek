@@ -1963,7 +1963,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
     `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
     `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`; the USI and Karbonite fans and
-    propellers, 15 parts, in the table itself), on a route whose ghost outcome is
+    propellers, 15 parts, and Kerbal Aircraft Expansion's eleven, in the table itself), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
     exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
@@ -2411,6 +2411,10 @@ Out of P8, each an exclusion reason (`PartParityFxRules.ExclusionReasons`, mirro
 - `fx-throttle-locked`: `burn-low` of a throttle-locked engine (every solid booster).
 - `fx-no-light`: the plate case of a `ModuleLight` part whose prefab has no `Light` component
   (ReStock's `telescopicLadderBay`, since 2026-11-23); read live, so the config part lists keep it.
+- `fx-engine-cannot-start`: a plain `ModuleEngines` whose part has a light on its `power` effect
+  (Kerbal Aircraft Expansion's jump jet, since 2026-12-28; read live). Stock's `SetupFXGroups` clears
+  the flameout group's lights and then indexes that list once per power light, so the engine's
+  `OnStart` throws in KSP 1.12.5 with any mods, and it never runs.
 
 P6 does not change. The FX families and the `plate` context live in `PartParityFxRules`, not in
 `PartParityStateRules`: `Families`, `OrbitContexts` (`alone`, `stacked`, `fgv`) and the D.1
@@ -2464,6 +2468,12 @@ Engines (orbit, the PP-1 host `eva2-lko-crewed`):
   one Info line each way. In `ModuleEngines` the cheat sets the fuel fraction to 1 before
   `RequestPropellant` is reached, so a lone engine with no tank (and the ion engine's charge)
   burns. Global, but the host fires nothing.
+- SmokeScreen's particle limit: lifted to 1,000,000 for the step (`PartParitySmokeScreenLimit`),
+  restored in `StepContext.Cleanup`, one Info line each way. SmokeScreen thins every plume above
+  1,000 particles over all craft, and a wave burns several engines at once, so real plumes were
+  photographed thinner than one ship in play shows them. Ghosts built meanwhile read the lifted
+  value. The mod saves changed settings to its folder; the write is marked as saved, so the test
+  value stays out of it. The limit itself is checked by `PlumesAreThinnedOverTheLimit`.
 - Engines that need the player first (`PartParityFxEngineCharge`, nine of Far Future
   Technologies): its two engine modules shut the engine down in the tick it ignites unless the
   capacitor is full (`ModuleChargeableEngine`) or the reactor runs (`ModuleFusionEngine`). The

@@ -200,7 +200,9 @@ namespace Parsek
                     SegmentEventType t = segment.SegmentEvents[i].type;
                     // A held part is a preview; what the kerbal did with it (placed, attached,
                     // dropped) is recorded on its own, so holding one changes nothing by itself.
-                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t))
+                    // A cable that already hung there is written down again when the visit starts.
+                    if (t != SegmentEventType.TimeJump && !HeldPartTrack.IsHeldPartEvent(t)
+                        && !CableTrack.IsRestatement(segment.SegmentEvents[i]))
                     {
                         keepReason = "segment-event:" + t;
                         return false;
@@ -226,6 +228,13 @@ namespace Parsek
             // A lab paid science while the segment was being recorded.
             if (LabPaidScience(segment, double.NaN, "IsNoOpSegment", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled (BonVoyage): the ship goes elsewhere because of this visit.
+            if (BonVoyageBridge.OrderChangedSince(segment, segment.StartUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // A docking happened (redundant with the Docked part event + dock
             // child branch point, kept as a cheap defense).
@@ -382,7 +391,7 @@ namespace Parsek
                 {
                     SegmentEvent se = segment.SegmentEvents[i];
                     if (se.ut >= sinceUT && se.type != SegmentEventType.TimeJump
-                        && !HeldPartTrack.IsHeldPartEvent(se.type))
+                        && !HeldPartTrack.IsHeldPartEvent(se.type) && !CableTrack.IsRestatement(se))
                     {
                         keepReason = "segment-event:" + se.type;
                         return false;
@@ -417,6 +426,13 @@ namespace Parsek
             // A lab paid science since the resume; a payout of the committed history does not count.
             if (LabPaidScience(segment, sinceUT, "IsNoOpResumeTail", GameStateStore.Events, out keepReason))
                 return false;
+
+            // A drive order given, changed or cancelled since the resume (BonVoyage).
+            if (BonVoyageBridge.OrderChangedSince(segment, sinceUT))
+            {
+                keepReason = "drive-order";
+                return false;
+            }
 
             // Any track section that extends past the resume anchor must be boring.
             if (segment.TrackSections != null)

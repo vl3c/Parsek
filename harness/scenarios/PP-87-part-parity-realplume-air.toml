@@ -15,9 +15,8 @@ tier = "operator"
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
 # verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. SmokeScreen
-# thins the live plumes above 1,000 particles over all craft and the ghost does not count toward
-# that, so read a denser ghost plume against the live particle count first.
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The sweep
+# lifts SmokeScreen's limit of 1,000 particles over all craft while it runs, for both sides.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: rockets and jets share it. (2) No
 # game-time wait. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
@@ -25,8 +24,8 @@ tier = "operator"
 # Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install. (9)
 # flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, NEVER FLOWN.
-description = "AUTHORED 2026-12-28, never flown (todo REALPLUME-SUPPORT): part ghost parity of RealPlume in air on modded-realplume: every rocket engine and jet of KSP and Making History burning full and low beside its Parsek ghost over the KSC, over 3 + 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-28. Flown once, 2026-12-29_0017: PASS, before the limit was lifted.
+description = "AUTHORED 2026-12-28, flown once, owed again (todo REALPLUME-SUPPORT): part ghost parity of RealPlume in air on modded-realplume: every rocket engine and jet of KSP and Making History burning full and low beside its Parsek ghost over the KSC, over 3 + 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-realplume"
 tags = ["part-parity", "ghost-visual", "modded-realplume", "PP-87"]
 
@@ -73,6 +72,8 @@ gating = false
 
 [expectations.logContracts]
 required = [
+  # The mod's own particle limit is out of the way.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] smokescreen limit [0-9]+ -> 1000000",
   # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
   # then the seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp87 op=run ok=true label=pp87 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",

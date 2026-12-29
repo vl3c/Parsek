@@ -273,6 +273,10 @@ stored install-wide in `PluginData/settings.cfg`. No Parsek-drawn window, overla
 screen message: the window, dialog and message populations do not change. The stock Settings row
 is the owner's explicit exception to the no-new-UI-surfaces rule, not a precedent.
 
+BEHAVIOUR CHANGE 2026-12-28, the Parsek menus key beside two mods (todo KSP-TETHERS-NOT-ON-REPLAYS): a press is
+also ignored while an EVA kerbal flies outside map view and KSP Tethers clips with the same key, and in the cabin
+view when FreeIva leaves the seat with it (`ModSharedKeys`, log reason `SkipModKey`). Nothing changes without them.
+
 SURFACE CHANGE 2026-12-21, the Mission Profile's last column (owner report 2026-12-21, todo
 PROFILE-RESULT-COLUMN; owner ruling 2026-12-22 (card)): the `Orbit / result`
 column (190 wide) leaves the Profile window; the `Element` column takes its width and the window

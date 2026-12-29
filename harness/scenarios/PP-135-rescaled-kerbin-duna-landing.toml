@@ -1,0 +1,155 @@
+schema = 1
+id = "PP-135-rescaled-kerbin-duna-landing"
+# =====================================================================================
+# PLANETS 2.5 TIMES LARGER: A LOOPED LANDING ON DUNA MEETS IT ON THREE LAUNCHES (TODO RESCALED-SYSTEMS-SUPPORT).
+# AUTHORED 2026-12-28. LIVE-PROVEN the same day, run 2026-12-28_1927 (PASS attempt 1). READ IT FIRST of the lanes of the install `modded-rescale`: it reads the numbers.
+#
+# RULES (docs/dev/route-and-loop-rules.md): planet to planet, one launch per true window, aimed at the planet, down at
+# the recorded place. Nothing in them is a stock size but the limits in m/s of rule G9, which this flight stays under.
+#
+# THE FLIGHT IS MADE UP. `kerbin-duna-landing` of `ForgedFlights`, computed in the stock system 2.5 times larger
+# (`RescaledTable`, orbits raised as the planets are): pad, orbit, Sun, Duna, three laps, down, 6 rows. The preset
+# `forged-x25-kerbin-duna-landing` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's
+# own writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch times
+# does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight, flies these
+# steps dry over the unit the real builder makes of it, puts the drawn orbits past the real crossing census, runs every
+# log pattern below over the lines the code writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES:
+#   1. The bodies of the install have the radius, air, gravity, sphere, orbit and spin the made-up flights were computed
+#      with (Sun, Kerbin, Mun, Minmus, Duna, Ike).
+#   2. The edges of Kerbin and Duna have no step on launches 0, 1 and 2.
+#   3. New recordings get the split rules that read these bodies (version 5).
+# A RED MEANS: on a `body:` line, the table is wrong, not the replay; with those green, a jump is a planet off its place.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies in a larger system.   2 waits: explicit-UT.   3 dwells: 12 s at 1x a stop.
+#   4/5 not applicable.                          6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.            8 tier: operator; measured wall 223 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-x25-kerbin-duna-landing) from the pad to a landing on Duna in the stock system 2.5 times larger, looped for three launches running: no step at the edges of Kerbin and Duna. It also holds the numbers of six bodies of the install to the table the made-up flights are computed with."
+instanceProfile = "modded-rescale"
+tags = ["PP-135", "forged-flight", "planet-pack", "rescaled-system", "modded-rescale", "player-loop", "loop-playback", "re-aim", "seam-census", "kerbin", "duna", "map-render", "ingame-batch", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "forged-x25-kerbin-duna-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # Every body of the install, printed with its numbers. The batch loads the scene again, so it runs first.
+  { cmd = "RunTests", args = { category = "SystemBodies" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "ed6dd7b4823debdf6ae6ca07b558eb95", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "ed6dd7b4823debdf6ae6ca07b558eb95" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+142303}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+142315}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+142543}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+142555}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9730875}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9730887}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+9731115}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+9731127}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "ed6dd7b4823debdf6ae6ca07b558eb95" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+142303}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+142315}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+142543}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+142555}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+10472149}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+10472161}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+10472389}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+10472401}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": and the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "ed6dd7b4823debdf6ae6ca07b558eb95" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+142303}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+142315}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+142543}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+142555}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Duna, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+10499811}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+10499823}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+10500051}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+10500063}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  # The install's bodies are the ones the flights were computed with (`RescaledTable.TwoAndAHalf`), to seven figures. A red
+  # here is a wrong table or wrong settings: correct it before reading any other line.
+  "SystemBodies \\(FLIGHT\\) body: name=Sun index=0 parent=\\(none\\) radius=(?:6539999|6540000)[0-9]{2}(?:\\.[0-9]+)? atmosphereDepth=(?:779999\\.[8-9][0-9]*|780000\\.[0-1][0-9]*) soi=Infinity mu=(?:7\\.32708(?:0[0-9]*)?|7\\.327079[0-9]*)E\\+18 rotationPeriod=(?:540000(?:\\.0[0-9]*)?|539999\\.9[0-9]*) ",
+  "SystemBodies \\(FLIGHT\\) body: name=Kerbin index=1 parent=Sun radius=(?:1499999|1500000)(?:\\.[0-9]+)? atmosphereDepth=(?:90999\\.9[8-9][0-9]*|91000\\.0[0-1][0-9]*) soi=210398[1-2][0-9]{2}(?:\\.[0-9]+)? mu=(?:2207249|2207250)[0-9]{7}(?:\\.[0-9]+)? rotationPeriod=(?:26949\\.99[0-9]*|26950\\.00[0-9]*) sma=(?:3399959|3399960)[0-9]{4}(?:\\.[0-9]+)? ecc=0 inc=0 lan=0 argPe=0 ",
+  "SystemBodies \\(FLIGHT\\) body: name=Mun index=2 parent=Kerbin radius=(?:500000(?:\\.0[0-9]*)?|499999\\.9[0-9]*) atmosphereDepth=0 soi=607389[6-8](?:\\.[0-9]+)? mu=(?:4071149|4071150)[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=219753\\.[5-6][0-9]* sma=(?:2999999|3000000)[0-9](?:\\.[0-9]+)? ecc=0 inc=0 lan=0 argPe=0 ",
+  "SystemBodies \\(FLIGHT\\) body: name=Minmus index=3 parent=Kerbin radius=(?:150000(?:\\.0[0-9]*)?|149999\\.9[0-9]*) atmosphereDepth=0 soi=561857[0-1](?:\\.[0-9]+)? mu=110362[4-5][0-9]{4}(?:\\.[0-9]+)? rotationPeriod=(?:50500(?:\\.0{2}[0-9]*)?|50499\\.99[0-9]*) sma=(?:1174999|1175000)[0-9]{2}(?:\\.[0-9]+)? ecc=0 inc=(?:6(?:\\.0{6}[0-9]*)?|5\\.999999[0-9]*) lan=(?:78(?:\\.0{5}[0-9]*)?|77\\.99999[0-9]*) argPe=(?:38(?:\\.0{5}[0-9]*)?|37\\.99999[0-9]*) ",
+  "SystemBodies \\(FLIGHT\\) body: name=Duna index=6 parent=Sun radius=(?:800000(?:\\.0[0-9]*)?|799999\\.9[0-9]*) atmosphereDepth=(?:64999\\.99[0-9]*|65000\\.00[0-9]*) soi=1198048[0-9]{2}(?:\\.[0-9]+)? mu=(?:1883519|1883520)[0-9]{6}(?:\\.[0-9]+)? rotationPeriod=81897\\.3[1-3][0-9]* sma=518153[8-9][0-9]{4}(?:\\.[0-9]+)? ecc=(?:0\\.051(?:0{4}[0-9]*)?|0\\.0509999[0-9]*) inc=(?:0\\.06(?:0{5}[0-9]*)?|0\\.0599999[0-9]*) lan=(?:135\\.5(?:0{3}[0-9]*)?|135\\.4999[0-9]*) argPe=0 ",
+  "SystemBodies \\(FLIGHT\\) body: name=Ike index=7 parent=Duna radius=(?:325000(?:\\.0[0-9]*)?|324999\\.9[0-9]*) atmosphereDepth=0 soi=262399[6-7](?:\\.[0-9]+)? mu=116052[2-3][0-9]{5}(?:\\.[0-9]+)? rotationPeriod=103592\\.8[0-9]* sma=(?:799999[8-9]|800000[0-1])(?:\\.[0-9]+)? ecc=(?:0\\.03(?:0{5}[0-9]*)?|0\\.0299999[0-9]*) inc=(?:0\\.2(?:0{6}[0-9]*)?|0\\.1999999[0-9]*) lan=0 argPe=0 ",
+  "SystemBodies \\(FLIGHT\\) PASS: bodies=17 splitRulesOfNewRecordings=5",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SystemBodies scene=FLIGHT",
+  "missionconfig applied: mission='[^']*' tree=ed6dd7b4823debdf6ae6ca07b558eb95 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "ARRIVAL HOLD dest=Duna kind=rotation ",
+  "landing turn ELIGIBLE \\(Kerbin->Duna\\)",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

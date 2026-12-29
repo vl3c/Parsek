@@ -239,6 +239,7 @@ namespace Parsek
                             build.roboticInfos.AddRange(partRoboticInfos);
                             CollectServoFollowerInputs(build, build.nextPartIndex - 1, partNode, partRoboticInfos);
                         }
+                        NoteTurningPort(build, build.nextPartIndex - 1, ap.partPrefab);
                         GhostAttachedMeshes.ResolveNeighbourPids(
                             partSynthesizedMotionInfos?.attachedMeshes, build.partNodes);
                         if (partSynthesizedMotionInfos != null)
@@ -380,6 +381,7 @@ namespace Parsek
             BuildInheritedCarriedShrouds(build, rec);
             GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
                 pid => FindGhostPartTransform(build.root, pid));
+            AttachJointTurns(build, rec);
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult

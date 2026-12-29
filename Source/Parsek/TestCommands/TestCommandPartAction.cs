@@ -767,7 +767,8 @@ namespace Parsek.TestCommands
         internal static bool IsEngineKind(PartActionKind kind)
             => kind == PartActionKind.EngineActivate;
 
-        /// <summary>The deploy families the deploy / retract buttons press, by stock module.</summary>
+        /// <summary>The deploy families the deploy / retract buttons press, by stock module, and
+        /// KerBalloons' balloon.</summary>
         internal enum DeployButtonFamily
         {
             None,
@@ -776,6 +777,7 @@ namespace Parsek.TestCommands
             RetractableLadder,
             WheelDeployment,
             AnimateGeneric,
+            KerBalloon,
         }
 
         /// <summary>True for the deploy / retract pair.</summary>
@@ -791,7 +793,9 @@ namespace Parsek.TestCommands
         /// <c>ModuleAnimateGeneric</c> Toggle (one event for both directions, so it is pressed only
         /// when the recorder's own classifier reads the module at the opposite end:
         /// <paramref name="retractedNow"/> true for a deploy, false for a retract; null, a module
-        /// mid-travel or unreadable, is never pressed) (KSP 1.12.5 decompiled).
+        /// mid-travel or unreadable, is never pressed) (KSP 1.12.5 decompiled). KerBalloons'
+        /// <c>ModuleKerBalloon</c> (Continued 0.6) inflateBalloon / deflateBalloon; its deflate does
+        /// nothing until the balloon is full.
         /// </summary>
         internal static string DeployButtonEventName(PartActionKind kind, DeployButtonFamily family, bool? retractedNow)
         {
@@ -810,6 +814,8 @@ namespace Parsek.TestCommands
                 case DeployButtonFamily.AnimateGeneric:
                     if (!retractedNow.HasValue || retractedNow.Value != deploy) return null;
                     return "Toggle";
+                case DeployButtonFamily.KerBalloon:
+                    return deploy ? "inflateBalloon" : "deflateBalloon";
                 default:
                     return null;
             }
