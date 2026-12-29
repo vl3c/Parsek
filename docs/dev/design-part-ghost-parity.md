@@ -1555,7 +1555,7 @@ Per family:
   `ModuleDeployableSolarPanel` counted, so a radiator was captured about 1.3 s after its done
   signal with the real pivot mid-slew). A tracker still moving at the cap is captured and tagged
   `still-tracking` (judged, like `still-animating`). Both sides see the same Sun. The ghost side is
-  D.5 (the stepped primes cover 180 deg at the ghost's 20 deg/s, so a radiator's event route ends
+  D.5 (the stepped primes cover two joints of 180 deg, one on the other, at the ghost's 20 deg/s, so a radiator's event route ends
   at the aim too).
 - Animation groups: the classifier reads `isDeployed`, which `DeployModule` sets before its clip
   plays, so the done signal also waits for the module's own deploy clip (`DeployAnimation`, not
@@ -1839,14 +1839,15 @@ so no shortcut sets a pose:
 
 | Row | Route | Snapshot | Part events | Primed | Plays like |
 | --- | --- | --- | --- | --- | --- |
-| `ghost` | event (judged) | stowed (step 2) | the stowed seeds at `t0` + the polled transition events at their UTs | at `tE` = the last event's UT + the clamped clip (`GhostPlaybackLogic.ClampDeployableClipSeconds`) + 1 s, so the animated deploy path (`UpdateActiveDeployables`) completes; then, for a part with a sun tracker, 10 more primes at `tE + 1 s, tE + 2 s, ... tE + 10 s` | a deploy recorded during a flight, at the end of its clip |
-| `ghost-start` | start (judged) | deployed (after step 4) | the deployed vessel's start seeds at `t1` | at `t1` (the first frame a player sees); for a sun tracker, then 10 primes 1 s apart | a recording that starts deployed (a station, a split TIP, a Re-Fly) |
+| `ghost` | event (judged) | stowed (step 2) | the stowed seeds at `t0` + the polled transition events at their UTs | at `tE` = the last event's UT + the clamped clip (`GhostPlaybackLogic.ClampDeployableClipSeconds`) + 1 s, so the animated deploy path (`UpdateActiveDeployables`) completes; then, for a part with a sun tracker, 20 more primes at `tE + 1 s, tE + 2 s, ... tE + 20 s` | a deploy recorded during a flight, at the end of its clip |
+| `ghost-start` | start (judged) | deployed (after step 4) | the deployed vessel's start seeds at `t1` | at `t1` (the first frame a player sees); for a sun tracker, then 20 primes 1 s apart | a recording that starts deployed (a station, a split TIP, a Re-Fly) |
 | `ghost-stowed` | reference (not judged) | stowed | stowed seeds only | at `t0` | the stowed ghost: whether the state is visible at all |
 
 - Sun tracking: `GhostPlaybackLogic.UpdateSynthesizedMotion` seeds `prevSynthUT` on its first call
   and re-seeds and skips any step longer than `MaxSynthSampleSeconds` (1.0 s), so one late prime
   never tracks and a first-frame prime never does either. The primes therefore step 1 s at a time
-  (10 steps cover 180 deg at the 20 deg/s slew); each repeat re-applies the already-applied events,
+  (9 steps turn one joint 180 deg at the 20 deg/s slew; 20, up from 10 on 2026-12-29, also finish a
+  joint that sits on another one, whose aim holds only once that one is there); each repeat re-applies the already-applied events,
   which answer `AlreadyInState`. The start route is judged on the picture after its steps, and its
   first frame is recorded separately: `stateProof.startFirstFrame` reads, before any step, whether
   every deploy family is already at its target (the snapshot baseline applied) and the tracker's
@@ -2685,6 +2686,17 @@ carries `fx-not-plateaued`, so two dark sides read warn, not pass. `case <id>: i
 lastSampleS= inside=` tells whether the last sample fell inside the curve, and a lane can require
 `inside=true`.
 
+
+After a stop (2026-12-29, todo GHOST-FLAME-GONE-AT-ENGINE-STOP). When a recorded engine or thruster
+stops, or a thruster block goes on with other nozzles, the particles in the air live out their time, as
+stock's do (decompiled `ModelMultiParticleFX.OnEvent`, `PrefabParticleFX.OnEvent`, `FXGroup.setActive`:
+power 0 only stops emitting). They are cleared in the same frame when the replay is no longer where they
+hang or the part is no longer there: the clock jumps (back, or more than 1 s in one step), the stop is
+more than 1 s old when it is applied, a loop starts again, the effects are hidden or too far away, the part
+is decoupled or destroyed, or the next recording of the ship takes the ghost over. The puffs of a nozzle left
+out while its block fires on end by their own lifetime even over a jump, like those of the nozzles that
+still fire. A Waterfall plume dies down by its own rule. Not covered by a pair capture, which measures a burning part; lane PP-173 counts the
+particles of both sides after the stop.
 
 F2 as built (2026-11-23, no behaviour change, IL proofs in `<umbrella>/logs/refactor/p8-f2/`):
 

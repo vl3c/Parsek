@@ -53,8 +53,11 @@ namespace Parsek.Reaim
             var waits = new List<LoopInsert>();
             var drawn = new List<OrbitSegment>();
             List<TurnedPart> parts = PartsOf(plan, aim);
-            if (aim.LowOrbit != null)
-                waits.Add(InThePieceBefore(aim.LowOrbit.ToInsert()));
+            LadderCircling lowOrbit = aim.WayThere != null ? aim.WayThere.Aim.LowOrbit : aim.LowOrbit;
+            if (lowOrbit != null)
+                waits.Add(InThePieceBefore(lowOrbit.ToInsert()));
+            if (aim.WayThere != null)
+                AddTheStop(plan, aim, cuts, waits);
             List<StationStretch> beside = StretchesOf(plan, aim);
             foreach (TurnedPart part in parts)
                 foreach (OrbitSegment s in plan.Recorded)
@@ -89,7 +92,8 @@ namespace Parsek.Reaim
             return new TourLaunch
             {
                 Aim = aim,
-                LaunchUT = aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0),
+                LaunchUT = aim.WayThere != null ? plan.WayThere.LaunchUT(aim.WayThere.Aim)
+                    : aim.AnchorUT[0] + first.PlayedSinceAnchor(plan.StartUT) - (aim.LowOrbit?.Seconds ?? 0.0),
                 Parts = parts,
                 beside = beside,
                 Segments = drawn,
@@ -155,10 +159,10 @@ namespace Parsek.Reaim
 
         private static List<TurnedPart> PartsOf(TourPlan plan, TourAim aim)
         {
-            var parts = new List<TurnedPart>();
+            List<TurnedPart> parts = aim.WayThere != null ? PartsOf(plan.WayThere.Plan, aim.WayThere.Aim) : new List<TurnedPart>();
             for (int i = 0; i < plan.Pieces.Count; i++)
             {
-                double from = plan.FromUT(i);
+                double from = plan.Pieces[i].FromUT;
                 if (plan.Pieces[i].Station != null)
                     continue;
                 if (i == 0 && aim.LowOrbit != null)
@@ -187,6 +191,25 @@ namespace Parsek.Reaim
                     LengthSeconds = -longer });
             else
                 waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.IsBesideAStation ? longer : stay.LapSeconds, Holds = !stay.IsLaps });
+        }
+
+        // The stop at a moon near home lasts from when the ship comes there until the way on begins. Docked, it goes round with the
+        // station meanwhile.
+        private static void AddTheStop(TourPlan plan, TourAim aim, List<LoopCut> cuts, List<LoopInsert> waits)
+        {
+            TourWayThere there = plan.WayThere;
+            cuts.AddRange(there.Piece.Cuts);
+            double longer = aim.AnchorUT[0] + plan.Pieces[0].PlayedSinceAnchor(there.Stay.AtUT) - aim.WayThere.StopUT;
+            if (!there.Docked.HasValue || longer < LeastStayChangeSeconds)
+            {
+                AddStay(there.Stay, longer, cuts, waits);
+                return;
+            }
+            OrbitSegment round = there.Docked.Value;
+            double lap = round.endUT - round.startUT;
+            round.endUT = round.startUT + longer;
+            waits.Add(InThePieceBefore(new LoopInsert
+                { AtUT = round.startUT, Seconds = longer, LapSeconds = lap, Holds = true, Circling = true, Orbit = round }));
         }
 
         // The clock stands where the piece before ends, and the ship goes on round from there to where the piece after
@@ -362,10 +385,13 @@ namespace Parsek.Reaim
             round = default(OrbitSegment);
             int at = plan.PieceAt(way.startUT);
             TourBody planet = bodies.Find(way.bodyName);
+            // Up to the stop at a moon near home the clock is that of the way there.
+            bool isOnTheWayThere = at == 0 && plan.WayThere != null && leavesUT < plan.WayThere.Stay.AtUT;
+            double leavesLiveUT = isOnTheWayThere ? Aim.WayThere.StopUT + plan.WayThere.Piece.PlayedSinceAnchor(leavesUT)
+                : at >= 0 ? Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT) : double.NaN;
             return at >= 0 && plan.PieceAt(leavesUT) == at && plan.Pieces[at].Station == null && planet != null
                 && string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
-                && TryLeave(planet, plan.RootMu, way, leavesUT,
-                    Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT), untilUT, out round);
+                && TryLeave(planet, plan.RootMu, way, leavesUT, leavesLiveUT, untilUT, out round);
         }
 
         // Out of the last piece for good: on along the orbit the turned way out leads to, each later burn as strong and as

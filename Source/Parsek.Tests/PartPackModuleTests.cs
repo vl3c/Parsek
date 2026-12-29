@@ -443,6 +443,15 @@ namespace Parsek.Tests
             => Assert.Equal(new[] { 4, 5 }, GhostVisualBuilder.IndexesOfLaterNamesakes(
                 new[] { "model", "body", "mesh1", "Mesh1", "mesh1", "body", "mesh2" }));
 
+        // MOLE's MOBL has two materials called MOLEWhite: a variant writes the shutters' to the wall.
+        [Fact]
+        public void AVariant_WritesTheFirstMaterialOfAName_ToEveryOther()
+            => Assert.Equal(new[] { 0, 1, 2, 3, 2, 5, 6 }, GhostVisualBuilder.FirstOfEachName(new[]
+            {
+                "MOLE (Instance)", "Flag (Instance)", "MOLEWhite (Instance)", "MOLE2 (Instance)",
+                "MOLEWhite (Instance)", "Flag (Instance)", "molewhite (Instance)",
+            }));
+
         [Fact]
         public void OnlyAMaterialWithARimColour_GetsTheRimSwitchedOff()
         {
