@@ -104,8 +104,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp125 elapsed=[0-9.]+s label=pp125 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # The number of cells is pinned; the split is pinned whole on the first green flight.
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=FelineRoverParts scene=FLIGHT",
+  # All six cells ran and passed on 2026-12-28 (2026-12-28_2355).
+  "BATCH_COMPLETE v1 total=6 passed=6 failed=0 skipped=0 category=FelineRoverParts scene=FLIGHT",
   # A cell skips when no part carries its module; this install carries the mod, so each must pass.
   "PASSED: FelineRoverGhostTests\\.EverySwitchedPartLooksLikeTheRealOne ",
   "PASSED: FelineRoverGhostTests\\.EveryFieldOfARowIsOnItsModule ",
