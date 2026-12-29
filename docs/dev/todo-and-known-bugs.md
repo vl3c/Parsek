@@ -21,6 +21,32 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## SEAMLESS-NEVER-TRIED: rewinds, Re-Fly loads and Mission Rewatch have never been flown with the mod Seamless [FILED 2026-12-29; mod support, the owner plays with it since 2026-12-28; OPEN]
+
+- Seamless 1.4 turns loading screens into camera moves. It takes over `HighLogic.LoadScene` (Harmony prefix), keeps the old scene open while its camera flies, and asks KSP for the scene later. It also hides the interface meanwhile, reads the next scene in the background, and switches to a craft in space without a reload (`inSceneSwitch`).
+- To check, because each loads a save or a scene: Rewind to launch, Re-Fly start and discard, Mission Rewatch in and out (its entry curtain and Seamless's card at once), the far watch, and the switch dialogs of the map. What Parsek has set up before a load now stands for seconds in the old scene.
+- Faults found by reading both sources: REWATCH-HELD-SCENE-LOAD and SEAMLESS-HELD-SCENE-LOADS (PR 4040). This entry is the flights.
+- Nothing wrong has been seen: the only flights with it on ended at their first load, by a fault of the test command (LOADGAME-READS-THE-MENU-IT-LEAVES).
+
+---
+
+## ~~GHOST-COMPARE-WRONG-MESH-RANGE: the comparison of a flown loop called far debris a fault~~ [FOUND and FIXED 2026-12-29; test tooling, no fault of the game]
+
+- `harness/lib/ghostcompare.py` expected a mesh up to 120 km from the watched ship. The game hides a ghost nobody watches from 50 km on (flight recorder design 11.4), and a stage dropped on the way up was hidden at 50.1 km in all four passes.
+- Fix: the tool reads the range from the game's own `LoopSimplifiedMeters`. Tests: `test_hidden_as_too_far_away`, `test_the_range_of_a_mesh_is_the_games_own`.
+
+---
+
+## LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
+
+- Stock asks for the new scene inside the call, so the command read any main menu afterwards as "fell back to the menu". Seamless keeps the menu open and asks later; the load was called failed after 0.3 s. A load from the Space Center to the Space Center would have been answered OK by the old scene.
+- Fix: the completion reads nothing off the scene before KSP has left the old one (`loadSceneChangeSeen`: the scene request or the level load, whichever comes first). A load that never asks for a scene ends `load-timeout`.
+- `NewGame` read the menu the same way when it starts the game it created, and waits the same way now.
+- The other commands that change the scene wait for another scene or for a new flight, so the scene they leave cannot answer them.
+- Tests: `TestCommandLoadGameTests`, `TestCommandNewGameTests`. Still to do: one load on an install with Seamless switched on.
+
+---
+
 ## ~~KERBAL-AIRCRAFT-EXPANSION: Kerbal Aircraft Expansion's parts on replays~~ [owner go 2026-12-28, "one test flight"; ghosts, low; DONE 2026-12-28, flown in PP-127]
 
 - Read: all 16 parts use stock and Firespitter modules Parsek already replays (`mod-compatibility-notes.md`, "Kerbal Aircraft Expansion"). The GitHub release holds the files of its tagged source.

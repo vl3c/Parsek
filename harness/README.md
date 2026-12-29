@@ -1459,7 +1459,7 @@ calculated flight has. Beside the live station of a dock the place is `not measu
 was. **Parts:** as many must be drawn as the game counts on the ghost, that count is held to the recording (what the ship began with, less
 what its events drop or destroy; a recording without that count in the expectation file is `not measured`), and a loop draws as many as the rewatch did when both are in the samples; samples without
 the counts are `not measured`. **Hidden as too far away** is a fault for the watched ship and for one that should stand inside the range of
-a mesh (120 km) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
+a mesh (50 km, read from `ParsekConfig.cs`) from the scene, else `not measured`; a ghost whose mesh is off has no place. A gap counts from the last frame a ghost was seen in to the
 next one. A replay whose expected place the test project could only take from the product's own positioner (beside a real
 station) says so in a note. A note is also the end of a flight when it was watched to 16 s before it or nearer: a watch counts
 down to the end, so a lane leaves some seconds before, and the report says how many seconds nobody saw. Each launch needs good
@@ -4069,6 +4069,8 @@ the repo tree.
 A C# rename or a reworded log line can red `harness/lib` through one of these cells. The short list is
 in `.claude/CLAUDE.md`; the text below was moved from it on 2026-12-21. A new cell of this kind is
 added here in the same commit.
+
+`ghostcompare.py` reads `LoopSimplifiedMeters` from `Source/Parsek/Config/ParsekConfig.cs` when it is imported; `test_ghostcompare.test_the_range_of_a_mesh_is_the_games_own` pins it at 50 km (flight recorder design 11.4).
 
 `test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` / `GhostMapPresence.ProtoVesselLifecycle.cs` so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
 
