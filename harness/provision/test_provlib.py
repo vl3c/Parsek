@@ -628,14 +628,15 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 
 class ModdedSterlingProfileTests(unittest.TestCase):
-    """modded-sterling (todo STERLING-AND-SMALL-PACKS, lanes PP-78 to PP-81) is modded-compat plus
-    EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs and what they need, each folder
-    owned by one pin."""
+    """modded-sterling (todos STERLING-AND-SMALL-PACKS and JADEOFMAAR-PACKS, lanes PP-78 to PP-81
+    and PP-109 to PP-111) is modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four
+    smaller packs, four packs of JadeOfMaar and what they need, each folder owned by one pin."""
 
     ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
              "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
              "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
-             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes"]
+             "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes", "mk2lobes",
+             "moldavitemachines", "teakettlercs", "impulseparty"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:

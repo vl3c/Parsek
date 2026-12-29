@@ -621,7 +621,7 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
-## Feline Utility Rovers - switches, lamps, rotors and the bay docking port
+## Feline Utility Rovers - switches, lamps, rotors, the bay docking port and trailer hitches
 Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.6 release, which agree. Nothing of the mod is committed here (CC-BY-NC). Pin: `harness/provision/pins.toml`.
 
 | Module (assembly `KerbetrotterTools`) | Recorded as | On the ghost |
@@ -633,16 +633,19 @@ Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.
 | `ModuleKerbetrotterEngineAnimation` (hover rotors, boat propeller) | nothing beside the engine | turns at the engine's recorded power, with the module's run-up time |
 | `ModuleKerbetrotterLight` (headlights, bay lamps; a `ModuleColorChanger`) | `animState`: LightOn / LightOff with the lamp's number (`ModPartLamps`) | its own surfaces glow, and the lights under `lightTransforms` shine at the model's strength |
 | `ModuleColorChanger` on `Lynx.RearAirlock` (windows and tail lamps) | the same, for this part alone | the same; its lights are those of the chosen lamp look |
+| `ModuleKerbetrotterHitch` (active hitch, bellowed joint) | `rotation1` or `rotation2`, of the end at the parent: servo events of the hitch part, module numbers 208 to 210 | the hitch part and everything below it swing about its origin; the mesh of each end stays with what hangs there (`visibleTransformNames`) |
+| `ModuleKerbetrotterRotateBetween` (the bellows' rings) | nothing | each ring at its share between the two ends |
 | `ModuleKerbetrotterMeshHide`, `ModuleKerbetrotterEditorMesh` | nothing | the objects are left out (`GhostMeshSwitches`) |
 
 - All the switches can be changed in flight by an engineer on EVA beside the part. Such a change counts as something the player did, by the existing rule for every change to a part's shape (`SwitchSegmentNoOpClassifier`).
 - The rotor module's `speedCurve` and `rotationAxis` are private fields. Unity does not copy them from the part's prefab to the part in flight, so the real rotor goes straight with the throttle, about its own Z. An in-game cell checks that on a real engine.
-- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering; the hitch and the bellowed joint stay straight (todo FELINE-ROVER-HITCH).
+- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering.
+- The hitch (`HitchBend`) is a free joint with a spring, on three axes at once, up to 25, 15 and 30 degrees; "Lock" only holds it where it stands. So it moves for as long as the rover drives. It is recorded as the rotation vector of the bend, one servo event a number, where a straight line would be more than 1 degree off, at most five times a second; a parked rover writes nothing. A swing is never an action of the player: a visit that did nothing else is dropped, and a recording's idle end is still trimmed. The bend is the mod's own saved number, so the snapshot and the events agree. A recording from before this has only the bend of its snapshot.
 - Lamps: a part's first colour changer stays the lamp 0 of every older recording; each further one has a number of its own, so the headlights no longer light the cabin. The lamp looks (`ModuleKerbetrotterMultiLight`) take their brightness from the part's first colour changer in the Light action group. The real lamps take 1.25 s to light up; on a replay they switch at once, as all cabin lights do. Older recordings have no events of a numbered lamp, so it stays as it was at the start.
 - The ramp bay's two lamps share no surface: in the game the bay lamp lights `Lamp` alone and the tail lamps all the rest (log lines `FelineRoverParts lamp`, PP-125 `2026-12-28_2301`).
 - No outside look, or the look of stock modules: the intake, converter and harvester switches, the engine control and the nuclear storage.
 
-**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (6, FLIGHT) pass, with every lamp's glow and light equal to the real one (PP-125 `2026-12-28_2355`). PP-124 (`2026-12-28_2258`) finds the same picture on 60 of 63 parts; the other three are the hover engine's round motor housing, half a turn round, and two wheels that hang lower in free fall. PP-125 finds 29 of 33 states alike; the other four are that housing three times and a skid that hangs lower.
+**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (7, FLIGHT) pass, with every lamp's glow and light equal to the real one (PP-125 `2026-12-28_2355`). A seventh cell bends real hitches, two trailers in a row among them, and compares the ghost (`HitchBendTests`; green on 2026-12-29, PP-125 `2026-12-29_0632`). PP-124 (`2026-12-28_2258`) finds the same picture on 60 of 63 parts; the other three are the hover engine's round motor housing, half a turn round, and two wheels that hang lower in free fall. PP-125 finds 29 of 33 states alike; the other four are that housing three times and a skid that hangs lower.
 
 ## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
 Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
@@ -785,7 +788,7 @@ Known gaps. `physical` and `collide` (particles that fall and hit the ground) ar
 **Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`). In-game cells `SmokeScreenPlumes` (3, FLIGHT: every curve of every plume against SmokeScreen's own classes, every engine lights its plumes, the drawn particles' colours and sizes) and lanes PP-86 (space) and PP-87 (air, by the sweep word `fx=plume-air`), both green 2026-12-29. The engines of other part packs with RealPlume configs use the same nodes and are not flown.
 
 ## Pasiphae Launch Systems and Avalanche (Ariane 6 style parts, booster flames and smoke)
-Todo PASIPHAE-AVALANCHE, install `modded-avalanche`. Read 2026-12-28, first flight 2026-12-29 (PP-141). Read from Pasiphae 0.6.1 and Avalanche 1.0.7 (both by Adiri; configs, models and textures, no plugin), and from the public source of SmokeScreen 2.9.1.0 and Shabby 0.4.2. The release zips were not opened, only the repositories at their tags.
+Todo PASIPHAE-AVALANCHE, install `modded-avalanche`. Read 2026-12-28, flown green 2026-12-29 (PP-141). Read from Pasiphae 0.6.1 and Avalanche 1.0.7 (both by Adiri; configs, models and textures, no plugin), and from the public source of SmokeScreen 2.9.1.0 and Shabby 0.4.2. The release zips were not opened, only the repositories at their tags.
 
 Pasiphae's 17 parts use stock modules, B9PartSwitch (mesh, texture and engine choices) and Waterfall, all replayed already. Its two boosters and its two separation motors take their flames from Avalanche. The upper stage engine takes its plume from Waterfall's own templates. The fairing halves carry a `ModuleEngines` that pushes them apart and has no effect, so there is none to replay.
 
@@ -802,7 +805,7 @@ Beside ReStock, Avalanche's configs for KSP's own boosters stand down. It cannot
 
 Avalanche 1.0.7 names its smoke model `Avalanche/Templates/SmokeScreen/Adiri_FX/shadowSmoke`, while its repository holds it one folder higher. If the zip does too, the real boosters have no smoke either, and replays rightly show none. The game then logs `Cannot find model Avalanche/...` (SmokeScreen) and `Engine FX model not found: 'Avalanche/...'` (Parsek).
 
-**Status:** by reading, nothing had to be built for either mod. Lane PP-141, first flight owed.
+**Status:** lane PP-141 green 2026-12-29 (`2026-12-29_0733`). One thing had to be built, the separation motors' flame (todo WATERFALL-CURVE-AT-SEPARATION).
 
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
@@ -1370,14 +1373,14 @@ Ferram's configs give the stock control surfaces, and any mod part that ships su
 **Status:** read from the mod's source at tag v0.17.0.13_testing (GPL-3.0, nothing copied); xUnit over stand-in types (`FerramSurfaceTests`, `CargoBaySecondDoorTests`). In-game cells `ModPartPoses` (3); lane PP-90 on `modded-ferram`, live-proven `2026-12-28_1629`: all fifteen surfaces the same as the real ones, as flap and as spoiler.
 
 ## JadeOfMaar's part packs (read on 2026-12-28)
-Read from the public repositories of github.com/JadeOfMaar after the owner's question on Mk2 Lobes and Moldavite Machines. All are config and model packs; only Kipard Skylon brings a plugin. The downloads of Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, Psi Wedge, KARE, Measurizer, Plume Party and Kipard Skylon were listed: no other program file in them. Nothing is copied and nothing was flown yet. The owner said yes the same day to Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party (part plan section 11). The author's Sterling Systems, KARE and Rational Resources Parts have work of their own (part plan section 9).
+Read from the public repositories of github.com/JadeOfMaar after the owner's question on Mk2 Lobes and Moldavite Machines. All are config and model packs; only Kipard Skylon brings a plugin. The downloads of Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party, Psi Wedge, KARE, Measurizer, Plume Party and Kipard Skylon were listed: no other program file in them. Nothing is copied. The owner said yes the same day to Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party (part plan section 11); they are on the install `modded-sterling` with lanes PP-109 to PP-111, green 2026-12-29 after two fixes (todo ~~JADEOFMAAR-PACKS~~). The author's Sterling Systems, KARE and Rational Resources Parts have work of their own (part plan section 9).
 
-| Pack (version, KSP) | Parts | What replays show, by reading |
+| Pack (version, KSP) | Parts | What replays show |
 | --- | --- | --- |
-| Mk2 Lobes 0.9.6 (1.12.5) | 16: Mk2 fuselage halves, a strutjet, two VTOL engines | Everything: stock modules and B9PartSwitch shapes. The strutjet's intake follows the engine mode, a clip like the ones Parsek already drives. Waterfall plumes only with Stock Waterfall Effects |
-| Moldavite Machines 1.5.1 (1.12.5) | 14: greenhouses, algae farms, bioreactors, supply tanks for life support mods | The parts, sizes, rim shapes, capsule colours and the lights. Two gaps, both B9PartSwitch `COLOR`: the grey rims, drawn once PR 3945 merges, and the coloured bands that mark what a supply tank holds, whose colours are given by name (todo GHOST-B9-COLOUR-BY-NAME). Until then both show as the default. Supplies and kerbal timers belong to the life support mod and its known rewind limit |
+| Mk2 Lobes 0.9.6 (1.12.5) | 16: Mk2 fuselage halves, a strutjet, two VTOL engines | Everything: stock modules and B9PartSwitch shapes. The strutjet's intake follows the engine mode, a clip like the ones Parsek already drives. Waterfall plumes only with Stock Waterfall Effects. The thruster block has no puffs, in the game either: its effect models are missing from the zip |
+| Moldavite Machines 1.5.1 (1.12.5) | 14: greenhouses, algae farms, bioreactors, supply tanks for life support mods | The parts, sizes, rim shapes, capsule colours and the lights; the grey rims, and the coloured bands that mark what a supply tank holds, whose colours are given by name (`GhostB9Subtypes.TryNamedColor`). A tank's contents can be switched in flight; a replay keeps the bands of the start of the recording. Supplies and kerbal timers belong to the life support mod and its known rewind limit |
 | Tea Kettle RCS 1.4 (1.12.5) | 2 thruster blocks | Everything: stock RCS, its nozzle glow, Waterfall plumes |
-| Impulse Party 0.6.1 (1.12.5) | 18, and 10 warp nacelle parts that stay hidden without Blueshift | Without Wild Blue's Blueshift and Flying Saucers, everything: engines, glows, opening shields, scoops. The pulse of a running power core comes with the colour clips of PR 3945. With Blueshift see below; Flying Saucers swaps the engines for its own modules (`WBIGraviticEngine`), not followed |
+| Impulse Party 0.6.1 (1.12.5) | 22, and 10 parts for warp drives that stay hidden without Blueshift | Without Wild Blue's Blueshift and Flying Saucers, everything: engines in the chosen colour, glows, opening shields, scoops with both their choices. In the game an engine also shows the colours that are not chosen, even when it is off, which is the mod's own fault; a replay shows only the effects the engine plays. The glow and pulse of a running power core or scoop are colour clips, played since PR 3945; with ReStock installed they are ReStock's converter animation, played too. With Blueshift see below; Flying Saucers swaps the engines for its own modules (`WBIGraviticEngine`), not followed |
 | Measurizer 1.1 (1.12.2) | 8 rulers and compasses for the editor | Everything: stock animations with a slider and B9PartSwitch shapes |
 | Psi Wedge 0.9.6 (1.12.5) | 27 wedges for Universal Storage 2 racks | The shapes, bays, panels and lamps. Its Wild Blue plugins have a science fault after a rewind: "Mk-33, MOLE, Pathfinder and the Wild Blue plugins" above |
 | Plume Party 0.6.2 | particle plumes for other packs and stock engines | Everything: stock `MODEL_MULTI_PARTICLE` and `PREFAB_PARTICLE` effects |
@@ -1716,9 +1719,10 @@ belongs to the first module that changes it. Station Parts' default surface (Ins
 metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
-the part config and the snapshot. A colour is read as B9 writes it, `#RGB` to `#RRGGBBAA` or three to four
-numbers from 0 to 1 (Sterling Systems' battery bands, SimpleRepaint's paints). Not modelled: a colour
-given by name and most `MODULE` rules; the parity sweep flags a subtype carrying either
+the part config and the snapshot. A colour is read as B9 writes it, `#RGB` to `#RRGGBBAA`, three to four
+numbers from 0 to 1 (Sterling Systems' battery bands, SimpleRepaint's paints), or a name of B9's own
+resource colours, stock's `XKCDColors` or Unity's `Color` (Moldavite Machines' supply tanks). Not
+modelled: most `MODULE` rules; the parity sweep flags a subtype carrying one, or a colour B9 refuses,
 `skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
 (`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`),
 `ModuleDeployableEngine` (`moduleActive`) and `ModuleWaterfallFX`, whose plume the ghost draws; a rule on an engine, a gimbal, a converter and the like that

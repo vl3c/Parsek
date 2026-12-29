@@ -41,9 +41,11 @@ tier = "operator"
 # host. (2) No game-time wait. (3) The time box is the measurement. (4)/(5) No burns, no coasts.
 # (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod install.
-# (9) flight_efficiency.py check owed after the first green flight.
+# (9) 299 s on its green flight, against a time box of 3600 s.
 #
-# FLOWN ONCE, 2026-12-29_0522: one fault (above), fixed; the smoke pins held with the smoke drawn.
+# FLOWN 2026-12-29_0522: one fault (above), fixed; the smoke pins held with the smoke drawn.
+# GREEN 2026-12-29_0733, 299 s. Its one failed case, `pasiphae.vinci` burn-full, is a real plume
+# photographed while it still grows (todo PHOTO-TOOL-SLOW-PLUME), no difference on replays.
 description = "Part ghost parity of Pasiphae Launch Systems and Avalanche on modded-avalanche: Pasiphae's engines and KSP's solid boosters burning over the KSC with Avalanche's flame and smoke from a pad host, then, with that host put in orbit, Pasiphae's 17 parts stowed in every skin, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-avalanche"
 tags = ["part-parity", "ghost-visual", "modded-avalanche", "PP-141"]

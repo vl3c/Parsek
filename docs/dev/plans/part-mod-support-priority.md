@@ -74,7 +74,8 @@ Foundries (the packs from TweakScale on part by part, not in a whole flight). Al
 flown: RealChute canopies, in a recorded flight too (RCH-1), and Firefly's flames on ghosts (PP-73
 to PP-76), and RealChute landings of abandoned stages (ASR-11). Handled in code but not flown: the
 classic TweakScale, StageRecovery. Built and flown 2026-12-28 (PP-66 to PP-69, PP-78 to PP-85): the
-mods of section 9 marked so, ReStock's ore converters with them.
+mods of section 9 marked so, ReStock's ore converters with them. Built 2026-12-28, flown 2026-12-29 (PP-109
+to PP-111): Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (section 11).
 
 ## 3. The ranked list
 
@@ -321,14 +322,14 @@ packs and smaller part packs". The code is read and unit tested; the lanes are n
 
 | Mod | CKAN downloads | What a player saw wrong | State |
 | --- | --- | --- | --- |
-| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28 but for the hitch (todo FELINE-ROVER-PARTS, PP-124 and PP-125 green); the hitch comes in a second PR (todo FELINE-ROVER-HITCH) |
+| Feline Utility Rovers | 0.26M | Covers, tank labels, mounts and lamps in the wrong choice, hover rotors and the boat's propeller still, the bay docking port at the wrong height, a hitch that does not bend | DONE 2026-12-28, the hitch 2026-12-29 (todos FELINE-ROVER-PARTS, FELINE-ROVER-HITCH; PP-124 and PP-125 green) |
 | Sterling Systems | 0.60M, all its packages counted together | Its heat resource counted as supply route cargo, some glows did not change, and four solar dishes turned but did not tilt | BUILT 2026-12-28 (todo STERLING-AND-SMALL-PACKS, install `modded-sterling`, lanes PP-78 to PP-81, flown 2026-12-28) |
 | ReStock, already supported | 1.96M | Its two ore converters did not open on replays | BUILT 2026-12-28 (same todo); unfold, run and fold, also in older recordings |
 | Modular Launch Pads | 0.48M | Swing arms, umbilicals and hold-downs did not move at launch | BUILT 2026-12-28 (same todo, install and lanes) |
 | Raidernick's packs (Soviet Rockets, US Probes, Salyut Stations, Soviet Probes, US Rockets, Soviet Spacecraft, Skylab) | 0.13M to 0.25M | Picked looks, mesh choices and part animations of the packs' own modules were not replayed | BUILT 2026-12-28 (same todo, install `modded-raidernick`, lanes PP-82 to PP-85, flown 2026-12-28) |
 | Packs that probably work already: Fuel Tanks Plus, Knes, FASA, Munar Industries, Malemute, Asteroid Recycling and others | 0.09M to 0.33M | Nothing found in their files; Sounding Rockets' two payload fairings open with Animated Decouplers | READ 2026-12-28, with Rational Resources Parts, USI Nuclear Rockets and Sounding Rockets (same todo; pictures by PP-66 to PP-69, PP-78 to PP-85, flown 2026-12-28). HabTech Robotics is the part folder HabTech2 bundles, already covered |
 | RealPlume | 1.10M | Its plumes were drawn without their spread, colours and transparency, and read the air wrongly | BUILT 2026-12-28 (todo REALPLUME-SUPPORT, install `modded-realplume`, lanes PP-86 and PP-87, green 2026-12-29; gaps: compatibility notes, "RealPlume") |
-| Pasiphae Launch Systems, with Avalanche | not counted | Avalanche's smoke needs what RealPlume needed; the first flight found the flame of separation motors missing on replays | FIXED 2026-12-29 (todos PASIPHAE-AVALANCHE, WATERFALL-CURVE-AT-SEPARATION, install `modded-avalanche`, lane PP-141, second flight owed) |
+| Pasiphae Launch Systems, with Avalanche | not counted | Avalanche's smoke needs what RealPlume needed; the first flight found the flame of separation motors missing on replays | FIXED 2026-12-29 (todos PASIPHAE-AVALANCHE, WATERFALL-CURVE-AT-SEPARATION, install `modded-avalanche`, lane PP-141 green) |
 | KSP Tethers | not looked up | Its safety lines and ship cables were missing (todo KSP-TETHERS-NOT-ON-REPLAYS; owner go 2026-12-28, "The same, plus KAS pipes and cables") | Built 2026-12-28, lane PP-117 green |
 | KAS, already supported | 0.61M | Its pipes and cables were not drawn | Built 2026-12-28, lane PP-118 green |
 | Impact! (owner, 2026-12-28: "sure, even if i don't use it, its good to have it for other players") | not looked up | The shots of its gun are missing and its large spectrometer stays folded | Done 2026-12-28 (todo IMPACT-GUN-SHOTS), lanes PP-91 and PP-92 green |
@@ -387,7 +388,7 @@ part packs". In order of use:
 
 | Mods | CKAN downloads | Work |
 | --- | --- | --- |
-| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | Small: their 50 parts join the picture sweeps of one install. The rim colours of Moldavite Machines come with PR 3945, the bands of its supply tanks need colours by name (todo GHOST-B9-COLOUR-BY-NAME) |
+| Mk2 Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift) | 0.004M / 0.04M / 0.01M / 0.004M | DONE 2026-12-29, flown again after two fixes (todo ~~JADEOFMAAR-PACKS~~, install `modded-sterling`, lanes PP-109 to PP-111). The rim colours of Moldavite Machines came with PR 3945, the bands of its supply tanks with these packs (todo GHOST-B9-COLOUR-BY-NAME) |
 | Rational Resources | 0.10M | Its parts: section 9. The intake air fault, which supported mods met too, is fixed (~~ROUTE-COUNTS-INTAKE-ATMOSPHERE-AS-CARGO~~) |
 | Psi Wedge | 0.02M | With the Wild Blue packs (row "Pathfinder, Mk-33, MOLE, Psi Wedge" above); no go yet |
 | Airline Kuisine, Deep Sky Core, Thor Tech, SABR3, The Spice, Kipard Skylon, Panel Party, Measurizer, Plume Party | up to 0.08M | Nothing to build by reading; no lane suggested, most are for KSP 1.11 or older. The warp drives of The Spice are not supported |

@@ -37,6 +37,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 - After a rewind to before a later flight, a ship in orbit keeps its icon in the Tracking Station until that flight takes over (`GhostMapPresence.TryDecideSuccessorTookOverPastEnd`). A landed one has no orbit for a ghost vessel, and its plain marker ends with the recording (`ParsekTrackingStation.ClassifyAtmosphericMarkerSkip`, `OutsideTimeRange`). The Space Center draws nothing past an end either. In flight the ship is drawn and marked.
 - A fix samples the marker at the recording's end while the same takeover lookup says the ship waits there. It is asked for every ended recording, so it needs a cache per store version.
 
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FOUND 2026-12-29 by the multiplayer lane RACE-60; ghosts, low; FIXED 2026-12-29, unit tests, lane SGH-1 green (`2026-12-29_0653`)]
+
+- A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame (`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on from another one got the same rule, though the ship was drawn at the present the frame before.
+- Seen: a tug at 2038 m/s was 21.59 m off for one frame, its piece starting at 2001.34 and the frame at 2001.35059. Up to 0.02 s of flight: 40 m in a low orbit, nothing on the ground.
+- Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat (`spawnedAtSeatDismount`), whose first frame is held the same way.
+- Tests: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game the `GhostSeamHandover` cells (lanes SGH-1, SGH-2) check at which moment the handed-over ghost's first frame is drawn. The same lines are on the `multiplayer` branch (PR 4047).
+
 ## ~~LINE-BLINK-ON-A-LEG-SHORTER-THAN-A-FRAME: a test flight reports a blinking map line where one frame was longer than the stretch that draws no orbit line~~ [FOUND 2026-12-29 in a flight of the owner's career on the Steam copy; test tooling only; FIXED 2026-12-29, unit tests]
 
 - Seen once in an 85 minute lane, at a warp falling from 1000x, with the map closed. The ship was on a flown stretch of 26 s, which the trajectory line draws and the orbit line leaves out; the next frame came 40 s later, on the orbit behind it. Off and on again within two frames reads as a blink, but no line was on the screen at all.
@@ -137,14 +144,17 @@ Seamless holds nearly every scene load for seconds and repeats it, so whatever P
 - Small gaps, accepted: rotors that idle at zero power stand still on a replay (the recorder takes an engine without thrust for a stopped one; in the game they turn 3 times a second); the hover engines do not tilt while steering, as no engine gimbal follows the steering of a replay.
 - First flights (`2026-12-28_2258`, `2026-12-28_2301`): both lanes pass and every lamp glows as the real one. Four lit parts with two lamps differ in the picture because the sweep itself darkened the real one's windows: its repair of the stock colour leak took the cabin's own glow for a leak of the headlights. The repair now asks which lamp a surface belongs to (`docs/dev/design-part-ghost-parity.md`).
 - Known picture differences, no fault of the replay: the round housing of `Lynx.HoverengineRear` stands half a turn round (the mod turns it when the part starts, 2750 px on its blade seams), and wheels and the skid hang lower in free fall. Neither goes into `harness/partparity/accepted.toml`, which takes only cases of an install with a baseline.
-- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH.
+- PP-125 again with that repair (`2026-12-28_2355`): 29 of 33 states alike, the four lit parts among them; left are the known differences above. The hitch is FELINE-ROVER-HITCH, below.
 
 ---
 
-## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; OPEN, a second PR]
+## ~~FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay~~ [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; DONE 2026-12-29, lane PP-125 green]
 
-- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) turns its two joints with the trailer; the ship is one vessel, so the trailer's parts stand rigid behind the rover on a replay and the bellows stay straight. The bend is saved as `rotation1` and `rotation2`.
-- Build it on the moving-part code of the Infernal Robotics packs (PR 3977), which carries attached parts along with a joint. The README says until then that a trailer hitch stays stiff.
+- `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) lets a trailer swing behind the rover; the ship is one vessel, so on a replay the trailer stood rigid behind it and the bellows stayed straight.
+- Fix: the bend is recorded on three servo channels of the hitch part, on the code of docked parts that turn (DOCKING-PORT-TURNS), and the ghost swings the part with everything below it, a second trailer included. How, how often and what counts as an action: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
+- The first flight with the new cell `AHitchBendsWithItsTrailer` (PP-125 `2026-12-29_0512`) was red: the swing itself matched the real ship within 0.3 degrees, but a hitch that stood bent in the saved ship was drawn with its two halves in line, 20 degrees off. Stock saves a persistent rotation or vector of a part module as "(x, y, z, w)", with brackets (`BaseField.GetStringValue`, decompiled), and `GhostVisualBuilder.TryParseQuaternion` / `TryParseVector3` read only the form without. Both now read both. That also mends the lamp colour a player chose for an Aviation Lights lamp (`ReadNavVector`), which fell back to the part's own colour. The cell now also runs the bend backwards from the ship saved while bent.
+- Not checked: RealChute's own reader of `originalSize` (`RealChuteGhostSpecReader.TryParseVector3`) reads the form without brackets only; look at how that mod writes it before changing it.
+- Flown green on PP-125 `2026-12-29_0632`, all seven cells: one hitch hung either way round and two trailers in a row, forwards and backwards.
 
 ---
 
@@ -344,11 +354,35 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; OPEN]
+## ~~GHOST-B9-COLOUR-BY-NAME: a part colour that B9PartSwitch takes by name shows as the default on replays~~ [FOUND 2026-12-28 by reading Moldavite Machines, not seen in the game; mod parts, visual, small; FIXED 2026-12-28, unit tests; picture check green 2026-12-29, PP-109]
 
-- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 teaches the ghost colours written as hex digits or numbers; a colour's name is still left out, and the sweeps flag the part `skin-not-modelled:b9`.
+- A B9PartSwitch choice can colour a material (`MATERIAL` with a `COLOR`). PR 3945 taught the ghost colours written as hex digits or numbers; a colour's name was left out, and the sweeps flagged the part `skin-not-modelled:b9`.
 - Moldavite Machines' supply tanks mark their contents with three bands coloured that way (`Avocado`, `Ocean`, `BabyBlue` and others from `MMGH_COLORS`).
-- Fix idea: the names B9PartSwitch's `ColorParser` takes: Unity's `Color`, stock KSP's `XKCDColors` and its own resource colours. Built with the four JadeOfMaar packs, which start when PR 3945 has merged (part plan section 11).
+- Fix: `GhostB9Subtypes.TryNamedColor` takes the names B9PartSwitch's `ColorParser` takes: its own nine resource colours, stock KSP's `XKCDColors`, Unity's `Color`. Tests: `GhostB9SubtypesTests`.
+
+---
+
+## ~~PARTS-WITH-TWO-VARIANT-CHOICES: a part with two variant choices shows only the first one on replays~~ [FOUND 2026-12-29 by PP-109 on Impulse Party's scoops; mod parts, visual, small; FIXED 2026-12-29, unit tests; picture check green 2026-12-29, PP-109]
+
+- What should happen: each `ModulePartVariants` of a part shows its own choice, as stock does (each module's `OnStart` applies its own).
+- What happened: the ghost read the first module only, so everything the second one hides was drawn, and the part's own `moduleVariantName`, which stock takes from the LAST module (`PartLoader`), was looked up in the first.
+- Fix: `GhostVisualBuilder.ResolveSeveralVariantModules` reads every module's own `selectedVariant` (absent means the first choice) and the object rules are applied in module order. Texture rules of several modules are applied in the same order; stock's later module instead copies the plain materials over an earlier one's, which no part read so far shows. A part with one module goes the old way. The sweep gets a case per choice of a further module (`variant2=Red`) and proves it against that module.
+- Not followed: a stored part in an inventory slot keeps the first name found (`VesselSnapshotOps.ResolveStoredPartVariantName`), which only tells stacks apart.
+
+---
+
+## ~~JADEOFMAAR-PACKS: Mk2 Lobes, Moldavite Machines, Tea Kettle RCS and Impulse Party on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, two faults fixed, PP-109 to PP-111 green]
+
+- Asked by the owner 2026-12-28 ("All four, plus the rim colours", part plan section 11). By reading, their parts need nothing but colours by name (entry above); verdicts in the compatibility notes, "JadeOfMaar's part packs".
+- First flights 2026-12-29 (runs `2026-12-29_0334`, `_0339`, `_0346` at c0ff5776): the greenhouses, tanks, thruster blocks of Tea Kettle and the parts of Mk2 Lobes match, rims and bands too. What differed:
+  - Impulse Party's scoops showed the blue and the red glow at once. They have two `ModulePartVariants` (glass on or off, glow blue or red) and the ghost read the first only. Entry PARTS-WITH-TWO-VARIANT-CHOICES.
+  - Impulse Party's engines in any colour but red burned on replays with the red effects alone: the B9PartSwitch choice loads a `runningEffectName` into the engine, which the ghost did not read. Fixed (`GhostEngineEffectNames.WithSubtypeRules`); the `SterlingParts` cell `EveryChosenFlameIsOnTheGhost` builds each choice.
+  - The same engines in the game also show the colours that are not chosen, engine off too: no module names those effect groups, and stock switches an effect off only through the module that plays it (`ModelMultiParticleFX.OnEvent`, decompiled; every effect model starts with `emit` on). A fault of the mod; a replay shows the effects the engine plays. PP-110 reads it as `missing-fx`. At 30 % throttle its colour (0.04 to 0.07) and size measures (width about 0.76, cross-section 0.61) differ too, for the same reason: stock and the replay shorten the chosen colour's glow by its `energy` curve (0.61 at 30 %), while the four others stay at full length and number. At full throttle all are alike in size, and only `missing-fx` is left.
+  - Mk2 Lobes' thruster block has no puffs in the game or on replays: its config names `Mk2Lobes/FX/RCS/soyuzShock` and `soyuzWide`, which the zip does not hold.
+  - No fault: Tea Kettle's second and third heat option warn `skin-not-modelled:b9` for a System Heat number that changes no look; the opening of three dish shields reads 0.157 where 0.150 is the limit and looks the same in the pictures.
+- Flown again 2026-12-29 at 3749db78 (runs `2026-12-29_0606`, `_0624`): the scoops match in both their choices, `SterlingParts` 8 of 8, and what is left is the mods' own as listed above.
+- With ReStock, Impulse Party's scoops, power cores and dishes (14 parts) use ReStock's converter animation, which replays follow (`GhostConverterClips`) but the state and motion sweeps do not plan; PP-109 runs the `SterlingParts` cells for them. The strutjet's air mode of Mk2 Lobes is judged by no lane: it gives no thrust below Mach 1, and the test holds the part still.
+- Impulse Party gives every part titled as a nose or a cockpit a `ModuleAblator` that changes nothing visible, so the other packs of the install stay comparable.
 
 ---
 
@@ -495,22 +529,31 @@ Flights recorded before it stay without cables.
 
 ---
 
-## PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays [READ 2026-12-28, lane built on the owner's go of that day; first flight 2026-12-29 found one fault, fixed; second flight owed; mods, ghosts, low]
+## ~~PASIPHAE-AVALANCHE: Pasiphae Launch Systems' parts and Avalanche's booster flames and smoke on replays~~ [owner's go 2026-12-28; DONE 2026-12-29, PP-141 green; mods, ghosts, low]
 
 - Read from both mods' files, nothing had to be built; the flight showed one thing that had (WATERFALL-CURVE-AT-SEPARATION below). Pasiphae's parts use modules the ghosts already replay; Avalanche's flames are Waterfall's and its smoke is the SmokeScreen node that REALPLUME-SUPPORT finished. Facts: compatibility notes, "Pasiphae Launch Systems and Avalanche".
 - Tooling: the install `modded-avalanche`, lane PP-141, and the air controls of an effects sweep fall back to the LV-T45 where the solid boosters carry Waterfall (`PartParityFxRules.AirControlParts`).
 - First flight of PP-141 (`2026-12-29_0522`), read from its pictures: Avalanche's smoke is there, on the real boosters and on their replays. The boosters, Pasiphae's upper stage engine and the parts in their skins match. The two separation motors were photographed after their 4 s flame. The skin `pasiphae.225.nclong` "not applied" was the tool's: the part has two B9 modules with one `moduleID`, and the tool read the first for both; it now goes by their order.
-- Owed: the second flight of PP-141, then the README row.
+- Second flight (`2026-12-29_0733`, PASS): 91 pass, 5 warn, 1 fail, no error. The fail is no difference on replays, see PHOTO-TOOL-SLOW-PLUME. The warnings are one side view of the dual separation motor, whose flame looks the same in the pictures (thin smoke at its edge), and the engine choices of the upper stage engine, whose switched plume the tool cannot name but the replay draws.
 
 ---
 
-## WATERFALL-CURVE-AT-SEPARATION: a separation motor's Waterfall flame is missing on the replay when the recording begins at the separation [FOUND 2026-12-29 in PP-141's pictures; FIXED the same day, flight owed; mods, ghosts, medium]
+## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; OPEN; test tooling, no fault of the game, low]
+
+- Pasiphae's upper stage engine lets its plume follow the throttle at 0.005 a second for each of the 12 settings that read it, so the real plume needs about 17 s to full size. The sweep builds its ghost with the engine already burning, and such a ghost starts at the engine's power. PP-141's second flight took the picture 8.0 s after the ignition, with the real plume about half grown, and the case failed (seen from below 0.42 of the brightness). The first flight took it after 24.2 s and the two were alike (brightness 1.00, colour the same).
+- A replay is not affected: it steps the same slow growth from the recorded ignition, and only one that comes into view later starts at full size.
+- To do: let `PartParityFxRules.MinBurnSeconds` wait for the plume's own response time, as it waits for a propeller disc.
+
+---
+
+## ~~WATERFALL-CURVE-AT-SEPARATION: a separation motor's Waterfall flame is missing on the replay when the recording begins at the separation~~ [FOUND 2026-12-29 in PP-141's pictures; FIXED the same day, PP-141 and MC-1 green; mods, ghosts, medium]
 
 - What was wrong: some Waterfall configs draw a flame with a curve that starts at the ignition (Waterfall's `ENGINEEVENTCONTROLLER`). Avalanche draws the whole flame of its separation motors that way, for 4 s, and for 8 s on KSP's Sepratron and launch escape system. The replay took an engine that burns in its first frame as one that had been running for long and skipped the curve, so a stage that begins with its motors lit had no flame. The glow of a burnt out booster (a 20 s curve from the flameout) was skipped the same way on a stage dropped after burnout.
 - Fix: the curve is read at the recorded seconds since the engine last started or stopped (`GhostEngineEdge`, `GhostPlaybackLogic.EngineEdges.cs`). That time comes from the recorded engine events; for a recording that begins at a separation, from the pieces before it and the ship it came off; when that ship says the motor was off, or nothing, from the separation itself. A curve that began plays to its end, as Waterfall does it, also when the motor burns out before (Pasiphae's single motor burns 2.7 s of its 4 s). The shutdown the recorder writes for an engine still burning when an undock or an EVA closes a piece counts as no stop when the next piece begins with the engine lit. The time stays unknown, and no curve plays, for an engine that already burns where a flight, a dock or a Re-Fly attempt begins. Because the curve hangs only on the recorded time that is drawn, a loop's next launch plays it once again, and a watch entered in the middle, a scrub or a replay that comes back into view shows what the flight showed at that moment. Nothing new is recorded, so old recordings show it too.
 - Other plumes with such a curve, in the installs `modded-avalanche`, `modded-compat` and `modded-nertea` (the others were not searched): the 2 s ignition flash Stock Waterfall Effects adds to the Skiff, the Rapier, the Vector and the Rhino. It lies over a flame that follows the throttle, so only the flash was at stake.
 - Tests: `GhostEngineEdgeTests`, `WaterfallPlumeTests.AnIgnition_PlaysOnceFromItsRecordedMomentAndNotWithoutOne`; in game `WaterfallPlumeGhostTests`.
 - Tooling: a part whose flame only an ignition curve draws now burns alone in its wave and is photographed at once; PP-141 requires the log line that says the last picture fell inside the curve.
+- Proven in the game: PP-141 (`2026-12-29_0733`), both separation motors with the same flame on the replay, last picture 2.2 s into the 4 s; MC-1 (`2026-12-29_0742`), every Waterfall engine and thruster of `modded-compat` lights and goes out.
 
 ---
 
@@ -797,6 +840,7 @@ What the mod does and what works today is in `mod-compatibility-notes.md`, "Losk
 - **An engine's light is worked out from the recorded engine power and nozzle glow; nothing new is recorded.** It uses Engine Lighting Relit's own numbers from the part and the player's settings for the mod. The mod's random flicker is drawn at its mean. A decoupler that fires on a replay gives the mod's flash.
 - **Cost rule:** every one of these lights is off beyond 1 km from the camera (the lamps at the Space Center: as long as the ghost is drawn) and casts no shadow; a lamp's lens glows on. A replay lights its 8 strongest engines at most, and all replays together 24, the nearest replays first (`EngineLightBudget`).
 - A replay whose light mod was removed later builds as its parts are now, dark.
+- Follow-up 2026-12-29 (with FELINE-ROVER-HITCH): a colour the player chose for an Aviation Lights lamp was drawn as the part's own, because the ship saves it in brackets, "(r, g, b)", which `ReadNavVector`'s parser refused. It reads both forms now (`ANavLampsEditorSettings_ComeFromTheShip_ElseThePart`; no lane flies a changed colour).
 - Known gaps: the light stock itself hangs in the flame of its older engines stays out of replays, as without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24); an Aviation Lights lamp that goes dark for want of electricity burns on; the range and beam a kerbal gives a Surface lamp during the flight are shown as the start of the recording has them; the mod dims its engine light for the pilot's inside view, a replay does not; engines and decouplers light up in the flight scene only.
 
 ---

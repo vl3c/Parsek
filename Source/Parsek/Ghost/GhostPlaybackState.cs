@@ -390,7 +390,8 @@ namespace Parsek
         // Set at CreatePendingSpawnState time from flags.isChainSeamSuccessor. Sticky for the
         // life of the state. Read by ShouldHoldInitialActivationHiddenThisFrame to skip the
         // activation-settle fall-through (the predecessor's continuous terminal pose removes
-        // the fresh-spawn race the settle window exists to mask).
+        // the fresh-spawn race the settle window exists to mask), and by ResolveVisiblePlaybackUT to
+        // draw the first frame at the present instead of the first sample.
         public bool spawnedAtChainSeam;
         // Set at CreatePendingSpawnState time from flags.isSeatDismountSuccessor: an EVA kerbal
         // whose parent recording ended on his dismount from a seat, its ghost drawing him in the

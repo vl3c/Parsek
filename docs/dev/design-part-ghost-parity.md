@@ -110,6 +110,9 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   `ProtoPartSnapshot` parses and what Parsek's own resolver falls back to,
   `GhostVisualBuilder.Variants.cs` `ResolveVariantNameFromSnapshot`). FGV config 4 already sets both
   (`FairingGhostVisualInGameTests.cs` 975, 1040-1041). Case skin: the variant name.
+  A part with several variant modules (Impulse Party's scoops) gets, per further module, one case for
+  every choice its base case does not show, named `variant2=<name>`, written into that module's own
+  `selectedVariant` and proven against that module.
 - **`ModuleB9PartSwitch`**: then, per B9 MODULE node in prefab order, EVERY one of its `SUBTYPE`s,
   the default included (the base case authors no subtype, so the default's own case is the one
   that proves the authoring), with every other module of the part at its base: one module at a

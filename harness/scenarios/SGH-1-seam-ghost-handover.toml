@@ -25,6 +25,9 @@ id = "SGH-1-seam-ghost-handover"
 #     or broke), and no seeds at all (engines that burn on, the dropped booster drawn again, a
 #     kerbal kept in his seat to the end). `untouched=none` in a `synthetic` line says the first
 #     piece really changed all seven families that have something to undo.
+#   Since 2026-12-29 the frame after the seam comes 0.01 s past it, and the handed-over ghost must be drawn at that
+#     moment, not at the piece's first sample (todo SEAM-FIRST-FRAME-HELD-BACK: up to 40 m back in low orbit): `drawnBehind`,
+#     `worstBehind`. Green with it: `2026-12-29_0653`.
 #   FailureHalfway: a transfer that throws ends in one built ghost.
 #   EveryQualifyingSeamOfThisSave: the host's seven seams.
 #
@@ -68,7 +71,7 @@ required = [
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=FlightGoesOn [^\\n]*untouched=none handedOver=True differences=0",
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=EverythingOff [^\\n]*untouched=none handedOver=True differences=0",
   "\\[TestRunner\\] GhostSeamHandover: synthetic next=NoSeeds [^\\n]*untouched=none handedOver=True differences=0",
-  "\\[TestRunner\\] GhostSeamHandover: save pairs=7 handedOver=7 built=0 notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0",
+  "\\[TestRunner\\] GhostSeamHandover: save pairs=7 handedOver=7 built=0 notDrawn=0 refused=[0-9]+ notReached=0 seconds=[0-9]+ different=0 timed=7 worstBehind=-?0\\.000",
   # The same seams, both ways: the milliseconds side by side.
   "\\[Engine\\] Ghost seam #0->#1 rec=[0-9a-f]{8} \"Kerbal X\": handed over ms=[0-9.]+ ",
   "\\[Engine\\] Ghost seam #-1->#1 rec=[0-9a-f]{8} \"Kerbal X\": built, reason=no-resolver ms=[0-9.]+ ",
