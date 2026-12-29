@@ -125,10 +125,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
-# Tools, Kerbal Engineer, Easy Vessel Switch, Impact! and Conformal Decals (with Shabby), the
-# host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91 and PP-92,
+# Tools, Kerbal Engineer, Easy Vessel Switch and Impact!, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48,
+# PP-51, PP-52, PP-91 and PP-92,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3 and of EVS-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
@@ -140,7 +141,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT); it and modded-usi also carry Procedural Tiled Heatshield, for PP-139
+# PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
+# DECOUPLER-SHROUD-SUPPORT); it and modded-usi also carry Procedural Tiled Heatshield, for PP-139
 # and PP-140 (todo TILED-HEAT-SHIELDS).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
@@ -1133,7 +1135,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     #     activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|
     #     breakpanel|breakwheel (stock's breakPanels() / DamageWheel(), the physics path's break;
-    #     refusals deployable-not-found / wheel-not-found)|takedata|collectall|takeall (the EVA
+    #     refusals deployable-not-found / wheel-not-found)|jettison (a shroud's own "Jettison",
+    #     ModuleJettison's or ModuleDecouplerShroud's)|takedata|collectall|takeall (the EVA
     #     kerbal's "Take Data" on another vessel's experiment, ModuleScienceExperiment.
     #     CollectDataExternalEvent with the kerbal active; a container's "Collect All",
     #     ModuleScienceContainer.CollectAllAction on the active vessel; takeall is the EVA
@@ -4957,7 +4960,7 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall",
+    "collectall", "takeall", "jettison",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")

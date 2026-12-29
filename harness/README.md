@@ -1422,11 +1422,13 @@ every install, changes nothing the lane judges, and keeps the lane out of a shar
 ```bash
 dotnet build ../Source/Parsek.Tests -m:2 -p:SkipKspDeploy=true
 python tools/compare_ghost_samples.py --samples results/<runId>_shots/parsek-ghost-samples.jsonl \
-    --log results/<runId>_shots/KSP.log --save <the save folder the run was staged from> --tree <start of the tree id> \
+    --log results/<runId>_shots/KSP.log --save results/<runId>_save --tree <start of the tree id> \
     --out ../../logs/investigations/<topic>
 ```
 
-It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
+Give the save the run left behind: a load can cut a recording in two, and the second half then has a new id every time, which
+only that save shares with the samples (a run stopped before it saved left the staged one). A slim save ("Flights on a local
+fixture are kept slim") is refused until `rebuild_local_save.py` has put it together. It works for a loop, a supply route's flight, a rewatch and a flight replayed after a rewind, on any save. The C# test
 project first writes, for exactly the sampled frames, where the calculated flight and the recording have each ship
 (`GhostExpectationsTests`, about half a minute; the save is only read). A replay is held to the recording. A loop or
 route is held to the calculated flight, and a difference of that one from the recording counts as planned only when it is
@@ -2234,8 +2236,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   KSC Enhanced and KSC Switcher, operator lanes KKS-1 / KSW-1 / KSCE-1 / KSCE-2 only), then `modded-planes`, `modded-rockets` and
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
-  `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49,
-  PP-50 and PP-139 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
+  PP-50 / PP-93 / PP-94 / PP-139 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
   lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
   operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `modded-usi` (modded-restock plus the USI packs and

@@ -46,10 +46,6 @@ namespace Parsek
         /// </summary>
         internal static string WaterfallModelInstanceName(string prefabName) => prefabName + "(Clone)";
 
-        /// <summary>Pure: whether an object name is a Waterfall effect instance root.</summary>
-        internal static bool IsWaterfallFxObjectName(string name)
-            => GhostNotHull.IsWaterfallFxObjectName(name);
-
         /// <summary>
         /// Pure: the scale an effect object Waterfall parents with <c>SetParent(parent, true)</c>
         /// keeps (the inverse of its parent's scale, so it is world-unit), or one with

@@ -235,6 +235,7 @@ namespace Parsek.Tests.LoopRules
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
             CoastBridgePlayback.BridgeBodiesForTesting = null;
+            OrbitPointJoin.BodiesForTesting = null;
             LoopTails.BodiesForTesting = null;
             LoopTails.Forget();
             PlaybackRows.Clear();
@@ -303,6 +304,10 @@ namespace Parsek.Tests.LoopRules
             BodyRotation? r = source.BodyRotationOf(name);
             return r == null ? (UnrecordedCoastBridge.BridgeBody?)null : new UnrecordedCoastBridge.BridgeBody { Rotation = r.Value };
         }
+
+        /// <summary>Draws every orbit joined to the points recorded beside it, as the game does (<see cref="OrbitPointJoin"/>).
+        /// The other checks of a loop hold a ghost to the bare orbit.</summary>
+        internal void JoinOrbits() => OrbitPointJoin.BodiesForTesting = BridgeBodyOf;
 
         /// <summary>The bodies as the trajectory finalizer reads them, every ground at sea level.</summary>
         internal Dictionary<string, ExtrapolationBody> ExtrapolationBodies()

@@ -64,6 +64,7 @@ ConverterJumpPolicy                     core
 CrewRecoveryReservationClose            core
 CrewReservationManager                  core
 CrewSeatingTracker                      cut 2
+CrewTakenOutTracker                     cut 2
 CrossMemberSeamStitcher                 core
 DebrisParentStateGate                   core
 DeferredContractPatch                   core
