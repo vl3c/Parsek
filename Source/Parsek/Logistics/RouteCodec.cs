@@ -609,9 +609,8 @@ namespace Parsek.Logistics
                 });
             }
             // A save of 1.0.6 has its held launches without the key: they never left either.
-            foreach (HeldLaunch held in route.HeldLaunches ?? new List<HeldLaunch>())
-                if (route.LaunchesAtHome?.Contains(held.WindowUT) != true)
-                    (route.LaunchesAtHome = route.LaunchesAtHome ?? new List<double>()).Add(held.WindowUT);
+            if (route.LaunchesAtHome == null && route.HeldLaunches != null)
+                route.LaunchesAtHome = route.HeldLaunches.ConvertAll(held => held.WindowUT);
             ReadOpenRuns(node, ic, route);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.
