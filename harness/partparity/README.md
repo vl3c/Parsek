@@ -76,6 +76,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-105 | modded-parts | `pp105` (KerBalloons Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
+| PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
 | PP-124 | modded-parts | `pp124` (Feline Utility Rovers, stowed, every skin) | no |
 | PP-125 | modded-parts | `pp125` (Feline Utility Rovers, deployed states) | no |
 | PP-152 | modded-wildblue | `pp152` (MOLE, Pathfinder, Mk-33, stowed, every skin) | no |

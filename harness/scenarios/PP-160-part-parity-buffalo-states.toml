@@ -1,0 +1,101 @@
+schema = 1
+id = "PP-160-part-parity-buffalo-states"
+tier = "operator"
+# BUFFALO 2, DSEV AND AIRSHIPS, DEPLOYED STATES (todo WILD-BLUE-MOTIONS).
+# Every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO on
+# modded-buffalo. PP-125's shape.
+#
+# WHAT GETS A CASE. The parts that move or shine on stock modules or on their subclasses.
+# WHAT DOES NOT: the mods' own modules without a stock parent. The closing WildBlueChoices batch compares
+# with a REAL spawned part every choice of doors, flags and truss filling, and the blades of a mirrored
+# propeller; PP-161 does tilting engines, crane joints, booms, the cargo lift and the turning rings.
+#
+# Restock, TweakScale and B9 are not installed: the parts are measured as the packs ship them.
+#
+# SIZING. The number of cases is not known; about 2.2 s a state
+# case, more for a slow inflation. The sweep is resumable, not sized: each run step stops itself after
+# 480 s inside a 540 s budget and resumes where the last one stopped; a step after the sweep is
+# done answers at once. If the last step answers `done=false` the run reads
+# INVALID(parity-incomplete): add run steps (and 540 s each to the budget), never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate, and so do the cells.
+# The part verdicts are REPORT-ONLY: there is no baseline, and a difference is a finding to file in
+# docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-125's host and steps. (2) The one
+# game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No
+# burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording count pinned
+# at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# NEVER FLOWN (authored 2026-12-28).
+description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-MOTIONS): part ghost parity of Buffalo 2, DSEV and Airships on modded-buffalo: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO (instrument gates gating, part verdicts report-only), then the two WildBlueChoices cells: every choice of doors, flags, truss filling and mirrored blades beside the real part."
+instanceProfile = "modded-buffalo"
+tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-buffalo", "PP-160"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp160", op = "run", source = "WildBlueIndustries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # About 25 parts and 140 choices beside the real parts (WildBlueMotionGhostTests).
+  { cmd = "RunTests",   args = { category = "WildBlueChoices" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The run-step summary line (every control ok, no case crashed) and the seam's OK line.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp160 op=run ok=true label=pp160 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp160 elapsed=[0-9.]+s label=pp160 done=(true|false) ",
+  # The step planned an orbit state run (PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=WildBlueChoices scene=FLIGHT",
+  # A cell skips when no part carries its module; this install carries them all.
+  "PASSED: WildBlueMotionGhostTests\\.EveryChoiceOfDoorsLooksLikeTheRealOne ",
+  "PASSED: WildBlueMotionGhostTests\\.AMirroredPropellerDrawsItsOwnBlades ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 4020
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -211,6 +211,7 @@ namespace Parsek.Tests
         [InlineData("WBIGreenhouse")]
         [InlineData("WBIBreakableResourceConverter")]
         [InlineData("WBIPowerGenerator")]
+        [InlineData("WBIModuleResourceConverterExtended")]
         public void AnUnloadedConverter_KeepsOnlyTheCyclesItOwedBeforeTheJump(string moduleName)
         {
             var working = new ConfigNode("MODULE");

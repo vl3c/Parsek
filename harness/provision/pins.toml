@@ -1548,6 +1548,40 @@ downloadUrl = "https://github.com/Angel-125/Pathfinder/releases/download/v1.45.1
 sha256 = "708862312214f97dbe27ea3d91fb245baf495803663b0172c3a2ae561335b456"
 gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/Pathfinder"]
 
+[buffalo2]
+# Buffalo 2 1.12.1 (Angel-125) with its own copy of WildBlueCore 1.7.1 and KerbalActuators 1.9.0,
+# GPL-3.0; the first added mod of modded-buffalo (2026-12-28, todo WILD-BLUE-MOTIONS). Source read,
+# its DLLs compared with our own builds. ModuleManager 4.2.1 and NearFutureProps (cabin props) are
+# left out. 139016450 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.1"
+downloadUrl = "https://github.com/Angel-125/Buffalo2/releases/download/v1.12.1/Buffalo2_1_12_1.zip"
+sha256 = "ebbf9e6904bed7b175d388577b26be955a768e66f155224bfbdb9b42c07a8c18"
+gamedataFolders = ["WildBlueIndustries/001KerbalActuators", "WildBlueIndustries/00WildBlueCore", "WildBlueIndustries/Buffalo2"]
+
+[dsev]
+# Deep Space Exploration Vessels 3.35.2 (Angel-125) with the shared Wild Blue plugins, GPL-3.0: the
+# second added mod of modded-buffalo, read and compared like [buffalo2]. Its older KerbalActuators
+# 1.8.4, NearFutureProps, KerbalKISItems and WBIPlayMode.cfg are left out. 137713979 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.35.2"
+downloadUrl = "https://github.com/Angel-125/DSEV/releases/download/v3.35.2/DSEV.zip"
+sha256 = "995914162bddff80e762028ff5667c0015dc27cfd16b044ede6f68ed44f8933a"
+gamedataFolders = ["WildBlueIndustries/0WBIProps", "WildBlueIndustries/0WBIResources", "WildBlueIndustries/0WBIScience", "WildBlueIndustries/0WBIWidgets", "WildBlueIndustries/DSEV"]
+
+[airships]
+# Airships 2.22.0 (Angel-125; its folder is Heisenberg), GPL-3.0: the third added mod of
+# modded-buffalo, read and compared like [buffalo2]. Its shared 0WBI* folders are older than [dsev]'s
+# and left out with ModuleManager. 49064572 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.22.0"
+downloadUrl = "https://github.com/Angel-125/Airships/releases/download/v2.22.0/Heisenberg.zip"
+sha256 = "199509fa9b720508a36ab92e468f7787365bcd0d67f0456466372240ac36ad8c"
+gamedataFolders = ["WildBlueIndustries/Heisenberg"]
+
 [mk33]
 # Mk-33 1.3.2 (Angel-125), parts only, GPL-3.0: on modded-wildblue beside the Wild Blue plugins and on
 # modded-lights without them (2026-12-28, todo WILD-BLUE-LOOKS-ON-REPLAYS). It needs only

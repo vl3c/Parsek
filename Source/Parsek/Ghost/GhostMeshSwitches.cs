@@ -66,9 +66,9 @@ namespace Parsek
     /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
     /// Storage 2's shapes, solar cells and details (4.0.4), HabTech2's roll-out array mounts (1.1.0), the
     /// single engines of Starship Expansion Project's booster clusters (from its source, 2026-12), Wild
-    /// Blue's skin of the old Mole tank (MOLE 1.31) and the objects Feline Utility Rovers never shows in
-    /// flight (1.3.6; its switches are <see cref="ModPoseRow"/>s), from their source or decompiled
-    /// <c>OnStart</c>. Each leaves the part prefab untouched and applies the saved choice when the part
+    /// Blue's skin of the old Mole tank (MOLE 1.31), the choices of Buffalo 2, DSEV and Airships, and the objects Feline
+    /// Utility Rovers never shows in flight (1.3.6; its switches are <see cref="ModPoseRow"/>s), from their
+    /// source or decompiled <c>OnStart</c>. Each leaves the part prefab untouched and applies the saved choice when the part
     /// starts, so the ghost, which clones the prefab, applies the snapshot's choice itself. The module lists come from the part config,
     /// the choice from the snapshot's module of the same name and position among its name.
     /// A repaint during the recording is not followed: the snapshot's look stays.
@@ -100,6 +100,10 @@ namespace Parsek
 
         internal const string KerbetrotterMeshHide = "ModuleKerbetrotterMeshHide";
         internal const string KerbetrotterEditorMesh = "ModuleKerbetrotterEditorMesh";
+        internal const string WildBlueSubvariants = "WBIModulePartSubvariants";
+        internal const string WildBlueDecal = "WBIModuleDecal";
+        internal const string WildBlueHexTruss = "WBIHexTruss";
+        internal const string WildBlueHexPort = "ModuleHexPort";
 
         internal static readonly string[] ModuleNames =
         {
@@ -108,6 +112,7 @@ namespace Parsek
             StarshipEngineSet,
             KerbetrotterMeshHide, KerbetrotterEditorMesh,
             BdFsMeshSwitch, BdFsTextureSwitch2, WildBlueTextureSwitch,
+            WildBlueSubvariants, WildBlueDecal, WildBlueHexTruss, WildBlueHexPort, ModPartModuleTable.ElevatorModuleName,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -177,9 +182,6 @@ namespace Parsek
                     foreach (string target in (config.GetValue("transformNames") ?? string.Empty).Split(','))
                         AddShown(plan, name, target, inFlight, true);
                     break;
-                case WildBlueTextureSwitch:
-                    AddWildBlueTextures(plan, config, saved);
-                    break;
                 case FsTextureSwitch2:
                 case BdFsTextureSwitch2:
                     AddListedTextures(plan, name, config, saved, SemicolonOnly);
@@ -188,8 +190,37 @@ namespace Parsek
                     AddListedTextures(plan, name, config, saved, SemicolonOrComma);
                     break;
                 default:
-                    AddNodeTextures(plan, name, config, saved);
+                    if (!AddWildBlue(plan, name, config, saved)) AddNodeTextures(plan, name, config, saved);
                     break;
+            }
+        }
+
+        /// <summary>Wild Blue's modules; false for any other.</summary>
+        private static bool AddWildBlue(GhostSwitchPlan plan, string name, ConfigNode config, ConfigNode saved)
+        {
+            switch (name)
+            {
+                case WildBlueTextureSwitch:
+                    AddWildBlueTextures(plan, config, saved);
+                    return true;
+                case WildBlueSubvariants:
+                    AddSubvariant(plan, config, saved);
+                    return true;
+                case WildBlueDecal:
+                    AddDecal(plan, config, saved);
+                    return true;
+                case WildBlueHexTruss:
+                    AddTruss(plan, config, saved);
+                    return true;
+                case WildBlueHexPort:
+                    AddHexPort(plan, config, saved);
+                    return true;
+                case ModPartModuleTable.ElevatorModuleName:
+                    // The lift shows its railings only while its floor moves.
+                    AddShown(plan, name, config.GetValue("railingsTransformName"), false, false);
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -238,6 +269,73 @@ namespace Parsek
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameA") ?? string.Empty).Trim() });
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameB") ?? string.Empty).Trim() });
             return rule;
+        }
+
+        /// <summary><c>WBIModulePartSubvariants.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): each object the
+        /// chosen variant lists is shown or hidden, the others stay. A part saved before anything was
+        /// chosen has the base variant. Its textures and mesh sets, which no Buffalo 2 part has, are not read.</summary>
+        private static void AddSubvariant(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            ConfigNode[] variants = Array.FindAll(config.GetNodes("VARIANT"), v => !string.IsNullOrEmpty(v.GetValue("name")));
+            int chosen = IsTrue(saved?.GetValue("variantApplied")) ? ReadIndex("variantIndex", config, saved)
+                : Array.FindIndex(variants, v => v.GetValue("name") == config.GetValue("baseVariant"));
+            ConfigNode objects = chosen >= 0 && chosen < variants.Length ? variants[chosen].GetNode("GAMEOBJECTS") : null;
+            if (objects == null) return;
+            var rule = new MeshSwitchRule { ModuleName = WildBlueSubvariants };
+            var hidden = new List<string>();
+            rule.Groups.Add(new List<string>());
+            rule.Groups.Add(hidden);
+            foreach (ConfigNode.Value entry in objects.values)
+                (IsTrue(entry.value) ? rule.Groups[0] : hidden).Add(entry.name.Trim());
+            plan.Meshes.Add(rule);
+        }
+
+        /// <summary><c>WBIModuleDecal.OnStart</c> (WildBlueCore in Buffalo 2 1.12.1): the flags or logos of one
+        /// button, drawn or not, with the chosen picture. A flag with a reversed twin then draws one of the two,
+        /// also when it was switched off.</summary>
+        private static void AddDecal(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            bool shown = IsTrue(saved?.GetValue("isVisible") ?? config.GetValue("isVisible"));
+            string picture = saved?.GetValue("decalURL") ?? config.GetValue("decalURL");
+            foreach (string target in Names(config.GetValue("decalTransforms"), SemicolonOnly, null))
+            {
+                AddShown(plan, WildBlueDecal, target, shown, true);
+                if (!string.IsNullOrEmpty(picture)) AddTexture(plan, WildBlueDecal, target, true, "_MainTex", picture, false);
+            }
+            string normal = config.GetValue("normalDecalTransformName"), reversed = config.GetValue("reversedDecalTransformName");
+            if (string.IsNullOrEmpty(normal) || string.IsNullOrEmpty(reversed)) return;
+            bool isReversed = IsTrue(saved?.GetValue("isReversed") ?? config.GetValue("isReversed"));
+            AddShown(plan, WildBlueDecal, normal, !isReversed, true);
+            AddShown(plan, WildBlueDecal, reversed, isReversed, true);
+        }
+
+        /// <summary><c>WBIHexTruss.OnStart</c> (DSEV 3.35.2): the chosen option draws the objects it names and
+        /// hides the module's others. An option without a name or objects does not count.</summary>
+        private static void AddTruss(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            ConfigNode[] options = Array.FindAll(config.GetNodes("OPTION"),
+                o => !string.IsNullOrEmpty(o.GetValue("name")) && !string.IsNullOrEmpty(o.GetValue("meshes")));
+            int chosen = saved?.GetValue("currentOptionIndex") == null ? -1 : ReadIndex("currentOptionIndex", config, saved);
+            if (chosen < 0) chosen = Math.Max(0, Array.FindIndex(options, o => o.GetValue("name") == config.GetValue("defaultOption")));
+            if (chosen < options.Length) AddOnly(plan, WildBlueHexTruss, config, options[chosen].GetValue("meshes").Split(SemicolonOnly));
+        }
+
+        /// <summary><c>ModuleHexPort.SetVisibleObjects</c> (DSEV 3.35.2): the open or the closed body, and the bracing.</summary>
+        private static void AddHexPort(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+            => AddOnly(plan, WildBlueHexPort, config,
+                IsTrue(saved?.GetValue("showBracing") ?? config.GetValue("showBracing")) ? config.GetValue("bracingObject") : null,
+                config.GetValue(IsTrue(saved?.GetValue("showClosedMesh") ?? config.GetValue("showClosedMesh"))
+                    ? "closedMeshObject" : "openMeshObject"));
+
+        /// <summary>Of a module's <c>objects</c> only the given ones; with none of them in the list all stay.</summary>
+        private static void AddOnly(GhostSwitchPlan plan, string name, ConfigNode config, params string[] shown)
+        {
+            var rule = new MeshSwitchRule { ModuleName = name };
+            rule.Groups.Add(new List<string>());
+            rule.Groups.Add(new List<string>());
+            foreach (string item in Names(config.GetValue("objects"), SemicolonOnly, null))
+                rule.Groups[Array.IndexOf(shown, item) >= 0 ? 0 : 1].Add(item);
+            if (rule.Groups[0].Count > 0) plan.Meshes.Add(rule);
         }
 
         /// <summary>One object, or every one of its name, shown or hidden.</summary>

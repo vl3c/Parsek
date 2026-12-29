@@ -23146,6 +23146,55 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
 
 
+class BuffaloLanesShapeTests(unittest.TestCase):
+    """PP-159 to PP-161 (todo WILD-BLUE-MOTIONS): Buffalo 2, DSEV and Airships on modded-buffalo."""
+
+    LANES = ("PP-159-part-parity-buffalo-stowed.toml", "PP-160-part-parity-buffalo-states.toml",
+             "PP-161-buffalo-parts-move.toml")
+
+    def test_every_lane_is_valid_and_on_its_install(self):
+        for name in self.LANES:
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual("modded-buffalo", spec["instanceProfile"])
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+
+    def test_the_two_sweeps_cover_the_packs_in_resumable_steps(self):
+        for name, label, axis in ((self.LANES[0], "pp159", "skins"), (self.LANES[1], "pp160", "states")):
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertEqual(
+                    [{"label": label, "op": "reset"}]
+                    + [{"label": label, "op": "run", "source": "WildBlueIndustries", axis: "all",
+                        "controls": "true", "maxSeconds": "480"}] * 5,
+                    [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB])
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+
+    def test_the_two_batches_require_every_cell_beside_the_real_parts(self):
+        source = os.path.join(REPO_ROOT, "Source", "Parsek", "InGameTests", "WildBlueMotionGhostTests.cs")
+        with open(source, encoding="utf-8-sig") as fh:
+            cells = re.findall(r"\[InGameTest\(Category = (\w+),.*?\)\]\s+public (?:void|IEnumerator) (\w+)\(",
+                               fh.read(), re.S)
+        for lane, constant, category, count in ((self.LANES[1], "ChoiceCategory", "WildBlueChoices", 2),
+                                                (self.LANES[2], "Category", "WildBlueMotions", 3)):
+            with self.subTest(lane=lane):
+                spec = load_spec(lane)
+                self.assertEqual([{"category": category}],
+                                 [s["args"] for s in spec["driver"]["steps"] if s["cmd"] == "RunTests"])
+                required = spec["expectations"]["logContracts"]["required"]
+                self.assertIn("BATCH_COMPLETE v1 total=%d passed=%d failed=0 skipped=0 category=%s scene=FLIGHT"
+                              % (count, count, category), required)
+                own = [name for c, name in cells if c == constant]
+                self.assertEqual(count, len(own))
+                for cell in own:
+                    line = "PASSED: WildBlueMotionGhostTests." + cell + " (12.3ms)"
+                    self.assertEqual(1, sum(bool(re.search(p, line)) for p in required), cell)
+
+
 class PartParitySterlingRaidernickLanesShapeTests(unittest.TestCase):
     """PP-78 to PP-81 on modded-sterling and PP-82 to PP-85 on modded-raidernick (todo
     STERLING-AND-SMALL-PACKS): one lane per kind of sweep over the packs of an install,

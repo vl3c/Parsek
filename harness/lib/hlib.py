@@ -201,6 +201,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-wildblue is stock-minimal plus MOLE, Pathfinder and Mk-33, the host of the lanes WBI-1 (todo
 # WILD-BLUE-LAB-SCIENCE-TWICE), PP-152, PP-153 (todo WILD-BLUE-LOOKS-ON-REPLAYS) and PP-155 (todo
 # RENAMED-DRILL-STOPS-AFTER-A-REPLAY).
+# modded-buffalo is stock-minimal plus Buffalo 2, DSEV and Airships, the host of the lanes PP-159 to
+# PP-161 (todo WILD-BLUE-MOTIONS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -212,7 +214,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
-                                      "modded-avalanche", "modded-seamless")
+                                      "modded-avalanche", "modded-seamless",
+                                      "modded-buffalo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

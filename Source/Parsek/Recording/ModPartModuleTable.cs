@@ -366,7 +366,16 @@ namespace Parsek
     internal sealed class ModSpinBodyRow
     {
         internal string transformName;
+        /// <summary>The config fields naming the transform and its axis, instead of <see cref="transformName"/>
+        /// and Z.</summary>
+        internal string transformField, axisField;
+        /// <summary>Times the config fields <see cref="rateField"/> and <see cref="shareField"/> where there are any.</summary>
         internal float degreesPerSecond;
+        internal string rateField, shareField;
+        /// <summary>The config field with the share of the gap to its rate the module closes each second, times
+        /// <see cref="shareField"/>. The ghost's even ramp has the slope at which the two come out at one
+        /// angle: half that share of the rate.</summary>
+        internal string closeField;
         /// <summary>Degrees per second gained or lost each second.</summary>
         internal float acceleration;
         /// <summary>Turns about its own Y instead of Z.</summary>
@@ -424,6 +433,7 @@ namespace Parsek
         internal const string MultiPointLightModuleName = "ModuleMultiPointSurfaceLight";
         /// <summary>Flexible Docking's tube, a subclass of stock's <c>ModuleDockingNode</c>.</summary>
         internal const string FlexoTubeModuleName = "FlexoTube";
+        internal const string ElevatorModuleName = "WBIElevator";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -942,6 +952,81 @@ namespace Parsek
                     },
                 },
             },
+            // KerbalActuators' joints (Buffalo 2, DSEV, Airships): engine pods, crane and arm. A held
+            // button moves the target a little every frame, hence the step.
+            new ModPartModuleRow
+            {
+                moduleName = "WBIRotationController", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Euler, targetField = "targetAngle", standField = "currentRotationAngle",
+                        movingField = "state", standingText = "Locked", transformField = "rotationMeshName",
+                        axisField = "rotationMeshAxis", rateField = "rotationDegPerSec", leftFlag = "mirrorRotation",
+                        round = true, roundMinField = "minRotateAngle", roundMaxField = "maxRotateAngle",
+                        step = 10f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            new ModPartModuleRow
+            {
+                moduleName = "WBITranslationController", family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Shift, targetField = "targetPosition", standField = "currentPosition",
+                        movingField = "movementState", standingText = "Locked", transformField = "meshTransformName",
+                        axisField = "movementAxis", rateField = "velocityMetersPerSec",
+                        step = 0.25f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            // Airships' cargo lift. The floor keeps no target and does not save where it hangs. Its speed
+            // follows a slider; the ghost goes at full speed from step to step.
+            new ModPartModuleRow
+            {
+                moduleName = ElevatorModuleName, family = ModPartStateFamily.Pose, poses = new[]
+                {
+                    new ModPoseRow
+                    {
+                        kind = ModPoseKind.Shift, targetField = "travelDistance", transformField = "elevatorTransformName",
+                        sign = -1f, rateField = "maxElevatorSpeed", step = 0.5f, settleSeconds = 0.25,
+                    },
+                },
+            },
+            // DSEV's rings. The counterweight turns the other way, and closes its gap faster, by the multiplier.
+            new ModPartModuleRow
+            {
+                moduleName = "WBICentrifuge", family = ModPartStateFamily.Spin, stateField = "rotationState",
+                onValue = "2|3", offValue = "0|1|4|5|6", spinBodies = new[]
+                {
+                    new ModSpinBodyRow
+                    {
+                        transformField = "centrifugeName", axisField = "rotationAxis", degreesPerSecond = 6f,
+                        rateField = "rotationsPerMinute", closeField = "centrifugeAcceleration",
+                    },
+                    new ModSpinBodyRow
+                    {
+                        transformField = "counterTorqueName", axisField = "rotationAxis", degreesPerSecond = -6f,
+                        rateField = "rotationsPerMinute", closeField = "centrifugeAcceleration",
+                        shareField = "counterTorqueSpeedMultiplier",
+                    },
+                },
+            },
+            // Airships' gas turbine turns its fan by the field's degrees each physics tick: the lower of its
+            // two rates here, since the throttle behind the other is not recorded for it.
+            new ModPartModuleRow
+            {
+                moduleName = "WBIGasTurbine", family = ModPartStateFamily.Spin, stateField = "turbineStateID",
+                onValue = "1|2|3", offValue = "0", spinBodies = new[]
+                {
+                    new ModSpinBodyRow
+                    {
+                        transformField = "turbineTransformName", axisField = "turbineAxis", degreesPerSecond = 50f,
+                        rateField = "turbineMinRPS",
+                    },
+                },
+            },
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -1004,7 +1089,8 @@ namespace Parsek
         internal const string AdjustableLegModuleName = "ModuleAdjustableLeg";
         /// <summary>The emissive alpha of a HeatGlow row's Medium state (its events fire at 0.4 and 0.8).</summary>
         internal const float GlowMediumAlpha = 0.5f;
-        /// <summary>The recorded engine power from which <c>WBIPropSpinner</c> shows the blurred disc.</summary>
+        /// <summary>The recorded engine power from which <c>WBIPropSpinner</c> shows the blurred disc, when its
+        /// config names none.</summary>
         internal const float PropBlurPower = 0.3f;
 
         internal static readonly ModEngineClipRow[] EngineClipRows =
@@ -1310,7 +1396,12 @@ namespace Parsek
                         row.poses[i].steerPitchField, row.poses[i].steerYawField, row.poses[i].steerRollField,
                         row.poses[i].unsetFlag, row.poses[i].unsetGate,
                         row.poses[i].groupField, row.poses[i].foldedField,
-                        row.poses[i].restObjectsField, row.poses[i].moreObjectsField);
+                        row.poses[i].restObjectsField, row.poses[i].moreObjectsField,
+                        row.poses[i].standField, row.poses[i].movingField, row.poses[i].roundMinField,
+                        row.poses[i].roundMaxField);
+                for (int i = 0; row.spinBodies != null && i < row.spinBodies.Length; i++)
+                    AddMembers(members, row.spinBodies[i].transformField, row.spinBodies[i].axisField,
+                        row.spinBodies[i].rateField, row.spinBodies[i].shareField, row.spinBodies[i].closeField);
             }
             if (TryGetEngineClipRow(moduleName, out ModEngineClipRow engine)) AddMembers(members, engine.clipField);
             return members;
@@ -1495,13 +1586,24 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>A vector config field, unrounded; false when it is missing or no vector.</summary>
+        /// <summary>A vector config field, unrounded, or a text field "x,y,z"; false when it is missing or
+        /// neither.</summary>
         internal static bool TryReadVector(object instance, string name, out UnityEngine.Vector3 value)
         {
             value = default(UnityEngine.Vector3);
             ModPartMember member = Resolve(instance, name);
-            if (member?.field == null || !(member.field.GetValue(instance) is UnityEngine.Vector3 read)) return false;
-            value = read;
+            object raw = member?.field?.GetValue(instance);
+            if (raw is UnityEngine.Vector3 read)
+            {
+                value = read;
+                return true;
+            }
+            string[] parts = (raw as string)?.Split(',');
+            if (parts == null || parts.Length != 3) return false;
+            var numbers = new float[3];
+            for (int i = 0; i < 3; i++)
+                if (!float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out numbers[i])) return false;
+            value = new UnityEngine.Vector3(numbers[0], numbers[1], numbers[2]);
             return true;
         }
 

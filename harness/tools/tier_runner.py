@@ -231,7 +231,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
 # and modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
-# are last.
+# and modded-buffalo (stock-minimal plus Buffalo 2, DSEV and Airships, operator lanes PP-159 to PP-161
+# only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -244,7 +245,8 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
-                                           "modded-avalanche", "modded-seamless")
+                                           "modded-avalanche", "modded-seamless",
+                                           "modded-buffalo")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

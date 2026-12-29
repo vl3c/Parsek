@@ -212,6 +212,35 @@ Angel-125's Mk-33 1.3.2, MOLE 1.31.2 and Pathfinder 1.45.1, read from their publ
 
 **Status:** xUnit-proven (`WildBlueLookTests`, over stand-in modules). In-game cells `WildBlueParts` (4, FLIGHT) and the lanes PP-152 to PP-155 are not flown yet.
 
+## Buffalo 2, DSEV and Airships (read on 2026-12-28)
+
+Angel-125's Buffalo 2 1.12.1, DSEV 3.35.2 and Airships 2.22.0 (folder `Heisenberg`), read from their public source after the owner's go of 2026-12-28 (todo WILD-BLUE-MOTIONS). Code GPL-3, art all rights reserved.
+
+- **Safe by source.** KerbalActuators 1.9.0, DSEVUtils and AirshipUtils in the zips match builds of the source. WildBlueCore 1.7.1 does too, apart from iterators the decompiler prints differently; the MoonSharp library beside it is the official 2.0.0 file. No network, no other programs; files are read only for screens and the mods' own settings. Install by CKAN: the zips bring an older ModuleManager and different versions of the same shared folders.
+- **No clash found.** They run on the same shared plugins as MOLE and Pathfinder (section above), so what is said there on laboratories, time jumps and rewinds holds here.
+- **Money and science:** two DSEV engines (Trinity, Hypernova) take reputation while they fire in Kerbin's air or near another crewed ship. A replay never fires an engine, so a loss is taken once, when flown. Nothing else in their own plugins pays or charges.
+- **Hovering and docking magnets** (`WBIHoverController`, `WBIMagnetController`) act on the ship; a replay follows the path they gave it. Airpark: see Pathfinder above.
+
+**How the parts replay.** Rows of `ModPartModuleTable` and rules of `GhostMeshSwitches`, read by reflection; no new event type.
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `WBIRotationController` (tilting engines, crane and arm joints) | `targetAngle`: ModulePoseSet, 10 degree steps while a button is held | turns at `rotationDegPerSec`; a joint without limits goes the way the real one went, which the event's value says (0 to 360 up, below 0 down) |
+| `WBITranslationController` (booms) | `targetPosition`: ModulePoseSet | slides at `velocityMetersPerSec` along `movementAxis` |
+| `WBIElevator` (cargo lift) | `travelDistance` in half metres: ModulePoseSet | the floor slides at `maxElevatorSpeed` from step to step; the railings, which the real one shows only on the way, stay hidden |
+| `WBICentrifuge` | `rotationState`: ModuleSpinStarted / ModuleSpinStopped | ring and counterweight turn by their config's axis and rate |
+| `WBIGasTurbine` | `turbineStateID`: the same | the fan turns at `turbineMinRPS`, the lower of its two rates |
+| `WBIPropSpinner` with `mirrorBladesName` | nothing | only the blade set of its side; the disc from `minThrustRotorBlur` percent |
+| `WBIModulePartSubvariants` (doors), `WBIHexTruss`, `ModuleHexPort` | nothing (chosen in the editor) | the objects of the chosen one |
+| `WBIModuleDecal` (flags, logos) | nothing | shown or hidden, the chosen side, with the chosen picture |
+
+- A joint or boom starts where it stood at the start of the recording, also in the middle of a turn, and goes on from there. Stopped on the way, it goes straight to where it was stopped. The ghost turns at the speed in the part's config; another joint speed set in the window is not recorded.
+- A flag switched during the recording is not followed: the look at the start stays. The mod itself draws a flag with a reversed side again when the ship loads, even when it was switched off, and so does the replay.
+- The propeller blur reads the recorded throttle, as on Near Future Aeronautics.
+- Known gaps: the lift's cables and its Fine Control buttons, the turbine's smoke, the scrolling pictures of Buffalo 2's fusion reactor and warp core (`WBIAnimatedTexture`, `WBIModuleGeneratorFX`), the Avatar radiator's glow and coolant spray (`WBIFixedHeatRadiator`).
+
+**Status:** xUnit-proven (`WildBlueMotionTests`, over stand-in modules). In-game cells `WildBlueMotions` (3) and `WildBlueChoices` (2, FLIGHT) and the lanes PP-159 to PP-161 on `modded-buffalo` are not flown yet.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).

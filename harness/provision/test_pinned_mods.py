@@ -881,6 +881,26 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-wildblue.toml")))
         self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-lights.toml")))
 
+    def test_the_buffalo_pins_are_the_builds_whose_source_was_read(self):
+        shared = "WildBlueIndustries/"
+        want = {
+            "buffalo2": ("1.12.1", "ebbf9e6904bed7b175d388577b26be955a768e66f155224bfbdb9b42c07a8c18",
+                         ["001KerbalActuators", "00WildBlueCore", "Buffalo2"]),
+            "dsev": ("3.35.2", "995914162bddff80e762028ff5667c0015dc27cfd16b044ede6f68ed44f8933a",
+                     ["0WBIProps", "0WBIResources", "0WBIScience", "0WBIWidgets", "DSEV"]),
+            "airships": ("2.22.0", "199509fa9b720508a36ab92e468f7787365bcd0d67f0456466372240ac36ad8c",
+                         ["Heisenberg"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, [shared + f for f in folders]),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-buffalo.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+        self.assertEqual([], provlib.pinned_mod_conflicts(self.pins, _load("profiles/modded-buffalo.toml")))
+
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
         pin = self.pins["kronometer"]

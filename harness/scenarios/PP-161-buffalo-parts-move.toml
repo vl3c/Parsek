@@ -1,0 +1,78 @@
+schema = 1
+id = "PP-161-buffalo-parts-move"
+tier = "operator"
+# BUFFALO 2, DSEV AND AIRSHIPS IN MOTION, BESIDE THE REAL PARTS (todo WILD-BLUE-MOTIONS).
+# The in-game category WildBlueMotions on modded-buffalo, in LKO. A parity sweep holds a stock deploy
+# state still; these modules have none, and their parts turn or slide by the mods' own code:
+#   EveryNamedMemberExists              every member the rows name is on the loaded module
+#   EveryJointMovesLikeTheRealOne       tilting engines, crane joints and booms, the cargo lift: the
+#                                       real part is driven, its recorded events played on a ghost, and
+#                                       both compared on the way and at rest
+#   EveryRingTurnsLikeTheRealOne        turning rings and the gas turbine's fan, axis, sense and rate
+# Each cell spawns its own parts and takes them away, and skips when no loaded part carries its module;
+# this install carries all of them, so a skip is a failure.
+#
+# SIZING. About 13 parts; the cells wait out the real motions, about 5 minutes of game time by the
+# configs' own speeds.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-160's host; a lane of its own, because
+# a spec drives one RunTests and PP-160 has the category WildBlueChoices. (2) The one game-time wait is an
+# explicit-UT WarpToUT on rails. (3) Dwells are the motions measured. (4)/(5) No burns, no coasts. (6) No
+# retry. (7) Recording count pinned at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
+#
+# NEVER FLOWN (authored 2026-12-28).
+description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-MOTIONS): the three WildBlueMotions cells on modded-buffalo in LKO: every tilting engine, crane joint, boom, cargo lift, turning ring and gas turbine of Buffalo 2, DSEV and Airships moves on a ghost as on the real part."
+instanceProfile = "modded-buffalo"
+tags = ["ingame-batch", "ghost-visual", "wild-blue", "modded-buffalo", "PP-161"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned part may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "WildBlueMotions" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the parts the cells spawn are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=WildBlueMotions scene=FLIGHT",
+  "PASSED: WildBlueMotionGhostTests\\.EveryNamedMemberExists ",
+  "PASSED: WildBlueMotionGhostTests\\.EveryJointMovesLikeTheRealOne ",
+  "PASSED: WildBlueMotionGhostTests\\.EveryRingTurnsLikeTheRealOne ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets, plus the slower boot of the modded install.
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -306,7 +306,7 @@ per row:
 | Starship Expansion Project, Starship Launch Expansion | DONE 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY, PP-121, PP-122, PP-163): flaps, tower arms, the booster's plumes |
 | Engine Lighting Relit, Surface Mounted Lights, Aviation Lights | Their own light modules |
 | Feline Utility Rovers | Its own part motions |
-| Buffalo 2, DSEV, Airships (Wild Blue) | After Mk-33, MOLE and Pathfinder |
+| Buffalo 2, DSEV, Airships (Wild Blue) | BUILT 2026-12-28 (todo WILD-BLUE-MOTIONS, install `modded-buffalo`, lanes PP-159 to PP-161); not flown yet |
 | Flexible Docking | The tube that extends |
 | Kerbal Aircraft Expansion | Done 2026-12-28 (PP-127): only Firespitter modules, nothing of its own needed |
 | State Funding, Bureaucracy, Mission Controller 3 | Money paid on the mod's own calendar, which a rewind may count twice |

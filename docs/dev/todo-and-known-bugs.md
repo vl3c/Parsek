@@ -534,8 +534,8 @@ Read from the source of all four mods and their library DockingFunctions, checke
 ## ~~WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump paid a Wild Blue laboratory or converter for the skipped time~~ [FOUND 2026-12-28 by reading both sides; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 with WILD-BLUE-LAB-SCIENCE-TWICE, lane WBI-1 authored]
 
 - `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
-- Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
-- Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
+- Fix: rows for ten module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
+- The tenth, `WBIModuleResourceConverterExtended` of WildBlueCore, is on two Buffalo 2 parts (todo WILD-BLUE-MOTIONS).
 
 ---
 
@@ -555,6 +555,18 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - OPEN, each small and cosmetic:
   - Tracking dishes do not turn.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
+
+---
+
+## WILD-BLUE-MOTIONS: turning, sliding and switched parts of Buffalo 2, DSEV and Airships stood still or showed everything at once on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests, lanes PP-159 to PP-161 not flown yet]
+
+- Wrong before: tilting engines, crane and arm joints, sliding booms, the cargo lift, the turning rings and the gas turbine's fan stood still. Every choice of doors, flags, logos and truss filling, and both blade sets of a mirrored propeller, were drawn at once.
+- Fix: rows in `ModPartModuleTable` (poses of the new kind `Shift`, joints that turn the way the real one does, turning bodies whose names and rates come from the part's config) and mesh rules in `GhostMeshSwitches`. The existing events ModulePoseSet and ModuleSpinStarted / Stopped carry them, so no new event type. What each module replays: compatibility notes, "Buffalo 2, DSEV and Airships".
+- OPEN, each small and cosmetic, unless the player asks for one:
+  - The cargo lift's cables, the smoke of the gas turbine, the scrolling pictures of Buffalo 2's fusion reactor and warp core, and the glow and coolant spray of the Avatar radiator are not drawn.
+  - The lift's Fine Control buttons move the floor without the module counting it, so that part of the way is missing.
+  - A joint that takes a new target while its ship is out of physics range (only by another mod) may turn the wrong way round.
+  - A joint speed set in the actuator window is not recorded. A boom saved while it slides stands still after the load until that window is opened, while its replay goes on.
 
 ---
 

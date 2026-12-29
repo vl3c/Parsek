@@ -47,7 +47,9 @@ namespace Parsek
         public uint partPersistentId;
         public List<ModSpinBody> bodies = new List<ModSpinBody>();
         public bool followsEngine;
-        /// <summary>Propellers: shown below <see cref="ModPartModuleTable.PropBlurPower"/> / from it on.</summary>
+        /// <summary>Propellers: the engine power from which the disc shows.</summary>
+        public float blurPower = ModPartModuleTable.PropBlurPower;
+        /// <summary>Propellers: shown below <see cref="blurPower"/> / from it on.</summary>
         public List<Transform> standardBlades;
         public List<Transform> blurredBlades;
         /// <summary>A Firespitter propeller, which has a motion of its own instead of bodies. Null for none.</summary>
@@ -286,7 +288,7 @@ namespace Parsek
                 // A propeller's run-up shows, so only an engine running from the start is at speed at once.
                 SetModSpinning(spin, anyRuns, evt.ut, ramped: spin.propeller != null && evt.ut > trajectoryStartUT);
                 if (running || !anyRuns)
-                    SetPropBlur(spin, running && evt.value >= ModPartModuleTable.PropBlurPower);
+                    SetPropBlur(spin, running && evt.value >= spin.blurPower);
             }
         }
 

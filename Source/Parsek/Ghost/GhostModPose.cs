@@ -46,6 +46,10 @@ namespace Parsek
         public Vector3 fromPosition, toPosition;
         public Quaternion fromRotation, toRotation;
         public bool slideTurns;
+        /// <summary>A shift: the slide's two places are one metre apart and the value is metres.</summary>
+        public bool inMetres;
+        /// <summary>An angle from 0 to 360 whose events say which way round (<see cref="ModPoseRow.round"/>).</summary>
+        public bool round;
         public double unitsPerSecond = 1.0;
         /// <summary>A KerBalloons balloon, posed by <see cref="GhostPlaybackLogic.UpdateKerBalloons"/>; null
         /// for every other pose.</summary>
@@ -132,7 +136,16 @@ namespace Parsek
                 SendKerBalloon(p, target, ut, snap);
                 return;
             }
-            p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
+            if (p.round)
+            {
+                bool up = target >= 0.0;
+                target = ModPartPoses.Round(target);
+                double at = ModPoseValueAt(p, ut);
+                p.segmentStartValue = snap ? target
+                    : TryRoundOnTheWay(p, at, target, out double start) ? start : RoundStart(at, target, up);
+            }
+            else
+                p.segmentStartValue = snap ? target : ModPoseValueAt(p, ut);
             p.segmentStartUT = ut;
             p.segmentRate = double.NaN;
             p.target = target;
@@ -169,6 +182,26 @@ namespace Parsek
                     ? ComputeSynthDeflectionDegrees(bodyRate, ControlSurfaceGainDegPerDegPerSec, p.steerRange) : 0f;
                 p.steer = SlewTowardDegrees(p.steer, target, SynthDeflectionSlewDegPerSec, deltaSeconds);
             }
+        }
+
+        /// <summary>Pure: the angle to start from, below or above the target by the way there. A ghost still
+        /// behind an earlier step may be just past the target: it goes back, not all the way round.</summary>
+        internal static double RoundStart(double from, double to, bool up)
+        {
+            double way = ModPartPoses.Round(up ? to - from : from - to);
+            if (way > 330.0) way -= 360.0;
+            return up ? to - way : to + way;
+        }
+
+        /// <summary>Pure: a pose still turning is sent to a place on the way it is on, as when the player stops
+        /// the joint: it goes straight there, ahead or back. The recorded way round is the real part's, which
+        /// may turn faster than the ghost and so stop on its other side.</summary>
+        private static bool TryRoundOnTheWay(ModPoseGhostInfo p, double at, double to, out double start)
+        {
+            double low = Math.Min(p.segmentStartValue, p.target);
+            double place = low + ModPartPoses.Round(to - low);
+            start = at + (to - place);
+            return at != p.target && place <= Math.Max(p.segmentStartValue, p.target);
         }
 
         private static List<ModPoseGhostInfo> ModPosesOf(GhostPlaybackState state)
@@ -292,7 +325,7 @@ namespace Parsek
             p.held = evt.value;
             p.refolded = false;
             if (p.folded) return GhostPartEventOutcome.Applied;
-            if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
+            if (p.target == (p.balloon != null ? KerBalloonModule.StateOf(evt.value) : p.round ? ModPartPoses.Round(evt.value) : evt.value)) return GhostPartEventOutcome.AlreadyInState;
             double since = evt.ut - p.segmentStartUT;
             SendModPose(p, evt.value, evt.ut, IsAtTrajectoryStart(evt, trajectoryStartUT));
             // The module moves its clips by drawn frames, and faster back on Retract than after an undock.
@@ -358,9 +391,10 @@ namespace Parsek
                 TrajectoryMath.PureMultiply(p.before, EulerRotation(p.baseAngles + p.anglesPerDegree * (float)value)),
                 p.after);
 
-        /// <summary>Pure: the local position of a pose that slides, at a share of the way.</summary>
+        /// <summary>Pure: the local position of a pose that slides, at a share of the way or in metres.</summary>
         internal static Vector3 ModPosePosition(ModPoseGhostInfo p, double value)
-            => p.fromPosition + (p.toPosition - p.fromPosition) * (float)Math.Min(Math.Max(value, 0.0), 1.0);
+            => p.fromPosition + (p.toPosition - p.fromPosition)
+                * (float)(p.inMetres ? value : Math.Min(Math.Max(value, 0.0), 1.0));
 
         /// <summary>Pure: where a clip pair holds its own clip, 0 to 1. The module keeps a hundredth off both ends.</summary>
         internal static double ModPoseClipPosition(ModPoseGhostInfo p, double value)

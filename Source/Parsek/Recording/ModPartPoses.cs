@@ -23,6 +23,8 @@ namespace Parsek
         LimitClip,
         /// <summary>No pose: how fast the <see cref="LimitClip"/> before it runs. Its target is that speed.</summary>
         ClipSpeed,
+        /// <summary>The target in metres along the axis, in the transform's own frame, from where it rests.</summary>
+        Shift,
         /// <summary>A held clip, blended half and half with the clip of another pose of the row
         /// (<see cref="ModPoseRow.partner"/>) over the same transforms.</summary>
         ClipPair,
@@ -115,6 +117,18 @@ namespace Parsek
         internal double spacingSeconds;
         /// <summary>The config bool of a module that sets this target by itself, from the speed.</summary>
         internal string automaticFlag;
+        /// <summary>The field with where the transform stands now; saved, and what a loaded module starts
+        /// from. The live target does not count while <see cref="movingField"/> reads <see cref="standingText"/>: a
+        /// stopped motion leaves its target behind. A recording starts at this place, and the target follows
+        /// as its first event. Null for a module that keeps none.</summary>
+        internal string standField;
+        internal string movingField, standingText;
+        /// <summary>The angle counts from 0 to 360 and the module goes round either way. The event then
+        /// says which: the target itself for up, the target less 360 for down
+        /// (<see cref="ModPartPoses.TurnsUp"/>).</summary>
+        internal bool round;
+        /// <summary>Round: the config fields with the ends the module may not pass, -1 for none.</summary>
+        internal string roundMinField, roundMaxField;
         /// <summary>The module always moves this pose by itself, never at the player's word.</summary>
         internal bool automatic;
         /// <summary>The live bool of a module that moves nothing in this install.</summary>
@@ -220,6 +234,11 @@ namespace Parsek
         internal Func<float?> readState;
         /// <summary><see cref="ModPoseRow.onlyWhileFlag"/> and <see cref="ModPoseRow.busyFlag"/>; null for none.</summary>
         internal ModPartMember onlyWhile, busy;
+        /// <summary><see cref="ModPoseRow.standField"/> and <see cref="ModPoseRow.movingField"/>; null for none.</summary>
+        internal ModPartMember stand, moving;
+        /// <summary>Where it stood at the last reading; NaN when that is not read.</summary>
+        internal float standing = float.NaN;
+        internal float roundMin = -1f, roundMax = -1f;
         /// <summary>A target not yet held for <see cref="ModPoseRow.settleSeconds"/>, or held back by
         /// <see cref="ModPoseRow.spacingSeconds"/>, and since when; NaN for none.</summary>
         internal float pendingTarget;
@@ -258,12 +277,58 @@ namespace Parsek
             if (pose.readState != null) return pose.readState();
             if (pose.onlyWhile != null && !IsTrue(pose.onlyWhile.ReadText(module))
                 || pose.busy != null && IsTrue(pose.busy.ReadText(module))) return 0f;
+            if (pose.stand != null)
+            {
+                float? standing = ReadTarget(pose.stand, module);
+                pose.standing = standing ?? float.NaN;
+                if (standing.HasValue && pose.moving?.ReadText(module) == pose.row.standingText) return standing;
+            }
             return pose.row.kind == ModPoseKind.Label ? pose.row.ReadTarget(pose.target.ReadText(module))
                 : ReadTarget(pose.target, module) - pose.row.restValue;
         }
 
         /// <summary><see cref="ModPoseRow.ParseTarget"/>, which stands on the row so the row needs no recorder.</summary>
         internal static float? ParseTarget(string raw) => ModPoseRow.ParseTarget(raw);
+
+        /// <summary>Pure: an angle in [0, 360).</summary>
+        internal static double Round(double angle)
+        {
+            double turned = angle % 360.0;
+            if (turned < 0.0) turned += 360.0;
+            return turned < 360.0 ? turned : 0.0;
+        }
+
+        /// <summary>Pure: how far apart two values of the pose are.</summary>
+        internal static double Apart(ModPoseRow row, double a, double b)
+        {
+            if (!row.round) return Math.Abs(a - b);
+            double turned = Round(a - b);
+            return Math.Min(turned, 360.0 - turned);
+        }
+
+        /// <summary>Pure: which way a module with two ends goes round (<c>WBIRotationController.SetRotation</c>,
+        /// KerbalActuators 1.9.0): up to a target below its upper end, down to one above it and up to its
+        /// lower end, and else the short way.</summary>
+        internal static bool TurnsUp(float from, float to, float min, float max)
+        {
+            if ((min != -1f || max != -1f) && to > from)
+            {
+                if (to <= max) return true;
+                if (to <= min) return false;
+            }
+            return Round(to - from) <= 180.0;
+        }
+
+        /// <summary>Pure over the entry: the event's value for a new target. A module already there by the time
+        /// it is read went there from the last target.</summary>
+        internal static float EventValue(ModPartPoseEntry entry, float last, float target)
+        {
+            if (!entry.row.round) return target;
+            float to = (float)Round(target);
+            float from = float.IsNaN(entry.standing) || Apart(entry.row, entry.standing, to) < 0.1
+                ? last : entry.standing;
+            return TurnsUp((float)Round(from), to, entry.roundMin, entry.roundMax) ? to : to - 360f;
+        }
 
         internal static bool IsTrue(string raw) => string.Equals(raw, "True", StringComparison.OrdinalIgnoreCase);
 
@@ -272,7 +337,7 @@ namespace Parsek
         internal static float? ReadSaved(ModPoseRow pose, ConfigNode module)
         {
             if (pose.kind == ModPoseKind.Balloon) return KerBalloonModule.StateInNode(module);
-            float? target = pose.ReadTarget(module.GetValue(pose.targetField));
+            float? target = pose.ReadTarget(module.GetValue(pose.standField ?? pose.targetField));
             if (!target.HasValue) return null;
             if (pose.onlyWhileFlag != null && !IsTrue(module.GetValue(pose.onlyWhileFlag)?.Trim())) return 0f;
             string state = pose.savedStateField == null ? null : module.GetValue(pose.savedStateField) ?? string.Empty;
@@ -307,10 +372,16 @@ namespace Parsek
                     ordinal = i, row = pose, target = target, readState = readState,
                     onlyWhile = onlyWhile,
                     busy = ModPartMember.Resolve(module, pose.busyFlag),
+                    stand = ModPartMember.Resolve(module, pose.standField),
+                    moving = ModPartMember.Resolve(module, pose.movingField),
+                    roundMin = ReadEnd(module, pose.roundMinField), roundMax = ReadEnd(module, pose.roundMaxField),
                 });
             }
             return entries;
         }
+
+        private static float ReadEnd(object module, string field)
+            => field != null && ModPartMember.TryReadFloat(module, field, out float end) ? end : -1f;
 
         /// <summary>Pure over the module: a Show's groups by the target that shows them.</summary>
         internal static List<List<string>> ModuleGroups(ModPoseRow pose, object module)
@@ -412,13 +483,13 @@ namespace Parsek
             if (targets == null || !read.HasValue) return null;
             ulong key = FlightRecorder.EncodeEngineKey(pid, entry.ordinal);
             targets.TryGetValue(key, out float last);
-            if (Math.Abs(read.Value - last) < TargetEpsilon)
+            if (Apart(entry.row, read.Value, last) < TargetEpsilon)
             {
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
             if (entry.row.settleSeconds <= 0.0
-                || entry.row.step > 0f && Math.Abs(read.Value - last) >= entry.row.step)
+                || entry.row.step > 0f && Apart(entry.row, read.Value, last) >= entry.row.step)
             {
                 // A clock that went back (a load) holds nothing back.
                 double since = ut - entry.lastWrittenUT;
@@ -453,12 +524,14 @@ namespace Parsek
         private static PartEvent Write(ModPartPoseEntry entry, float target, uint pid, string partName,
             Dictionary<ulong, float> targets, double ut)
         {
-            SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, entry.ordinal), target);
+            ulong key = FlightRecorder.EncodeEngineKey(pid, entry.ordinal);
+            targets.TryGetValue(key, out float last);
+            SetTarget(targets, key, target);
             entry.lastWrittenUT = ut;
             return new PartEvent
             {
                 ut = ut, partPersistentId = pid, eventType = PartEventType.ModulePoseSet, partName = partName,
-                value = target, moduleIndex = entry.ordinal,
+                value = EventValue(entry, last, target), moduleIndex = entry.ordinal,
             };
         }
 
@@ -473,6 +546,8 @@ namespace Parsek
                 if (ReadFlag(e.module, row.unsetFlag) && ReadFlag(e.module, row.unsetGate))
                     foreach (string method in row.unsetMethods) ModPartMember.Call(e.module, method);
                 float? target = Read(e.poses[i], e.module);
+                // Where the start snapshot has the ghost stand (ReadSaved): the first poll writes the way on.
+                if (!float.IsNaN(e.poses[i].standing)) target = e.poses[i].standing;
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;

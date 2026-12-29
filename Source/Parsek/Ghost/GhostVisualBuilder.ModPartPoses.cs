@@ -175,6 +175,8 @@ namespace Parsek
         internal static bool StandsOnTheLeft(ModPoseRow pose, object module, ConfigNode saved, ConfigNode partNode)
         {
             if (pose.leftFlag == null) return false;
+            if (pose.leftKnownFlag == null)
+                return IsTrueText(saved?.GetValue(pose.leftFlag) ?? ModPartMember.ReadText(module, pose.leftFlag));
             if (IsTrueText(saved?.GetValue(pose.leftKnownFlag))) return IsTrueText(saved.GetValue(pose.leftFlag));
             if (pose.leftGate != null && !ModPartPoses.ReadFlag(module, pose.leftGate)) return false;
             return TryParseQuaternion(GetPartRotationRaw(partNode), out Quaternion rotation)
@@ -228,8 +230,21 @@ namespace Parsek
             missing = name;
             Transform ghost = ResolveModPartTransform(name, modelRoot, modelNode, cloneMap, out Transform source);
             if (ghost == null) return null;
-            var info = new ModPoseGhostInfo { transform = ghost, slides = pose.kind == ModPoseKind.Slide };
+            var info = new ModPoseGhostInfo
+            {
+                transform = ghost, round = pose.round, inMetres = pose.kind == ModPoseKind.Shift,
+                slides = pose.kind == ModPoseKind.Slide || pose.kind == ModPoseKind.Shift,
+            };
             info.unitsPerSecond = ResolveModPoseRate(pose, module, saved);
+            if (info.inMetres)
+            {
+                if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 along)) along = new Vector3(0f, 1f, 0f);
+                Vector3 metre = source.TransformDirection(along * pose.sign);
+                info.fromPosition = source.localPosition;
+                info.toPosition = info.fromPosition
+                    + (source.parent != null ? source.parent.InverseTransformVector(metre) : metre);
+                return info;
+            }
             if (!info.slides)
             {
                 if (!ModPartMember.TryReadVector(module, pose.axisField, out Vector3 axis)) axis = new Vector3(1f, 0f, 0f);
@@ -440,7 +455,7 @@ namespace Parsek
                     && ModPartMember.TryReadFloat(module, other ? pose.otherReachSecondsField : pose.reachSecondsField,
                         out float seconds) && seconds > 0f ? Math.Abs(reach) / seconds : rate;
             }
-            if (pose.rateField != null && ModPartMember.TryReadFloat(module, pose.rateField, out float factor) && factor > 0f)
+            if (TryReadSaved(saved, module, pose.rateField, out float factor) && factor > 0f)
                 rate *= factor;
             return rate;
         }
