@@ -207,6 +207,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # KRASH-PRACTICE-JOINS-THE-TIMELINE).
 # modded-paint is modded-restock plus Textures Unlimited and ReStock Recolour, the host of the part
 # parity lanes PP-142, PP-143 and PP-157 and of PP-158 (todo TEXTURES-UNLIMITED-SUPPORT).
+# modded-buffalo is stock-minimal plus Buffalo 2, DSEV and Airships, the host of the lanes PP-159 to
+# PP-161 (todo WILD-BLUE-MOTIONS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -219,7 +221,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-wildblue", "modded-rescale", "modded-cryo",
                                       "modded-avalanche", "modded-seamless", "modded-krash",
-                                      "modded-funding", "modded-paint")
+                                      "modded-funding", "modded-paint", "modded-buffalo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

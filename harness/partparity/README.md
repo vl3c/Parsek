@@ -88,6 +88,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
+| PP-159 | modded-buffalo | `pp159` (Buffalo 2, DSEV, Airships, stowed, every skin) | no |
+| PP-160 | modded-buffalo | `pp160` (the same packs, deployed states) | no |
 | PP-152 | modded-wildblue | `pp152` (MOLE, Pathfinder, Mk-33, stowed, every skin) | no |
 | PP-153 | modded-wildblue | `pp153` (the same packs, deployed states) | no |
 | PP-154 | modded-lights | `pp154` (Mk-33 without the Wild Blue plugins, stowed, every skin), `pp154st` (its deployed states) | no |
