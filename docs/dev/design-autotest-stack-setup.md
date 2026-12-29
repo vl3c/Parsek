@@ -642,9 +642,10 @@ to stock-minimal's. kRPC port base 50600. Lane PP-123.
 
 `modded-background.toml` (2026-12-28, todo BACKGROUND-RESOURCE-PROCESSING) is `stock-minimal` plus
 Background Resource Processing 0.3.4 and the KSPBurst 1.7.4.15 and Burst compiler 1.7.4 of
-`modded-terrain`, each pinned: the install for mods that change ships while the player is away.
+`modded-terrain`, and BonVoyage 1.5.1.4, each pinned: the install for mods that change ships while the
+player is away.
 `test_provlib.ModdedBackgroundProfileTests` asserts every other key equal to stock-minimal's. kRPC port
-base 50620. Lane PP-130.
+base 50620. Lanes PP-130 and PP-131.
 
 `modded-rescale.toml` (2026-12-28, todo RESCALED-SYSTEMS-SUPPORT) is `stock-minimal` with the stock planets
 and their orbits 2.5 times larger: Sigma Dimensions 0.11.7 (pin `sigmadimensions`), Kopernicus 257 and

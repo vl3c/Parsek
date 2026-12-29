@@ -307,7 +307,7 @@ per row:
 | Tracking Station Evolved, Haystack | Their own ship lists and switch buttons |
 | Ship Manifest, Crew R&R, TRP-Hire | Crew moved, resting or hired outside stock's screens |
 | Station Keeping, Orbital Decay | Orbits changed in the background, replays' map icons included |
-| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Background Resource Processing is done (lane PP-130) |
+| BonVoyage, Background Resource Processing | Rovers and tanks that change while the ship is not loaded. Both are done (lanes PP-130, PP-131) |
 
 ## 9. In work since 2026-12-28
 

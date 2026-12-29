@@ -1373,6 +1373,18 @@ downloadUrl = "https://github.com/Phantomical/BackgroundResourceProcessing/relea
 sha256 = "6be891d106e9be3e75b935a29a63f106fc73416a4caa9200c1d1e245cdc8c9c0"
 gamedataFolders = ["BackgroundResourceProcessing"]
 
+[bonvoyage]
+# BonVoyage 1.5.1.4 (LisiasT's edition): rovers and boats with an order drive while the player is
+# away; on modded-background (2026-12-28, todo BONVOYAGE-DRIVES-NOT-RECORDED). GPL-3.0, source read
+# at the tag and the release's DLL compared with it. Needs ModuleManager. The zip is a release
+# asset of the repository; its name is the author's. 179132 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.5.1.4"
+downloadUrl = "https://github.com/net-lisias-ksp/BonVoyage/releases/download/RELEASE/1.5.1.4/BonVoyage-1.5.1.4-SpaceDock.zip"
+sha256 = "3ab72eabe281c2f181454534de1b58eaec6913c5786975a1772088945186c839"
+gamedataFolders = ["BonVoyage"]
+
 [kopernicus]
 # Kopernicus release 257; the dev install's 247 is too old for BurstPQS. LGPL-3.0. 1055059 bytes.
 mode = "release"
