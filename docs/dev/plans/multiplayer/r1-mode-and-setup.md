@@ -1290,21 +1290,21 @@ Singleplayer / Multiplayer before the career type selection".
     as stock's own new-game window does it (S6 proved it, so the presets are only what is left when
     the panel fails to open; question 2). The stock panel shows its own "allow other launch sites"
     when the expansion is installed (DifficultyOptionsMenu.cs:2469) and there is one switch, not two
-    (full review F13): our toggle sets the panel's value before it opens and takes the panel's value
-    when it closes.
+    (full review F13): the panel's own. Its value is taken when it closes and given back when it opens
+    again (since 2026-12-29, owner; before that a toggle of ours showed the same value on page 4).
   - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
     each with its player color under it (`RaceLookTable.UiRgb`, with a dark edge) and stock's name of the suit; the player clicks one (owner,
     2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
-    does the player select their color?"). Then the part sets, the other launch sites (greyed with the
-    reason when Making History is missing; on means joining needs the expansion), "no retakes", the
+    does the player select their color?"). Then the part sets (on the mods' page since
+    2026-12-29), "no retakes", the
     calendar line (question 3: read-only, the creator's own game setting; it only formats dates) and
     Create, with what it answered in stock's warning color.
   - Three part set checkboxes (Making History, Breaking Ground, ReStock+), and one line says that the
     base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
     that is not installed is not ticked and says "(not installed)", and an installed one the creator
-    unticks says "(installed, will not score)", because the choice is final.
-  - The line under "no retakes" says both halves: a lead cannot be taken back, and someone who joins
-    late can win only firsts nobody has yet. The page says once that only the player's own name, color
+    unticks says "(installed, earns no points)", because the choice is final.
+  - The line under "no retakes" follows the switch (owner, 2026-12-29; both texts in design 7.11): off, a rewind can
+    take a first back; on, it cannot, and someone who joins late can win only firsts nobody has yet. The page says once that only the player's own name, color
     and suit can change after Create.
   - No seat-count field (always four), no password field (anyone with the folder may join) and no test
     game field (only the test tools make a test game, R1-23).
@@ -1386,6 +1386,8 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-17 The Join page and "start over in my seat"
 
+- **Changed 2026-12-29 (owner):** the page no longer offers to start over as a player ("can't this overwrite the game of another
+  player?"); the setup core and its lanes keep it. What this task says below about it is history.
 - **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table).
   - **Page 5:** the folder field with the same sentence under it as the Create page ("Set this folder
     to always stay on this PC."), and Check, which says how many players it found: "3 players found. If
@@ -1416,9 +1418,8 @@ Singleplayer / Multiplayer before the career type selection".
   - The summary says whether play without scoring is allowed (R1-19's `allowUnscoredPlay`);
     " - Test game" follows the name (R1-23's `RaceManifest.TitleOf`), as in the Continue rows; R1-20
     adds its refusal and its warning.
-  - **For R1-27:** the space center on the page is no promise. Its number and place come from
-    `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
-    a player was moved must use the same call, so "space center 3" means the same place in both (`NumberOfSlot`, which it calls too). The
+  - **For R1-27:** the page does not name the space center the player will get (owner, 2026-12-29: "redundant"; it did until then).
+    The message that a player was moved counts them from 1 in the order of the seats (`RaceSetupText.NumberOfSlot`). The
     look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
     the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
@@ -1435,6 +1436,9 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-18 The Multiplayer section in Settings
 
+- **Changed 2026-12-29 (owner):** the player stands first and on one line (the kerbal's picture, the color as a bar as high as the
+  picture, the name, `Change player`), then the folder with `Change folder`, then the status; no `Check`, and `Sync now` only when
+  sharing has stopped and waits for it; layout in the GUI inventory 3.8.
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
   `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
   are greyed with the text "Not available while rewatching" (R1-25): the folder's end with
@@ -1915,7 +1919,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   part carrying stock's `LaunchClamp` module (`isClamp`) never reported.
   `RaceWorld/UncountedPartsWarning.cs`: for the active vessel, reads its part names and the stored
   parts of its inventories, takes the changed names from R1-20's `RaceSession.ContentDiff`, and
-  posts one `ParsekLog.ScreenMessage` "This flight will not score: <first three names> (+N)" when
+  posts one `ParsekLog.ScreenMessage` "This ship earns no points: <first three names> (+N)" ("no more points" after a dock or attach) when
   the vessel holds a name not yet warned for it this flight. It is called from two handlers this
   task adds to R1-04's `ParsekRaceBoot`, on `GameEvents.onLaunch` and
   `GameEvents.onVesselWasModified`, which act only while `RaceGate.IsRaceActive`.

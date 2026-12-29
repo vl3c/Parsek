@@ -130,7 +130,9 @@ namespace Parsek
                 {
                     if (clean.Length + 2 > maxLength)
                         break;
-                    clean.Append(c).Append(text[++i]);
+                    if (CharUnicodeInfo.GetUnicodeCategory(text, i) != UnicodeCategory.Format)
+                        clean.Append(c).Append(text[i + 1]);
+                    i++;
                 }
                 else if ((asTyped || (c != '<' && c != '>' && c != '\\')) && !char.IsControl(c) && !char.IsSurrogate(c)
                     && char.GetUnicodeCategory(c) != UnicodeCategory.Format)

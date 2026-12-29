@@ -593,8 +593,8 @@ Lands in R4-05's pull request (2026-12-22).
 
 ### R4-09 The Space Race window: skeleton and registration
 
-**Owner ruling, 2026-12-22: the multiplayer screens must look like stock KSP, and so must this
-window.** How: it stays an IMGUI window on `TableWindowChrome`, drawn with a skin copied from stock. A
+**Replaced 2026-12-29 (owner): this window looks like every other Parsek window; `StockSkin` is gone.** Until then: owner ruling, 2026-12-22: the
+multiplayer screens must look like stock KSP, and so must this window. How: it stays an IMGUI window on `TableWindowChrome`, drawn with a skin copied from stock. A
 stock popup would hold about 450 live text objects, jump to the top at every sync, carry no hover
 text and be unreadable for the automated tests, and this window's hover carries every reason why a
 date scores or not. Parsek's other windows keep the plain skin.

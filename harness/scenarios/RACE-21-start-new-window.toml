@@ -35,7 +35,7 @@ tier = "operator"
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
 # no save): a folder without a game is refused in words, the players are counted, the
-# creator's suit is greyed with his name under it, starting over asks first, nothing is made.
+# creator's suit is greyed with his name under it, nothing is made.
 #
 # FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r114-start-new-* beside
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
@@ -44,7 +44,7 @@ tier = "operator"
 # as typed), r115-create-1, r128-create-mods (also at scale 1.5 and 2; are
 # names, versions and part counts readable?), r115-create-2 (is it plain that this is your
 # color and suit?), r117-join-1, r117-join-2 (who has the
-# greyed suit? has "Check again" the room of the other buttons beside its text?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
+# greyed suit? has "Check again" the room of the other buttons beside its text?), r115-difficulty (stock's own; it may run off the screen), and
 # the -scale-1-5 / -scale-2 ones (nothing cut off).
 #
 # It sits beside RACE-19 (T-43), which drives the finished pages through the seam: this lane
@@ -88,7 +88,7 @@ required = [
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSetupMenu scene=MAINMENU",
   "\\[RaceSetupMenuInGame\\] PagesOpenAndCloseCleanly: every page opened and every way out woke the menu",
   "\\[RaceSetupMenuInGame\\] CreatePagesOpen: the pages opened, refused in words and kept what was typed",
-  "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
+  "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed",
   "\\[StartNew\\] Suit pictures: Base=default_male_2/276x348 Slim=slim_male_2/276x348 Vintage=(vintage|default)_male_0/276x348 Future=(future_male_1|default_male_3)/276x348",
   "\\[StartNew\\] Shared folder path corrected: characters=[0-9]+ kept=[0-9]+[\\s\\S]*?\\[StartNew\\] Setup page: from=CreateGame to=CreateMods act=Next",
   "\\[RaceSetupMenuInGame\\] how to connect: page=CreateGame scrolls=False lines=[12] win=1\\s",

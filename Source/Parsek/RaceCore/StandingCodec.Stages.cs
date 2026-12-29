@@ -16,6 +16,8 @@ namespace Parsek
         internal const string KeyTo = "to";
         internal const string KeyBy = "by";
         internal const string KeyMadeAt = "madeAt";
+        /// <summary>The game's line and the one its player adds; each with who counts and that player.</summary>
+        internal const int MaxStages = RaceStages.MostExtensions + 1, MaxCounted = RaceStages.MostCounted + 1;
 
         private static bool TryReadStages(ConfigNode node, Standing s, out string reason)
         {
@@ -41,6 +43,8 @@ namespace Parsek
             }
             foreach (ConfigNode child in Rows(node.GetNode(NodeStages), NodeStage))
             {
+                if (s.Stages.Count == MaxStages)
+                    return Refuse(ReasonTooManyRows, out reason);
                 var row = new StageRow();
                 if (!TryReadEnds(child, out row.From, out row.To, out reason)
                     || !TryReadStamp(child, KeyMadeAt, out row.MadeAt, out reason) || !TryReadPlayer(child, KeyBy, out row.By, out reason))
@@ -53,6 +57,8 @@ namespace Parsek
                         return false;
                     if (row.Counted.ContainsKey(id))
                         return Refuse(DuplicatePrefix + NodeCounted, out reason);
+                    if (row.Counted.Count == MaxCounted)
+                        return Refuse(ReasonTooManyRows, out reason);
                     row.Counted.Add(id, share);
                 }
                 s.Stages.Add(row);

@@ -100,7 +100,10 @@ namespace Parsek.Tests.Race
             player.Notes.MissingParts = Enumerable.Range(10, 40).Select(i => "tank" + i).ToArray();
             Assert.Contains("tank19 and 30 more.", Hover(player));
             player.Notes.MissingParts = new[] { new string('x', 5000) };
-            Assert.EndsWith(" Parts you do not have: 1.", Hover(player));
+            Assert.EndsWith(" Parts you do not have: " + new string('x', RaceText.MaxTitleLength) + ".", Hover(player));
+            // From a rival's file.
+            player.Notes.MissingParts = new[] { "tank\u202e<b>.a" };
+            Assert.EndsWith(" Parts you do not have: tankb.a.", Hover(player));
         }
 
         [Fact]

@@ -15,7 +15,7 @@ namespace Parsek
         /// first lines"; shorter since 2026-12-29). A folder no program shares looks like any other, so this is said and nothing is refused.
         /// </summary>
         internal const string ConnectCreate = "Every player needs the same folder, synced by a program such as Dropbox, OneDrive, Google Drive or Syncthing.";
-        internal const string ConnectJoin = ConnectCreate + " The creator of the game shares it with you in that program. Type or paste where it is on this PC.";
+        internal const string ConnectJoin = ConnectCreate + " The creator of the game shares it with you in that program.";
         /// <summary>Short enough for one line of a page.</summary>
         internal const string HowToWin = "First to a milestone is the earliest by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
@@ -24,6 +24,16 @@ namespace Parsek
         internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
         internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
         /// <summary>The two answers to who can play (owner, 2026-12-24), the strict one first (owner, 2026-12-29).</summary>
+        /// <summary>What "No retakes" does, as it is set (owner, 2026-12-29).</summary>
+        internal static string NoRetakesMeans(bool on)
+        {
+            return on
+                ? "Once your rival hits a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back first place. "
+                    + "Players who join later can only be first where nobody has been yet."
+                : "Once your rival hits a milestone or achievement first, rewinding and flying earlier can take back first place! "
+                    + "This allows players who joined later to compete.";
+        }
+
         internal const string OthersRefused = "Only players with exactly these mods can play";
         internal const string OthersUnscored = "Others can play too, but do not score";
         internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts or physics. Everyone needs the same planets.";
@@ -83,7 +93,7 @@ namespace Parsek
             { RaceSetupReasons.DifficultyUnreadable, "The difficulty of this game cannot be read." + Again },
             { RaceSetupReasons.PlayersArriving, "The files of a player are still on their way." + Again },
             { RaceSetupReasons.RaceFull, "All four seats of this game are taken." },
-            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one, or start over as that player." },
+            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one." },
             { RaceSetupReasons.LookTaken, "Somebody has this color and suit. Pick another one." },
             { RaceSetupReasons.PlayerUnknown, "This player is not in the folder any more." + Again },
             { RaceSetupReasons.PlayerUnreadable, "The files of this player cannot be read yet." + Again },
@@ -228,10 +238,21 @@ namespace Parsek
                     : "You can play, but a flight with one of these parts does not score.");
         }
 
-        /// <summary>The message as a flight takes on parts that keep it from scoring (design 7.12).</summary>
-        internal static string UnscoredFlight(IEnumerable<string> partTitles)
+        /// <summary>What the ticks of the part sets do, on the page of the mods.</summary>
+        internal static string PartsThatCount(bool otherLaunchSites)
         {
-            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanTitle));
+            return "KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
+                + (otherLaunchSites ? "The other launch sites are on: only players who have Making History can join."
+                    : "Players without them can still join.");
+        }
+
+        /// <summary>
+        /// The message as a ship leaves the launch site with parts that do not count, or takes them on later (design 7.12): what it
+        /// reached before then keeps its points.
+        /// </summary>
+        internal static string UnscoredFlight(IEnumerable<string> partTitles, bool atLaunch)
+        {
+            return (atLaunch ? "This ship earns no points: " : "This ship earns no more points: ") + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanTitle));
         }
 
         internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
@@ -243,18 +264,7 @@ namespace Parsek
                 : set == RacePartSets.RestockPlus ? "ReStock+" : set;
         }
 
-        /// <summary>
-        /// A space center as a player knows it: numbered from one, and where it lies (design 7.3).
-        /// </summary>
-        internal static string PlaceOfSlot(int slot)
-        {
-            string where = slot == 0 ? "KSP's own"
-                : slot == 1 ? "on the other side of Kerbin"
-                : slot == 2 ? "a quarter turn east of KSP's own" : "a quarter turn west of KSP's own";
-            return NumberOfSlot(slot) + ", " + where;
-        }
-
-        /// <summary>The same without the place: what a player calls it.</summary>
+        /// <summary>A space center as a player knows it: numbered from one, in the order of the seats.</summary>
         internal static string NumberOfSlot(int slot)
         {
             return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture);
@@ -347,9 +357,8 @@ namespace Parsek
         }
 
         /// <summary>The first few names and how many more there are.</summary>
-        internal static string Few(IList<string> names)
+        internal static string Few(IList<string> names, int most = 3)
         {
-            const int most = 3;
             var shown = new List<string>();
             for (int i = 0; i < names.Count && i < most; i++)
                 shown.Add(names[i]);

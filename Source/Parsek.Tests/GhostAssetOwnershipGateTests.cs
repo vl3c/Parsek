@@ -48,7 +48,6 @@ namespace Parsek.Tests
             { "Parsek.ParsekUI::MakeOpaqueCopy new Texture2D x1", "not a ghost's: a window style" },
             { "Parsek.RaceSuitPictures::SetUp new RenderTexture x2", "not a ghost's: the setup window's pictures, freed with the scene" },
             { "Parsek.SpaceObjectGhostVisual::CaptureVisual Instantiate<Mesh> x1", "the generated rock, cached per seed" },
-            { "Parsek.StockSkin::NewTexture new Texture2D x1", "not a ghost's: the window skin, which frees them with itself" },
         };
 
         private static bool IsAssetType(Type t)

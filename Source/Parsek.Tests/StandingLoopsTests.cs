@@ -126,6 +126,28 @@ namespace Parsek.Tests
             Assert.Equal(2, s.Recordings.Count);
         }
 
+        /// <summary>A step of a millisecond would start a ship at every frame.</summary>
+        [Theory]
+        [InlineData("5", true)]
+        [InlineData("4.9", false)]
+        [InlineData("0.001", false)]
+        public void AStepShorterThanTheGamesOwnLeast_CostsTheLoop(string every, bool isRead)
+        {
+            Assert.Equal(LoopTiming.MinCycleDuration, StandingCodec.LeastLoopStep);
+            Standing s = With(Loop(change: row =>
+            {
+                row.SetValue("everyS", every);
+                foreach (ConfigNode ship in row.GetNodes("SHIP"))
+                {
+                    ship.SetValue("startUT", "10.25");
+                    ship.SetValue("endUT", "10.2505");
+                    ship.RemoveValue("drawnUntilUT");
+                }
+            }));
+            Assert.Equal(isRead ? 1 : 0, s.Loops.Count);
+            Assert.Equal(isRead ? new string[0] : new[] { "bad-value:everyS" }, s.LoopsPassedOver);
+        }
+
         [Fact]
         public void AKindOfALaterBuild_NeedsNoneOfTheKeysOfThisOne()
         {

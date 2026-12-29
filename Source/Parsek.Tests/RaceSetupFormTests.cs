@@ -94,7 +94,7 @@ namespace Parsek.Tests
             Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
             form.SetCounts("making-history", false);
             form.SetCounts("restock-plus", true);
-            Assert.Equal("Making History\n(installed, will not score)", form.PartSetLabel("making-history"));
+            Assert.Equal("Making History\n(installed, earns no points)", form.PartSetLabel("making-history"));
             Assert.Equal("ReStock+\n(not installed)", form.PartSetLabel("restock-plus"));
             Assert.True(form.Counts("restock-plus"));
         }
@@ -152,7 +152,18 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create, three on Join, and one.</summary>
+        /// <summary>The words settled on 2026-12-29. The page is a line higher for the longer one (<c>LaunchSitesLine</c>).</summary>
+        [Fact]
+        public void WhatTheTicksOfThePartSetsDo()
+        {
+            Assert.Equal("KSP's own parts always count. Tick which of these count too: a ship with an unticked part on board earns no points. "
+                + "Players without them can still join.", RaceSetupText.PartsThatCount(false));
+            Assert.EndsWith(" The other launch sites are on: only players who have Making History can join.", RaceSetupText.PartsThatCount(true));
+            Assert.InRange(RaceSetupText.PartsThatCount(false).Length, 100, 170);
+            Assert.InRange(RaceSetupText.PartsThatCount(true).Length, 176, 255);
+        }
+
+        /// <summary>The lengths keep the height the pages count with: about 88 characters a line, two lines on Create and on Join, and one.</summary>
         [Fact]
         public void HowToConnectIsSaidFirst()
         {
@@ -160,7 +171,7 @@ namespace Parsek.Tests
             Assert.Equal("Every player needs the same folder, synced by a program such as Dropbox, OneDrive, Google Drive or Syncthing.", RaceSetupText.ConnectCreate);
             Assert.StartsWith(RaceSetupText.ConnectCreate + " ", RaceSetupText.ConnectJoin);
             Assert.InRange(RaceSetupText.ConnectCreate.Length, 100, 160);
-            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 235);
+            Assert.InRange(RaceSetupText.ConnectJoin.Length, 100, 172);
             Assert.InRange(RaceSetupText.HowToWin.Length, 40, 86);
             foreach (string text in new[] { RaceSetupText.ConnectCreate, RaceSetupText.ConnectJoin, RaceSetupText.HowToWin })
             {
@@ -236,21 +247,22 @@ namespace Parsek.Tests
             Assert.Equal("a, b, c and 2 more", RaceSetupText.Few(new[] { "a", "b", "c", "d", "e" }));
             Assert.StartsWith("1 player found.", RaceSetupText.PlayersFound(1));
             Assert.StartsWith("3 players found.", RaceSetupText.PlayersFound(3));
-            Assert.Equal(4, Enumerable.Range(0, RaceSlots.SeatCount).Select(RaceSetupText.PlaceOfSlot).Distinct().Count());
-            Assert.StartsWith("space center 2, on the other side", RaceSetupText.PlaceOfSlot(1));
+            Assert.Equal("space center 2", RaceSetupText.NumberOfSlot(1));
         }
     }
 
     /// <summary>What the Join pages show of a race and ask for (multiplayer R1-17).</summary>
     public class RaceJoinFormTests
     {
-        private static RaceJoinForm Shown(InMemoryRaceFolder shared, RaceJoinForm form = null)
+        private static RaceJoinForm Shown(InMemoryRaceFolder shared, RaceJoinForm form = null, string[] installed = null)
         {
             RaceJoinView view;
             string reason;
             Assert.True(RaceJoinView.TryRead(shared, out view, out reason), reason);
             form = form ?? new RaceJoinForm { SharedFolder = "C:\\Sync\\Race", DisplayName = "Dan" };
-            form.Show(view, RaceJoinPlanTests.Install());
+            RaceInstall install = RaceJoinPlanTests.Install();
+            install.PartSets = installed ?? install.PartSets;
+            form.Show(view, install);
             return form;
         }
 
@@ -303,10 +315,13 @@ namespace Parsek.Tests
             Assert.Equal(1, form.PlayersFound);
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
-            Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
-            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that count: the base game, Making History, ReStock+.\n"
+            Assert.Null(form.NoRoom);
+            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that score: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
+            Assert.Contains("Breaking Ground does not count in this game and you have it: a ship with one of its parts on board earns no points.",
+                Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes());
+            Assert.DoesNotContain(Shown(shared, installed: new[] { "making-history", "breaking-ground" }).Notes(), n => n.StartsWith("Making History", StringComparison.Ordinal));
             Assert.Equal(new[]
             {
                 "You have exactly the gameplay mods of this game.",
@@ -348,7 +363,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AFullGameCanOnlyBeStartedOver()
+        public void AFullGameCannotBeJoined()
         {
             InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
             shared.WithPlayer(RaceJoinPlanTests.Player('b', "Ana", 0, 1)).WithPlayer(RaceJoinPlanTests.Player('c', "Dan", 1, 2))
@@ -356,12 +371,8 @@ namespace Parsek.Tests
             RaceJoinForm form = Shown(shared);
             Assert.True(form.IsFull);
             Assert.False(form.CanJoin);
-            Assert.StartsWith("All four seats", form.Site());
+            Assert.Equal("All four seats of this game are taken.", form.NoRoom);
             Assert.All(Enumerable.Range(0, 4), look => Assert.NotNull(form.WhoHasLook(look)));
-            Assert.Equal(new[] { "Vera", "Ana", "Dan", "Eve" }, form.Players.Select(p => p.DisplayName));
-
-            RaceJoinRequest request = form.StartOverRequest(form.Players[1]);
-            Assert.True(RaceJoinPlanTests.Plan(request, shared).StartsOver);
         }
 
         [Fact]
@@ -381,16 +392,14 @@ namespace Parsek.Tests
         public void LateWithoutRetakes()
         {
             InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(noRetakes: true);
-            Assert.DoesNotContain(Shown(shared).Notes(), note => note.Contains("no retakes"));
+            const string means = "Once your rival hits a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back "
+                + "first place. Players who join later can only be first where nobody has been yet.";
+            Assert.Equal(means, RaceSetupText.NoRetakesMeans(true));
+            Assert.Equal("Once your rival hits a milestone or achievement first, rewinding and flying earlier can take back first place! "
+                + "This allows players who joined later to compete.", RaceSetupText.NoRetakesMeans(false));
+            Assert.Contains(means, Shown(shared).Notes());
+            Assert.DoesNotContain(means, Shown(RaceJoinPlanTests.Shared()).Notes());
             Assert.Contains("No retakes.", Shown(shared).Rules(mode => mode));
-            shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
-            RaceJoinForm form = Shown(shared);
-            Assert.Contains(form.Notes(), note => note == "The others may have flown already, and there are no retakes: you can be 1st only where nobody has been yet.");
-
-            // Starting over as somebody who has shared takes his flights out; as another it costs nothing.
-            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(form.Players[0]));
-            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(
-                Shown(RaceJoinPlanTests.Shared()).Players[0]));
         }
     }
 }

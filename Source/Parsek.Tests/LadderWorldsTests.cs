@@ -92,6 +92,24 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>The game's planets are the creator's, but for Kerbin; one that was not read whole is left out.</summary>
+        [Fact]
+        public void TheGamesPlanets_AreTheCreatorsButForKerbin()
+        {
+            RaceContentSeen seen = SyntheticRaceContent.Seen();
+            RaceWorldReading world = Outer(seen);
+            double[] kerbin = SyntheticRaceContent.World().Planets["Kerbin"];
+            world.Planets["Kerbin"] = kerbin.Select((v, i) => i == 0 ? v * 2.5 : v).ToArray();
+            world.Planets["Mun"] = world.Planets["Mun"].Select((v, i) => i == 0 ? 123456 : v).ToArray();
+            seen.Bodies.Remove("Hale");
+            world.Places.Remove("Tekto");
+            RaceContentTable table = Table(seen, world);
+            Assert.Equal(kerbin[0], table.World.Planets["Kerbin"][0]);
+            Assert.Equal(123456, table.World.Planets["Mun"][0]);
+            Assert.Equal("Sarnus", table.World.Places["Eeloo"].Parent);
+            Assert.Equal(new[] { "Eeloo", "Kerbin", "Mun", "Sarnus", "Sun" }, table.World.Planets.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        }
+
         private static bool IsAStep(LadderMilestone row) => row.StockIds.Count > 0 && row.StockIds[0] == row.Id;
 
         [Fact]

@@ -83,6 +83,12 @@ steps = [
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
   { cmd = "CheatTeleport", args = { op = "orbit", body = "Kerbin", sma = "900000" },         expect = "REJECTED" },
   { cmd = "RunTests",    args = { category = "SpaceRaceFlight" },                            expect = "OK", budget = 120 },
+  # A picture for a person: the kerbal of the Multiplayer section is photographed in flight too.
+  { cmd = "UiAction",    args = { op = "open", window = "main" },                            expect = "OK" },
+  { cmd = "UiAction",    args = { op = "open", window = "settings" },                        expect = "OK" },
+  { cmd = "UiAction",    args = { op = "state", window = "settings", key = "racePlayer", value = "You: Bob" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race10-settings" },                         expect = "OK" },
+  { cmd = "UiAction",    args = { op = "close", window = "settings" },                       expect = "OK" },
   { cmd = "RunTests",    args = { category = "RaceFacts" },                                  expect = "OK", budget = 180 },
   { cmd = "RunTests",    args = { category = "RaceSitesFlight" },                            expect = "OK", budget = 480 },
   { cmd = "MissionMark", args = { label = "race10-flown" },                                  expect = "OK" },

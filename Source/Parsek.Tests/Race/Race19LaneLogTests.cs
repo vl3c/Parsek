@@ -243,7 +243,6 @@ namespace Parsek.Tests.Race
                             owner == null, look == game.Join.Look));
                     }
                     parts.AddRange(new[] { button("Check again"), button("Back"), button("Cancel"), Part(UiSetupPartKind.Button, "Join", game.Join.CanJoin) });
-                    parts.AddRange(game.Join.Players.Select(p => button(p.DisplayName)));
                     break;
                 case "Continue":
                     parts.AddRange(game.Scan.Rows.Select(row => Part(UiSetupPartKind.Choice, row.Title + "\n"
@@ -368,8 +367,7 @@ namespace Parsek.Tests.Race
                 game.Answer = "";
                 return;
             }
-            SettingsRaceButton button = from == TestCommandUiSetup.FromCheck ? SettingsRaceButton.Check
-                : from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
+            SettingsRaceButton button = from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
                 : from == TestCommandUiSetup.FromFolder ? SettingsRaceButton.ChangeFolder : SettingsRaceButton.ChangePlayer;
             Assert.Null(SettingsRaceSection.WhyGreyed(RaceSession.Current, button));
             if (button == SettingsRaceButton.SyncNow)
@@ -379,7 +377,7 @@ namespace Parsek.Tests.Race
             }
             if (button != SettingsRaceButton.ChangeFolder)
                 RacePlayerSettings.CheckOwnFolder(RaceSession.Current, p => shared);
-            game.Page = button == SettingsRaceButton.Check ? TestCommandUiSetup.PageClosed : button.ToString();
+            game.Page = button.ToString();
         }
 
         private static string Shown(string key)

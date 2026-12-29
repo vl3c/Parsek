@@ -59,7 +59,7 @@ namespace Parsek
             }
         }
 
-        /// <summary>As the player typed it: the window's look reads no rich text (<see cref="StockSkin"/>).</summary>
+        /// <summary>As the player typed it: the window's own text styles read no rich text.</summary>
         internal static string Name(RacePlayerBlock player)
         {
             return RaceText.TypedName(player.DisplayName);
@@ -198,7 +198,7 @@ namespace Parsek
                     continue;
                 count++;
                 if (named.Count < PartsNamed)
-                    named.Add(part.Detail);
+                    named.Add(RaceText.CleanTitle(part.Detail));
             }
             return named;
         }
@@ -408,7 +408,7 @@ namespace Parsek
             text = WithIfItFits(text, SettingsSentence(player, HoverMost - text.Length - modsAtLeast), 0);
             text = WithIfItFits(text, Some("Other mods: ", mods, modCount, HoverMost - text.Length), 0);
             IReadOnlyList<string> lacking = player.Notes.MissingParts;
-            return WithIfItFits(text, Some("Parts you do not have: ", lacking.Take(PartsNamed).ToList(), lacking.Count, HoverMost - text.Length), 0);
+            return WithIfItFits(text, Some("Parts you do not have: ", lacking.Take(PartsNamed).Select(RaceText.CleanTitle).ToList(), lacking.Count, HoverMost - text.Length), 0);
         }
 
         /// <param name="more">Null or empty for nothing.</param>

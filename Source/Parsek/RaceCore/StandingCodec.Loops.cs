@@ -26,6 +26,9 @@ namespace Parsek
         /// </summary>
         internal const double LoopStepSlack = 1e-3;
 
+        /// <summary>The shortest step of a loop in seconds, as in the game itself (<c>LoopTiming.MinCycleDuration</c>). A shorter one starts a ship at every frame.</summary>
+        internal const double LeastLoopStep = 5.0;
+
         internal const string ReasonLoopRowsFull = "too-many-loop-rows";
         internal const string ReasonLoopOverlaps = "loops-overlap";
         /// <summary>Followed by the kind.</summary>
@@ -152,7 +155,7 @@ namespace Parsek
                 || !TryReadNumber(row, KeyFromUT, out loop.FromUT, out reason)
                 || !TryReadEnd(row, KeyUntilUT, loop.FromUT, out loop.UntilUT, out reason))
                 return false;
-            if (loop.EverySeconds <= 0)
+            if (loop.EverySeconds < LeastLoopStep - LoopStepSlack)
                 return Bad(KeyEverySeconds, out reason);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (ConfigNode part in Rows(row, NodeLoopShip))

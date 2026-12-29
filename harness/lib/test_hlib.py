@@ -26342,13 +26342,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         acts = re.search(r"ActTokens = \{([^}]*)\}", text).group(1)
         self.assertEqual(hlib.UISETUP_ACT_VALUES, tuple(re.findall(r'"(\w+)"', acts)))
         self.assertEqual(hlib.UISETUP_FROM_VALUES, tuple(
-            consts[k] for k in ("FromStartNew", "FromCheck", "FromFolder", "FromPlayer", "FromSync")))
+            consts[k] for k in ("FromStartNew", "FromFolder", "FromPlayer", "FromSync")))
         with open(os.path.join(PARSEK_SOURCE_DIR, "RaceCore", "RaceSetupFlow.cs"),
                   encoding="utf-8-sig") as fh:
             flow = _strip_cs_comment_lines(fh.read())
         pages = re.findall(r"\w+", re.search(r"enum RaceSetupPage\s*\{([^}]*)\}", flow).group(1))
         self.assertEqual(hlib.UISETUP_THEN_VALUES, tuple(pages) + tuple(
-            consts[k] for k in ("PageStartOver", "PageMove", "PageStock", "ThenGame")))
+            consts[k] for k in ("PageMove", "PageStock", "ThenGame")))
         self.assertIn("GameSeconds = %.1f;" % hlib.UISETUP_GAME_SECONDS, text)
         reasons = {v for k, v in consts.items() if k.endswith("Reason")}
         self.assertEqual({"setup-act-arg-invalid", "setup-from-arg-invalid",

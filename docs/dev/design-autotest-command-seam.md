@@ -3900,7 +3900,7 @@ not as an applied-then-disagreeing ERROR because the game is not failing to foll
 lane asked for a state that tab does not have.
 
 `window=settings` HAS FOUR READ-ONLY KEYS (2026-12-23, multiplayer T-43 and R4-09): what the Multiplayer
-section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it, `raceSync` the line beside `Sync now` (empty without a folder),
+section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` what the last look of a setup page at it found (drawn only for a problem), `raceSync` the line on the sharing (empty without a folder),
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
 section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
@@ -4341,7 +4341,7 @@ or a part that fits only one control), or as `#<n>`, the n-th of its kind on the
 
 | `setupAct=` | reads | does |
 |---|---|---|
-| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
+| `open` | `setupFrom=startNew\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`; `settingsSync` also while the window has no need to show Sync now) |
 | `read` | | nothing |
 | `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
 | `pick` | `setupLabel=` | turns a switch, a suit or a save on; `#3` is the third one of the page (a suit has stock's name, in stock's language) |
@@ -4349,7 +4349,7 @@ or a part that fits only one control), or as `#<n>`, the n-th of its kind on the
 | `escape` | | closes the window as stock answers the key |
 
 `setupThen=` is optional on each act: the page the step must end on, a name of `RaceSetupPage`,
-`StartOver` or `Move` (the two questions), `StockNewGame` (stock's own window), `Closed` (none), or
+`Move` (the question before a game goes to another folder), `StockNewGame` (stock's own window), `Closed` (none), or
 `Game`: no page, and the Space Center of a running race has settled. `Game` is waited for up to 240 s,
 so the step carries `budget = 300` (hlib refuses less).
 

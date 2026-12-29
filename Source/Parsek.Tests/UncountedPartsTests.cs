@@ -113,7 +113,7 @@ namespace Parsek.Tests
         }
     }
 
-    /// <summary>When the player is told that a flight will not score, over vessels that are not there.</summary>
+    /// <summary>When the player is told that a ship earns no points, over vessels that are not there.</summary>
     [Collection("Sequential")]
     public class UncountedPartsWarningTests : IDisposable
     {
@@ -177,8 +177,8 @@ namespace Parsek.Tests
             warning.Look(OnPad("probeCore", "mumech.box"));
             Assert.Equal("", Shown());
 
-            warning.Look(Ship("probeCore", "mumech.box"));
-            Assert.Equal("This flight will not score: The mumech.box", Shown());
+            warning.Look(Ship("probeCore", "mumech.box"), true);
+            Assert.Equal("This ship earns no points: The mumech.box", Shown());
             Assert.Contains(log, l => l.Contains("[Race] Unscored flight warned: vessel=Ana 1 parts=mumech.box changed=none"));
 
             warning.Look(Ship("probeCore"));
@@ -186,7 +186,7 @@ namespace Parsek.Tests
             Assert.Equal("", Shown());
 
             warning.Look(Ship("probeCore", "mumech.box", "rotor", "rtg"));
-            Assert.Equal("This flight will not score: The rotor", Shown());
+            Assert.Equal("This ship earns no more points: The rotor", Shown());
         }
 
         [Fact]
@@ -208,7 +208,7 @@ namespace Parsek.Tests
             warning.Look(Ship("mumech.box"));
             Assert.Equal("", Shown());
             warning.Look(Ship("mumech.box", "restock.tank"));
-            Assert.Equal("This flight will not score: The restock.tank", Shown());
+            Assert.Equal("This ship earns no more points: The restock.tank", Shown());
         }
 
         [Fact]
@@ -234,7 +234,7 @@ namespace Parsek.Tests
 
             built.Parts = Ship("mumech.box").Parts;
             warning.Look(built);
-            Assert.Equal("This flight will not score: The mumech.box", Shown());
+            Assert.Equal("This ship earns no more points: The mumech.box", Shown());
             Assert.Contains(log, l => l.Contains("Unscored flight warned: vessel=Ana 1 parts=mumech.box"));
             // Attached again, and flown once he is back aboard.
             warning.Look(built);
@@ -258,8 +258,8 @@ namespace Parsek.Tests
             built.IsBuiltOn = true;
             warning.Look(built);
             Assert.Equal("", Shown());
-            warning.Look(Ship("probeCore", "mumech.box"));
-            Assert.Equal("This flight will not score: The mumech.box", Shown());
+            warning.Look(Ship("probeCore", "mumech.box"), true);
+            Assert.Equal("This ship earns no points: The mumech.box", Shown());
         }
 
         [Fact]
@@ -283,8 +283,8 @@ namespace Parsek.Tests
             diff.Changed.Add("rtg");
             UncountedPartsWarning warning = Warning();
             warning.FlightReady(OnPad());
-            warning.Look(Ship("rtg", "a", "b", "c", "d"));
-            Assert.Equal("This flight will not score: The a, The b, The c and 2 more", Shown());
+            warning.Look(Ship("rtg", "a", "b", "c", "d"), true);
+            Assert.Equal("This ship earns no points: The a, The b, The c and 2 more", Shown());
             Assert.Contains(log, l => l.Contains("parts=a,b,c,d changed=rtg"));
         }
     }

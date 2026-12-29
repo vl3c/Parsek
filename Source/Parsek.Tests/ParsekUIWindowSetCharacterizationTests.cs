@@ -318,11 +318,11 @@ namespace Parsek.Tests
             var launchers = new[]
             {
                 new[] { "\"Real Spawn Control ({0})\"", "spawnControlUI.IsOpen = !spawnControlUI.IsOpen;" },
+                new[] { "\"Space Race\"", "ToggleSpaceRaceWindow();" },
                 new[] { "\"Timeline\"", "timelineUI.IsOpen = !timelineUI.IsOpen;" },
                 new[] { "\"Missions\"", "ToggleRecordingsWindow();" },
                 new[] { "\"Logistics\"", "IsOpen = !IsOpen;" },
                 new[] { "GetKerbalsMainButtonLabel()", "kerbalsUI.IsOpen = !kerbalsUI.IsOpen;" },
-                new[] { "\"Space Race\"", "ToggleSpaceRaceWindow();" },
                 new[] { "\"Settings\"", "ToggleSettingsWindow();" },
             };
             for (int i = 0; i < launchers.Length; i++)
@@ -396,7 +396,6 @@ namespace Parsek.Tests
                 "spaceRaceUI.ReleaseInputLock();",
                 "logisticsUI.ReleaseInputLock();",
                 "testRunnerUI.ReleaseInputLock();",
-                "spaceRaceUI.DropLook();",
                 "ResetCachedWindowStylesForSceneChange();",
             });
         }

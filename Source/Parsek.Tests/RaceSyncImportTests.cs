@@ -421,7 +421,7 @@ namespace Parsek.Tests
             WriteShared();
             Poll();
             Assert.Equal("Applied 3 11/11", Said(Ana));
-            Assert.Equal("Up to date, looked just now.", line);
+            Assert.Equal("Synced just now.", line);
             Assert.Equal(0, Warnings());
         }
 
@@ -431,7 +431,7 @@ namespace Parsek.Tests
         {
             WriteShared();
             Poll();
-            Assert.Equal("Up to date, looked just now.", line);
+            Assert.Equal("Synced just now.", line);
             foreach (string fails in new[] { "players", "players/" + Ana + "/standings" })
             {
                 transport.Fails[fails] = "io:IOException";
@@ -448,9 +448,9 @@ namespace Parsek.Tests
             do
                 said.Add(RaceSettingsText.Sync(driver.Report, clock.UtcNow));
             while (driver.Step());
-            Assert.DoesNotContain(said, s => s.StartsWith("Up to date"));
+            Assert.DoesNotContain(said, s => s.StartsWith("Synced "));
             Assert.Contains("Looking at what the others shared.", said);
-            Assert.Equal("Up to date, looked just now.", RaceSettingsText.Sync(driver.Report, clock.UtcNow));
+            Assert.Equal("Synced just now.", RaceSettingsText.Sync(driver.Report, clock.UtcNow));
             transport.Missing = true;
             Poll();
             Assert.StartsWith("The folder is not there now.", line);
@@ -476,7 +476,7 @@ namespace Parsek.Tests
             Assert.Equal("Something the others shared is still on its way.", line);
             transport.Fails.Clear();
             Poll();
-            Assert.Equal("Up to date, looked just now.", line);
+            Assert.Equal("Synced just now.", line);
         }
 
         private string SharedPayloadOfAna()

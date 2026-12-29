@@ -194,7 +194,7 @@ wrong.
    greyed progression settings, R1-21; the blocked suit choice, R5-14), which use the existing
    stock-control annotation exception, and the stock confirmation dialog that warns before a
    create, join or load of a game whose tree or part values differ (R1-20), the same stock dialog
-   the setup already uses for confirmations. **All of them look like stock KSP.** The owner's
+   the setup already uses for confirmations. **All of them look like stock KSP** (the Space Race window no more since 2026-12-29, owner). The owner's
    ruling, 2026-12-22: "the UI should look like stock KSP, and I was thinking of adding a new
    window for Singleplayer / Multiplayer before the career type selection". How:
    - Start New: Parsek wraps the button's own callback (`MainMenu.newGameBtn.onTap`); Singleplayer

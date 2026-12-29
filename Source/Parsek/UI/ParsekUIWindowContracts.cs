@@ -116,8 +116,6 @@ namespace Parsek
         bool IsOpen { get; set; }
         void DrawIfOpen(Rect mainWindowRect);
         void ReleaseInputLock();
-        /// <summary>Frees the pictures the window is drawn with, at the end of the scene.</summary>
-        void DropLook();
     }
 
     // The window set as ParsekUI receives it from its constructor's build callback.

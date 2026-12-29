@@ -210,6 +210,7 @@ namespace Parsek.InGameTests
                 CheckSuits(-1);
                 CheckFits();
                 yield return Shot("r115-create-2");
+                yield return CheckNoRetakes(dialog);
                 Suits()[1].toggle.isOn = true;
                 yield return Frames(3);
                 yield return Shot("r115-create-2-second-suit");
@@ -256,7 +257,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Join pages over a shared folder the cell fills with one game: a folder without a game is "
-                + "refused in words, the creator's suit is greyed with his name, starting over asks first, and nothing "
+                + "refused in words, the creator's suit is greyed with his name, and nothing "
                 + "is made. Photographs both pages, also at UI scale 1.5 and 2.")]
         public IEnumerator JoinPagesOpen()
         {
@@ -295,15 +296,6 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(again > stocks - 1f, "Check again has " + again + " beside its text, Cancel " + stocks);
                 yield return Shot("r117-join-2");
 
-                // Other players' names never style our texts.
-                yield return Click("<b>Vera");
-                InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
-                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera?"),
-                    "the question has the name as it was typed");
-                CheckButtons();
-                yield return Shot("r117-start-over");
-                yield return Click(Cancel);
-                InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinSeat && Live("Join"), "No comes back to the page");
                 PopupDialog window = dialog.Popup;
                 window.OnDismiss();
                 window.Dismiss();
@@ -333,7 +325,7 @@ namespace Parsek.InGameTests
             {
                 LeavePages(shared);
             }
-            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
+            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed");
         }
 
         /// <summary>The sets of parts, a plain row for each gameplay mod of this install, and the two choices for players who differ.</summary>
@@ -361,6 +353,25 @@ namespace Parsek.InGameTests
             strict = Toggle(RaceSetupText.OthersRefused);
             InGameAssert.IsTrue(Toggle(RaceSetupText.OthersUnscored).toggle.isOn && !strict.toggle.isOn, "the choice is kept over Back");
             strict.toggle.isOn = true;
+            yield return Frames(3);
+        }
+
+        /// <summary>The line under the switch says what it does as it is set, and the page keeps its height.</summary>
+        private static IEnumerator CheckNoRetakes(RaceSetupDialog dialog)
+        {
+            RectTransform page = dialog.Popup.popupWindow.GetComponent<RectTransform>();
+            DialogGUIToggle rule = Toggle("No retakes");
+            InGameAssert.IsTrue(!rule.toggle.isOn && Shows(RaceSetupText.NoRetakesMeans(false)), "retakes are allowed at first, and the page says so");
+            float before = page.rect.height;
+            rule.toggle.isOn = true;
+            yield return Frames(3);
+            InGameAssert.IsTrue(Shows(RaceSetupText.NoRetakesMeans(true)) && !Shows(RaceSetupText.NoRetakesMeans(false)), "the line follows the switch");
+            float after = page.rect.height;
+            ParsekLog.Info(Tag, "no retakes: height=" + before + " then " + after);
+            InGameAssert.IsTrue(Mathf.Abs(after - before) < 0.5f, "the page jumped from " + before + " to " + after);
+            CheckFits();
+            yield return Shot("r115-create-2-no-retakes");
+            rule.toggle.isOn = false;
             yield return Frames(3);
         }
 

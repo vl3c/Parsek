@@ -22,7 +22,6 @@ namespace Parsek.Tests
             yield return new object[] { nameof(SettingsWindowUI.AutoLaunchTooltip), SettingsWindowUI.AutoLaunchTooltip };
             yield return new object[] { nameof(SettingsWindowUI.VerboseLoggingTooltip), SettingsWindowUI.VerboseLoggingTooltip };
             yield return new object[] { nameof(SettingsWindowUI.ReadableMirrorsTooltip), SettingsWindowUI.ReadableMirrorsTooltip };
-            yield return new object[] { nameof(RaceSettingsText.CheckHover), RaceSettingsText.CheckHover };
             yield return new object[] { nameof(RaceSettingsText.SyncHover), RaceSettingsText.SyncHover };
             yield return new object[] { nameof(RaceSettingsText.ChangeFolderHover), RaceSettingsText.ChangeFolderHover };
             yield return new object[] { nameof(RaceSettingsText.ChangePlayerHover), RaceSettingsText.ChangePlayerHover };
@@ -52,7 +51,7 @@ namespace Parsek.Tests
         {
             Assert.Equal(RaceSettingsText.NotChecked, RaceSettingsText.Status(true, null));
             Assert.Equal(RaceSettingsText.Reached, RaceSettingsText.Status(true, RaceStatus.FolderOk));
-            // Without a folder the line also says why Change beside the player's name is grey.
+            // Without a folder the line also says why Change player is grey.
             Assert.Contains("cannot change your name or color", RaceSettingsText.Status(false, null));
             Assert.Null(RaceSettingsText.WhyBlocked(RaceFreeze.ReasonNone));
             Assert.Equal(RewatchHooks.NotWhileRewatchingText, RaceSettingsText.ForReason("race-frozen rewatch"));
@@ -80,7 +79,7 @@ namespace Parsek.Tests
             var now = new DateTime(2026, 12, 23, 20, 0, 0, DateTimeKind.Utc);
             RaceSyncReport done = new RaceSyncReport { LookedAt = now.AddMinutes(-3), Outcome = SyncOutcome.Unchanged, Share = ShareState.UpToDate };
             Func<RaceSyncReport, string> line = r => RaceSettingsText.Sync(r, now);
-            Assert.Equal("Up to date, looked 3 minutes ago.", line(done));
+            Assert.Equal("Synced 3 minutes ago.", line(done));
             Assert.Equal("The folder was not looked at yet.", line(new RaceSyncReport()));
 
             RaceSyncReport other = done;

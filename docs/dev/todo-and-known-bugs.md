@@ -3981,8 +3981,8 @@ game `RaceSetupMenu` (RACE-21). Owed: RACE-21 again, for the hint in the name fi
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
 What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
-in Basic and Advanced: the shared folder with Check and Change, what the last look at it found, the
-player's name with Change, his color and suit. Both Change buttons open a page of the race setup
+in Basic and Advanced: the player with his kerbal's picture, his color, his name and Change player on one line, the
+shared folder with Change folder, and how the sharing stands (laid out anew 2026-12-29, owner; Sync now only where sharing waits for it). Both change buttons open a page of the race setup
 dialog (`UI/RaceSetupDialog.Settings.cs`), the second with the same suit pictures as Join. A
 single-player save asks one flag per draw and shows nothing.
 
@@ -4055,8 +4055,8 @@ Decided in it:
   form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
 - **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
   tick.
-- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose. The
-  folder is read again before the question, since the player can have shared a flight meanwhile.
+- ~~**Starting over asks first,** in stock's confirmation dialog, and says what the others lose.~~ Taken off the page
+  on 2026-12-29 (owner: too risky for the first version); the setup core keeps it for the test lanes.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
@@ -4361,8 +4361,8 @@ Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harnes
 What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
 multiplayer game. Since 2026-12-27 in three tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`): Ranking, Timeline with the
 launches, and Milestones, with words in place of the one-letter marks (R7-09, branch `mp/r7-09-words`): the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
-shows or hides that rival's flights. It wears the look of stock's own dialogs
-(`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
+shows or hides that rival's flights. It looks like every other Parsek window since
+2026-12-29 (owner; before, like stock's own dialogs). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
 
 Points for the later places (R7-13, 2026-12-26, branch `mp/r7-13-later-places`; owner ruling, design 7.8, 7.11): 2nd, 3rd and 4th
@@ -4371,12 +4371,12 @@ dates share the points of the places they take. Two choices there are the builde
 level firsts share 1st and 2nd place's points (21 each of a row of 24) and not 1st place's alone (12 each, as before).
 
 Owed:
-- a look at it in the game (the copied skin, the switch, long names at the smallest width): the
+- a look at it in the game (the look, the switch, long names at the smallest width): the
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
 - the rivals' dates (see MP-RACE-BOARD).
 
-Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
+Gates: `RaceBoardPresentationTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
 `ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
 
 ---

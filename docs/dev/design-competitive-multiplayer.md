@@ -479,7 +479,7 @@ most points wins.
 | Rival joins | They point at the shared folder, see the race and who is in it, pick a name and a free look, and get a fresh save at their own space center, on the far side of Kerbin |
 | A rival joins weeks later | The same Join. A race always has four seats; any free one can be taken at any time. The newcomer starts at day 1, sees everything the others already did as ghosts and board dates, and can still take any first by reaching it at an earlier game date |
 | Player launches | From their own KSC (only they can), or, when the race uses them, from any stock alternate launch site (anyone can; they need the Making History expansion, 7.3) |
-| Player launches with a part outside the game's counted part sets | It flies as usual; one message says the flight will not score and names the part; its milestones show on the board at 0 points (7.12) |
+| Player launches with a part outside the game's counted part sets | It flies as usual; one message says that the ship earns no points and names the part; its milestones show on the board at 0 points (7.12) |
 | Player commits a flight | Their public state is written to their own subfolder of the shared folder |
 | A rival's state arrives | Their flights appear as ghosts at the game dates they were flown, in their color; their milestones appear on the board |
 | Player looks at a rival's site | An exact copy of the KSC stands there as scenery. Rival rockets lift off from it as ghosts when the player's clock reaches each launch |
@@ -1260,7 +1260,9 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   than 16 MB (a standing, a tree file, a ghost snapshot) or 32 MB (a trajectory), and refused
   while unpacking as soon as it holds more than it declared, holds more than 20000 rows, or a
   number that is not finite. A damaged or made-up file cannot fill the memory of another player's
-  game or put a ship nowhere.
+  game or put a ship nowhere. A list that costs more than its rows has a limit of its own: 2000 rows of loops, a loop's
+  step of 5 seconds or more, 100 new ends of the game and 16 players counted at each (every player copies those into the own next standing), 1000 mods of
+  the game, of which Join names 60, and each part set once.
 - **Seq allocation.** The highest seq found in the player's own `standings/` directory in the
   shared folder OR in the local own mirror, plus one. A save rolled back by a load never
   re-uses a number, and neither does a game whose shared folder was offline or restored.
@@ -1588,8 +1590,10 @@ shared, so it says this and refuses nothing.
   the path one of them kept. No name is corrected. Under the field, here
   and in Join, always stands the sentence "Set this folder to always stay on this PC.", because
   a file a sync program keeps online only has to be downloaded when the game opens it (15.9);
-- whether the shared launch sites are in use (7.3): off unless the creator turns it on. Stock's
-  difficulty panel has the same switch, so the two are one: what was set last, in either, holds;
+- whether the shared launch sites are in use (7.3): off unless the creator turns it on. The one switch is stock's "Allow other
+  Launchsites" in the difficulty panel (owner, 2026-12-29; until then a switch of ours stood on the last page too). It is off as the panel
+  opens for the first time, and it holds what the panel showed as it closed. A click on one of stock's presets sets it as well: on in Sandbox and
+  Science, off in Career. Where the panel cannot be opened, or without Making History, it stays off;
 - on a page of its own, first which part sets count (below; there since 2026-12-29, owner), then the gameplay mods of the game, which are all the ones installed here ("Gameplay mods" below): a plain
   list with the title, version and number of parts of each, and nothing to tick (owner, 2026-12-29). The page says that their
   parts count, that a mod has to leave GameData before the create to play without it, and that helpers like Kerbal Engineer
@@ -1602,8 +1606,10 @@ shared, so it says this and refuses nothing.
   (owner, 2026-11-15). The base game's parts always count, and so do those of the game's mods. A player whose game lacks a
   ticked set simply has fewer parts to build with. The sets the creator has installed are
   ticked at first (owner, 2026-12-22); one that is not installed says so and is not ticked, and
-  an installed one the creator unticks says "installed, will not score", because the choice is
-  final;
+  an installed one the creator unticks says "installed, earns no points", because the choice is
+  final. One text above the ticks says what they do: "KSP's own parts always count. Tick which of these count too: a ship
+  with an unticked part on board earns no points. Players without them can still join." With the shared launch sites on, the last sentence says
+  instead that only players who have Making History can join;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time. Check repeats an end that was typed, as it was read, and says nothing of the end when the field is
@@ -1649,7 +1655,7 @@ then shows the race name,
 mode, end date and house rules, and who has joined with which look. The player enters a
 display name (a name already used in the race is refused, so messages and the board never
 show two players alike), picks their color and suit from the same four pictures as on Create (a taken one is greyed and says
-who has it; owner, 2026-12-22), and sees the site they will get. Joining creates the player's id; it is stored in the new save. Join
+who has it; owner, 2026-12-22). The page does not say which space center they will get (owner, 2026-12-29). Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
 home site, all or nothing as for Create. A joiner whose gameplay mods are not the game's reads first on the
@@ -1660,7 +1666,8 @@ summary also names the game's mods, those that are here in another version, the 
 the race name, followed by the words "Test game" when the race is one (7.12), and a set this
 install lacks is named as
 information ("Breaking Ground counts in this game; you do not have it: you can still join,
-with fewer parts"); a rival's craft built with it shows with those parts missing (7.7).
+with fewer parts"), and so is a set it has that does not count ("Breaking Ground does not count in this game and you have it: a
+ship with one of its parts on board earns no points"); a rival's craft built with it shows with those parts missing (7.7).
 
 **Gameplay mods** (owner, 2026-12-24). The gameplay mods of a game are the ones its creator has installed as it is made, all of them
 (owner, 2026-12-29: "yes, that's more reliable"; before that day the creator ticked them). A player has the same
@@ -1903,23 +1910,24 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
 - *An older backup of the save was restored:* the game plays on. Once the player flies on in it,
   the next export is a snapshot of that state, so flights made after the backup leave the race, as
   after any load of an older save (7.5). Numbering continues from what is in the folder.
-- *The save is lost for good:* Join offers "start over as" for an existing player. It makes
-  a fresh save with that player's id, site and look. Its first export lists no flights, so
-  everything that player had flown leaves the race; the dialog says so before it is
-  confirmed. Like joining, it is as open as the folder is.
+- *The save is lost for good:* the first version offers nothing for it (owner ruling 2026-12-29: anyone could wipe
+  a rival's flights with it). The player joins under another name while a seat is free. The shared folder holds only flights, milestones and
+  flags, not the save, so the user guide says to keep a copy. The setup core can still start over in a seat (a fresh save with that
+  player's id, site and look, whose first export lists no flights, so everything he had flown leaves the race); only the test lanes ask for it.
 - *The same save copied and played on two machines at once:* two games write as one player.
   Every game notices (edge case 3) and says so; nothing is merged.
 
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
 location, the player's display name and look (both cosmetic, changeable to any free one; the
 change reaches the others with the player's next standing, 6.1),
-Sync now, and status text: how far the sharing is, in one line. "Up to date" is said only when nothing
+and status text: how far the sharing is, in one line. There is no button to sync by hand in normal play, for the folder is looked at
+every minute anyway (owner, 2026-12-29); Sync now appears only when sharing has stopped and waits for the player. "Synced 3 minutes ago" is said only when nothing
 waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
 waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
 rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
 out, and the line says that instead. A folder that is named during a scene is shared in from the next one, and
-until then the line says so and Sync now is grey. Sync now also ends the two pauses that wait for
-the player: two computers wrote the same player's files (7.15), and the save is a copy (8 case 3a). It looks at the folder at once instead of within
+until then the line says so. Sync now ends the two pauses that wait for
+the player, and is there only then: two computers wrote the same player's files (7.15), and the save is a copy (8 case 3a). It looks at the folder at once instead of within
 the minute, and once more for a press that comes while a look is under way. It is grey during a rewatch, like the other buttons there, and during a flight it leaves the folder alone
 (7.5). The rivals' last shared times are in the Space Race window.
 
@@ -2397,7 +2405,7 @@ first tick afterwards works from the state it finds.
 
 **Sync ticks.** Save load, entering the Space Center or the Tracking Station, after a tree
 commit or a Re-Fly merge, a low-frequency poll in the Space Center and the Tracking Station,
-and the Sync now button. During a flight the only ticks are the one after a commit and the
+and the Sync now button (since 2026-12-29 only there in the two pauses it ends). During a flight the only ticks are the one after a commit and the
 Sync now button, and both only export; nothing is polled and no rival standing is applied
 while a vessel is flying. While copies run on the main thread (15.9; whether a copy worker
 replaces that waits on spike S8, open: question Q-18, section 13), an export during a
@@ -3130,7 +3138,11 @@ The owner's optional rule: "first to get there wins, no one-upping". It is the c
 choice at creation and off by default; normally a first can be retaken by reaching it at an
 earlier game date, and one second earlier is enough (owner, 2026-11-15; 6.6). Under the
 rule, a flight your game had seen blocks you however much earlier you fly. It is the answer
-for groups that dislike a seen date being beaten by one second. With no server and no
+for groups that dislike a seen date being beaten by one second. Create says under the switch what it does as it is
+set, and Join says the same where the rule is on (owner, 2026-12-29): off, "Once your rival hits a milestone or achievement first, rewinding and
+flying earlier can take back first place! This allows players who joined later to compete."; on, "Once your rival hits
+a milestone or achievement first, it is theirs! Rewinding and flying earlier cannot take back first place. Players who join later can only be first
+where nobody has been yet." With no server and no
 trusted clock, the rule is
 stated so that every machine computes it from the files alone, without any real-time stamp:
 
@@ -3414,7 +3426,8 @@ when they differ from the race's:
   because stock records a milestone once; only a rewind and an earlier clean arrival scores it
   (owner, 2026-11-15). The protection is a warning while Revert still works: when a flight starts
   with such a part on board, and again when one arrives later (a dock, an engineer's attach), one
-  screen message names the parts ("This flight will not score: <part names>"). It is an event that
+  screen message names the parts: "This ship earns no points: <part names>" as it leaves the launch site, and "This ship earns no more points:
+  <part names>" later, because what it reached before that keeps its points. It is an event that
   changed the flight's status. Nothing marks the parts in the editor; an editor mark would need a
   new owner exception, and the owner can ask for it later (13.C). The Space Race window lists which
   installed parts do not count in this game (7.13).
@@ -3488,13 +3501,10 @@ who has other planets than the game cannot join it (7.2).
 "first Timeline version is still the best"), and words in place of the one-letter marks.
 
 A new window, present only while a race is active (7.1), opened from a button in the main Parsek
-window. **It must look like stock KSP**, as every multiplayer screen does (owner,
-2026-12-22). It is a Parsek window on the shared table frame (A6), drawn with a skin copied from
-stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
+window. **It looks like every other Parsek window** (owner, 2026-12-29, in place of "like stock KSP" of 2026-12-22, which stays for the
+Start New window and the setup pages). It is a Parsek window on the shared table frame (A6). A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
-carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
-the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
+carry no hover text, and here the hover says why a date scores or not. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -3679,7 +3689,9 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
 - somebody writing as a player whose game is no longer running to heal it (taking over a
   seat that went quiet), or copying another player's flight files into their own folder and
   claiming the flight. Both are closed by signed standings (step A), and the second is also
-  visible without them: the same flight appears under two names.
+  visible without them: the same flight appears under two names;
+- a made-up row for a new end of the game (7.10) that names another player as its maker: any one player's file can move the end;
+- a name made to look like another player's, with letters that look the same.
 
 **Hardening, for later, in order of value.**
 
@@ -4023,7 +4035,7 @@ not taken; the reasons above are the ones to answer first.
     a race that exists, the creator neither (7.2). The same happens when I remove a mod of the game.
 33. **I fly a part that does not count.** One of a mod of the game does. One of an expansion or of ReStock+ whose set the
     creator did not tick does not: the flight flies, records and
-    shows as a ghost like any other. At launch one message says it will not score and names
+    shows as a ghost like any other. At launch one message says that the ship earns no points and names
     the part. Its milestones are on the board at 0 points with the part named in the hover;
     a later clean flight does not win them back, only a rewind and an earlier clean arrival
     does (7.12).
@@ -4514,7 +4526,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Resumed | Does the work go on? | DECIDED 2026-12-21: yes |
 | Merging | Does each task ask before it is pushed and merged? | DECIDED 2026-12-22: no; branches named `mp/...` may be pushed and merged into `multiplayer` after a review and green tests, from now on (decision card "From now on") |
 | Start New | Where does a player choose multiplayer? | DECIDED 2026-12-22: in a new window that Start New opens, Singleplayer or Multiplayer, before the window that picks the game type. It replaces the separate main menu entry of 2026-11-14, which is not built (7.1) |
-| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
+| Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window and the setup dialog, both stock popup windows. The Space Race window looks like the other Parsek windows since 2026-12-29 (7.2, 7.13) |
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
 | Loading | Which saves may a player load in a running multiplayer game? | DECIDED 2026-12-24 (in words, on a decision card): only one of the current flight, as long as it is not merged; no creator's option. A load of an older state would take back flights, flags and firsts that the others already have, and loading back and forth would make every board jump (7.16) |
 | Debris | May debris pile up in a long game? | DECIDED 2026-12-26 ("we should enforce having the auto-deletion of debris option on, so that the game does not slow down"; decision card "100 for everyone"): stock's Max Persistent Debris is at most 100 in a multiplayer game, no creator's option; a player's lower number stays (7.12) |
@@ -4532,7 +4544,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Rival flags are plaque replicas (flag model plus a click target that opens the stock plaque dialog), not real flag vessels | 7.7 |
 | An any-time replay viewer of rival flights is later; in the first build a rival flight is seen while the local clock is inside it, without the Watch camera (owner answer Q-07, 13.A) | 7.7, 7.13 |
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
-| Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
+| Moving to a new PC is copying the save folder; the first version has no "start over in my seat" for a lost save (owner, 2026-12-29) | 7.2 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
 | A rival's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
@@ -4564,7 +4576,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
-| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29) | 7.2 |
+| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); the game's mods are all the gameplay mods its creator has installed (owner, 2026-12-29); the shared launch sites have one switch, stock's, in the difficulty panel (owner, 2026-12-29) | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and Kerbin stay the shipped table's, every other planet is the creator's, and an added planet has rows on the ladder by stock's formula (R7-17) | 6.1, 7.2, 7.9 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,
@@ -5307,7 +5319,7 @@ existing module needs no registration; a new module registers with its first fil
 | Sites | `Source/Parsek/RaceWorld/RaceSites.cs` (space center move, patches), `Source/Parsek/RaceWorld/RaceScenery.cs` |
 | Looks | `Source/Parsek/RaceWorld/RaceLooks.cs` (dressing the roster); the block of the suit choice in the stock suit picker in `Patches`, reading one predicate for its greyed state and its click-block (7.4). `Source/Parsek/RaceWorld/RaceLookDresser.cs` (a rival's ghost kerbals). Every suit is stock's, so no suit files ship |
 | Setup | `Source/Parsek/Controllers/ParsekRaceSetup.cs` (create, join, continue), behind `IRaceSetupHost`, declared in `Source/Parsek/UI/RaceSetupDialog.cs`; it calls the create-and-start core `Source/Parsek/LogIO/NewSaveStarter.cs` (P10) |
-| Start New window, setup dialog, Space Race window | `Source/Parsek/Controllers/ParsekRaceMenu.cs`, `Source/Parsek/UI/RaceSetupDialog.cs`, `Source/Parsek/UI/SpaceRaceWindowUI.cs` (new drawing on the shared window chrome of A6), `Source/Parsek/UI/StockSkin.cs` (the skin copied from stock, 7.13); the saves the Continue page lists are read by `Source/Parsek/RaceWorld/RaceSaveScanner.cs` |
+| Start New window, setup dialog, Space Race window | `Source/Parsek/Controllers/ParsekRaceMenu.cs`, `Source/Parsek/UI/RaceSetupDialog.cs`, `Source/Parsek/UI/SpaceRaceWindowUI.cs` (new drawing on the shared window chrome of A6); the saves the Continue page lists are read by `Source/Parsek/RaceWorld/RaceSaveScanner.cs` |
 | Flight checks (later) | `ClaimChecks` entries; where the analyzer's rules run is decided with step B (15.4) |
 
 ### 15.13 Cost: what the feature may spend
@@ -5384,7 +5396,7 @@ itself. Named here so the phase plans carry them, not discover them:
   fields (7.2). Built as stock `PopupDialog`s they follow the stock UI scale and need no UI-scale
   host of their own; only an IMGUI fallback would need one. Spike S6 (2026-12-22) flew both at scale
   1.5 and 2: they scale and fit. The Settings window opens 280 wide, too narrow for a folder
-  path, so its Multiplayer section shows the path shortened, with the whole path in the hover and a
+  path, so its Multiplayer section shows the path shortened, with more of it in the hover and a
   button that opens the setup dialog's field to change it.
 - The stock-control annotation rules: the two race blocks on stock controls (the suit choice
   of the suit picker, 7.4, and the "allow other launch sites" option, 7.3) are clickable

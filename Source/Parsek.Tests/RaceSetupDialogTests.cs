@@ -367,24 +367,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void StartingOverIsJudgedByTheFolderAsItIsNow()
-        {
-            var host = new Host();
-            Shown dialog = OnJoinSeat(host);
-            PlayerManifest shown = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
-            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(shown));
-            // His first flight arrives while the page stands.
-            host.Shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
-            PlayerManifest now = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
-            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(now));
-        }
-
-        [Fact]
         public void AnAnswerStaysOnThePageItWasAskedOn()
         {
             Shown dialog = OnJoinSeat(new Host());
             dialog.Press(RaceSetupAct.Back);
-            Assert.NotNull(dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId));
+            Assert.True(dialog.ReadRace());
             Assert.Equal(RaceSetupText.PlayersFound(1), dialog.joinAnswer);
             // The second page says how many there are itself.
             dialog.Press(RaceSetupAct.Next);
@@ -392,7 +379,7 @@ namespace Parsek.Tests
 
             // Nor is an old answer there when the page is opened again.
             dialog.Press(RaceSetupAct.Back);
-            dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            dialog.ReadRace();
             dialog.createAnswer = dialog.changeAnswer = "old";
             dialog.Press(RaceSetupAct.Cancel);
             Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
@@ -415,14 +402,14 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void APlayerWhoIsGoneIsNotAskedAbout_AndThePageIsShownAgain(bool failsToOpen)
+        public void CheckAgainShowsThePageAnew(bool failsToOpen)
         {
             var host = new Host();
             Shown dialog = OnJoinSeat(host);
             PopupDialog before = dialog.Popup;
             host.Shared = RaceJoinPlanTests.Shared(creator: false);
             dialog.FailsToOpen = failsToOpen;
-            dialog.AskStartOver(RaceJoinPlanTests.CreatorId);
+            dialog.ReadRaceAgain(null);
             // The same page's window never stays behind with buttons that lead nowhere.
             Assert.DoesNotContain(dialog.Standing, w => ReferenceEquals(w, before));
             Assert.Equal(failsToOpen ? 0 : 1, dialog.Standing.Count);

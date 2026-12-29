@@ -9,8 +9,6 @@ namespace Parsek
     /// <summary>The Join pages (multiplayer plan R1-17).</summary>
     internal partial class RaceSetupDialog
     {
-        private const string StartOverName = "SetupStartOver";
-
         private readonly RaceJoinForm join = new RaceJoinForm();
         internal string joinAnswer = " ";
 
@@ -39,10 +37,11 @@ namespace Parsek
                 PlayerNameRow(join.DisplayName, text => join.DisplayName = text),
                 new DialogGUILabel("Your color and suit:", true),
                 SuitRow(join.Look, join.Pick, join.WhoHasLook),
-                WhiteLabel(join.Site()),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check again", () => ReadRaceAgain(null)), WhiteLabel(RaceSetupText.PlayersFound(join.PlayersFound))),
             };
+            if (join.NoRoom != null)
+                parts.Insert(parts.Count - 1, WhiteLabel(join.NoRoom));
             if (join.StillArriving)
             {
                 parts.Add(WhiteLabel(Problem("The files of a player are still on their way, so a color or a space center here can be taken.")));
@@ -50,38 +49,14 @@ namespace Parsek
             }
             foreach (string note in join.Notes())
                 parts.Add(WhiteLabel(note));
-            if (join.Players.Count > 0)
-            {
-                parts.Add(new DialogGUILabel("Lost your save? Start over as:", true));
-                parts.Add(new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
-                    join.Players.ConvertAll(NameButton).ToArray()));
-            }
             DialogGUIButton go = CallButton("Join", () => JoinNow(join.Request(), null));
             go.OptionInteractableCondition = () => join.CanJoin;
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), go));
             return parts;
         }
 
-        private DialogGUIBase NameButton(PlayerManifest player)
-        {
-            var button = new DialogGUIButton(RaceText.ForDialog(RaceText.TypedName(player.DisplayName)), () =>
-            {
-                ReadFields();
-                AskStartOver(player.PlayerId);
-            }, 104f, -1f, false)
-            {
-                textLabelOptions = new DialogGUIButton.TextLabelOptions
-                {
-                    enableWordWrapping = false,
-                    OverflowMode = TextOverflowModes.Ellipsis,
-                },
-            };
-            nameButtons.Add(button);
-            return button;
-        }
-
         /// <summary>Reads the folder into the form. False when there is no race to join; the form then keeps the last one.</summary>
-        private bool ReadRace()
+        internal bool ReadRace()
         {
             RaceJoinView view;
             RaceInstall install;
@@ -97,7 +72,7 @@ namespace Parsek
         }
 
         /// <summary>The second page over what the folder holds now, with <paramref name="reason"/>'s line when a join was refused.</summary>
-        private void ReadRaceAgain(string reason)
+        internal void ReadRaceAgain(string reason)
         {
             ReadRace();
             if (reason != null)
@@ -118,33 +93,6 @@ namespace Parsek
             }
             else
                 ReadRaceAgain(reason);
-        }
-
-        /// <summary>
-        /// The player as the folder has him now: flights he shared since the page was read are lost too.
-        /// Null, with the page's line saying why, when the folder does not give him.
-        /// </summary>
-        internal PlayerManifest ReadPlayerAgain(string playerId)
-        {
-            if (!ReadRace())
-                return null;
-            PlayerManifest player = join.Players.Find(p => p.PlayerId == playerId);
-            if (player == null)
-                joinAnswer = Problem(RaceSetupText.ForReason(RaceSetupReasons.PlayerUnknown));
-            return player;
-        }
-
-        /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
-        internal void AskStartOver(string playerId)
-        {
-            PlayerManifest player = ReadPlayerAgain(playerId);
-            if (player == null)
-            {
-                ShowOrStock(Popup);
-                return;
-            }
-            Ask(StartOverName, RaceJoinForm.StartOverWarning(player), "Start over as " + RaceText.TypedName(player.DisplayName) + "?",
-                "Start over", () => JoinNow(join.StartOverRequest(player), null), () => ShowOrStock(null));
         }
     }
 }
