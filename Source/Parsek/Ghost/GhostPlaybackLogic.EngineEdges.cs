@@ -4,25 +4,30 @@ using System.Globalization;
 
 namespace Parsek
 {
-    /// <summary>When an engine last started or stopped, in recorded time.</summary>
+    /// <summary>When an engine last started and stopped, in recorded time.</summary>
     internal struct GhostEngineEdge
     {
         /// <summary>A recorded event has told whether the engine runs.</summary>
         public bool known;
         public bool lit;
-        /// <summary>The recorded UT of the last change; NaN when the recording does not hold it (an
+        /// <summary>The recorded UT of the last start; NaN when the recording does not hold it (an
         /// engine that ran already when its first row began).</summary>
-        public double ut;
+        public double startUT;
+        /// <summary>The recorded UT of the last stop; NaN when the recording does not hold it.</summary>
+        public double stopUT;
+        /// <summary>The last stop is the one the recorder writes for an engine still burning when it
+        /// closes a row: no stop when the next row begins with the engine lit.</summary>
+        public bool rowClosed;
 
-        internal static readonly GhostEngineEdge Unknown = new GhostEngineEdge { ut = double.NaN };
+        internal static readonly GhostEngineEdge Unknown = new GhostEngineEdge { startUT = double.NaN, stopUT = double.NaN };
 
         /// <summary>
         /// Pure: seconds since the engine started (<paramref name="ignition"/>) or stopped, as the
-        /// recording tells it; NaN when it does not, or when the engine's drawn state is another one
-        /// (a part that left the ghost, an engine lit without an event).
+        /// recording tells it; NaN when it does not. Whether it still runs does not matter: Waterfall
+        /// plays a curve it began to its end (<c>EngineEventController.CheckStateChange</c>), so a
+        /// separation motor's flame outlives its burn.
         /// </summary>
-        internal double SecondsSince(bool ignition, bool drawnLit, double atUT)
-            => known && lit == ignition && drawnLit == ignition ? atUT - ut : double.NaN;
+        internal double SecondsSince(bool ignition, double atUT) => atUT - (ignition ? startUT : stopUT);
     }
 
     // The last start or stop of every engine that plays a Waterfall ignition or flameout curve (todo
@@ -59,7 +64,7 @@ namespace Parsek
                 double rowStartUT = rows[r].StartUT;
                 for (int e = 0; events != null && e < events.Count && events[e].ut <= startUT; e++)
                     if (TryGetEdgeEngine(state, events[e], out EngineGhostInfo info, out bool lit))
-                        info.startEdge = StepEngineEdge(info.startEdge, lit, events[e].ut, rowStartUT, atSplit[r]);
+                        info.startEdge = StepEngineEdge(info.startEdge, lit, events[e], rowStartUT, atSplit[r]);
             }
             RestartEngineEdges(state);
             List<PartEvent> own = traj?.PartEvents;
@@ -85,7 +90,7 @@ namespace Parsek
         internal static void ApplyEngineEdgeEvent(GhostPlaybackState state, PartEvent evt, double rowStartUT)
         {
             if (UsesEngineEdges(state) && TryGetEdgeEngine(state, evt, out EngineGhostInfo info, out bool lit))
-                info.edge = StepEngineEdge(info.edge, lit, evt.ut, rowStartUT, state.waterfallPlumes.startsAtSplit);
+                info.edge = StepEngineEdge(info.edge, lit, evt, rowStartUT, state.waterfallPlumes.startsAtSplit);
         }
 
         private static bool UsesEngineEdges(GhostPlaybackState state)
@@ -107,18 +112,31 @@ namespace Parsek
         /// of rows tells of an engine is no change when it is the seed of a row's start: that engine
         /// burned already, or never did. One exception: a row that begins at a split whose earlier rows
         /// say nothing of the engine, which therefore did not burn there and starts with the split.
+        /// An engine that a row's end put out and the next row's seed lights burned on all the time.
         /// </summary>
         internal static GhostEngineEdge StepEngineEdge(
-            GhostEngineEdge edge, bool lit, double eventUT, double rowStartUT, bool rowAtSplit)
+            GhostEngineEdge edge, bool lit, PartEvent evt, double rowStartUT, bool rowAtSplit)
         {
-            if (edge.known && edge.lit == lit) return edge;
-            bool seed = !edge.known && !(eventUT > rowStartUT + NozzleGlowSeedSlackSeconds);
-            return new GhostEngineEdge
+            if (edge.known && edge.lit == lit)
             {
-                known = true,
-                lit = lit,
-                ut = seed && !(rowAtSplit && lit) ? double.NaN : eventUT,
-            };
+                // Said again by the next row: the engine did stop there.
+                edge.rowClosed = false;
+                return edge;
+            }
+            bool atRowStart = !(evt.ut > rowStartUT + NozzleGlowSeedSlackSeconds);
+            if (lit && edge.rowClosed && atRowStart)
+                edge.stopUT = double.NaN;
+            else
+            {
+                double ut = !edge.known && atRowStart && !(rowAtSplit && lit) ? double.NaN : evt.ut;
+                if (lit) edge.startUT = ut;
+                else edge.stopUT = ut;
+            }
+            edge.known = true;
+            edge.lit = lit;
+            edge.rowClosed = !lit && evt.eventType == PartEventType.EngineShutdown
+                && evt.partName == FlightRecorder.TerminalEventPartName;
+            return edge;
         }
 
         /// <summary>
@@ -155,8 +173,9 @@ namespace Parsek
             foreach (KeyValuePair<ulong, EngineGhostInfo> kvp in state.engineInfos)
                 if (kvp.Value != null && kvp.Value.startEdge.known && parts.Count < 8)
                     parts.Add(kvp.Value.partPersistentId.ToString(CultureInfo.InvariantCulture) + ":"
-                        + (kvp.Value.startEdge.lit ? "lit@" : "off@")
-                        + kvp.Value.startEdge.ut.ToString("0.00", CultureInfo.InvariantCulture));
+                        + (kvp.Value.startEdge.lit ? "lit" : "off")
+                        + " start=" + kvp.Value.startEdge.startUT.ToString("0.00", CultureInfo.InvariantCulture)
+                        + " stop=" + kvp.Value.startEdge.stopUT.ToString("0.00", CultureInfo.InvariantCulture));
             return string.Join(",", parts.ToArray());
         }
 

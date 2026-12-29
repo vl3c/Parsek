@@ -146,6 +146,49 @@ namespace Parsek.Tests
             Near(0, At(Bind(Ghost(), burning), burning, 100.5));
         }
 
+        // An undock or an EVA under thrust: the recorder closes the row with a shutdown of its own for each
+        // engine still burning, and the next row begins with the engine lit.
+        [Fact]
+        public void AnEngineThatBurnsThroughARowsEnd_NeverStopped()
+        {
+            Recording Closed(double endUT, params PartEvent[] events)
+            {
+                Recording row = Row(100, endUT, events);
+                row.PartEvents.AddRange(FlightRecorder.EmitTerminalEngineAndRcsEvents(
+                    new HashSet<ulong> { FlightRecorder.EncodeEngineKey(Pid, 0) }, null, null, null, endUT - 0.02, "Recorder"));
+                Assert.Equal(PartEventType.EngineShutdown, row.PartEvents.Last().eventType);
+                return row;
+            }
+            Recording after = Row(200, 400, On(200), Off(300), On(320));
+            GhostPlaybackState Next(Recording before, bool ignition = true)
+                => Bind(Ghost(ignition), after, split: r => r == after ? before : null);
+            Recording longBurn = Closed(200, Off(100), On(110));
+            GhostPlaybackState g = Next(longBurn);
+            Near(0, At(g, after, 201));
+            Near(0.25, At(g, after, 321));
+            // Lit inside the curve: it goes on with it. Its true stop still counts.
+            Near(0.5, At(Next(Closed(200, Off(100), On(199))), after, 201));
+            Near(0, At(Next(longBurn, ignition: false), after, 201));
+            Near(0.25, At(Next(longBurn, ignition: false), after, 301));
+            // The next row says the engine is off: it stopped with the cut, and a later start is one.
+            Recording off = Row(200, 400, Off(200), On(200.3));
+            Near(0.25, At(Bind(Ghost(false), Row(200, 400, Off(200)), split: r => longBurn), Row(200, 400, Off(200)), 201));
+            Near(0.25, At(Bind(Ghost(), off, split: r => r == off ? longBurn : null), off, 201.3));
+        }
+
+        // Waterfall plays an ignition curve to its end; Pasiphae's motor burns 2.7 s of its 4 s.
+        [Fact]
+        public void AMotorThatBurnsOutInsideTheCurve_KeepsItsFlameToTheEndOfIt()
+        {
+            Recording rec = Row(100, 300, Off(100), On(150), Off(152.7));
+            GhostPlaybackState g = Bind(Ghost(), rec);
+            Near(0.875, At(g, rec, 153.5));
+            Near(0, At(g, rec, 155));
+            // The stage is cut off after the burnout: its own recording goes on with the flame.
+            Recording stage = Row(153, 260, Off(153));
+            Near(0.875, At(Bind(Ghost(), stage, split: r => r == stage ? rec : null), stage, 153.5));
+        }
+
         // A cut within the curve: the later row goes on where the earlier one stopped.
         [Fact]
         public void ARowCutInTheMiddleOfTheCurve_GoesOnWithIt()
@@ -213,14 +256,13 @@ namespace Parsek.Tests
             Near(0, Curve(g, 201));
         }
 
-        // An engine put out without an event (its part left the ghost) plays no curve.
         [Fact]
-        public void AnEnginePutOutWithoutAnEvent_PlaysNothing()
+        public void AnEngineWhosePartLeftTheGhost_PlaysNothing()
         {
             Recording rec = Row(100, 300, Off(100), On(150));
             GhostPlaybackState g = Bind(Ghost(), rec);
             Near(0.25, At(g, rec, 151));
-            g.engineInfos.Values.First().currentPower = 0f;
+            GhostPlaybackLogic.ClearTrackedEnginePowerForPart(g, Pid);
             Near(0, Curve(g, 151));
         }
 

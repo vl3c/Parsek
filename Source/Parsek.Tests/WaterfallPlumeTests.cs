@@ -354,14 +354,14 @@ namespace Parsek.Tests
             WaterfallPlumeEval.Update(set, At(49.9));
             Assert.False(set.anyVisible);
             engine.currentPower = 1f;
-            engine.edge = new GhostEngineEdge { known = true, lit = true, ut = 50.0 };
+            engine.edge = new GhostEngineEdge { known = true, lit = true, startUT = 50.0, stopUT = double.NaN };
             WaterfallPlumeEval.Update(set, At(50.1));
             Near(1, Bright(set));
             WaterfallPlumeEval.Update(set, At(50.5));
             Assert.InRange(Bright(set), 0.05f, 0.95f);
             for (int i = 1; i < 20; i++) { WaterfallPlumeEval.Update(set, At(51.0 + 0.1 * i)); Assert.False(set.anyVisible); }
 
-            engine.edge.ut = double.NaN;
+            engine.edge.startUT = double.NaN;
             WaterfallPlumeEval.Update(set, At(50.1));
             Assert.False(set.anyVisible);
         }

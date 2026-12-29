@@ -278,7 +278,7 @@ namespace Parsek
         {
             EngineGhostInfo engine = controller.engine;
             double age = engine != null
-                ? engine.edge.SecondsSince(controller.plan.onIgnition, engine.currentPower > 0f, ut) : double.NaN;
+                ? engine.edge.SecondsSince(controller.plan.onIgnition, ut) : double.NaN;
             float at = age >= 0.0 && age <= controller.plan.eventDuration ? (float)age : 0f;
             float value = WaterfallLightFxPlan.EvaluateCurve(controller.plan.curve, at);
             if (Math.Abs(value - controller.values[0]) < Epsilon) return false;

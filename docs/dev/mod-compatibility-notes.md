@@ -1605,7 +1605,8 @@ from the decompiled Waterfall 0.11:
   "on" is a power above 0. Gimbal reads 0. The response rates, legacy config upgrades, B9 `MODULE` rules
   and part variants apply as on the real part.
 - An ignition or flameout curve is read at the recorded seconds since the engine last started or stopped
-  (`GhostEngineEdge`; todo WATERFALL-CURVE-AT-SEPARATION). A recording that begins at a separation takes
+  (`GhostEngineEdge`; todo WATERFALL-CURVE-AT-SEPARATION), to its end, as Waterfall plays it, whether the
+  engine still burns or not. A recording that begins at a separation takes
   that time from the pieces before it and the ship it came off, else from the separation. It is unknown,
   and no curve plays, for an engine already burning where a launch, a dock or a Re-Fly attempt begins.
 - An effect with a particle asset, `UVOFFSETMODIFIER` or a `custom` / `velocity` / unknown controller is
