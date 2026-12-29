@@ -1,0 +1,137 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 9000
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bob-camp-1
+			tree = tree-bob-camp-1
+			startUT = 50
+			endUT = 1400
+			prec = 18f4c107f856c6a6
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-camp-2
+			tree = tree-bob-camp-1
+			startUT = 1401.76
+			endUT = 1460
+			prec = 28835df918288ff9
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-tug-1
+			tree = tree-bob-tug-1
+			startUT = 1000
+			endUT = 2000
+			prec = f81874b6a5a32ff4
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-tug-2
+			tree = tree-bob-tug-1
+			startUT = 2001.34
+			endUT = 9000
+			prec = f1fd3e64bff5fd86
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bob-camp-1
+			hash = b1227928fcc3384f
+			proof = 5d572850a99b73b3e21dbc294a97ee6e02f816c2c9a87b7666fd1143758224c6
+		}
+		TREE
+		{
+			id = tree-bob-tug-1
+			hash = 6eae90bfac12e1f0
+			proof = 72b129e7d16973e268c9a41a6afcce7765267cad3a0791936ab5bdecdca335a5
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bob-tug-1
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bob-camp-2
+			fromUT = 1460
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = bob-tug-2
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bob-camp-1
+			name = Bob Camp
+		}
+		VESSEL
+		{
+			id = bob-camp-2
+			name = Bob Camp
+		}
+		VESSEL
+		{
+			id = bob-tug-1
+			name = Bob Tug
+		}
+		VESSEL
+		{
+			id = bob-tug-2
+			name = Bob Tug
+		}
+		MISSION
+		{
+			id = tree-bob-camp-1
+			name = Bob Camp
+		}
+		MISSION
+		{
+			id = tree-bob-tug-1
+			name = Bob Tug
+		}
+	}
+}
+// parsek-proof 2007 07e9a1dc7800a7d00a76a9a64def5e719927a3fb9b3e479e8fc7917bd3c431f8

@@ -109,6 +109,7 @@ namespace Parsek.Tests
             Assert.Equal("Kerbin/Orbit@1200:bela-orbit/2 Mun/Landing@70200:bela-lander/3 ReachedSpace@220:bela-hop/1", dates("holder-gen3", 1));
             Assert.Equal("Kerbin/Orbit@1200:ada-station/1 Mun/FlagPlant@70300:ada-lander/3 Mun/Flyby@38513:ada-mun/2 Mun/Landing@70200:ada-lander/3", dates("rival-station", 0));
             Assert.Equal("Kerbin/Orbit@1200:bob-station/1 Mun/FlagPlant@24300:bob-lander/2 Mun/Landing@24200:bob-lander/2", dates("friend-nearby", 1));
+            Assert.Equal("Kerbin/Orbit@1200:bob-tug-1/1", dates("rival-pauses", 1));
             Assert.Equal("Kerbin/Orbit@114200:cora-1/2 ReachedSpace@27760:cora-0/1", dates("weeks-away", 2));
             Assert.Equal("Kerbin/Orbit@117200:dan-1/2 Mun/FlagPlant@808500:dan-9/10 Mun/Landing@808400:dan-9/10 ReachedSpace@30760:dan-0/1", dates("weeks-away", 3));
         }

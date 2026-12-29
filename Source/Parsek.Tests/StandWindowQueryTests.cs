@@ -251,6 +251,40 @@ namespace Parsek.Tests
             Assert.Equal("a 100-400, b 450-", Stands());
         }
 
+        /// <summary>
+        /// A drive that the mod BonVoyage made is stored between two visits without an ending. Only a vessel snapshot
+        /// says that the rover stood at its end until the next visit.
+        /// </summary>
+        [Theory]
+        [InlineData(true, "drive 100-400, visit 450-")]
+        [InlineData(false, "visit 450-")]
+        public void APieceWithoutAnEnding_FlownOnMuchLater_StandsByItsSnapshotOnly(bool hasSnapshot, string stands)
+        {
+            Recording drive = Flight("drive", 10, 100, null), visit = Flight("visit", 400, 450);
+            if (!hasSnapshot)
+                drive.VesselSnapshot = null;
+            Branch(Tree(drive, visit), BranchPointType.VesselSwitchContinuation, 400, drive, visit);
+            Assert.Equal(stands, Stands());
+        }
+
+        /// <summary>
+        /// A recorded flight whose link names the first piece as the parent of the flight 3,349,028 s later. The last
+        /// piece ended in orbit of Duna, and the ship is there in between.
+        /// </summary>
+        [Fact]
+        public void ARecordedShipFlownOnMuchLater_IsThereInBetween()
+        {
+            string save = System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded");
+            foreach (ConfigNode node in FixtureCorpus.ScenarioNode(save).GetNodes("RECORDING_TREE"))
+                trees.Add(RecordingTree.Load(node));
+            ers.AddRange(trees.SelectMany(t => t.Recordings.Values));
+            List<StandWindow> windows = StandWindowQuery.Compute(ers, trees, els);
+            Assert.DoesNotContain(windows, w => w.Flight.RecordingId == "ffffab0a00b743a89ae829aa3c83cc92");
+            StandWindow window = Assert.Single(windows, w => w.Flight.RecordingId == "cc8ec5e4c95a42c697120751599de426");
+            Assert.Equal(49217513.67, window.FromUT, 1);
+            Assert.Equal(52566541.37, window.UntilUT, 1);
+        }
+
         /// <summary>The pieces of one flight follow each other at once; a flight added later does not.</summary>
         [Fact]
         public void PiecesOfAFlight_LeaveNothing_ButTheLastPieceOfAnEarlierFlightDoes()

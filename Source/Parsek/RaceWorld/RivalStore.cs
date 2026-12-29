@@ -186,6 +186,7 @@ namespace Parsek
                 }
                 bytesLeft -= bytes.Length;
                 RivalFlightLoader.TryReadHeaders(bytes, standing, tree, bodies, out List<RivalFlightHeader> headers, out _);
+                RivalPauses.Find(headers);
                 foreach (RivalFlightHeader read in headers)
                 {
                     RivalFlightHeader header = read;

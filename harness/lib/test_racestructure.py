@@ -100,6 +100,7 @@ class CleanFolderTests(_Base):
             "rival-hurrying-loop": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "rival-led-in-route": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "rival-long-stay": [(0, 1, 1, 1, 0, 0, 0, 0)],
+            "rival-pauses": [(0, 0, 0, 0, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "rival-tour-route": [(0, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],

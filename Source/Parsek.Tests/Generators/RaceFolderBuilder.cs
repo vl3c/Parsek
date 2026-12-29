@@ -175,6 +175,8 @@ namespace Parsek.Tests.Generators
     internal sealed class RacePlayerBuilder
     {
         private const string Own = "own/";
+        // Linux only: a folder in memory.
+        private const string InMemory = "/dev/shm";
 
         private readonly RaceFolderBuilder race;
         private readonly PlayerManifest joined;
@@ -267,7 +269,9 @@ namespace Parsek.Tests.Generators
         {
             if (RecordingStore.CommittedRecordings.Count + RecordingStore.CommittedTrees.Count + Ledger.Actions.Count > 0)
                 throw new InvalidOperationException("the export reads the whole model: build the race folder before the test's own model");
-            string save = Path.Combine(Path.GetTempPath(), "parsek-race-folder-" + Path.GetRandomFileName());
+            // The mod flushes every file it writes to the device. In memory, where there is such a folder, that costs nothing:
+            // on a busy disk the thousand files of the largest race took 14 s.
+            string save = Path.Combine(Directory.Exists(InMemory) ? InMemory : Path.GetTempPath(), "parsek-race-folder-" + Path.GetRandomFileName());
             string rootBefore = RecordingPaths.SaveRootOverrideForTesting;
             bool quietBefore = ParsekLog.SuppressLogging;
             ParsekLog.SuppressLogging = true;

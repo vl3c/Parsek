@@ -2120,7 +2120,7 @@ are refused there (`Patches/RaceCheatBlockPatches.cs`). As built: `docs/dev/plan
 
 ---
 
-## MP-RIVAL-BREAKUP-WHOLE-SHIP: a rival's ship that breaks up piece by piece explodes whole at every step [OPEN, minor; found 2026-12-28 while merging main]
+## MP-RIVAL-BREAKUP-WHOLE-SHIP: a rival's ship that breaks up piece by piece explodes whole at every step [MERGED 2026-12-29 (PR 4036), not seen in a flight; found 2026-12-28 while merging main]
 
 What: BREAKUP-EXPLODES-THE-WHOLE-SHIP-EACH-STEP is fixed for the player's own timeline by `BreakupCarriedParts.OfEnding`, which needs the recording and its tree. A rival's flight is
 no `Recording`, so its engine is built with no resolver and the ship explodes whole and shows again smaller, as every ship did up to 1.0.6.
@@ -2155,10 +2155,10 @@ time (`Missions/PlainLoops.cs`, `RaceCore/StandingCodec.Loops.cs`, `RaceWorld/Ri
 - Built too (part 6, 2026-12-27): loops and routes that start at a station. 90 of the 167 routes and 51 of the 76 committed loops are told.
 - Built too (part 7, 2026-12-27): routes to and from bases on the ground, and routes that dock more than once (`HIDES` in a `LOOP`). 146 of the 167 routes are told.
 - Built too (part 8, 2026-12-27): ships that stay docked for long (`RivalFlight.KeepNear`). 150 of the 167 routes are told. Open: 2 routes with two turns at one body (`tilted-turn`), 6 led along the station's orbit, 2 that fly beside another ship (`station-stay`, a made-up one), 2 tours. A launch from a base that was moved since is left out.
-- Built too (part 9, 2026-12-27): ships that fly faster or slower to meet their station (`hurry` in a `LAUNCH`, `Core/StationHurry.cs`, `RaceWorld/RivalFlight.Hurry.cs`). 154 of the 167 routes and 56 of the 76 committed loops are told. `RACE-58` is written for one and has not flown.
+- Built too (part 9, 2026-12-27): ships that fly faster or slower to meet their station (`hurry` in a `LAUNCH`, `Core/StationHurry.cs`, `RaceWorld/RivalFlight.Hurry.cs`). 154 of the 167 routes and 56 of the 76 committed loops are told. `RACE-58` shows one in the game (green 2026-12-29).
 - With main's loop rules of 1.0.7 (merged 2026-12-28) a loop round one planet has one ship under way, so 67 of the 76 committed loops are told. The flight's own ships are on the unit's list of vessels drawn as recorded since then; they are no stations (`PlainLoops.FliesToOneAsRecorded`). A late ship whose flight ends at the dock is
   wholly beside its station earlier than the plan has it (`LoopStationAnchor.HandOverEndOf`), and it is told so. Open: `refly-autopilot` (`shorter-than-the-flight`), `rover-relay-c` (`station-on-the-ground`).
-- Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. `RACE-59` is written for one and has not flown.
+- Built too (part 10, 2026-12-28): ships led in along their station's orbit (`along` in a `BESIDE`). 71 of the 76 loops and 159 of the 167 routes are told. `RACE-59` shows one in the game (green 2026-12-29).
 - Built too (part 11, 2026-12-28): tours, two turns at one tilted body, a ship beside a vessel of its own flight named by number alone, and a fast pass of a light moon. 73 of the 76 loops and 167 of the 168
   routes are told. Open: `station-stay-recorded` as a route, whose ship waits on an orbit while it is on the way from one station over to the next (`beside-another-ship`). `RACE-53` flies a tour (a route past Eve to Duna).
 - With main's work of 2026-12-28 (merged that day) 74 of the 76 loops are told: `refly-autopilot` no longer counts as several ships at once (LOOP-OVERLAP-BY-ROUNDING).
@@ -2612,7 +2612,7 @@ during the test, so part of it may be noise. Next: the per-phase budget lines of
 
 ---
 
-## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
+## ~~MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground~~ [FIXED 2026-12-29 (PR 4036), green on run `2026-12-29_0326`; found in R3W-09's first flight, 2026-12-23]
 
 An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
 where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
@@ -2622,11 +2622,11 @@ height: a rival with another terrain detail setting can stand a little in or ove
 Built 2026-12-29, PR 4036: `RivalGroundLift` makes the same plan from the rival's
 flight and adds it over the last 30 s before the ship stands, once for each launch of a looped ship. Nothing is added where the
 samples stop short of the landing (`ends-elsewhere`), nor for a launch that comes down more than 100 m from where the flight did
-(`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`. Not seen in a flight.
+(`lands-elsewhere`): the recorded ground height is not of that place. Proof: `RivalGroundLiftTests`; `RACE-37` lifted the rival's lander on the Mun by 3.89 m.
 
 ---
 
-## MP-RIVAL-ORBIT-JOIN: a rival's ship far out can jump a few hundred metres where its points end and its orbit begins [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## ~~MP-RIVAL-ORBIT-JOIN: a rival's ship far out can jump a few hundred metres where its points end and its orbit begins~~ [FIXED 2026-12-29 (PR 4036), green on runs `2026-12-29_0330` and `2026-12-29_0340`; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
 
 Main joins an orbit to the points recorded beside it (`OrbitPointJoin`, PROBE-JUMPS-300M-FROM-ITS-STAGE), but only for a
 `Recording`: `ParsekFlightGhostPositioner.OrbitJoinOf` casts the trajectory, and a rival's flight is a `RivalFlight`. Near
@@ -2636,16 +2636,71 @@ Built 2026-12-29, PR 4036: `OrbitJoinRequest` takes an `IOrbitsJoinPoints`, whic
 `Recording` and a `RivalFlight` are, so one rule serves both. What a rival left on an orbit counts as past the end of its flight.
 A ship docked with a station he left is moved as far as the station is drawn moved.
 So both are drawn a little off from where the owner sees them, whose station is a vessel on its plain orbit: 76 m, 39 m and 19 m in three committed flights, under 2 m in 13. Proof: `OrbitPointJoinTests`,
-`RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`). Not seen in a flight.
+`RivalListedLaunchTests` (`DockedWithAStationHeLeft_...`); `RACE-46` joined at 0.00 m, `RACE-53` at 0.00 to 0.29 m and at Duna at 10.74 m.
 
 ---
 
-## MP-RIVAL-CONTINUATION-COAST: a rival's ship is not drawn between two of its flights [OPEN, minor; found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+## MP-RIVAL-ICON-AT-A-NEW-BODY: the map icon of a rival's looped ship can blink aside as it leaves for the Sun [OPEN, minor; found in RACE-53's log, 2026-12-29]
 
-An own ship whose recording ended in orbit coasts on until the recording that takes it over begins (`ContinuationCoast`,
-the policy of the own lane). A rival's ship in orbit is a leftover between its flights: on the map and in the Tracking Station at once, and
-near by only once the leftover is built (`RivalLeftover`), so a short blank is possible where one flight ends and the
-next begins. The link from one flight to the next is there since MP-RIVAL-SEAM-BLANK (`RivalSeams`).
+The last sample of the way out of a planet is already told round the Sun. The launch's own orbit there is aimed anew, but that one sample
+is written as recorded and turned with the planet's part, so in run `2026-12-29_0340` it was 2.5 million km (about 10 degrees round the Sun)
+from the orbit that begins at the same moment. While the clock runs fast the icon stood there for about 0.2 s, until the map had the new
+orbit; then it is right. The ship itself is drawn on the orbit. Not looked at: whether the player's own loop does the same.
+
+Fix idea: where a part ends on a sample of another body and an orbit of the launch's own follows, leave that sample out (`RivalFlight.AddRecorded`).
+
+---
+
+## ~~MP-RIVAL-CONTINUATION-COAST: a rival's ship is gone for a moment between two pieces of its flight~~ [BUILT 2026-12-29, flown green (RACE-60); found joining main 1.0.7 into `multiplayer`, 2026-12-27]
+
+A flight whose recording is in pieces can have time between two of them that nobody recorded. The player's own ship coasts on its
+orbit up to the next piece, stands on the ground for as long as it lasts, and stands anywhere else for up to 5 seconds
+(`ContinuationCoast`, `SeamCarry`). A rival's ship was gone until the next piece began, where the piece before the pause does not say
+how it ended. That is so where the optimizer cuts one recording at a hole in it. In 324 collected saves there are 8 such pauses, of 0.54 to 1.76 s
+("Mun 6 - SPL" 1.34 s in space, ship "A" 1.76 s on the ground); a ship flown on within 10 s goes on in the same recording, so up to about
+10 s can happen. A long pause was drawn before: a ship flown on later is appended to a piece that keeps its ending (6 seen, 1.3 to 234 s in orbit),
+and a piece that ended in orbit or on the ground is shared as a ship left behind (`StandWindowQuery`). For such a piece this
+matters only in a pause shorter than the second a ship has to stand to count as left behind.
+
+Fix: `RivalPauses` finds these pauses in the mission's tree file and tells the piece when its flight goes on; as its files are opened it
+is drawn on by the same three rules, in flight, on the map and in the Tracking Station, and the next piece takes over the ghost as at a cut
+(`RivalSeams`). A craft that leaves the body's reach in the pause is drawn to its edge, and one in a pause gives way to flights under way.
+No pause is seen where a piece in between cannot be played here. Not told: a stand of up to 5 seconds after an orbit that comes down with no
+sample at its end, and after a piece that was committed as destroyed and flown on. Not in a looped flight, whose launches are told
+by their owner's game. Proof: `RivalPausesTests`; in the game the lane `RACE-60`: on its first flight both pauses were drawn in every
+frame and both next pieces took over, and it was red on another fault, SEAM-FIRST-FRAME-HELD-BACK. Its second flight (`2026-12-29_0640`) saw the
+same without that fault, and was red on a step the lane did not have. Its third (`2026-12-29_1428`) is green: no blank frame, both jumps 0.00 m.
+
+---
+
+## ~~SEAM-FIRST-FRAME-HELD-BACK: a ghost steps back for one frame where one recording ends and the next begins~~ [FIXED 2026-12-29, seen in the game; found by the first flight of RACE-60; main has it too]
+
+A ghost that appears within 0.02 s of the start of its recording is drawn at that start for its first frame
+(`GhostPlaybackEngine.ResolveVisiblePlaybackUT`, commit cf5e6dac32), so that a stage that has just come off does not appear ahead of the ship. The piece that goes on
+from another one got the same rule, though the ship was drawn at the present the frame before. RACE-60 (run `2026-12-29_0446`) saw a rival's
+tug 21.59 m off for one frame: the piece starts at 2001.34, the frame was 2001.35059, and the tug flies at 2038 m/s. By reading it is so for the player's own
+ghosts as well, up to 0.02 s of flight: 40 m in a low orbit, nothing on the ground.
+
+Fix: a ghost that takes over at such a change (`spawnedAtChainSeam`) is drawn at the present. A new ghost keeps the rule, so does debris that was hidden
+on its seed bridge, and so does a later round of a loop: the flag outlives the round, and such a round starts anew. Not changed: a kerbal who leaves a seat
+(`spawnedAtSeatDismount`), whose first frame is held the same way. Proof: `GhostPlaybackEngineTests`, `GhostSeamHandoverTests`; in the game RACE-60, run
+`2026-12-29_0640`: 0.00 m over 2143 frames (that run is red on a step the lane did not have), and green in `2026-12-29_1428`: 0.00 m over 2137 frames.
+
+---
+
+## MP-RIVAL-ROVER-GONE-AFTER-A-DRIVE: a rival's rover is gone from the end of a BonVoyage drive until its player's next visit [FOUND 2026-12-29 by reading, not seen in the game; needs main's BonVoyage support joined into `multiplayer`; OPEN]
+
+Main stores a drive of the mod BonVoyage as a recording between two visits, without an ending and without a vessel snapshot
+(`AwayDriveInsert.AddDriveBefore`). In the run of lane PP-131 the drive ended at 1213.5 s and the visit began at 5005.0 s: 3791.5 s in
+which the rover stood there. `StandWindowQuery` finds no ship left behind without an ending or a snapshot that says "landed", and `RivalPauses` looks
+at the pieces of a chain only, not at a flight added later. By reading, the player's own replay drops the ghost at the end of the drive too:
+`TryStartContinuationCoast` wants an ending and an orbit. So this belongs to main first, and a drive that says it ended on the ground would do for rivals.
+Main's PR 4051 makes a drive's recording reach from visit to visit: it still has no ending, but no time is left open. Check this entry against it when
+`multiplayer` takes main in.
+
+Not touched by it: every other flight added later. In 324 collected saves the piece before it has an ending (55 in orbit, 5 landed, 1 splashed),
+so the ship is shared as left behind. Test: `StandWindowQueryTests.APieceWithoutAnEnding_FlownOnMuchLater_StandsByItsSnapshotOnly` and, on a
+recorded flight with 3,349,028 s in between, `ARecordedShipFlownOnMuchLater_IsThereInBetween`.
 
 ---
 

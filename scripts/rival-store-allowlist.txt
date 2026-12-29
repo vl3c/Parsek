@@ -25,6 +25,7 @@ Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs what happens around a rival ghost
 Source/Parsek/RaceWorld/RivalLoopShip.cs which launch of a looped flight a date asks for
 Source/Parsek/RaceWorld/RivalPlaces.cs the flights a scene draws, with the launch of each looped one
 Source/Parsek/RaceWorld/RivalBreakups.cs which parts of a ship that broke up fly on in other flights
+Source/Parsek/RaceWorld/RivalPauses.cs how a ship gets through a pause nobody recorded
 Source/Parsek/RaceWorld/RivalSeams.cs which flight a ship goes on in where one ends
 Source/Parsek/RaceWorld/RivalLeftover.cs what a flight left behind, and until when
 Source/Parsek/RaceWorld/RivalLeftoverRange.cs which leftovers are near enough to open

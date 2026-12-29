@@ -865,7 +865,7 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `load-rule` (multiplayer R1-29, claimed by RACE-28-older-saves-refused): F9 and the Load windows open only a
 # save made in a flight that still has every merged flight of the game.
 # What an evening of friends does beside that (docs/dev/plans/multiplayer/r7-owner-review.md section 6):
-# `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39, RACE-46, RACE-47 and RACE-49 to RACE-51): a rival's ship near the player's own, in orbit, on
+# `beside-a-rival` (claimed by RACE-36, RACE-37, RACE-39, RACE-46, RACE-47, RACE-49 to RACE-51 and RACE-60): a rival's ship near the player's own, in orbit, on
 # the Mun and on one launch pad. `long-absence` (RACE-38-back-after-weeks): thirty flights of three rivals taken in
 # at one look and played over 45 days. `look-change` (RACE-39-shared-pad-new-suit): a player's new name and suit
 # as the other player has them. `science-game` (RACE-40-science-game and RACE-52a1-first-hop, RACE-52a2-engineering,

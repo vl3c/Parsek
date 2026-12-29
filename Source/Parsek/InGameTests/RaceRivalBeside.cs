@@ -23,7 +23,7 @@ namespace Parsek.InGameTests
         private const double MaxOffMeters = 1.0;
 
         [InGameTest(Category = "RaceRivalBeside", Scene = GameScenes.FLIGHT,
-            Description = "In a running race, a rival's ship within 2 km of the player's own: it is drawn in every frame of five seconds, and over the end of its flight when that is near, and its place seen from the player's ship changes by a straight drift, with no jump over a metre between two frames")]
+            Description = "In a running race, a rival's ship within 2 km of the player's own: it is drawn in every frame of five seconds, and over the end of its flight, or the end of a pause before the next piece of it, when that is near, and its place seen from the player's ship changes by a straight drift, with no jump over a metre between two frames")]
         public IEnumerator ShipBesideOursFliesSmoothly()
         {
             RaceTestContext.RequireSession();
@@ -44,15 +44,24 @@ namespace Parsek.InGameTests
 
             RivalFlight flight = lane.Flights[slot];
             double begin = Planetarium.GetUniversalTime();
-            double ahead = flight.FlightEndUT - begin;
+            // In a pause (RivalPauses) its own end is over, and the next piece takes its ghost over at the end of the pause.
+            double end = flight.FlightEndUT > begin ? flight.FlightEndUT : flight.EndUT;
+            double ahead = end - begin;
             bool overEnd = ahead > 0.0 && ahead < EndAheadSeconds;
-            double stop = overEnd ? flight.FlightEndUT + PastEndSeconds : begin + WatchSeconds;
+            double stop = overEnd ? end + PastEndSeconds : begin + WatchSeconds;
+            int next = NextPiece(lane, flight);
+            bool goesOnInNext = false;
             var seen = new List<KeyValuePair<double, Vector3d>>();
             int blank = 0;
             while (Planetarium.GetUniversalTime() < stop)
             {
                 if (TryOffset(lane, slot, out Vector3d offset))
                     seen.Add(new KeyValuePair<double, Vector3d>(Planetarium.GetUniversalTime(), offset));
+                else if (next >= 0 && Planetarium.GetUniversalTime() >= end && TryOffset(lane, next, out offset))
+                {
+                    seen.Add(new KeyValuePair<double, Vector3d>(Planetarium.GetUniversalTime(), offset));
+                    goesOnInNext = true;
+                }
                 else
                     blank++;
                 yield return new WaitForEndOfFrame();
@@ -69,13 +78,28 @@ namespace Parsek.InGameTests
                 swing = Math.Max(swing, (seen[i].Value - first.Value - drift * (seen[i].Key - first.Key)).magnitude);
             }
             string report = string.Format(CultureInfo.InvariantCulture,
-                "rec={0} away={1:F0} frames={2} blank={3} jump={4:F2} swing={5:F2} drift={6:F2} overEnd={7}",
-                flight.Header.RecordingId, first.Value.magnitude, seen.Count, blank, jump, swing, drift.magnitude, overEnd ? "true" : "false");
+                "rec={0} away={1:F0} frames={2} blank={3} jump={4:F2} swing={5:F2} drift={6:F2} overEnd={7} next={8}",
+                flight.Header.RecordingId, first.Value.magnitude, seen.Count, blank, jump, swing, drift.magnitude, overEnd ? "true" : "false",
+                goesOnInNext ? lane.Flights[next].Header.RecordingId : "none");
             ParsekLog.Info("TestRunner", "RaceRivalBeside measured: " + report);
             InGameAssert.AreEqual(0, blank, "It is drawn in every frame, " + report);
             InGameAssert.IsTrue(jump <= MaxOffMeters, "It does not jump, " + report);
             InGameAssert.IsTrue(swing <= MaxOffMeters, "It does not swing, " + report);
             ParsekLog.Info("TestRunner", "RaceRivalBeside OK: " + report);
+        }
+
+        /// <summary>The piece of the same flight that begins where this one is drawn to; -1 for none.</summary>
+        private static int NextPiece(ParsekFlightRivalLane lane, RivalFlight flight)
+        {
+            RivalFlightHeader header = flight.Header;
+            for (int i = 0; i < lane.Flights.Count && !string.IsNullOrEmpty(header.ChainId); i++)
+            {
+                RivalFlight other = lane.Flights[i];
+                if (other.CopyOf == null && other.Header.PlayerId == header.PlayerId && other.Header.TreeId == header.TreeId && other.Header.ChainId == header.ChainId
+                    && other.Header.ChainBranch == header.ChainBranch && other.Header.ChainIndex > header.ChainIndex && Math.Abs(other.StartUT - flight.EndUT) <= SeamCarry.MaxGapSeconds)
+                    return i;
+            }
+            return -1;
         }
 
         private static int Nearest(ParsekFlightRivalLane lane)

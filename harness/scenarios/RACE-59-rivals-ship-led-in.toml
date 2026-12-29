@@ -5,7 +5,7 @@ tier = "operator"
 # A RIVAL'S ROUTE SHIP THAT IS LED IN ALONG ITS STATION'S ORBIT ROUND DUNA (multiplayer R7-12;
 # docs/dev/plans/multiplayer/r7-owner-review.md, "ships led in along their station's orbit"; rules
 # docs/dev/route-and-loop-rules.md sections 8 and 9; design docs/dev/design-competitive-multiplayer.md 7.7).
-# AUTHORED 2026-12-29, never flown.
+# LIVE-PROVEN on its first flight, 2026-12-29_0352.
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-led-in-route`). The way of her second ship is turned for its launch,
 # and the station is not where that way leads, so for the last half hour the ship is led in along the station's orbit.

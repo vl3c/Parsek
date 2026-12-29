@@ -305,6 +305,7 @@ namespace Parsek
                     },
                     InverseRotThresholdAltitude = body.inverseRotThresholdAltitude,
                     SphereOfInfluence = body.sphereOfInfluence,
+                    AtmosphereTop = body.atmosphere ? body.atmosphereDepth : 0.0,
                 };
             }
             return null;

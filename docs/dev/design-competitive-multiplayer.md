@@ -2561,6 +2561,8 @@ Rival ghosts play at the game dates they were recorded, against the local player
   - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
     (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
     would meet on its orbit is not seen either; its owner's game shows both.
+  - Between two recorded pieces of one flight a rival's ship is drawn as the owner's own ghost is: on its orbit when that stays
+    up, on the ground where it stands, anywhere else where it was for up to 5 seconds.
   - When a scene holds as many ghosts as it may (24), eight places are kept for flights under way, so parked
     stations never keep a launch from being seen.
   - A craft whose last recorded place is more than 1 km from the place where it came to rest has its icon at the

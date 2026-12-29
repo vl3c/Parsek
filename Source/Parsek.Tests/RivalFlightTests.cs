@@ -154,8 +154,9 @@ namespace Parsek.Tests
             var header = (RivalFlightHeader)boxed;
             header.TerminalStateValue = TerminalState.Destroyed;
             header.EndpointPhase = RecordingEndpointPhase.SurfacePosition;
-            // It moves the end (RivalLeftoverTests).
+            // They move the end (RivalLeftoverTests, RivalPausesTests).
             header.LeftoverUntilUT = null;
+            header.GoesOnUT = null;
             IPlaybackTrajectory f = new RivalFlight(header);
 
             foreach (PropertyInfo member in typeof(IPlaybackTrajectory).GetProperties())

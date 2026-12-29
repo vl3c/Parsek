@@ -196,7 +196,7 @@ namespace Parsek
 
         // A ship that ended on the ground is still there when the next piece starts, however long nobody recorded it. One
         // that ended in the air is not where it ended. A section keeps its name for a moment after a touchdown.
-        private static bool EndsOnTheGround(Recording rec) =>
+        internal static bool EndsOnTheGround(IPlaybackTrajectory rec) =>
             rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed
             || (rec.TrackSections != null && rec.TrackSections.Count > 0
                 && EnvironmentDetector.IsSurfaceEnvironment(rec.TrackSections[rec.TrackSections.Count - 1].environment));

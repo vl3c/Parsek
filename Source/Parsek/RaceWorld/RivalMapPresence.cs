@@ -198,7 +198,7 @@ namespace Parsek
                 return false;
             TrajectoryPoint last = points[points.Count - 1];
             if (ut > last.ut + EndSlackSeconds && flight.TerminalStateValue != TerminalState.Landed
-                && flight.TerminalStateValue != TerminalState.Splashed)
+                && flight.TerminalStateValue != TerminalState.Splashed && !flight.StandsInAPause)
                 return false;
             if (points.Count == 1 || ut >= last.ut)
             {
