@@ -15,6 +15,12 @@ namespace Parsek
         public double WaitUT;
         /// <summary>The most a launch may leave out.</summary>
         public double MostCutSeconds;
+        /// <summary>How far ahead of the recording the station is at the undock (<see cref="StationOriginLock.BiasWhenLeft"/>); not
+        /// a number where that is not told, and then as far as at the dock.</summary>
+        public double BiasSeconds;
+        /// <summary>A supply route's: the ship leaves out of step with its station by what it docked early or late, and only
+        /// waits for one that a push put out of step during the stay.</summary>
+        public bool ForAPushOnly;
         /// <summary>The recorded run's length.</summary>
         public double SpanSeconds;
         /// <summary>The ladder's own station of that dock, and its later place with the changed laps of this stay
@@ -32,7 +38,7 @@ namespace Parsek
         {
             var undock = new StationUndock
             {
-                DockUT = dockUT, UndockUT = undockUT, SpanSeconds = spanSeconds, WaitUT = double.NaN, Place = -1,
+                DockUT = dockUT, UndockUT = undockUT, SpanSeconds = spanSeconds, WaitUT = double.NaN, Place = -1, BiasSeconds = double.NaN,
             };
             double edge = Math.Min(EdgeSeconds, 0.25 * (undockUT - dockUT));
             if (!(edge > 0.0))

@@ -13,6 +13,9 @@ namespace Parsek
         // Less than this moves no ship by more than a few metres.
         private const double LeastUndockSeconds = 0.002;
 
+        // Of a supply route (StationUndock.ForAPushOnly): what the way from the station to the ship's own path takes up.
+        private const double LeastPushedSeconds = 1.0;
+
         // The seconds the stays that end before `untilUT` add to the recorded flight, on top of the changed laps in
         // `later`. The launch leaves `offset` after the recorded one. `fill`: gets each stay's own.
         private double LadderUndockSeconds(
@@ -66,7 +69,16 @@ namespace Parsek
             if (double.IsNaN(undock.WaitUT) || !(error <= s.ToleranceSeconds) || !(-error <= s.LateLimitSeconds))
                 return 0.0;
             long laps = undock.Place >= 0 && later != null ? later[undock.Place] : 0;
-            double stay = laps * s.PeriodSeconds - error;
+            // A pushed station has gone on by another part of its lap in the recorded stay.
+            double drift = double.IsNaN(undock.BiasSeconds) ? 0.0
+                : MissionPeriodicity.SignedPhaseWrap(undock.BiasSeconds - s.BiasSeconds, s.PeriodSeconds);
+            if (undock.ForAPushOnly)
+            {
+                if (!(Math.Abs(drift) >= LeastPushedSeconds))
+                    return 0.0;
+                error = 0.0;
+            }
+            double stay = laps * s.PeriodSeconds - error - drift;
             while (stay < -undock.MostCutSeconds)
                 stay += s.PeriodSeconds;
             double seconds = stay - laps * undock.PlaceLapSeconds;
@@ -122,7 +134,7 @@ namespace Parsek
         {
             int place = ladder.Undocks[undock].Place;
             return launch.UndockWaits[undock]
-                + (place >= 0 && launch.LaterSteps != null ? launch.LaterSteps[place] * ladder.Later[place].LapSeconds : 0.0);
+                + (place >= 0 && launch.LaterSteps != null ? launch.LaterSteps[place] * LadderLapOf(launch, place) : 0.0);
         }
 
         // Whether the changed laps of `place` are part of a stay LadderStayChange answers for.

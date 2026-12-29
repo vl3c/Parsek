@@ -782,7 +782,8 @@ namespace Parsek
             else if (launch.Reaim?.MoonStations != null)
             {
                 LaunchPlanRequest by = request;
-                by.Bodies = request.StationsAtMoons.Bodies;
+                if (launch.DockAtTheMoon == null)
+                    by.Bodies = request.StationsAtMoons.Bodies;
                 approaches = ApproachesAt(DocksMetAtTheMoons(request, launch), by);
             }
             MoonLaunchTiming timing = launch.ReaimSchedule?.MoonLaunch;

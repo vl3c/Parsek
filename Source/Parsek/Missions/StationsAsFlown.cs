@@ -45,6 +45,7 @@ namespace Parsek
             public StationMeetingPoint JudgedBy;
             public StationOrbitMatchResult Match;
             public string From;
+            public bool IsShipThatLeft;
         }
 
         private readonly IBodyInfo bodies;
@@ -288,7 +289,7 @@ namespace Parsek
 
         private void Judge(Station station)
         {
-            StationLiveOrbit now = live.ReadStationOrbit(station.Pid, station.Guid);
+            StationLiveOrbit now = ReadLive(station);
             NoteReadUT(now.ReadUT);
             bool inPlace = true;
             for (int m = 0; m < station.Meetings.Count && inPlace; m++)
@@ -299,6 +300,20 @@ namespace Parsek
             }
             station.From = null;
             station.Answer = inPlace ? now : AsRecorded(station, out station.From);
+        }
+
+        // The real station. A flight that begins docked at one and only leaves it is told as the meeting of that stack with
+        // the ship that parted from it, by the ship's own identity, and that ship is no station: the one it left is.
+        private StationLiveOrbit ReadLive(Station station)
+        {
+            StationLockFocus start = read != null && !read.StartOnGround ? read.StartFocus : StationLockFocus.None;
+            station.IsShipThatLeft = start.IsSet && !MissionPeriodicity.IsSameAnchorIdentity(start.StationPid, start.StationGuid, station.Pid, station.Guid)
+                && station.Meetings.TrueForAll(m => Math.Abs(m.UT - start.DockUT) <= StationOriginLock.UndockMatchSeconds);
+            if (!station.IsShipThatLeft)
+                return live.ReadStationOrbit(station.Pid, station.Guid);
+            StationLiveOrbit now = live.ReadStationOrbit(start.StationPid, start.StationGuid);
+            now.LaunchGuid = station.Guid;
+            return now;
         }
 
         private void Log(Station station)
@@ -507,7 +522,7 @@ namespace Parsek
         public bool TryGetVesselOrbit(uint vesselPid, string recordedVesselGuid, out double periodSeconds, out string orbitBodyName)
         {
             Station station = Known(vesselPid, recordedVesselGuid);
-            return station != null && station.Answer.AsRecorded
+            return station != null && (station.Answer.AsRecorded || station.IsShipThatLeft)
                 ? FlightGlobalsBodyInfo.TryAsPhaseAnchor(station.Answer, out periodSeconds, out orbitBodyName)
                 : bodies.TryGetVesselOrbit(vesselPid, recordedVesselGuid, out periodSeconds, out orbitBodyName);
         }

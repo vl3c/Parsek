@@ -115,8 +115,21 @@ namespace Parsek
             return met.Values.ToArray();
         }
 
+        // The station round the one moon every launch is timed to.
+        private static StationMetNext MetAtTheMoon(in LaunchPlanRequest request, in StationLockResult dock)
+            => new StationMetNext
+            {
+                Pid = dock.Candidate.StationPid,
+                Recordings = RecordingsOf(dock.Candidate.StationPid, dock.Candidate.StationGuid, request.Committed),
+                InPlaceAtEveryLaunch = true,
+                Lap = LapToTurnTo(request, dock, true),
+                LateSeconds = -dock.Match.BiasSeconds,
+            };
+
         private static List<StationLockResult> DocksMetAtTheMoons(in LaunchPlanRequest request, LaunchPlan launch)
         {
+            if (launch.DockAtTheMoon != null)
+                return launch.DockAtTheMoon;
             StationMetNext[] met = launch.Reaim?.MoonStations;
             return met == null ? new List<StationLockResult>()
                 : request.StationsAtMoons.Docks.FindAll(d => Array.Exists(met, s => s.Pid == d.Candidate.StationPid));
@@ -126,7 +139,7 @@ namespace Parsek
         private static void HoldByMoonStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
             List<StationLockResult> docks = DocksMetAtTheMoons(request, launch);
-            if (docks.Count == 0 || request.Settings.ReadsStationsAsFlown)
+            if (docks.Count == 0 || launch.DockAtTheMoon != null || request.Settings.ReadsStationsAsFlown)
                 return;
             // As they are now, not as recorded.
             var now = (IStationGeometrySource)request.Bodies;

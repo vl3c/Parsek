@@ -617,7 +617,7 @@ namespace Parsek
             if (live.Found && !(LowOrbitWait.IsRound(live.Elements) && LowOrbitWait.IsLevel(live.Elements)))
                 return false;
             StationTurn turn = StationTurn.TryBuild(
-                live, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
+                live, first.Lock.Meeting, first.Timing.LivePhaseBiasSeconds, leavesUT, out reason, StationLeaveBlend.MaxGapAtLeaveMeters);
             if (turn == null)
                 return false;
             var withTheFirst = new TrajectoryMath.BoundaryFrame.BodyRotation

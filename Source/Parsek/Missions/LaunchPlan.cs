@@ -34,6 +34,8 @@ namespace Parsek
         public bool ScheduleRejectedForOverlap;
         /// <summary>The live reading of the dock the run flies on to from its destination.</summary>
         public StationLockResult LaterDockLock;
+        /// <summary>The same of the dock round the one moon of another planet that a flight is timed to; null for none.</summary>
+        public List<StationLockResult> DockAtTheMoon;
         /// <summary>The same of every dock in orbit of a flight past other planets, in order; null when it meets no station.</summary>
         public List<StationLockResult> TourDocks;
         /// <summary>Of those round the Sun when the ship is drawn beside each from (<see cref="Reaim.TourPlan.BesideFromUT"/>), NaN for

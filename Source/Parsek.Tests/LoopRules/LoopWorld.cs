@@ -8,6 +8,7 @@ using System.Runtime.Serialization;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -504,6 +505,22 @@ namespace Parsek.Tests.LoopRules
             OrbitSegment o = s.Orbit;
             o.semiMajorAxis *= times;
             s.Orbit = o;
+        }
+
+        /// <summary>A burn of the station at <paramref name="ut"/>, so many m/s ahead, outward and across its way: it is where it was
+        /// then, on another orbit.</summary>
+        internal void BurnStation(uint pid, double ut, double ahead, double outward, double across)
+        {
+            Station s = Get(pid);
+            double mu = this[s.Orbit.bodyName].gravParameter;
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(s.Orbit, mu, out TwoBodyOrbit orbit))
+                throw new InvalidOperationException("no orbit of station " + pid);
+            orbit.GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+            Vector3d side = Vector3d.Cross(p, v).normalized;
+            v += v.normalized * ahead + p.normalized * outward + side * across;
+            if (!TwoBodyOrbit.TryCreate(p, v, mu, ut, out TwoBodyOrbit now))
+                throw new InvalidOperationException("no orbit of station " + pid + " after the burn");
+            s.Orbit = BallisticExtrapolator.CreateSegmentStoredFrame(now, s.Orbit.bodyName, s.Orbit.startUT, s.Orbit.endUT);
         }
 
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
