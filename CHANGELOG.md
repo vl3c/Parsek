@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
-  ship that was there before it. (DESIGN-REVIEW-2026-12-23)
+- **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
+  orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and
   with those it took, like its fuel. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
@@ -377,6 +377,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Drills, refineries and labs work through a Parsek time jump,** as they do in time warp, on every
+  ship that was there before it. (DESIGN-REVIEW-2026-12-23)
 - **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
   Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 
