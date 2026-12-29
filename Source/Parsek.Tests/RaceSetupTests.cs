@@ -191,7 +191,7 @@ namespace Parsek.Tests
             Assert.Null(Refused(r => r.AlternateSites = true));
             Assert.Equal("making-history-missing",
                 Refused(r => r.AlternateSites = true, i => i.PartSets = new[] { "breaking-ground" }));
-            Assert.Equal("kerbin-changed mod:KSCSwitcher", Refused(r => { }, i => i.KerbinDifference = "mod:Kopernicus"));
+            Assert.Equal("kerbin-changed mod:KSCSwitcher", Refused(r => { }, i => i.KerbinDifference = "mod:KSCSwitcher"));
             Assert.Equal("save-path-too-long", Refused(r => { }, i => i.SavesRootLength = 120));
             Assert.Equal("save-path-too-long",
                 Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
