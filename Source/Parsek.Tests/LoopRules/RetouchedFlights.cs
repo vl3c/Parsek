@@ -22,10 +22,12 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>Past Eve to an orbit of Moho, and committed on the way out of it: the ship's record goes on along predicted orbits.</summary>
         internal const string OutOfMoho = "kerbin-past-eve-out-of-moho";
+        /// <summary>The same out of an orbit of Eve, on a flight to that planet only.</summary>
+        internal const string OutOfEve = "kerbin-eve-orbit-out-of-eve";
         /// <summary>How long the predicted orbit round the Sun is.</summary>
         internal const double GoesOnSeconds = 3e6;
 
-        internal static readonly string[] Names = { LongWait, DepotAgain, OutOfMoho };
+        internal static readonly string[] Names = { LongWait, DepotAgain, OutOfMoho, OutOfEve };
 
         internal static ForgedFlights.Entry Get(string name) => new ForgedFlights.Entry
         {
@@ -33,6 +35,7 @@ namespace Parsek.Tests.LoopRules
             Stops = name == LongWait ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Kerbin", 100e3, 400), Stop.Orbit("Jool", 2000e3, 2) })
                 : name == DepotAgain ? (Func<Stop[]>)(() => new[] { Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Station("A", "Kerbin", 150e3), Stop.Orbit("Kerbin", 320e3, 3) })
                 : name == OutOfMoho ? ForgedFlights.Get("kerbin-past-eve-moho").Stops
+                : name == OutOfEve ? ForgedFlights.Get("kerbin-eve-orbit").Stops
                 : throw new ArgumentException("no such flight: " + name),
         };
 
@@ -45,7 +48,7 @@ namespace Parsek.Tests.LoopRules
             finally { ForgeWriter.StationAgainAfter = 0.0; }
             f.Name = name;
             if (name == LongWait) LeaveTheFirstOrbitAtOnce(f);
-            else if (name == OutOfMoho) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, "Moho", out _).ExplicitEndUT;
+            else if (name == OutOfMoho || name == OutOfEve) f.OtherShipsEndUT = LeaveTheLastPlanet(f.Committed, (ITourBodies)world.Bodies, name == OutOfEve ? "Eve" : "Moho", out _).ExplicitEndUT;
             else foreach (ForgedStation s in f.Stations) s.Gone = true;
             return f;
         }
