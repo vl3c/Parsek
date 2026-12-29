@@ -186,7 +186,7 @@ namespace Parsek.Tests.Logistics
 
         // ==============================================================
         // Flow-gate symmetry (design D4/D5): the probe and the writer share
-        // RouteOrchestrator.ShouldDeliverToResource, so a NO_FLOW / flow-locked
+        // RouteOrchestrator.ShouldDeliverToResource, so an unmovable / flow-locked
         // tank is neither COUNTED by the probe nor DEBITED by the writer. The
         // live PartResource.flowState read needs a Vessel (in-game), but the
         // SYMMETRY is structural: the probe (which applies the gate) reports 0
@@ -224,7 +224,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // Probe fake whose stored read already reflects the shared flow gate
-        // (locked / NO_FLOW tanks read 0), mirroring the production
+        // (locked / unmovable tanks read 0), mirroring the production
         // LiveOriginCargoProbe contract used by both the probe and the writer.
         private sealed class FlowGatedProbe : IOriginCargoProbe
         {
