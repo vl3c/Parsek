@@ -68,6 +68,12 @@ namespace Parsek
         /// <summary>And at most so far.</summary>
         internal static readonly TimeSpan LongestStage = TimeSpan.FromDays(184);
 
+        /// <summary>
+        /// The most extensions of a game, and the most players that count at one end. Every player copies the line into the next
+        /// standing, so without a limit one made-up file grows in everybody's, until none of them can share.
+        /// </summary>
+        internal const int MostExtensions = 100, MostCounted = 16;
+
         /// <summary>The first end; null for a game without one, which has no stages.</summary>
         internal readonly DateTime? FirstEnd;
         /// <summary>The extensions that hold, each going on from the end of the one before it.</summary>
@@ -110,7 +116,7 @@ namespace Parsek
             var line = new List<StageRow>();
             List<StageRow> next;
             // Every extension ends after it begins, so the line does too.
-            for (DateTime? end = firstEnd; end.HasValue && from.TryGetValue(end.Value, out next); end = line[line.Count - 1].To)
+            for (DateTime? end = firstEnd; line.Count < MostExtensions && end.HasValue && from.TryGetValue(end.Value, out next); end = line[line.Count - 1].To)
                 line.Add(Join(next, Holding(next, from), standings));
             bool isKnown = line.Count == 0 || standings.TrueForAll(s => s.Stopped || s.Stages.Exists(r => r.To == line[line.Count - 1].To));
             return new RaceStages(firstEnd, line, isKnown);
@@ -161,6 +167,16 @@ namespace Parsek
                     continue;
                 own.Counted.TryGetValue(standing.PlayerId, out share);
                 joined = joined.With(standing.PlayerId, share);
+            }
+            if (joined.Counted.Count > MostCounted)
+            {
+                // Those who share come first; who never did can be made up.
+                var ids = new List<string>(joined.Counted.Keys);
+                var sharing = new HashSet<string>(standings.ConvertAll(s => s.PlayerId), StringComparer.Ordinal);
+                List<string> kept = ids.FindAll(sharing.Contains);
+                kept.AddRange(ids.FindAll(id => !sharing.Contains(id)));
+                foreach (string id in kept.GetRange(MostCounted, kept.Count - MostCounted))
+                    joined.Counted.Remove(id);
             }
             return joined;
         }

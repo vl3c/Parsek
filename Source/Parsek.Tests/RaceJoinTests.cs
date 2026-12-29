@@ -602,6 +602,9 @@ namespace Parsek.Tests
             Assert.Equal("Rakete\ud83d\ude80", RaceText.CleanName("Rakete\ud83d\ude80"));
             Assert.Equal("Raketen", RaceText.CleanName("Raketen\ud83d\ude80"));
             Assert.Equal("ab", RaceText.Clean("ab\ud83d\ude80", 3, 1));
+            // An invisible character of two parts (a tag letter, U+E0041), with which a name looks like another player's.
+            Assert.Equal("Ana", RaceText.CleanName("An\udb40\udc41a"));
+            Assert.Equal("Ana", RaceText.TypedName("Ana\udb40\udc41"));
             Assert.Equal("a\nb c", RaceText.Clean("a\r\nb\nc", 400, 2));
         }
     }

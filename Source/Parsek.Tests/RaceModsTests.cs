@@ -338,6 +338,11 @@ namespace Parsek.Tests
             Assert.Equal("bad:mod=A|A|1", reason);
             Assert.False(RaceContentTable.TryParse(Encoding.UTF8.GetBytes(text + "\npart = x|game\n"), out table, out reason));
             Assert.Equal("bad:part=x|game", reason);
+
+            // A made-up table can have as many mods as lines.
+            string mods = string.Concat(Enumerable.Range(0, RaceContentTable.MostMods + 5).Select(i => "\nmod = A" + i + "|A|1"));
+            Assert.False(RaceContentTable.TryParse(Encoding.UTF8.GetBytes(text + mods + "\n"), RaceGameTable.MaxLines, true, out table, out reason));
+            Assert.Equal("bad:mod=A" + RaceContentTable.MostMods + "|A|1", reason);
         }
 
         [Fact]

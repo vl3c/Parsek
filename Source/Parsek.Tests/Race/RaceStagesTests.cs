@@ -185,6 +185,68 @@ namespace Parsek.Tests.Race
             Assert.Null(Back(standing, out reason));
         }
 
+        /// <summary>
+        /// A made-up file with thousands of ends: refused, and what others would write after it stays readable. Without the
+        /// limit every player's next standing had them all, until it was too long to share.
+        /// </summary>
+        [Fact]
+        public void OneFileCannotHaveEndsWithoutEnd()
+        {
+            string reason;
+            Standing standing = Chain(Rival, RaceStages.MostExtensions + 1);
+            Assert.Equal(RaceStages.MostExtensions + 1, Back(standing, out reason).Stages.Count);
+            Assert.Null(Back(Chain(Rival, RaceStages.MostExtensions + 2), out reason));
+            Assert.Equal("too-many-rows", reason);
+
+            RaceStages line = RaceStages.Of(First, new[] { standing, Of(Me) });
+            Assert.Equal(RaceStages.MostExtensions, line.Extensions.Count);
+            Standing next = WithStages();
+            next.Stages.Clear();
+            next.Stages.AddRange(line.Extensions);
+            next.Stages.Add(line.Extend(new RacePlayerRecord[0], line.CurrentEnd.Value.AddDays(7), Me, line.CurrentEnd.Value));
+            Assert.NotNull(Back(next, out reason));
+        }
+
+        [Fact]
+        public void OneFileCannotCountPlayersWithoutEnd()
+        {
+            string reason;
+            Standing standing = WithStages();
+            Count(standing.Stages[0], '3', RaceStages.MostCounted + 1);
+            Assert.Equal(RaceStages.MostCounted + 1, Back(standing, out reason).Stages[0].Counted.Count);
+            Count(standing.Stages[0], '3', RaceStages.MostCounted + 2);
+            Assert.Null(Back(standing, out reason));
+            Assert.Equal("too-many-rows", reason);
+
+            // Two such files together: those who share are kept, whatever their ids are.
+            StageRow one = Row(Rival, First, Second), other = Row(Rival, First, Second);
+            Count(one, '3', RaceStages.MostCounted);
+            Count(other, '4', RaceStages.MostCounted);
+            string last = InMemoryRaceFolder.PlayerId('f');
+            StageRow own = Row(Rival, First, Second);
+            own.Counted[last] = new CountingShare { Seq = 4, Proof = Proof };
+            StageRow joined = Assert.Single(RaceStages.Of(First, new[] { Of(Me, one), Of(Rival, other), Of(last, own) }).Extensions);
+            Assert.Equal(RaceStages.MostCounted, joined.Counted.Count);
+            Assert.True(joined.Counted.ContainsKey(last));
+        }
+
+        private static Standing Chain(string player, int ends)
+        {
+            Standing standing = WithStages();
+            standing.PlayerId = player;
+            standing.Stages.Clear();
+            for (int i = 0; i < ends; i++)
+                standing.Stages.Add(new StageRow { From = First.AddDays(7 * i), To = First.AddDays(7 * (i + 1)), By = Rival, MadeAt = First.AddDays(7 * i) });
+            return standing;
+        }
+
+        private static void Count(StageRow row, char kind, int players)
+        {
+            row.Counted.Clear();
+            for (int i = 0; i < players; i++)
+                row.Counted["p_" + new string(kind, 30) + i.ToString("x2")] = new CountingShare { Seq = 4, Proof = Proof };
+        }
+
         // ------------------------------------------------------------------ the words
 
         private static RacePlayerBlock Player(string name, int points, int gained)

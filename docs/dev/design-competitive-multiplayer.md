@@ -1256,7 +1256,9 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   than 16 MB (a standing, a tree file, a ghost snapshot) or 32 MB (a trajectory), and refused
   while unpacking as soon as it holds more than it declared, holds more than 20000 rows, or a
   number that is not finite. A damaged or made-up file cannot fill the memory of another player's
-  game or put a ship nowhere.
+  game or put a ship nowhere. A list that costs more than its rows has a limit of its own: 2000 rows of loops, a loop's
+  step of 5 seconds or more, 100 new ends of the game and 16 players counted at each (every player copies those into the own next standing), 1000 mods of
+  the game, of which Join names 60, and each part set once.
 - **Seq allocation.** The highest seq found in the player's own `standings/` directory in the
   shared folder OR in the local own mirror, plus one. A save rolled back by a load never
   re-uses a number, and neither does a game whose shared folder was offline or restored.

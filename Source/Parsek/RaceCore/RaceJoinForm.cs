@@ -22,6 +22,9 @@ namespace Parsek
         internal int Look { get; private set; }
         internal bool JoinAnyway;
 
+        /// <summary>The mods of the game that the rules name; a table can list a thousand.</summary>
+        internal const int ModsNamed = 60;
+
         /// <summary>The players who can be started over as, in the order they joined.</summary>
         internal List<PlayerManifest> Players { get; private set; }
 
@@ -86,7 +89,7 @@ namespace Parsek
             if (view.Mods.Count > 0)
             {
                 sets.Add("the mods of this game");
-                rules += "\nMods of this game: " + string.Join(", ", view.Mods.Select(RaceModCheck.WithVersion).ToArray()) + ".";
+                rules += "\nMods of this game: " + RaceSetupText.Few(view.Mods.Select(RaceModCheck.WithVersion).ToArray(), ModsNamed) + ".";
             }
             return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
                 ? "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring."

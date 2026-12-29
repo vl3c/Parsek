@@ -358,9 +358,8 @@ namespace Parsek
         }
 
         /// <summary>The first few names and how many more there are.</summary>
-        internal static string Few(IList<string> names)
+        internal static string Few(IList<string> names, int most = 3)
         {
-            const int most = 3;
             var shown = new List<string>();
             for (int i = 0; i < names.Count && i < most; i++)
                 shown.Add(names[i]);
