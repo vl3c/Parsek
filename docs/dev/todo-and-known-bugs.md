@@ -3664,7 +3664,7 @@ A player's own replays show these; a rival's do not. None changes a score, and t
 
 ---
 
-## MP-CREW-MODS-IN-A-GAME: main's crew mods read against a multiplayer save [READ 2026-12-29, not flown; nothing to fix found, one choice open]
+## MP-CREW-MODS-IN-A-GAME: main's crew mods read against a multiplayer save [READ 2026-12-29, not flown; the missing lines of the setup page are added]
 
 - **DeepFreeze and USI Life Support:** a frozen kerbal's name does not leave the PC: the note on the snapshot (`PARSEK_FROZEN_CREW`) and the cryo
   tank's own value are not among the shared keys, and a ship that carries such a name goes out as "Kerbal on EVA", because the names come from
@@ -3676,8 +3676,10 @@ A player's own replays show these; a rival's do not. None changes a score, and t
   (`IsGhostOrDroneVessel` knows the rivals' too).
 - **Ledger:** the changes are a goal for Station Science's first contract, a mod's charge at a recovery, and a money check that warns less. No
   money and no contract row is shared, and milestones are not read from these rows.
-- **Open:** the setup page lists DeepFreeze, USI Life Support and Ship Manifest as gameplay mods. TRP-Hire, which sells trained kerbals, has no line in
-  `RaceModCatalog`, no parts and no config that would tell, so players of one game may differ in it unnoticed. A line beside Monthly Budgets would do.
+- **The creator's page of gameplay mods:** TRP-Hire, Crew Manifest, ReStrategia, Bureaucracy, State Funding and Space Weather and Atmospheric Orbital
+  Decay have no parts and no config that would tell, so players of one game could differ in them unnoticed. Each now has a line in `RaceModCatalog`, and
+  so has Background Resource Processing, which only counted by a resource it defines. Test `RaceModsTests.AModThatIsOnlyAPlugin_IsOnTheCreatorsPage`.
+  Not on the list, only named: Crew R&R, KSP Tethers.
 
 ---
 

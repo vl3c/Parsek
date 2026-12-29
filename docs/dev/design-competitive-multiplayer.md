@@ -1666,7 +1666,7 @@ gameplay mod is.
   below; a dll that lies in `GameData` itself, by its file name. Upper and lower case do not matter.
 - **Which ones are gameplay mods.** Parsek has a list of known folders: visual mods, libraries and helpers
   that change no flight, Kerbal Engineer among them, are never on the page and never matter; autopilots, Trajectories,
-  aerodynamics, life support, strategies, tech trees, teleport tools and the like always are. A folder on neither list is a gameplay mod when the
+  aerodynamics, life support, crew and money mods, strategies, tech trees, teleport tools and the like always are. A folder on neither list is a gameplay mod when the
   game's loaded configs hold a part, resource, tech tree, experiment, part upgrade or planet from
   it, or one of its files patches a tree, a resource, an experiment or an upgrade. Anything else is
   unknown to Parsek: it is named (7.12) and never held against a player, a mod that is only a dll among them.

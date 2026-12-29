@@ -83,6 +83,33 @@ namespace Parsek.Tests
             Assert.Equal(kind, RaceModCatalog.KindOf(folder).ToString());
         }
 
+        /// <summary>Mods that change a flight or a career, most of them without a part or a config that tells.</summary>
+        [Theory]
+        [InlineData("TRP-Hire", "TRP-Hire")]
+        [InlineData("CrewManifest", "Crew Manifest")]
+        [InlineData("ShipManifest", "Ship Manifest")]
+        [InlineData("REPOSoftTech/DeepFreeze", "DeepFreeze")]
+        [InlineData("UmbraSpaceIndustries/LifeSupport", "USI Life Support")]
+        [InlineData("MonthlyBudgets", "Monthly Budgets")]
+        [InlineData("Bureaucracy", "Bureaucracy")]
+        [InlineData("StateFunding", "State Funding")]
+        [InlineData("ReStrategia", "ReStrategia")]
+        [InlineData("BonVoyage", "Bon Voyage")]
+        [InlineData("BackgroundResourceProcessing", "Background Resource Processing")]
+        [InlineData("SpaceWeatherAndAtmosphericOrbitalDecay", "Space Weather and Atmospheric Orbital Decay")]
+        public void AModThatIsOnlyAPlugin_IsOnTheCreatorsPage(string folder, string title)
+        {
+            string plugins = Path.Combine(gameData, folder.Replace('/', Path.DirectorySeparatorChar), "Plugins");
+            Directory.CreateDirectory(plugins);
+            File.WriteAllText(Path.Combine(plugins, "Some.dll"), "");
+
+            RaceInstalledMod mod = Assert.Single(RaceModProbe.ReadFolder(gameData, new Dictionary<string, int>(), new HashSet<string>(), false, f => null));
+
+            Assert.True(mod.IsGameplay);
+            Assert.Equal(folder, mod.FolderName);
+            Assert.Equal(title, mod.Title);
+        }
+
         [Theory]
         [InlineData("PART\n{\nname = a\n}", true)]
         [InlineData("@PART[*]:NEEDS[X]\n{\nMODULE { name = Glow }\n}", false)]
