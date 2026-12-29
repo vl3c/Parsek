@@ -48,14 +48,14 @@ id = "FRM-7-map-docked-pair-leaves"
 #   4/5 not applicable (no burn flown, no coast mission). 6 fail fast - retry "once".
 #   7 tight windows - count pinned to the preset's 2.
 #   8 tier - operator, as FRM-3 (the same ladder to its third mark); expected well under its 437 s.
-#   9 flight_efficiency.py owed on the PC after the first green flight.
+#   9 flight_efficiency.py owed on the PC (first green flight 2026-12-29).
 #
-# STATUS: AUTHORED 2026-12-29, never flown.
+# STATUS: AUTHORED 2026-12-29. First flight `2026-12-29_2131` PASS (commit 0936aba8e2).
 # =====================================================================================
 tier = "operator"
 description = "Docked ends where the joined ships leave (design-mission-profile.md 4.5, design-map-lines-by-section.md G7, todo S11-G1): on gloops-airshow plus the docked-pair-map preset (one non-looped Mun flight that docks with a tanker in its Kerbin parking orbit and never undocks), booted into the Tracking Station, the docked stay is its own map group that ends at the transfer burn and is drawn as its full ellipse, and on the burn the map draws the transfer to the Mun"
 instanceProfile = "stock-minimal"
-tags = ["FRM-7", "map-render", "tracking-station", "injected-recordings", "regression"]
+tags = ["FRM-7", "map-render", "tracking-station", "injected-recordings", "regression", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

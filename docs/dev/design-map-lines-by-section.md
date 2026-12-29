@@ -1778,7 +1778,7 @@ At a mark before, during and after the EVA the ship's run stops at the transfer 
 (`drawStop=16778.3`) with the transfer ahead as an arc, and the ship's and the kerbal's own short legs
 log `inSpace=1` (2.6, 3.8). Pre-registered by `MissionProfileSectionsMapTests.Line_Frm5Preset_MarkReadings`.
 
-FRM-7-map-docked-pair-leaves (2026-12-29, authored, not flown yet; G7, todo S11-G1): FRM-3's host with the preset
+FRM-7-map-docked-pair-leaves (2026-12-29, flown PASS `2026-12-29_2131`; G7, todo S11-G1): FRM-3's host with the preset
 `docked-pair-map`, its Mun flight docked with a tanker in the second Kerbin parking orbit and never undocked.
 At a mark on the docked stay the group is `Docked [2731.2,3811.2)`, ending at the transfer burn, and its 1,074 s
 of a 1,958 s orbit are drawn whole (`Arc full stay:`); at a mark on the burn the group is the Transfer.
