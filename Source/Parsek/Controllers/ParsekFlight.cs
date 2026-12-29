@@ -3465,7 +3465,8 @@ namespace Parsek
             switch (FarWatchShipLiveness.ChooseDistanceSource(running, ship != null))
             {
                 case FarWatchShipDistanceSource.EngineDistance:
-                    return gs.lastDistance > 0 ? gs.lastDistance : double.NaN;
+                    return gs.lastDistance > 0 && !FarWatchDecisions.IsUnknownDistance(gs.lastDistance)
+                        ? gs.lastDistance : double.NaN;
                 case FarWatchShipDistanceSource.NoShip:
                     ParsekLog.VerboseRateLimited("FarWatch", "ghost-ship-distance-no-ship",
                         string.Format(System.Globalization.CultureInfo.InvariantCulture,

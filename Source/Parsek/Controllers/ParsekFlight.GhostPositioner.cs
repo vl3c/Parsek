@@ -79,8 +79,11 @@ namespace Parsek
                     activeVesselDistance,
                     renderDistance,
                     includeRenderDistance: orbitTailPlayback);
-                bool cachedCutoffTripped =
-                    WatchModeController.ShouldExitWatchForDistance(watchCutoffDistance);
+                // A distance that could not be read says nothing about far: it neither ends the
+                // watch nor calls the far watch until it has stayed unread for seconds.
+                bool waitsForReading = watchMode.WaitsForWatchDistance(watchCutoffDistance);
+                bool cachedCutoffTripped = !waitsForReading
+                    && WatchModeController.ShouldExitWatchForDistance(watchCutoffDistance);
                 if (farWatch != null && FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))
                 {
                     // A far watch owns this ghost (design-far-watch.md 8.4): the distance read here
@@ -91,9 +94,7 @@ namespace Parsek
                     cachedCutoffTripped = false;
                 }
                 else if (farWatch != null
-                    && FarWatchDecisions.AsksForTakeover(activeVesselDistance,
-                        watchMode.WatchCutoffConsecutiveFramesForDiagnostics,
-                        WatchModeController.WatchExitCutoffDebounceFrames))
+                    && FarWatchDecisions.AsksForTakeover(activeVesselDistance, waitsForReading))
                 {
                     farWatch.CheckTakeover(recIdx, rec.RecordingId, activeVesselDistance);
                     if (FarWatchDecisions.SuppressNearWatchCutoff(farWatch.State))

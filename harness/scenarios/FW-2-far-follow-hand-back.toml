@@ -32,7 +32,8 @@ id = "FW-2-far-follow-hand-back"
 #
 #   4. The view chosen with V goes on over the hand-back (todo KERBAL-EYES-OUTSIDE, design 7.12):
 #      two presses in the far watch put it at Jebediah's eyes in the pod, and the near watch that
-#      resumes shows it again; one press later leaves it. ADDED 2026-12-29, not flown since.
+#      resumes shows it again; one press later leaves it. ADDED 2026-12-29, green the
+#      same day (`2026-12-29_0944`).
 #
 # NOT COVERED (owed elsewhere): the 190 km takeover from a near watch (needs a ghost that
 # leaves the ship, for example an ascent ghost with the ship on the pad); the ship's own
