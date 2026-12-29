@@ -91,7 +91,7 @@ namespace Parsek
                 sets.Add("the mods of this game");
                 rules += "\nMods of this game: " + RaceSetupText.Few(view.Mods.Select(RaceModCheck.WithVersion).ToArray(), ModsNamed) + ".";
             }
-            return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
+            return rules + "\nParts that score: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
                 ? "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring."
                 : "A KSP with other gameplay mods, another tech tree or changed parts cannot play.");
         }

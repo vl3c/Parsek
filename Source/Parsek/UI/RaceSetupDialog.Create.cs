@@ -113,7 +113,7 @@ namespace Parsek
             float listHeight = ModListHeight(Room() - LaunchSitesLine);
             var parts = new List<DialogGUIBase>
             {
-                new DialogGUILabel("Parts that count:", true),
+                new DialogGUILabel("Parts that score:", true),
                 WhiteLabel(RaceSetupText.PartsThatCount(create.AlternateSites)),
                 new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
                     Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),

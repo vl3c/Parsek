@@ -317,7 +317,7 @@ namespace Parsek.Tests
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
-            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that count: the base game, Making History, ReStock+.\n"
+            Assert.Equal("mode of CAREER. The game never ends. Teleport test mode is allowed.\nParts that score: the base game, Making History, ReStock+.\n"
                 + "A KSP with other gameplay mods, another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
             Assert.Contains("Breaking Ground does not count in this game and you have it: a ship with one of its parts on board earns no points.",

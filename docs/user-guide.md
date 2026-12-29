@@ -510,7 +510,7 @@ Up to four players fly in the same solar system, each in their own time and in t
 1. Make an empty folder inside your Dropbox, OneDrive, Google Drive or Syncthing folder. Share it with the other players in that program, and let them change files in it.
 2. Set the folder to always stay on your PC (in OneDrive "Always keep on this device", in Dropbox "Make available offline", in Google Drive "Available offline").
 3. In KSP's main menu pick **Start New**, **Multiplayer**, **Create a game** and give the path of the folder. You can paste it from Windows Explorer ("Copy as path"): quotes around it are taken off. **Check** says whether Parsek can use the folder. It cannot tell whether the folder is shared, so look in the program itself when another player does not find the game.
-4. Under **Parts that count** tick which of Making History, Breaking Ground and ReStock+ count besides KSP's own parts and those of the game's mods. A ship with a part of an unticked one on board earns no points; what it reached before the part came on board keeps them.
+4. Under **Parts that score** tick which of Making History, Breaking Ground and ReStock+ count besides KSP's own parts and those of the game's mods. A ship with a part of an unticked one on board earns no points; what it reached before the part came on board keeps them.
 5. To let everyone launch from the other launch sites too, tick **Allow other Launchsites** in KSP's difficulty options on the first page. Then only players who have Making History can join.
 
 **Join a game**
