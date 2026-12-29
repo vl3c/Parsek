@@ -15829,6 +15829,9 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
     # allowlisted id with no spec file yet is tolerated, an allowlisted spec that
     # exists must arm, and a spec arming outside the roster reds.
     CAREERCMP_ARMED_SPECS = {
+        # Design review item 5: a rewind takes back what a supply route moved, fuel and stored parts.
+        "FFL-168-rewound-base-gives-back-route-parts",
+        "FFL-169-rewound-depot-gets-back-route-parts",
         # Mission Rewatch step 1: the save after the return equals the save before the entry.
         "MRW-1-rewatch-the-loop",
         # The same comparison after a rewatch that ends by itself at the mission's end.
