@@ -1314,6 +1314,17 @@ downloadUrl = "https://github.com/Phantomical/BurstPQS/releases/download/v1.0.36
 sha256 = "5abd40cec2481e251b584de843cbe72f79dd3aefc842c08fcb1ece2025f00615"
 gamedataFolders = ["BurstPQS"]
 
+[spaceweatherdecay]
+# Space Weather and Atmospheric Orbital Decay 3.1.0 (Aebestach, MIT), for lane PP-134 (todo
+# ORBIT-DECAY-MODS-MOVE-REPLAYS). Compared with its source at the tag (c017f342) on 2026-12-28: all
+# 155 methods identical, no network, no Harmony. It needs ClickThroughBlocker. 56335 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.1.0"
+downloadUrl = "https://github.com/Aebestach/SpaceWeatherAndAtmosphericOrbitalDecay/releases/download/v3.1.0/SWAOD.v.3.1.0.zip"
+sha256 = "18d862a667064b80a43778bda812e25be3317557dcec0a10380d4ab7eed6bb53"
+gamedataFolders = ["SpaceWeatherAndAtmosphericOrbitalDecay"]
+
 [kspburst]
 # KSPBurst 1.7.4.15, plugins only (CKAN: KSPBurst-Lite), for BurstPQS and Ferram. It shares its folder with the compiler
 # below, so this pin owns the zip's entries one by one. 549580 bytes.
@@ -1357,6 +1368,19 @@ version = "1.12.1-257"
 downloadUrl = "https://github.com/Kopernicus/Kopernicus/releases/download/release-257/Kopernicus-1.12.1-257.zip"
 sha256 = "d90708b45df0dc704fae806ec4117cceb1de3e5439776846fd1ac287924ed8fe"
 gamedataFolders = ["Kopernicus"]
+
+[sigmadimensions]
+# Sigma Dimensions 0.11.7 (R-T-B's continuation): resizes the planets of any Kopernicus system (todo
+# RESCALED-SYSTEMS-SUPPORT). Its source is public, its licence is All Rights Reserved, so its files are
+# never committed here. Digest from CKAN's metadata, equal to one download of 2026-12-28. The zip also
+# carries SigmaDimensions_BurstPQS.dll, which needs BurstPQS: this pin takes the entries it needs one by
+# one. 60559 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.11.7"
+downloadUrl = "https://github.com/R-T-B/Sigma-Dimensions/releases/download/0.11.7/SigmaDimensions.v0.11.7.zip"
+sha256 = "84fd940dab5b3eeab757ddebdef5887d0ae90ade923cbdaff7ca31007f062588"
+gamedataFolders = ["SigmaDimensions/Plugins/SigmaDimensions.dll", "SigmaDimensions/Configs", "SigmaDimensions/Settings.cfg"]
 
 # ---------------------------------------------------------------------------
 # The range mod of modded-range (2026-12-28, todo PHYSICS-RANGE-EXTENDER-SUPPORT).

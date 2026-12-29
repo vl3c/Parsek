@@ -461,6 +461,12 @@ namespace Parsek
                 Ships = ships;
                 CadenceSeconds = own.CadenceSeconds / ships.Count;
                 Launches = new ShipLaunches(ships, CadenceSeconds);
+                if (!double.IsNaN(ships.PhaseAnchorBeforeUT))
+                {
+                    // Its numbers run on over the hand-over (FlightShips): there is no earlier clock left to count on first.
+                    PhaseAnchorUT = ships.PhaseAnchorBeforeUT;
+                    EarlierRun = null;
+                }
             }
 
             /// <summary>The ships of the flight when this unit counts the launches of all of them

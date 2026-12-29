@@ -22,7 +22,7 @@ namespace Parsek
         /// or still pending (a pending row held by a live copy is judged as it stands, its end
         /// a commit end, and the later flight is appended after it, 1.6).</summary>
         internal static bool AppendKeepsWhole(Recording committed)
-            => committed != null && committed.SplitRuleVersion == Version;
+            => committed != null && IsCausalVersion(committed.SplitRuleVersion);
 
         /// <summary>
         /// The commit end of an old tip (3.1, 5.4): its last flown instant, where the later
