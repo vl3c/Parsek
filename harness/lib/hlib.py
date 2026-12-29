@@ -146,7 +146,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT), and Decoupler Shroud, the host of PP-93 and PP-94 (todo
-# DECOUPLER-SHROUD-SUPPORT).
+# DECOUPLER-SHROUD-SUPPORT); it and modded-usi also carry Procedural Tiled Heatshield, for PP-139
+# and PP-140 (todo TILED-HEAT-SHIELDS).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle

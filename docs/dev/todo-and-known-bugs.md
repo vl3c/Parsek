@@ -21,6 +21,16 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~TILED-HEAT-SHIELDS: ships with the mod Procedural Tiled Heatshield replay without their tiles~~ [2026-12-28, owner request the same day ("we need to support this also"); mods, ghost looks; BUILT, LIVE-PROVEN 2026-12-29 by lanes PP-139 (`2026-12-29_0852`) and PP-140 (`2026-12-29_0855`)]
+
+- What should happen: a replayed ship wears the tiles the player gave it.
+- What happened: the mod draws the tiles from its own part module, which a ghost does not have, so the hull was bare. By reading; not flown.
+- Fix: the mod lays its tiles once on hidden copies of the shield and the parts round it, and the ghost gets the result. Nothing new is recorded, so old recordings have tiles too. How, with the caps and the traps: `mod-compatibility-notes.md`, "Procedural Tiled Heatshield".
+- KNOWN GAP, small: tiles the mod sheds during a flight (off by default) stay on for the rest of that recording. The next recording starts without them, because the shield saves the loss. Showing it at the right moment needs a new recorded event; not planned.
+- Limits: tiles appear a moment after the ship; the glow follows the replay's plasma, not each tile's measured heat.
+
+---
+
 ## ~~LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT: of two launches of a looped ship that are under way together, the older is drawn on the newer one's orbit~~ [FOUND 2026-12-29 in the owner's career, flown on a test copy; loops and supply routes between planets, medium; FIXED 2026-12-29, LIVE-PROVEN by lane FFL-151 (`2026-12-29_0744`)]
 
 - Seen on a flight past Dres that sends a ship at every window: from the moment the newer launch left Dres on the same leg as the older one, the older one stood 80 million km from its place, at warp and at 1x.

@@ -580,7 +580,7 @@ namespace Parsek
             string vesselName,
             Dictionary<Material, string> ghostOwnedMaterials = null)
         {
-            var info = new ReentryFxInfo();
+            var info = new ReentryFxInfo { tiledShip = ghostRoot.GetComponentInChildren<GhostTiledShip>(true) };
             int skippedHeatCount = 0;
 
             // --- Layer A: Collect glow materials ---
