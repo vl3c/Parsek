@@ -358,6 +358,8 @@ namespace Parsek.TestCommands
         void CleanVessel(ParsedCommand cmd);
         // ----- CheatTeleport (a player Set Orbit teleport through the teleport test mode's dialog) -----
         void CheatTeleport(ParsedCommand cmd);
+        // ----- KrashPractice (a KRASH practice flight: start, restart, end, or the wait until none runs) -----
+        void KrashPractice(ParsedCommand cmd);
         // ----- MenusKey (the Parsek menus key pressed as a real key, rebound, read) -----
         void MenusKey(ParsedCommand cmd);
         // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
@@ -858,6 +860,9 @@ namespace Parsek.TestCommands
                 ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
                 // CheatTeleport: RequiresFlight, the Set Orbit page teleports the active vessel.
                 ["CheatTeleport"] = VerbSceneRequirement.RequiresFlight,
+                // KrashPractice: start is an editor's, restart / end a flight's, over any scene's;
+                // the executor refuses the wrong one (krashpractice-wrong-scene).
+                ["KrashPractice"] = VerbSceneRequirement.RequiresGameLoaded,
                 // MenusKey: RequiresGameLoaded (no kind names FLIGHT or the Space Center
                 // alone); the executor refuses press / status outside those two scenes
                 // (menuskey-wrong-scene). Default 60 s budget: a press answers within a few
@@ -1184,6 +1189,8 @@ namespace Parsek.TestCommands
                 // CheatTeleport writes a save and reloads the flight: never over a LoadGame's
                 // scene change or a re-fly merge journal mid-finalize.
                 case "CheatTeleport":
+                // KrashPractice changes the scene through KRASH's own save and load.
+                case "KrashPractice":
                 // The Tracking Station route changes scene through stock's own save + load:
                 // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
                 case "GoToTrackingStation":
@@ -1450,6 +1457,10 @@ namespace Parsek.TestCommands
         /// unmeasured: the verb has not flown yet.</summary>
         internal const double CheatTeleportSeconds = TestCommandCheatTeleport.BudgetSeconds;
 
+        /// <summary>KrashPractice: KRASH's save and one or two scene loads
+        /// (<see cref="TestCommandKrashPractice.BudgetSeconds"/>), unmeasured.</summary>
+        internal const double KrashPracticeSeconds = TestCommandKrashPractice.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1627,6 +1638,8 @@ namespace Parsek.TestCommands
                     return RewatchSeconds;
                 case "CheatTeleport":
                     return CheatTeleportSeconds;
+                case "KrashPractice":
+                    return KrashPracticeSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":
