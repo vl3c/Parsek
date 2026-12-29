@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using Parsek.Patches;
 
 namespace Parsek
 {
@@ -29,7 +31,8 @@ namespace Parsek
     /// really passed.</para>
     ///
     /// <para>The same two rules hold for the clock Background Resource Processing keeps per ship
-    /// (<see cref="BackgroundResourceBridge"/>).</para>
+    /// (<see cref="BackgroundResourceBridge"/>), and the first rule for the one clock Wild Blue's mods
+    /// keep for all unloaded ships (<see cref="ModScenarioTypes"/>).</para>
     ///
     /// <para>A mod whose labs or converters keep a clock of their own beside or instead of stock's
     /// has a row in <see cref="ModClockKey"/>, and that clock moves the same way.</para>
@@ -88,9 +91,57 @@ namespace Parsek
                 case "Kemini_Module":
                 case "KEES_Lab":
                     return "last_active";
+                // Wild Blue (WBIResources, WBIScience, WildBlueTools, Pathfinder): runs every cycle that
+                // fits in now - cycleStartTime at once, a double set when the converter starts.
+                case "WBIOmniConverter":
+                case "WBIResourceConverter":
+                case "WBIBasicScienceLab":
+                case "WBIExperimentLab":
+                case "GeoSurveyCamera":
+                case "WBIModuleGreenhouse":
+                case "WBIGreenhouse":
+                case "WBIBreakableResourceConverter":
+                case "WBIPowerGenerator":
+                    return WildBlueCompat.ClockField;
                 default:
                     return null;
             }
+        }
+
+        /// <summary>Scenario classes of a mod that run the converters of all unloaded ships off one
+        /// clock (Wild Blue, once an hour).</summary>
+        internal static readonly string[] ModScenarioTypes =
+        {
+            "WBIResources.WBIOmniScenario", "WildBlueIndustries.WBIOmniManager",
+        };
+
+        /// <summary>After a Parsek time jump: the jumped span is no production time for ships out of
+        /// range either.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShiftModScenarios(double preJumpUT, double postJumpUT)
+        {
+            if (ScenarioRunner.Instance != null)
+                ShiftModScenarios(ScenarioRunner.GetLoadedModules(), preJumpUT, postJumpUT);
+        }
+
+        /// <summary><see cref="ModScenarioTypes"/> among the running scenarios; how many clocks
+        /// moved.</summary>
+        internal static int ShiftModScenarios(IEnumerable<object> scenarios, double preJumpUT, double postJumpUT)
+        {
+            int moved = 0;
+            foreach (object scenario in scenarios ?? new object[0])
+            {
+                if (scenario == null || Array.IndexOf(ModScenarioTypes, scenario.GetType().FullName) < 0)
+                    continue;
+                ShiftOutcome outcome = ShiftLoadedModClock(scenario, WildBlueCompat.ClockField,
+                    preJumpUT, postJumpUT, out double oldTime, out double newTime);
+                if (outcome == ShiftOutcome.Shifted)
+                    moved++;
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "Clock of unloaded ships over a time jump: {0} {1} old={2:F1} new={3:F1}",
+                    scenario.GetType().Name, outcome, oldTime, newTime));
+            }
+            return moved;
         }
 
         /// <summary>
@@ -218,6 +269,7 @@ namespace Parsek
 
             BackgroundResourceBridge.SkipJumpedSpan(
                 vessels, GhostMapPresence.IsGhostMapVessel, preJumpUT, postJumpUT, jumpKind);
+            ShiftModScenarios(preJumpUT, postJumpUT);
 
             ParsekLog.Info(Tag,
                 string.Format(ic,
@@ -314,11 +366,15 @@ namespace Parsek
                 {
                     ConfigNode module = modules[m];
                     string name = module.GetValue("name");
+                    // How far the module's work was flown: read before its own clock moves.
+                    if (!double.TryParse(module.GetValue(TimestampKey), NumberStyles.Float, ic, out double workedUntil))
+                        workedUntil = 0.0;
                     double removed = isConverterModule(name)
-                        ? ShiftSpawnSnapshotClock(module, TimestampKey, spans, currentUT) : 0.0;
+                        ? ShiftSpawnSnapshotClock(module, TimestampKey, spans, currentUT, 0.0) : 0.0;
                     string modKey = ModClockKey(name);
                     if (modKey != null)
-                        removed = Math.Max(removed, ShiftSpawnSnapshotClock(module, modKey, spans, currentUT));
+                        removed = Math.Max(removed,
+                            ShiftSpawnSnapshotClock(module, modKey, spans, currentUT, workedUntil));
                     if (!(removed > 0.0))
                         continue;
                     maxRemoved = Math.Max(maxRemoved, removed);
@@ -328,17 +384,23 @@ namespace Parsek
             return shifted;
         }
 
-        /// <summary>Pure: moves one clock of a spawning module; returns the time removed, 0 when it stays.</summary>
+        /// <summary>Pure: moves one clock of a spawning module; returns the time removed, 0 when it stays.
+        /// A clock that marks when a cycle began is older than the module's last work
+        /// (<paramref name="workedUntil"/>), so only what was jumped after that work counts and the cycle
+        /// keeps its progress.</summary>
         private static double ShiftSpawnSnapshotClock(
-            ConfigNode module, string key, IList<KeyValuePair<double, double>> spans, double currentUT)
+            ConfigNode module, string key, IList<KeyValuePair<double, double>> spans, double currentUT,
+            double workedUntil)
         {
             if (!module.HasValue(key)
                 || !double.TryParse(module.GetValue(key), NumberStyles.Float, ic, out double oldTime)
-                || ComputeSpawnSnapshotTimestamp(oldTime, spans, currentUT, out double newTime)
-                    != ShiftOutcome.Shifted)
+                || Math.Abs(oldTime) < 1e-9)
                 return 0.0;
-            module.SetValue(key, newTime.ToString("R", ic));
-            return newTime - oldTime;
+            double from = Math.Max(oldTime, workedUntil);
+            if (ComputeSpawnSnapshotTimestamp(from, spans, currentUT, out double newTime) != ShiftOutcome.Shifted)
+                return 0.0;
+            module.SetValue(key, (oldTime + (newTime - from)).ToString("R", ic));
+            return newTime - from;
         }
 
         /// <summary>

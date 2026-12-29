@@ -180,8 +180,7 @@ moves to 5.2.
 
 Nothing about the timing of loops and routes: the questions of part B2 of `research/route-and-loop-edge-cases-2026-12-23.md` are answered (5.3). The
 questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the design review are in
-`plans/plan-design-review-2026-12-23.md`. One of them is about routes: how his words of 2026-12-29 on a pushed station ("up to 5 m/s changes and +/- 5km
-changes in orbital parameters AP/PE") become one limit, plan item 24.
+`plans/plan-design-review-2026-12-23.md`. The one about routes, the limit for a pushed station, is answered since 2026-12-29 (5.4); it goes on the simulator before it is built.
 
 ### 5.2 Replaced
 
@@ -332,7 +331,9 @@ Looped missions:
   - A base built later on the spot of a lost depot takes its route over: "yes, if we build something there, it can take the route cargo". As built.
   - A route comes back running after a plain rewind too, as after a Re-Fly: yes. Not built yet (plan item 15).
   - A flight that only took cargo is not offered as a route; routes that exist keep running: yes. Not built yet (plan item 23).
-  - A docking push must not stop a route: "docking pushes the station a bit - this is normal in gameplay". Not built yet (plan item 24).
+  - A docking push must not stop a route: "docking pushes the station a bit - this is normal in gameplay". Decided at 19:55 his time in a third document, after two analyses he asked for:
+    "A. Always 5 m/s, farther while the ship can reach". Pushes of up to 5 m/s in total never stop a route; beyond that it goes on while the ship can reach the station with at most 100 m/s;
+    farther off it waits. Loops use the same limit and never stop. Numbers, arguments and what was not taken: `route-and-loop-rules.md`, "When a station counts as moved". Simulator first, then the build (plan item 24).
 - 2026-12-27 19:56Z, on runs that fill a station's inventory with the same parts: "a cargo configurator for the supply route where we can
   select what we leave out of delivery - probably as a list with each item having a toggle.. and a number of inventory spaces that specific
   part can occupy!"

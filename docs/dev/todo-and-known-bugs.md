@@ -553,19 +553,20 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science can be earned twice after a rewind [FOUND 2026-12-28 by reading both sides, not seen in the game; career with mods, medium; owner go 2026-12-28: first part of the Wild Blue support, after the current bug fixes; OPEN]
+## ~~WILD-BLUE-LAB-SCIENCE-TWICE: with MOLE, Pathfinder or Psi Wedge, laboratory science could be earned twice after a rewind~~ [FOUND 2026-12-28 by reading both sides; career with mods, medium; owner go 2026-12-28; FIXED 2026-12-28, flown green 2026-12-29 in WBI-1]
 
-- Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger files no row for either reason, and the next update books the change as a nameless `StockPoolAdjustment` on that date.
-- After a rewind the station is back at the earlier time and earns the same science again, while the old row still comes back on its date.
+- Three methods pay by a bare `AddScience` with no subject: `WBIOmniConverter.produceYieldResources` ("Science!" work, WBIResources), `TransmitHelper.OnTransmitComplete` (bonus science of `WBIBasicScienceLab`: the experiment laboratory, which WBIScience also adds to the stock `Large_Crewed_Lab`, and the survey camera; reputation and funds too, though no part sets them), and `WBIGeoLab.perfomBiomeAnalysys` (reason `RnDs`). The ledger filed no row for either reason, and the next update booked the change as a nameless `StockPoolAdjustment` on that date.
+- After a rewind the station is back at the earlier time and earned the same science again, while the old row still came back on its date.
 - WildBlueTools, which Psi Wedge uses, holds older copies of the same classes in another assembly.
-- Fix: a `ModMoneyScope` around each of the three, in both assemblies. The laboratories are keyed by the ship's launch id (`BuildVesselReason`, as Kerbal Konstructs' recovery payment is), the biome analysis by planet and biome.
+- Fix (`Patches/WildBluePatches.cs`): a `ModMoneyScope` around each of the three, in both plugin families. A laboratory is keyed by the flightID its part was launched with (`SpawnIdentityMap.OriginalPartUid`), not by the ship: a ship Parsek puts back gets a new launch id and new part ids, and a station keeps its laboratories apart through docking and undocking. The biome analysis, which the game allows once, is keyed by planet and biome.
 
 ---
 
-## WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump pays a Wild Blue laboratory or converter for the skipped time [FOUND 2026-12-28 by reading both sides, not seen in the game; mod support, low; owner go 2026-12-28, with WILD-BLUE-LAB-SCIENCE-TWICE; OPEN]
+## ~~WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP: a time jump paid a Wild Blue laboratory or converter for the skipped time~~ [FOUND 2026-12-28 by reading both sides; mod support, low; owner go 2026-12-28; FIXED 2026-12-28 with WILD-BLUE-LAB-SCIENCE-TWICE, flown green 2026-12-29 in WBI-1]
 
-- `ConverterJumpPolicy` moves only stock's `lastUpdateTime`, so that a jump is not production time. `WBIOmniConverter` (WBIResources) and `WBIResourceConverter` (WBIScience, the base of the experiment laboratory) count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
-- Fix: move `cycleStartTime` of both too, on loaded ships, unloaded ships and ships put back after a jump.
+- `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
+- Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
+- Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
 
 ---
 
@@ -2683,7 +2684,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; 12 rules ANSWERED 2026-12-29, 4 of them and the texts BUILT, 3 STILL NEED THE OWNER'S DECISION, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; all rules ANSWERED 2026-12-29, 3 of them and the texts BUILT, one thread each builds the others, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time by a reviewer who did not write it. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Compared again with main c0fbd8c63e on 2026-12-29, items and design docs both (by reading; about 90 doc lines corrected). The plan holds the state of each item.
@@ -2691,7 +2692,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 Bugs that wait for an answer of the owner
 
-- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only, so sealing on "has flown again" was the owner's to decide. ANSWERED 2026-12-29 ("A. He comes back"): he respawns as set, his crew row says beforehand that flying him closes the crash, and Parsek does not seat him by itself while another is free (plan item 6). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
+- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
 - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
 
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
@@ -2723,12 +2724,13 @@ Left by bugs that are fixed and archived (small)
 - S7-G1: no committed fixture has a stop that receives stored parts only. The pause between two stops has a lane since 2026-12-27, RVR-32-pause-between-two-stops, first flight owed.
 - No lane finds the lost ship of S2-G1 in a save that holds an older copy of it, nor a base that loses its last piece; X1-G1 has no lane in orbit; S4-G4 and S4-G5 have unit tests only.
 
-Rules: the game does what was decided; the owner chooses. NONE of the open ones below is approved. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
+Rules: the game does what was decided; the owner chose, and nothing waits for his answer any more. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
 
 - Answered and built 2026-12-29: S4-G3 a kerbal who flew can be dismissed once home and not needed by a later saved flight; S7-G2 a route that was running comes back running after a plain rewind too, and after a stock Revert; S8-G4 no route offer for a flight that only took cargo.
-- Answered 2026-12-29, to be built: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out; X1-G4 a jump stops at the first alarm that would stop a time warp; X1-G3 a rewind keeps every alarm; X2-G1 above; S2-G3 a time jump is working time for drills, refineries and labs, like a time warp in stock.
+- Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out.
+- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); X1-G4 a jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1); X1-G3 a rewind keeps every alarm (14.1); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
 - Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts: the fault above); S7-G6 a base built later takes over a lost depot's route, as today.
-- Open, the owner's to decide (third document, 2026-12-29 19:50 his time): S4-G2 when a stand-in is given (his level stays 0, X1-G5 dropped after review); S5-G2 which ships Unfinished Flights lists; S8-G6 the details of his wider limit for a pushed station (5 m/s, 5 km of AP or PE). S8-G5 is a text now: the rule for a closed tank stays, the route names it.
+- S8-G5 is a text now: the rule for a closed tank stays, the route names it.
 - Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 
 Texts, small (his yes to all, 2026-12-29; plan section 4): BUILT 2026-12-29 but for two parts: the "Spawn blocked" words of S2-G6 (with S2-G2) and the crew words of S5-G5 (with X2-G1).

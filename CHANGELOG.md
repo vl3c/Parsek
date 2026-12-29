@@ -66,6 +66,8 @@ Not released yet.
   paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
+- **MOLE, Pathfinder and Psi Wedge laboratories no longer pay twice after a rewind,** nor for the
+  time a Parsek time jump skips. (WILD-BLUE-LAB-SCIENCE-TWICE)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
   them from cabin to cabin, on EVA, in an outside seat and back aboard. (KERBAL-EYES-OUTSIDE)
 - **BonVoyage is supported:** replays show the drives your rovers made while you were away, once you

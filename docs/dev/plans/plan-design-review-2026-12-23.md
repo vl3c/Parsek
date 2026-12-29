@@ -16,10 +16,27 @@ SECOND ROUND the same evening (18:29 to 18:40, in a second document made on his 
 questions i have not answered stated clearly"): 2 like stock; 6 as A, he comes back; 13 the jump stops at the alarm; 14
 the list keeps all alarms. Questions 4, 10 and 24 he marked "Let's talk" with comments; for 4 and 24 he asked for a
 deep analysis by an Opus and a Fable agent. On his word "next document should be focused on the remaining open items"
-these three went into a third document at 19:50, with one new question (a tourist after a rewind, PR 4086). NOTHING
-marked **NEEDS VLAD'S DECISION** is approved, and nothing of it is built before he answers it.
+these three went into a third document at 19:50, with one new question (a tourist after a rewind, PR 4086).
 
-BUILT 2026-12-29, one PR: 15, 20, 22, 23, 27, all texts (33, 36) except S2-G6 "Spawn blocked" (with item 7) and the crew
+THIRD ROUND, 20:00 ("done, answered everything"): he took the recommended option in all six boxes: 4 (three boxes), 10,
+24 and the tourist. NOTHING NEEDS HIS DECISION ANY MORE. On his word "make sure each work item gets separate threads
+from coordinator" every item left is built in a thread of its own; the briefs are in the project files,
+`handoff/design-review-2026-12-29/`. On his word "update the design docs and pdfs with all decisions and arguments" each
+rule stands with its reasons in the design doc that owns it, marked NOT BUILT YET until its PR changes that:
+
+| Item | Where the rule stands |
+| --- | --- |
+| 2 drills in a jump | flight recorder design 15.7 |
+| 4 stand-ins | game actions design 9.4.1 |
+| 6 a kerbal who flies again | rewind design 1.8, rule 10 |
+| 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
+| 10 Unfinished Flights | rewind design 1.9 |
+| 13 a jump stops at an alarm | flight recorder design 14.6.1 |
+| 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
+| 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
+
+BUILT 2026-12-29, one PR of its own (it follows this text): 15, 20, 22, 23, 27, all texts (33, 36) except S2-G6 "Spawn
+blocked" (with item 7) and the crew
 words of S5-G5 (with item 6), and the period cell and the unknown span of section 7.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
@@ -43,8 +60,8 @@ tests, M several files with a lane, L a design of its own.
 
 ## 1. All items at a glance
 
-12 items are answered, 3 still need his answer (4, 10, and 24 in its details), 4 are faults and 7 are texts he agreed to,
-2 stay as they are, 10 are settled. "List" is the number in the SECOND message of 2026-12-29 (the first one,
+15 items are answered, 4 are faults and 7 are texts he agreed to, 2 stay as they are, 10 are settled.
+"List" is the number in the SECOND message of 2026-12-29 (the first one,
 16:37, had other numbers); "new" is the number in the document of 17:50 with the questions still open.
 
 | No. | List | Question or topic | Ids | Recommended | Size | State |
@@ -52,13 +69,13 @@ tests, M several files with a lane, L a design of its own.
 | 1 | | Offer a cargo flight as a route at once? | S5-G1 | | | DECIDED 2026-12-27, built |
 | 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp") |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
-| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Yes, until the last saved flight has ended; he stays a rookie | M | **NEEDS VLAD'S DECISION** |
+| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A) |
 | 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, which is not built |
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23) |
 | 8 | 2 | Do base modules come back exactly where they stood? | S2-G2 | Yes, if nothing stands in that exact place | S to M | **YES, 2026-12-29** |
 | 9 | later | A looped mission grows when its ship flies again | S9-G2 | Build the ruled short wait first, then look again | M | POSTPONED, no question now |
-| 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | Yes | M | **NEEDS VLAD'S DECISION** |
+| 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
 | 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
 | 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm |
@@ -72,7 +89,7 @@ tests, M several files with a lane, L a design of its own.
 | 21 | | Stash | S5-G4 | | | DECIDED 2026-12-26, built |
 | 22 | fix | Switch To during a Re-Fly says nothing | S5-G7 | Grey it with the reason | S | FAULT, "sounds right" 2026-12-29, built |
 | 23 | 11 | Is a flight that only took cargo still offered as a route? | S8-G4 | No | S | **NOT OFFERED, 2026-12-29** (his yes to "no offer"), built |
-| 24 | 8, new 7 | How far may a station drift before its routes stop? | S8-G6 | One limit, 5 m/s (6 km in low orbit) | S to M | **CHANGED, 2026-12-29**: up to 5 m/s and 5 km; the details **NEED VLAD'S DECISION** |
+| 24 | 8, new 7 | How far may a station drift before its routes stop? | S8-G6 | One limit, 5 m/s (6 km in low orbit) | S to M | **CHANGED, 2026-12-29**: always 5 m/s, farther while the ship can reach; simulator first |
 | 25 | | The period field of a loop with a launch window | S9-G3 | | | SETTLED, a docs line |
 | 26 | | Unticking also removes from Log and Profile | S9-G5 | | | SETTLED 2026-10-01, a hover in item 33 |
 | 27 | fix | "Joined by" message on every loop | S10-G3 | None on a repeat | S | FAULT, "sounds right" 2026-12-29, built |
@@ -92,7 +109,7 @@ Items 5, 14, 15, 19 and 38 are one idea: what the player had or set is not lost 
 
 ## 2. His decisions, and what still needs one
 
-Answered: 2, 5, 6, 7 with 8, 13, 14, 15, 20, 23, 34, 38, and 24 but for its details. Still open: 4, 10, 24 (details).
+All answered. An item's rule and reasons are in the design doc of the table above; what follows is how it came to it.
 What matters most to a player, best first (order of the second message): 38, 7 with 8, 20, 4, 6, 10, 14 with 13, 24, 5,
 and in one line each 15, 23, 34.
 
@@ -116,7 +133,9 @@ be built.
 
 ### 4. Free stand-ins without any rewind (S4-G2 and X1-G5)
 
-**NEEDS VLAD'S DECISION** (asked a third time on 2026-12-29, see the first point)
+**YES, HIS OWN MODEL** (owner, 2026-12-29 20:00: "A. Until his saved flights are over", with "stand-in stays until Jeb
+becomes real (not a ghost)"; "A. Yes, until his last flight is over"; "A. No, hire"). To be built. The rule: game
+actions design 9.4.1. The "proposed rule" below is the older one it replaces.
 
 - His words, 2026-12-29 18:29: he pictures it as "hire when Jeb is away", a stand-in only when the kerbal is at home but
   held for a saved flight, and asked to "analyze all the intricacies of the system" with an Opus and a Fable agent. Both
@@ -250,7 +269,8 @@ of S5-G5.
 
 ### 10. A station visit leaves an unfinished flight (S5-G2)
 
-**NEEDS VLAD'S DECISION** (the design says both; asked a third time on 2026-12-29, see the first point)
+**YES, "A. Only crashed or falling ships"** (owner, 2026-12-29 20:00). To be built. The rule: rewind design 1.9. The
+"proposed rule" below is the withdrawn one.
 
 - His words, 2026-12-29 18:35, "Let's talk": a ship that was flown and interacted should be sealed by itself, but he must
   be able to continue all probes. The proposal below is WITHDRAWN: a satellite brought up on its own launch and let go
@@ -368,8 +388,9 @@ design allowed it in so many words). BUILT 2026-12-29.
 **CHANGED** (owner, 2026-12-29 17:36; "Your call: Yes" with these words): "we really need some better design and margins
 for this, because i docked with a station and docking pushes the station a bit - this is normal in gameplay; also while
 docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s
-changes and +/- 5km changes in orbital parameters AP/PE". The details below **NEED VLAD'S DECISION** (asked at 17:50, and
-a third time at 19:50, see the first point).
+changes and +/- 5km changes in orbital parameters AP/PE". At 20:00 he picked "A. Always 5 m/s, farther while the ship can
+reach". To be built, on the simulator first. The rule: route-and-loop-rules.md, "When a station counts as moved". The
+"proposed rule" below is the older one.
 
 - His words at 18:40, "Let's talk": "is this the best way to solve the problem? analyze it in depth using an opus and a
   fable agent, give me the best ideas". Both find that a limit alone is the wrong tool: the route's ship can be aimed at
@@ -637,7 +658,8 @@ Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 - BUILT 2026-12-29. The hover of an unknown span in the Profile gives its reason twice. Low.
 - New question of thread "Fix career, crew and Re-Fly faults" (PR 4086), asked in the third document: after a rewind to
   before a tourist's tour ended, does he leave the roster again when the clock passes that day, as he did the first time?
-  Recommended: yes.
+  ANSWERED 2026-12-29 20:00: "A. Yes, he leaves", once his contract is done, no saved flight needs him and he is aboard no
+  ship. Built in PR 4086.
 - The before and after compare reads no tank contents, stored parts, routes or alarms (item 37). Widen it before items
   5, 14 and 15 are built, so each starts from a red lane.
 - About 90 doc lines in 21 files that no longer matched the game were corrected with this update.

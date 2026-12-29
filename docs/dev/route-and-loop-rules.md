@@ -233,6 +233,39 @@ the station by many km) is fitted the same way, by the coast, not by a faster ap
 that the ship slides over to the station in the last two kilometres, as before. The same holds the other way round for the first coast after an undock (BUILT 2026-12-27,
 `StationLeaveCoast.cs`, not flown yet): it starts at the real station, joins the flown path by its end and moves no launch, dock or landing.
 
+**The new limit (owner, 2026-12-29; NOT BUILT, to be shown to him on the simulator first).** His words at 17:36 his time: "docking pushes the station a bit - this is normal in gameplay;
+also while docking some players turn RCS on in the station which changes its orbit a bit.. so maybe we should accept up to 5 m/s changes and +/- 5km changes in orbital
+parameters AP/PE". After an Opus and a Fable analysis on his word he picked at 19:55 "A. Always 5 m/s, farther while the ship can reach":
+
+1. Pushes of up to 5 m/s in total never stop a route. Beyond that it goes on while the ship can reach the station by changing its last coast by at most 100 m/s (12-24 11:15).
+   Farther off it waits, says how far off the station is and how far the ship can follow, and goes on by itself.
+2. Pushes count together from the recorded flight on, and opposite pushes cancel. What the recorded flight itself did does not count (as above). So small steps never add up to a free move.
+3. Where the station is on its orbit does not matter; the launch waits for the right moment, as now.
+4. In slow orbits the numbers shrink with the station's speed: 5% of it for the push, 10% for the reach. At Gilly (20 m/s) that is 1 m/s and 2 m/s.
+5. Loops use the same limit: within it they dock with the real station, beyond it with a ghost of it, and never stop.
+6. Following costs no extra fuel, like every aimed coast today.
+
+What the ship has to change to meet a station raised over a 100 km orbit round Kerbin (calculated twice, apart from each other; not flown):
+
+| Station is higher by | Coast of 15 minutes | 5 minutes | Under 2 minutes |
+|---|---|---|---|
+| 1 km | 5 m/s | 8 m/s | 20 m/s |
+| 6 km, the most a push of 5 m/s does | 33 | 49 | 128, too much |
+| 20 km | 104, just too much | 156 | too much |
+| 100 km | 497 | too much | too much |
+
+So the reach is about 12 to 20 km in low orbit: it covers a station that sinks between two boosts, not one raised from 100 to 300 km on purpose, which needs a new recorded delivery.
+Why both numbers: the reach alone would stop a ship with a short last coast after the very push he wants to allow; 5 m/s alone would stop a route whose ship could reach the station.
+Not taken: 5 m/s and no more; the reach alone, with 2 m/s for ships without a coast (Fable); a limit in AP and PE (100 x 120 km turned by half a lap has the same numbers and stands 20 km away,
+and high up one docking passes 5 km); a limit from the fuel the ship had left (a tug would lose its route over any bump, a tanker could go anywhere); a button that accepts the new orbit
+(a station could wander to Minmus in small steps with a flight recorded to low orbit behind it).
+
+For the build: a push of 5 m/s changes the speed on the far side of the orbit by up to 15 m/s, so the speed test needs 15. Do not raise `StationMoveToleranceDeltaV` as it is: `StationOverhead.cs` and
+`StationTurn.cs` read it for other questions, and `SlantLimit` drops launches; a route must never read as running while no launch passes those filters. A ship that has no coast to aim, or one too
+short, starts its slide 5 minutes before the dock, at 30 m/s at most, instead of in the last 20 seconds. A coast flown without warp has no recorded orbit and is not aimed today, and only the first
+dock of a route is (todo TURNED-APPROACH-NOT-LED-AT-A-LATER-DOCK). Work the reach out once per build, not per launch, or the state flickers. Lanes LSD-3, LSD-5 and LSD-6 take 20 km as "moved": use 60. New lanes: nearly 5 m/s
+for a route, a loop and a second stop. The part with 5 m/s comes first and is useful alone.
+
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
 player's own pushes. When the undock is recorded and the station gets no piece of its own after it, the last orbit of the docked pair counts, and the 2% share of G8
