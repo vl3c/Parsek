@@ -302,11 +302,12 @@ namespace Parsek
             WarpToTimeMath.WarpPlan plan, double targetUT, double currentUT,
             RewindTarget target, Action onConfirm)
         {
-            string message = BuildConfirmMessage(plan, targetUT, currentUT, target);
+            JumpEnd end = JumpAlarmStop.Preview(currentUT, targetUT);
+            string message = BuildConfirmMessage(plan, targetUT, currentUT, target, end);
             // A forward warp always jumps at the Space Center. After a rewind the world is another
             // one, so nothing can be said about it here.
             if (plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly)
-                message = TimeJumpManager.LossWarningBeforeJump(targetUT, runsAtSpaceCenter: true) + message;
+                message = TimeJumpManager.LossWarningBeforeJump(end.UT, runsAtSpaceCenter: true) + message;
 
             PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),
@@ -332,15 +333,13 @@ namespace Parsek
         }
 
         internal static string BuildConfirmMessage(
-            WarpToTimeMath.WarpPlan plan, double targetUT, double currentUT, RewindTarget target)
+            WarpToTimeMath.WarpPlan plan, double targetUT, double currentUT, RewindTarget target, JumpEnd end)
         {
             string targetDate = SafePrintDate(targetUT);
 
             if (plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly)
             {
-                double delta = targetUT - currentUT;
-                return $"Fast-forward to {targetDate}?\n\nTime will advance by " +
-                       $"{ParsekTimeFormat.FormatSpanWords(delta)}.";
+                return $"Fast-forward to {targetDate}?\n\n" + JumpAlarmStop.AdvanceSentence(end, currentUT);
             }
 
             // RewindThenForward
@@ -377,12 +376,24 @@ namespace Parsek
             {
                 ParsekLog.Info(Tag, string.Format(IC,
                     "Forward warp: jumping to targetUT={0:F1}", targetUT));
-                TimeJumpManager.ExecuteForwardJump(targetUT);
+                JumpForward("Warp to Time", targetUT);
                 return;
             }
 
             // RewindThenForward
             StartRewind(target, targetUT);
+        }
+
+        /// <summary>The forward half of a Warp to Time, up to the first alarm on the way.</summary>
+        internal static void JumpForward(string entry, double targetUT)
+        {
+            double currentUT = Planetarium.GetUniversalTime();
+            JumpEnd end = JumpAlarmStop.ForJump(entry, currentUT, targetUT);
+            if (end.AlarmDueNow)
+                return;
+            TimeJumpManager.ExecuteForwardJump(end.UT);
+            if (end.StopsAtAlarm)
+                JumpAlarmStop.AnnounceStop(end, currentUT);
         }
 
         /// <summary>

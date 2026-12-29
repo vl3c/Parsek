@@ -234,6 +234,15 @@ Not released yet.
   tab does. (MISSIONS-ROW-OF-A-MAIN-SHIP-HAS-NO-FLY)
 - **A stage left just as its parachutes open to full now lands** where Parsek recorded a crash.
   (CHUTE-LANDING-ESTIMATE-WHILE-OPENING)
+- **In looped flights the map draws a burn where the ship makes it,** not up to 1,100 km beside it,
+  and leaves out a burn the launch does not make. (MAP-BURN-LINE-BESIDE-THE-SHIP-ON-A-TOUR)
+- **A ship left in space or on the ground no longer keeps a second icon on the map** once a flight
+  of another mission docked with it. (MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END)
+- **A replayed ship's orbit line and icon no longer blink on the map** as its recording ends.
+- **The map shows the way down after a last burn towards the ground,** not only the ship's icon.
+  (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **The map icon stays on the ship on a fast low pass,** where it could stand half a km aside.
+  (MAP-ICON-CURVES-BETWEEN-SPARSE-SAMPLES)
 - **The map shows a ship's burn right after it leaves a station,** also when the station's own
   recording ends seconds after the undock. (MAP-ICON-BESIDE-A-TRIMMED-RECORDING)
 - **Ghosts keep to their path where a recording goes over to an orbit:** no step aside, no stop,
@@ -270,8 +279,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
-- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** where
-  it could vanish at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** also
+  when you come back to it from elsewhere. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -350,6 +359,8 @@ Not released yet.
   Merge / Discard, Rewatch, Re-Fly and a switch to a far ship. (SEAMLESS-HELD-SCENE-LOADS)
 - **Orbital Material Science is supported:** the platform and robot arm of its MEP-825 lab move on
   replays, jams and repairs too. (NEOS-PLATFORM-NOT-ON-REPLAYS)
+- **Time jumps stop at alarms, as time warp does:** Fast-Forward, every Warp to and Real Spawn
+  Control end just before one; press again to go on. (DESIGN-REVIEW-2026-12-23)
 
 ## 1.0.6
 

@@ -903,12 +903,12 @@ namespace Parsek.Tests
             {
                 string body = WarpToTimeController.BuildConfirmMessage(
                     new WarpToTimeMath.WarpPlan(WarpToTimeMath.WarpPlanKind.RewindThenForward, false, earliest, null),
-                    200.0, 5000.0, target);
+                    200.0, 5000.0, target, default(JumpEnd));
                 Assert.EndsWith("?\n\n" + RewindLauncher.PurchasesStaySentence, body);
             }
             string forward = WarpToTimeController.BuildConfirmMessage(
                 new WarpToTimeMath.WarpPlan(WarpToTimeMath.WarpPlanKind.ForwardOnly, false, false, null),
-                6000.0, 5000.0, target);
+                6000.0, 5000.0, target, new JumpEnd { RequestedUT = 6000.0, UT = 6000.0 });
             Assert.DoesNotContain("bought", forward);
         }
 

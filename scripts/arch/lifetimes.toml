@@ -741,6 +741,11 @@ default = "process"
 reason = "disk-usage snapshot with a 10 s time-to-live"
 
 [[type]]
+name = "Parsek.GhostChainWalker"
+default = "process"
+reason = "the live game's ghost chains, keyed on RecordingStore.StateVersion, the tree count, the scenario, its SupersedeStateVersion and the Re-Fly marker"
+
+[[type]]
 name = "Parsek.DockEventGraphCache"
 default = "process"
 reason = "graph cache keyed on a topology signature (StateVersion, SupersedeStateVersion, per-tree counts)"

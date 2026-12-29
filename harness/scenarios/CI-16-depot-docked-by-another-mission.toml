@@ -1,0 +1,109 @@
+schema = 1
+id = "CI-16-depot-docked-by-another-mission"
+# =====================================================================================
+# CI-16: A SHIP LEFT IN ORBIT KEEPS ITS MAP ICON UNTIL A SHIP OF ANOTHER MISSION DOCKS WITH IT, AND NO LONGER.
+#
+# WHAT WAS WRONG (todo MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END). In a career flown before 1.0.6 nothing
+# on the first flight's recording names the mission that docked with its ship; only the ghost chain over the docking
+# does. The Tracking Station and the flight map did not ask it: the first ship's icon stayed beside the joined ship's,
+# in the Tracking Station for good.
+#
+# HOST `eva2-lko-crewed` (a Kerbal X in a 100 km orbit, clock UT 421.19) + preset `depot-docked-elsewhere`
+# (Generators/DepotDockedElsewhereFixture.cs), 14 km ahead of it:
+#   440-480  `dde-depot`, a tree of its own, left in orbit;
+#   540-600  `dde-tug`, another tree, docks with the depot at 600;
+#   600-900  `dde-joined`, the joined ship.
+# No rewind: both missions begin after the save's clock, so they are replayed as after one.
+# ACT 1, the Tracking Station; ACT 2, the flight map: a mark at 590 (the depot waits, its icon stays) and at 620.
+#
+# RED BEFORE THE FIX: act 1 has no `destroy: rec=dde-depot ... reason=chain-continued`; act 2 has no
+# `retained through the continuation gap: rec=dde-depot`.
+# `DepotDockedElsewhereTests` asks the shipped code the same questions over the injected trees and runs the patterns.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no host has two missions without the mark; every flight recorded now writes it.
+#   2 waits: explicit-UT.   3 dwells: 200 s of game time an act, 1x only over the docking.   4/5 none.
+#   6 retry none.   7 exact counts.   8 operator, 250 s on its first green flight.   9 flight_efficiency.py owed.
+# Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "A depot is left in orbit and a tug of another mission docks with it, and nothing on the depot's recording names that mission: in the Tracking Station and on the flight map the depot's icon stays until the docking and goes with it."
+instanceProfile = "stock-minimal"
+tags = ["CI-16", "chain-interaction", "ghost-chain", "cross-tree", "map-render", "tracking-station", "dock",
+        "injected-recordings", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "depot-docked-elsewhere"
+craft              = []
+# The host holds `ScenarioNewGameIntro tsComplete = False`: stock's first-visit introduction sets the `intro_TS` lock,
+# and WarpToUT is refused above 1x in the Tracking Station (run 2026-12-29_1848, INVALID). The stage step marks it seen.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- ACT 1: the Tracking Station ----
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },
+  # Act 2's own start: the Tracking Station may write persistent.sfs on the way out.
+  { cmd = "SaveGame",    args = { name = "ci16-start" },                          expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "450", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "590", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci16-ts-waits" },                      expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "620", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci16-ts-docked" },                     expect = "OK" },
+  # ---- ACT 2: the flight map, from the same clock ----
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "ci16-start", focusPid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "mapRenderTracing", value = "true" },    expect = "OK" },
+  { cmd = "EnterMapView",                                                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",    args = { ut = "450", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "590", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci16-map-waits" },                     expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "620", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ci16-map-docked" },                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                         expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts", "scene-map"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # Act 1: the icon is made, nothing takes it away before the docking, the docking does, and it is not made again.
+  "Created ghost vessel 'Ghost: DDE Depot' (?:(?!destroy: rec=dde-depot )[\\s\\S])*?MISSIONMARK label=ci16-ts-waits (?:(?!MISSIONMARK label=ci16-ts-docked )[\\s\\S])*?destroy: rec=dde-depot [^\\r\\n]* reason=chain-continued(?:(?!Created ghost vessel 'Ghost: DDE Depot' )[\\s\\S])*?MISSIONMARK label=ci16-ts-docked ",
+  # Act 2: the same on the flight map, where the line that keeps it names the joined ship and the time it takes over.
+  "MISSIONMARK label=ci16-ts-docked [\\s\\S]*?Created ghost vessel 'Ghost: DDE Depot' (?:(?!destroy: rec=dde-depot )[\\s\\S])*?Map presence retained through the continuation gap: rec=dde-depot [^\\r\\n]* endUT=480\\.00 takeoverUT=600\\.00 takeover=dde-joined(?:(?!destroy: rec=dde-depot )[\\s\\S])*?MISSIONMARK label=ci16-map-waits (?:(?!MISSIONMARK label=ci16-map-docked )[\\s\\S])*?destroy: rec=dde-depot (?:(?!Created ghost vessel 'Ghost: DDE Depot' )[\\s\\S])*?MISSIONMARK label=ci16-map-docked ",
+  # The joined ship is drawn after the docking, in both.
+  "Created ghost vessel 'Ghost: DDE Tug' [\\s\\S]*?MISSIONMARK label=ci16-ts-docked [\\s\\S]*?Created ghost vessel 'Ghost: DDE Tug' [\\s\\S]*?MISSIONMARK label=ci16-map-docked ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The case under test needs the depot without the mark.
+  "terminal spawn for recording 'dde-depot'",
+  "icon-jump",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

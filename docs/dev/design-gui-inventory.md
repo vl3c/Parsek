@@ -3,6 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-29, a time jump stops at an alarm (owner ruling 2026-12-29, flight recorder
+design 14.6.1): one screen message producer joins (3.14, **108**, was 107), `Stopped at the alarm "<title>" (<span>)` (`Stopped at an
+alarm (<span>)` when it has no title), 5 s, in place of the jump's own message when it ended at an
+alarm (`JumpAlarmStop.AnnounceStop`). In the three dialogs that ask before a jump
+(`ParsekWarpToTimeConfirm` for a forward warp, `ParsekFastForwardConfirm`,
+`ParsekMissionWarpToWindowConfirm`) the sentence `Time will advance by <span>.` becomes `Time will
+advance by <span>, to the alarm "<title>" on the way.`, and the span is the one the jump will make. No new
+window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-29, the text corrections of the design review (owner, 2026-12-29, one yes to the
 whole table; todo DESIGN-REVIEW-2026-12-23, items 33 and 36): wording, no new window, dialog, overlay or
 control; one screen message producer leaves (3.14, **108**, was 109). What reads differently:

@@ -159,6 +159,7 @@ namespace Parsek.Tests
             var evt = new PlaybackCompletedEvent
             {
                 Index = fi, Trajectory = first, State = state, Flags = Flags(first), CurrentUT = 201.0,
+                GhostWasActive = true,
             };
             Assert.False(policy.TryStartContinuationCoast(evt, watched: false));
             Assert.Contains(logLines, l => l.Contains("No continuation coast for")
