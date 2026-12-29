@@ -35,7 +35,8 @@ id = "KRASH-1-practice-flight-stays-off-the-timeline"
 #     flight (`FlightDriver.PostInit`), so the killed practice's save must carry Parsek's mark.
 #
 # FAST LANE: no mission, one warp on the pad, one flight for five questions; retry once.
-# STATUS: AUTHORED 2026-12-28, NEVER FLOWN.
+# STATUS: AUTHORED 2026-12-28, not green yet. `2026-12-29_1531` stopped at the first GoToEditor
+# (the save had no `Settings Probe`; its row in shared-ships.toml is new), before any practice.
 # =====================================================================================
 tier = "operator"
 description = "KRASH practice flights in a career (todo KRASH-PRACTICE-JOINS-THE-TIMELINE): on career-earned-ksc with KRASH installed, a practice flight is started, saved, restarted and ended, and a second one is cut off by killing KSP; Parsek is off in both, the committed timeline and the clock are as before after each, only KRASH's price is taken, a save made in the practice stays off when it is loaded later, and the next real flight is recorded."

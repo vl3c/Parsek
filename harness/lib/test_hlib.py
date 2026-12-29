@@ -31713,6 +31713,36 @@ class SharedShipsManifestTests(unittest.TestCase):
                                       % (name, name[:-5], craft, leaf))
         self.assertEqual([], unresolved, "\n".join(unresolved))
 
+    # The crafts of KSP's own Ships folder that a GoToEditor step opens: the verb looks there too
+    # (TestCommandEditorRoute.CraftCandidates, either facility).
+    STOCK_EDITOR_CRAFTS = ("Bug-E Buggy", "Jumping Flea", "Kerbal X", "Mallard")
+
+    def test_every_craft_an_editor_step_opens_can_be_found(self):
+        """The same gate for `GoToEditor craft=`: KRASH-1's first flight
+        (`2026-12-29_1531`) died at `goeditor-craft-not-found` because its save had no row."""
+        manifest = _read_manifest()
+        library = set(_library_ship_names())
+        opened, unresolved = 0, []
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
+            driver = spec.get("driver", {}) or {}
+            steps = [st for value in driver.values() if isinstance(value, list)
+                     for st in value if isinstance(st, dict) and st.get("cmd") == "GoToEditor"]
+            crafts = [c for c in ((st.get("args") or {}).get("craft") for st in steps) if c]
+            leaf = ((spec.get("fixture", {}) or {}).get("saveTemplate", "")
+                    ).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            for craft in crafts:
+                opened += 1
+                physical = any(os.path.isfile(os.path.join(
+                    FIXTURE_SAVES_DIR, leaf, "Ships", facility, craft + hlib.SHARED_SHIP_SUFFIX))
+                    for facility in ("VAB", "SPH"))
+                declared = craft in manifest.get(leaf, ()) and craft in library
+                if not (physical or declared or craft in self.STOCK_EDITOR_CRAFTS):
+                    unresolved.append("%s opens %r on %r: not in the save, no shared-ships.toml "
+                                      "row, not a stock craft" % (name, craft, leaf))
+        self.assertGreater(opened, 0)
+        self.assertEqual([], unresolved, "\n".join(unresolved))
+
     # LANES COMMITTED AHEAD OF THE FIXTURE THEY CONSUME, mapped to the fixture leaf
     # they are waiting on. NARROW AND SELF-RETIRING BY CONSTRUCTION: the cell below
     # reds if an entry's fixture EXISTS (the exemption must then be deleted in the
