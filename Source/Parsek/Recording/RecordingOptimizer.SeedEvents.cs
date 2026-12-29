@@ -213,6 +213,7 @@ namespace Parsek
             var evaJetpackStates = new Dictionary<ulong, TransientPartState>();
             var evaRagdollStates = new Dictionary<ulong, TransientPartState>();
             var evaMotionStates = new Dictionary<ulong, TransientPartState>();
+            var paintStates = new Dictionary<ulong, TransientPartState>();
 
             for (int i = 0; i < indexedEvents.Count; i++)
             {
@@ -358,6 +359,9 @@ namespace Parsek
                         motion.ModuleIndex = EvaMotionElapsed.Encode(
                             EvaMotionElapsed.Decode(evt.moduleIndex) + splitUT - evt.ut);
                         evaMotionStates[key] = motion;
+                        break;
+                    case PartEventType.PartRepainted:
+                        paintStates[key] = BuildTransientState(evt, active: true, value: 0f);
                         break;
                     // The THRUST pair follows the RCS RULE and is absent from this reducer on
                     // purpose: "not thrusting" is the prefab default, so only the ACTIVE direction
@@ -543,6 +547,7 @@ namespace Parsek
             visualStateSeeds += AppendReversibleStateSeeds(
                 evaRagdollStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendActiveStateSeeds(evaMotionStates, seeds, splitUT);
+            visualStateSeeds += AppendActiveStateSeeds(paintStates, seeds, splitUT);
             // Heat stays ACTIVE-ONLY on purpose. The inactive direction here is
             // ThermalAnimationCold, and cold is what the spawn pass already lays down
             // unconditionally (PopulateHeatInfos / step 3a of the loop-cycle re-apply) —
@@ -738,6 +743,7 @@ namespace Parsek
                 case PartEventType.EvaRagdollStarted:
                 case PartEventType.EvaRagdollEnded:
                 case PartEventType.EvaMotionChanged:
+                case PartEventType.PartRepainted:
                     return true;
                 default:
                     return false;
@@ -823,6 +829,8 @@ namespace Parsek
                     return 17;
                 case PartEventType.EvaMotionChanged:
                     return 18;
+                case PartEventType.PartRepainted:
+                    return 19;
                 default:
                     return 0;
             }

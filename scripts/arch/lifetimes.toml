@@ -285,6 +285,7 @@ offTimelineEntryRecordings = "process: the committed recording count the telepor
 offTimelineEntryTrees = "process: the committed tree count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineEntryLedgerActions = "process: the ledger row count the teleport entry reload left the timeline with, compared and reset by the Cold return load"
 offTimelineReturnCheckPending = "load-transition: armed by the OnLoad that returns to the timeline and consumed by that same load's finally"
+offTimelineReturnCheckSkipsLedger = "load-transition: set and consumed with offTimelineReturnCheckPending; the return from a practice flight does not compare ledger rows"
 onLoadInProgress = "scoped: OnLoad's own in-progress flag"
 PersistentSavePathOverrideForTesting = "test-hook"
 s_instance = "scene: the live scenario instance"
@@ -763,6 +764,11 @@ reason = "generated asteroid / comet ghost meshes keyed on part, prefab URL, see
 name = "Parsek.ProceduralPartCopy"
 default = "process"
 reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
+
+[[type]]
+name = "Parsek.GhostPaintStore"
+default = "process"
+reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks"
 
 [[type]]
 name = "Parsek.GhostDecalCopies"
@@ -1516,6 +1522,11 @@ default = "scoped"
 reason = "open while stock's Strategy.Activate or Deactivate runs, closed by the patch's Postfix and Finalizer"
 
 [[type]]
+name = "Parsek.Patches.KrashCompat"
+default = "process"
+reason = "KRASH's members found by name when the patch is applied; the mod does not change while the game runs"
+
+[[type]]
 name = "Parsek.Patches.StrategiaCompat"
 reason = "Strategia's money scopes; ModMoneyScope holds the open one"
 [type.fields]
@@ -1616,7 +1627,7 @@ targetedVessels = "scene: the vessels targeted this frame, rebuilt on the first 
 [[type]]
 name = "Parsek.OffTimelineMode"
 default = "process"
-reason = "the teleport test mode's off-timeline state (design-teleport-test-mode.md 5): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
+reason = "the off-timeline state of the teleport test mode and of a KRASH practice flight, with its cause and the count of its notices (design-teleport-test-mode.md 5 and 14): keyed by save folder, set and cleared by OnLoad's off-timeline step and by the main-menu transition; it lives while its game is loaded, across that game's scene changes and loads, like the backup hold"
 
 [[type]]
 name = "Parsek.CheatTeleportTestMode"

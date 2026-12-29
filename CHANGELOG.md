@@ -12,6 +12,8 @@ Not released yet.
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
+  for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
   ones did, also in flights you recorded earlier with it. (LOSKET-MARKS-ON-REPLAYS)
 - **Procedural Tiled Heatshield is supported:** replayed ships wear their heat shield tiles, which
@@ -64,6 +66,8 @@ Not released yet.
   they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
+- **Replays show the skins and paint of Textures Unlimited,** also in recordings you made before;
+  paint you change in flight, as with Lazy Painter, in new ones. (TEXTURES-UNLIMITED-SUPPORT)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
   and a Parsek time jump makes its drills produce nothing. (BACKGROUND-RESOURCE-PROCESSING)
 - **V shows a replay through the eyes of each kerbal**, in Watch and Rewatch. The view stays with
