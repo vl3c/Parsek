@@ -61,6 +61,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-starship": 50540,
     "modded-range": 50560,
     "modded-ferram": 50580,
+    "modded-lights": 50600,
     "modded-background": 50620,
     "modded-rescale": 50680,
     "modded-cryo": 50700,

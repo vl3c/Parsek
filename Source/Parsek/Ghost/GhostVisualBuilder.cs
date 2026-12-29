@@ -346,6 +346,16 @@ namespace Parsek
                 if (sink.modPoses == null) sink.modPoses = new List<ModPoseGhostInfo>();
                 sink.modPoses.AddRange(part.modPoses);
             }
+            if (part.modLamps != null)
+            {
+                if (sink.modLamps == null) sink.modLamps = new List<ModLampGhostInfo>();
+                sink.modLamps.AddRange(part.modLamps);
+            }
+            if (part.engineLights != null)
+            {
+                if (sink.engineLights == null) sink.engineLights = new List<EngineLightGhostInfo>();
+                sink.engineLights.AddRange(part.engineLights);
+            }
             if (part.attachedMeshes != null)
             {
                 if (sink.attachedMeshes == null) sink.attachedMeshes = new List<AttachedMeshGhostInfo>();
@@ -1704,6 +1714,10 @@ namespace Parsek
             if (hasModPartModules)
                 PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
                     heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
+                BuildModLamps(prefab, partNode, partRoot.transform, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref synthesizedMotionInfos);
+            BuildEngineLight(prefab, partRoot.transform, persistentId, partName, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);

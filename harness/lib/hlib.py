@@ -170,6 +170,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121 and PP-122 (todo STARSHIP-EXPANSION-REPLAY).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
+# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
 # modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
 # (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
@@ -192,7 +194,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-terrain",
                                       "modded-strategia", "modded-starship",
                                       "modded-range", "modded-ferram",
-                                      "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
