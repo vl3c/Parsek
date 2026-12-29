@@ -62,6 +62,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ParsekTimeFormat.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = priorParsekLogSuppress;
             RecordingStore.SuppressLogging = priorStoreSuppress;
@@ -461,11 +462,33 @@ namespace Parsek.Tests
             var origin = tree.Recordings["rec_origin"];
             origin.VesselName = "Probe One";
             origin.ExplicitEndUT = 150.0;
+            tree.Recordings["rec_segment"].ExplicitEndUT = 7260.0;
+            ParsekTimeFormat.FormatterOverrideForTesting = new ModdedCalendarTests.FakeFormatter();
 
-            string body = UnfinishedFlightSealHandler.BuildConfirmationBody(origin);
+            string body = UnfinishedFlightSealHandler.BuildConfirmationBody(origin, ParsekTimeFormat.PrintGameDate);
 
-            Assert.Contains("(Orbiting at UT 150.0)", body);
-            Assert.DoesNotContain("Unknown", body);
+            // A plain word and the date of that same ending (owner, 2026-12-29).
+            Assert.StartsWith("Seal \"Probe One\" (in orbit on Y1, D01, 2:01)?\n\n", body);
+            Assert.Contains("After sealing, this flight is permanently merged to timeline", body);
+            Assert.DoesNotContain("entry", body);
+            Assert.DoesNotContain("UT", body);
+        }
+
+        // catches: an ending with a blank or a code name in the one question about a permanent
+        // action.
+        [Fact]
+        public void SealEnding_HasAPlainWordForEveryEnding()
+        {
+            var words = new HashSet<string>();
+            foreach (TerminalState t in Enum.GetValues(typeof(TerminalState)))
+            {
+                string word = UnfinishedFlightSealHandler.EndingWord(t);
+                Assert.False(string.IsNullOrEmpty(word), t.ToString());
+                Assert.True(words.Add(word), "two endings read " + word);
+                Assert.Equal(word.ToLowerInvariant(), word);
+            }
+            Assert.Equal(" (landed)", UnfinishedFlightSealHandler.FormatEnding(TerminalState.Landed, null));
+            Assert.Equal("", UnfinishedFlightSealHandler.FormatEnding(null, ""));
         }
 
         [Fact]
@@ -479,8 +502,13 @@ namespace Parsek.Tests
             var origin = tree.Recordings["rec_origin"];
             origin.VesselName = "Probe One";
 
-            Assert.Contains("(Unknown at UT",
-                UnfinishedFlightSealHandler.BuildConfirmationBody(origin));
+            origin.ExplicitEndUT = 150.0;
+            tree.Recordings["rec_segment"].ExplicitEndUT = 7260.0;
+            ParsekTimeFormat.FormatterOverrideForTesting = new ModdedCalendarTests.FakeFormatter();
+
+            // Reads the origin's own ending, which is not known: no state word of the code.
+            Assert.StartsWith("Seal \"Probe One\" (ended on Y1, D01, 0:02)?\n\n",
+                UnfinishedFlightSealHandler.BuildConfirmationBody(origin, ParsekTimeFormat.PrintGameDate));
         }
 
         // ------------------------------------------------------------------

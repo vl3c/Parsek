@@ -108,7 +108,10 @@ namespace Parsek.Tests
                 && l.Contains("next cold load reads it again"));
             Assert.Contains(logLines, l => l.Contains("[InertTrees]")
                 && l.Contains("1 committed tree(s) with an unreadable sidecar file kept inert"));
-            // No "different Parsek version" notice for it.
+            // The player hears of it once per load (owner, 2026-12-29).
+            Assert.Equal("1 recorded mission could not be read. It is kept and read again when you load the save; "
+                + "until then a rewind does not bring back its ships.",
+                InertRecordingTrees.TakeLoadNotice());
             Assert.Null(InertRecordingTrees.TakeLoadNotice());
             // The torn head is left where it was: nothing rewrote it.
             Assert.Equal(Garble(good), File.ReadAllBytes(rootHead));

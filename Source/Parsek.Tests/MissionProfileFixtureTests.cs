@@ -331,7 +331,8 @@ namespace Parsek.Tests
             Assert.Equal("117 x 85 km, 0.1" + Deg, RowOf(p, "Phasing burn").Result);
             AssertNear(592, EstimateOf(RowOf(p, "Circularization burn")), 12);
             AssertNear(18, EstimateOf(RowOf(p, "Phasing burn")), 2);
-            Assert.Equal("own ship absorbed into the partner", RowOf(p, "Docked to Kerbal X (mission 'Kerbal X')").Result);
+            // The label says it: no "own ship absorbed" words (owner, 2026-12-29).
+            Assert.Equal("", RowOf(p, "Docked to Kerbal X (mission 'Kerbal X')").Result);
         }
 
         // catches: a value the removed result column showed that its row's hover does not say
@@ -374,8 +375,11 @@ namespace Parsek.Tests
             Assert.EndsWith("; Mun encounter, Pe 229 km.", RowOf(science, "Correction").Hover);
             Assert.EndsWith("; ends Recovered. Aboard: pod x1, crew x1.", RowOf(science, "CS Mun Science (Jebediah)").Hover);
             Assert.Contains("direct entry", RowOf(science, "Reentry").Hover);
-            Assert.Contains("own ship absorbed into the partner",
-                RowOf(Load("bdock-recorded", BdockDockingTree).Profile, "Docked to Kerbal X (mission 'Kerbal X')").Hover);
+            MissionProfile docking = Load("bdock-recorded", BdockDockingTree).Profile;
+            string docked = RowOf(docking, "Docked to Kerbal X (mission 'Kerbal X')").Hover;
+            Assert.Contains("Docked to Kerbal X (mission 'Kerbal X')", docked);
+            Assert.DoesNotContain(docking.Rows, r => r.Hover != null
+                && (r.Hover.Contains("absorbed") || r.Hover.Contains("own ship")));
         }
 
         // catches: the Profile's vessel lines drifting from the Missions tab's vessel rows on

@@ -332,7 +332,7 @@ namespace Parsek
                 false, HighLogic.UISkin);
         }
 
-        private static string BuildConfirmMessage(
+        internal static string BuildConfirmMessage(
             WarpToTimeMath.WarpPlan plan, double targetUT, double currentUT, RewindTarget target, JumpEnd end)
         {
             string targetDate = SafePrintDate(targetUT);
@@ -357,11 +357,11 @@ namespace Parsek
             if (plan.LandsAtTimelineStart)
             {
                 return $"Rewind to the earliest launch \"{ownerName}\" at {launchDate} " +
-                       "(where timeline starts)?\n\nAny uncommitted progress will be lost.";
+                       "(where timeline starts)?\n\n" + RewindLauncher.PurchasesStaySentence;
             }
 
             return $"Rewind to \"{ownerName}\" launch at {launchDate}, then fast-forward to " +
-                   $"{targetDate}?\n\nAny uncommitted progress will be lost.";
+                   $"{targetDate}?\n\n" + RewindLauncher.PurchasesStaySentence;
         }
 
         /// <summary>

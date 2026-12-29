@@ -371,7 +371,8 @@ namespace Parsek.Tests
             string disposal = Source("ClaimedVesselDisposalPatches.cs");
             // The marks: the Tracking Station's and the KSC marker's Fly greyed with the reason.
             Assert.Contains("Grey(tracking.FlyButton)", disposal);
-            Assert.Contains("StockUiReasonTooltip.Sync(tracking.FlyButton, held, why", disposal);
+            Assert.Contains("string flyWhy = held ? why :", disposal);
+            Assert.Contains("StockUiReasonTooltip.Sync(tracking.FlyButton, flyWhy != null, flyWhy", disposal);
             Assert.Contains("ReadMarkerButton(__result, \"FlyButton\")", disposal);
             Assert.Contains("Surface + \" KSC Fly\"", disposal);
 

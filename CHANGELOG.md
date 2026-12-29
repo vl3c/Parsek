@@ -134,8 +134,22 @@ Not released yet.
   (REWATCH-SWITCH-TO-COASTING-PROBE-FAILS)
 - **A supply flight is offered as a route as soon as it is saved,** without Seal. What the ship did
   after the last undock can still be re-flown. (ROUTE-NOT-OFFERED-OPEN-REFLY)
-- **A supply route that was running switches itself back on after a Re-Fly** to before you made it,
-  and its flight is not offered a second time meanwhile. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A supply route that was running switches itself back on after a rewind or Re-Fly** to before
+  you made it, and its flight is not offered a second time. (ROUTE-PAUSED-AFTER-A-REFLY)
+- **A flight that only took cargo is no longer offered as a supply route.** One that ends by loading
+  is offered up to its last delivery. Routes you already have keep running.
+- **A kerbal who has flown can be dismissed** once they are home and no later saved flight needs
+  them. The Kerbals window shows the date of a dismissal that is still ahead.
+- **During a Re-Fly, Switch To and Fly are greyed** for ships you may not switch to, and say why.
+- **A looped mission that docks no longer posts "joined by"** on every run.
+- **The Rewind, Re-Fly and Seal questions say more:** today's date, that your purchases stay, and
+  how and when the flight ended.
+- **A flight saved while you fly on is announced,** and the message says when Revert can no longer
+  remove it. A message on load says when a mission's files could not be read.
+- **A greyed Watch button says what stops you:** a maneuver, an alarm, a docking, another ship.
+- **A waiting supply route names the closed tank,** or says how far off its station or base is.
+- **The period of a looped mission shows the real time between two launches.** Many hovers in the
+  Missions, Profile, Settings and main windows are clearer.
 - **A looped mission near one planet flies one ship at a time:** the next leaves when the last has
   ended. A shorter interval you set still sends more. (LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES)
 - **A looped trip to another planet and back sends a ship at every window** also when you set no
