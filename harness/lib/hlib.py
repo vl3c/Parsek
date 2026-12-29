@@ -127,11 +127,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
 # HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Kerbal Alarm Clock, Impact!, Dock Rotate,
-# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest and FreeIva, the host of the
+# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
 # of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
-# of PP-132, of PP-133 and of CRM-1
+# of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
