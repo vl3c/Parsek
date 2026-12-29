@@ -22,8 +22,8 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-29, NEVER FLOWN.
-description = "AUTHORED 2026-12-29, NEVER FLOWN (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project's engines in air on modded-starship: every engine of the ship, its booster clusters and the hot staging ring burning full and low beside its Parsek ghost over the KSC, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only) and by the flame pins of the booster clusters."
+# LIVE-PROVEN 2026-12-29_0931 on 82f71fe4e, 447 s: 41 of 42 cases pass, one warning.
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project's engines in air on modded-starship: every engine of the ship, its booster clusters and the hot staging ring burning full and low beside its Parsek ghost over the KSC, over 2 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only) and by the flame pins of the booster clusters."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-163"]
 

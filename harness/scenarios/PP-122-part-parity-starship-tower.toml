@@ -43,8 +43,9 @@ tier = "operator"
 # FIRST FLIGHT 2026-12-29 (ec4f495c7, run 2026-12-29_0803): INVALID(parity-state-press), 215 s, the
 # batch 3 of 3. The tower's controllers had turned the arms and pushers to the middle before the
 # press, and two pictures compared a real piece one frame past its target with a replay that stands
-# at it. The check handles both now (design-part-ghost-parity.md D.13). NOT FLOWN SINCE.
-description = "FLOWN ONCE 2026-12-29, INVALID through the check, corrected since (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Launch Expansion on modded-starship: the launch tower's trolley, arms, pushers and stabilizers moved for real in LKO and photographed live beside their Parsek ghosts, then their end poses, in one source-filtered PartParitySweep step each, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+# at it. The check handles both now (design-part-ghost-parity.md D.13).
+# LIVE-PROVEN 2026-12-29_0903 on 82f71fe4e, 214 s, all 13 cases pass.
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Launch Expansion on modded-starship: the launch tower's trolley, arms, pushers and stabilizers moved for real in LKO and photographed live beside their Parsek ghosts, then their end poses, in one source-filtered PartParitySweep step each, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-122"]
 

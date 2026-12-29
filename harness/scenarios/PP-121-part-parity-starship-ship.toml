@@ -41,8 +41,10 @@ tier = "operator"
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
 # FIRST FLIGHT 2026-12-29_0807 on ec4f495c7: PASS, with 16 failed cases inside: 14 of the booster
-# clusters (a fault, fixed since) and 2 of the thrusters (the ruled limit above). NOT FLOWN SINCE.
-description = "PASS 2026-12-29_0807, before the booster flames were fixed and pinned; to be flown again (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+# clusters (a fault, fixed) and 2 of the thrusters (the ruled limit above).
+# LIVE-PROVEN 2026-12-29_0907 on 82f71fe4e, 911 s: 108 of 111 cases pass, one warning, the two
+# thruster cases fail as before; the staging ring was photographed 2.18 s into its 3.2 s.
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-121"]
 
