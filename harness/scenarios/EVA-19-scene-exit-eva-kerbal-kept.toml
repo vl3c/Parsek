@@ -6,9 +6,9 @@ id = "EVA-19-scene-exit-eva-kerbal-kept"
 # (docs/dev/todo-and-known-bugs.md), found in the owner's Steam session of 2026-12-08:
 # Jebediah, left on EVA in a high Kerbin orbit, was deleted at every later flight entry
 # and stock declared him dead.
-# AUTHORED 2026-12-08, flown green the same day; acts 4 and 5 added 2026-12-22, not flown.
+# AUTHORED 2026-12-08, flown green the same day; acts 4 and 5 added 2026-12-22, flown green 2026-12-22_2357.
 # RE-PINNED 2026-12-29 (game actions 9.4.1, owner ruling: a stand-in only for a kerbal who is at home
-# and booked), NOT RE-FLOWN: nobody stands in for Valentina any more, she is away on her own ship's
+# and booked), re-flown green 2026-12-29_2035: nobody stands in for Valentina any more, she is away on her own ship's
 # flight. So the crew swap has no seat to give away and does not look for her at all: the two lines
 # that named her in acts 3 and 4 (`Kept reserved EVA vessel ...`, `Orphan placement: ... is outside
 # on EVA`) cannot print, the lane asks for a hold with no stand-in slot instead, and the forbidden
@@ -47,7 +47,7 @@ id = "EVA-19-scene-exit-eva-kerbal-kept"
 # FORBIDDEN the old `Removing reserved EVA vessel 'Valentina Kerman'` and stock's Missing
 # warning for her.
 #
-# ACTS 4 AND 5, ADDED 2026-12-22, NOT RE-FLOWN (the seat half of the same todo): HER SEAT
+# ACTS 4 AND 5, ADDED 2026-12-22 (the seat half of the same todo): HER SEAT
 # STAYS HERS. The orphan placement of the flight entry (bug #277) read an empty seat as
 # abandoned and offered it to her stand-in; a kerbal the EVA cleanup keeps is now skipped,
 # `Orphan placement: 'Valentina Kerman' is outside on EVA - his seat stays free`.
