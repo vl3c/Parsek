@@ -15,7 +15,7 @@ namespace Parsek.Reaim
         // that: when the moon stands over the turned way, which is the same in every launch.
         private readonly Func<Func<double, double>, IMoonWindowAim> coasts;
         private readonly IMoonWindowAim overTheWay;
-        private readonly Func<double, double> clockDegrees;
+        private readonly Func<double, double> clockDegrees, pathDegrees;
         // A search asks one turn at hundreds of times in a row.
         private double askedTurnDeg = double.NaN, askedClockDeg;
 
@@ -23,7 +23,8 @@ namespace Parsek.Reaim
         internal bool LimitsTheLaunch { get; }
 
         /// <param name="clockDegrees">How far the moon goes on in its lap until it stands over a way turned by so much.</param>
-        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees,
+        /// <param name="pathDegrees">The other way round.</param>
+        internal TourMoonAim(string moon, bool atItsOwnTime, Func<Func<double, double>, IMoonWindowAim> coasts, Func<double, double> clockDegrees, Func<double, double> pathDegrees,
             bool limitsTheLaunch = true)
         {
             LimitsTheLaunch = limitsTheLaunch;
@@ -31,6 +32,7 @@ namespace Parsek.Reaim
             this.coasts = coasts;
             overTheWay = atItsOwnTime ? null : coasts(null);
             this.clockDegrees = clockDegrees;
+            this.pathDegrees = pathDegrees;
         }
 
         /// <summary>The coasts of a launch that flies <paramref name="piece"/> with its anchor at <paramref name="anchorUT"/>.</summary>
@@ -48,5 +50,8 @@ namespace Parsek.Reaim
             }
             return OrbitArrivalTurn.Wrap180(askedClockDeg - 360.0 * Math.IEEERemainder(laterSeconds / lapSeconds, 1.0));
         }
+
+        /// <summary>The turn that leads to the moon where it is <paramref name="laterSeconds"/> later than recorded, in (-180, 180]. Pure.</summary>
+        internal double TurnFor(double laterSeconds, double lapSeconds) => pathDegrees(360.0 * Math.IEEERemainder(laterSeconds / lapSeconds, 1.0));
     }
 }

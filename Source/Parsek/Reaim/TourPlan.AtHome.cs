@@ -8,6 +8,7 @@ namespace Parsek.Reaim
     {
         internal const string ReasonNoLongStop = "no-long-wait";
         internal const string ReasonTooMuchInPlace = "more-in-place-than-a-turn-and-a-time-can-do";
+        internal const string ReasonTiltsTheLaps = "a-tilted-station-tilts-the-laps";
 
         /// <summary>What is flown after the long wait of a flight that never leaves its planet: turned and timed for itself, as the way
         /// up to the wait (<see cref="WayThere"/>) is. The plan then has this one piece and no arc. Null on every other flight.</summary>
@@ -58,6 +59,12 @@ namespace Parsek.Reaim
                     reason = ReasonTooMuchInPlace;
                     continue;
                 }
+                // An orbit turned about the axis of a tilted station does not go on where the other side has it.
+                if (stay.IsLaps && (before.TiltsWhatGoesRound(stay.Round.Value.bodyName) || after.TiltsWhatGoesRound(stay.Round.Value.bodyName)))
+                {
+                    reason = ReasonTiltsTheLaps;
+                    continue;
+                }
                 // Laps end where they end: one of the two then has to come at any time.
                 if (stay.IsLaps && !wait.AnyTimeWillDo && !wayOn.AnyTimeWillDo)
                     continue;
@@ -70,6 +77,8 @@ namespace Parsek.Reaim
             }
             return null;
         }
+
+        private bool TiltsWhatGoesRound(string body) => body == Pieces[0].Planet ? Pieces[0].Axis.HasValue : Pieces[0].MoonAxis.HasValue && Pieces[0].MoonOfTheAxis == body;
 
         // What a launch may still have to wait at the stop counts too. A wait less than this longer than that is left to the methods that leave
         // laps out to meet a station or a moon: they launch as often.
@@ -86,7 +95,9 @@ namespace Parsek.Reaim
                     long whole = (long)Math.Floor((part.Value - part.Key) / laps.PeriodSeconds);
                     double end = part.Key + whole * laps.PeriodSeconds;
                     int on = segments.FindIndex(s => part.Key >= s.startUT && part.Key < s.endUT);
-                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value) != null || !alone(part.Key, end, true) || !LowOrbitWait.IsLevel(segments[on])
+                    if (whole < 2 || on < 0 || EndsRoundIt(segments, laps.BodyName, part.Value, groundTouches, stations) || DockedWith(stations, part.Key, part.Value) != null || !alone(part.Key, end, true)
+                        // A burn into another plane may come among laps that are as long before it as after it.
+                        || segments.Exists(s => s.endUT > part.Key && s.startUT < end && !LowOrbitWait.IsLevel(s))
                         || !TryCircleAt(segments, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
                         continue;
                     OrbitSegment untilTheWait = segments[on];
@@ -147,12 +158,28 @@ namespace Parsek.Reaim
             string moon = piece.Ties.Find(tie => !tie.IsExact).Body;
             if (piece.Ties.Exists(tie => !tie.IsExact && tie.Body != moon))
                 return false;
+            // The ground of a moon comes round about its pole, a tilted station there about its own axis. And on a stretched orbit (Ike) the
+            // moon is ahead of its ground, or behind it, by what the turn that has the moon in place does not tell.
+            if (withTheirMoon.Count > 0 && (piece.MoonAxis.HasValue || withTheirMoon.Exists(touch => bodies.Find(touch.Key).Orbit.Eccentricity > EvenPaceEccentricity)))
+                return false;
             // Laps before a landing are kept: the ground goes on under them. And the clock cannot stand at a time a launch leaves out.
             piece.Cuts.RemoveAll(cut => withTheirMoon.Exists(touch => touch.Value > cut.StartUT)
                 || LowOrbit != null && LowOrbit.LeaveUT > cut.StartUT && LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds
                 // The wait is made shorter as a whole.
                 || cut.StartUT < stay.UntilUT && cut.StartUT + cut.LengthSeconds > stay.FromUT);
             return true;
+        }
+
+        private const double EvenPaceEccentricity = 1e-3;
+
+        /// <summary>The moon that a side of a long wait comes to, passes or leaves and that a turn of the side does not lead to: one on a stretched or
+        /// tilted orbit (Minmus), or with a tilted station, which turns what is flown there about its own axis. Null for none.</summary>
+        internal string MoonOfTheSideToAimAt(ITourBodies bodies)
+        {
+            TourPiece piece = Pieces[0];
+            TourBody moon = piece.Ties.Find(tie => !tie.IsExact).Body is string name ? bodies.Find(name) : null;
+            // One that never leaves the moon is flown where that is.
+            return moon != null && Between((List<OrbitSegment>)Recorded, piece).Exists(s => s.bodyName != moon.Name) && (piece.MoonAxis.HasValue || moon.StraysBy > NoticedShare * moon.SoiRadius) ? moon.Name : null;
         }
 
         // A station and the ground of its planet may both have to be in place: a launch waits until they are.

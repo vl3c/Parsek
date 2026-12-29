@@ -63,5 +63,7 @@ namespace Parsek
         internal const string MeetsAStation = "meets-a-station";
         internal const string Direct = "direct";
         internal const string NoLongWait = "no-long-wait";
+        internal const string NoLaunchPastTheWait = "no-launch-with-a-shorter-wait";
+        internal const string LaunchesWhileOneIsUnderWay = "launches-while-one-is-under-way";
     }
 }

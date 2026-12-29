@@ -166,5 +166,76 @@ namespace Parsek.Tests.LoopRules
             Play("kerbin-ground-orbit-station");
             Assert.Contains(log, l => l.Contains("refused=[long-wait: no-long-wait; "));
         }
+
+        private const double Long = 4.32e5;
+        private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
+        private static Stop Low(string body, double height, double laps = 1.3, double tilt = double.NaN) => Stop.Orbit(body, height, laps, tilt);
+        private static Stop Down(string body, double stay = 600.0) => Stop.Ground(body, waitSeconds: stay);
+        private static Stop At(string name, string body, double height, double tilt = double.NaN) => Stop.Station(name, body, height, tilt);
+        private static Stop[] Flown(params Stop[] stops) => stops;
+
+        private static readonly Dictionary<string, Func<Stop[]>> Shapes = new Dictionary<string, Func<Stop[]>>
+        {
+            // A moon on a tilted or stretched orbit is higher or further out than the turned way: the coasts to and from it are aimed.
+            { "past Minmus and home", () => Flown(Pad(), Low("Kerbin", 100e3, 500), Low("Minmus", 20e3, 2), Down("Kerbin")) },
+            { "docked, then to Minmus", () => Flown(Pad(), Stop.Station("K", "Kerbin", 200e3, waitSeconds: Long), Low("Minmus", 20e3)) },
+            { "Minmus to Minmus", () => Flown(Pad(), Low("Kerbin", 100e3), Down("Minmus", 2.0 * Long), Down("Minmus")) },
+            { "Eve to Gilly", () => Flown(Low("Eve", 150e3, 500), Low("Gilly", 20e3)) },
+            // The ground of such a moon is not where a turn has it.
+            { "Duna to the ground of Ike", () => Flown(Down("Duna"), Low("Duna", 80e3, 500), Down("Ike")) },
+            { "the ground of Bop", () => Flown(Low("Jool", 1000e3), Down("Bop", 1.08e6), Low("Jool", 1000e3)) },
+            // Laps turned about the axis of a tilted station do not go on as those before them.
+            { "to a tilted station", () => Flown(Pad(), Low("Kerbin", 100e3, 500), At("K", "Kerbin", 250e3, 5.0)) },
+            { "Mun laps to a tilted station", () => Flown(Down("Mun"), Low("Mun", 30e3, 300), At("M", "Mun", 50e3, 0.6)) },
+            { "Mun ground and a tilted station", () => Flown(Down("Mun", Long), At("M", "Mun", 50e3, 40.0)) },
+            { "a tilted station, then laps at home", () => Flown(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 50e3, 40.0), Low("Kerbin", 100e3, 500), Down("Kerbin")) },
+            { "into another plane among the laps", () => Flown(Pad(), Low("Kerbin", 100e3, 200), Low("Kerbin", 100e3, 200, 20.0), Down("Kerbin")) },
+            // The second dock is with the real station as well.
+            { "down and back to the station", () => Flown(Pad(), At("K", "Kerbin", 200e3), Down("Kerbin", Long), Stop.Again("K")) },
+            { "laps and back to the station", () => Flown(Pad(), At("K", "Kerbin", 200e3), Low("Kerbin", 400e3, 200), Stop.Again("K")) },
+        };
+
+        // catches: a step, or a landing or a dock beside its place, in a flight whose wait is cut though a turn and a time do not have all in place.
+        [Theory]
+        [InlineData("past Minmus and home", true)]
+        [InlineData("docked, then to Minmus", true)]
+        [InlineData("Minmus to Minmus", true)]
+        [InlineData("Eve to Gilly", true)]
+        [InlineData("Duna to the ground of Ike", false)]
+        [InlineData("the ground of Bop", false)]
+        [InlineData("to a tilted station", false)]
+        [InlineData("Mun laps to a tilted station", false)]
+        [InlineData("Mun ground and a tilted station", false)]
+        [InlineData("a tilted station, then laps at home", true)]
+        [InlineData("into another plane among the laps", false)]
+        [InlineData("down and back to the station", true)]
+        [InlineData("laps and back to the station", true)]
+        public void AWaitIsCut_OnlyWhereAllStaysInPlace(string shape, bool isCut)
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Shapes[shape]());
+            made.Name = shape;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            LoopFlight f = ForgedFlights.Play(world, made, false);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.Equal(isCut, log.Exists(l => l.Contains("method=long-wait")));
+            AuditResult audit = RuleAudit.Run(f, 4);
+            Assert.Equal(4, audit.Launches.Count);
+            Assert.True(audit.WorstJump < 2.0 && audit.WorstEdgeFraction < 0.01 && !audit.Rows.Any(r => r.MissMeters > 2.0)
+                && audit.Launches.All(l => l.Missing.Count + l.Unplaced.Count == 0), audit.Table());
+        }
+
+        // catches: a loop the player has fly every day, several ships at a time, sent one ship at a time because its wait is cut.
+        [Fact]
+        public void AnIntervalShorterThanTheFlight_KeepsItsShips()
+        {
+            LoopFlight f = Play("kerbin-long-low-orbit-landing");
+            f.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            f.Mission.LoopIntervalSeconds = 20.0 * DaySeconds;
+            log.Clear();
+            f = f.Reload(f.NowUT);
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.Contains(log, l => l.Contains("refused=[long-wait: launches-while-one-is-under-way; "));
+            Assert.True(f.Unit.OverlapCadenceSeconds < f.Unit.SpanEndUT - f.Unit.SpanStartUT);
+        }
     }
 }

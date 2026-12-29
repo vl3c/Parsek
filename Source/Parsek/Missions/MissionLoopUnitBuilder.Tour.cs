@@ -33,7 +33,11 @@ namespace Parsek
         /// flights of one ship: what was flown before that wait and what came after it are each turned and timed for
         /// themselves (route-and-loop-rules.md, "long-wait").</summary>
         internal static string TimeByLongWait(in LaunchPlanRequest request, LaunchPlan launch)
-            => request.Settings.ShortensLongWaits ? TimeByTour(request, launch, TourKind.LongWait) : LaunchRefusals.NoLongWait;
+            => !request.Settings.ShortensLongWaits ? LaunchRefusals.NoLongWait
+                // The player asked for several ships at a time: a long wait makes none of them come later.
+                : !request.Mission.IsRouteOwned && !IsUntouchedInterval(request.Mission) && request.Mission.LoopIntervalSeconds < request.SpanEndUT - request.SpanStartUT
+                    ? LaunchRefusals.LaunchesWhileOneIsUnderWay
+                : TimeByTour(request, launch, TourKind.LongWait);
 
         private enum TourKind { PastPlanets, Direct, LongWait }
 
@@ -72,6 +76,9 @@ namespace Parsek
             TourLaunches launches = request.Mission.FurtherShipOf.Flight ?? LaunchesOf(
                 tour, request.Mission, request.ReferenceUT, request.Bodies is ILaunchClock clock ? clock.NowUT : double.NaN, !request.Settings.CountsFromItsAnchor,
                 request.Settings.UntouchedFliesOneShip, request.Settings.FinishesOneShip);
+            // Its next launch is no search, and one that has none is left to the other methods.
+            if (kind == TourKind.LongWait && launches.Count == 0 && (launches.Ended || launches.Step() && launches.Ended))
+                return LaunchRefusals.NoLaunchPastTheWait;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(
                 launches.Ships > 1 ? new TourShipLaunches(tour, launches, request.Mission.FurtherShipOf.Ship) : (ISearchedLaunches)launches,
                 request.ReferenceUT, request.Mission.Name);

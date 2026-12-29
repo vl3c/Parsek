@@ -18,6 +18,7 @@ namespace Parsek
         internal const string ReasonShipsMeetAgain = "ships-part-and-dock-again";
         internal const string ReasonLeavesItsPlanet = "leaves-its-planet";
         internal const string ReasonPartsElsewhere = "parts-where-the-first-ship-does-not-go";
+        internal const string ReasonMoonNotAimedAt = "a-moon-out-of-reach-of-the-turned-way";
 
         internal TourPlan Plan { get; private set; }
         /// <summary>The same flight as 1.0.6 worked it out, for the launches of a loop that had left when the rules of 1.0.7 came; null
@@ -307,7 +308,16 @@ namespace Parsek
                 if (plan.Clip(tour.LineUntilUT(index), ref start, ref until))
                     drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(start, until);
             }
-            if (plan.WayThere?.Moon != null && known.Source is IBodyInfo around && known.Find(plan.WayThere.Moon) is TourBody stopsAt
+            if (plan.WayOn != null)
+            {
+                foreach (TourPlan side in new[] { plan.WayThere.Plan, plan })
+                    if (side.MoonOfTheSideToAimAt(known) is string moon && !(known.Source is IBodyInfo toAimAt && AimAt(side, 0, moon, false, tour, committed, toAimAt)))
+                    {
+                        reason = ReasonMoonNotAimedAt;
+                        return null;
+                    }
+            }
+            else if (plan.WayThere?.Moon != null && known.Source is IBodyInfo around && known.Find(plan.WayThere.Moon) is TourBody stopsAt
                 // A station turns what is flown at the moon about its own axis.
                 && (plan.WayThere.Piece.MoonAxis.HasValue || stopsAt.StraysBy > TourPlan.NoticedShare * stopsAt.SoiRadius))
                 AimAt(plan.WayThere.Plan, 0, plan.WayThere.Moon, false, tour, committed, around);
@@ -315,7 +325,7 @@ namespace Parsek
                 tour.DigestWithoutStations = plan.WayThere.Mix(tour.DigestWithoutStations);
             if (plan.WayOn != null)
                 tour.DigestWithoutStations = plan.WayOn.Mix(tour.DigestWithoutStations);
-            for (int i = 0; i < plan.Pieces.Count; i++)
+            for (int i = 0; plan.WayOn == null && i < plan.Pieces.Count; i++)
             {
                 // A ship that leaves this one there starts from its recorded path.
                 if (partings != null && partings.AnyIn(plan.FromUT(i), plan.UntilUT(i)) || !(known.Source is IBodyInfo bodies))
@@ -376,7 +386,7 @@ namespace Parsek
                 aim = null;
             }
             if (aim != null)
-                plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees, limitsTheLaunch));
+                plan.AimAt(at, new TourMoonAim(moon, atItsOwnTime, aim.MetAt, aim.ClockDegrees, aim.PathDegrees, limitsTheLaunch));
             else
                 ParsekLog.InfoRateLimited("Mission", "tour-moon|" + moon + "|" + reason,
                     $"MissionLoopUnit: the way to and from {moon} is turned with the way past {piece.Planet} and not aimed: {reason}", 60.0);

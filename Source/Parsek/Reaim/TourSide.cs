@@ -159,10 +159,15 @@ namespace Parsek.Reaim
             if (!turner.HasValue)
                 return true;
             TourTie to = turner.Value;
-            // With an aim at a moon the lag is said in degrees of the moon's own lap, without one round the pole. That of a
-            // station is said in degrees of its clock.
-            double way = !to.IsExact && Plan.MoonAims[0] != null ? Math.Sign(TourAimer.BearingRateDeg(aimer.Bodies.Find(to.Body)))
-                : to.Station != null ? Math.Sign(TourAimer.Wrap180(aimer.ExactLagDeg(0, to, anchorUT, turnDeg + 1.0) - aimer.ExactLagDeg(0, to, anchorUT, turnDeg)))
+            // On a stretched orbit (Gilly) the lag of an aimed moon, said in degrees of its own lap, is no measure of the turn.
+            double aimed = aimer.TurnToTheMoonDeg(0, to, anchorUT);
+            if (!double.IsNaN(aimed))
+            {
+                turnDeg = aimed;
+                return true;
+            }
+            // The lag of a station is said in degrees of its clock.
+            double way = to.Station != null ? Math.Sign(TourAimer.Wrap180(aimer.ExactLagDeg(0, to, anchorUT, turnDeg + 1.0) - aimer.ExactLagDeg(0, to, anchorUT, turnDeg)))
                 : 1.0;
             for (int pass = 0; pass < MostPasses; pass++)
             {
