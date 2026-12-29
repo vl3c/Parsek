@@ -28,6 +28,8 @@ Not released yet.
   itself is not tested with Parsek. (KOE-STRIPS-GHOST-PART-TEXTURES)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **On replays an engine's flame and smoke fade out when it stops,** as on the real ship, instead of
+  vanishing at once. RCS puffs too. (GHOST-FLAME-GONE-AT-ENGINE-STOP)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
@@ -62,6 +64,10 @@ Not released yet.
   same on replays. (PASIPHAE-AVALANCHE)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
+- **A supply route past several planets no longer delivers a run that never flew** while its next
+  launches are still being worked out. (ROUTE-PAID-WHILE-ITS-LAUNCHES-ARE-SEARCHED)
+- **Supply routes deliver every resource you can pump by hand,** also a mod's that does not flow by
+  itself. (ROUTE-REFUSES-CARGO-STOCK-MOVES)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
   electricity. (STERLING-AND-SMALL-PACKS)
 - **USI's Orion and Medusa nuclear pulse engines flash and shake on replays,** with every charge
@@ -98,6 +104,8 @@ Not released yet.
   rotors turn at their speed. (INFERNAL-ROBOTICS-CONNECTION-PACKS)
 - **Supply routes accept docks made with its latching arm ends and berthing rings.**
   (INFERNAL-ROBOTICS-CONNECTION-PACKS)
+- **MOLE, Pathfinder and Mk-33 look right on replays:** workshops, variants, logo panels, lamps,
+  the landing and brake lights, and the smoke pipe. (WILD-BLUE-LOOKS-ON-REPLAYS)
 - **KSC Enhanced is supported:** a flight from one of its pads or its second runway keeps that name,
   and what you pay to open one is counted once. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **Starship Expansion Project and its launch tower move on replays:** flaps, tower arms, the whole
@@ -144,6 +152,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
+- **A looped or supply ship that stops at the Mun or Minmus on its way to another planet waits**
+  there for its window and no longer jumps. (LOOP-START-STILL-WAITS-AT-THE-EDGE)
 - **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
   planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
@@ -240,8 +250,10 @@ Not released yet.
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
   in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
-- **A supply ship on its way between two moons no longer jumps** when you move a station there: it
-  flies on along its path. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **A supply ship on its way no longer jumps** when you move a station of a moon it flies between,
+  or the one it left for another planet. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **The arrival shown for a supply route to another planet is the ship's real one,** also with waits
+  or cut laps on the way. (ROUTE-ARRIVAL-LEFT-OUT-LAPS)
 - **A ghost in orbit no longer stands still for the last seconds of its recording.**
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause

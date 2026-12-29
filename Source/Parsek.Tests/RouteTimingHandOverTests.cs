@@ -320,7 +320,7 @@ namespace Parsek.Tests
         }
 
         // catches: "arrives X later" of the Logistics window without what the window's own path takes longer
-        // or shorter: 41 days on the way to Duna.
+        // or shorter (41 days on the way to Duna) or without the laps cut from a parking orbit (235 days to Eeloo).
         [Theory]
         [MemberData(nameof(TodaysRoutes))]
         public void TheStatedArrival_IsTheRunsOwn(string fixture)
@@ -328,14 +328,13 @@ namespace Parsek.Tests
             Route route = Started(fixture, 1.0, out double startUT);
             route.RunLengthSeconds = double.NaN;
             GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, startUT + 1.0).Value;
-            double cut = GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts);
             // Launches found by a search are known once somebody asked for them.
             for (double at = startUT, k = 0; k < 5; k++)
                 at = unit.Launches.NextLaunchUT(at);
             for (long k = 0; k < 4; k++)
             {
                 double launchUT = unit.Launches.LaunchUT(k);
-                Assert.Equal(unit.Launches.EndUT(k) - launchUT + cut,
+                Assert.Equal(unit.Launches.EndUT(k) - launchUT,
                     RouteOrchestrator.NextRunTransitSeconds(route, launchUT - 1000.0), 0);
             }
         }
