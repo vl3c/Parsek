@@ -36,8 +36,8 @@ Not released yet.
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
 - **New flights in larger systems and planet packs are cut into recordings at the right places,** as
   in stock. (RESCALED-SYSTEMS-SUPPORT)
-- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
-  lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
+- **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, each lamp
+  on its own switch, and the hitch that bends with a trailer. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
   off while you watch a ship far away. (PHYSICS-RANGE-EXTENDER-SUPPORT)
 - **Infernal Robotics Next: arms that walk from fixture to fixture replay as flown,** and spinning

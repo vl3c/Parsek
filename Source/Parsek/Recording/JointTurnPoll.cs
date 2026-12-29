@@ -17,7 +17,7 @@ namespace Parsek
         internal readonly Dictionary<uint, ulong> turningChildren = new Dictionary<uint, ulong>();
     }
 
-    /// <summary>One docking port, or one <c>ModuleNodeRotate</c> of the Dock Rotate mod.</summary>
+    /// <summary>One docking port, one <c>ModuleNodeRotate</c> of the Dock Rotate mod, or one trailer hitch.</summary>
     internal sealed class JointTurnSource
     {
         internal Part part;
@@ -29,6 +29,9 @@ namespace Parsek
         /// <summary>The Dock Rotate module of the part, or null.</summary>
         internal PartModule dockRotate;
         internal AttachNode node;
+        /// <summary>The hitch module (<see cref="HitchBend"/>) and the attach nodes of its two ends.</summary>
+        internal PartModule hitch;
+        internal AttachNode[] hitchNodes;
         internal Transform ring;
         internal Quaternion ringRest;
         internal Vector3 ringAxis;
@@ -85,6 +88,11 @@ namespace Parsek
             {
                 JointTurnSource source = state.sources[i];
                 if (source.part == null || !ReferenceEquals(source.part.vessel, v)) continue;
+                if (source.hitch != null)
+                {
+                    PollHitch(state, source, activeKeys, lastValues, ut, sink);
+                    continue;
+                }
                 PollJoint(state, source, activeKeys, lastValues, ut, sink);
                 if (source.ring != null)
                     PollRing(state, source, activeKeys, lastValues, ut, sink);
@@ -159,6 +167,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The bend of a hitch, read where the mod keeps it: its module works it out every physics step
+        /// against the parent's end, and saves the same number, so the snapshot and the events agree.
+        /// </summary>
+        private static void PollHitch(JointTurnState state, JointTurnSource source,
+            HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
+        {
+            Part parent = source.part.parent;
+            int end = parent == null ? -1
+                : ReferenceEquals(source.hitchNodes[0]?.attachedPart, parent) ? 0
+                : ReferenceEquals(source.hitchNodes[1]?.attachedPart, parent) ? 1 : -1;
+            Vector3 bend = Vector3.zero;
+            bool readable = end >= 0 && Field(source.hitch, HitchBend.BendFields[end]) is Quaternion q
+                && IsTurn(q, out bend);
+            for (int c = 0; c < HitchBend.Channels; c++)
+                Step(state, PartModuleKey.Encode(source.part.persistentId, HitchBend.FirstChannel + c),
+                    source.part, parent, false, readable, bend[c], activeKeys, lastValues, ut, sink);
+        }
+
+        private static bool IsTurn(Quaternion q, out Vector3 bend)
+        {
+            bend = HitchBend.ToVector(q);
+            return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 0.5f;
+        }
+
+        /// <summary>
         /// A docked port turns the joint: it says so and has not reached its angle yet. Stock clears
         /// <c>IsRotating</c> once it has (<c>UpdateAlignmentRotation</c>), but KSPCommunityFixes
         /// (<c>DockingPortRotationDriftAndFixes</c>) drives both ports from the child's side and leaves
@@ -180,7 +213,7 @@ namespace Parsek
             float degrees, HashSet<ulong> activeKeys, Dictionary<ulong, float> lastValues, double ut, PartPollSink sink)
         {
             if (!state.tracks.TryGetValue(key, out JointTurnTrack track))
-                state.tracks[key] = track = new JointTurnTrack();
+                state.tracks[key] = track = new JointTurnTrack(HitchBend.IsChannel((int)(key & 0xFF)));
             PartEvent? evt = track.Step(key, part.partInfo?.name ?? "unknown", signal, readable, degrees, ut,
                 activeKeys, lastValues);
             if (evt.HasValue) Record(evt.Value, other, sink);
@@ -189,12 +222,16 @@ namespace Parsek
         private static void Record(PartEvent evt, Part other, PartPollSink sink)
         {
             sink.Events.Add(evt);
-            ParsekLog.Verbose(sink.Tag, string.Format(CultureInfo.InvariantCulture,
+            bool hitch = HitchBend.IsChannel(evt.moduleIndex);
+            string line = string.Format(CultureInfo.InvariantCulture,
                 "Part event: {0} '{1}' pid={2} midx={3} val={4:F3} ({5}{6}){7}",
                 evt.eventType, evt.partName, evt.partPersistentId, evt.moduleIndex,
-                evt.value, JointTurn.IsPortRing(evt.moduleIndex) ? "port ring" : "joint turn",
+                evt.value, JointTurn.IsPortRing(evt.moduleIndex) ? "port ring" : hitch ? "hitch bend" : "joint turn",
                 other != null ? " against '" + other.partInfo?.name + "' pid=" + other.persistentId : "",
-                sink.EventSuffix()));
+                sink.EventSuffix());
+            // A hitch swings all the time its rover drives, so it writes a line every five seconds.
+            if (hitch) ParsekLog.VerboseRateLimited(sink.Tag, "hitch-bend-" + evt.partPersistentId, line, 5.0);
+            else ParsekLog.Verbose(sink.Tag, line);
         }
 
         /// <summary>The parent part when this port is the child side of a docked pair, else null: the
@@ -234,7 +271,7 @@ namespace Parsek
         private static List<JointTurnSource> FindSources(Vessel v, PartPollSink sink)
         {
             List<JointTurnSource> found = null;
-            int rings = 0;
+            int rings = 0, hitches = 0;
             for (int i = 0; i < v.parts.Count; i++)
             {
                 Part part = v.parts[i];
@@ -242,6 +279,7 @@ namespace Parsek
                 if (prefab == null) continue;
                 PartModule dockRotate = null;
                 int ports = 0, nodes = 0;
+                bool hitched = false;
                 for (int m = 0; m < part.Modules.Count; m++)
                     if (part.Modules[m] != null && part.Modules[m].moduleName == DockRotateModuleName)
                         dockRotate = part.Modules[m];
@@ -288,6 +326,18 @@ namespace Parsek
                                 dockRotate = module,
                             };
                     }
+                    else if (module != null && module.moduleName == HitchBend.ModuleName && !hitched
+                        && HitchBend.TryReadPair(Field(module, HitchBend.NodesField) as string,
+                            out string firstNode, out string secondNode))
+                    {
+                        hitched = true;
+                        hitches++;
+                        source = new JointTurnSource
+                        {
+                            hitch = module,
+                            hitchNodes = new[] { FindNode(part, firstNode), FindNode(part, secondNode) },
+                        };
+                    }
                     if (source == null) continue;
                     source.part = part;
                     if (found == null) found = new List<JointTurnSource>();
@@ -296,8 +346,8 @@ namespace Parsek
             }
             if (found != null)
                 ParsekLog.VerboseRateLimited(sink.Tag, "joint-turn-sources-" + v.persistentId,
-                    $"Joint turns: watching {found.Count} docking port(s) and turning node(s), " +
-                    $"{rings} with a turning ring, on vessel pid={v.persistentId}{sink.EventSuffix()}", 60.0);
+                    $"Joint turns: watching {found.Count - hitches} docking port(s) and turning node(s) " +
+                    $"and {hitches} trailer hitch(es), {rings} with a turning ring, on vessel pid={v.persistentId}{sink.EventSuffix()}", 60.0);
             return found;
         }
 

@@ -356,6 +356,15 @@ namespace Parsek.InGameTests
             float carried = (endPoses[far].position - startPoses[far].position).magnitude;
             InGameAssert.IsTrue(carried > 0.15f, what + ": the turn carried the far part " + carried.ToString("F2", IC) + " m");
 
+            CompareGhosts(ship, parts, before, events, startUT, startPoses, midUT, midPoses, endUT, endPoses, what);
+        }
+
+        /// <summary>The ghost of the ship as it stood before, played through the recorded events, and one of
+        /// the ship as it stands now, against what the ship itself showed.</summary>
+        internal static void CompareGhosts(Vessel ship, List<Part> parts, ConfigNode before, List<PartEvent> events,
+            double startUT, Dictionary<string, Pose> startPoses, double midUT, Dictionary<string, Pose> midPoses,
+            double endUT, Dictionary<string, Pose> endPoses, string what)
+        {
             GhostCoOrbitalRig.LiveGhost ghost = null, atRest = null;
             try
             {
@@ -383,33 +392,39 @@ namespace Parsek.InGameTests
 
         // ------------------------------------------------------------------ ship against ghost
 
-        private struct Pose
+        internal struct Pose
         {
             public Vector3 position;
             public Quaternion rotation;
         }
 
-        private static string Key(Part part, string ring)
+        internal static string Key(Part part, string ring)
             => part.persistentId.ToString(IC) + "/" + part.partInfo.name + (ring == null ? "" : "/" + ring);
 
-        private static string RingOf(Part part)
+        /// <summary>The meshes that turn inside a part: a docking port's ring, a trailer hitch's ends and bellows.</summary>
+        private static List<string> TurningMeshes(Part part)
         {
+            var names = new List<string>();
             ModuleDockingNode port = part.FindModuleImplementing<ModuleDockingNode>();
-            // A mod's own model of the port may have no turning ring.
-            return port != null && port.canRotate && part.FindModelTransform(port.rotationTransformName) != null
-                ? port.rotationTransformName : null;
+            if (port != null && port.canRotate) names.Add(port.rotationTransformName);
+            foreach (PartModule module in part.Modules)
+                if (module.moduleName == HitchBend.ModuleName)
+                    names.AddRange(ModPartMember.ReadText(module, HitchBend.EndsField).Split(','));
+                else if (module.moduleName == HitchBend.RingModuleName)
+                    names.AddRange(ModPartMember.ReadText(module, "targets").Split(','));
+            // A mod's own model of the port may have no turning ring, and a hitch names a missing end "NULL".
+            return names.Select(n => n.Trim()).Where(n => n.Length > 0 && part.FindModelTransform(n) != null).ToList();
         }
 
-        /// <summary>Every part, and the turning ring of every docking port, seen from the root part.</summary>
-        private static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts)
+        /// <summary>Every part, and every mesh that turns inside one, seen from the root part.</summary>
+        internal static Dictionary<string, Pose> LivePoses(Vessel ship, List<Part> parts)
         {
             var poses = new Dictionary<string, Pose>();
             foreach (Part part in parts)
             {
                 InGameAssert.IsTrue(part != null && part.vessel == ship, "the ships stay docked");
                 poses[Key(part, null)] = Seen(ship.rootPart.transform, part.transform);
-                string ring = RingOf(part);
-                if (ring != null)
+                foreach (string ring in TurningMeshes(part))
                     poses[Key(part, ring)] = Seen(ship.rootPart.transform, part.FindModelTransform(ring));
             }
             return poses;
@@ -439,12 +454,13 @@ namespace Parsek.InGameTests
                 Transform drawn = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, part.persistentId);
                 InGameAssert.IsNotNull(drawn, what + ": the ghost has " + part.partInfo.name);
                 Check(Key(part, null), Seen(root, drawn));
-                string ringName = RingOf(part);
-                Transform ring = ringName != null
-                    ? drawn.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == ringName) : null;
-                if (ring == null) continue;
-                rings++;
-                Check(Key(part, ringName), Seen(root, ring));
+                foreach (string ringName in TurningMeshes(part))
+                {
+                    Transform ring = drawn.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == ringName);
+                    if (ring == null) continue;
+                    rings++;
+                    Check(Key(part, ringName), Seen(root, ring));
+                }
             }
             ParsekLog.Info(LogTag, string.Format(IC, "JointTurn {0}: worst {1:F3} m {2:F2} deg rings={3} misses={4} {5}",
                 what, worstMetres, worstDegrees, rings, misses.Count, string.Join("; ", misses.ToArray())));

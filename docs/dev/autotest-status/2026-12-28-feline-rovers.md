@@ -8,10 +8,10 @@ flown green on 2026-12-28: PP-124 finds 60 of 63 parts alike, PP-125 29 of 33 st
 pass. PP-125 flew twice: on the first flight the sweep's own colour leak repair darkened the real windows
 of four parts with two lamps (fixed). What is left is named in the todo (a motor housing, and wheels that
 hang lower in free fall).
-A hitch that bends on a trailer is not covered (todo
-FELINE-ROVER-HITCH).
+A seventh cell, `AHitchBendsWithItsTrailer`, bends real hitches and the bellowed joint beside their
+ghosts (todo FELINE-ROVER-HITCH, 2026-12-29); PP-125 has not flown with it yet.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
 | PP-124-part-parity-feline-stowed | operator by the calibration discipline (modded-parts) | LIVE-PROVEN 2026-12-28 (`2026-12-28_2258`). Every part of Feline Utility Rovers in every skin beside its ghost | D14 kerbin, sandbox, scene-flight |
-| PP-125-part-parity-feline-states | operator by the calibration discipline (modded-parts) | LIVE-PROVEN 2026-12-28 (`2026-12-28_2301`, `2026-12-28_2355`). The same parts deployed, open or lit, then the six `FelineRoverParts` cells (`total=6`) | D14 kerbin, sandbox, scene-flight |
+| PP-125-part-parity-feline-states | operator by the calibration discipline (modded-parts) | LIVE-PROVEN 2026-12-28 (`2026-12-28_2301`, `2026-12-28_2355`). The same parts deployed, open or lit, then the `FelineRoverParts` cells (six flown; `total=7` with the hitch cell, not flown yet) | D14 kerbin, sandbox, scene-flight |
