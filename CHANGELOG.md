@@ -12,6 +12,8 @@ Not released yet.
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for
   good with crew respawn off. (TERMINATED-CREW-BACK-AT-ONCE-AFTER-A-REWIND)
+- **A rewind, a warp back or a Re-Fly keeps all your alarms,** and an alarm for a ship that is not
+  back yet points at it again when it returns. (DESIGN-REVIEW-2026-12-23)
 - **KRASH is supported:** a practice flight stays off your timeline, and only what KRASH charges
   for it stays in your career. (KRASH-PRACTICE-JOINS-THE-TIMELINE)
 - **Losket is supported:** replayed ships get scorched, sooty and dusty along the flight as the real
