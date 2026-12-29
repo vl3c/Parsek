@@ -647,6 +647,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The save folder is put back and the return's load has not read it yet (design 6.3):
+        /// the game in memory is still the rewound one, so a save now would write it over the
+        /// career, and the return would then load it and delete the return point.
+        /// </summary>
+        internal static bool RefusesSaves(RewatchState state)
+        {
+            return state == RewatchState.Returning;
+        }
+
+        /// <summary>
         /// The Watching box in a rewatch (design 2, step 3): shown only while Watching with no
         /// leave under way. The entry (Entering: the curtain is up), the end countdown (Ending:
         /// its message says what happens next, and the box would sit under it) and the leave

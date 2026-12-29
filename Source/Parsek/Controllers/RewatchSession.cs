@@ -159,7 +159,8 @@ namespace Parsek
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
             RewatchHooks.InstallPutBackGate(AllowMenuLoad,
-                () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L);
+                () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L,
+                () => RewatchDecisions.RefusesSaves(state));
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT, HoldsRealSpawnOf);

@@ -93,6 +93,9 @@ namespace Parsek.TestCommands
                 case HeldLoadMode.Repeat:
                     ParsekTestCommandAddon.Instance.StartCoroutine(RepeatLater(scene));
                     break;
+                case HeldLoadMode.Return:
+                    ParsekTestCommandAddon.Instance.StartCoroutine(SaveInTheReturnHold());
+                    break;
                 case HeldLoadMode.Drop:
                     RewatchSession.EnteringOuterTimeoutForTesting = DropBoundSeconds;
                     break;
@@ -102,6 +105,14 @@ namespace Parsek.TestCommands
                     late.allowSceneActivation = false;
                     break;
             }
+        }
+
+        // What a click on a Space Center building does first: stock saves, then asks for its scene.
+        private static IEnumerator SaveInTheReturnHold()
+        {
+            yield return new WaitForSecondsRealtime(HoldSeconds / 2f);
+            string written = GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            ParsekLog.Info(Tag, "held load: save asked for in the return's hold written=" + !string.IsNullOrEmpty(written));
         }
 
         private static IEnumerator RepeatLater(GameScenes scene)

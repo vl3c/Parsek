@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Serialization;
 using Parsek.TestCommands;
 using Xunit;
@@ -219,6 +220,52 @@ namespace Parsek.Tests
             Assert.False(RewatchDecisions.ShouldAskReturnLoadAgain(false, 1000));
             Assert.False(RewatchDecisions.ShouldAskReturnLoadAgain(true, RewatchDecisions.ReturnLoadRetrySeconds - 0.01));
             Assert.True(RewatchDecisions.ShouldAskReturnLoadAgain(true, RewatchDecisions.ReturnLoadRetrySeconds));
+        }
+
+        // catches: a save while the return's load is held (stock saves "persistent" before a Space
+        // Center building asks for its scene) writing the rewound game over the career just put back.
+        [Theory]
+        [InlineData((int)RewatchState.Idle, false)]
+        [InlineData((int)RewatchState.Preparing, false)]
+        [InlineData((int)RewatchState.Rewinding, false)]
+        [InlineData((int)RewatchState.Entering, false)]
+        [InlineData((int)RewatchState.Watching, false)]
+        [InlineData((int)RewatchState.Ending, false)]
+        [InlineData((int)RewatchState.Restoring, false)]
+        [InlineData((int)RewatchState.Returning, true)]
+        public void Saves_AreRefusedOnlyBetweenThePutBackAndTheReturnsLoad(int state, bool refused)
+        {
+            RewatchSession.SetStateForTesting((RewatchState)state, "t1", "r1");
+            Assert.Equal(refused, RewatchHooks.CallRefusesSaves());
+            var args = new object[] { "persistent", null };
+            bool goesOn = (bool)typeof(RewatchReturnSavePatch).GetMethod("Prefix",
+                BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, args);
+            Assert.Equal(!refused, goesOn);
+            Assert.Equal(refused ? "" : null, (string)args[1]);
+            Assert.Equal(refused, logLines.Any(l => l.Contains("[Rewatch]")
+                && l.Contains("Save refused name=persistent state=Returning")));
+        }
+
+        [Fact]
+        public void ReturnSavePatch_CoversEveryStockOverloadThatWritesAFile()
+        {
+            List<MethodBase> targets = RewatchReturnSavePatch.ResolveTargets();
+            Assert.Equal(4, targets.Count);
+            Assert.Contains(targets, m => m.GetParameters()[0].ParameterType == typeof(Game));
+            Assert.Contains(targets, m => m.GetParameters()[0].ParameterType == typeof(GameBackup));
+            Assert.All(targets, m => Assert.Contains(m.GetParameters(), p => p.Name == "saveFileName"));
+        }
+
+        // catches: stock's Game.Updated() alone (no SaveGame) writing the visit's recordings and sidecars
+        // into the folder that was just put back.
+        [Fact]
+        public void ScenarioSave_WritesNothingWhileReturning()
+        {
+            RewatchSession.SetStateForTesting(RewatchState.Returning, "t1", "r1");
+            var node = new ConfigNode("SCENARIO");
+            Blank<ParsekScenario>().OnSave(node);
+            Assert.Equal(0, node.CountValues + node.CountNodes);
+            Assert.Contains(logLines, l => l.Contains("[Rewatch]") && l.Contains("Parsek's part of a save skipped"));
         }
 
         private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
