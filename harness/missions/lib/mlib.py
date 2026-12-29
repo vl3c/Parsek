@@ -21782,6 +21782,13 @@ def evaluate_rdock_assertions(frames, params: RDockParams, phases_reached=(),
 #                  clamped; lateral drift nulled); the active part count rising
 #                  above the baseline is the capture (stock merges the rock's
 #                  part into the probe); translation zeroed
+#   KG-RETREAT  -> (approach_retries > 0) the claw met the rock and nothing was
+#                  captured: back away to retreat_distance_meters, then KG-APPROACH
+#                  again. Stock captures only while a ray of captureRange (0.06 m) from
+#                  the claw hits the surface within 3.6 degrees of head-on
+#                  (captureMinFwdDot 0.998) under 0.3 m/s, asked on every physics
+#                  frame of ModuleGrappleNode's Ready state, so a contact on a slope
+#                  never captures however slow it is, and a second contact may
 #   KG-HOLD     -> dwell hold_seconds at 1x with the rock held
 #   KG-DRILL    -> (drill_seconds > 0) three mid-mission seam PartActions on the
 #                  drill (deploy, startconverter all, stopconverter all) around a
@@ -21810,6 +21817,11 @@ KLAW_APPROACH = "KG-APPROACH"
 # Frames in a row inside miss_distance_meters before the grab is called missed (the
 # capture shows as a part-count rise on the frame after contact).
 KLAW_MISS_FRAMES = 3
+KLAW_RETREAT = "KG-RETREAT"
+# A closing probe gains at least min_closing_speed; one that came no nearer by
+# KLAW_STALL_METERS for KLAW_STALL_SECONDS stands against the rock.
+KLAW_STALL_METERS = 0.05
+KLAW_STALL_SECONDS = 20.0
 KLAW_HOLD = "KG-HOLD"
 KLAW_DRILL = "KG-DRILL"
 KLAW_RELEASE = "KG-RELEASE"
@@ -21820,7 +21832,7 @@ KLAW_SETTLE = "KG-SETTLE"
 KLAW_TERMINAL = "KG-TERMINAL"
 # The delegated phase keeps B-DOCK's own name, so its flake reasons read the same.
 KLAW_PHASES: Tuple[str, ...] = (
-    KLAW_START, KLAW_ARM, KLAW_TARGET, KLAW_APPROACH, KLAW_HOLD, KLAW_DRILL,
+    KLAW_START, KLAW_ARM, KLAW_TARGET, KLAW_APPROACH, KLAW_RETREAT, KLAW_HOLD, KLAW_DRILL,
     KLAW_RELEASE, KLAW_BACKOFF, KLAW_COAST, KLAW_DOCK_TARGET, BDOCK_DOCK, KLAW_SETTLE,
     KLAW_TERMINAL)
 
@@ -21917,6 +21929,12 @@ class KlawParams:
     # archive's 31 grabs of the class-A rock captured at 3.76-4.41 m and its 6
     # misses all went on to 2.72-2.77 m, and none of those ever captured.
     miss_distance_meters: float = 0.0
+    # KG-RETREAT: how many times a missed or stalled approach backs away and tries again
+    # (0 = the first miss is a flake), how far, and how fast. All tries together share
+    # approach_timeout, so the mission's latest end does not move.
+    approach_retries: int = 0
+    retreat_distance_meters: float = 8.0
+    retreat_speed: float = 0.4
     hold_seconds: float = 15.0
     # KG-DRILL (0 = no drill phase).
     drill_seconds: float = 0.0
@@ -21960,6 +21978,9 @@ def klaw_params_from_dict(params: Dict) -> KlawParams:
         approach_timeout=float(params.get("approachTimeoutSeconds", 300)),
         approach_abort_extra_meters=float(params.get("approachAbortExtraMeters", 30)),
         miss_distance_meters=float(params.get("missDistanceMeters", 0)),
+        approach_retries=int(params.get("approachRetries", 0)),
+        retreat_distance_meters=float(params.get("retreatDistanceMeters", 8)),
+        retreat_speed=float(params.get("retreatSpeed", 0.4)),
         hold_seconds=float(params.get("holdSeconds", 15)),
         drill_seconds=float(params.get("drillSeconds", 0)),
         drill_part=str(params.get("drillPart", "MiniDrill")),
@@ -21977,8 +21998,8 @@ def klaw_params_from_dict(params: Dict) -> KlawParams:
     )
 
 
-def klaw_translation(rel_position, rel_velocity,
-                     params: KlawParams) -> Tuple[float, float, float]:
+def klaw_translation(rel_position, rel_velocity, params: KlawParams,
+                     closing_speed: Optional[float] = None) -> Tuple[float, float, float]:
     """The RCS translation (right, forward, up) that closes on the target. Pure.
 
     ``rel_position`` is the target's position in the ACTIVE vessel's reference
@@ -21991,7 +22012,8 @@ def klaw_translation(rel_position, rel_velocity,
     axis), which the vessel achieves by translating WITH the target's drift.
     kRPC's ``up`` is the -z direction. Each command is clamped to
     ``max_translation`` and zeroed inside the deadband; a non-finite input returns
-    (0, 0, 0)."""
+    (0, 0, 0). ``closing_speed`` replaces the clamped closing speed (negative = back
+    away, the retreat)."""
     if not _finite3(rel_position) or not _finite3(rel_velocity):
         return 0.0, 0.0, 0.0
     x, y, z = (float(c) for c in rel_position)
@@ -22000,6 +22022,8 @@ def klaw_translation(rel_position, rel_velocity,
     dist = math.sqrt(x * x + y * y + z * z)
     desired_closing = _clamp(p.approach_gain * max(0.0, dist - p.standoff_meters),
                              p.min_closing_speed, p.max_closing_speed)
+    if closing_speed is not None:
+        desired_closing = closing_speed
     closing = -vy
     forward = p.velocity_gain * (desired_closing - closing)
     right = p.velocity_gain * (vx + p.lateral_gain * x)
@@ -22036,6 +22060,12 @@ class KlawState:
     approach_start_distance: float = float("nan")
     closest_distance: float = float("nan")
     miss_frames: int = 0
+    # The approach budget runs from the FIRST approach; a try is an approach after a
+    # retreat. try_closest / progress_ut are the current approach's own.
+    approach_begin_ut: float = float("nan")
+    retries: int = 0
+    try_closest: float = float("nan")
+    progress_ut: float = float("nan")
     baseline_part_count: int = 0
     held_part_count: int = 0
     grabbed: bool = False
@@ -22074,6 +22104,12 @@ ZERO_TRANSLATION: Tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 def _klaw_stop_translation() -> Action:
     return Action(ACTION_SET_TRANSLATION, translation=ZERO_TRANSLATION)
+
+
+def _klaw_retreat(snapshot: TelemetrySnapshot, params: KlawParams) -> Action:
+    return Action(ACTION_SET_TRANSLATION, translation=klaw_translation(
+        snapshot.klaw_target_rel_position, snapshot.klaw_target_rel_velocity, params,
+        closing_speed=-abs(params.retreat_speed)))
 
 
 def _klaw_drill_action(params: KlawParams, step: int) -> Action:
@@ -22126,6 +22162,8 @@ def klaw_decide(state: KlawState,
         if _is_finite(dist) and snapshot.part_count > 0:
             return (_klaw_enter(state, KLAW_APPROACH, snapshot.ut,
                                 approach_start_distance=dist, closest_distance=dist,
+                                approach_begin_ut=snapshot.ut, try_closest=dist,
+                                progress_ut=snapshot.ut,
                                 baseline_part_count=snapshot.part_count),
                     [Action(ACTION_SAS_TARGET), Action(ACTION_SET_RCS, value=1.0)])
         if _klaw_elapsed(state, snapshot) > p.target_timeout:
@@ -22135,7 +22173,7 @@ def klaw_decide(state: KlawState,
                 % (p.rock_name, snapshot.part_count))), []
         return state, []
 
-    if state.phase == KLAW_APPROACH:
+    if state.phase in (KLAW_APPROACH, KLAW_RETREAT):
         if (snapshot.part_count > state.baseline_part_count > 0):
             return (_klaw_enter(state, KLAW_HOLD, snapshot.ut, grabbed=True,
                                 grab_ut=snapshot.ut,
@@ -22145,29 +22183,56 @@ def klaw_decide(state: KlawState,
         closest = state.closest_distance
         if _is_finite(dist) and (not _is_finite(closest) or dist < closest):
             state = replace(state, closest_distance=dist)
-        if p.miss_distance_meters > 0 and _is_finite(dist):
-            state = replace(state, miss_frames=(
-                state.miss_frames + 1 if dist < p.miss_distance_meters else 0))
-            if state.miss_frames >= KLAW_MISS_FRAMES:
+        if state.phase == KLAW_APPROACH and _is_finite(dist):
+            # After a retreat the probe still drifts away for a while: until it closes
+            # there is no progress to miss.
+            still_away = (state.retries > 0 and _finite3(snapshot.klaw_target_rel_velocity)
+                          and not _is_finite(state.try_closest)
+                          and float(snapshot.klaw_target_rel_velocity[1]) >= 0.0)
+            if still_away:
+                state = replace(state, progress_ut=snapshot.ut)
+            elif (not _is_finite(state.try_closest)
+                    or dist < state.try_closest - KLAW_STALL_METERS):
+                state = replace(state, try_closest=dist, progress_ut=snapshot.ut)
+            if p.miss_distance_meters > 0:
+                state = replace(state, miss_frames=(
+                    state.miss_frames + 1 if dist < p.miss_distance_meters else 0))
+            missed = state.miss_frames >= KLAW_MISS_FRAMES
+            stalled = (_is_finite(snapshot.ut) and _is_finite(state.progress_ut)
+                       and snapshot.ut - state.progress_ut >= KLAW_STALL_SECONDS)
+            if (missed or stalled) and state.retries < p.approach_retries:
+                return (_klaw_enter(state, KLAW_RETREAT, snapshot.ut,
+                                    retries=state.retries + 1, miss_frames=0),
+                        [_klaw_retreat(snapshot, p)])
+            if missed:
                 return _klaw_flake(state, (
                     "the Klaw missed the rock (distance=%s, under %.1f m for %d frames "
-                    "with nothing captured, start=%s part_count=%d baseline=%d)"
+                    "with nothing captured, start=%s part_count=%d baseline=%d retries=%d)"
                     % (_obs_fmt(dist), p.miss_distance_meters, state.miss_frames,
                        _obs_fmt(state.approach_start_distance), snapshot.part_count,
-                       state.baseline_part_count))), [_klaw_stop_translation()]
-        if _klaw_elapsed(state, snapshot) > p.approach_timeout:
+                       state.baseline_part_count, state.retries))), [_klaw_stop_translation()]
+        elapsed = (snapshot.ut - state.approach_begin_ut
+                   if _is_finite(snapshot.ut) and _is_finite(state.approach_begin_ut)
+                   else 0.0)
+        if elapsed > p.approach_timeout:
             return _klaw_flake(state, (
                 "no capture within %.0f s (distance=%s closest=%s start=%s "
-                "part_count=%d baseline=%d)"
+                "part_count=%d baseline=%d retries=%d)"
                 % (p.approach_timeout, _obs_fmt(dist), _obs_fmt(state.closest_distance),
                    _obs_fmt(state.approach_start_distance), snapshot.part_count,
-                   state.baseline_part_count))), [_klaw_stop_translation()]
+                   state.baseline_part_count, state.retries))), [_klaw_stop_translation()]
         if (_is_finite(dist) and _is_finite(state.approach_start_distance)
                 and dist > state.approach_start_distance + p.approach_abort_extra_meters):
             return _klaw_flake(state, (
                 "the target is receding (distance=%s, start=%s, abort beyond +%.0f m)"
                 % (_obs_fmt(dist), _obs_fmt(state.approach_start_distance),
                    p.approach_abort_extra_meters))), [_klaw_stop_translation()]
+        if state.phase == KLAW_RETREAT:
+            if _is_finite(dist) and dist >= p.retreat_distance_meters:
+                state = _klaw_enter(state, KLAW_APPROACH, snapshot.ut,
+                                    try_closest=float("nan"), progress_ut=snapshot.ut)
+            else:
+                return state, [_klaw_retreat(snapshot, p)]
         cmd = klaw_translation(snapshot.klaw_target_rel_position,
                                snapshot.klaw_target_rel_velocity, p)
         return state, [Action(ACTION_SET_TRANSLATION, translation=cmd)]
@@ -22292,7 +22357,8 @@ def evaluate_klaw_assertions(frames, params: KlawParams, phases_reached=(),
         "grabbed", (KLAW_HOLD in phases) and grabbed, getattr(state, "grab_ut", None),
         {"required": KLAW_HOLD,
          "closestDistance": getattr(state, "closest_distance", None),
-         "startDistance": getattr(state, "approach_start_distance", None)})]
+         "startDistance": getattr(state, "approach_start_distance", None),
+         "retries": getattr(state, "retries", None)})]
     if params is not None and params.drill_seconds > 0:
         drilled = bool(getattr(state, "drilled", False))
         out.append(AssertionOutcome("drilled", drilled, drilled,

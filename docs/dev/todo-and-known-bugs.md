@@ -213,13 +213,14 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; fix BUILT 2026-12-29, not flown]
+## ~~LOADGAME-READS-THE-MENU-IT-LEAVES: the test commands that load a save or start a new game report a failure when a mod holds the loading back~~ [FOUND 2026-12-29 on the Steam copy with Seamless, run `2026-12-28_2353`; test tooling, no fault of the game; FIXED 2026-12-29, flown green]
 
+- Flown: SML-1 (`2026-12-29_0731`), SML-2 (`_0655`) and SML-3 (`_0721`) each start with a `LoadGame` on an install with Seamless switched on, all green.
 - Stock asks for the new scene inside the call, so the command read any main menu afterwards as "fell back to the menu". Seamless keeps the menu open and asks later; the load was called failed after 0.3 s. A load from the Space Center to the Space Center would have been answered OK by the old scene.
 - Fix: the completion reads nothing off the scene before KSP has left the old one (`loadSceneChangeSeen`: the scene request or the level load, whichever comes first). A load that never asks for a scene ends `load-timeout`.
 - `NewGame` read the menu the same way when it starts the game it created, and waits the same way now.
 - The other commands that change the scene wait for another scene or for a new flight, so the scene they leave cannot answer them.
-- Tests: `TestCommandLoadGameTests`, `TestCommandNewGameTests`. Still to do: one load on an install with Seamless switched on.
+- Tests: `TestCommandLoadGameTests`, `TestCommandNewGameTests`.
 
 ---
 
@@ -338,11 +339,12 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 
 ---
 
-## PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056), OPEN; test tooling]
+## ~~PARTPARITY-MOD-LANES-GREEN-ON-REAL-FAULTS: a part parity lane of a mod install passes with real faults among its fails~~ [FOUND 2026-12-28 by PP-81 (run 2026-12-28_2056); test tooling; DONE 2026-12-29, 65 lanes armed, tried on 253 archived sweeps]
 
+- **Built:** the read list (`harness/lib/partparityread.py`, `harness/partparity/read-<profile>.json`, `docs/dev/design-part-ghost-parity.md` Appendix I). Bands as on the stock lanes would need two flights for each pin of thousands of cases; the list keeps only the fails of a flight that was read, each with its size and a reason. A new fail, one three times its size or a lost case reds. Every newest flight passes; of 78 older ones 28 red, nearly all on faults that were real then. Lanes left report-only and why: `harness/partparity/README.md`.
 - What should happen: a fault of the replay that nobody has read yet turns the lane red. Today the sweeps of the mod installs report only (`gating = false`), so PP-81 was green with 22 fails, 12 of them from three real faults.
 - The measures do not tell them apart: the Knes glow (a fault) and the overheated preheater (a known limit) both fail on `color-blob-px` alone. Someone has to look once.
-- Fix, not started: arm these lanes with the gate the stock lanes have (`partparity.gate_sweep`, a baseline plus the accepted-differences list) from the last flight that was read. Every fail read as a limit goes on the list with its reason, and a new or changed fail reds. A case whose `fx` check has no flame on one side only (Sterling's cluster thruster) can red without any list. A pack's first flight stays a reading, and its status row says "not read" until it was.
+- Asked for: arm these lanes with the gate the stock lanes have (`partparity.gate_sweep`, a baseline plus the accepted-differences list) from the last flight that was read. Every fail read as a limit goes on the list with its reason, and a new or changed fail reds. A case whose `fx` check has no flame on one side only (Sterling's cluster thruster) can red without any list. A pack's first flight stays a reading, and its status row says "not read" until it was.
 
 ---
 
@@ -708,11 +710,11 @@ Flights recorded before it stay without cables.
 
 ---
 
-## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; OPEN; test tooling, no fault of the game, low]
+## PHOTO-TOOL-SLOW-PLUME: the picture sweep photographs a Waterfall plume that is still growing [FOUND 2026-12-29 in PP-141; test tooling, no fault of the game, low; FIXED 2026-12-29, unit tests, PP-141 to be flown]
 
 - Pasiphae's upper stage engine lets its plume follow the throttle at 0.005 a second for each of the 12 settings that read it, so the real plume needs about 17 s to full size. The sweep builds its ghost with the engine already burning, and such a ghost starts at the engine's power. PP-141's second flight took the picture 8.0 s after the ignition, with the real plume about half grown, and the case failed (seen from below 0.42 of the brightness). The first flight took it after 24.2 s and the two were alike (brightness 1.00, colour the same).
 - A replay is not affected: it steps the same slow growth from the recorded ignition, and only one that comes into view later starts at full size.
-- To do: let `PartParityFxRules.MinBurnSeconds` wait for the plume's own response time, as it waits for a propeller disc.
+- Fix: the sweep reads the slowest response rate off the plume's own settings (`WaterfallPlumePlan`) and `PartParityFxRules.MinBurnSeconds` burns until such a plume has grown, as it waits for a propeller disc. After PP-141's flight its read list can be pinned and the lane armed.
 
 ---
 
@@ -1150,11 +1152,11 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ---
 
-## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small]
+## KLAW-LANES-MISS-THE-ROCK: the AST lanes' autopilot gives up just short of the asteroid [FOUND 2026-12-28; test autopilot, small; FIXED 2026-12-29, unit tests, AST-1 to AST-4 to be flown]
 
 - Seen: 3 of the last 4 AST-4 attempts and AST-1 on 2026-12-22 and 2026-12-26 read INVALID. The probe creeps the last 0.3 m at 0.01 to 0.15 m/s and is given up on at about 3.2 m from the rock. AST-4 passed on its second attempt on 2026-12-28.
 - Where: `klaw_decide` and `missDistanceMeters` in `harness/missions/lib/mlib.py`. Not a Parsek fault.
-- Left: keep a minimum closing speed over the last metre, or judge a miss by a growing distance alone.
+- Cause: the claw grabs only a hit within 3.6 degrees of straight on (stock `ModuleGrappleNode`), and the probe slid along the rock's slope without one. Fix: `klaw_decide` backs off and comes in again on another line before it calls the approach a miss.
 
 ---
 
@@ -1828,8 +1830,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list [FOUND 2026-12-27 by the career loop sweep; test tooling, low; OPEN]
+## ~~LOOP-CHECK-MAP-MISSES-THE-BRIDGED-COAST: the loop sweep says the map is 464 km off where it asks the wrong list~~ [FOUND 2026-12-27 by the career loop sweep; test tooling, low; FIXED 2026-12-28, PR 3928]
 
+- Fixed: the probe asks for the bridge as the game does (`ReplayProbeTests.TheMap_FollowsTheCoastThatBridgesAHole`). The game's map was right.
 - Mission 32, a ship round the Mun, 161 moments between recorded 3399384.7 and 3402683.6. For those 55 minutes, 1.2 laps, nothing was recorded, and the flight view draws the ship on the coast that bridges the hole (`CoastBridgePlayback`).
 - The sweep's map (`ReplayProbe.Map`) asks only for the recorded orbits (`rec.OrbitSegments`), finds none and goes the short way between the two samples, which in the middle is the other side of the Mun: twice the orbit's radius, 464 km. The game's map takes the bridge (`GhostMapPresence.FlightMapLifecycle`, `CoastBridgePlayback.TryGetBridgeAtUT`).
 - Read from the code and the samples, not run. Direction: the probe asks for the bridge as the game does; if the fault stays then, it is the game's.
@@ -2022,8 +2025,9 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LONG-SESSION-FLIGHTS-LEAVE-MATERIALS: every launch from the editor leaves about 27 materials and 12 MB of managed memory behind until the game is closed [FOUND 2026-12-27 by lanes SOAK-1 and SOAK-2; memory, low; not caused by recording, holder not named; OPEN]
+## ~~LONG-SESSION-FLIGHTS-LEAVE-MATERIALS: every launch from the editor leaves about 27 materials and 12 MB of managed memory behind until the game is closed~~ [FOUND 2026-12-27 by lanes SOAK-1 and SOAK-2; memory, low; not caused by recording; CLOSED 2026-12-29, stock's own]
 
+- Closed: the copies are made by stock's `ModulePartVariants` and nothing in stock destroys them. Parsek's static tables were read for a reference to a flown part or its material: none holds one. SOAK-1's limits stay as the guard.
 - Measured: SOAK-1 (`2026-12-27_0506`, five recorded flights in one session, two rewinds, an F9, a rewatch) keeps 28.9 materials and 12.4 MB more after every round; SOAK-2 (`2026-12-27_0524`, the same flights with nothing recorded) keeps 26.8 and 11.6 MB. Textures, meshes, game objects and ghosts stay level in both. A hundred launches in one session would be about 1.2 GB.
 - What stays (`memprobe-materials`): `Mk1_Dark`, `kerbin`, `SRB_O` and `SRB_W`, each "(Instance) (Instance)", 6 or 7 a round, and one or two `OrbitLineMaterial`. The first four belong to the only two parts of the Jumping Flea with variants. Decompiled: `ModulePartVariants.OnAwake` reads `Renderer.material` on every renderer of each new part, which makes a copy, `PartVariant.TryCopyMaterial` makes another, and neither class destroys one.
 - Whose: the copies are stock's. Parsek reads or sets `.material` only on ghosts and its own objects, and its lasting tables hold no part. But the probe unloads unused assets first, so something still refers to these copies, and Parsek is installed in both lanes: a reference walk from the static fields to a destroyed part would name the holder. Not worth a build before a player reports it.
@@ -2129,21 +2133,23 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, OPEN for the others]
+## ~~FORGED-FLIGHT-TIMES-BY-ROUNDING: the last digits can decide when a made-up test flight burns, up to hours apart~~ [FOUND 2026-12-26 by the full Windows suite; test tooling only, no player sees it; FIXED for `tylo-vall-laythe-landing`, CLOSED 2026-12-29 for the others, not worth it]
 
+- Closed: the times are the same on every run of one build and one machine type, the suite is green on Windows and Linux, and the rule for all would move ten flights for good, with FFL-25, FFL-57 and their tables to time again. Set `TakesLevel` on a flight when it is seen to move.
 - `FlightForge.Search` looks for the cheapest times by steps. An orbit points the right way once a lap, so a burn wanted a little earlier or later is often the same burn, and the two costs differ only in their last digits (1e-11 m/s). Which one is taken decides where the search goes on. The game's own planning has no part in it: with another solver in place of the game's the same step appears, and its plan for the same flight moves by under 1e-9 s.
 - ~~Fix:~~ `ForgedFlights.Entry.TakesLevel` takes such a step always (up to 1e-7 m/s dearer). Set for `tylo-vall-laythe-landing`, whose times stay as they were (FFL-26 flies them). Before, a change of 1e-14 in the solver's input moved its end by 151 s.
-- Open: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
+- Left as they are: a dozen other flights depend on the digits the same way, among them `kerbin-station-mun-ground-and-back` (5,040 s), `kerbin-station-mun-base-and-back` (9,134 s), `kerbin-mun-minmus-landings-and-home` (2,897 s) and `kerbin-station-mun-ground-kerbin-station` (2,590 s). The rule for all of them would move about ten flights for good, so the waits of FFL-25 and FFL-57 and the tables would have to be read again.
 
 ---
 
-## LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s [FILED 2026-12-26 from the owner's play log; performance only; FIXED 2026-12-27; the reader showed in every lane flown since (2 to 10 snapshots a load read by it, none by stock); not flown yet: one that starts the game twice on one save for the list; open: the idea below]
+## ~~LOAD-SLOW-MANY-SAVES: loading a career of 648 recordings and 92 saves takes Parsek 6 to 13 s~~ [FILED 2026-12-26 from the owner's play log; performance only; FIXED 2026-12-27; CLOSED 2026-12-29]
 
+- Closed: both parts run in the game. 145 loads in the flight logs since 27 December looked for the list, and the second run of the game took it over in MRW-4 (`2026-12-29_0300`) and MRW-19 (`_0305`), where the one save had changed and was read again, as it should be. A save skipped on the list's word (`Save lists remembered from an earlier run`) is shown by unit tests only; no lane keeps an unchanged second save.
 - `OnLoad` 12.3 s at the first load of a run, 13.0 and 6.3 s at two loads from disk later, 4.4 s entering the Tracking Station with a commit.
 - First load: 5.6 s read the 648 recordings (8.6 ms each), 6.1 s read all 92 save files of the career to see which kept file versions they still name (`ParsekFileCollector.ScanReferrers`). The second part is remembered while the game runs (1.4 s with 7 changed saves), not between runs.
 - **The save files, fixed:** what each save names is kept in `Parsek/save-references.cache` beside its length and write time, and the next run of the game reads only the saves that changed. No file is deleted on that list's word: before a deletion every save is read as before, so a first load that has a rewind point or rewind save to delete, or an expired quarantined file at most once a week, still pays for the reading. Rules: `design-load-restores-the-save.md` 4.5. Measured on a made-up folder of 92 saves with 648 recordings (mono): 3.1 s, then 0.05 s.
 - **The recordings, fixed:** about nine tenths of a recording's 8.6 ms is the text of its two ship snapshots, most of that in stock's `ConfigNode.Parse`. Every cold load now takes them apart with the reader of REWATCH-RETURN-READS-EVERY-RECORDING, which gives stock's own tree in a third of the time and hands the rest to stock; MRW-24 showed it in the game (836 read by it, 142 by stock). The log says `Snapshot texts read in a cold load:`.
-- Another idea, not decided: read the recordings of finished flights only when something needs their path.
+- Not built: reading the recordings of finished flights only when something needs their path. Too much hangs on them being in memory for what is left to gain.
 
 ---
 
@@ -2575,8 +2581,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; cause unknown; the log names the side since 2026-12-24 (1.0.6); OPEN: read the next rewatch log; performance, low]
+## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
 
+- FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1723`) stands still for 0.6 s about every 79 s: 17:19:55, 17:21:13 and 17:22:33. The log inside the second one: `Mission loop units rebuilt (signature changed)`, and of its 0.63 s 0.10 lies before the arrival constraints and 0.43 between `BuildMissionStructure` and `longer than its windows ... flies ships=2`.
+- FFL-30 (nineteen ships from Moho to Eeloo, `2026-12-25_0538`) stands still for 5.6 s once, in the frame that starts the loop and jumps to its launch. The jump itself takes 34 ms of it, so the rest is before it, most likely the first plan.
+- Not Parsek's plan: LSD-18's 1.33 s (`2026-12-27_2328`) and V10's 1.77 s (`2026-12-26_1052`). Both have a `Log write stalled` line of the same length: the PC's disk kept the game waiting. The `playback=` number of a `Frame gap:` line includes such a wait, so look for that line first.
+- Not looked into: LP-17 0.24 s, CLG-2 0.20 s, FFL-97 0.15 s. S1.9's 0.6 to 1.2 s is another matter: 243 made-up ghosts built at once.
+- To do: measure the two stretches of FFL-132 with the route simulator's or a unit test's copy of that route, then make the search cheaper, or do it in steps as the disk check of the Rewatch buttons is. Ask first why its signature changes every 79 s; a plan that is still good need not be made again.
+
+---
+
+## ~~REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains~~ [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; performance, low; CLOSED 2026-12-29: mostly not Parsek's, what is goes on in LOOPED-FLIGHTS-LONG-FRAMES]
+
+- Read 2026-12-29 in 49 logs of rewatch flights: 191 frames of 0.1 to 0.5 s. In 154 Parsek's part was under half and no slow line stood beside them, so they are stock's, another mod's or the PC's; 4 were garbage collections, and in 33 Parsek's playback took more than half.
 - Seen: about 4 to 5 a minute on the owner's modded install, with and without a test copy of KSP running (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC). The long freezes of that rewatch belong to other mods (Parallax, EVE, Scatterer).
 - Read 2026-12-24: no periodic Parsek work that could cost 50 ms was found, but every slow-pass line started above these stalls (flags pass 250 ms, log write 1 s, frame gap 2 s).
 - Built 2026-12-24: the `Frame gap:` line also reports a frame over 0.1 s that is at least 3 times the usual frame (one per 5 s, the rest counted), with the time `ParsekFlight` itself took (update, playback, late update, windows), and `Log write stalled` starts at 0.1 s.
@@ -2616,17 +2633,19 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; OPEN: six report-only save blocks; test lanes, low]
+## ~~LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left~~ [FILED 2026-12-23; test lanes, low; DONE 2026-12-29]
 
+- Done 2026-12-29: the save blocks of DBR-1 and LFH-1 and the structure blocks of ASR-3, ASR-4 and ASR-8 gate, each off two matching flights named in its spec; every one of the 60 bounds reds when inverted. PHC-0 stays report-only: it records a fixture, no tier flies it and it has one reading.
 - Done 2026-12-24: the census lanes GUI-9 (`2026-12-24_1208`) and GUI-10 (`2026-12-24_1211`) are green at `windows=13` and MRW-6 is green (`2026-12-24_1157`); 23 save blocks of 17 lanes gate now, each off two matching runs named in its spec (green, except that SPL-1's `2026-12-22_2117` was red on its recording count alone).
-- Left, report-only: DBR-1, LFH-1 and PHC-0 have one green reading each; the structure blocks of ASR-3, ASR-4 and ASR-8 were last read before split rule 4. Compare `observed` in the next green result with the block, then set `gating = true` and add the lane to `ARMED_ALLOWLIST`. No flight of their own is needed.
+- Was left: DBR-1, LFH-1 and PHC-0 had one green reading each; the structure blocks of ASR-3, ASR-4 and ASR-8 were last read before split rule 4. Compare `observed` in the next green result with the block, then set `gating = true` and add the lane to `ARMED_ALLOWLIST`. No flight of their own is needed.
 - The results archive misses some flights: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose rename Windows refused. `run.py` now tries six times; `archive_results.py --from <results>` copies an older run in.
 - Boot sharing between batch lanes is HARNESS-LANE-BOOT-COST.
 
 ---
 
-## PARTPARITY-FOLDED-RADIATOR-END-STRIP: one strip of a folded radiator is brighter on the ghost in one picture of one run [FILED 2026-12-25 from PP-1 `2026-12-25_1958`; part parity sweeps, low; the lane accepts it]
+## ~~PARTPARITY-FOLDED-RADIATOR-END-STRIP: one strip of a folded radiator is brighter on the ghost in one picture of one run~~ [FILED 2026-12-25 from PP-1 `2026-12-25_1958`; part parity sweeps, low; CLOSED 2026-12-29, not seen again, the lane accepts it]
 
+- Closed: once in 3200 pictures and in no PP-1 flight since. The `noisy` waiver in `accepted.toml` stays, for this one picture's colour.
 - `foldingradmed` stowed, from below: `colorBlobPx` 213 against 7 to 16 in the baseline and 99 at most in the earlier runs. The only one of the sweep's 3200 pictures over its old maximum by more than 40 px; the total colour noise did not move.
 - It is one end strip of the folded top panel, 3 to 5 px thick: mean colour 211, 203, 190 on the real part and 245, 238, 221 on the ghost. Shape (IoU 0.9999), structure and materials are the same. In the three earlier runs whose pictures are kept the strip has two shades, each time the same on both sides. The small radiator's folded pictures move the same way, less.
 - Likely, not proven: two panel faces in one plane, and a rounding difference decides which is drawn. `accepted.toml` waives this one picture's colour (`noisy`); shape, structure and the other views still gate. If it shows again on a run with pictures, compare the two sides' panel positions there.
@@ -2906,8 +2925,9 @@ Full history: `done/todo-and-known-bugs-v14.md` and `-v13.md`.
 
 ---
 
-## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: one optional test; no known defect]
+## ~~NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building~~ [CLOSED 2026-12-29: nothing on it is worth a build of its own; no known defect]
 
+- Closed: the last item, a lane that moves a career reward slider, would need a new test command to cover a rule that unit tests hold and nobody has reported broken.
 - Without KSPCommunityFixes, done 2026-12-25 on the install `stock-nofixes`: NCF-1 `_2013` (40 passed, 2 skipped, as S1.4), NCF-2 `_2015` (9 passed, 1 skipped, as L3) and NCF-3 `_2016` (the reload of the parts database, no Parsek problem). The three stay operator lanes.
 - Career reward sliders: the behaviour is fixed and ruled (REPLAY-AUDIT-T2-TOP-UP), but no lane changes a slider. Left, optional: a lane plus a seam step that sets a career multiplier.
 - The route row of the list is item B8 of ROUTES-FINISH-1-0-6 and the looped mission work, not here.
@@ -3023,13 +3043,13 @@ None of these was reported by the owner. Most were found by made-up flights or b
 
 **Recordings nobody has flown yet, so no lane covers the fix in the game**
 
-- ROUTE-GROUND-SECOND-STATION-NOT-TIMED: from the pad to a station at about 150 km, dock, give something, stay docked for more than one lap (about 40 minutes), undock, dock at a second station 100 km or more higher and give something. The lane is then a copy of LSD-18.
+- ~~ROUTE-GROUND-SECOND-STATION-NOT-TIMED~~ [covered since 2026-12-25 by the made-up flights FFL-44 (loop), FFL-65 and FFL-52 (supply routes): from the pad to two stations, a dock at each]: from the pad to a station at about 150 km, dock, give something, stay docked for more than one lap (about 40 minutes), undock, dock at a second station 100 km or more higher and give something. The lane is then a copy of LSD-18.
 - ROUTE-GROUND-PAUSE-PER-DOCK: the same two ships docking twice on the ground at one stop (the archived text has the lane's steps).
 - LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING: launch, dock, undock, at least one orbit on rails and a landing at home, as a supply route.
 - ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED: a real push of the docked pair during the recorded flight.
 
 **The unit tests**
 
-- TEST-SUITE-SLOW-LOOP-TABLES: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`. Finished after this list was made.
+- ~~TEST-SUITE-SLOW-LOOP-TABLES~~ [done]: the aim at a moon (`MoonBends.TryRead`) is worked out several times for one loop unit, a third of the time of `LoopTimingHandOverTests` and `ReaimMoonLaunchTests`. Finished after this list was made.
 
 ---

@@ -13,8 +13,8 @@ tier = "operator"
 # `done=false` reads INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
-# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The sweep
+# verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail that is
+# not on it, or that grew, reds the lane. The sweep
 # lifts SmokeScreen's limit of 1,000 particles over all craft while it runs, for both sides.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: the cells ride with the sweep. (2)
@@ -25,7 +25,7 @@ tier = "operator"
 # after the first green flight.
 #
 # AUTHORED 2026-12-28. PASS 2026-12-29_0208, 849 s, 64 of 74 cases match, 10 warn.
-description = "PASS 2026-12-29_0208 (todo REALPLUME-SUPPORT): part ghost parity of RealPlume on modded-realplume: every rocket engine of KSP and Making History burning full and low beside its Parsek ghost in LKO over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the four SmokeScreenPlumes cells."
+description = "PASS 2026-12-29_0208 (todo REALPLUME-SUPPORT): part ghost parity of RealPlume on modded-realplume: every rocket engine of KSP and Making History burning full and low beside its Parsek ghost in LKO over 3 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list), then the four SmokeScreenPlumes cells."
 instanceProfile = "modded-realplume"
 tags = ["part-parity", "ghost-visual", "modded-realplume", "PP-86"]
 
@@ -65,8 +65,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

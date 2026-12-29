@@ -285,6 +285,7 @@ namespace Parsek.TestCommands
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             sp.PowerEffectLights = prefab.findFxGroup("power")?.lights?.Count ?? 0;
             sp.IgnitionPlumeSeconds = GhostVisualBuilder.WaterfallIgnitionPlumeSeconds(prefab);
+            sp.PlumeGrowthSeconds = throttle => GhostVisualBuilder.WaterfallPlumeGrowthSeconds(prefab, throttle);
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }

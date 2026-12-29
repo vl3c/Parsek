@@ -22,8 +22,8 @@ tier = "operator"
 # code shaped the shells of a ghost. The stock TD-12 (`Decoupler.1`) stands in the sweep with three
 # shells, read back from the live part. `ProceduralShape failed` anywhere fails the lane.
 #
-# GATES. The instrument gates gate; the part verdicts are REPORT-ONLY
-# (`[expectations.partParity] gating = false`).
+# GATES. The instrument gates gate; the part verdicts are gated by
+# the read list (`harness/partparity/read-<profile>.json`).
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-49's steps, one boot for all
 # three acts. (2) Explicit-UT waits; the long one on rails. (3) The time box is the measurement.
@@ -32,7 +32,7 @@ tier = "operator"
 # flight_efficiency.py check owed.
 #
 # LIVE-PROVEN 2026-12-28: `2026-12-28_1754` PASS attempt 1, 54 of 54 pictures match.
-description = "LIVE-PROVEN 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts report-only), then the DecouplerShroud in-game cells."
+description = "LIVE-PROVEN 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): Decoupler Shroud on modded-procedural: the mod's Jettison button is recorded once, every decoupler stands in LKO beside its Parsek ghost in the shroud shapes a player gives it over two PartParitySweep labels (instrument gates gating, part verdicts gated by the read list), then the DecouplerShroud in-game cells."
 instanceProfile = "modded-procedural"
 tags = ["part-parity", "ghost-visual", "modded-procedural", "decoupler-shroud", "ingame-batch", "PP-93", "flown"]
 
@@ -86,8 +86,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [
