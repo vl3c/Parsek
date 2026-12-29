@@ -64,6 +64,7 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-lights": 50600,
     "modded-background": 50620,
     "modded-realplume": 50640,
+    "modded-funding": 50660,
     "modded-rescale": 50680,
     "modded-cryo": 50700,
     "modded-avalanche": 50720,

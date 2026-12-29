@@ -213,7 +213,8 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
 # NCF-4 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and smaller part
-# packs, operator lanes PP-78 to PP-81 and PP-109 to PP-111 only), modded-raidernick (the Raidernick packs and FASA,
+# packs, operator lanes PP-78 to PP-81, PP-95 to PP-97 and PP-109 to PP-111 only),
+# modded-raidernick (the Raidernick packs and FASA,
 # operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS and an orbit decay
 # mod, operator lanes BPQ-1, BPQ-2 and PP-134 only), modded-strategia (stock-minimal plus
 # ReStrategia, operator lanes SGA-1 and SGA-2 only), modded-starship (modded-restock plus
@@ -227,10 +228,10 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-cryo (stock-minimal plus DeepFreeze and USI Life Support, operator lane FRZ-1 only),
 # modded-avalanche (stock-minimal plus Avalanche and Pasiphae Launch Systems, operator lane PP-141
 # only), modded-realplume (stock-minimal plus RealPlume, operator lanes PP-86 and PP-87 only)
-# modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only)
+# modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
+# modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only)
 # and modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
-# PP-157 / PP-158 only)
-# are last.
+# PP-157 / PP-158 only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -243,7 +244,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-raidernick", "modded-realplume", "modded-terrain",
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                           "modded-avalanche", "modded-seamless", "modded-paint")
+                                           "modded-avalanche", "modded-seamless", "modded-funding", "modded-paint")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

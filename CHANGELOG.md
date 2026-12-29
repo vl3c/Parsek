@@ -36,6 +36,8 @@ Not released yet.
   (GHOST-B9-COLOUR-BY-NAME)
 - **Impulse Party's engines burn in the colour you chose on replays,** and its scoops glow blue or
   red, not both. (PARTS-WITH-TWO-VARIANT-CHOICES)
+- **Parts of Heat Control, KARE, Kerbonov and Lithobrake work on replays,** and an NRAP test weight
+  has the size you gave it. (HEAT-CONTROL-AND-FOUR-PACKS)
 - **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
   the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **Separation motors with Waterfall flames burn on replays** from the moment the stage comes off,
@@ -212,8 +214,8 @@ Not released yet.
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
   between two of its recordings. (SHIP-GONE-IN-A-CHAIN-PAUSE)
-- **A replayed ship that landed stays there until its next flight starts,** where it used to vanish
-  at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
+- **A replayed ship left on the ground or in orbit stays there until its next flight starts,** where
+  it could vanish at the end of the first one. (LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT)
 - **The windows of a replayed mod pod no longer shine white** while it burns through the air.
   (GHOST-HEAT-GLOW-LIGHTS-CABIN-WINDOWS)
 - **The lens of a folded lamp is dark on a replayed ship too,** as on the real one.
@@ -270,6 +272,8 @@ Not released yet.
   unfolds there too. (IMPACT-GUN-SHOTS)
 - **What Strategia pays or takes for one thing, a crew's return included, counts once after a
   rewind,** and a strategy's upgrade is booked at its lower price.
+- **What State Funding, Bureaucracy and Mission Controller 3 pay or charge for a period or event
+  counts once after a rewind.** (CALENDAR-MODS-MONEY)
 - **Strategia's strategy levels, exclusions and slot numbers count in the timeline's blocks,** so a
   strategy you start after a rewind never clashes with one your timeline starts later.
 - **The Space Center no longer freezes when Kerbin Environmental Institute pays its science** in a

@@ -500,7 +500,8 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         # RealPlume's plumes and Avalanche's smoke are SmokeScreen's too.
-        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-avalanche.toml"},
+        self.assertEqual({"modded-b9aero.toml", "modded-realplume.toml", "modded-sterling.toml",
+                          "modded-avalanche.toml"},
                          holders)
 
     def test_the_realplume_pins_carry_their_digests(self):
@@ -653,6 +654,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                 ["RationalResourcesParts"]),
             "knes": ("1.9.9", "e09033b94d93d36261b4ddc46095a9c370de5257a9143d775d594d541c242bbe",
                 ["Knes"]),
+            "heatcontrol": ("0.6.2", "dbe13f1492c825a9cc20c7c25c26ca30bfbe98f5ecf0098459281e4b5fce52b7",
+                ["HeatControl"]),
+            "kare": ("2.1.1", "320f1b990aa9a16b241783fcf6bfc6b756f205c1089bbc9f846f3a90a6414762",
+                ["KARE"]),
+            "nrap": ("1.6.1.1", "7e263307e7895fdbde00f7c5c356146d1170638e1a15302a75937665381e8ecf",
+                ["NRAP"]),
+            "kerbonov": ("2.0.4", "e068eafff29dc82aaaa153967ed65acf1eb3cec8181c70c0cb7834f15128b63d",
+                ["Kerbonov"]),
+            "lithobrake": ("0.6.2", "f348e6773bdc56ba9f19201c49301a436f248d7890459819049b7c62a2d830d8",
+                ["LithobrakeExplorationTechnologies"]),
             "bdanimationmodules": ("0.6.7.1", "4373608bea817a26e9695cf04f2290e3aa4b2030cb615082ce40f5e79328b9ef",
                 ["BahaSP"]),
             "rnsovietrockets": ("3.11", "0bb5dea156339883d95d6f811a12abc9ea4971d92ba4afb2d83a28a19ccb3ddc",
@@ -783,6 +794,28 @@ class PinnedModArtifactTests(unittest.TestCase):
                          [n for n in names if any(o.get("pin") == "researchbodies"
                                                   for o in _load("profiles/" + n).get("optionalMods", []))])
 
+    def test_the_funding_mod_pins_are_the_builds_whose_source_was_read(self):
+        want = {
+            "statefundingcontinued": ("0.6.19.1", "a0ed39fe6fb4e4b1fdfc8cbde922f8de7fe974e21012d32f2a279f772317901e",
+                                      ["StateFunding"]),
+            "bureaucracy": ("1.8.14", "82ebcb602be455900e7acd8701ec0533927b3e451a8536964acd605fd8a9bcda",
+                            ["Bureaucracy"]),
+            "missioncontroller": ("3.4.1", "c6b57e3f93d1d2c472e481d9f6201c4bf34fc14a0952b7f6a30f7a0470345a5f",
+                                  ["Missioncontroller"]),
+            "flighttracker": ("3.0.0.3", "0e1c9dc23eaee5b8fc11d142e7d1a18be76a65a6dc65bbfb332a8cd703dc09ae",
+                              ["FlightTracker"]),
+            "kerbalchangelog": ("1.4.2", "1b657e1618fc732ab607db03a8ab2769ef9ce63b31f2d75a4234f732e5b48b26",
+                                ["KerbalChangelog"]),
+        }
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+            self.assertEqual(["modded-funding.toml"],
+                             [n for n in names if any(o.get("pin") == key
+                                                      for o in _load("profiles/" + n).get("optionalMods", []))], key)
+
     def test_the_strategia_pins_are_the_builds_whose_source_was_read(self):
         want = {
             "restrategia": ("2.0.0", "983e9635716d1fbd29e67843ea6dc7466b4016fda766190d2fdd1694d5ba23af",
@@ -795,7 +828,10 @@ class PinnedModArtifactTests(unittest.TestCase):
             pin = self.pins[key]
             self.assertEqual((version, sha, folders),
                              (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
-            self.assertEqual(["modded-strategia.toml"],
+            users = ["modded-strategia.toml"]
+            if key == "custombarnkit":  # Bureaucracy needs it too
+                users.insert(0, "modded-funding.toml")
+            self.assertEqual(users,
                              [n for n in names if any(o.get("pin") == key
                                                       for o in _load("profiles/" + n).get("optionalMods", []))], key)
 

@@ -111,6 +111,23 @@ PP-122's first flight was INVALID through the check, not the replay (`design-par
 - `harness/lib/ghostcompare.py` held the step of a ship 80 million km from the scene to 50 m, where the game's numbers are 10 km apart, and called a ghost not drawn in the frame it is built in, before its mesh comes on.
 - Fix: the step may be off by the precision at that distance, and the first line of a ghost is not judged where the next, within a second, says that its mesh is on or why it is not. Tests: `test_a_jump_of_a_ship_far_from_the_scene_is_as_fine_as_the_games_numbers`, `test_a_ghost_just_built_is_not_drawn_yet`.
 
+## ~~SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED: a replayed ship still vanishes until its next flight when its recording does not name that flight~~ [FOUND 2026-12-29 by the comparison of a flown career loop (mission 40); ghosts, watch, map and CommNet, medium; FIXED 2026-12-29, unit tests; LIVE-PROVEN 2026-12-29 by lane FW-44, first flight]
+
+- What the player sees: a depot lands and is flown on 274 s later. In the replay it is gone for that time, although LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT is fixed. In orbit the same happens.
+- Rule: as there, between two flights a ship is where it was left.
+- Cause: the wait asked for one thing only, the mark on the end spawn (`terminalSpawnSupersededBy`). Inside one tree `TreeCommitService.ShouldMarkSupersededTerminalSpawn` sets it only when Parsek had taken a real vessel for the ship that was left. A ship flown on before that has only the switch link. That link already refuses the end spawn, so neither a real ship nor a ghost stood there. Version 1.0.4 wrote the recording, and today's commit leaves the mark out in the same case.
+- A second shape: the next flight is a docking recorded in another mission, with neither mark nor link. The ghost chain refuses the end spawn; CommNet's hold read that, the ghost's wait did not.
+- A third shape: another ship docks with the one that waits and the joined ship keeps the OTHER ship's identity, so nothing but the docking says who flies on. Today's build marks the waiting ship at every docking, but a docking in the background and one of a ship Parsek had put back are marked only since 1.0.6. No committed save holds the unmarked case: of the dockings in the fixtures where the joined ship keeps the other identity, all 9 are marked.
+- Fix: reading only, no recording changes, so old saves are helped too. `GhostPlaybackLogic.LaterFlightOwnsTheEnd` (the mark, or the switch link to a recording of the same launch) is asked by the ghost's wait, CommNet's hold and the flight map alike; the wait also takes a spawn that only a ghost chain refused (`TrajectoryPlaybackFlags.endSpawnLeftToGhostChain`). A switch child that flies on the ship Parsek put back, under a PID of its own, is found as well (`GhostCommNetMath.CarriesTheVesselOn`), and so is the joined ship of a docking the ghost chain claims, from the docking on (`IsJoinedShipOfAClaim`). Only claims on the waiting ship itself count (`ChainLink.claimedVesselPid`, `ClaimsTheVesselOf`): the chain of a ship that a tug docks with also holds the tug's own earlier dockings, which ended the wait and CommNet's hold too early. Without the mark nothing waits where a real vessel of the ship stands. The flight map's stand-in of the chain yields to a ghost kept past its end (`ParsekFlightSpawnHost.ResolveChainShipShown`), or the map would show the ship twice.
+- Not changed: the Tracking Station's own rule already follows the switch child (`TryResolveStructuralSuccessor`); a standing ship is not listed there yet (todo STANDING-SHIP-NOT-IN-THE-TRACKING-STATION).
+- Tests: `LandedShipBetweenFlightsTests`, `ContinuationCoastSwitchChildTests` (both with and without the mark), `MapPresenceSourcePhaseTests`, `GhostExpectationsTests`. Lane FW-44 plays FW-43's two flights from a save without the mark: green on its first flight, and FW-43 green again on the same build. Only the switch link has flown; the other two shapes have unit tests.
+
+## MAP-VESSEL-STAYS-WHEN-ONLY-A-GHOST-CHAIN-HOLDS-THE-END: the map can keep the first flight's vessel after the later one took over [FOUND 2026-12-29 by reading, review of SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED; map, low; OPEN]
+
+- What the player would see: a ship left in orbit, with neither mark nor switch link to its next flight, keeps its first recording's map icon beside the later recording's. Not seen in a flight; older than that fix.
+- Cause: `ParsekPlaybackPolicy.ShouldRetainMapPresenceForTerminalRealSpawn` keeps the map vessel for a real ship that is to come. It asks `LaterFlightOwnsTheEnd` (mark or link) and does not know that a ghost chain refused the end spawn.
+- Fix idea: give it the same answer the ghost's wait gets (`TrajectoryPlaybackFlags.endSpawnLeftToGhostChain`).
+
 ## ~~LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT: a replayed ship that landed vanishes until the flight that takes it on~~ [FOUND 2026-12-29 by reading, multiplayer thread; ghosts and watch, medium; FIXED 2026-12-29, unit tests, lane FW-43 green (`2026-12-29_0535`)]
 
 - What the player sees: a ship lands and is left there, and a later flight takes it on, by a Fly from the Tracking Station, a switch or a docking of another ship. After a rewind the first flight replays, and at its end the ship was gone until the later flight began. A watched one went after 45 s.
@@ -326,6 +343,22 @@ The loads of a Mission Rewatch and of a Re-Fly's start go through at once too. W
 - What should happen: a fault of the replay that nobody has read yet turns the lane red. Today the sweeps of the mod installs report only (`gating = false`), so PP-81 was green with 22 fails, 12 of them from three real faults.
 - The measures do not tell them apart: the Knes glow (a fault) and the overheated preheater (a known limit) both fail on `color-blob-px` alone. Someone has to look once.
 - Fix, not started: arm these lanes with the gate the stock lanes have (`partparity.gate_sweep`, a baseline plus the accepted-differences list) from the last flight that was read. Every fail read as a limit goes on the list with its reason, and a new or changed fail reds. A case whose `fx` check has no flame on one side only (Sterling's cluster thruster) can red without any list. A pack's first flight stays a reading, and its status row says "not read" until it was.
+
+---
+
+## ~~HEAT-CONTROL-AND-FOUR-PACKS: Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on replays~~ [BUILT 2026-12-28 on the owner's requests of that day; DONE 2026-12-29, flown in PP-95 to PP-97; mods, ghosts, low]
+
+- What should happen: the parts look and move like the real ones. Read from the packs' part files and NRAP's source: four of the five use only modules the replay already handles. One fault: an NRAP test weight, whose width and height the player sets in the editor, stood on the replay at the size of the plain part.
+- Fix: the ghost reads the saved width and height and sizes the part's model by them (`GhostTestWeightSize`); the space check before a spawn and the splash read the same size. Nothing new is recorded, so old recordings show it too. Parts attached to a weight stand where the ship was saved, so nothing else moves. Details and gaps: compatibility notes, "Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies".
+- Found by the first flights (PP-95 `2026-12-29_1215`, PP-96 `_1223`, PP-97 `_1233`) and fixed 2026-12-29:
+  - Heat Control's largest folding conformal radiator stood 179 degrees round from the real one. Its model is scaled by -0.122, and stock reads the Sun's place through that scale, so the real one settles facing straight away from the Sun. The ghost now does the same for a tracker whose model is mirrored (`GhostPlaybackLogic.StockTrackingOffset`; what it leaves out is written there).
+  - Lamps that are a clip of the light itself (`m_Intensity`, `m_Range`) stayed dark: Lithobrake's two octagonal bays and its lander cockpit. The ghost gets those lights, faded by the clip's own events (`DeployClipLamp`). The bays name that lamp clip as the bay's door, so the lamp is recorded as the bay opening; switching it no longer counts as a flight (`LightOnlyClips`). Their real doors are a second clip and always matched.
+- Not faults: the B9 radiators' `skin-not-modelled:b9` (the module only switches sizes and has no skin to compare; the pictures are equal), `letpod2m4k` lit (its real lamp has intensity 0 too), `motion-open` of the two octagonal bays (a lamp moves nothing), and the shorter time of `letleg2` (both start and end together; at 90% of the clip stock's suspension pulls the real foot back up), and the parachutes' warnings (the real canopy sways while the picture is taken, by up to a few degrees; the canopies are the same).
+- Left: Lithobrake's large leg stands 0.93 m longer on the replay than the real one in free fall, because suspension is not replayed (owner ruling 2026-11-22). Stock legs differ by less. The faint second lamp of both legs stays at a fifth of its brightness (0.05 instead of 0.25): its clip plays by itself when the part loads and no module names it, so the ghost keeps the model's own value.
+- Lanes, all on `modded-sterling`: PP-95 (stowed, NRAP at two sizes, deployed), PP-96 (motion and effects in orbit), PP-97 (parachutes and jets in air). Report-only like every parity lane of a mod install.
+- No difference: NRAP's weights at two sizes, Kerbonov's two grid fins, side bays and take-off booster (an old-style engine), KARE's engines and intakes.
+- PP-95 flew again with the two fixes (`2026-12-29_1345`): 88 pass, 16 warn, no fail; the radiator ends 0.8 degrees from the real one, and both bays show their lamp. The lane itself read red on one log pattern that asked for three lamps per bay: the clip has curves for a third light, but each model holds two (read from both model files), and the log says two. The pattern is corrected and matches that log.
+- Not measured: KARE's bell glow, which takes over a minute to heat up.
 
 ---
 
@@ -718,6 +751,15 @@ Read from the sources of Strategia, ReStrategia 2.0.0 and Contract Configurator 
 3. **Levels, exclusions, slots, effect memory.** The levels I / II / III of one strategy were three strategies to the activation block, so a level activated after a rewind and the level the timeline activates later switched each other off; the mod's exclusions were not read; the slot number was 1 / 3 / 5 where the mod allows 1 / 2 / 3; and an upgrade the timeline replays forgot the reputation Free Ice Cream had given, so ending it took nothing back. Fix, built 2026-12-28: `StrategiaStrategies` reads the levels, exclusions and memory from the live strategies, `StrategySlotLimits` the slot number from the game (design 11.3, 11.7, 11.8). Checked: Astronaut Training's experience comes back with the replayed hire (stock fires the event from the type setter). Done: lanes SGA-1 and SGA-2 (2026-12-28_1613) are green.
 
 Not flown: the original Strategia (same effect code, last built for 1.10), Massive Launches, To Boldly Go, Local Research and Media Circus' payments (unit tests), and an Administration building with more than three levels.
+
+---
+
+## ~~CALENDAR-MODS-MONEY: State Funding, Bureaucracy and Mission Controller 3 pay the same period again after a rewind~~ [owner go 2026-12-28 "yes to all, each one separate"; career with mods, medium; DONE 2026-12-29, lane FMP-1 green]
+
+- **Fault:** the three mods keep their dates in the save and book under `None` or a stock channel's reason. After a rewind the period that already stood on the timeline was paid again, as a nameless pool adjustment, and counted twice. Costs the same way round: a training fee or a penalty was taken twice. Mission Controller 3 also pays for dropped stages without a recovery event, so a stage's recording ended destroyed and a Re-Fly paid for it again.
+- **Fix:** one table of paying methods (`PayingMods.Methods`) opens a money scope named after the mod, the money and the period or subject, so each period counts once, at the larger amount (design 3.15 step 9). Trial payments are left out, a cost is filed at what was paid, a stage the mod paid for ends recovered, and Bureaucracy no longer retires a kerbal a later flight needs. `PayingModTests`.
+- **Flown:** FMP-1 (`2026-12-29_1428`): after the rewind periods 2 and 3 of both budget mods count once. Mission Controller's own payments have unit tests only.
+- **Known limits, no work planned:** listed in `mod-compatibility-notes.md` (the mods' own progress after a rewind, "use it or lose it", money from before the update).
 
 ---
 
@@ -2747,7 +2789,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - The ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 - Rule for all three mod lists (owner, 2026-12-28): only mods whose source is public (plan section 1).
 - What is not supported, and why, is the README's table "Not supported yet" (owner, 2026-12-28); the PR that supports a mod takes it out. Picked that day and not built yet: plan section 8, "Picked on 2026-12-28 from the whole CKAN list".
-- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done) and RealPlume (REALPLUME-SUPPORT, flown). Strategia and Contract Configurator are done (their own entries).
+- In work since 2026-12-28 (plan section 9): the mods of STERLING-AND-SMALL-PACKS (done), RealPlume (REALPLUME-SUPPORT, flown) and the five packs of HEAT-CONTROL-AND-FOUR-PACKS (done). Strategia and Contract Configurator are done (their own entries).
 - Textures Unlimited (rank 11) is built, flights owed (TEXTURES-UNLIMITED-SUPPORT). Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 followed on 2026-12-25 (NERTEA-PARTS-2, archived).
 - Gap in what the sweeps measure: `PartParityStateRules` plans stock deploying modules and their subclasses only, so the mods' own modules (`ModuleDeployableHabitat`, `ModuleDeployableCentrifuge`, `ModuleAdjustableLeg`, `ModuleCurvedSolarPanel`, `ModuleMultiJettison`, `WBIPropSpinner`, `ModuleDeployableEngine`, `ModuleMultiStateEngine`, `ModuleAdvancedColorChanger`) get no state case and no exclusion line; the `ModPartModules` cells of PP-23 cover those the ghost replays.
 

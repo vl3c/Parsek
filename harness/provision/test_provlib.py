@@ -639,15 +639,17 @@ class ModdedNerteaProfileTests(unittest.TestCase):
 
 
 class ModdedSterlingProfileTests(unittest.TestCase):
-    """modded-sterling (todos STERLING-AND-SMALL-PACKS and JADEOFMAAR-PACKS, lanes PP-78 to PP-81
-    and PP-109 to PP-111) is modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four
-    smaller packs, four packs of JadeOfMaar and what they need, each folder owned by one pin."""
+    """modded-sterling (todos STERLING-AND-SMALL-PACKS, JADEOFMAAR-PACKS and
+    HEAT-CONTROL-AND-FOUR-PACKS, lanes PP-78 to PP-81, PP-109 to PP-111 and PP-95 to PP-97) is
+    modded-compat plus EXACTLY Sterling Systems, Modular Launch Pads, four smaller packs, four packs
+    of JadeOfMaar, the five of the third todo and what they need, each folder owned by one pin."""
 
     ADDED = ["communityresourcepack", "systemheat", "sterlingcore", "sterlingcommunication",
              "sterlingelectrics", "sterlingengines", "sterlingstructural", "sterlingtankage",
              "sterlingthermals", "sterlingutilities", "sterlingworldpower", "modularlaunchpads",
              "fueltanksplus", "munarindustries", "rationalresourcesparts", "knes", "mk2lobes",
-             "moldavitemachines", "teakettlercs", "impulseparty"]
+             "moldavitemachines", "teakettlercs", "impulseparty", "b9animationmodules",
+             "retractableliftingsurface", "heatcontrol", "kare", "nrap", "kerbonov", "lithobrake"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -675,7 +677,9 @@ class ModdedSterlingProfileTests(unittest.TestCase):
         self.assertEqual(len(folders), len(set(folders)))
         self.assertLessEqual({"SterlingSystems/Agency", "StagedAnimation", "CommunityCategoryKit",
                               "CommunityResourcePack", "SystemHeat", "B9PartSwitch", "Waterfall",
-                              "ReStock"}, set(folders))
+                              "ReStock", "StockWaterfallEffects", "000_ClickThroughBlocker",
+                              "SpaceTuxLibrary", "B9AnimationModules",
+                              "RetractableLiftingSurface"}, set(folders))
 
 
 class ModdedSitesProfileTests(unittest.TestCase):
@@ -863,6 +867,29 @@ class ModdedStrategiaProfileTests(unittest.TestCase):
         for key in set(sm) | set(ms):
             if key not in ("name", "instanceDir", "optionalMods"):
                 self.assertEqual(sm.get(key), ms.get(key), key)
+
+
+class ModdedFundingProfileTests(unittest.TestCase):
+    """modded-funding (todo CALENDAR-MODS-MONEY) is stock-minimal plus EXACTLY the three mods that
+    pay on their own calendar and what they need."""
+
+    def test_it_adds_exactly_the_mods_and_their_dependencies_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-funding.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, mf = loaded
+        self.assertEqual([("SpaceTuxLibrary", "spacetuxlibrary"), ("KerbalChangelog", "kerbalchangelog"),
+                          ("FlightTracker", "flighttracker"), ("CustomBarnKit", "custombarnkit"),
+                          ("StateFunding", "statefundingcontinued"), ("Bureaucracy", "bureaucracy"),
+                          ("Missioncontroller", "missioncontroller")],
+                         [(o["name"], o.get("pin")) for o in mf["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in mf["optionalMods"]))
+        self.assertEqual("modded-funding", mf["name"])
+        self.assertEqual("automation/modded-funding", mf["instanceDir"])
+        for key in set(sm) | set(mf):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), mf.get(key), key)
 
 
 class ModdedLightsProfileTests(unittest.TestCase):

@@ -162,6 +162,10 @@ namespace Parsek
         /// <summary>Pre-computed ShouldSpawnAtRecordingEnd result.</summary>
         public bool needsSpawn;
 
+        /// <summary>The end spawn was ready and only a ghost chain refused it: a later flight docks with or
+        /// flies the vessel (<see cref="GhostPlaybackLogic.ShouldSuppressSpawnForChain"/>).</summary>
+        public bool endSpawnLeftToGhostChain;
+
         /// <summary>This recording belongs to the currently active recording chain.</summary>
         public bool isActiveChainMember;
 

@@ -31,6 +31,7 @@ namespace Parsek
             public bool found;
             public bool movesTransforms;
             public List<AnimatedColorSample> colors = new List<AnimatedColorSample>();
+            public List<AnimatedLightSample> lights = new List<AnimatedLightSample>();
             public List<KeyValuePair<int, bool>> activeStates = new List<KeyValuePair<int, bool>>();
         }
 
@@ -191,7 +192,7 @@ namespace Parsek
 
             int applied = 0, skippedMovesTransforms = 0, skippedNoClip = 0;
             int colorsWritten = 0, colorsLeftToOwner = 0, activeWritten = 0, heatStates = 0;
-            int deployColors = 0, poseClips = 0;
+            int deployColors = 0, deployLamps = 0, poseClips = 0;
             bool besideBay = deployableInfo?.clips != null && deployableInfo.clips.Exists(d => d.cargoBay);
             List<DeployClipModule> several = (string.IsNullOrEmpty(deployAnimateGenericAnimName) && !besideBay)
                 || (deployableInfo != null && deployableInfo.clips == null)
@@ -210,7 +211,7 @@ namespace Parsek
                 AnimationRestSample atStop = null;
                 if (sample.movesTransforms)
                 {
-                    poseClip = sample.colors.Count == 0 ? null
+                    poseClip = sample.colors.Count + sample.lights.Count == 0 ? null
                         : FindPoseClipInfo(deployableInfo, candidate.moduleName, candidate.animationName);
                     if (poseClip == null)
                     {
@@ -230,6 +231,12 @@ namespace Parsek
                     modelRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);
                     modelTransforms = modelRoot.GetComponentsInChildren<Transform>(true);
                 }
+
+                if (sample.lights.Count > 0 && atStop == null
+                    && candidate.moduleName == AnimationRestModuleAnimateGeneric)
+                    deployLamps += AttachDeployClipLamps(prefab, sample.lights, candidate.animationName,
+                        poseClip, several, deployAnimateGenericAnimName, modelRoot, ghostModelNode, cloneMap,
+                        persistentId, partName, ref deployableInfo);
 
                 bool feedsHeat = candidate.moduleName == AnimationRestModuleAnimateThrottle
                     && candidate.animationName == heatAnimName;
@@ -346,7 +353,7 @@ namespace Parsek
                 $"applied={applied} skippedMovesTransforms={skippedMovesTransforms} " +
                 $"skippedNoClip={skippedNoClip} colorsWritten={colorsWritten} " +
                 $"colorsLeftToOwner={colorsLeftToOwner} activeWritten={activeWritten} " +
-                $"heatStates={heatStates} deployColors={deployColors} poseClips={poseClips}", 60.0);
+                $"heatStates={heatStates} deployColors={deployColors} deployLamps={deployLamps} poseClips={poseClips}", 60.0);
         }
 
         /// <summary>
@@ -506,6 +513,7 @@ namespace Parsek
 
                 Transform[] transforms = tempClone.GetComponentsInChildren<Transform>(true);
                 Renderer[] renderers = tempClone.GetComponentsInChildren<Renderer>(true);
+                Light[] lights = tempClone.GetComponentsInChildren<Light>(true);
                 var defaultActive = new bool[transforms.Length];
                 for (int i = 0; i < transforms.Length; i++)
                     defaultActive[i] = transforms[i].gameObject.activeSelf;
@@ -521,9 +529,11 @@ namespace Parsek
                 SampleAt(animations, states, 0f);
                 var pose0 = CaptureLocalPoses(transforms);
                 var colors0 = ReadRendererColors(renderers);
+                var lights0 = ReadLightLevels(lights);
                 SampleAt(animations, states, 1f);
                 var pose1 = CaptureLocalPoses(transforms);
                 var colors1 = ReadRendererColors(renderers);
+                AddAnimatedLights(lights0, ReadLightLevels(lights), sample.lights);
                 for (int i = 0; i < transforms.Length; i++)
                 {
                     if ((pose0[i].pos - pose1[i].pos).sqrMagnitude > 0.0001f
@@ -568,7 +578,7 @@ namespace Parsek
 
                 ParsekLog.Verbose("GhostVisual",
                     $"  AnimationRest '{partKey}': clip '{animName}' at t={restTime.ToString("0.###", CultureInfo.InvariantCulture)} " +
-                    $"animates {sample.colors.Count} colour(s), {sample.activeStates.Count} active state(s)" +
+                    $"animates {sample.colors.Count} colour(s), {sample.lights.Count} light(s), {sample.activeStates.Count} active state(s)" +
                     (sample.movesTransforms ? "; moves transforms, left to the pose sampling" : ""));
             }
             finally

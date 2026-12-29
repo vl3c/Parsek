@@ -2459,8 +2459,7 @@ namespace Parsek
             if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                || rec.SpawnSuppressedByRewind)
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
             {
                 return false;
             }
@@ -2584,8 +2583,8 @@ namespace Parsek
             takeoverUT = double.NaN;
             carrierId = null;
             if (rec == null || hasFutureSegment || loopReplay
-                || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                || rec.TerminalStateValue != TerminalState.Orbiting)
+                || rec.TerminalStateValue != TerminalState.Orbiting
+                || !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                 rec, committed, null, out Recording carrier);

@@ -159,8 +159,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
 # modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
 # Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
-# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
-# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS), and Heat Control,
+# KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies, PP-95 to PP-97 (todo
+# HEAT-CONTROL-AND-FOUR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and
+# FASA, the host of PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
 # modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
 # the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
 # modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
@@ -178,6 +180,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-funding is stock-minimal plus State Funding, Bureaucracy, Mission Controller 3 and what they
+# need, the host of the lane FMP-1 (todo CALENDAR-MODS-MONEY).
 # modded-starship is modded-restock plus Starship Expansion Project and its launch tower, the host
 # of the part parity lanes PP-121, PP-122 and PP-163 (todo STARSHIP-EXPANSION-REPLAY).
 # modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
@@ -208,7 +212,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-raidernick", "modded-realplume", "modded-terrain",
                                       "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                       "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
-                                      "modded-avalanche", "modded-seamless", "modded-paint")
+                                      "modded-avalanche", "modded-seamless", "modded-funding", "modded-paint")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
