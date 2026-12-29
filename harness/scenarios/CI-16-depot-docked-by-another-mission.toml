@@ -23,7 +23,7 @@ id = "CI-16-depot-docked-by-another-mission"
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no host has two missions without the mark; every flight recorded now writes it.
 #   2 waits: explicit-UT.   3 dwells: 200 s of game time an act, 1x only over the docking.   4/5 none.
-#   6 retry none.   7 exact counts.   8 operator until measured, about 3 min.   9 flight_efficiency.py owed.
+#   6 retry none.   7 exact counts.   8 operator, 250 s on its first green flight.   9 flight_efficiency.py owed.
 # Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
