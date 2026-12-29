@@ -586,6 +586,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - OPEN, each small and cosmetic:
   - Tracking dishes do not turn.
   - Mk-33 with Decals (`WBIDecal`, `WBIMeshSwitcher`): every tile set and decal is drawn, with the default picture. Logo panels show the default picture too.
+  - MOLE's retired Bigby Fairing (hidden in the parts list) has its texture on replays and none on the real ship. Stock's `ModuleProceduralFairing.onVariantApplied` writes an empty texture into the variant's first material when the config names no `BaseMaterialName` and the model has no mesh called `Base`. Its successor is right.
 
 ---
 
