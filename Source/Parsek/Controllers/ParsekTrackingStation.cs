@@ -470,7 +470,7 @@ namespace Parsek
         /// manager. Same gates as flight: timeline-inactive, re-fly session, real vessel
         /// present, historical scope (spawn variant), window, spawn hold, continuation hold.
         /// Then the ships a rewind holds back for a saved flight, which are not in the world here
-        /// (<see cref="GhostCommNetHeldShips.AddRewindHolds"/>); a claimed vessel that is real
+        /// (<see cref="GhostCommNetDerivation.AddRewindHolds"/>); a claimed vessel that is real
         /// carries its own stock node.
         /// </summary>
         private void DriveGhostCommNet()
@@ -580,7 +580,7 @@ namespace Parsek
                     });
                 }
 
-                GhostCommNetHeldShips.AddRewindHolds(
+                GhostCommNetDerivation.AddRewindHolds(
                     ghostCommNetCandidates, RewindVesselHold.Holds, RealVesselOfLaunchExistsDelegate, currentUT);
 
                 ghostCommNet.Tick(ghostCommNetCandidates, currentUT);
@@ -1732,7 +1732,8 @@ namespace Parsek
 
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
-            return selection.ShowPopup;
+            // A ship held back for a later flight has no recording: the popup would name none and offer nothing.
+            return selection.ShowPopup && selection.HasRecording;
         }
 
         /// <summary>True while the ghost popup is open for the ghost vessel <paramref name="ghostPid"/>.</summary>

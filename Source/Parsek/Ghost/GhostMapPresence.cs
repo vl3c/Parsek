@@ -1803,6 +1803,7 @@ namespace Parsek
             ResetCoverageSetsForTesting();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
+            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
@@ -2072,7 +2073,7 @@ namespace Parsek
             int reverseIdCount = vesselPidToRecordingId.Count;
             int tsStateVectorCount = trackingStationStateVectorOrbitTrajectories.Count;
             int placedCount = trackingStationPlacedTrajectories.Count + flightPlacedMapVessels.Count
-                + placedCarrierGhostPids.Count + placedFinalPoseHoldPids.Count;
+                + placedCarrierGhostPids.Count + placedFinalPoseHoldPids.Count + heldShipPids.Count;
             int tsStateVectorCacheCount = trackingStationStateVectorCachedIndices.Count;
             int noBoundsSuppressStampCount = ghostNoBoundsSuppressLastFrame.Count;
 
@@ -2116,6 +2117,7 @@ namespace Parsek
             ghostParkingConicLineHoldUntilUT.Clear();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
+            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();

@@ -2604,7 +2604,7 @@ namespace Parsek
             {
                 var info = host.vesselGhoster.GetGhostedInfo(claim.Pid);
                 if (info != null)
-                    GhostCommNetHeldShips.Add(candidates, claim, info.snapshot, info.vesselName, currentUT);
+                    GhostCommNetDerivation.AddHeldShip(candidates, claim, info.snapshot, info.vesselName, currentUT);
             }
             if (host.activeGhostChains != null)
             {

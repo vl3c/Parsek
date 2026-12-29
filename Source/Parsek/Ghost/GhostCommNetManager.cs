@@ -42,21 +42,22 @@ namespace Parsek
         public double EndUT;
     }
 
-    /// <summary>
-    /// The ships a saved flight still ahead holds back, as relay candidates: the one way in for a ship a ghost chain
-    /// holds, one a rewind or a Re-Fly holds, and one the Tracking Station lists, so no scene leaves a kind out.
-    /// </summary>
-    internal static class GhostCommNetHeldShips
+    internal static class GhostCommNetDerivation
     {
+        private const string Tag = GhostCommNetMath.Tag;
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
         internal const string ReasonPreClaim = "chain-pre-claim";
         internal const string ReasonClaimed = "chain-claimed";
 
         /// <summary>
-        /// Offers the held ship: before its first claim it sits on rails in the form of <paramref name="snapshot"/> and
-        /// relays from it; from the claim on the saved flight that carries it relays instead. False when there is no
+        /// Offers a ship that a saved flight still ahead holds back as a relay: the one way in for a ship a ghost chain
+        /// holds, one a rewind or a Re-Fly holds, and one the Tracking Station lists, so no scene leaves a kind out.
+        /// Before its first claim it sits on rails in the form of <paramref name="snapshot"/> and relays from it; from
+        /// the claim on the saved flight that carries it relays instead. False when there is no
         /// copy to read, or the ship is offered already (a chain and a rewind can hold the same one).
         /// </summary>
-        internal static bool Add(List<GhostCommNetCandidate> candidates, ChainClaimedVessel claim,
+        internal static bool AddHeldShip(List<GhostCommNetCandidate> candidates, ChainClaimedVessel claim,
             ConfigNode snapshot, string vesselName, double currentUT)
         {
             if (claim.Pid == 0 || snapshot == null)
@@ -97,16 +98,10 @@ namespace Parsek
                 ReFlyHoldEntry entry = holds[i]?.Entry;
                 if (entry == null || (isInTheWorld != null && isInTheWorld(entry.Pid, entry.LaunchGuid)))
                     continue;
-                Add(candidates, entry.ToClaim(), holds[i].Snapshot,
+                AddHeldShip(candidates, entry.ToClaim(), holds[i].Snapshot,
                     holds[i].VesselName ?? holds[i].Snapshot?.GetValue("name"), currentUT);
             }
         }
-    }
-
-    internal static class GhostCommNetDerivation
-    {
-        private const string Tag = GhostCommNetMath.Tag;
-        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         /// <summary>
         /// Derives the antenna / control-point / crew specs of a VESSEL snapshot the way stock

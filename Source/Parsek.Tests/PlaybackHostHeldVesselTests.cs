@@ -97,7 +97,7 @@ namespace Parsek.Tests
             var holds = new List<RewindVesselHold.Hold>
                 { Hold(1, new ConfigNode("VESSEL")), Hold(2, new ConfigNode("VESSEL")), Hold(3, null), null };
             var offered = new List<GhostCommNetCandidate>();
-            GhostCommNetHeldShips.AddRewindHolds(offered, holds, (pid, guid) => pid == 2 && guid == "g2", 100);
+            GhostCommNetDerivation.AddRewindHolds(offered, holds, (pid, guid) => pid == 2 && guid == "g2", 100);
             GhostCommNetCandidate one = Assert.Single(offered);
             Assert.Equal(1u, one.VesselPid);
             Assert.Equal("Relay 1", one.VesselName);

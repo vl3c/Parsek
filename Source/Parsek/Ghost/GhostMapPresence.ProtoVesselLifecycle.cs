@@ -267,6 +267,8 @@ namespace Parsek
             placedCarrierGhostPids.Remove(ghostPid);
             placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
+            heldShipPids.Remove(chainPid);
+            heldShipPlaces.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
             lifecycleDestroyedThisTick++;
@@ -514,6 +516,7 @@ namespace Parsek
             ghostParkingConicLineHoldUntilUT.Clear();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
+            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();

@@ -9,7 +9,7 @@ id = "MRW-27-rewatch-after-rewind-to-launch"
 # ship and lets V's recovery pass. V must be held all the way and gone after its recovery.
 #
 # WHAT COULD BREAK. The rewind keeps the held ships twice: with the save (Rewind/RewindVesselHold.cs)
-# and as copies in a static (Controllers/ClaimedVesselHoldGhost.cs, RewindSaveVessels) that the
+# and as copies in a static (Ghost/ClaimedVesselHoldGhost.cs, RewindSaveVessels) that the
 # visit's own rewind replaces and the cold return drops. After the visit only the save's half is
 # left: the next flight must read it (`saved=1 restored=1`) and draw V from it. If it is lost, nothing
 # draws V, and its recovery pays for a ship the world never had.
