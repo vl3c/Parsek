@@ -472,9 +472,9 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 - A route past other planets has its launches searched a few at a time. `RouteOrchestrator.ReconcileCursorClock` moves the delivery cursors onto a changed list only when the search has come as far as now, but the tick went on and read docks from the part found so far with the old cursors, so a run that never flew was paid.
 - Also, by the tests: cursors to be set anew (after "every N" was changed, a rewind, a long stretch without a unit) were set to the last dock found so far, and those that counted the plain clock were cut down to it; every launch found later was then paid as one still owed.
-- Fix: while the launches up to now are still being worked out, a route whose cursors are not known to count this list waits (`CursorsCountTheseLaunches`): no payment, no launch check, cursors as they are. A route that goes on with the list it counts is not held up. What comes due meanwhile is paid once the search is done.
+- Fix: while the launches up to now are still being worked out, a route whose cursors are not known to count this list waits (`CursorsCountTheseLaunches`): no payment, no launch check, cursors as they are. A route that goes on with the list it counts is not held up. What comes due meanwhile is paid once the search is done. The wait does a part of the search at every tick itself (`WaitsForItsLaunches`): with a ship held at home no scene asks for its launches, and the route would wait for ever. A changed "every N runs" waits the same way (`RouteIntervalSwitch.TryMove`).
 - A flight with several ships never said that its launches were still being searched (`ShipLaunches.IsBeingWorkedOut`), so a launch of it found after its time also left unchecked.
-- Tests: `RouteCargoUnderWayTests.AChangedList_IsPaidOnlyOnceItIsWorkedOut`, `CursorsToBeSetAnew_WaitForTheLaunchesUpToNow`, `CursorsOfThePlainClock_WaitForTheLaunchesUpToNow` (red without the wait), `TheListTheRouteCounts_IsPaidWhileTheNextLaunchIsWorkedOut`, `SeveralShips_AreBeingWorkedOutUntilOneOfThemHasALaunchAhead`.
+- Tests: `RouteCargoUnderWayTests.AChangedList_IsPaidOnlyOnceItIsWorkedOut`, `CursorsToBeSetAnew_WaitForTheLaunchesUpToNow`, `CursorsOfThePlainClock_WaitForTheLaunchesUpToNow`, `TheWaitItself_WorksTheLaunchesOut`, `AChangedInterval_WaitsForTheLaunchesToo` (red without the wait), `TheListTheRouteCounts_IsPaidWhileTheNextLaunchIsWorkedOut`, `SeveralShips_AreBeingWorkedOutUntilOneOfThemHasALaunchAhead`.
 
 ---
 
@@ -2498,7 +2498,8 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 - Fix for the station it left: from its undock on the ship is drawn as it left, to the end of its run (`MissionLoopUnitBuilder.KeepsTheWayOut`, `LoopUnit.ShipOnItsWay`). Only what is drawn asks for it. The next launches leave from where the station is.
 - Not built, on purpose: the station ahead at another planet. The way there is aimed at that station and its arrival is timed to it, so a ship that flew on as it left would miss it, by up to an orbit, at the moment the cargo is delivered. It follows the station, docks with it, and moves on the map at the push. The same holds for a flight from the ground straight up to a station.
 - Not saved: after a load or a change of scene the ship flies by the stations as they are then.
-- Tests: `TourStationTests.AStationLeftForAnotherPlanet_TakesNoShipAlong` (seven flights), `TheStationAheadAtAnotherPlanet_IsStillDockedWithWhenItIsMoved`.
+- Left, by reading (not measured): of a route with several ships under way at once, the further ships still go with the station they left. Visual, rare.
+- Tests: `TourStationTests.AStationLeftForAnotherPlanet_TakesNoShipAlong` (seven flights), `TheShipAfterTheOneKept_LeavesTheStationWhereItIs`, `TheStationAheadAtAnotherPlanet_IsStillDockedWithWhenItIsMoved`.
 
 ---
 

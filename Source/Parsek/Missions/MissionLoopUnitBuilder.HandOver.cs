@@ -512,24 +512,30 @@ namespace Parsek
             string flight = RowsKey(mission, unit, committed);
             StationLaunchCommitment.LoopRun last = StationLaunchCommitment.RunOf(mission.Id, flight);
             var now = new StationLaunchCommitment.LoopRun { Flight = flight, Unit = unit, OwnClock = unit };
+            GhostPlaybackLogic.LoopUnit read = unit;
             double windowSeconds = WindowSeconds(unit);
+            double launchUT = double.NaN, untilUT = double.NaN;
             // The ship in the air by both, which left the station before now and comes to the same stations.
-            bool IsOnItsWay(in GhostPlaybackLogic.LoopUnit left, in GhostPlaybackLogic.LoopUnit read, out double leftUT, out double overUT)
-                => TryGetRunUnderWay(left, nowUT, out leftUT, out overUT)
+            bool FliesIt(StationLaunchCommitment.LoopRun run)
+                => run?.Unit.MoonLaunch?.Station != null
+                    && TryGetRunUnderWay(run.Unit, nowUT, out launchUT, out untilUT)
                     && TryGetRunUnderWay(read, nowUT, out double readUT, out _)
-                    && Math.Abs(leftUT - readUT) < 0.5 * windowSeconds
-                    && GhostPlaybackLogic.TryComputeUnitLoopUT(left, nowUT, out double recordedUT, out _)
-                    && recordedUT > left.MoonLaunch.Station.UndockUT
-                    && SameArrivalStation(left, read);
-            StationLaunchCommitment.LoopRun by = last?.LeftBy ?? last;
-            if (by?.Unit.MoonLaunch?.Station != null && IsOnItsWay(by.Unit, unit, out double launchUT, out double untilUT))
+                    && Math.Abs(launchUT - readUT) < 0.5 * windowSeconds
+                    && GhostPlaybackLogic.TryComputeUnitLoopUT(run.Unit, nowUT, out double recordedUT, out _)
+                    && recordedUT > run.Unit.MoonLaunch.Station.UndockUT
+                    && SameArrivalStation(run.Unit, read);
+            // What an earlier ship left by is over with.
+            bool sameShip = FliesIt(last?.LeftBy) && Math.Abs(launchUT - last.WayFromUT) <= SameLaunchSeconds;
+            StationLaunchCommitment.LoopRun by = sameShip ? last.LeftBy : last;
+            if (sameShip || FliesIt(by))
             {
                 now.LeftBy = by;
+                now.WayFromUT = launchUT;
                 by.LeftBy = null;
                 if (!SameStartStation(by.Unit, unit))
                 {
                     now.Finishing = new GhostPlaybackLogic.EarlierLoopRun(by.Unit, untilUT, untilUT);
-                    if (last.Finishing == null)
+                    if (!sameShip || last.Finishing == null)
                         ParsekLog.Info("Mission",
                             $"MissionLoopUnit: mission='{mission.Name}' the station it left was moved while its ship is on its way: the ship " +
                             $"launched at {launchUT.ToString("F1", CultureInfo.InvariantCulture)} flies on as it left, until " +

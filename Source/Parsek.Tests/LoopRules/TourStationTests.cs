@@ -203,6 +203,28 @@ namespace Parsek.Tests.LoopRules
             Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
         }
 
+        // catches: the next ship drawn from where the station was before a move that the ship before it was kept through.
+        [Theory]
+        [InlineData("kerbin-station-duna-station")]
+        [InlineData("mun-station-ike-station")]
+        [InlineData("kerbin-station-jool-station")]
+        public void TheShipAfterTheOneKept_LeavesTheStationWhereItIs(string name)
+        {
+            LoopFlight f = Play(name, true);
+            double now = Under(f, LaunchTable.First(f.Unit, 2)[1], 0.4, out double endUT);
+            BuildAt(f, now);
+            world.DriftStation(world.StationPids.First(p => !world.StationOnSurface(p)), 60.0);
+            BuildAt(f, now);
+            Assert.NotNull(f.Unit.ShipOnItsWay);
+
+            LaunchTable.Launch next = LaunchTable.First(f.Unit, 4).First(l => l.UT > endUT);
+            double then = Under(f, next, 0.4, out _);
+            List<ProbeGhost> was = Shown(f, then);
+            BuildAt(f, then);
+            Assert.Null(f.Unit.ShipOnItsWay);
+            AssertStands(was, Shown(f, then), 1.0, 0.0, 0.0);
+        }
+
         // catches: a ship that misses the station it flies to, because it is kept on its way when that one is moved.
         [Fact]
         public void TheStationAheadAtAnotherPlanet_IsStillDockedWithWhenItIsMoved()

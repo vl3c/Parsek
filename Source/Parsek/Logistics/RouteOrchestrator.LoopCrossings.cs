@@ -164,7 +164,7 @@ namespace Parsek.Logistics
             bool handingOver = unitOpt.Value.EarlierRun != null;
             // A tour finds its launches a few at a time, and the part found so far may lack launches before now. Cursors
             // counted on another list would pay for runs that never flew, so they wait and owe what came due meanwhile.
-            if (!handingOver && unit.Launches.IsBeingWorkedOut(clockUT) && !CursorsCountTheseLaunches(route, unit, clockUT))
+            if (!handingOver && WaitsForItsLaunches(route, unit, clockUT))
             {
                 skipped++;
                 ParsekLog.VerboseRateLimited(Tag, "loop-launches-searched-" + route.Id,
@@ -982,6 +982,18 @@ namespace Parsek.Logistics
             else
                 ParsekLog.Verbose(Tag, line);
             return moved > 0;
+        }
+
+        /// <summary>
+        /// True while the launches of <paramref name="unit"/> up to now are still being worked out and the route's cursors
+        /// count another list. Every call does a part of that search: with its ship held back at home nothing else may ask.
+        /// </summary>
+        internal static bool WaitsForItsLaunches(Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (!unit.Launches.IsBeingWorkedOut(currentUT) || CursorsCountTheseLaunches(route, unit, currentUT))
+                return false;
+            unit.Launches.TryGetActive(currentUT, out _);
+            return unit.Launches.IsBeingWorkedOut(currentUT);
         }
 
         /// <summary>

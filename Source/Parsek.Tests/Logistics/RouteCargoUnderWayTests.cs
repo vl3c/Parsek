@@ -580,7 +580,15 @@ namespace Parsek.Tests.Logistics
                 new LaunchTimingEntry { WithinTolerance = true, EffectiveSpanSeconds = 300.0 };
             public int IndexAt(double liveUT) => Math.Min(Found - 1, (int)Math.Floor((liveUT - 1000.0) / Step));
             public bool IsKnownAfter(double liveUT) => LaunchUTOf(Found - 1) > liveUT;
-            public bool WorkOut(double liveUT, Func<bool> mayGoOn) => false;
+            // Launches found by being asked: none unless the test says how many there are to find.
+            internal int Findable;
+            public bool WorkOut(double liveUT, Func<bool> mayGoOn)
+            {
+                if (Found >= Findable || IsKnownAfter(liveUT))
+                    return false;
+                Found++;
+                return true;
+            }
         }
 
         private static GhostPlaybackLogic.LoopUnit Searched(SlowSearch search, int owner = 0) => new GhostPlaybackLogic.LoopUnit(
@@ -647,6 +655,44 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.StampCursorClock(route, Unit(1000.0, 300.0, 400.0));
             Assert.True(route.HasBackingClock);
             PaysNothingUntilFound(route, new SlowSearch { Found = 2 }, 3600.0);
+        }
+
+        // catches: a route whose ship is held at home, so that no scene asks for its launches, waiting for them for ever.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheWaitItself_WorksTheLaunchesOut(bool seed)
+        {
+            Route route = FlownSixTimes();
+            if (seed)
+                RouteOrchestrator.MarkCursorSeedPending(route, "test");
+            else
+            {
+                route.ClearBackingClock();
+                RouteOrchestrator.StampCursorClock(route, Unit(1000.0, 300.0, 400.0));
+            }
+            var search = new SlowSearch { Found = 1, Findable = 500 };
+            units[route.Id] = Searched(search);
+            for (double ut = 3451.0; ut < 3600.0; ut += 10.0)
+                Tick(ut);
+            Assert.Equal(60.0, world[B], 6);
+            Assert.False(search.Found < 8, "found " + search.Found);
+            Tick(3601.0);
+            Assert.Equal(70.0, world[B], 6);
+        }
+
+        // catches: a changed "every N runs" that sets the cursors by the launches found so far, and every later one paid as owed.
+        [Fact]
+        public void AChangedInterval_WaitsForTheLaunchesToo()
+        {
+            Route route = FlownSixTimes();
+            RouteOrchestrator.MarkCursorSeedPending(route, "test");
+            var search = new SlowSearch { Found = 2 };
+            units[route.Id] = Searched(search);
+            double interval = route.DispatchInterval;
+            Assert.False(RouteIntervalSwitch.TryMove(route, 3451.0));
+            Assert.True(route.CursorSeedPending);
+            Assert.Equal(interval, route.DispatchInterval);
         }
 
         // catches: a route held back whenever its next launch is still being worked out.
