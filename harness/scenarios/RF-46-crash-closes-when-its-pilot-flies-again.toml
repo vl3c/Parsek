@@ -20,16 +20,16 @@ id = "RF-46-crash-closes-when-its-pilot-flies-again"
 #
 # FAST-LANE CHECKLIST: (1) RW-7 re-flies the crash, which this lane must not. (2) explicit-UT waits.
 # (3) 6 s on the pad for the rewind point's save, 6 s up, 10 s for the wreck. (4)(5) no burn to steer,
-# no coast. (6) seam steps, each budgeted; deterministic, so no retry. (7) the wreck's debris is READ ON
-# THE FIRST FLIGHT. (8) operator, stock-tree. (9) owed.
+# no coast. (6) seam steps, each budgeted; deterministic, so no retry. (7) the wreck leaves one piece of
+# debris. (8) operator, stock-tree. (9) owed.
 #
-# STATUS: NEVER FLOWN.
+# STATUS: FLOWN GREEN on its first flight, 2026-12-29_2206.
 # =============================================================================
 tier = "operator"
 description = "A crash is closed once its pilot has flown again: on cs-career-mun4 Jebediah dies after a separation and comes back two hours later, the ship editor seats Valentina instead of him and his row says that his next flight closes a Re-Fly, the player takes him, the flight is saved, and the Re-Fly of the crash is refused with his name."
 instanceProfile = "stock-tree"
 tags = ["RF-46", "career", "kerbals", "kerbal-death", "crew-loss", "refly", "stock-ui", "editor-route",
-        "timeline-ops"]
+        "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -94,9 +94,9 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 34, the two ships, his new flight, and what the lost capsule leaves (RW-7: one).
-# READ ON THE FIRST FLIGHT.
-count = { min = 37, max = 45 }
+# The host's 34, the two ships, his new flight, and what the lost capsule leaves (one piece; RW-7
+# too): 38 on the first flight.
+count = { min = 37, max = 39 }
 
 [expectations.logContracts]
 required = [

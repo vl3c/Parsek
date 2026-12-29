@@ -21,16 +21,16 @@ id = "RF-47-a-stand-in-flying-does-not-close-the-crash"
 # stands in: his part ends with the crash.
 #
 # FAST-LANE CHECKLIST: (1) RF-41 has no crash to re-fly. (2) explicit-UT waits. (3) 25 s for the reason
-# above. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) the wreck's debris is READ ON
-# THE FIRST FLIGHT. (8) operator, stock-tree. (9) owed.
+# above. (4)(5) no burn to steer, no coast. (6) seam steps, each budgeted, retry once. (7) the wreck leaves one
+# piece of debris. (8) operator, stock-tree. (9) owed.
 #
-# STATUS: NEVER FLOWN.
+# STATUS: FLOWN GREEN on its first flight, 2026-12-29_2209.
 # =============================================================================
 tier = "operator"
 description = "A stand-in who flies does not close the crash of the kerbal he stands in for: on cs-career-mun4 Jebediah dies after a separation, a rewind to that launch gives him a stand-in, whose own flight is saved after the separation, and the Re-Fly of Jebediah's crash still starts."
 instanceProfile = "stock-tree"
 tags = ["RF-47", "career", "kerbals", "kerbal-death", "stand-in", "rewind", "rewind-to-launch", "refly",
-        "editor-route", "timeline-ops"]
+        "editor-route", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/cs-career-mun4"
@@ -103,9 +103,9 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 34, the two ships, the stand-in's flight, and what the lost capsule leaves (RW-7: one).
-# READ ON THE FIRST FLIGHT.
-count = { min = 37, max = 45 }
+# The host's 34, the two ships, the stand-in's flight, and what the lost capsule leaves (one piece;
+# RW-7 too): 38 on the first flight, the discarded Re-Fly adds none.
+count = { min = 37, max = 39 }
 
 [expectations.logContracts]
 required = [
