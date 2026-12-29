@@ -39,6 +39,10 @@ namespace Parsek.Tests
         [InlineData("abc", LoopTimeUnit.Sec)]
         [InlineData("-5", LoopTimeUnit.Sec)]
         [InlineData("-0.5", LoopTimeUnit.Min)]
+        [InlineData("NaN", LoopTimeUnit.Min)]
+        [InlineData("Infinity", LoopTimeUnit.Hour)]
+        [InlineData("1e308", LoopTimeUnit.Hour)]
+        [InlineData("1e39", LoopTimeUnit.Min)]   // the setting is a float: infinite there
         public void TryResolveAutoLoopEdit_InvalidOrNegativeInput_ReturnsFalse(
             string text,
             LoopTimeUnit unit)

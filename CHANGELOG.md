@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **The boxes for a loop period and a route's interval refuse "NaN", "Infinity" and numbers too
+  big to store,** and keep the period you had. (TYPED-PERIOD-NOT-FINITE)
 - **Unfinished Flights lists only ships that crashed or are still falling.** A ship left safely in
   orbit keeps Fly and Seal on its own row. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a ship comes back without the stored parts a supply route brought later,** and

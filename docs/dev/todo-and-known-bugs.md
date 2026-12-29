@@ -21,6 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
+
+- `double.TryParse` accepts "NaN" and "Infinity", and the later checks (`< 0`, `< MinCycleDuration`) are false for NaN. So in minutes or hours the period of a recording, of a mission and of the auto-launch setting could become not finite. `1e308` min became infinite once it was seconds, and the setting, a float, already at `1e39` min.
+- A route's interval refused both words, but a number of more runs than an int holds (`1e15` s) wrapped in the cast and set the route to 1x, the most frequent.
+- Fix: `ParsekUI.TryParseLoopInput` takes only a number that is finite in seconds, `SettingsWindowPresentation.TryResolveAutoLoopEdit` also one that fits a float, and `RouteCadence.ParseAndSnapInterval` refuses more runs than an int holds. A refused text leaves the stored value and is logged, now in the Missions tab too. The warp date boxes read whole numbers and need nothing.
+- A save that already holds such a period keeps it until the player types a new one.
+
 ## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 green (`2026-12-29_1812`: three engines and a thruster block fade as the real ones, within 0.1 s)]
 
 - Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
