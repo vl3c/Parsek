@@ -263,6 +263,8 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 - A flight that continues a committed mission runs in a copy of its tree. While that copy waits for its merge, `ParsekScenario.UpdateRecordingsForTerminalEvent` writes the ending on every row of the ship, the unchanged committed ones too, and the commit puts the copy's rows over the committed ones (`TreeCommitService.MergeTreeRecordingsIntoCommitted`). Rows of split rule 4 are put back by the later-flight append; older ones are not.
 - The same case in a running flight (`ParsekFlight.EndTerminatedVessel`) leaves them alone (`keepCommitted`). Here the row the flight itself continued has a committed id too and must keep its new ending, so the two have to be told apart first.
+- Checked 2026-12-29, left open as very hard to reach. In the Tracking Station and at the Space Center no flight waits: every load outside flight commits it (`AutoCommitPendingTreeOutsideFlight`), and stock loads the ships after the scenarios (decompiled `Game.Load`). In flight stock offers no Terminate or Recover for another ship. Left are Haystack's Terminate while the merge question stands (whether its window takes clicks then is not tested), and the frames between a quicksave's load and flight ready, where stock can clean up debris at the Space Center.
+- For a fix: skip a row with a committed twin when its recorded data does not run past the twin's chain (as `IsCommittedTreeFlownAgain` measures it) and it is not the slot of a Re-Fly. A recovery's money must then be booked at once for such a row: `HasPendingLedgerRecordingForVessel` leaves it to the commit, which pairs it only with a row that ends Recovered.
 
 ---
 
