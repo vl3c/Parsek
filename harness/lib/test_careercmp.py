@@ -95,7 +95,7 @@ DEFAULT_PROGRESS = (
 
 def _save(funds=1000.0, sci=10.0, rep=5.0, techs=None, facilities=None,
           contracts=None, progress=None, kerbals=None, vessels=None, ut=5000.0,
-          drop=(), routes=(), dormant=()):
+          drop=(), alarms=None, routes=(), dormant=()):
     techs = techs if techs is not None else {"start": ["mk1pod.v2", "basicFin"],
                                              "basicRocketry": ["solidBooster.v2"]}
     facilities = facilities if facilities is not None else {
@@ -135,6 +135,9 @@ def _save(funds=1000.0, sci=10.0, rep=5.0, techs=None, facilities=None,
     if "ProgressTracking" not in drop:
         out += _node("SCENARIO", _vals([("name", "ProgressTracking")], 2)
                      + _node("Progress", progress, 2))
+    if alarms is not None:
+        out += _node("SCENARIO", _vals([("name", "AlarmClockScenario")], 2)
+                     + _node("ALARMS", "".join(alarms), 2))
     if "ParsekScenario" not in drop:
         out += _node("SCENARIO", _vals([("name", "ParsekScenario")], 2)
                      + (_node("ROUTES", "".join(routes), 2) if routes else "")
@@ -146,9 +149,61 @@ def _save(funds=1000.0, sci=10.0, rep=5.0, techs=None, facilities=None,
     return out + "}\n"
 
 
+def _alarm(aid="11", title="burn", ut=9000.0, ship="1", triggered="False",
+           atype="AlarmTypeRaw"):
+    return _node("ALARM", _vals([("type", atype), ("id", aid), ("title", title),
+                                 ("description", ""), ("ut", ut), ("triggered", triggered),
+                                 ("vesselId", ship)], 4), 3)
+
+
 def _cmp(ref_kwargs=None, cand_kwargs=None, tolerances=None):
     return careercmp.compare_careers(_save(**(ref_kwargs or {})),
                                      _save(**(cand_kwargs or {})), tolerances)
+
+
+class AlarmsTests(unittest.TestCase):
+    """The alarms facet: a rewind keeps every alarm (owner ruling 2026-12-29)."""
+
+    def _alarms(self, ref, cand, **cand_kwargs):
+        cmp = _cmp({"alarms": ref}, dict(cand_kwargs, alarms=cand))
+        self.assertEqual([], cmp.parse_errors)
+        others = [m for f, ms in cmp.mismatches.items() if f != careercmp.FACET_ALARMS for m in ms]
+        self.assertEqual([], others)
+        return cmp, cmp.mismatches[careercmp.FACET_ALARMS]
+
+    def test_the_same_alarms_are_clean_and_counted(self):
+        cmp, found = self._alarms([_alarm(), _alarm("12", ship="0")],
+                                  [_alarm("12", ship="0"), _alarm(ut=9000.4)])
+        self.assertEqual([], found)
+        self.assertEqual(2, cmp.compared[careercmp.FACET_ALARMS])
+
+    def test_the_ship_is_compared_by_name_because_a_returned_ship_has_a_fresh_pid(self):
+        _, found = self._alarms([_alarm(ship="1")], [_alarm(ship="77")],
+                                vessels=[_vessel(pid="77")])
+        self.assertEqual([], found)
+
+    def test_an_alarm_on_no_ship_and_one_on_a_ship_that_is_gone_are_told_apart(self):
+        _, found = self._alarms([_alarm("11"), _alarm("12")],
+                                [_alarm("11", ship="0"), _alarm("12", ship="88")])
+        self.assertEqual(["alarms 11.ship: ref=Kerbal X cand=<none>",
+                          "alarms 12.ship: ref=Kerbal X cand=<missing>"], found)
+
+    def test_a_lost_an_extra_and_a_changed_alarm(self):
+        _, found = self._alarms(
+            [_alarm("11"), _alarm("12"), _alarm("13", title="old")],
+            [_alarm("12", ut=9002.0, triggered="True"), _alarm("13", title="new"),
+             _alarm("14", title="extra")])
+        self.assertEqual(["alarms 11: ref=burn cand=missing",
+                          "alarms 12.triggered: ref=False cand=True",
+                          "alarms 12.ut: ref=9000 cand=9002",
+                          "alarms 13.title: ref=old cand=new",
+                          "alarms 14: ref=missing cand=extra"], found)
+
+    def test_an_alarm_clock_in_one_save_only_is_a_mismatch(self):
+        self.assertEqual(0, _cmp().compared[careercmp.FACET_ALARMS])
+        cmp = _cmp({"alarms": [_alarm()]}, {})
+        self.assertEqual(["alarms scenario AlarmClockScenario: ref=present cand=missing"],
+                         cmp.mismatches[careercmp.FACET_ALARMS])
 
 
 class CompareCareersTests(unittest.TestCase):

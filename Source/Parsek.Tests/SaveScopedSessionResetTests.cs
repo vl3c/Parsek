@@ -565,6 +565,9 @@ namespace Parsek.Tests
             // The rescue accept deferrals' Save cell: Replace(LoadFrom(node)).
             [typeof(RescueAcceptDeferrals)] = () => RescueAcceptDeferrals.Replace(
                 RescueAcceptDeferrals.LoadFrom(EmptyScenarioNode()), "load Cold"),
+            // The alarm ships' Save cell: Replace(LoadFrom(node)).
+            [typeof(AlarmShipLinks)] = () => AlarmShipLinks.Replace(
+                AlarmShipLinks.LoadFrom(EmptyScenarioNode()), "load Cold"),
             // The unrecorded departures' Save cell, in the Cold flow: Replace(LoadFrom(node)).
             [typeof(UnrecordedDepartures)] = () => UnrecordedDepartures.Replace(
                 UnrecordedDepartures.LoadFrom(EmptyScenarioNode()),
@@ -636,6 +639,7 @@ namespace Parsek.Tests
             RemovedReplayFlags.ResetForTesting();
             AwayDriveLog.ResetForTesting();
             RescueAcceptDeferrals.ResetForTesting();
+            AlarmShipLinks.ResetForTesting();
             UnrecordedDepartures.ResetForTesting();
             RestoredWorldCarry.ResetForTesting();
             KerbalOccupancyAudit.ResetForLoad();
