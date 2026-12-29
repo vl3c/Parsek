@@ -102,6 +102,8 @@ Built 12-27 (design 6.5, "the cargo settings"), lane RVR-35 green. The row reads
 candidate route; that part is sealed, it ended at the undocking". What the ship does after it "stays re-fly-able, but it does not affect the supply
 route, its not part of it". With several stops the run ends at the last undock the route uses. The flight is offered when it is saved, without Seal.
 A Re-Fly from that undock on is free, also while the route exists; one from before it needs the route deleted first (his rule of 11-18). Built 12-27.
+Since 12-29 the run must end by delivering: a flight that only took cargo is not offered, and one whose last stop only loads is offered up to its last
+delivery. Routes that exist keep running as they are.
 
 **A flight that comes home** (12-25 21:13): "we have to assume that it means that we come back to the space center and dock to some kind of depot
 there". So a supply route that ends at the Space Center, or anywhere on Kerbin's ground, ends docked with a depot that stands there and hands its

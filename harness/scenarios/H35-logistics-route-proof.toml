@@ -44,6 +44,13 @@ tier = "nightly"
 # What IS automatable is the PROOF surface those walkers read, and that is what
 # this spec gates.
 #
+# SPEC CHANGED 2026-12-29, NOT FLOWN SINCE: one step before the batch asks for a supply
+# route from the flight that docked (tree 8c677bba) and must be refused. The flight took
+# 15.77 LiquidFuel aboard at its one stop and delivered nothing, and a flight that only
+# took cargo is no route (owner, 2026-12-29; logistics design 5.3). Sealing is no gate any
+# more, so without that rule the step would make a route. It is a refusal: nothing in the
+# save changes, and the batch and its pins below stay as measured.
+#
 # STATUS: LIVE-PROVEN 2026-08-11, three runs, all PASS attempt 1.
 #   1704 (52 s) - the deliberately under-gated READING run (tally split left as
 #                 `passed=[1-9][0-9]* skipped=[0-9]+`, no cell tokens, count
@@ -150,6 +157,7 @@ steps = [
   { cmd = "DiscardTree",                                                        expect = "OK" },
   { cmd = "SetSetting",    args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",    args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "RouteCommand",  args = { action = "create", tree = "8c677bba0ec04e558c6ebec4ad8c3c9f", name = "H35 Only Took Cargo" }, expect = "REJECTED", budget = 120 },
   { cmd = "RunTests",      args = { category = "Logistics" },                    expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                        expect = "OK" },
 ]
@@ -256,6 +264,9 @@ count = { min = 21, max = 21 }
 # all - without it a PASS of the proof trio leaves no trace in the log.
 required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "RouteAnalysis rejected: the last stop only loads tree=8c677bba0ec04e558c6ebec4ad8c3c9f ",
+  "routecommand create gate tree=8c677bba0ec04e558c6ebec4ad8c3c9f treeFound=True dismissed=False sealed=(True|False) eligible=False status=LastStopOnlyLoads alreadyPromoted=False refusal=CandidateIneligible ",
+  "routecommand rejected reason=candidate-ineligible LastStopOnlyLoads tree=8c677bba0ec04e558c6ebec4ad8c3c9f",
   "RouteProof_active-as-initiator: tree=8c677bba0ec04e558c6ebec4ad8c3c9f recording=f049901e1f4641ffae490b2f52b1d55e childPid=3620499050 targetPid=3620499050 body=Kerbin .*situation=32",
   "RouteOriginProof_Prelaunch: tree=788554a928324f148dd313dd26322638 rec=a32f62f52dc84d6a94daf93460ec6548 startSituation='Prelaunch' proof=null \\(expected\\)",
   "BATCH_COMPLETE v1 total=47 passed=5 failed=0 skipped=42 category=Logistics scene=FLIGHT",

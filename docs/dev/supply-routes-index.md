@@ -354,6 +354,8 @@ Looped missions:
 - 2026-12-27 22:26 A ROUTE COMES BACK RUNNING AFTER A RE-FLY: asked whether a route that was running switches itself back on when the clock, after
   a Re-Fly of the deorbit, reaches the route's creation again, and one he had paused stays paused: "yes" (design 10.6). 2026-12-29: the
   same after a plain rewind (S7-G2 of the design review): yes. A stock revert was not asked: there it still comes back paused.
+- 2026-12-29 A FLIGHT THAT ONLY TOOK CARGO: asked whether it stops being offered as a route, with the offer cut at the last delivery when only the
+  last stop loads, and routes that exist left alone (S8-G4 of the design review): yes (design 5.3). It replaces the pure pickup route of M3a for new routes.
 - Worked out from the 19:45 ruling, not his words: with several stops the run ends at the last undock the route uses; the part before that undock keeps the older
   refusal (Q17), because a Re-Fly there would change the run.
 - 2026-12-24 11:10: "we do not deliver crew; a route is defined by docking, transferring resources (not kerbals) and undocking; this is a clear

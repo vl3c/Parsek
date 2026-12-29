@@ -28,6 +28,13 @@ control; one screen message producer leaves (3.14, **108**, was 109). What reads
   far off its station or base is (3.6).
 - Deleted with its code: the in-world ghost label, which was never drawn.
 
+SURFACE CHANGE 2026-12-29, a flight that only took cargo is no supply route (owner ruling, design review
+S8-G4, `docs/parsek-logistics-supply-routes-design.md` 5.3): wording only. The Logistics window's missions
+that cannot become routes (3.6) gain the short reason `Last stop received no cargo` and its sentence `At its
+last stop this flight only took cargo aboard. A route must end at a stop that receives cargo.` A flight that
+delivers before that stands among the Candidates, its Create Route window (3.7c) opening with the legs up to
+the last delivery ticked. A route that exists reads as before. No new window, control or message.
+
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
 `docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
 name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.

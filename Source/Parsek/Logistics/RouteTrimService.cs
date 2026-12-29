@@ -153,7 +153,9 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag, $"Trim sections: route={RouteIds.Short(route?.Id)} refused reason={RouteTrimRefusals.SourceMissing}");
                 return new RouteTrimSectionSet { Refusal = RouteTrimRefusals.SourceMissing };
             }
-            return BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet), CurrentChoice(route));
+            RouteTrimChoice current = CurrentChoice(route);
+            return BuildSections(tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
+                storedWhole: current == null), current);
         }
 
         /// <summary>The trim <paramref name="route"/> carries now; null when untrimmed.</summary>

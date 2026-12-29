@@ -97,15 +97,15 @@ namespace Parsek.Tests.Logistics
         // the ground / orbit split of a lost end, 104 with the ships on the way,
         // 112 with a base on the ground that left its place, 121 with the closed tanks and how far
         // off a station is), and
-        // 12 reject clauses (11
+        // 13 reject clauses (12
         // RouteAnalysisStatus arms + the not-fully-sealed gate).
         [Fact]
         public void TheWalkIsNotVacuous()
         {
             Assert.Equal(121, LogisticsHoldClauses.All.Count);
-            Assert.Equal(12, LogisticsRejectClauses.All.Count);
+            Assert.Equal(13, LogisticsRejectClauses.All.Count);
             Assert.Equal(121, DeclaredConstants(typeof(LogisticsHoldClauses)).Count);
-            Assert.Equal(12, DeclaredConstants(typeof(LogisticsRejectClauses)).Count);
+            Assert.Equal(13, DeclaredConstants(typeof(LogisticsRejectClauses)).Count);
         }
 
         private static void AssertCatalogueMatchesConstants(
