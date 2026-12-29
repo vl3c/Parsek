@@ -23216,7 +23216,7 @@ class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
                 self.assertEqual([label for label, _, _ in labels], partparity.sweep_labels(spec))
                 self.assertFalse(partparity.gating_armed(spec["expectations"]))
                 steps = spec["driver"]["steps"]
-                lines = []
+                lines = ["[Parsek][INFO][PartParity] smokescreen limit 1000 -> 1000000"]
                 for label, kind, count in labels:
                     sweeps = [s["args"] for s in steps if s["cmd"] == hlib.PARTPARITY_VERB
                               and s["args"]["label"] == label]
@@ -23231,7 +23231,7 @@ class PartParityRealPlumeLanesShapeTests(unittest.TestCase):
                 lines += ["[Parsek][INFO][PartParity] fx cases: fx=%s contexts=%s install=61 (a=1)"
                           % (kind["fx"], kind.get("contexts", "none")) for _, kind, _ in labels]
                 self.assertEqual(batch, [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"])
-                lines += ["BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=%s "
+                lines += ["BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=%s "
                           "scene=FLIGHT" % c for c in batch]
                 required = spec["expectations"]["logContracts"]["required"]
                 self.assertEqual(len(lines), len(required))
