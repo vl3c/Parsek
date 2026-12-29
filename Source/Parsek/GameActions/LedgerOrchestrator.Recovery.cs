@@ -455,12 +455,14 @@ namespace Parsek
         /// same filters as the recovery row (crew events suppressed, a Re-Fly session active,
         /// no pid); deduplicated per owner recording.
         /// </summary>
+        /// <param name="crewAboard">The kerbals aboard, whom stock makes Missing.</param>
         /// <returns>Rows written.</returns>
         internal static int OnRealVesselTerminated(
             double ut,
             uint vesselPid,
             string launchGuid,
-            string vesselName)
+            string vesselName,
+            IReadOnlyList<string> crewAboard = null)
         {
             var ic = CultureInfo.InvariantCulture;
             string utText = ut.ToString("F1", ic);
@@ -503,6 +505,16 @@ namespace Parsek
                 return 0;
             }
 
+            // The crew follows the respawn policy as it stands now, like a recorded death (S8).
+            bool crewLost = crewAboard != null && crewAboard.Count > 0;
+            bool crewRespawns = false;
+            double crewRespawnSeconds = double.NaN;
+            bool policyRead = crewLost && KerbalsModule.TryReadStockCrewRespawnPolicy(
+                out crewRespawns, out crewRespawnSeconds);
+            string lostCrew = policyRead ? string.Join("|", crewAboard) : null;
+            string policyText = policyRead
+                ? $"{crewRespawns} timer={crewRespawnSeconds.ToString("R", ic)} lostCrew=[{lostCrew}]"
+                : crewLost ? "(not readable)" : "(nobody aboard)";
             int written = 0;
             int deduped = 0;
             for (int i = 0; i < owners.Count; i++)
@@ -510,6 +522,12 @@ namespace Parsek
                 var owner = owners[i];
                 var row = BuildVesselRecoveredRow(ut, owner, vesselName, vesselPid);
                 row.Type = GameActionType.VesselTerminated;
+                if (policyRead)
+                {
+                    row.CrewRespawns = crewRespawns;
+                    row.CrewRespawnSeconds = crewRespawnSeconds;
+                    row.LostCrew = lostCrew;
+                }
                 var single = DeduplicateAgainstLedger(new List<GameAction> { row });
                 if (single.Count == 0)
                 {
@@ -524,7 +542,7 @@ namespace Parsek
                     $"Vessel terminated recorded: vessel='{vesselText}' pid={vesselPid.ToString(ic)} " +
                     $"terminateUT={utText} recordingId={owner.RecordingId} " +
                     $"terminal={(owner.TerminalStateValue.HasValue ? owner.TerminalStateValue.Value.ToString() : "<none>")} " +
-                    $"spawnedPid={owner.SpawnedVesselPersistentId.ToString(ic)}");
+                    $"spawnedPid={owner.SpawnedVesselPersistentId.ToString(ic)} crewRespawn={policyText}");
             }
 
             ParsekLog.Info(Tag,

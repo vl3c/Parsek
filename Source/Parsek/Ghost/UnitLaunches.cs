@@ -213,6 +213,16 @@ namespace Parsek
             => launch >= 0L && ships.TryGetShip(launch, out int ship, out long own)
                 ? ships[ship].Launches.EndUT(own) : double.NaN;
 
+        /// <summary>One search finds the launches of all the ships in the order they leave, so a launch of any ship after
+        /// <paramref name="nowUT"/> means that every launch before it is known.</summary>
+        internal override bool IsBeingWorkedOut(double nowUT)
+        {
+            for (int s = 0; s < ships.Count; s++)
+                if (!ships[s].Launches.IsBeingWorkedOut(nowUT))
+                    return false;
+            return true;
+        }
+
         internal override double NextLaunchUT(double nowUT) => ships.NextLaunchUT(nowUT);
 
         internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)

@@ -12,7 +12,7 @@ namespace Parsek.Logistics
     /// </summary>
     internal interface IOriginCargoProbe
     {
-        /// <summary>Currently-stored amount of the named resource on the origin, summed across deliverable tanks (flowState=true, not NO_FLOW).</summary>
+        /// <summary>Currently-stored amount of the named resource on the origin, summed across deliverable tanks (flowState=true, of a resource stock moves).</summary>
         double ProbeResourceStored(string resourceName);
     }
 
@@ -82,7 +82,7 @@ namespace Parsek.Logistics
         internal bool HasTankFor(string resourceName)
         {
             if (string.IsNullOrEmpty(resourceName) || vessel == null
-                || !RouteOrchestrator.ShouldDeliverToResource(true, RouteOrchestrator.LookupResourceFlowMode(resourceName)))
+                || !RouteOrchestrator.ShouldDeliverToResource(true, RouteOrchestrator.StockMovesResource(resourceName)))
                 return false;
             if (isLoaded)
             {
@@ -120,9 +120,9 @@ namespace Parsek.Logistics
                 PartResource pr = p.Resources.Get(resourceName);
                 if (pr == null) continue;
                 // Stored must match what the writer can actually remove -
-                // closed tanks and NO_FLOW resources are non-debitable.
-                ResourceFlowMode mode = pr.info != null ? pr.info.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
-                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, mode)) continue;
+                // closed tanks and unmovable resources are non-debitable.
+                bool moves = RouteOrchestrator.StockMovesResource(pr.info);
+                if (!RouteOrchestrator.ShouldDeliverToResource(pr.flowState, moves)) continue;
                 if (pr.amount > 0.0) total += pr.amount;
             }
             return total;
@@ -134,9 +134,9 @@ namespace Parsek.Logistics
             if (pv == null || pv.protoPartSnapshots == null) return 0.0;
             double total = 0.0;
 
-            // NO_FLOW is a per-resource definition - look it up once and
+            // Movable is a per-resource definition - look it up once and
             // reuse the mode in the loop (mirrors the capacity probe).
-            ResourceFlowMode mode = RouteOrchestrator.LookupResourceFlowMode(resourceName);
+            bool moves = RouteOrchestrator.StockMovesResource(resourceName);
 
             for (int i = 0; i < pv.protoPartSnapshots.Count; i++)
             {
@@ -150,7 +150,7 @@ namespace Parsek.Logistics
                     if (!string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal)) continue;
                     // Mirror the writer-side gate so probe-reported stored and
                     // actual removable stay symmetric.
-                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, mode)) continue;
+                    if (!RouteOrchestrator.ShouldDeliverToResource(prs.flowState, moves)) continue;
                     if (prs.amount > 0.0) total += prs.amount;
                 }
             }
