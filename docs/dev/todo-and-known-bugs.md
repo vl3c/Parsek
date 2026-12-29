@@ -579,7 +579,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 
 ---
 
-## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, Pathfinder and Mk-33 looked wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-152, PP-154 and PP-155 green 2026-12-29, PP-153 not yet]
+## WILD-BLUE-LOOKS-ON-REPLAYS: parts of MOLE, Pathfinder and Mk-33 looked wrong on replays [FOUND 2026-12-28 by reading, not seen in the game; mod support, low; owner go 2026-12-28; BUILT 2026-12-28, unit tests; PP-152 to PP-155 green 2026-12-29]
 
 - Wrong before: a wet workshop drew tank and workshop at once, and its conversion was not recorded; all variants and logo panels were drawn; both sides of the Skylab solar panel showed; the lamps, Mk-33's landing and brake lights and the smoke pipe stayed dark or folded.
 - Fix: rows in `ModPartModuleTable` for each module, with the existing events ModulePoseSet and LightOn / LightOff, so no new event type. A lamp's ghost samples the module's own clip for the strength and colour of its lights. What each module replays: compatibility notes, "How the looks replay".

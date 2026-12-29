@@ -30,8 +30,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of MOLE, Pathfinder and Mk-33 on modded-wildblue: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO (instrument gates gating, part verdicts report-only), then the four WildBlueParts cells: switched looks, lamps, the brake light and the smoke pipe beside the real parts."
+# FLOWN: 2026-12-29_1815 PASS attempt 1, 649 s, e26a0473f1, judged in the status doc.
+description = "LIVE-PROVEN 2026-12-29 (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of MOLE, Pathfinder and Mk-33 on modded-wildblue: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO (instrument gates gating, part verdicts report-only), then the four WildBlueParts cells: switched looks, lamps, the brake light and the smoke pipe beside the real parts."
 instanceProfile = "modded-wildblue"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-wildblue", "PP-153"]
 
