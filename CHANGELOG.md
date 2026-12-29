@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
+  the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,

@@ -311,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, a mod arm that changes the end it is docked by, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, docked parts that turn at a port (`docs/dev/dock-undock-recording-structure.md` 2.3), a mod arm that changes the end it is docked by, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, EVA jetpack / ragdoll state, and what a kerbal does on EVA (Section 4.16).
 
 ```
 PartEvent

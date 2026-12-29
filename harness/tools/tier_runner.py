@@ -211,7 +211,7 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-stations (modded-restock plus the station, shuttle and surface part packs, operator
 # lanes PP-62 to PP-65 only), modded-usi (modded-restock plus the USI packs and Kerbal Foundries,
 # operator lanes PP-66 to PP-69 and PP-77 only), stock-nofixes (no KSPCommunityFixes, operator lanes NCF-1 to
-# NCF-3 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
+# NCF-4 only), modded-minor-planets (modded-planets plus Minor Planets Expansion, operator lanes
 # OPM-10 to OPM-13 only), modded-sterling (Sterling Systems, Modular Launch Pads and four smaller part
 # packs, operator lanes PP-78 to PP-81 only), modded-raidernick (the Raidernick packs and FASA,
 # operator lanes PP-82 to PP-85 only), modded-terrain (stock-minimal plus BurstPQS and an orbit decay
