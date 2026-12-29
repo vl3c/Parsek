@@ -150,14 +150,14 @@ namespace Parsek.Logistics
         /// <summary>
         /// The closed tanks of <paramref name="resource"/> among the parts
         /// <paramref name="scope"/> admits: those the routes' own rule refuses for being closed
-        /// alone, so a resource that never flows (solid fuel) is not one opening helps.
+        /// alone, so a resource stock never moves (solid fuel) is not one opening helps.
         /// </summary>
         internal static List<RouteClosedTank> CollectClosedTanks(
             Vessel vessel, bool isLoaded, EndpointPartScope scope, string resource)
         {
             var closed = new List<RouteClosedTank>();
             if (vessel == null || string.IsNullOrEmpty(resource)
-                || !ShouldDeliverToResource(true, LookupResourceFlowMode(resource)))
+                || !StockMovesResource(resource))
                 return closed;
             if (isLoaded)
             {
