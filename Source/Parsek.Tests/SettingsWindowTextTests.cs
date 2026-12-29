@@ -127,7 +127,7 @@ namespace Parsek.Tests
             foreach (string reason in new[]
                      {
                          RaceSync.ReasonOtherRace, RaceSync.ReasonNoRace, RaceSync.ReasonNoRaceFile, RivalImport.ReasonNoSeat, RaceSync.ReasonFirstImport,
-                         RaceSync.ReasonOwnHistory, RaceSync.SharedNewerPrefix + "s-000012.cfg", RaceSync.ConflictPrefix + "s-000012.cfg", RaceSync.ReasonWithdrawal,
+                         RaceSync.ReasonOwnHistory, RaceSync.ReasonClockUnsure, RaceSync.SharedNewerPrefix + "s-000012.cfg", RaceSync.ConflictPrefix + "s-000012.cfg", RaceSync.ReasonWithdrawal,
                          RaceSync.ReasonTwoComputers, RaceSync.SaveCopyPrefix + "Race 1", RaceExportSource.ReasonReFly, RaceSync.SharedRacePrefix + "io:IOException",
                      })
             {

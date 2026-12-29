@@ -319,7 +319,7 @@ namespace Parsek
                 }
                 if (timeLeft == null)
                     timeLeft = view?.End == null ? GUIContent.none
-                        : new GUIContent(SpaceRaceText.TimeLeft(view, DateTime.UtcNow), RaceSetupText.Ends(view.End));
+                        : new GUIContent(SpaceRaceText.TimeLeft(view, race?.Session.Sync?.Now ?? DateTime.UtcNow), RaceSetupText.Ends(view.End));
             }
 
             DrawTopLine();

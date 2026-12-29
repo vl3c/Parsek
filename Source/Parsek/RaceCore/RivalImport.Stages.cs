@@ -23,6 +23,21 @@ namespace Parsek
             return Stages;
         }
 
+        /// <summary>
+        /// The latest date on a rival's newest standing that came from the clock of their PC and not from
+        /// <see cref="RaceSync.GameTime"/>; null when there is none.
+        /// </summary>
+        internal DateTime? NewestStampByClock()
+        {
+            DateTime? newest = null;
+            foreach (RivalState rival in rivals.Values)
+            {
+                if (HasPart(rival) && rival.Shared != null && !rival.Shared.ClockSlow && !(newest >= rival.Shared.ExportedRealTime))
+                    newest = rival.Shared.ExportedRealTime;
+            }
+            return newest;
+        }
+
         /// <summary>True when the current end is another one than before.</summary>
         private bool FindStages()
         {

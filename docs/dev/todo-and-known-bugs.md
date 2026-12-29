@@ -3456,21 +3456,19 @@ Gates: `RaceStagesTests`, `RaceStagesTwoPcTests`, `RaceEndNoticesTests`, `RaceSe
 
 ---
 
-## MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won [OPEN, smaller since the stages; multiplayer, design 7.10]
+## ~~MP-CLOCK-SET-BACK-AFTER-END: a PC clock set back after the end date can change who won~~ [FIXED 2026-12-29; multiplayer, design 7.10 "A clock set back"]
 
-Found by reading on 2026-12-28, not reproduced in the game.
+Found by reading on 2026-12-28.
 
-- What happens: a game has ended. A PC whose clock is then set back to before the end stamps its next share before the end. Everybody's
-  board takes that share, with all that was flown since, as the player's last one before the end (`KeepRule.LastBeforeEnd`: the highest
-  share number stamped before the end), so the winner can change for good.
-- It needs no bad will: when a clock that ran fast is set right, `RaceSync.Export` shares again by itself to correct its stamp.
-- What the stages took away (MP-STAGES, 2026-12-29): once a player's game knows that the next stage has started, its word on which of its
-  shares counts for the finished one stands, whatever the clock says. Left: a game that nobody goes on with, and a player who has not synced since the end, is offline
-  and has a clock set back. The change below is a later item of its own (coordinator, 2026-12-28).
-- The rule worked out on paper, its limits and the tests to write are in the handoff `multiplayer-stages`, section "A PC clock set back must
-  not change a finished stage".
-- For that change: the Space Race window counts down by `DateTime.UtcNow` (`SpaceRaceWindowUI.cs`, `SpaceRaceWindowUI.Tabs.cs`), the messages
-  of `RaceEndNotices` by `RaceClock`: the same clock in a player's game, apart only by the offset a test sets. Change both together.
+- What happened: a game had ended. A PC whose clock was then set back to before the end stamped its next share before the end. Everybody's
+  board took that share, with all that was flown since, as the player's last one before the end (`KeepRule.LastBeforeEnd`), so the winner could change for good.
+  It needed no bad will and no flight: `RaceSync.Export` shares again by itself when the newest share is dated in the future.
+- Fix: `RaceSync.GameTime` (`RaceCore/RaceSync.Clock.cs`). When the player's own newest share and a rival's are both dated later than the clock, and one of them after the end, the
+  later date replaces the clock for the stamp, "has the end passed", the next stage, the messages about the end, the dialog and the window's countdown. Such a share says `clockSlow` and is no
+  sign for a rival. Before the first look at the rivals nothing goes out while the clock is unsure (`RaceSync.ReasonClockUnsure`).
+- Compared on paper with two other rules over 27 named sequences and 27,000 invented games: no player whose clock was always right lost a share.
+- What stays, by design: the known limits in 7.10.
+- Tests: `RaceStagesTwoPcTests.Clock.cs`, two PCs over a synced folder; the slow-clock cells fail without the rule.
 
 ---
 

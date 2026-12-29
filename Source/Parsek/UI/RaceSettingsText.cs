@@ -80,6 +80,7 @@ namespace Parsek
             { RaceSync.ReasonTwoComputers, "Stopped: two computers write your files. Close the game on the other one, then press Sync now." },
             { RivalImport.ReasonNoSeat, "Nothing of yours is shared: this game already has four players." },
             { RaceSync.ReasonFirstImport, "Getting what the others shared. Your flights go out after that." },
+            { RaceSync.ReasonClockUnsure, "Your PC's clock reads earlier than at your last share. Your flights go out once your rivals' dates are known." },
             { RaceSync.ReasonOwnHistory, "Waiting for your own earlier shares to arrive in the folder." },
             { RaceSync.SharedNewerPrefix, "The folder has a newer share of yours, from another PC or another copy of this save." },
             { RaceSync.ConflictPrefix, "A file of yours in the folder is not the one this game put there." },

@@ -88,12 +88,15 @@ namespace Parsek
         internal DateTime? OwnChoice => inputs == null ? null : RaceSync.OwnChoice(inputs, inputs.Memory.Rivals.Stages)?.To;
         /// <summary><see cref="RaceStages.OfferTo"/>; null while a stage runs.</summary>
         internal StageOffer Offered => inputs?.Memory.Final == null || Board == null ? null
-            : inputs.Memory.Rivals.Stages.OfferTo(inputs.PlayerId, Board.Players, ports.Clock.UtcNow);
+            : inputs.Memory.Rivals.Stages.OfferTo(inputs.PlayerId, Board.Players, Now);
+
+        /// <summary>The time that the ends of the game go by (<see cref="RaceSync.GameTime"/>).</summary>
+        internal DateTime Now => inputs == null ? DateTime.UtcNow : RaceSync.GameTime(ports.Clock, inputs);
 
         /// <summary><see cref="RaceSync.Choose"/>, and out with it.</summary>
         internal bool Choose(DateTime? to)
         {
-            if (inputs == null || stopped || !RaceSync.Choose(inputs, to, ports.Clock.UtcNow))
+            if (inputs == null || stopped || !RaceSync.Choose(inputs, to, Now))
                 return false;
             RequestSyncNow();
             return true;
@@ -267,7 +270,7 @@ namespace Parsek
             if (inputs.Leaving)
                 return;
             RaceEndNotices notices = inputs.Memory.EndNotices;
-            string text = notices.Look(CurrentEnd, lastEndLook, inputs.InFlight);
+            string text = notices.Look(CurrentEnd, Now, inputs.InFlight);
             if (text != null)
                 PostOne(text);
             if (!notices.IsUnsaved || !RaceFreeze.WritesAllowed(out _))
@@ -426,8 +429,8 @@ namespace Parsek
             }
             bool moved = Move(last);
             Post(last);
-            // What a newcomer flew waited for this, and a new look or site is in the next standing.
-            if (wasFirst || look >= 0 || moved)
+            // What a newcomer flew waited for this, or what has no sure date, and a new look or site is in the next standing.
+            if (wasFirst || look >= 0 || moved || isDone && last.Reason == RaceSync.ReasonClockUnsure)
                 Run();
         }
 

@@ -107,6 +107,8 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
+        /// <summary>The rivals' newest results were taken in from the shared folder, once in this visit of the save.</summary>
+        internal bool RivalsSeen;
         internal OwnHeal Heal = new OwnHeal();
         /// <summary>
         /// The folder name of the save that this one is a copy of, which is still there: then nothing is shared from here.

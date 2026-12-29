@@ -63,7 +63,13 @@ namespace Parsek
                 return snapshot.NotReadyReason;
             ForgetLoadedContent(ports, inputs.Memory);
 
+            // The export comes before the look at the rivals. What went out now with a wrong date could not be taken back.
+            inputs.Memory.Rivals.StagesNow(ports, PlayerOf(inputs));
+            if (!inputs.Memory.RivalsSeen && IsBeforeOwnNewest(inputs, ports.Clock.UtcNow))
+                return ReasonClockUnsure;
             DateTime now = ports.Clock.UtcNow;
+            DateTime? later = SlowClockTime(inputs, now);
+            now = later ?? now;
             Standing latest = inputs.Mirror.Latest;
             state = result.PublicState = KeepEnds(state, latest);
             CarriedRows carried = Carry(state, latest);
@@ -87,7 +93,9 @@ namespace Parsek
             next.Loops.AddRange(loops);
             next.Seq = seq;
             next.PlayerId = inputs.PlayerId;
-            next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
+            next.ClockSlow = later.HasValue;
+            // A change can have been seen first by the slow clock.
+            next.ExportedRealTime = next.ClockSlow ? now : Stamp(changes, latest, inputs.Memory, now);
             if (latest != null)
             {
                 next.PrevSeq = latest.Seq;
@@ -165,7 +173,7 @@ namespace Parsek
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
-                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + (next.Stopped ? " stopped=true" : ""));
+                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + (next.Stopped ? " stopped=true" : "") + (next.ClockSlow ? " clockSlow=true" : ""));
             return null;
         }
 

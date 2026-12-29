@@ -26,6 +26,7 @@ namespace Parsek
         internal const string KeyPrevSeq = "prevSeq";
         internal const string KeyPrevHash = "prevHash";
         internal const string KeyNote = "note";
+        internal const string KeyClockSlow = "clockSlow";
         internal const string KeyFrontierUT = "frontierUT";
         internal const string KeySignature = "signature";
         internal const string NodeLook = "LOOK";
@@ -178,6 +179,7 @@ namespace Parsek
             if (s.PrevHash != null ? s.PrevSeq == 0 || !RaceHash.IsProof256(s.PrevHash) : s.PrevSeq != 0)
                 return Bad(KeyPrevHash, out reason);
             s.ShareNote = Optional(node, KeyNote);
+            s.ClockSlow = node.GetValue(KeyClockSlow) == bool.TrueString;
             s.Signature = Optional(node, KeySignature);
             return true;
         }

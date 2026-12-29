@@ -45,6 +45,8 @@ namespace Parsek
         internal RaceFormatClass FormatClass;
         /// <summary>UTC, by the writer's own clock. It may be lower than the standing's before it (design 6.5).</summary>
         internal DateTime ExportedRealTime;
+        /// <summary>The writer's clock was found to be slow, and the stamp is the latest date that is known instead (<see cref="RaceSync.GameTime"/>).</summary>
+        internal bool ClockSlow;
         /// <summary>The standing <see cref="PrevHash"/> proves; 0 for a player's first.</summary>
         internal int PrevSeq;
         /// <summary>The SHA-256 of that standing's file; null for a player's first.</summary>
