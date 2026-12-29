@@ -108,6 +108,16 @@ namespace Parsek
         // deferred quicksave coroutine succeeds.
         public string RewindPointId;
 
+        /// <summary>The branch point types that SPLIT a vessel (a child carries part of it, and
+        /// any crew aboard that part, away from its parent).</summary>
+        internal static bool IsSplit(BranchPointType type)
+        {
+            return type == BranchPointType.Undock
+                || type == BranchPointType.EVA
+                || type == BranchPointType.JointBreak
+                || type == BranchPointType.Breakup;
+        }
+
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;

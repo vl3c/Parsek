@@ -3,6 +3,16 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-29, a flight closes for Re-Fly once its crew flies again (owner ruling, rewind
+design 1.8 rule 10, todo DESIGN-REVIEW-2026-12-23 X2-G1 and S5-G5): wording only. In the VAB / SPH crew
+dialog a kerbal whose next flight closes a Re-Fly reads `Pilot, closes a Re-Fly` on his trait line, and
+his stock tooltip gains `Closes a Re-Fly` and `<name> was aboard <ship>, which can still be flown again
+from its separation on <date>. Once a new flight with <name> is saved, that Re-Fly is closed.` The row
+stays live, with no tint, in the available list and in a seat alike (stock-control annotation, text only,
+owner ruling 2026-12-06). The Recordings tab's Re-Fly header hover ends `A flight that earned something
+after that, or whose crew has flown again, stays as flown.` The refusal of such a flight reads `<name> has
+flown again since - this flight is sealed`. No new window, dialog, message or control.
+
 SURFACE CHANGE 2026-12-29, a time jump stops at an alarm (owner ruling 2026-12-29, flight recorder
 design 14.6.1): one screen message producer joins (3.14, **108**, was 107), `Stopped at the alarm "<title>" (<span>)` (`Stopped at an
 alarm (<span>)` when it has no title), 5 s, in place of the jump's own message when it ended at an

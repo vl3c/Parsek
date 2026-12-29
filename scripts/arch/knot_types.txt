@@ -366,6 +366,7 @@ PurchaseStateRule                       core
 ReFlyAnchorSelection                    core
 ReFlyAutoSealPreviewer                  core
 ReFlyAwardTagging                       core
+ReFlyClosingCrew                        core
 ReFlyConclusionRoute                    core
 ReFlyInvokeHold                         core
 ReFlyMergeDominance                     core

@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **A flight can no longer be re-flown once one of its kerbals has flown again,** so nobody is in
+  two places. The crew list says it before you seat them. (DESIGN-REVIEW-2026-12-23)
 - **A free stand-in comes only for a kerbal who is at home but booked for a later flight,** until
   that kerbal is real again. For one who is away you hire. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in

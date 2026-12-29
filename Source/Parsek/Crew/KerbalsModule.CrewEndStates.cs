@@ -605,7 +605,7 @@ namespace Parsek
                 foreach (Recording other in tree.Recordings.Values)
                 {
                     if (other != null && !string.IsNullOrEmpty(other.RecordingId)
-                        && IsEarlierChainSegment(other, rec))
+                        && Recording.IsEarlierChainSegment(other, rec))
                         parentIds.Add(other.RecordingId);
                 }
             }
@@ -614,7 +614,7 @@ namespace Parsek
             for (int b = 0; b < tree.BranchPoints.Count; b++)
             {
                 BranchPoint bp = tree.BranchPoints[b];
-                if (bp == null || !IsSplitBranchPointType(bp.Type)
+                if (bp == null || !BranchPoint.IsSplit(bp.Type)
                     || bp.ParentRecordingIds == null || bp.ChildRecordingIds == null)
                     continue;
                 bool isParent = false;

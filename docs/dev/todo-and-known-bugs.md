@@ -2724,7 +2724,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; all rules ANSWERED 2026-12-29, 3 of them and the texts BUILT, one thread each builds the others, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [RESUMED by the owner 2026-12-29; 20 bugs and the full-station rule FIXED and merged; all rules ANSWERED 2026-12-29, 4 of them and the texts BUILT, one thread each builds the others, see `docs/dev/plans/plan-design-review-2026-12-23.md`; faults and texts left below, all agreed]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time by a reviewer who did not write it. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Compared again with main c0fbd8c63e on 2026-12-29, items and design docs both (by reading; about 90 doc lines corrected). The plan holds the state of each item.
@@ -2732,7 +2732,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 Bugs that wait for an answer of the owner
 
-- X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
+- ~~X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only.~~ ANSWERED and BUILT 2026-12-29: flying again seals too (rewind design 1.8, rule 10; `Rewind/SlotInteractionSeal.Crew.cs`, `Rewind/ReFlyClosingCrew.cs`), also for a kerbal a crew mod took out alive. Lanes RF-46 and RF-47, first flights owed. Left as it is: a recording from before the seat record names the owner when his stand-in flew, so such an old flight closes the owner's crash.
 - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
 
 - ~~S4-G2 and X1-G5: free stand-ins without any rewind.~~ BUILT 2026-12-29: a stand-in only for a kerbal who is at home and booked, until he is real again (game actions design 9.4.1, lane RF-41).
@@ -2770,13 +2770,13 @@ Rules: the game does what was decided; the owner chose, and nothing waits for hi
 
 - Answered and built 2026-12-29: S4-G3 a kerbal who flew can be dismissed once home and not needed by a later saved flight; S7-G2 a route that was running comes back running after a plain rewind too, and after a stock Revert; S8-G4 no route offer for a flight that only took cargo.
 - Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out.
-- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); X1-G3 a rewind keeps every alarm (14.1); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
+- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above (built); S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); X1-G3 a rewind keeps every alarm (14.1); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
 - ~~X1-G4 a time jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1)~~ BUILT 2026-12-29: `Controllers/JumpAlarmStop.cs` gives every player jump its end; lanes H81 to H84. Left: the alarms of the mod Kerbal Alarm Clock are a list of their own and do not stop a jump (reach it by reflection, as `KerbalAlarmClockSwitch` does). Low, size S.
 - Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts: the fault above); S7-G6 a base built later takes over a lost depot's route, as today.
 - S8-G5 is a text now: the rule for a closed tank stays, the route names it.
 - Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 
-Texts, small (his yes to all, 2026-12-29; plan section 4): BUILT 2026-12-29 but for two parts: the "Spawn blocked" words of S2-G6 (with S2-G2) and the crew words of S5-G5 (with X2-G1).
+Texts, small (his yes to all, 2026-12-29; plan section 4): BUILT 2026-12-29 but for the "Spawn blocked" words of S2-G6 (with S2-G2).
 
 The flights that proved the fixes: `done/todo-and-known-bugs-v14.md`.
 

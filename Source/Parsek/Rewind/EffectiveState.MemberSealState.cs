@@ -17,6 +17,15 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The rewind points of the loaded scenario, or an empty list when none is loaded.
+        /// </summary>
+        internal static IReadOnlyList<RewindPoint> CurrentRewindPointsOrEmpty()
+        {
+            return ParsekScenario.Instance?.RewindPoints
+                ?? (IReadOnlyList<RewindPoint>)Array.Empty<RewindPoint>();
+        }
+
+        /// <summary>
         /// The tree of the running Re-Fly session, or null when none runs or no scenario is
         /// loaded. For a caller outside this module that must leave that flight alone.
         /// </summary>
@@ -52,6 +61,16 @@ namespace Parsek
         {
             ParsekScenario scenario = ParsekScenario.Instance;
             return object.ReferenceEquals(null, scenario) ? null : scenario;
+        }
+
+        /// <summary>The kerbals who really sat in <paramref name="rec"/> at its start.</summary>
+        internal static IReadOnlyList<string> WhoFlew(Recording rec, List<string> rawCrew = null)
+        {
+            var fliers = new List<string>();
+            foreach (KerbalsModule.CrewSeat seat in KerbalsModule.ReadCrewSeats(rec, rawCrew))
+                if (!string.IsNullOrEmpty(seat.Flier) && !fliers.Contains(seat.Flier))
+                    fliers.Add(seat.Flier);
+            return fliers;
         }
 
         /// <summary>

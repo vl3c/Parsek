@@ -2228,7 +2228,7 @@ His words: "i fly Jeb on a mission and he's gone indefinitely; without rewinding
 - *Loads*: a Re-Fly start and its discard keep the slots in memory (`LoadReconcilePolicy`, `KerbalSlots`), as a rewind does, because the rewind point's save does not know who was given since.
 - *Warp to time*: nobody is given while the jump is pending; the day it ends on decides (`IsCoverRecheckDue`).
 - *When it is judged again*: `ComputeNextReleaseUT` also stops where a kerbal comes home with another flight ahead and at the end of the last flight of one who is covered, and the seats are judged once more after a crewed ship appeared.
-- *Auto-crew* (`CrewAutoAssignPatch`): the seat of a reserved kerbal without a stand-in goes to the next free kerbal, a pilot first when the crew has none.
+- *Auto-crew* (`CrewAutoAssignPatch`): the seat of a reserved kerbal without a stand-in goes to the next free kerbal, a pilot first when the crew has none. A kerbal whose next flight closes a Re-Fly comes last (rewind design 1.8, rule 10).
 - Log lines: `Stand-in given:`, `Stand-in part over:`. Tests: `StandInAtHomeRuleTests`; lane RF-41.
 
 ### 9.5 Replacement system — permanent reservations
