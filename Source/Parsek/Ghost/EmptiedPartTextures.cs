@@ -60,7 +60,7 @@ namespace Parsek
         internal static void Read()
         {
             var urls = new Dictionary<Texture, string>();
-            foreach (GameDatabase.TextureInfo info in GameDatabase.Instance.databaseTexture)
+            foreach (GameDatabase.TextureInfo info in AllTextures())
                 if (info != null && info.texture != null) urls[info.texture] = info.name;
 
             var read = new Dictionary<Part, Slot[]>();
@@ -90,6 +90,19 @@ namespace Parsek
             }
             slotsByPrefab = read;
             ParsekLog.Info(Tag, $"Part textures read: parts={read.Count} slots={slotCount}");
+        }
+
+        /// <summary>Every texture of the game database. Its field is read by name: the tests that walk the
+        /// compiled code cannot resolve a field of GameDatabase against the reference DLLs of CI, and the
+        /// stock methods that list textures want a folder.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static List<GameDatabase.TextureInfo> AllTextures()
+        {
+            var all = typeof(GameDatabase).GetField("databaseTexture")?.GetValue(GameDatabase.Instance)
+                as List<GameDatabase.TextureInfo>;
+            if (all != null) return all;
+            ParsekLog.Warn(Tag, "The game database's texture list was not found; unloaded part textures stay unloaded on ghosts");
+            return new List<GameDatabase.TextureInfo>();
         }
 
         internal static void Forget() => slotsByPrefab = null;

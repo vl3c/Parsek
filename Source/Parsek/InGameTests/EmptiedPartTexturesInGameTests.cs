@@ -125,7 +125,7 @@ namespace Parsek.InGameTests
                 InGameAssert.Skip("a mod that unloads part textures is loaded; this test brings a stand-in for it");
 
             var database = new Dictionary<string, GameDatabase.TextureInfo>();
-            foreach (GameDatabase.TextureInfo info in GameDatabase.Instance.databaseTexture)
+            foreach (GameDatabase.TextureInfo info in EmptiedPartTextures.AllTextures())
                 if (info?.texture != null) database[info.name] = info;
 
             EmptiedPartTextures.Read();
