@@ -1415,6 +1415,7 @@ namespace Parsek.TestCommands
                         wc.Fx?.Option != null && wc.Fx.Option.DiscSwapSeconds > 0.0 ? Planetarium.GetUniversalTime() : double.NaN)
                     : new List<double> { run.SeedUT };
                 Place(evGhost, partT);
+                TellPlanet(wc, run, evGhost);
                 wc.SeedEvents = events.Count;
                 foreach (double ut in primes) wc.SeedApplied = GhostCoOrbitalRig.ApplySeedPrefix(evGhost, ut);
                 run.GhostEvent = run.FourRows ? OutcomeOf(run, evGhost.State, subjectPid) : null;
@@ -1470,6 +1471,7 @@ namespace Parsek.TestCommands
             before.PartEvents.AddRange(run.Sink.Events);
             GhostPlaybackLogic.BindEngineEdges(g.State, g.Recording, null, r => r == g.Recording ? before : null);
             Place(g, partT);
+            TellPlanet(wc, run, g);
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);
             run.StartFirstFrameAtTarget = OutcomeOf(run, g.State, subjectPid) == PartParityStateRules.GhostApplied;
@@ -1554,6 +1556,14 @@ namespace Parsek.TestCommands
             => SunInfo(state, pid, moduleIndex)?.pivotTransform;
 
         internal static string NewRecId() => "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+
+        /// <summary>Names the planet on the ghost of a part with a tracker, as playback does every
+        /// frame: a tracker that turns to the planet the ship is at holds still without it
+        /// (<c>GhostPlaybackLogic.ResolveTrackingBody</c>).</summary>
+        private static void TellPlanet(WaveCase wc, PartParityStateRun run, GhostCoOrbitalRig.LiveGhost g)
+        {
+            if (run.SunTracker && wc.Real.mainBody != null) g.State.lastInterpolatedBodyName = wc.Real.mainBody.name;
+        }
 
         internal static void Place(GhostCoOrbitalRig.LiveGhost g, Transform partT)
         {

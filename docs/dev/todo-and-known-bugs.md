@@ -2614,6 +2614,13 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 
 ---
 
+## BLUEDOG-DEPTH-MASKS-NOT-JUDGED: 22 pictures of Bluedog parts with an opening are taken and not judged [FOUND 2026-12-23 in PP-34; test tooling, no fault of the game seen, low; OPEN]
+
+- The pack hides what lies behind an opening (a docking port, a nozzle, an airlock) with a module of its own, `ModuleBdbDepthMask`. The sweep photographs each part alone, as the root of a ship, where such a mask does not work and hides the inside too. For ReStock's module `PartParityDepthMaskRepair` puts that right; Bluedog's has other members (`members-missing`), so the case ends as the setup fault `depth-mask-unrepaired`.
+- 20 cases of PP-34 and 2 of PP-35 (`bluedog.mariner.louver`, `bluedog.pioneer.mediumlouver`), the same ones in every flight since the first (`2026-12-23_0501`). They are on the lanes' `notRun` lists, so a lane does not stop on them, and would not see a new fault on them either.
+- Looked at by eye 2026-12-29 (21 of the 22 pictures; the 22nd is the twin of another): part and replay are alike but for the view into the opening, where the replay shows the inside and the test's part a hole or the white mask itself.
+- Fix, if wanted: read the module's source for its member names and let the repair know them.
+
 ## LOOPED-FLIGHTS-LONG-FRAMES: the plan of a loop's launches is worked out in one frame, 0.1 to 0.6 s in some flights, once 5.6 s at the start of a loop [FOUND 2026-12-29 by reading the `Frame gap:` lines of 392 test flights; performance, low; cause found for FFL-132, OPEN]
 
 - FFL-132 (a route Duna, Ike, Kerbin; `2026-12-26_1723`) stands still for 0.6 s about every 79 s: 17:19:55, 17:21:13 and 17:22:33. The log inside the second one: `Mission loop units rebuilt (signature changed)`, and of its 0.63 s 0.10 lies before the arrival constraints and 0.43 between `BuildMissionStructure` and `longer than its windows ... flies ships=2`.

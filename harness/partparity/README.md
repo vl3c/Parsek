@@ -44,7 +44,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | read list |
 | PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | read list |
 | PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | read list |
-| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no |
+| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | read list |
 | PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no |
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | read list |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | read list |
@@ -88,8 +88,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-142 | modded-paint | `pp142` (every part Textures Unlimited can paint, in loud colours, `skins=painted`), `pp142v` (Making History panels, every variant), `pp142d` (pods as they come) | read list |
 | PP-143 | modded-paint | `pp143st` (painted parts, deployed states), `pp143fx` (painted parts, plumes and glow) | read list |
 | PP-157 | modded-paint | `pp157` (Procedural Parts, B9 Procedural Wings, Decoupler Shroud, in loud colours), `pp157s` (the same and Procedural Fairings, reshaped), `pp157f` (stock fairings with a test set, closed and open) | read list |
-| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
-| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
+| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | read list |
+| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | read list |
 | PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
 | PP-56 | modded-nertea | `pp56` (the same mods, motion) | read list |
 | PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | read list |
@@ -162,9 +162,10 @@ Not armed on 2026-12-29:
 - PP-11: has bands and its newest flight passes them; the owner arms it.
 - PP-55: eleven of its engines fire in pulses, and ship and replay flash alike but not at the same
   moment; which cases fail changes with every flight (read 2026-12-29).
-- PP-34, PP-35, PP-53, PP-54, PP-65: last flown before 2026-12-28, when the sweep learned to
-  leave an unlit engine's plume mesh out, so a list from those flights would excuse fails that are
-  gone. Fly each once, then pin.
+- PP-65: last flown before 2026-12-28, when the sweep learned to leave an unlit engine's plume mesh
+  out, so a list from that flight would excuse fails that are gone. Fly it once, then pin.
+- PP-35: read on 2026-12-29 (`2026-12-29_1707`); the sweep had not told its ghosts the planet, so the
+  Voyager scan platform stood still. Fixed; fly it once more, then pin.
 - PP-66 to PP-69 and PP-77: with their own open pull request.
 
 Why the first lanes stay report-only (2026-12-11):

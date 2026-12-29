@@ -2,6 +2,99 @@
   "schema": "parsek-part-parity-read/1",
   "profile": "modded-bluedog",
   "labels": {
+    "pp34all": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:01Z",
+      "cases": 260,
+      "notRun": ["bluedog.apollo.dockingspotlight--textureswitchpaint-default--acc60a72", "bluedog.apollo.feetshield--textureswitchpaint-boilerplate--49921c56", "bluedog.gemini.magnetometer--default--37788897", "bluedog.jupiter.vernier--default--160952ae", "bluedog.mariner.louver--meshswitchtype-mariner-8-9--c0207f58", "bluedog.ranger.engine--default--4f658a1b", "bluedog.x15.aerocamera--default--37c7957e"],
+      "judged": {},
+      "why": {
+        "bluedog.delta118xupgrade*": "a hidden dummy part of the pack that no player places; its nozzle stands folded on the ghost (PART-PACK-SUPPORT)",
+        "bluedog.juno1.explorer1*": "the whip antennas swing with the ship (ModuleBdbAccelAnimation); a replay keeps them folded (mod-compatibility-notes)",
+        "bluedog.lrv.hingeplate.aft*": "the replay stands at the saved angle, the unpowered part of the sweep on its way there (PART-PACK-SUPPORT)"
+      },
+      "fails": {
+        "bluedog.delta118xupgrade--default--e0cc0528": {"color-blob": 35.3, "shape-blob": 402.4},
+        "bluedog.juno1.explorer1--default--9852e619": {"color-blob": 1.2, "shape-blob": 6.0},
+        "bluedog.lrv.hingeplate.aft--default--04cbb408": {"color-blob": 28.7, "shape-blob": 1910.8}
+      }
+    },
+    "pp34cen": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 6,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34gem": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 57,
+      "notRun": ["bluedog.gemini.inflatableairlock--default--4eea5afa", "bluedog.gemini.lunarrecon.antenna--default--92fc1431", "bluedog.gemini.magnetometer--default--37788897", "bluedog.gemini.oamsthruster--default--f63d6024", "bluedog.gemini.radialattachpoint--default--3b773f0b", "bluedog.gemini.spectrometer--default--c8e25346"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34mer": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 12,
+      "notRun": [],
+      "judged": {},
+      "why": {
+        "bluedog.mercury.antennanose*": "the folded lines of the nose are drawn on the ghost and not on the live part (PART-PACK-SUPPORT)"
+      },
+      "fails": {
+        "bluedog.mercury.antennanose--default--0f854b9f": {"color-blob": 2.2, "shape-blob": 2.2}
+      }
+    },
+    "pp34pkm": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 4,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34psm": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 6,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34saf": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:02Z",
+      "cases": 38,
+      "notRun": ["bluedog.strawman.bus.saf--default--9348335f"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34sat": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:03Z",
+      "cases": 88,
+      "notRun": ["bluedog.saturn.s1d.parachute--default--a78bed14", "bluedog.saturn.s4.enginemount--default--4336b795", "bluedog.saturn.sidedockingport--default--86057806"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp34sky": {
+      "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
+      "writtenUtc": "2026-12-29T17:31:03Z",
+      "cases": 65,
+      "notRun": ["bluedog.skylab.parasol--default--fdd528fe", "bluedog.skylab.powermodule.berthing.active--default--7deef650", "bluedog.skylab.powermodule.berthing.passive--default--beee4b73", "bluedog.skylab.rap--default--833c03ab"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
     "pp75": {
       "runs": ["2026-12-25_0252_PP-75-part-parity-bluedog-apollo-firefly", "2026-12-27_0220_PP-75-part-parity-bluedog-apollo-firefly"],
       "writtenUtc": "2026-12-29T15:12:50Z",

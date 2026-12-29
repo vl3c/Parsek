@@ -21,5 +21,11 @@ flights still owed are at the end.
 - **Five save checks armed** (todo LANE-REVIEW-LEFTOVERS): DBR-1 and LFH-1 (`rewind` and structure),
   ASR-3, ASR-4 and ASR-8 (structure), each off two matching flights; all 60 bounds red when inverted.
 
-Owed: PP-34, PP-35, PP-53, PP-54 and PP-65, each once, then
-their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
+- **PP-34, PP-53 and PP-54 armed too**, off their flights on 46a951369d (`2026-12-29_1654`, `_1715`,
+  `_1722`): PP-53 and PP-54 have no fail in 488 cases; PP-34 has four known ones of 536. Its 20 setup
+  faults are the pack's own depth masks, the same 20 as in both flights of 2026-12-23 (todo
+  BLUEDOG-DEPTH-MASKS-NOT-JUDGED).
+- **PP-35 fell on the test, not on the replay**: the Voyager scan platform turns to the planet the ship is
+  at, and the sweep never told its ghosts which one that is (`PartParityStateDriver.TellPlanet` does now).
+
+Owed: PP-35 (on the fix) and PP-65, each once, then their lists. PP-55 stays report-only: its pulse engines flash out of step with their replays.
