@@ -27,7 +27,7 @@ namespace Parsek.InGameTests
             try
             {
                 Part[] parts = null;
-                IEnumerator rig = ctx.HangShip(new[]
+                IEnumerator rig = ctx.HangShips(new[]
                 {
                     new JointTurnGhostTests.Link { part = JointTurnGhostTests.CorePart },
                     new JointTurnGhostTests.Link { part = TwoCanopyPart, ownNode = "bottom", parentNode = "top" },

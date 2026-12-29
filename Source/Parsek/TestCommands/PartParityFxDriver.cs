@@ -232,6 +232,12 @@ namespace Parsek.TestCommands
             List<string> fuels = PartParityFxEngineCharge.ReactorFuels(info.partConfig);
             foreach (string fuel in fuels)
                 PartParityStateDriver.AddResource(subject, fuel, PartParityFxEngineCharge.FuelAmount);
+            string charge = PartParityFxEngineCharge.PulseCharge(info.partConfig);
+            if (charge != null)
+            {
+                PartParityStateDriver.AddResource(subject, charge, PartParityFxEngineCharge.ChargeAmount);
+                fuels.Add(charge);
+            }
             PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             Orbit src = anchor.orbit;
             var placeholder = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,
@@ -419,7 +425,11 @@ namespace Parsek.TestCommands
             if (act == null) { Fault(wc, TestCommandPartParitySweep.SetupActionFailed, "no KSPEvent Activate on " + e.moduleName); return; }
             if (fx.Option.MainThrottle) ArmMainThrottle(wc, fx);
             act.Invoke();
-            ParsekLog.Info(Tag, $"case {wc.CaseId}: pressed engine Activate id={e.engineID ?? "-"} mode={fx.EngineMode ?? "-"} " +
+            // A pulse engine throws its charges from OnFixedUpdate, which stock runs on a staged part
+            // alone (Part.FixedUpdate, decompiled: state == ACTIVE); the button stages nothing.
+            bool staged = PartParityFxEngineCharge.PulseCharge(wc.Entry.Info.partConfig) != null;
+            if (staged) e.part.force_activate(playFX: false);
+            ParsekLog.Info(Tag, $"case {wc.CaseId}: pressed engine Activate staged={(staged ? "true" : "false")} id={e.engineID ?? "-"} mode={fx.EngineMode ?? "-"} " +
                 $"independent={(e.independentThrottle ? "true" : "false")} percentage={e.independentThrottlePercentage.ToString("0", Ic)} " +
                 $"mainThrottle={wc.Real.ctrlState.mainThrottle.ToString("0.000", Ic)} " +
                 $"throttleLocked={(e.throttleLocked ? "true" : "false")} responseTime={(e.useEngineResponseTime ? "true" : "false")} " +

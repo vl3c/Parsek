@@ -28,6 +28,12 @@ Not released yet.
   the mod Dock Rotate, whose motors move and welds close up as well. (DOCKING-PORT-TURNS)
 - **Looped and supply ships dock at a turned port where it is now,** not where it was when you
   recorded the flight. (TURNED-PORT-VISITS)
+- **Ships welded with Konstruction stay whole on the replay,** and the welded half moves up as it
+  did. (KONSTRUCTION-WELD-HIDES-HALF-THE-SHIP)
+- **Konstruction's arms and shipyard frames move on replays,** and so do MKS's habitat ring and
+  inflatable tank. (USI-KONSTRUCTION-AND-MKS)
+- **Ships built at a base are recorded from the build, with the base:** Konstruction's shipyards,
+  Extraplanetary Launchpads. A rewind no longer lets you spend the parts twice.
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
@@ -48,6 +54,8 @@ Not released yet.
   (STERLING-AND-SMALL-PACKS)
 - **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
   electricity. (STERLING-AND-SMALL-PACKS)
+- **USI's Orion and Medusa nuclear pulse engines flash and shake on replays,** with every charge
+  they throw. (USI-PULSE-ENGINES-NO-BLASTS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,

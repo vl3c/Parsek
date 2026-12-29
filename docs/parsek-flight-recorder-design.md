@@ -82,7 +82,7 @@ The time jump is a specialized mechanism for **multi-vessel rendezvous configura
 
 16. **Visual honesty.** Planet rotation, sun angle, and star field change to reflect the new UT. The player sees that time passed. Only the local bubble geometry is preserved.
 
-17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline. Rewind undoes it normally. Recordings are not modified.
+17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, but drills, refineries and labs make nothing for the time skipped (Section 15.7). Rewind undoes it normally. Recordings are not modified.
 
 18. **Game actions processed atomically.** All resource recalculation happens once at the target UT, same as warp exit.
 
@@ -658,6 +658,65 @@ snapshot carries him as the kerbalEVA part's crew, so the cargo flight writes hi
 from the transfer on, and the cross-tree claim hand-off (game-actions design 9.3) ends an earlier
 mission's open-ended hold on him at the transfer, as a dock or a boarding does.
 
+**A ship built by a base (todo USI-KONSTRUCTION-AND-MKS, 2026-12-28; owner ruling 2026-12-16).** An
+orbital shipyard of Konstruction and the docks, pads and survey sites of Extraplanetary Launchpads
+build a ship away from the space center and take its parts from the base. The rules:
+
+1. The ship is its own new flight, recorded from the build (section on switching vessels, table row 8).
+   The exception is a craft let go from a dock or pad of Extraplanetary Launchpads: the undock is a
+   change to the base, so the base's flight starts there (or was running already) and the ship
+   branches off it, as after any undock. It is recorded in the background from the first moment and
+   becomes the flown recording at its first change. Base and ship are in one flight either way.
+2. The base joins the ship's own flight as a member, by the same adoption: one `PartRemoved` on it, details
+   `shipyard ship=<launch guid> mod=<name>`, under an `InventoryTransfer` branch point with
+   `SplitCause = "SHIPYARD"` (`BranchPoint.IsShipyardBuild`). A flight that already records the base
+   needs no link: the ship joins the base's flight.
+3. After a rewind to before the build the base is a ghost until its member ends, and then comes back
+   as it was left, so the parts cannot be spent a second time. After a rewind to between the build
+   and a later flight of the ship, the save already holds the ship and the base that paid: only the
+   ship waits for its flight, and the base can be used. A base refilled in between keeps the refill,
+   once: a visit's own member is the later tip, and a route's delivery is taken off by the chain tip
+   as for any base.
+4. A kerbal aboard the base, or another recorded flight that is there, is treated as for a base a
+   kerbal on EVA took a part from. There is no rule of its own.
+
+`Patches/ShipyardBuildPatch.cs` hooks the two mods by name and notes ship and base
+(`ShipyardBuilds`); the post-switch watch starts the recording at the first physics frame of the
+ship off rails, and `ParsekFlightSurfaceCapture.LinkShipyardOfStartedShip` adopts the base. Every
+note is kept and saved (`SHIPYARD_BUILDS`, one row for each built ship, matched by its launch guid
+alone; a cold load takes the save's rows, any other load keeps memory's). Normally the recording has
+started before the player can leave. The note is for the ship whose first recording is not the one
+that began at the build: it never started (stock refused the focus), or the player threw it away.
+Whenever that ship gets on record, days later too, the base joins that flight: flown, boarded or docked
+with by another flight, or giving parts to a kerbal. A flight that already holds both ship and base has
+settled the build (`IsShipyardSettled`), so a later one does not claim the base again; one that holds
+the ship alone has not.
+
+Konstruction's ship is not loaded yet, so stock's `FlightGlobals.setActiveVessel` saves the game and
+reloads the flight scene (decompiled KSP 1.12.5). The build is noted before that save, on
+`onVesselSwitchingToUnloaded`, so a game quit right after the build still has the note. A base that is being
+recorded goes to the background before that save too (`LeaveRecordedShipyardBeforeStockSaves`), as on a
+switch to a ship in sight: the reload resumes the flight the save holds, and with the base still its flown
+vessel it would wait for the base to come back. So the flight goes on around the new ship, and the base's
+recording goes on in it. A craft finished at a
+dock of Extraplanetary Launchpads stands free for a few frames and then couples to the dock: that is
+no launch and no ship yet; the undock that lets it go makes the ship.
+
+What reads the member differently from cargo moved by a kerbal, all through `IsShipyardBuild`: a
+loop does not take the base for a station the flight docks with (`OrbitDepartureTurn`), and the
+Missions tab, its step list and the Mission Profile say that a ship was built.
+
+Built at 500, first recorded at 800: the base joins at 800, in the form it has then. A rewind to
+before the build holds it from there to the end of its member, so the parts cannot be spent twice. A
+rewind to between 500 and 800 holds it too, as any base a later flight takes from, although it has
+paid already. A route's delivery in between is taken off its end form, as for any base.
+
+Limits: a built ship with no recording at all has no link. Then neither ship nor payment is on the
+timeline, and a rewind to before the build undoes both. A ship built before this version, or while
+Parsek was off, has no note. Two rare ways on record do not ask for the base, both only for a ship
+whose own recording was thrown away: another ship of a flight, not the flown one, docks with it by
+itself, and a kerbal pockets it whole after the player retyped it as debris.
+
 **A part dropped on the ground in construction mode (2026-10-31).** A held part the kerbal sets
 down, whether he took it from an inventory or detached it from any vessel (a foreign one included),
 becomes its own new vessel: `EVAConstructionModeEditor.DropAttachablePart` builds a single-part
@@ -1220,7 +1279,7 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 
 **When recording starts after a switch.** This table is the one list of cases; the bullets below, the user guide ("Vessel change") and the code comments follow it. The columns:
 
-- **Click:** Tracking Station Fly, a Space Center marker's Fly and an alarm's Jump from either scene; in flight, Map view Switch-To and an alarm's Jump onto a loaded ship (one near enough to be in the physics range). A `[` / `]` press that first has to merge or drop the flight being left (Cases A and C under Pre-switch decision) counts as a click.
+- **Click:** Tracking Station Fly, a Space Center marker's Fly and an alarm's Jump from either scene; in flight, Map view Switch-To and an alarm's Jump onto a loaded ship (one near enough to be in the physics range). The switch buttons of Kerbal Engineer, Kerbal Alarm Clock and Haystack and the debug console's `/switch` count like the alarm's Jump. A `[` / `]` press that first has to merge or drop the flight being left (Cases A and C under Pre-switch decision) counts as a click.
 - **No click:** `[` / `]` otherwise, a switch stock makes itself, a save or quickload that opens on the ship, and an in-flight Switch-To or Jump onto an unloaded ship. That last one reloads the flight scene and deliberately arms no intent (`ShouldArmIntentForSwitchTarget`).
 - **On the surface** is PRELAUNCH, LANDED or SPLASHED; everything else, a ship coasting on rails included, is not.
 
@@ -1233,13 +1292,14 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 | 5 | A ship no saved flight owns, on the pad when the scene opens; any fresh rollout | - | At launch or the first stage | At launch or the first stage |
 | 6 | A kerbal on EVA that no flight follows | At once | No first-change watch (open, todo DESIGN-REVIEW-2026-12-23, S1-G1) | Same |
 | 7 | A ship whose saved recording runs past the current time (a revert or a load put the ship back before its recorded end) | At once, as a new mission | Never continues the saved recording in this scene. After an in-flight switch the first change starts a new mission; when the scene opened on it, launch or the first stage does | Same as on the surface |
+| 8 | A ship a base just built (Konstruction, a survey site of Extraplanetary Launchpads; section 4.12) | At once | Normally the build itself started it | At once, wherever it stands |
 
 - **Which code decides.** "At once" is the click's own segment (`TryConsumeStockActionIntent`). "Within about a second" is the committed-tree restore (`TryRestoreCommittedTreeForSpawnedActiveVessel`), run at flight ready and then once a second of real time while no flight, recorder or pending tree is live. It asks only whether the ship is the end of a committed recording: it reads no situation, no movement and no change, so a parked, floating or coasting ship starts the same way. "At the first change" is the post-switch watcher (`ParsekFlightPostSwitchAutoRecord`). "Launch or the first stage" is `EvaluateAutoRecordLaunchDecision` / `EvaluateAutoRecordStagingDecision`, which also start a landed ship that leaves the ground after 5 s at rest. A click whose intent is refused as stale is treated as no click.
 - **A parked ship of a saved flight does not wait for a change** (owner ruling 2026-12-24): the start of a change is never missed, and an idle visit is dropped anyway. A parked ship no saved flight owns does wait.
 - **A coasting ship.** Coasting never counts as a change, so a coasting ship no saved flight owns, reached without a click, stays unrecorded until the player does something. A click (row 4) and a saved flight (row 1) start its recording without any change; that is the takeover itself, not a change the watcher saw.
 - **On rails and in time warp.** A ship outside the loaded range is always reached through a scene load, which brings it in at 1x. The click and the restore do not wait for the ship to come off rails: a recording that starts on rails takes one boundary point and, off the surface and above the atmosphere, the orbit. The watcher does wait: while the ship is on rails or any warp runs it looks at nothing, and it compares with its baseline afterwards.
 - **What a first change is.** An engine or RCS firing, a rotation the player commands (3 degrees, held 0.2 s), crew, resources other than electric charge and intake air, stored parts, a deployable, gear, bay, ladder or fairing changing state, a separation, movement on the surface (0.5 m or 0.5 m/s), or an orbit change. On the surface the comparison starts 5 s after the baseline, so settling does not count; a separation counts at once. For row 3 a rotation or an SOI change counts even when nobody commanded it, because the ship is already part of the recording.
-- **Where the recording goes.** Row 1 continues the ship's own mission: normally in a new segment under its last recording, or in that recording itself when it ended at most 10 s ago, holds the ship's parts and follows split rules version 4 (Four branches below). Row 3 continues the ship's recording in the flight, which kept recording it in the background the whole time, so waiting for a change loses nothing. Rows 4 to 7 start a new recording, in the live flight if there is one, else as a new mission.
+- **Where the recording goes.** Row 1 continues the ship's own mission: normally in a new segment under its last recording, or in that recording itself when it ended at most 10 s ago, holds the ship's parts and follows split rules version 4 (Four branches below). Row 3 continues the ship's recording in the flight, which kept recording it in the background the whole time, so waiting for a change loses nothing. Rows 4 to 8 start a new recording, in the live flight if there is one, else as a new mission.
 - **If nothing changes.** A start in row 1 or a click's segment that did nothing is dropped when you leave the ship (No-op auto-discard below), and the ship keeps the history it had. When in doubt it is kept.
 - **Never:** a ghost, the far-watch camera drone, and anything while the game is paused. A Re-Fly starts its own recording.
 
@@ -1945,6 +2005,7 @@ function IsIntermediateChainLink(chains, recording):
 - Crew transfer to/from vessel (kerbal = vessel; boarding = merge, EVA = split)
 - Claw/AGU grab (structural MERGE)
 - EVA construction: part added to or removed from vessel (a stored part moved into or out of a foreign vessel's inventory, and a part attached to or detached from a foreign vessel in construction mode, are recorded on that vessel's adopted member, Section 4.12)
+- Building a ship: a shipyard or launchpad mod took its parts from the base (recorded on the base's adopted member, Section 4.12)
 
 *Orbital / positional:*
 - Engine burns (changes orbit)
@@ -2227,7 +2288,7 @@ A waiting spawn never blocks time warp. A ghost held at its end is retried every
 
 **Loaded spawn (vessel inside physics bubble):** Full sequence: ghost replacement, KSC end-of-flight retirement (Section 13.1), bounding box check, blocked-spawn resolution if blocked (recovery, walkback or abandonment, Section 13.5; the bounded 5-second hold only for a single-point recording or a failed spawn), terrain raycast for surface, physics settling.
 
-**Unloaded spawn (vessel outside physics bubble):** Create a ProtoVessel entry in the save data at the correct orbital elements or surface coordinates. No Unity objects, no bounding box check. The vessel appears immediately in the tracking station and map view and propagates on rails like any normal unloaded vessel.
+**Unloaded spawn (vessel outside physics bubble):** Create a ProtoVessel entry in the save data at the correct orbital elements or surface coordinates. No Unity objects, no bounding box check; a landed or splashed one is kept 15 m from every other ship and moved aside when it is closer (Section 13.4). The vessel appears immediately in the tracking station and map view and propagates on rails like any normal unloaded vessel.
 
 ### 13.10 Ghost Conversion
 
@@ -2493,7 +2554,7 @@ Ghosts represent vessels that exist in the world pending chain resolution. They 
 
 **Far ghosts:** No mesh. A CommNet node at the ghost's position, plus a tracking station entry and map view marker. This is the minimum representation for a ghost that is far from the player but still participates in the communication network.
 
-**Implementation: ProtoVessel-based map presence.** Each ghost chain with orbital data gets a lightweight ProtoVessel (single `sensorBarometer` part, `DiscoveryLevels.Owned`). This provides automatic tracking station entries, orbit lines via `OrbitRenderer`, map icons via `MapObject`, and `ITargetable` navigation targeting - all from a single `ProtoVessel.Load()` call. Ghost ProtoVessels are prevented from entering physics simulation via a Harmony prefix on `Vessel.GoOffRails`. They are stripped from saves in `ParsekScenario.OnSave` and reconstructed from recording data on load. A `CommNetVessel.OnStart` patch suppresses the duplicate CommNet node (the ghost's CommNet node is `GhostCommNetManager`'s, section 15.6). Tracking station Fly/Delete/Recover actions are blocked via Harmony patches on `SpaceTracking` methods. All `FlightGlobals.Vessels` iteration sites and vessel GameEvent handlers in Parsek have `GhostMapPresence.IsGhostMapVessel(pid)` guards. Full design in `docs/dev/done/research/ghost-map-presence-design.md`.
+**Implementation: ProtoVessel-based map presence.** Every visible ghost gets one lightweight ProtoVessel for its whole life, set to the recorded place where no orbit is its path (launch, descent, ground) (single `sensorBarometer` part, `DiscoveryLevels.Owned`). This provides automatic tracking station entries, orbit lines via `OrbitRenderer`, map icons via `MapObject`, and `ITargetable` navigation targeting - all from a single `ProtoVessel.Load()` call. Ghost ProtoVessels are prevented from entering physics simulation via a Harmony prefix on `Vessel.GoOffRails`. They are stripped from saves in `ParsekScenario.OnSave` and reconstructed from recording data on load. A `CommNetVessel.OnStart` patch suppresses the duplicate CommNet node (the ghost's CommNet node is `GhostCommNetManager`'s, section 15.6). Tracking station Fly/Delete/Recover actions are blocked via Harmony patches on `SpaceTracking` methods. All `FlightGlobals.Vessels` iteration sites and vessel GameEvent handlers in Parsek have `GhostMapPresence.IsGhostMapVessel(pid)` guards. Full design in `docs/dev/done/research/ghost-map-presence-design.md`.
 
 **Ghosts are invisible to the recording system.** Ghost mesh GameObjects are raw Unity objects (not KSP Vessels). Ghost map ProtoVessels ARE in `FlightGlobals.Vessels`, but every recording system path has an `IsGhostMapVessel` guard that excludes them. The background recorder, flight recorder, spawn collision detector, and all vessel event handlers skip ghost ProtoVessels. If a ghost flies through the physics bubble during an active recording session, the recorder does not see it.
 
@@ -2590,7 +2651,7 @@ Parity instruments are `GhostFxFingerprint.cs` (`[FxFingerprint]` lines per buil
 - **While watching.** A control lock (`ParsekWatch`: staging, throttle, vessel switching, EVA input, camera modes, pitch) keeps keys from reaching the unattended vessel, and KSP's pivot tracking is turned off so Parsek drives the camera. `V` toggles Free / Horizon-Locked framing, `W` cycles to the next watchable ghost (not debris, on the same body, within visual range), and `[` or `]` exits (Backspace is stock's Abort key). Inside the exit cutoff the watched ghost is forced to full fidelity (mesh, part events, positioning) whatever its rendering zone.
 - **Range exit.** The camera leaves a ghost that passes `WatchExitCutoffMeters` (205 km, a 5 km hysteresis band over entry) for `WatchExitCutoffDebounceFrames` (3) consecutive frames, so one stale distance across a floating-origin seam does not exit. Three consecutive frames with no usable camera target also exit (`WatchNoTargetExitFrames`). The range exit applies only when the far watch does not take over.
 - **Far watch.** When the player's ship is safe on rails, `FarWatchController` takes the watched ghost over at 190 km from the ship, before the range exit: an invisible one-part camera drone becomes the active vessel and is moved along the ghost every physics tick, so the floating origin, terrain and main body follow the camera, at any distance and any body. The ship coasts packed, and its recording backgrounds and resumes as the same recording. The far watch hands back to this near watch when the ghost comes within 150 km of the ship on the ship's body; `[` `]` or W* hand back to the ship. A watched ghost that becomes a real vessel ends the watch on the ship too, with one screen message naming the new vessel (owner ruling 2026-12-01 11:29Z); the spawned vessel takes focus only when the ship cannot. `W` keeps its meaning (the next watchable ghost within range of the camera, which is the drone). The overlay distance is to the ship. Design: `docs/dev/design-far-watch.md`.
-- **Chains and loops.** When the watched recording ends, the camera follows onto its continuation (`TransferWatchToNextSegment`, keeping the camera framing), during a short end hold when that ghost has not spawned yet. When nobody recorded the time before the next piece, the ghost coasts on its end orbit until that piece starts and the watch goes over there. A watched part that came off a ship and is hidden by a hole in its own path keeps the watch when the path goes on within 3 s. On a loop cycle boundary or an overlap copy rebuild the camera is bridged on a temporary anchor at the ghost's last pose and retargeted to the new cycle's ghost; a destroyed cycle holds on the explosion first. Entering watch on a looping ghost that is beyond visual range resets its loop phase so it replays from the start, unless its current phase is itself watchable.
+- **Chains and loops.** When the watched recording ends, the camera follows onto its continuation (`TransferWatchToNextSegment`, keeping the camera framing), during a short end hold when that ghost has not spawned yet. When nobody recorded the time before the next piece, the ghost coasts on its end orbit, or stands where it ended when it landed, until that piece starts and the watch goes over there. A watched part that came off a ship and is hidden by a hole in its own path keeps the watch when the path goes on within 3 s. On a loop cycle boundary or an overlap copy rebuild the camera is bridged on a temporary anchor at the ghost's last pose and retargeted to the new cycle's ghost; a destroyed cycle holds on the explosion first. Entering watch on a looping ghost that is beyond visual range resets its loop phase so it replays from the start, unless its current phase is itself watchable.
 - **Exit and restore.** `ExitWatchMode` removes the lock, restores the pivot sharpness, and returns the camera to the vessel, distance, pitch and heading saved at fresh entry (hops between ghosts keep the original); if that vessel is gone it falls back to the active vessel. If the active vessel is destroyed while watching, the camera restore is skipped and KSP assigns the new vessel. A watch that ends with the camera back on the player's vessel, near or far, sets time warp to 1x whatever the rate was during the watch (owner ruling 2026-12-01, `WatchEndWarp`); a transfer between ghosts, segments or loop copies, the near/far hand-overs on the ghost and a scene exit keep the rate. An automatic exit (range cutoff, end of playback, lost target) keeps the watched lineage protected until a computed UT (`GhostPlaybackLogic.ComputeWatchLineageProtectionUntilUT`), so the watched flight's debris does not vanish the moment the camera leaves.
 - **Index contract.** The controller keys its state by committed-list index plus recording id and rebinds through the committed-list notifications (`OnRecordingInserted` / `OnRecordingDeleted`).
 

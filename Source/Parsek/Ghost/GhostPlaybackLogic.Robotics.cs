@@ -265,6 +265,13 @@ namespace Parsek
                 return;
             }
 
+            if (info.konstructionServo != null)
+            {
+                PoseKonstructionServo(info.konstructionServo, value);
+                ApplyLookAtConstraints(info.transformConstraints);
+                return;
+            }
+
             Vector3 axis = info.axisLocal.sqrMagnitude > 0.0001f
                 ? info.axisLocal.normalized
                 : Vector3.up;

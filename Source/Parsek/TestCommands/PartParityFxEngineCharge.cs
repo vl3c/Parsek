@@ -97,6 +97,20 @@ namespace Parsek.TestCommands
             return true;
         }
 
+        /// <summary>Units of a pulse engine's charges a case carries: a quarter unit a charge and at most 40
+        /// charges a second (USITools' <c>FuelRate</c>, <c>minPulseTime</c>), for a case of about 30 s.</summary>
+        internal const double ChargeAmount = 1000.0;
+
+        /// <summary>The charge a pulse engine of USITools is loaded with, the first of its list (its
+        /// <c>OnAwake</c> chooses that one); null for any other part. Without charges aboard its engine
+        /// burns and nothing goes off.</summary>
+        internal static string PulseCharge(ConfigNode partConfig)
+        {
+            string first = (ModuleConfig(partConfig, PulseChargePlan.ModuleName)?.GetValue("fuelList") ?? string.Empty)
+                .Split(';')[0].Trim();
+            return first.Length > 0 ? first : null;
+        }
+
         /// <summary>The fuels of every mode of the part's reactor, each once, in config order.</summary>
         internal static List<string> ReactorFuels(ConfigNode partConfig)
         {
