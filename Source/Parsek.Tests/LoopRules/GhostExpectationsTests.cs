@@ -25,6 +25,7 @@ namespace Parsek.Tests.LoopRules
     public class GhostExpectationsTests : IDisposable
     {
         private const string MunLanding = "mun-landing-recorded", Docks = "bdock-origin-redock-recorded", EvaFlight = "duna-park-recorded", Supply = "minmus-station-recorded";
+        private static readonly string[] Routes = { Supply, "station-trio-recorded", "rover-relay-c-recorded", "depot-route-ground-stop-derived", "bdock-redock-transfer-recorded", "station-stay-recorded" };
 
         public GhostExpectationsTests() => LoopFlight.ResetProduct();
 
@@ -97,7 +98,7 @@ namespace Parsek.Tests.LoopRules
             using (LoopWorld world = LoopWorld.Stock())
             {
                 LoopFlight f = LoopFlight.Fixture(world, fixture);
-                f = fixture == Supply ? f.AsRoute() : f.Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
+                f = Routes.Contains(fixture) ? f.AsRoute() : f.Loop(m => m.LoopRules107FromUT = m.LoopAnchorUT);
                 Assert.Null(f.Refusal);
                 LoopCheck.WithUnitysTurns(world, () => new DryGhostSamples(world, f, samples).Replay().Loop(1));
                 List<Dictionary<string, object>> rows = Rows(samples);
@@ -131,11 +132,14 @@ namespace Parsek.Tests.LoopRules
         [InlineData(EvaFlight, 0.0)]
         [InlineData(Docks, 1.0)]
         [InlineData(Supply, 1.0)]
+        [InlineData("rover-relay-c-recorded", 1.0)]
+        [InlineData("depot-route-ground-stop-derived", 1.0)]
+        [InlineData("station-stay-recorded", 1.0)]
         public void TheExpectations_AreTheFlightTheSamplesCameFrom(string fixture, double stations)
         {
             (List<Dictionary<string, object>> samples, List<Dictionary<string, object>> said) = Both(fixture);
             List<Dictionary<string, object>> flights = said.Where(r => Text(r, "k") == "flight").ToList();
-            Assert.Equal(new[] { "replay", fixture == Supply ? "route" : "loop" }, flights.Select(f => Text(f, "mode")));
+            Assert.Equal(new[] { "replay", Routes.Contains(fixture) ? "route" : "loop" }, flights.Select(f => Text(f, "mode")));
             Assert.All(flights, f => Assert.Null(Text(f, "refusal")));
             Assert.Contains(said, r => Text(r, "kind") == "finding");
             Dictionary<string, double> radius = samples.Where(r => Text(r, "k") == "body").ToDictionary(r => Text(r, "name"), r => Number(r, "radius"));

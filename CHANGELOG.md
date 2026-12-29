@@ -210,8 +210,10 @@ Not released yet.
   station it left. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A supply ship that comes a few seconds late to its last dock now reaches the port** when its way
   in is long enough to make that up. (LOOP-BACK-TO-THE-SAME-STATION)
-- **A supply ship on its way between two moons no longer jumps** when you move a station there: it
-  flies on along its path. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **A supply ship on its way no longer jumps** when you move a station of a moon it flies between, or
+  the one it left for another planet. (ROUTE-SHIP-MOVES-WITH-A-PUSHED-MOON-STATION)
+- **The arrival shown for a supply route to another planet is the ship's real one,** also with waits
+  or cut laps on the way. (ROUTE-ARRIVAL-LEFT-OUT-LAPS)
 - **A ghost in orbit no longer stands still for the last seconds of its recording.**
   (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **A landed ghost near you stays on the ground until its flight goes on,** however long the pause
