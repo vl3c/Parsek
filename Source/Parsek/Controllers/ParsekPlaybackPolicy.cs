@@ -2431,6 +2431,14 @@ namespace Parsek
             return GhostMapPresence.IsInRelativeFrame(traj, ut);
         }
 
+        // The ghost chain that refuses the end spawn of this recording in flight. As in FilterAndGhostChains, one whose last
+        // ship was destroyed or recovered refuses nothing there: the real ship comes.
+        private static GhostChain ChainHoldingTheEndInFlight(Recording rec)
+        {
+            GhostChain chain = GhostChainWalker.LiveChainHoldingTheEndOf(rec);
+            return chain != null && !chain.IsTerminated ? chain : null;
+        }
+
         internal static bool ShouldRetainMapPresenceForTerminalRealSpawn(
             Recording rec,
             bool hasFutureSegment)
@@ -2464,7 +2472,9 @@ namespace Parsek
             if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
-            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
+            // A ghost chain refuses the end spawn just as a mark or a link does: its later flight brings the ship.
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec)
+                || ChainHoldingTheEndInFlight(rec) != null)
             {
                 return false;
             }
@@ -2588,11 +2598,13 @@ namespace Parsek
             takeoverUT = double.NaN;
             carrierId = null;
             if (rec == null || hasFutureSegment || loopReplay
-                || rec.TerminalStateValue != TerminalState.Orbiting
-                || !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
+                || rec.TerminalStateValue != TerminalState.Orbiting)
+                return false;
+            GhostChain chain = ChainHoldingTheEndInFlight(rec);
+            if (chain == null && !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, committed, null, out Recording carrier);
+                rec, committed, chain, out Recording carrier);
             takeoverUT = takeover.TakeoverUT;
             carrierId = carrier != null ? carrier.RecordingId : null;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,

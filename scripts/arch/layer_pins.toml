@@ -9,7 +9,7 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 452 type pairs.
+# 51 backward module pairs, 456 type pairs.
 # Pinned from Parsek.dll 2026-12-29
 
 [[backward]]
@@ -275,10 +275,12 @@ pairs = [
 [[backward]]
 edge = "UI -> Controllers"
 layers = "presentation -> entry"
-count = 26
+count = 30
 pairs = [
     "DockEventGraphCache -> ParsekScenario",
     "ISpawnControlWindow -> ParsekFlight",
+    "MissionsWindowUI -> JumpAlarmStop",
+    "MissionsWindowUI -> JumpEnd",
     "MissionsWindowUI -> ParsekFlight",
     "MissionsWindowUI -> ParsekFlightSpawnHost",
     "MissionsWindowUI -> TimeJumpManager",
@@ -286,6 +288,8 @@ pairs = [
     "NearbySpawnCandidate -> MoveRefusal",
     "ParsekUI -> ParsekFlight",
     "ParsekWindowSet -> ParsekFlight",
+    "RecordingsTableUI -> JumpAlarmStop",
+    "RecordingsTableUI -> JumpEnd",
     "RecordingsTableUI -> ParsekFlight",
     "RecordingsTableUI -> ParsekFlightSpawnHost",
     "RecordingsTableUI -> ParsekScenario",

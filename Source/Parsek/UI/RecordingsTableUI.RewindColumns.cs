@@ -711,11 +711,11 @@ namespace Parsek
             double now = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
             double leadTarget = TimeJumpManager.ApplyJumpLead(rec.StartUT, now);
-            double delta = leadTarget - now;
+            JumpEnd preview = JumpAlarmStop.Preview(now, leadTarget);
             string launchDate = KSPUtil.PrintDateCompact(rec.StartUT, true);
-            string message = TimeJumpManager.LossWarningBeforeJump(leadTarget, runsAtSpaceCenter: false) + string.Format(ic,
-                "Fast-forward to just before \"{0}\" launch at {1}?\n\nTime will advance by {2}.",
-                rec.VesselName, launchDate, ParsekTimeFormat.FormatSpanWords(delta));
+            string message = TimeJumpManager.LossWarningBeforeJump(preview.UT, runsAtSpaceCenter: false) + string.Format(ic,
+                "Fast-forward to just before \"{0}\" launch at {1}?\n\n{2}",
+                rec.VesselName, launchDate, JumpAlarmStop.AdvanceSentence(preview, now));
 
             var flight = parentUI.Flight;
             var capturedRec = rec;
@@ -755,12 +755,20 @@ namespace Parsek
                             }
                             // Land RewindToLaunchLeadTimeSeconds before launch, matching Rewind's pre-launch lead.
                             double ffTarget = TimeJumpManager.ApplyJumpLead(capturedRec.StartUT, preJumpUT);
-                            double jumpDelta = ffTarget - preJumpUT;
+                            JumpEnd end = JumpAlarmStop.ForJump("Fast-Forward", preJumpUT, ffTarget);
+                            if (end.AlarmDueNow)
+                                return;
+                            double jumpDelta = end.UT - preJumpUT;
                             ParsekLog.Info("FastForward",
                                 string.Format(ic,
                                     "Non-flight FF to UT={0:F1} for '{1}' (delta={2:F1}s, launchUT={3:F1})",
-                                    ffTarget, capturedRec.VesselName, jumpDelta, capturedRec.StartUT));
-                            TimeJumpManager.ExecuteForwardJump(ffTarget);
+                                    end.UT, capturedRec.VesselName, jumpDelta, capturedRec.StartUT));
+                            TimeJumpManager.ExecuteForwardJump(end.UT);
+                            if (end.StopsAtAlarm)
+                            {
+                                JumpAlarmStop.AnnounceStop(end, preJumpUT);
+                                return;
+                            }
                             ParsekLog.ScreenMessage(
                                 string.Format(ic,
                                     "Fast-forwarded to \"{0}\" ({1})",

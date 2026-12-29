@@ -72,13 +72,13 @@ namespace Parsek.Tests
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
             Assert.Contains("List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments; FindBracketingOrbitSegments( segs,", head);
             Assert.DoesNotContain("rec.OrbitSegments,", head);
-            Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))",
+            Assert.Contains("out Vector3d anchored, turnBack, anchorSegments, turnBackSeconds, flownHeadUT))",
                 MethodBody(headPublish, "internal static PolylineHeadPoint ComputeLegHead("));
             Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", headPublish);
 
-            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
+            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments, turnBackSeconds, flownHeadUT);",
                 ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
-            Assert.Contains("turnBack: turnBack, anchorSegments: anchorSegments, inSpaceHeadUT: inSpaceHeadUT);",
+            Assert.Contains("turnBack: turnBack, anchorSegments: anchorSegments, inSpaceHeadUT: inSpaceHeadUT, flownHeadUT: flownHeadUT);",
                 ReadCode("Source", "Parsek", "MapRender", "TracedPathTreatment.cs"));
 
             string poly = ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
@@ -98,8 +98,8 @@ namespace Parsek.Tests
             Assert.Contains("copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);", poly);
             Assert.Contains("runCopyCycle = copyCycle;", poly);
             Assert.Contains("loopUnits, out long memberReaimWindow, runCopyCycle);", poly);
-            Assert.Contains("turnBack: p.turnBack, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT) : TryDrawLeg(", poly);
-            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT);", poly);
+            Assert.Contains("turnBack: p.turnBack, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT, flownHeadUT: flownUT) : TryDrawLeg(", poly);
+            Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments, inSpaceHeadUT: inSpaceUT, flownHeadUT: flownUT);", poly);
         }
 
     }

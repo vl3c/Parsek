@@ -211,6 +211,8 @@ RP_SIDECAR_BY_PRESET = {
     "chain-tip-recovery": None,
     # CI-9's chain-tip-dock tree: one committed two-recording tree, no RP.
     "chain-tip-dock": None,
+    # CI-16's depot and the docking mission: two committed trees, no RP.
+    "depot-docked-elsewhere": None,
     # CSB-1's chain-born-later tree: one committed two-recording tree, no RP.
     "chain-born-later": None,
     # LS-1's launch-site-claim tree: one committed two-recording tree, no RP.

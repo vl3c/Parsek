@@ -453,7 +453,7 @@ namespace Parsek.TestCommands
                     (module, key) => GhostPartScale.FindModule(snapshotPart, module)?.GetValue(key));
             if (PartParityPaintRules.Paints(proof.Module))
                 return PartParityPaintRules.ReadBack(proof.Paint, (module, occurrence, key) =>
-                    ProceduralPartShape.SavedModule(snapshotPart, module, occurrence)?.GetValue(key));
+                    PartParityPaintRules.SavedValue(snapshotPart, module, occurrence, key));
             if (proof.Module == VariantsModule)
             {
                 List<ConfigNode> modules = ModuleNodes(snapshotPart, VariantsModule);
@@ -495,7 +495,7 @@ namespace Parsek.TestCommands
             if (PartParityShapeRules.IsShapeModule(proof.Module))
                 return applied.proceduralShape || applied.testWeightSize ? proof.Requested : null;
             if (PartParityPaintRules.Paints(proof.Module))
-                return PartParityPaintRules.GhostReads(proof.Paint, applied.paint);
+                return PartParityPaintRules.GhostReads(proof.Paint, applied);
             if (proof.Module == VariantsModule)
                 return proof.VariantModule < 1 ? applied.variantName
                     : applied.variantNames != null && proof.VariantModule < applied.variantNames.Count

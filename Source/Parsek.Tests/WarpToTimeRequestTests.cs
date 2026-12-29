@@ -245,7 +245,7 @@ namespace Parsek.Tests
             int yieldP = IndexOrFail(pending, "yield return null;");
             int checkP = IndexOrFail(pending, "RequestDroppedWhileSettling(WarpToTimeRequest.HasPending,");
             int readTarget = IndexOrFail(pending, "WarpToTimeRequest.TargetUT");
-            int jump = IndexOrFail(pending, "TimeJumpManager.ExecuteForwardJump(");
+            int jump = IndexOrFail(pending, "WarpToTimeController.JumpForward(");
             Assert.True(yieldP < checkP && checkP < readTarget && readTarget < jump);
         }
 
