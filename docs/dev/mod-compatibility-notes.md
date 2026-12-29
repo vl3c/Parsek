@@ -253,7 +253,7 @@ BonVoyage (net-lisias-ksp, GPL-3.0, read at 1.5.1.4; the release matches the sou
 - **A route's depot on a drive.** The route waits while the depot stands more than 100 m from its place and goes on when it is back (`RouteBaseGate`, which reads the live ship's place, the one the mod writes; read, not flown with the mod).
 - The mod's option to leave time warp when a ship arrives is its own; Parsek does not touch it.
 
-**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`).
+**Status:** Supported (owner go 2026-12-28). Unit tests on stand-ins (`AwayDriveTests`) and lane PP-131 on `modded-background`, green 2026-12-28 (`2026-12-28_2159`) and, with the stand until the visit, 2026-12-29 (`2026-12-29_0528`).
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
