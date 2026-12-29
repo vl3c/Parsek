@@ -95,8 +95,10 @@ namespace Parsek
                 : GhostPartEventOutcome.NoInfoForPart;
         }
 
+        /// <remarks><paramref name="fadeUT"/> is the playback time of an ordinary stop, whose live
+        /// particles fade (<see cref="ResolveStoppedFxFadeUT"/>); NaN clears them in this frame.</remarks>
         internal static GhostPartEventOutcome SetEngineEmissionWithOutcome(
-            GhostPlaybackState state, PartEvent evt, float power)
+            GhostPlaybackState state, PartEvent evt, float power, double fadeUT = double.NaN)
         {
             GhostPartEventOutcome precondition = ClassifyEngineEmissionApply(state, evt);
             if (precondition != GhostPartEventOutcome.Applied) return precondition;
@@ -136,6 +138,8 @@ namespace Parsek
             if (!info.pulsed || power <= 0f)
                 SetKspEmittersEnabled(info.kspEmitters, power > 0f);
 
+            bool fade = !double.IsNaN(fadeUT);
+            if (fade && !(power > 0f)) state.stoppedFxFadeUT = fadeUT;
             for (int i = 0; i < info.particleSystems.Count; i++)
             {
                 var ps = info.particleSystems[i];
@@ -144,14 +148,10 @@ namespace Parsek
                 if (power > 0f)
                 {
                     SetParticleRenderersEnabled(ps, true);
-                    if (!ps.isPlaying) ps.Play();
+                    ResumeParticles(ps);
                 }
                 else if (!info.pulsed)
-                {
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    ps.Clear(true);
-                    SetParticleRenderersEnabled(ps, false);
-                }
+                    StopParticles(ps, fade);
 
             }
 
@@ -175,6 +175,99 @@ namespace Parsek
             }
 
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>How old (playback UT minus event UT, seconds) a recorded stop may be and still
+        /// fade. A walk that consumes older events is catching up (a jump, a high-warp frame), and
+        /// the ghost has left the place where those particles hang.</summary>
+        internal const double StoppedFxFadeMaxEventAgeSeconds = 1.0;
+
+        /// <summary>
+        /// Whether the particles an engine or thruster still has in the air when a recorded event
+        /// stops it live out their time, as the real part's do (stock at effect power 0 only stops
+        /// emitting: decompiled <c>ModelMultiParticleFX.OnEvent</c> clears <c>emit</c>,
+        /// <c>PrefabParticleFX.OnEvent</c> and <c>FXGroup.setActive</c> call
+        /// <c>ParticleSystem.Stop()</c>). The answer is the playback UT of the stop; NaN means clear
+        /// them in this frame: a walk without transient effects (a prime, a seam prefix), a ghost
+        /// whose FX are suppressed, and an event more than
+        /// <see cref="StoppedFxFadeMaxEventAgeSeconds"/> old. Pure.
+        /// </summary>
+        internal static double ResolveStoppedFxFadeUT(
+            bool allowTransientEffects, bool fxSuppressed, double eventUT, double currentUT)
+        {
+            if (!allowTransientEffects || fxSuppressed) return double.NaN;
+            return currentUT - eventUT <= StoppedFxFadeMaxEventAgeSeconds ? currentUT : double.NaN;
+        }
+
+        /// <summary>
+        /// Whether the clock left the fade behind since the last walk: it went back, or ran more than
+        /// <see cref="StoppedFxFadeMaxEventAgeSeconds"/> in one step. Pure; false with nothing fading.
+        /// </summary>
+        internal static bool HasClockLeftStoppedFx(double lastWalkUT, double currentUT)
+            => currentUT < lastWalkUT || currentUT - lastWalkUT > StoppedFxFadeMaxEventAgeSeconds;
+
+        /// <summary>
+        /// The jump half of the fade, before a walk's events: particles left by an ordinary stop hang
+        /// where the ghost was, so a jump of the clock (a warp, a loop restart) clears them. Costs one
+        /// comparison on a ghost that has stopped nothing.
+        /// </summary>
+        internal static void KeepOrClearStoppedFx(GhostPlaybackState state, double currentUT)
+        {
+            if (double.IsNaN(state.stoppedFxFadeUT)) return;
+            if (!HasClockLeftStoppedFx(state.stoppedFxFadeUT, currentUT))
+            {
+                state.stoppedFxFadeUT = currentUT;
+                return;
+            }
+            int cleared = 0;
+            if (state.engineInfos != null)
+                foreach (EngineGhostInfo info in state.engineInfos.Values)
+                    if (info != null && !(info.currentPower > 0f))
+                        cleared += ClearParticles(info.particleSystems);
+            if (state.rcsInfos != null)
+                foreach (RcsGhostInfo info in state.rcsInfos.Values)
+                    if (info != null && !(info.currentPower > 0f))
+                        cleared += ClearParticles(info.particleSystems);
+            ParsekLog.VerboseRateLimited("GhostVisual", "stopped-fx-cleared",
+                $"Stopped FX cleared on a clock jump: vessel='{state.vesselName ?? "unknown"}' " +
+                $"from={state.stoppedFxFadeUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                $"to={currentUT.ToString("F2", CultureInfo.InvariantCulture)} systems={cleared}", 5.0);
+            state.stoppedFxFadeUT = double.NaN;
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int ClearParticles(List<ParticleSystem> systems)
+        {
+            int cleared = 0;
+            for (int i = 0; systems != null && i < systems.Count; i++)
+            {
+                if (systems[i] == null) continue;
+                StopParticles(systems[i], fade: false);
+                cleared++;
+            }
+            return cleared;
+        }
+
+        /// <summary>Stops one system: its live particles fade with their renderers as they are, or
+        /// everything goes in this frame.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void StopParticles(ParticleSystem ps, bool fade)
+        {
+            if (fade)
+            {
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                return;
+            }
+            StopAndClear(ps);
+            SetParticleRenderersEnabled(ps, false);
+        }
+
+        /// <summary>Plays a system that stands, and one that is still fading from its last stop:
+        /// that one reads as playing until its last particle is gone.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void ResumeParticles(ParticleSystem ps)
+        {
+            if (!ps.isPlaying || !ps.isEmitting) ps.Play();
         }
 
         /// <summary>
@@ -480,7 +573,7 @@ namespace Parsek
         }
 
         internal static GhostPartEventOutcome SetRcsEmissionWithOutcome(
-            GhostPlaybackState state, PartEvent evt, float power)
+            GhostPlaybackState state, PartEvent evt, float power, double fadeUT = double.NaN)
         {
             GhostPartEventOutcome precondition = ClassifyRcsEmissionApply(state, evt);
             if (precondition != GhostPartEventOutcome.Applied) return precondition;
@@ -552,11 +645,15 @@ namespace Parsek
                 ApplyRcsFxRules(info);
             }
 
+            // A nozzle that a new mask leaves out stops like a whole module does.
+            bool fade = !double.IsNaN(fadeUT);
+            if (fade) state.stoppedFxFadeUT = fadeUT;
+
             // A module with no emitter and no particle system has nothing to drive; skipping
             // the Unity half then leaves the decision half runnable without a game.
             if ((info.kspEmitters != null && info.kspEmitters.Count > 0)
                 || (info.particleSystems != null && info.particleSystems.Count > 0))
-                ApplyRcsEmissionToLiveParticles(info, power, drawnMask);
+                ApplyRcsEmissionToLiveParticles(info, power, drawnMask, fade);
 
             return GhostPartEventOutcome.Applied;
         }
@@ -578,7 +675,7 @@ namespace Parsek
         /// follows draws it. Either order of a same-UT mask and activation ends the same.
         /// </summary>
         internal static GhostPartEventOutcome ApplyRcsNozzleMaskWithOutcome(
-            GhostPlaybackState state, PartEvent evt)
+            GhostPlaybackState state, PartEvent evt, double fadeUT = double.NaN)
         {
             GhostPartEventOutcome precondition = ClassifyRcsEmissionApply(state, evt);
             if (precondition != GhostPartEventOutcome.Applied) return precondition;
@@ -595,7 +692,7 @@ namespace Parsek
                 (firing ? "redrawn" : "stored (not firing)") +
                 $" ut={evt.ut.ToString("F2", CultureInfo.InvariantCulture)}", 10.0);
             if (firing)
-                SetRcsEmissionWithOutcome(state, evt, info.currentPower);
+                SetRcsEmissionWithOutcome(state, evt, info.currentPower, fadeUT);
             return GhostPartEventOutcome.Applied;
         }
 
@@ -607,7 +704,8 @@ namespace Parsek
         /// pure test of the decision half could not run while the particle loop sat inline.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void ApplyRcsEmissionToLiveParticles(RcsGhostInfo info, float power, int drawnMask)
+        private static void ApplyRcsEmissionToLiveParticles(
+            RcsGhostInfo info, float power, int drawnMask, bool fade)
         {
             // Control KSPParticleEmitter.emit via reflection — this is the ONLY particle
             // creation source. Unity's emission module is permanently disabled (bug #105).
@@ -636,7 +734,7 @@ namespace Parsek
                 if (power > 0f && GhostEngineFxPower.IsRcsNozzleDrawn(drawnMask, nozzleIndex))
                 {
                     SetParticleRenderersEnabled(ps, true);
-                    if (!ps.isPlaying) ps.Play();
+                    ResumeParticles(ps);
 
                     if (sampleSpeed <= 0f)
                     {
@@ -647,11 +745,7 @@ namespace Parsek
                     }
                 }
                 else
-                {
-                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                    ps.Clear(true);
-                    SetParticleRenderersEnabled(ps, false);
-                }
+                    StopParticles(ps, fade);
 
                 if (ps.isPlaying) playingSystems++;
                 var renderer = ps.GetComponent<ParticleSystemRenderer>();
