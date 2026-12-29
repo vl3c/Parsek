@@ -469,7 +469,7 @@ PLATE_VIEW = "plate"
 FX_ORBIT_CONTEXTS: Tuple[str, ...] = (CONTEXT_ALONE, CONTEXT_PLATE)
 FX_EXCLUSION_REASONS: Tuple[str, ...] = (
     "fx-reentry-camera", "fx-blackbody", "fx-ablator-char", "fx-needs-air", "fx-throttle-locked",
-    "fx-no-light", "fx-needs-water",
+    "fx-no-light", "fx-needs-water", "fx-engine-cannot-start",
 )
 # fx.reference of a case judged reference-only (E.6).
 REFERENCE_WATERFALL = "waterfall"
@@ -3810,6 +3810,19 @@ SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
     "lfka.jet.radial.01": ("intakeBlades", "intakeBlades2", "exhaustBlades", "exhaustBlades2"),
     "minisub.engine": ("Blades",),
     "minisub.engine125": ("Propeller",),
+    # Kerbal Aircraft Expansion's propellers and rotors, blades and blur discs (PP-127), from its
+    # configs' propellerName and rotorDiscName and the models.
+    "kaxelectricprop": ("Prop", "Spinner", "geo_propBlur"),
+    "kaxkueyengine": ("Rotor", "Collective", "geo_propBlur"),
+    "kaxkueytailrotor": ("geo_rotorShaft", "geo_rotorBlur"),
+    "kaxradialprop": ("Prop", "Spinner", "geo_propBlur"),
+    "kaxradialproplc": ("Prop", "Spinner", "geo_propBlur"),
+    "kaxsportprop": ("Prop", "Spinner", "geo_propBlur"),
+    "kaxturboprop": ("Prop", "Spinner", "geo_propBlur"),
+    "kaxvintagepropelator": ("Spinner", "hub", "Disk"),
+    "kaxvintagepropelatorextra": ("Spinner", "hub", "Disk"),
+    "kaxvintagepropelators": ("Spinner", "hub", "Disk"),
+    "kaxvintagepropelatorss": ("Spinner", "hub", "Disk"),
 }
 REASON_SPIN_PHASE = "spin-phase:picture differences not judged"
 

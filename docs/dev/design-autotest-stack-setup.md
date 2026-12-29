@@ -507,7 +507,9 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   `NearFutureProps`), OPT Reconfig / Continued / Legacy, Airplane Plus /L (needs Firespitter),
   Firespitter and Interstellar Fuel Switch (its plugin references the assembly in
   `999_Scale_Redist.dll`, so that file comes with it; the bundled TweakScale does not). Zips 0.47 GB,
-  1.4 GB unpacked. Lanes PP-30 and PP-31.
+  1.4 GB unpacked. Lanes PP-30 and PP-31. Since 2026-12-28 (todo KERBAL-AIRCRAFT-EXPANSION) also
+  Kerbal Aircraft Expansion 2.8.1.2, zip 31 MB, which needs Firespitter too: lane PP-127. The older
+  lanes name their packs, so they hold the same cases as before.
 - `modded-rockets` (50220): Tantares, TantaresLV, TantaresSP, TantaresSAF (needs
   SimpleAdjustableFairings), SpaceY Heavy Lifters and Expanded (one `GameData/SpaceY` folder, one
   subfolder entry per pin; needs Firespitter), Tundra Exploration with Tundra Technologies (needs

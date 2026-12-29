@@ -152,13 +152,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Leaves the mounts stock nests a model effect under: a MODEL_PARTICLE has one, the first of its
-        /// name (<c>ModelParticleFX.OnInitialize</c>, FindModelTransform, KSP 1.12.5), also when a variant
-        /// switched that one off; every other kind has all of them.
+        /// Leaves the mounts stock nests an effect under: a MODEL_PARTICLE and a PREFAB_PARTICLE have one,
+        /// the first of its name (<c>OnInitialize</c> of <c>ModelParticleFX</c> and <c>PrefabParticleFX</c>,
+        /// FindModelTransform, KSP 1.12.5), also when a variant switched that one off; every other kind has
+        /// all of them.
         /// </summary>
         internal static void KeepStockMounts<T>(string nodeType, List<T> mounts)
         {
-            if (nodeType == "MODEL_PARTICLE" && mounts.Count > 1) mounts.RemoveRange(1, mounts.Count - 1);
+            bool single = nodeType == "MODEL_PARTICLE" || nodeType == "PREFAB_PARTICLE";
+            if (single && mounts.Count > 1) mounts.RemoveRange(1, mounts.Count - 1);
         }
 
         internal static bool TryReadPrefabParticleConfigEntry(
@@ -1183,6 +1185,14 @@ namespace Parsek
                 }
 
                 var fxTransforms = GhostVisualBuilder.FindTransformsRecursive(prefab.transform, transformName);
+                // An entry Parsek adds itself (no curves) is no EFFECTS node and keeps every mount.
+                if (fxCurves != null && fxTransforms.Count > 1)
+                {
+                    LogHotPathVerbose($"prefab-first-mount-{partName}-{moduleIndex}-{transformName}",
+                        $"(prefab): '{partName}' midx={moduleIndex} '{prefabName}' goes on the first of " +
+                        $"{fxTransforms.Count} '{transformName}', as stock does");
+                    KeepStockMounts("PREFAB_PARTICLE", fxTransforms);
+                }
                 // #242c: exclude transforms under disabled variant GameObjects
                 if (selectedVariantGameObjects != null && selectedVariantGameObjects.Count > 0)
                 {

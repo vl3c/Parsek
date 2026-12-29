@@ -395,6 +395,19 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
                           "modded-b9aero.toml", "modded-usi.toml"}, holders)
 
+    def test_the_kerbal_aircraft_expansion_pin_goes_where_firespitter_is(self):
+        # Downloaded 2026-12-28 from the GitHub release and compared with the tagged source.
+        pin = self.pins["kerbalaircraftexpansion"]
+        self.assertEqual(
+            ("2.8.1.2", "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2", ["KAX"]),
+            (pin["version"], pin["sha256"], pin["gamedataFolders"]))
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        pinned = {n: [o.get("pin") for o in _load("profiles/" + n).get("optionalMods", [])]
+                  for n in names}
+        holders = [n for n in names if "kerbalaircraftexpansion" in pinned[n]]
+        self.assertEqual(["modded-planes.toml"], holders)
+        self.assertIn("firespitter", pinned["modded-planes.toml"])
+
     def test_the_firefly_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-24, each hashing to CKAN's recorded digest (todo FIREFLY-ON-GHOSTS).
         want = {
