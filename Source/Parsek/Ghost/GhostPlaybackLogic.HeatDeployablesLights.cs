@@ -112,6 +112,12 @@ namespace Parsek
                 : GhostPartEventOutcome.NoResolvedVisual;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void CoolTiles(GhostTiledShip ship)
+        {
+            if (ship != null) ship.CoolDown();
+        }
+
         internal static void ResetReentryFx(GhostPlaybackState state, int recIdx)
         {
             var info = state.reentryFxInfo;
@@ -119,6 +125,7 @@ namespace Parsek
 
             info.lastIntensity = 0f;
             info.aeroState = 0f;
+            if (!ReferenceEquals(info.tiledShip, null)) CoolTiles(info.tiledShip);
 
             if (info.glowMaterials != null)
             {
@@ -143,8 +150,11 @@ namespace Parsek
 
         /// <summary>Fallback clip length when the prefab animation's own length is unreadable.</summary>
         internal const float DefaultDeployableClipSeconds = 3f;
-        internal const float MinDeployableClipSeconds = 0.25f;
-        internal const float MaxDeployableClipSeconds = 30f;
+        /// <summary>One physics step. A clip of a single frame (0.04 s: Raidernick's covers and panels that
+        /// come off) is over at once on the ship, and so on the ghost.</summary>
+        internal const float MinDeployableClipSeconds = 0.02f;
+        /// <summary>Room for the slowest clip read, a launch tower lift of Modular Launch Pads (100 s).</summary>
+        internal const float MaxDeployableClipSeconds = 120f;
 
         /// <summary>
         /// Clamps a prefab <c>AnimationState.length</c> into a plausible deployable-clip duration.
@@ -434,6 +444,7 @@ namespace Parsek
                     List<DeployableGhostInfo> clips = kvp.Value.clips;
                     for (int c = 0; c < clips.Count; c++)
                         ClearDeployableTransition(clips[c]);
+                    RestDeployClipHolds(clips);
                 }
             }
             state?.activeDeployableTransitions?.Clear();
@@ -651,6 +662,9 @@ namespace Parsek
                 if (precondition != GhostPartEventOutcome.Applied) return precondition;
             }
 
+            // The craft is being put into the state it was saved in: its clips' holds are a loaded one's.
+            bool atRest = immediate;
+
             // S6: ANY extend/retract opinion on a panel currently rendered broken un-hides it
             // first. The recorder emits DeployableRetracted on a repair precisely so this fires,
             // and putting it here rather than only in the Retracted arm means a recording whose
@@ -683,6 +697,7 @@ namespace Parsek
                 info.transitionDurationSeconds = double.NaN;
                 info.transitionEventUT = double.NaN;
                 info.currentDeployed = deployed;
+                if (atRest) RestDeployClipHolds(info.clips);
                 bool snapped = ApplyDeployableFraction(info, target);
                 if (snapped)
                     state.activeDeployableTransitions?.Remove(info);
@@ -705,6 +720,8 @@ namespace Parsek
                 // shows that end now.
                 if (surfaceReposed)
                     ApplyDeployableFraction(info, target);
+                if (info.clips != null)
+                    ReplayEndedDeployClipMotion(state, info, evt.ut);
                 // Historically `return info.transforms.Count > 0`, preserved exactly: a
                 // pose-carrying info already at the target counts as APPLIED (the ghost
                 // is in the state the event asks for), and a pose-less one is a
@@ -732,6 +749,8 @@ namespace Parsek
             info.transitionStartFraction = startFraction;
             info.transitionTargetFraction = target;
             info.currentDeployed = deployed;
+            if (info.clips != null)
+                ReleaseSameLayerClips(state, info, evt.ut, evt.ut);
 
             if (state.activeDeployableTransitions == null)
                 state.activeDeployableTransitions = new List<DeployableGhostInfo>();
@@ -1216,6 +1235,11 @@ namespace Parsek
             if (!state.lightInfos.TryGetValue(partPersistentId, out info)
                 || info == null || info.lights == null)
                 return;
+            if (info.kerbalLamp != null)
+            {
+                WriteKerbalLamp(info, on, KerbalLampLights(on, state.lastRenderDistance));
+                return;
+            }
             // A fade that stopped short (a blink, a loop reset) left the module's lights dimmed.
             float target = on ? 1f : 0f;
             bool restore = on && info.level != target;
@@ -1229,6 +1253,28 @@ namespace Parsek
             info.level = target;
             WriteLightLensAndFlare(info, on);
             ApplyWaterfallLightFx(info);
+        }
+
+        /// <summary>
+        /// Pure: whether a helmet lamp that is on also casts its light. Every Unity light draws again
+        /// whatever stands in its 15 m, so of many replayed kerbals only those near enough to be seen
+        /// moving get one; the small flares on the helmet stay.
+        /// </summary>
+        internal static bool KerbalLampLights(bool on, double renderDistance)
+            => on && !(renderDistance > GhostKerbalAnimator.MaxDistanceMeters);
+
+        [System.Runtime.CompilerServices.MethodImpl(
+            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void WriteKerbalLamp(LightGhostInfo info, bool on, bool lights)
+        {
+            if (info.kerbalLamp.activeSelf != on)
+            {
+                info.kerbalLamp.SetActive(on);
+                ParsekLog.VerboseRateLimited(GhostKerbalRig.Tag, "lamp-" + info.partPersistentId + on,
+                    $"Kerbal helmet lamp shown: pid={info.partPersistentId} on={on} lights={(lights ? info.lights.Count : 0)}", 30.0);
+            }
+            for (int i = 0; i < info.lights.Count; i++)
+                if (info.lights[i] != null && info.lights[i].enabled != lights) info.lights[i].enabled = lights;
         }
 
         /// <summary>
@@ -1247,6 +1293,7 @@ namespace Parsek
         /// </summary>
         internal static void InvalidateLightLensAndFlareWrites(GhostPlaybackState state)
         {
+            InvalidateModLampGlows(state);
             if (state == null || state.lightInfos == null) return;
             foreach (var kvp in state.lightInfos)
             {
@@ -1317,6 +1364,14 @@ namespace Parsek
                     for (int c = 0; clips != null && c < clips.Count; c++)
                         AddOwnedDeployColors(owned, clips[c].colors);
                 }
+            }
+            List<ModLampGhostInfo> modLamps = ModLampsOf(state);
+            for (int l = 0; modLamps != null && l < modLamps.Count; l++)
+            {
+                List<ColorChangerMaterialState> lens = modLamps[l].glow?.materials;
+                for (int i = 0; lens != null && i < lens.Count; i++)
+                    if (lens[i].material != null && !owned.ContainsKey(lens[i].material))
+                        owned[lens[i].material] = modLamps[l].glow.property;
             }
             List<ModClipGhostInfo> modClips = ModClipsOf(state);
             for (int c = 0; modClips != null && c < modClips.Count; c++)

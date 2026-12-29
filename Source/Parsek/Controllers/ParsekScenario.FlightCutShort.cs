@@ -117,6 +117,7 @@ namespace Parsek
                 LiveVesselSnapshot.ResolveLocalizedVesselNameInSnapshot(ship);
                 CrewInventorySnapshot.CaptureFromSavedVessel(pv, ship);
                 CrewFlightLogSnapshot.CaptureFromSavedVessel(pv, ship);
+                FrozenCrewReader.Capture(ship, context);
                 KerbalsModule.ReverseMapCrewNamesInSnapshot(
                     ship, CrewReservationManager.CrewReplacements,
                     $"{context} rec={rec.RecordingId} pid={rec.VesselPersistentId}");

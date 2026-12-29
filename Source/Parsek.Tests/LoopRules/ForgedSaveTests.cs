@@ -158,6 +158,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("forged-kerbin-mun-landing", "pad-runway-pair")]
         [InlineData("forged-opm-polta-priax", "gloops-airshow")]
         [InlineData("forged-mpe-zore-two-stations", "gloops-airshow")]
+        [InlineData("forged-x25-kerbin-two-stations", "gloops-airshow")]
         public void TwoInjections_WriteTheSameSave(string preset, string host)
         {
             string from = Path.Combine(FixtureCorpus.HarnessSavesRoot(), host), a = ForgedSave.InjectIntoCopy(preset, from), b = ForgedSave.InjectIntoCopy(preset, from);
@@ -191,6 +192,8 @@ namespace Parsek.Tests.LoopRules
                 var preset = (string)lane[0];
                 string id = ForgedSave.TreeId(preset);
                 Assert.Matches("^[0-9a-f]{32}$", id);
+                // A save that holds its route already: the lane creates nothing, so it names no tree.
+                if (ForgedSave.IsOldRoute(preset)) continue;
                 foreach (string spec in specs[preset])
                 {
                     Assert.Contains("tree = \"" + id + "\"", spec);

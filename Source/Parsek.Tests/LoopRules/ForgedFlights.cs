@@ -49,7 +49,12 @@ namespace Parsek.Tests.LoopRules
 
         internal static IReadOnlyList<Entry> All => entries;
         internal static IEnumerable<string> Names => entries.Select(e => e.Name);
-        internal static Entry Get(string name) => entries.Find(e => e.Name == name) ?? throw new ArgumentException("no forged flight " + name);
+        /// <summary>Also by the name of <see cref="ForgedSave.OldRoute"/>'s presets: the same flight.</summary>
+        internal static Entry Get(string name)
+        {
+            string flight = name.StartsWith(ForgedSave.OldRoute, StringComparison.Ordinal) ? name.Substring(ForgedSave.OldRoute.Length) : name;
+            return entries.Find(e => e.Name == flight) ?? throw new ArgumentException("no forged flight " + name);
+        }
 
         /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live;
         /// switched on <paramref name="laterYears"/> after its end.</summary>
@@ -224,6 +229,13 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-past-ike-duna-landing", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna")));
             Add("kerbin-past-ike-duna-ground-and-back", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Down("Duna"), Down("Kerbin")));
             Add("kerbin-past-ike-duna-base", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna")));
+            // Half a year at the first base: a run of 2.2e7 s with a launch window every 1.96e7 s, so two ships are under way at once.
+            Add("kerbin-past-ike-two-duna-bases", "long-wait", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Stop.AtBase("Duna Base", "Duna", waitSeconds: 1.6e7), Stop.AtBase("Second Duna Base", "Duna", 10.0, 30.0)));
+            // Thirty laps of a level orbit before the landing.
+            Add("kerbin-duna-laps-landing", "planet-to-planet", () => S(Pad(), Low("Duna", 100e3, 30), Down("Duna")));
+            Add("kerbin-past-ike-duna-laps-landing", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Low("Duna", 100e3, 30), Down("Duna")));
+            Add("kerbin-past-ike-duna-laps-base", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Ike", 20e3), Low("Duna", 100e3, 30), Stop.AtBase("Duna Base", "Duna")));
+            Add("duna-past-mun-kerbin-laps-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Mun", 50e3), Low("Kerbin", 150e3, 30), Down("Kerbin")));
             Add("duna-past-mun-kerbin-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Mun", 20e3), Down("Kerbin")));
             Add("duna-past-minmus-kerbin-landing", "planet-to-planet", () => S(Down("Duna"), Stop.FlyBy("Minmus", 20e3), Down("Kerbin")));
             Add("duna-past-minmus-mun-kerbin-landing", "fits-no-rule", () => S(Down("Duna"), Stop.FlyBy("Minmus", 20e3), Stop.Orbit("Kerbin", 500e3, 2), Stop.FlyBy("Mun", 20e3), Down("Kerbin")));

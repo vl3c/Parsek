@@ -121,7 +121,7 @@ namespace Parsek.Logistics
                 && Math.Abs(route.StaySwitch.IntervalWaitLaunchUT - launchUT) <= SameLaunchSeconds)
                 return false;
 
-            double fromAnchor = route.LoopAnchorUT;
+            double fromAnchor = route.LoopAnchorUT, fromRules = route.LoopRules107FromUT;
             route.DispatchInterval = toInterval;
             if (TryStartAt(route, launchUT, launchUT, pausedMidRun, currentUT, out GhostPlaybackLogic.LoopUnit moved, out long newCycle))
             {
@@ -145,6 +145,7 @@ namespace Parsek.Logistics
             }
             route.DispatchInterval = fromInterval;
             route.LoopAnchorUT = fromAnchor;
+            route.LoopRules107FromUT = fromRules;
             if (route.StaySwitch == null)
                 route.StaySwitch = new RouteStaySwitchState();
             route.StaySwitch.IntervalWaitLaunchUT = launchUT;
@@ -162,7 +163,7 @@ namespace Parsek.Logistics
                 return false;
             for (int tries = 0; tries < 2; tries++)
             {
-                route.LoopAnchorUT = anchorUT;
+                route.MoveLoopAnchor(anchorUT);
                 GhostPlaybackLogic.LoopUnit? built = RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 if (!built.HasValue || built.Value.EarlierRun != null)
                     return false;

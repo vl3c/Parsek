@@ -368,7 +368,7 @@ namespace Parsek.Tests
             string ts = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Controllers", "ParsekTrackingStation.cs"))));
-            Assert.Contains("ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),", ts);
+            Assert.Contains("ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits, currentUT),", ts);
         }
 
         // ------------------------------------------------------------------ a window's launch side is drawn

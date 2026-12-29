@@ -64,6 +64,7 @@ namespace Parsek.Tests
         [Fact] public void Pair_Looped() => Assert.Equal(GhostSeamRefusal.Looped, Pair(f => { f.looped = true; return f; }));
         [Fact] public void Pair_AnotherParentAnchor() => Assert.Equal(GhostSeamRefusal.ParentAnchorDiffers, Pair(f => { f.sameParentAnchor = false; return f; }));
         [Fact] public void Pair_NoStartSnapshot() => Assert.Equal(GhostSeamRefusal.NoStartSnapshot, Pair(f => { f.bothHaveStartSnapshots = false; return f; }));
+        [Fact] public void Pair_ADockedPartTurnsForTheFirstTime() => Assert.Equal(GhostSeamRefusal.JointTurnsDiffer, Pair(f => { f.newJointTurns = true; return f; }));
         [Fact] public void Pair_SnapshotDiffers() => Assert.Equal(GhostSeamRefusal.SnapshotDiffers, Pair(f => { f.snapshotsEqual = false; return f; }));
 
         [Theory]
@@ -153,6 +154,7 @@ namespace Parsek.Tests
             yield return row((a, b) => b.RecordedVesselGuid = "fedcba9876543210fedcba9876543210", GhostSeamRefusal.OtherVessel);
             yield return row((a, b) => b.EvaCrewName = "Jebediah Kerman", GhostSeamRefusal.EvaKerbal);
             yield return row((a, b) => a.TerminalStateValue = TerminalState.Orbiting, GhostSeamRefusal.PredecessorHasEnding);
+            yield return row((a, b) => b.PartEvents.Add(new PartEvent { eventType = PartEventType.RoboticMotionStarted, moduleIndex = JointTurn.PortJointBase }), GhostSeamRefusal.JointTurnsDiffer);
             yield return row((a, b) => a.LoopPlayback = true, GhostSeamRefusal.Looped);
             yield return row((a, b) => b.LoopPlayback = true, GhostSeamRefusal.Looped);
             yield return row((a, b) => b.ParentAnchorRecordingId = "p", GhostSeamRefusal.ParentAnchorDiffers);
@@ -399,6 +401,20 @@ namespace Parsek.Tests
             Assert.True(s.HandOver(200.5));
             Assert.Same(s.B, replayed);
             Assert.Equal(200.5, at);
+        }
+
+        /// <summary>The ship that is handed over goes on where it was: its first frame in the next piece is not held at
+        /// that piece's start (todo SEAM-FIRST-FRAME-HELD-BACK).</summary>
+        [Fact]
+        public void HandOver_TheFirstFrameIsDrawnAtThePresent_NotAtThePiecesStart()
+        {
+            Seam s = MakeSeam();
+            s.Engine.ReplayHandedOverGhostOverrideForTesting =
+                (i, t, st, ut) => GhostPlaybackLogic.ResetHandedOverNumbers(st);
+            Assert.True(s.HandOver(200.0106));
+            Assert.True(s.New.deferVisibilityUntilPlaybackSync);
+            Assert.Equal(0, s.New.appearanceCount);
+            Assert.Equal(200.0106, GhostPlaybackEngine.ResolveVisiblePlaybackUT(s.B, s.New, 200.0106), 6);
         }
 
         private static void AssertRefused(Seam s, GhostSeamRefusal expected)

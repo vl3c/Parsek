@@ -19,12 +19,13 @@ fits-no-rule loop 2.5x:kerbin-past-eve-moho: FlightTime=43
 fits-no-rule loop carrier-four-probes-jool-moons to Laythe: FlightTime=69 EveryWindow=10
 fits-no-rule loop carrier-probe-laythe to Laythe: FlightTime=72 EveryWindow=3
 fits-no-rule loop jnsq:kerbin-duna-station-and-back: FlightTime=29
-fits-no-rule loop jnsq:kerbin-past-eve-moho: FlightTime=25
+fits-no-rule loop jnsq:kerbin-past-eve-moho: FlightTime=37
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=27
 fits-no-rule loop kerbin-ike-tilted-station-and-back: FlightTime=45
 fits-no-rule loop kerbin-past-eve-burn-duna: FlightTime=106
+fits-no-rule loop kerbin-past-eve-burn-duna-station: FlightTime=122
 fits-no-rule loop kerbin-past-eve-burn-moho: FlightTime=76
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-duna-station: FlightTime=102
@@ -34,6 +35,7 @@ fits-no-rule loop kerbin-vall-orbit-and-back: FlightTime=23
 fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
 fits-no-rule route 2.5x:kerbin-past-eve-duna-station: FlightTime=86
 fits-no-rule route jnsq:kerbin-past-eve-duna-station: FlightTime=180
+fits-no-rule route kerbin-past-eve-burn-duna-station: FlightTime=122
 fits-no-rule route kerbin-past-eve-duna-station: FlightTime=102
 past-a-moon loop eve-gilly-recorded: LeavingEdge=19581
 past-a-moon loop kerbin-climb-past-mun-duna: FlightTime=44

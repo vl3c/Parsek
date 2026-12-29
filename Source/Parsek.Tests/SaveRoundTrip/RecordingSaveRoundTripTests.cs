@@ -200,9 +200,14 @@ namespace Parsek.Tests.SaveRoundTrip
         internal static FieldSpec CrewSeatingSpec() => new FieldSpec(typeof(CrewSeating))
             .Fill("Raw", () => null);
 
+        // Likewise: CrewTakenOutTests pins a held KERBAL node.
+        internal static FieldSpec CrewTakenOutSpec() => new FieldSpec(typeof(CrewTakenOut))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
             Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(), CrewSeatingSpec(),
+            CrewTakenOutSpec(),
         };
     }
 
@@ -219,8 +224,10 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
     [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(CrewSeatingCodec))]
+    [SaveRoundTripCovers(typeof(CrewTakenOutCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
+    [SaveRoundTripCovers(typeof(StandingShipNotes))]
     public class RecordingSaveRoundTripTests : IDisposable
     {
         public RecordingSaveRoundTripTests()
@@ -329,6 +336,25 @@ namespace Parsek.Tests.SaveRoundTrip
 
                 var problems = rt.Diff(written, read, "SurfacePosition");
                 Assert.True(problems.Count == 0, FieldRoundTrip.Report("SurfacePosition", problems));
+            });
+        }
+
+        [Fact]
+        public void StandingShipNotes_EveryFieldSurvivesSaveAndLoad()
+        {
+            FieldRoundTrip.UnderCommaCulture(() =>
+            {
+                var rt = new FieldRoundTrip(new FieldSpec[0]);
+                var written = new List<StandingShipNote> { rt.Build<StandingShipNote>(), rt.Build<StandingShipNote>() };
+                // The filler stops at some depth: the module keys at the bottom must be filled.
+                Assert.All(written, n => Assert.All(n.pose, p => Assert.All(p.values,
+                    v => Assert.False(string.IsNullOrEmpty(v.Key) || string.IsNullOrEmpty(v.Value)))));
+                var node = new ConfigNode("SURFACE_POSITION");
+                StandingShipNotes.SaveInto(node, written);
+                List<StandingShipNote> read = StandingShipNotes.LoadFrom(node);
+
+                var problems = rt.Diff(written, read, "StandingShipNotes");
+                Assert.True(problems.Count == 0, FieldRoundTrip.Report("StandingShipNotes", problems));
             });
         }
 

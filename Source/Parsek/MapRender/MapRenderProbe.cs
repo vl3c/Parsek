@@ -109,6 +109,8 @@ namespace Parsek
         // Reference-body name backing the body-relative position per pid, so an SOI crossing
         // (e.g. Kerbin -> Sun) is detected and the cross-frame body-relative delta suppressed.
         private readonly Dictionary<uint, string> lastIconJumpBody = new Dictionary<uint, string>();
+        // The loop shift each prevBodyRelPos was drawn at: it tells which launch of a loop the icon stood for.
+        private readonly Dictionary<uint, double> prevLoopShift = new Dictionary<uint, double>();
 
         // Per-pid pose history of the icon-teleport check across Placed frames (map icons step 6b):
         // whether the last sample was Placed, the pose it showed (the record pose on a Placed frame,
@@ -160,6 +162,11 @@ namespace Parsek
         // See MapRenderTrace.ResolveWindowTransitionExempt.
         private readonly Dictionary<uint, MapRenderTrace.LineToggleVerdict> lastLineToggleVerdict =
             new Dictionary<uint, MapRenderTrace.LineToggleVerdict>();
+        // The clock at the last toggle, for a line that went dark for a TracedPath leg; NaN for any other toggle.
+        // Stamped at every toggle like the verdict. See MapRenderTrace.ResolveTracedPathReturnExempt.
+        private readonly Dictionary<uint, double> lastTracedPathDarkUT = new Dictionary<uint, double>();
+        // The last frame the map was open on.
+        private int lastMapOpenFrame = -1;
         // Pids whose CURRENT proto-orbit-line DARK WINDOW has had at least one frame that NOTHING
         // covered - the line read inactive and the trajectory polyline painted no line at all for that
         // recording. Membership is the blink predicate's dark-vs-not discriminator: a window that never
@@ -303,6 +310,7 @@ namespace Parsek
             prevBodyRelPos.Clear();
             prevBodyRelFrame.Clear();
             lastIconJumpBody.Clear();
+            prevLoopShift.Clear();
             placedMotion.Clear();
             lastLineActive.Clear();
             lastRendererEnabled.Clear();
@@ -312,6 +320,7 @@ namespace Parsek
             lastLineToggleFrame.Clear();
             lastLineToggleBody.Clear();
             lastLineToggleVerdict.Clear();
+            lastTracedPathDarkUT.Clear();
             lineOffWindowUncovered.Clear();
             prevSampleUT.Clear();
             prevSampleFrame.Clear();
@@ -352,6 +361,9 @@ namespace Parsek
             int ghostCount = pids != null ? pids.Count : 0;
 
             int frame = Time.frameCount;
+            // Before the ghosts are read, so that this frame counts too.
+            if (MapView.MapIsEnabled)
+                lastMapOpenFrame = frame;
             double currentUT = CurrentUT();
             // Routed through the MapRenderTrace seam so the floating-origin
             // suppression frame honours FloatingOriginFrameOverrideForTesting.
@@ -413,6 +425,7 @@ namespace Parsek
                     lastLineToggleFrame.Remove(gone);
                     lastLineToggleBody.Remove(gone);
                     lastLineToggleVerdict.Remove(gone);
+                    lastTracedPathDarkUT.Remove(gone);
                     lineOffWindowUncovered.Remove(gone);
                     placedMotion.Remove(gone);
                 }
@@ -914,6 +927,12 @@ namespace Parsek
                     // offWindowCovered accounting asks, asked here on the dark edge.
                     polylineCovered: polylinePainted || polylineOwns,
                     mapWasOpen: mapWasOpen);
+                // The lit edge of the same handoff, for a leg the clock passed between two frames.
+                bool tracedPathReturnExempt = hasLastToggle
+                    && lastTracedPathDarkUT.TryGetValue(pid, out double darkUT)
+                    && MapRenderTrace.ResolveTracedPathReturnExempt(
+                        currentToggleVerdict, darkUT, lineIntent.LitFromUT,
+                        mapClosedSinceDark: lastMapOpenFrame < lastToggle);
                 if (MapRenderTrace.IsLineBlink(
                         toggled: true,
                         hasLastToggleFrame: hasLastToggle,
@@ -922,7 +941,8 @@ namespace Parsek
                         bodyChanged: toggleCrossedBody,
                         offWindowCovered: offWindowCovered,
                         windowTransitionExempt: windowTransitionExempt,
-                        tracedPathHandoffExempt: tracedPathHandoffExempt))
+                        tracedPathHandoffExempt: tracedPathHandoffExempt,
+                        tracedPathReturnExempt: tracedPathReturnExempt))
                 {
                     // The three coverage fields ride the line so a collected log states WHICH shape
                     // raised. READ THEM WITH lineActive/prevActive: on the RE-ACTIVATION edge
@@ -958,7 +978,7 @@ namespace Parsek
                             + "windowTransitionExempt={8} bodyChanged={9} toggleVerdict={10} "
                             + "priorToggleVerdict={11} intentReason={12} "
                             + "tracedPathHandoffExempt={13} intentHandoff={14} publishSurfaceRan={15} "
-                            + "mapWasOpen={16}",
+                            + "mapWasOpen={16} tracedPathReturnExempt={17}",
                             lineActive, prevLineActive, lastToggle, frame - lastToggle, bodyName,
                             offWindowCovered, polylinePainted, polylineOwns,
                             windowTransitionExempt, toggleCrossedBody,
@@ -974,10 +994,10 @@ namespace Parsek
                             hasFreshLineIntent
                                 ? lineIntent.Handoff.ToString()
                                 : "(no-fresh-intent)",
-                            publishSurfaceRan, mapWasOpen),
+                            publishSurfaceRan, mapWasOpen, tracedPathReturnExempt),
                         recId);
                 }
-                else if ((offWindowCovered || windowTransitionExempt || tracedPathHandoffExempt)
+                else if ((offWindowCovered || windowTransitionExempt || tracedPathHandoffExempt || tracedPathReturnExempt)
                          && hasLastToggle
                          && frame - lastToggle >= 0 && frame - lastToggle <= MapRenderTrace.LineBlinkFrameWindow)
                 {
@@ -1007,7 +1027,7 @@ namespace Parsek
                             + "windowTransitionExempt={8} bodyChanged={9} toggleVerdict={10} "
                             + "priorToggleVerdict={11} intentReason={12} "
                             + "tracedPathHandoffExempt={13} intentHandoff={14} publishSurfaceRan={15} "
-                            + "mapWasOpen={16}",
+                            + "mapWasOpen={16} tracedPathReturnExempt={17}",
                             lineActive, prevLineActive, lastToggle, frame - lastToggle, bodyName,
                             offWindowCovered, polylinePainted, polylineOwns,
                             windowTransitionExempt, toggleCrossedBody,
@@ -1017,7 +1037,7 @@ namespace Parsek
                             hasFreshLineIntent
                                 ? lineIntent.Handoff.ToString()
                                 : "(no-fresh-intent)",
-                            publishSurfaceRan, mapWasOpen),
+                            publishSurfaceRan, mapWasOpen, tracedPathReturnExempt),
                         recId);
                 }
                 lastLineToggleFrame[pid] = frame;
@@ -1026,6 +1046,8 @@ namespace Parsek
                 // pair, from whichever edge it is caught - can read it. Written unconditionally
                 // (including Other) so a stale verdict can never outlive its pair.
                 lastLineToggleVerdict[pid] = currentToggleVerdict;
+                lastTracedPathDarkUT[pid] = MapRenderTrace.TracedPathDarkUT(
+                    lineActive == "False", hasFreshLineIntent, lineIntent, currentUT);
             }
 
             // --- Tier-A FirstPosition (probe-derived MVP variant) ---
@@ -1205,7 +1227,9 @@ namespace Parsek
                             justReset: justReset,
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
-                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame)
+                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame, stepSpansTimeJump)
+                        // The recording's own vessel goes to its newest launch: the ship it drew has a vessel of its own now.
+                        && !WasHandedToANewerLaunch(pid, dPos)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1335,7 +1359,7 @@ namespace Parsek
                     bool offOrbitAngle = MapRenderTrace.IsIconOffOrbit(
                         angleIconVsOrbitEff, MapRenderTrace.IconOffOrbitMinAngleDeg);
                     bool timeJumpSettling = offOrbitAngle
-                        && MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame());
+                        && MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
                     if (timeJumpSettling)
                     {
                         ParsekLog.VerboseRateLimited("MapRenderTrace", "icon-off-orbit-timejump-settle",
@@ -1460,6 +1484,7 @@ namespace Parsek
                 prevBodyRelPos[pid] = bodyRelPos;
                 prevBodyRelFrame[pid] = frameThisPass;
                 lastIconJumpBody[pid] = bodyName;
+                prevLoopShift[pid] = GhostMapPresence.GetGhostOrbitEpochShift(pid);
             }
             else
             {
@@ -1469,6 +1494,7 @@ namespace Parsek
                 prevBodyRelPos.Remove(pid);
                 prevBodyRelFrame.Remove(pid);
                 lastIconJumpBody.Remove(pid);
+                prevLoopShift.Remove(pid);
                 placedMotion.Remove(pid);
                 CountSeamEndpointNotOffered(Parsek.MapRender.SeamEndpointOracle.SkipNoReferenceBody);
             }
@@ -1641,7 +1667,7 @@ namespace Parsek
                 step, dPos, deltaUT, previous.HistorySpeed, escape, conicMaxSpeed,
                 previous.SampleUT, sampleUTNow, frame, foShiftFrame, justReset, iconSuppressedNow,
                 suppressionLifted, bodyChanged,
-                MapRenderTrace.IsTimeJumpSettleFrame(frame, MapRenderTrace.LastTimeJumpFrame()));
+                MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT));
             if (verdict.Jump && PassesJumpRateLimit(pid, realtime))
             {
                 MapRenderTrace.EmitAnomaly(
@@ -1688,8 +1714,8 @@ namespace Parsek
             if (hasPose)
                 misplaced = (worldPos - (placement.Body.position + placement.BodyRelative)).magnitude;
             double tolerance = MapRenderTrace.PlacedIconPoseToleranceMeters(worldPos.magnitude);
-            bool timeJumpSettling = MapRenderTrace.IsTimeJumpSettleFrame(
-                frame, MapRenderTrace.LastTimeJumpFrame());
+            // The jump's mixed frames last until its first fixed update.
+            bool timeJumpSettling = MapRenderTrace.IsSettlingAfterLastTimeJump(frame, currentUT);
             if (!MapRenderTrace.IsPlacedIconOffPose(
                     hasPose, misplaced, tolerance, frame, foShiftFrame, timeJumpSettling)
                 || !PassesOffOrbitRateLimit(pid, realtime))
@@ -1908,7 +1934,9 @@ namespace Parsek
 
             FaithfulParitySample sample = ComputeFaithfulOrbitParity(
                 renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed,
-                GhostMapPresence.FindRecordingIndexByVesselPid(pid));
+                GhostMapPresence.FindRecordingIndexByVesselPid(pid),
+                GhostMapPresence.TryGetOverlapCycleForPid(pid, out int _, out long copyCycle)
+                    ? copyCycle : GhostPlaybackLogic.PrimaryCopyCycle);
 
             // Batch skip/sample accounting (house convention: count in the loop, one summary after it -
             // see the LateUpdate summary emit). Without this, "zero parity lines" in a sign-off log was
@@ -1955,6 +1983,22 @@ namespace Parsek
             return result;
         }
 
+        private bool WasHandedToANewerLaunch(uint pid, double dPos)
+        {
+            bool has = prevLoopShift.TryGetValue(pid, out double before);
+            double now = GhostMapPresence.GetGhostOrbitEpochShift(pid);
+            int index = GhostMapPresence.FindRecordingIndexByVesselPid(pid);
+            if (!MapRenderTrace.IsHandedToANewerLaunch(
+                    has, before, now, has && GhostMapPresence.AnOlderLaunchReplaysAtShift(index, before)))
+                return false;
+            ParsekLog.VerboseRateLimited(MapRenderTrace.Tag, "icon-teleport-newer-launch|" + pid.ToString(ic),
+                string.Format(ic,
+                    "icon-teleport step not judged, the icon went to a newer launch: pid={0} rec=#{1} dPos={2}m loopShift={3}->{4}",
+                    pid, index, MapRenderTrace.FormatDouble(dPos, "F0"),
+                    MapRenderTrace.FormatDouble(before, "F1"), MapRenderTrace.FormatDouble(now, "F1")), 1.0);
+            return true;
+        }
+
         // The pure-orchestration CORE of the faithful parity sample: resolve the recorded reference, build
         // the PHASE-MATCHED reference orbit, sample both, and run the oracle diff. No emit, no rate-limit,
         // no per-pid state - so the in-game baseline test drives the EXACT production geometry path (the
@@ -1964,7 +2008,8 @@ namespace Parsek
         internal static FaithfulParitySample ComputeFaithfulOrbitParity(
             Orbit renderedOrbit, CelestialBody renderedBody,
             double loopShift, double currentUT, string recId,
-            OrbitSegment? intendedSeed = null, int recordingIndex = -1)
+            OrbitSegment? intendedSeed = null, int recordingIndex = -1,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             if (renderedOrbit == null || renderedBody == null)
                 return FaithfulParitySample.Skip("no-rendered-orbit");
@@ -2019,7 +2064,7 @@ namespace Parsek
             // In the frame a marker is placed the Director has no seed yet, and a window that turns its launch
             // orbits has put the marker on the turned one: that is what it is measured against then.
             if (!intendedSeed.HasValue && GhostMapPresence.TryGetOwnLegOfTheLaunch(
-                    recordingIndex, rec, currentUT, lookupUT, out OrbitSegment? own))
+                    recordingIndex, rec, currentUT, lookupUT, out OrbitSegment? own, copyCycle))
             {
                 if (!own.HasValue || !TrajectoryMath.HasUsableOrbitSegmentElements(own.Value)
                     || !string.Equals(own.Value.bodyName, covering.bodyName, System.StringComparison.Ordinal))
@@ -2079,7 +2124,7 @@ namespace Parsek
             // The seed-vs-covering gate above compares the RAW segments; the reference the rendered
             // conic is measured against is the copy the map draws: turned with the planet for a looped
             // ground-ending predicted tail (R4b), the covering segment itself otherwise.
-            OrbitSegment drawnCovering = CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody);
+            OrbitSegment drawnCovering = CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody, copyCycle);
             Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift);
             if (recordedOrbit == null)
                 return FaithfulParitySample.Skip("reference-orbit-build-failed");
@@ -2119,9 +2164,10 @@ namespace Parsek
         /// turned like the piece of it the launch flies there. A launch aimed again on the way flies only the rest of
         /// the leg as recorded, and that rest turns with where the ship goes.</summary>
         internal static OrbitSegment CoveringAsDrawn(
-            Recording rec, int recordingIndex, OrbitSegment covering, double lookupUT, double loopShift, CelestialBody body)
+            Recording rec, int recordingIndex, OrbitSegment covering, double lookupUT, double loopShift, CelestialBody body,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            covering = GhostMapPresence.PieceOfLegFlownAt(recordingIndex, rec, covering, lookupUT);
+            covering = GhostMapPresence.PieceOfLegFlownAt(recordingIndex, rec, covering, lookupUT, copyCycle);
             return GhostPlaybackLogic.TurnMapTailSegment(
                 rec, covering, loopShift, body, "probe-faithful",
                 GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));
@@ -2972,8 +3018,8 @@ namespace Parsek
         internal const string SkipOrbitChangesBeforeSeam = "orbit-changes-before-seam";
 
         /// <summary>
-        /// The recorded legs as the map draws them: pieces of one coast joined under the first piece's
-        /// epoch (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
+        /// The recorded legs as the map draws them: pieces of one coast joined on the orbit
+        /// flown longest (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
         /// feeds the drive). Compared piece by piece, a ghost on a later piece reads as drawn on
         /// another leg. Read-only, like the list it wraps.
         /// </summary>

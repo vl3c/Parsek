@@ -1071,7 +1071,7 @@ namespace Parsek
         /// <summary>
         /// Captures terminal surface position from a vessel's current state.
         /// </summary>
-        static void CaptureTerminalPosition(Recording rec, Vessel vessel)
+        internal static void CaptureTerminalPosition(Recording rec, Vessel vessel)
         {
             if (vessel == null) return;
 
@@ -1089,7 +1089,10 @@ namespace Parsek
                     rotationRecorded = true,
                     situation = sit == Vessel.Situations.SPLASHED
                         ? SurfaceSituation.Splashed
-                        : SurfaceSituation.Landed
+                        : SurfaceSituation.Landed,
+                    // Taken now, while the ships stand there: nothing recorded tells later
+                    // whether this one stood on another (todo SHIP-STANDING-ON-A-SHIP-MOVED-OFF).
+                    standingShips = StandingShipCapture.Capture(vessel)
                 };
 
                 // Capture TRUE surface height (including buildings/mesh objects like
@@ -1105,9 +1108,10 @@ namespace Parsek
                 //   terrainAltitude = pqsAltitude                     // PQS-only path
                 // which is exactly the value we're trying to escape. So if the vessel is
                 // packed at capture time (commit-tree-later flow with a backgrounded
-                // airfield vessel), fall back to firing our own raycast against the same
-                // layer mask KSP uses in GetHeightFromSurface. Covers the mesh-object
-                // case without requiring the vessel to be active.
+                // airfield vessel), fall back to our own down ray onto the scenery, as the
+                // unpacked reading is (stock GetHeightFromTerrain asks layer 15 alone). It must
+                // not see ships: it would read the vessel's own top, or the deck of the ship it
+                // stands on, for the ground, and the ghost tail lift would sink the ghost by that.
                 if (vessel.mainBody != null)
                 {
                     double captured;
@@ -1119,8 +1123,12 @@ namespace Parsek
                     }
                     else
                     {
-                        double raycastSurface = VesselSpawner.TryFindSurfaceAltitudeViaRaycast(
-                            vessel.mainBody, vessel.latitude, vessel.longitude, vessel.altitude);
+                        double startAlt = vessel.altitude + VesselSpawner.SceneryRayStartAboveMeters;
+                        double bareTerrain = LiveGround.ReadAltitude(
+                            vessel.mainBody, vessel.latitude, vessel.longitude);
+                        double raycastSurface = VesselSpawner.CastDownOntoScenery(
+                            vessel.mainBody, vessel.latitude, vessel.longitude, startAlt,
+                            startAlt - bareTerrain + VesselSpawner.SceneryRayStartAboveMeters, out _);
                         if (!double.IsNaN(raycastSurface))
                         {
                             captured = raycastSurface;

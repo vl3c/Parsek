@@ -44,6 +44,12 @@ namespace Parsek.TestCommands
     /// the button is shown, as a player can; <c>jump=always</c> presses it even when hidden
     /// (the block behind the mark); <c>jump=never</c> only reads the button.</para>
     ///
+    /// <para><b>The mod's button.</b> <c>clock=kac</c> (default <c>stock</c>) presses the Jump to
+    /// Ship of the mod Kerbal Alarm Clock instead: its <c>JumpToVessel(target)</c>, the one call
+    /// its alarm window makes, on the running addon. There is no alarm and no dialog, the button is
+    /// never hidden (<c>jumpShown=true alarmId=0</c>), and in FLIGHT the mod switches a moment after
+    /// the press. <c>alarmjump-no-kac</c> when the mod is not running.</para>
+    ///
     /// <para><b>Answer.</b> OK payload, in wire order: <c>targetPid= targetIsGhost=
     /// targetLoaded= alarmId= stockWouldShowJump= jumpShown= decision= jump= pressed= before=
     /// after= switched= sceneLoadRequested= alarmRemoved=</c>. <c>stockWouldShowJump</c> is
@@ -61,6 +67,10 @@ namespace Parsek.TestCommands
         internal const string PidKey = "pid";
         internal const string JumpKey = "jump";
 
+        internal const string ClockKey = "clock";
+        internal const string ClockStock = "stock";
+        internal const string ClockKac = "kac";
+
         internal const string PressShown = "shown";
         internal const string PressAlways = "always";
         internal const string PressNever = "never";
@@ -69,6 +79,8 @@ namespace Parsek.TestCommands
         internal const string TargetArgConflictReason = "alarmjump-target-arg-conflict";
         internal const string PidArgInvalidReason = "alarmjump-pid-arg-invalid";
         internal const string JumpArgInvalidReason = "alarmjump-jump-arg-invalid";
+        internal const string ClockArgInvalidReason = "alarmjump-clock-arg-invalid";
+        internal const string NoKacReason = "alarmjump-no-kac";
         internal const string NoAlarmClockReason = "alarmjump-no-alarm-clock";
         internal const string TargetNotFoundReason = "alarmjump-target-not-found";
         internal const string TargetAmbiguousReason = "alarmjump-target-ambiguous";
@@ -86,6 +98,8 @@ namespace Parsek.TestCommands
             "alarmjump-target-arg-conflict",
             "alarmjump-pid-arg-invalid",
             "alarmjump-jump-arg-invalid",
+            "alarmjump-clock-arg-invalid",
+            "alarmjump-no-kac",
             "alarmjump-no-alarm-clock",
             "alarmjump-target-not-found",
             "alarmjump-target-ambiguous",
@@ -156,6 +170,15 @@ namespace Parsek.TestCommands
                     return JumpArgInvalidReason;
             }
             return null;
+        }
+
+        /// <summary>Parses <c>clock=</c> (exact, lower-case; absent means stock's Alarm Clock).
+        /// Null on success or the refusal reason.</summary>
+        internal static string ParseClock(string rawClock, out bool kac)
+        {
+            kac = string.Equals(rawClock, ClockKac, StringComparison.Ordinal);
+            return rawClock == null || kac || string.Equals(rawClock, ClockStock, StringComparison.Ordinal)
+                ? null : ClockArgInvalidReason;
         }
 
         /// <summary>The target-resolution refusal for a sweep that found

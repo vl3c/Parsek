@@ -171,6 +171,68 @@ namespace Parsek.Tests
             Assert.Empty(WatchMountedCameraRules.ReadShipCameras(null, n => n, CamerasOf));
         }
 
+        // catches: a kerbal in an outside seat or on EVA left out of V's round, a ship's part taken for a
+        // kerbal, or two kerbals sharing one view.
+        [Fact]
+        public void KerbalsOutside_EachGiveAView_NamedAfterThem()
+        {
+            var rover = new ConfigNode("VESSEL");
+            void Part(string name, string pid, string crew)
+            {
+                ConfigNode p = rover.AddNode("PART");
+                p.AddValue("name", name);
+                p.AddValue("persistentId", pid);
+                if (crew != null) p.AddValue("crew", crew);
+            }
+            Part("mk1pod.v2", "10", "Bob Kerman");
+            Part("kerbalEVA", "11", "Jebediah Kerman");
+            Part("seatExternalCmd", "12", null);
+            Part("kerbalEVAfemaleVintage", "13", "Valentina Kerman");
+            Part("kerbalEVAFuture", "14", null);
+
+            List<WatchMountedCamera> found = WatchKerbalView.ReadKerbalCameras(rover, n => n, "Rover", 60f);
+            Assert.Equal(new[] { "11:EVA, Jebediah Kerman", "13:EVA, Valentina Kerman", "14:EVA, Rover" },
+                found.Select(c => c.PartPid + ":" + c.Name).ToArray());
+            Assert.All(found, c => Assert.True(c.IsEyes && c.Cabin == null && c.FovStart == 60f && c.FovMin < 60f && c.FovMax > 60f));
+            Assert.Equal(1, WatchMountedCameraRules.IndexOf(
+                WatchKerbalView.ReadKerbalCameras(rover, n => n, "Rover", 60f), found[1]));
+            // A camera on the same part is another view than his eyes.
+            Assert.False(found[0].SameCameraAs(new WatchMountedCamera { PartPid = 11, ModuleIndex = 0 }));
+            Assert.Empty(WatchKerbalView.ReadKerbalCameras(null, n => n, "Rover", 60f));
+        }
+
+        // catches: V giving two stops for one kerbal, HullcamVDS's own and his eyes.
+        [Fact]
+        public void TheModsCameraOnAKerbal_GivesWayToHisEyes()
+        {
+            var asked = new List<string>();
+            Func<string, IList<WatchMountedCamera>> cameras = WatchKerbalView.ExceptOnKerbals(name =>
+            {
+                asked.Add(name);
+                return new[] { new WatchMountedCamera { Name = name } };
+            });
+            Assert.Null(cameras("kerbalEVASlimSuit"));
+            Assert.Equal("hc.navcam", Assert.Single(cameras("hc.navcam")).Name);
+            Assert.Equal(new[] { "hc.navcam" }, asked);
+        }
+
+        // catches: the head turning past its limits, keeping the last kerbal's turn, or another word turning it.
+        [Fact]
+        public void HisHead_TurnsToItsLimits_AndBackToAhead()
+        {
+            var view = new WatchKerbalView();
+            Assert.True(view.TryTurnHeadToLimit("down", out float pitch, out float yaw));
+            Assert.Equal((70f, 0f), (pitch, yaw));
+            Assert.True(view.TryTurnHeadToLimit("left", out pitch, out yaw));
+            Assert.Equal((70f, -100f), (pitch, yaw));
+            Assert.True(view.TryTurnHeadToLimit("up", out pitch, out yaw));
+            Assert.Equal((-60f, -100f), (pitch, yaw));
+            Assert.False(view.TryTurnHeadToLimit("back", out pitch, out yaw));
+            view.ResetLook();
+            Assert.True(view.TryTurnHeadToLimit("ahead", out pitch, out yaw));
+            Assert.Equal((0f, 0f), (pitch, yaw));
+        }
+
         [Fact]
         public void HullcamModule_IsReadByItsFieldNames()
         {

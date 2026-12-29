@@ -23,8 +23,12 @@ namespace Parsek
     /// the <c>[</c> / <c>]</c> vessel cycle (<c>VesselCycleReFlySwitchPatch</c> on stock
     /// <c>VesselSwitching.Update</c>), the stock alarm dialog's Jump
     /// (<c>AlarmJumpSwitchPatch</c>), the debug console's <c>/switch</c>
-    /// (<c>ConsoleSwitchCommandPatch</c>) and the mod Kerbal Engineer's Switch to Target
-    /// (<c>KerbalEngineerSwitchPatch</c>). <c>FlightGlobals.SetActiveVessel</c> itself is never
+    /// (<c>ConsoleSwitchCommandPatch</c>), the mod Kerbal Engineer's Switch to Target
+    /// (<c>KerbalEngineerSwitchPatch</c>), the mod Easy Vessel Switch's click
+    /// (<c>EasyVesselSwitchClickPatch</c>), the mod Haystack's Go (<c>HaystackGo</c>) and the mod
+    /// Kerbal Alarm Clock's Jump to Ship (<c>KerbalAlarmClockSwitchPatch</c>,
+    /// <c>KerbalAlarmClockJumpPatch</c>).
+    /// <c>FlightGlobals.SetActiveVessel</c> itself is never
     /// gated: stock calls it for an EVA, a board, a dock and an undock, and those are not
     /// switches.
     /// </summary>
@@ -39,6 +43,9 @@ namespace Parsek
         internal const string PathAlarmJump = "alarmJump";
         internal const string PathConsoleSwitch = "consoleSwitch";
         internal const string PathKerbalEngineer = "kerbalEngineer";
+        internal const string PathKerbalAlarmClock = "kerbalAlarmClock";
+        internal const string PathEasyVesselSwitch = "easyVesselSwitch";
+        internal const string PathHaystack = "haystack";
 
         internal const string ReasonNoSession = "noSession";
         internal const string ReasonSessionVessel = "sessionVessel";

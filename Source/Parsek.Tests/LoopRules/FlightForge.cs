@@ -123,6 +123,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Of a base (degrees, metres).</summary>
         internal bool OnGround;
         internal double Lat, Lon, Alt;
+        /// <summary>It is in the record only: the save it is flown in has no such vessel any more.</summary>
+        internal bool Gone;
 
         internal ForgedStation Copy() => (ForgedStation)MemberwiseClone();
     }
@@ -507,6 +509,7 @@ namespace Parsek.Tests.LoopRules
             {
                 conic.State(t, out Vector3d r1, out Vector3d v1);
                 goal.State(t + tof, out Vector3d r2, out Vector3d v2);
+                r2 *= 1.0 + ForgeTransfer.ShakeForTesting;
                 if (t < least || !(tof > 0.0) || !UvLambert.Solve(conic.Mu, r1, r2, tof, true, conic.W, out Vector3d a, out Vector3d b))
                     return double.PositiveInfinity;
                 var c = ForgeConic.FromState(conic.Mu, r1, a, t);

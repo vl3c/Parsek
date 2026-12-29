@@ -194,6 +194,7 @@ namespace Parsek
         private HashSet<uint> spinningParts = new HashSet<uint>();
         private Dictionary<ulong, float> modClipLevels = new Dictionary<ulong, float>();
         private Dictionary<ulong, float> modPoseTargets = new Dictionary<ulong, float>();
+        private Dictionary<ulong, float> modLamps = new Dictionary<ulong, float>();
         private Dictionary<ulong, HeatLevel> animateHeatLevels = new Dictionary<ulong, HeatLevel>();
 
         /// <summary>
@@ -306,6 +307,7 @@ namespace Parsek
         private HashSet<ulong> activeRoboticKeys;
         private Dictionary<ulong, float> lastRoboticPosition;
         private Dictionary<ulong, double> lastRoboticSampleUT;
+        private JointTurnState jointTurns = new JointTurnState();
         private Dictionary<ulong, RoboticMotionWindow> roboticMotionWindows =
             new Dictionary<ulong, RoboticMotionWindow>();
         private HashSet<ulong> loggedRoboticModuleKeys;
@@ -1830,7 +1832,7 @@ namespace Parsek
         public void OnVesselGoOnRails(Vessel v)
         {
             if (!IsRecording) return;
-            if (v != FlightGlobals.ActiveVessel)
+            if (v != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "on-rails-other-vessel",
                     $"OnVesselGoOnRails: ignoring non-active vessel (pid={v?.persistentId})");
@@ -2035,7 +2037,7 @@ namespace Parsek
         public void OnVesselGoOffRails(Vessel v)
         {
             if (!IsRecording) return;
-            if (v != FlightGlobals.ActiveVessel)
+            if (v != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "off-rails-other-vessel",
                     $"OnVesselGoOffRails: ignoring non-active vessel (pid={v?.persistentId})");
@@ -2117,7 +2119,7 @@ namespace Parsek
         public void OnVesselSOIChanged(GameEvents.HostedFromToAction<Vessel, CelestialBody> data)
         {
             if (!IsRecording) return;
-            if (data.host != FlightGlobals.ActiveVessel)
+            if (data.host != BorrowedFocus.FlownVessel())
             {
                 ParsekLog.VerboseRateLimited("Recorder", "soi-other-vessel",
                     $"OnVesselSOIChanged: ignoring non-active vessel (pid={data.host?.persistentId})");
@@ -2182,12 +2184,12 @@ namespace Parsek
         public void OnVesselWillDestroy(Vessel v)
         {
             if (!IsRecording) return;
-            if (FlightGlobals.ActiveVessel == null)
+            if (BorrowedFocus.FlownVessel() == null)
             {
                 ParsekLog.Verbose("Recorder", "OnVesselWillDestroy: no active vessel — skipping");
                 return;
             }
-            if (v != FlightGlobals.ActiveVessel) return;
+            if (v != BorrowedFocus.FlownVessel()) return;
             if (v.persistentId != RecordingVesselId) return;
 
             // Finalize in-progress orbit segment if on rails

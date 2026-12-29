@@ -13,7 +13,7 @@ namespace Parsek
         private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
             bool atAMoon, in ClockOfTheTurn clock,
-            double firstArrivalShiftSeconds)
+            double firstArrivalShiftSeconds, in SpeedLimits limits)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
@@ -30,6 +30,7 @@ namespace Parsek
                 WaitSecondsOf = clock.WaitSecondsOf,
                 LandsEverySeconds = clock.LandsEverySeconds,
                 FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
+                Limits = limits,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 

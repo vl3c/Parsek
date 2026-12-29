@@ -95,8 +95,9 @@ namespace Parsek.TestCommands
     /// </list>
     ///
     /// <para>GRAMMAR: <c>EvaMove mode=jetpack|walk dir=forward|back|left|right|up|down
-    /// seconds=&lt;0.1..30&gt; [stow=true|false]</c>. <c>up</c> / <c>down</c> are jetpack only;
-    /// <c>stow</c> is jetpack only (default false). The direction is the kerbal's own frame at
+    /// seconds=&lt;0.1..30&gt; [stow=true|false] [lamp=on|off]</c>. <c>up</c> / <c>down</c> are jetpack only;
+    /// <c>stow</c> is jetpack only (default false). <c>lamp</c> switches the helmet lamp as he sets off, by the
+    /// call the lights key makes (<c>KerbalEVA.ToggleLamp</c>), unless it already is as asked. The direction is the kerbal's own frame at
     /// the arm, frozen in world space for the whole move, so a burst and its reverse cancel
     /// even if the kerbal turns. TWO-PHASE, RequiresFlight with the not-eva defer.</para>
     ///
@@ -115,8 +116,9 @@ namespace Parsek.TestCommands
         internal const string DirKey = "dir";
         internal const string SecondsKey = "seconds";
         internal const string StowKey = "stow";
+        internal const string LampKey = "lamp";
 
-        internal static readonly string[] ArgKeys = { "mode", "dir", "seconds", "stow" };
+        internal static readonly string[] ArgKeys = { "mode", "dir", "seconds", "stow", "lamp" };
         internal static readonly string[] ModeValues = { "jetpack", "walk" };
         internal static readonly string[] DirValues = { "forward", "back", "left", "right", "up", "down" };
 
@@ -137,6 +139,7 @@ namespace Parsek.TestCommands
         internal const string DirInvalidReason = "evamove-dir-invalid";
         internal const string SecondsInvalidReason = "evamove-seconds-invalid";
         internal const string StowInvalidReason = "evamove-stow-invalid";
+        internal const string LampInvalidReason = "evamove-lamp-invalid";
         internal const string NotEvaReason = "evamove-not-eva";
         internal const string NoJetpackReason = "evamove-no-jetpack";
         internal const string NoFuelReason = "evamove-no-fuel";
@@ -158,6 +161,7 @@ namespace Parsek.TestCommands
             "evamove-dir-invalid",
             "evamove-seconds-invalid",
             "evamove-stow-invalid",
+            "evamove-lamp-invalid",
         };
 
         internal static readonly string[] Reasons =
@@ -187,10 +191,19 @@ namespace Parsek.TestCommands
             internal EvaMoveDir Dir;
             internal double Seconds;
             internal bool Stow;
+            /// <summary>What the helmet lamp is to be; null leaves it.</summary>
+            internal bool? Lamp;
+        }
+
+        /// <summary>Parses the OPTIONAL <c>lamp=</c>; the refusal reason, or null.</summary>
+        internal static string TryParseLamp(string raw, out bool? lamp)
+        {
+            lamp = raw == "on" ? true : raw == "off" ? false : (bool?)null;
+            return raw == null || lamp.HasValue ? null : LampInvalidReason;
         }
 
         /// <summary>
-        /// Parses the four args, fail-closed and case-sensitive (a lenient parse would accept
+        /// Parses the args but <c>lamp</c> (<see cref="TryParseLamp"/>), fail-closed and case-sensitive (a lenient parse would accept
         /// a spelling the harness validator rejects). Returns the refusal reason, or null.
         /// </summary>
         internal static string TryParseArgs(string mode, string dir, string seconds, string stow, out Args args)

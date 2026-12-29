@@ -78,6 +78,8 @@ namespace Parsek
                 case PartEventType.RoboticMotionStarted:
                 case PartEventType.RoboticPositionSample:
                 case PartEventType.RoboticMotionStopped:
+                case PartEventType.RoboticSpinRate:
+                case PartEventType.DockedEndSwitched:
                 case PartEventType.ParachuteSemiDeployed:
                 case PartEventType.ParachuteRepacked:
                 case PartEventType.DeployableBroken:
@@ -160,6 +162,8 @@ namespace Parsek
                 case SegmentEventType.CrossBodyTeleport:  // a split-rule fence, not a change of the vessel's shape
                 case SegmentEventType.HeldPartPose:       // a part the kerbal holds while placing it; drawn beside him, not part of him
                 case SegmentEventType.HeldPartReleased:
+                case SegmentEventType.CableHeld:          // a line or cable drawn between two ships, no part of either
+                case SegmentEventType.CableReleased:
                     return false;
 
                 default:
@@ -217,6 +221,39 @@ namespace Parsek
                 message: $"HasGhostingTriggerEvents: rec={rec.RecordingId} found={result} (scanned {partCount} part events, {segCount} segment events)");
 
             return result;
+        }
+
+        /// <summary>
+        /// The chain walker's check, whether a recording claims its vessel: as
+        /// <see cref="HasGhostingTriggerEvents"/>, but a mod part's lights that are an animation clip
+        /// (<see cref="LightOnlyClips"/>) are lights, and a trailer hitch (<see cref="HitchBend"/>) settles
+        /// by itself: neither claims anything (design 12.6). Asked afresh
+        /// on every walk; it changes no recording. The optimizer keeps asking the other one, which
+        /// counts such a clip as the deploy it is recorded as: with this answer it would join or cut
+        /// rows that are already committed.
+        /// </summary>
+        internal static bool ChangesTheVessel(Recording rec)
+        {
+            if (!HasGhostingTriggerEvents(rec))
+                return false;
+
+            if (rec.SegmentEvents != null)
+                for (int i = 0; i < rec.SegmentEvents.Count; i++)
+                    if (IsGhostingSegmentEvent(rec.SegmentEvents[i].type))
+                        return true;
+
+            if (rec.PartEvents != null)
+                for (int i = 0; i < rec.PartEvents.Count; i++)
+                    if (IsGhostingTrigger(rec.PartEvents[i].eventType)
+                        && !HitchBend.IsSwing(rec.PartEvents[i])
+                        && !LightOnlyClips.IsLightEvent(rec.PartEvents[i], rec))
+                        return true;
+
+            ParsekLog.VerboseOnChange("ChainWalker",
+                identity: $"lights-or-swing-only|{rec.RecordingId}",
+                stateKey: "lights-or-swing-only",
+                message: $"ChangesTheVessel: rec={rec.RecordingId} only switched lights that are an animation clip, or swung a trailer hitch - claims nothing");
+            return false;
         }
     }
 }

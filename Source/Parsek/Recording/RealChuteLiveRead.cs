@@ -25,26 +25,26 @@ namespace Parsek
     internal static class RealChuteLiveRead
     {
         internal const string CanopyListFieldName = "parachutes";
-        internal const string CanopyStateFieldName = "depState";
-        internal const string CanopyDeployAltFieldName = "deploymentAlt";
-        internal const string CanopyPreDeployedDiameterFieldName = "preDeployedDiameter";
-        internal const string CanopyDeployedDiameterFieldName = "deployedDiameter";
+        internal const string CanopyStateFieldName = RealChuteNode.StateName;
+        internal const string CanopyDeployAltFieldName = RealChuteNode.DeployAltName;
+        internal const string CanopyPreDeployedDiameterFieldName = RealChuteNode.PreDeployedDiameterName;
+        internal const string CanopyDeployedDiameterFieldName = RealChuteNode.DeployedDiameterName;
         internal const string CanopyPreDeploymentSpeedFieldName = "preDeploymentSpeed";
-        internal const string CanopyDeploymentSpeedFieldName = "deploymentSpeed";
-        internal const string CanopyTimeFieldName = "time";
+        internal const string CanopyDeploymentSpeedFieldName = RealChuteNode.DeploymentSpeedName;
+        internal const string CanopyTimeFieldName = RealChuteNode.TimeName;
 
         private const BindingFlags InstanceFields =
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
         /// <summary>
-        /// Pure: is <paramref name="type"/> RealChute's module type (by name, itself or a base
-        /// type)? Matched by name because Parsek does not reference RealChute.
+        /// Pure: is <paramref name="type"/> RealChute's module type, or Ferram's cut-down one (by
+        /// name, itself or a base type)? Matched by name because Parsek references neither.
         /// </summary>
         internal static bool IsRealChuteModuleType(Type type)
         {
             for (Type t = type; t != null; t = t.BaseType)
             {
-                if (string.Equals(t.Name, ParachuteProtoModuleRead.RealChuteModuleName, StringComparison.Ordinal))
+                if (ParachuteProtoModuleRead.IsCanopyModuleName(t.Name))
                     return true;
             }
             return false;
@@ -72,6 +72,8 @@ namespace Parsek
                 failure = "module-null";
                 return false;
             }
+            if (FerramChuteRead.IsModuleType(module.GetType()))
+                return FerramChuteRead.TryBuildLiveNode(module, out node, out failure);
             FieldInfo listField = module.GetType().GetField(CanopyListFieldName, InstanceFields);
             if (listField == null)
             {
@@ -137,6 +139,13 @@ namespace Parsek
             {
                 failure = "module-null";
                 return false;
+            }
+            if (FerramChuteRead.IsModuleType(module.GetType()))
+            {
+                string state = FerramChuteRead.ReadLiveState(module, out failure);
+                if (state == null) return false;
+                states.Add(state);
+                return true;
             }
             FieldInfo listField = module.GetType().GetField(CanopyListFieldName, InstanceFields);
             if (listField == null)

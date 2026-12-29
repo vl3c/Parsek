@@ -92,6 +92,10 @@ namespace Parsek
     // events.
     public partial class FlightRecorder
     {
+        /// <summary>The part name of a shutdown the recorder writes for an engine that still burns when it
+        /// closes a row (saved in recordings, so it stays). Such an engine did not stop.</summary>
+        internal const string TerminalEventPartName = "unknown";
+
         internal static List<(Part part, ModuleEngines engine, int moduleIndex)> CacheEngineModules(Vessel v)
         {
             var result = new List<(Part, ModuleEngines, int)>();
@@ -116,16 +120,10 @@ namespace Parsek
             return result;
         }
 
-        internal static ulong EncodeEngineKey(uint pid, int moduleIndex)
-        {
-            return ((ulong)pid << 8) | (uint)moduleIndex;
-        }
+        internal static ulong EncodeEngineKey(uint pid, int moduleIndex) => PartModuleKey.Encode(pid, moduleIndex);
 
         internal static void DecodeEngineKey(ulong key, out uint pid, out int moduleIndex)
-        {
-            pid = (uint)(key >> 8);
-            moduleIndex = (int)(key & 0xFF);
-        }
+            => PartModuleKey.Decode(key, out pid, out moduleIndex);
 
         /// <summary>
         /// Emits synthetic EngineShutdown, RCSStopped, and RoboticMotionStopped events
@@ -209,7 +207,7 @@ namespace Parsek
                         ut = finalUT,
                         partPersistentId = pid,
                         eventType = PartEventType.EngineShutdown,
-                        partName = "unknown",
+                        partName = TerminalEventPartName,
                         moduleIndex = midx
                     });
                     ParsekLog.Verbose(logTag,

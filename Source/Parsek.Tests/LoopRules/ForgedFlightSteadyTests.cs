@@ -10,7 +10,9 @@ namespace Parsek.Tests.LoopRules
     /// <summary>
     /// A made-up flight a lane flies comes out the same on every machine. The lane's times are worked out on one (mono) and flown
     /// on another (Windows), whose last digits differ; where the search for the flight's times hangs on them, the game flies another
-    /// flight than the lane waits for (FFL-101, 2026-12-25: 670 s apart). Here a rounding error is put on every edge place.
+    /// flight than the lane waits for (FFL-101, 2026-12-25: 670 s apart). Here a rounding error is put on every edge place, and on
+    /// the place a ship meets a station that already flies. A second or so is left over there (PP-137, 2026-12-29_0353: 1.1 s), so a
+    /// lane pins such a dock to a few seconds.
     /// </summary>
     [Collection("Sequential")]
     public class ForgedFlightSteadyTests : IDisposable
@@ -26,28 +28,34 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ForgetSearches();
         }
 
-        /// <summary>The flights with stock planets the committed lanes fly.</summary>
+        /// <summary>The flights the committed lanes fly, with stock planets and 2.5 times larger ones.</summary>
         public static IEnumerable<object[]> Flown()
         {
             string lanes = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "harness", "scenarios"));
             return Directory.GetFiles(lanes, "*.toml")
                 .SelectMany(f => Injected.Matches(File.ReadAllText(f)).Cast<Match>().Select(m => m.Groups[1].Value))
-                .Distinct().Intersect(ForgedFlights.Names).OrderBy(n => n, StringComparer.Ordinal).Select(n => new object[] { n });
+                .Distinct().Where(n => ForgedFlights.Names.Contains(n) || ForgedSave.IsRescaled(ForgedSave.Prefix + n)).OrderBy(n => n, StringComparer.Ordinal).Select(n => new object[] { n });
         }
 
         [Theory]
         [MemberData(nameof(Flown))]
         public void ARoundingErrorChangesNoFlight(string name)
         {
-            using LoopWorld world = LoopWorld.Stock();
-            double End(double shake)
+            using LoopWorld world = ForgedSave.World(ForgedSave.Prefix + name);
+            List<double> Flight(double shake)
             {
                 ForgeTransfer.ShakeForTesting = shake;
-                return ForgedFlights.Make(world, name).EndUT;
+                ForgedFlight f = ForgedSave.Flight(ForgedSave.Prefix + name, world);
+                return f.Itinerary.Select(e => e.UT).Concat(new[] { f.EndUT }).ToList();
             }
-            double end = End(0.0);
+            List<double> flown = Flight(0.0);
             foreach (double shake in new[] { 1e-14, -1e-14 })
-                Assert.InRange(End(shake) - end, -1.0, 1.0);
+            {
+                List<double> shaken = Flight(shake);
+                Assert.Equal(flown.Count, shaken.Count);
+                for (int i = 0; i < flown.Count; i++)
+                    Assert.InRange(shaken[i] - flown[i], -2.0, 2.0);
+            }
         }
 
         // The same for the plan made of the flight: where nothing but the last digits tells two ways to fly a launch apart, the game
@@ -76,10 +84,10 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight.ResetProduct();
             LoopFlight.ForgetSearches();
-            using (LoopWorld world = LoopWorld.Stock())
+            using (LoopWorld world = ForgedSave.World(ForgedSave.Prefix + name))
             {
                 ForgeTransfer.ShakeForTesting = shake;
-                GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, name, route: false).Unit;
+                GhostPlaybackLogic.LoopUnit unit = ForgedFlights.Play(world, ForgedSave.Flight(ForgedSave.Prefix + name, world), false).Unit;
                 var plan = new List<double>();
                 for (long launch = 0; launch < 2; launch++)
                 {

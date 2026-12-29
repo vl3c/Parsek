@@ -276,7 +276,7 @@ namespace Parsek
         private static OverlapRepointOutcome TryRepointOverlapInstance(
             int recIdx, Recording rec, long fromCycle, long toCycle,
             double effUT, double loopEpochShiftSeconds,
-            bool liveLaunchMatchedAnchorOfActiveMember)
+            bool liveLaunchMatchedAnchorOfActiveMember, List<OrbitSegment> copyWindowSegments = null)
         {
             if (!overlapInstanceVessels.TryGetValue((recIdx, fromCycle), out Vessel vessel)
                 || vessel == null
@@ -311,6 +311,8 @@ namespace Parsek
             if (source != TrackingStationGhostSource.Segment
                 && source != TrackingStationGhostSource.EndpointTail)
                 return OverlapRepointOutcome.NeedsRebuild;
+            if (!TrySelectCopyWindowSegment(copyWindowSegments, effUT, segment, out segment))
+                return OverlapRepointOutcome.NoSource;
 
             string logContext = string.Format(ic,
                 "overlap instance rec=#{0} cycle={1} (source={2}, repointed from cycle {3})",
