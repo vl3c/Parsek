@@ -106,7 +106,7 @@ namespace Parsek.Tests.Race
             string reason = ParsekRaceBoot.RefuseStart(game, "SPACECENTER",
                 asked => ParsekRaceContentGate.Judge(null, asked, true, true, null, new InMemoryRaceFolder(), null, out _));
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table();
-            Assert.Equal("content-differs Hale is not in this game. Sarnus is not in this game. Eeloo's radius (280000, stock 210000, and 11 more). "
+Assert.Equal("content-differs Eeloo's radius (280000, stock 210000, and 12 more). Hale is not in this game. Sarnus is not in this game. "
                 + "All players need the same planets.", reason);
             ParsekLog.Warn("Race", "Race load refused: reason=" + reason + " path=MAINMENU->SPACECENTER save=fresh-sandbox");
         }
@@ -172,7 +172,7 @@ namespace Parsek.Tests.Race
             return string.Join("\n", log) + "\n";
         }
 
-        private static void Cells()
+        private void Cells()
         {
             Race9LaneLogTests.Line("RaceSitesInGameTests.cs", "RaceSitesInGame", "CheckHome: slot=", "1", " cameraAboveSpaceCenter=", "459.00", " altitudeInitial=", "-111.70");
             foreach (string category in new[] { "RaceSites", "SpaceRace" })
@@ -182,7 +182,7 @@ namespace Parsek.Tests.Race
             Race9LaneLogTests.Line(ladder, tag, "LadderMembersExistInStock: rows=", "126", " found=", "160", " wrong=", "0", " absentBodies=", "0", " paid=", "160",
                 " otherPay=", "9", " stockPay=", "false", " added=", "9", " changedBodies=", "1");
             RaceContentTable table;
-            Assert.True(RaceContentTables.TryGet(RaceSession.Current.Manifest.ContentTableId, out table));
+            Assert.True(RaceContentTables.TryGet(links[Bob].ContentTableId, out table));
             foreach (LadderMilestone row in LadderWorlds.Rows(table))
                 Race9LaneLogTests.Line(ladder, tag, "LadderMembersExistInStock: added ", row.Id, "=", row.Points.ToString());
         }

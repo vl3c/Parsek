@@ -4136,11 +4136,25 @@ scrolled out of sight; a page that scrolls shows it above the buttons now.
 Flown green 2026-12-24: RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
 
 Owed: the page seen on a KSP with many mods (the
-list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
-with a part pack does not exist among the harness profiles.
+list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points, which no lane does yet.
 
 Gates: `RaceModsTests`, `RaceGameTableTests`, `RaceModdedGameTests`, `Race29LaneLogTests`, `RaceSetupFormTests`,
 `RaceSetupDialogTests`, `TestCommandRaceSetupTests`; the harness's `test_racefolder.py` and `test_raceoverlay.py`.
+
+---
+
+## MP-PLANET-MODS: a multiplayer game can have the planets of a planet mod, the same for every player [BUILT 2026-12-29, branch `mp/planet-mods`; owner's ruling of 2026-12-29; multiplayer R7-17, design 7.2 and 7.9]
+
+Before, any KSP with Kopernicus was refused as a changed Kerbin. Now what counts is Kerbin itself; every other planet is the one of the KSP
+the game was made on, and who has others cannot join or load. Added planets give points by stock's formula.
+
+- **Refused still:** a pack that changes Kerbin (a rescale), KSCSwitcher.
+- **Not seen:** a height map whose picture was changed under the same name; a mod that shapes the ground by code of its own.
+- **A game made before with planets of a mod** cannot exist: Kopernicus was refused.
+- Owed: the flights of RACE-62 (new), RACE-16 (moved to `modded-rescale`) and RACE-9 (KSP's own 17 places against a running game). Other packs
+  than Outer Planets Mod are not tried.
+
+Gates: `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `SitePlacementMathTests`, `Race62LaneLogTests`, `RefusedLoadLaneLogTests`.
 
 ---
 

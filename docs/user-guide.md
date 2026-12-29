@@ -518,6 +518,8 @@ Up to four players fly in the same solar system, each in their own time and in t
 1. Accept the folder in the same program and wait until it is on your PC. In Google Drive, first add a shortcut to the shared folder to your My Drive on the website; then open that folder in Windows Explorer and copy its path from the address bar. Set the folder to always stay on your PC.
 2. Pick **Start New**, **Multiplayer**, **Join a game** and give the path of the folder on your PC. It is usually another path than the creator's.
 
+**Planet mods.** A game made with a planet mod installed, such as Outer Planets Mod, is played with its planets, and each added planet and moon gives points like KSP's own. A game made without one has KSP's planets. All players need the same planets: with others you cannot join, and the message names what differs. A mod that changes Kerbin, or makes all planets larger, cannot be used in a multiplayer game.
+
 **Go on another day** with **Multiplayer**, **Continue a game**, or with Resume Saved.
 
 **Keep a copy of your save.** The shared folder holds your flights, milestones and flags, not your save. Copy the save's folder to a safe place now and then. To move to another PC, copy it into the `saves` folder there and use **Continue a game**.

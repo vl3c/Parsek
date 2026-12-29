@@ -2177,7 +2177,8 @@ What a move changes, at the scene request except where it says otherwise (as bui
   leaves the camera 120 m low.
 - *The Space Center camera* keeps the height it has above the stock KSC, 55 to 490 m too high at the
   other sites. Parsek lowers it in every Space Center scene and places it at once, because the camera
-  does not move by itself while a dialog is open.
+  does not move by itself while a dialog is open. With Kopernicus installed stock's camera starts at the site's own
+  height, so Parsek leaves it (R7-17).
 - *The ground*: each of sites 1 to 3 is a copy of the patch that flattens the stock KSC, with another
   place, angle and height. Site 0's stock patch stays where it is in every game, and every race save,
   whatever its home site, has all three copies. No terrain restart is needed: stock starts the terrain

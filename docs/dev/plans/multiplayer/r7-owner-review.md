@@ -392,6 +392,25 @@ Owner: "we need notification messages in the color of the player when they do so
   todo MP-CLOCK-SET-BACK-AFTER-END).
 - **Size:** L. **Depends on:** the end-date messages. **PC:** a lane.
 
+### R7-17 A game with the planets of a mod
+
+- **Status:** ruled by the owner on 2026-12-29 (design section 0), built 2026-12-29 (todo MP-PLANET-MODS). Lanes RACE-62, RACE-16 and RACE-9: not flown yet.
+- **What the player gets:** design 7.2 "Every player has the same planets" and "What makes two planets the same", 7.9 "The planets of a planet mod", case 24.
+- **What was wrong:** every KSP with Kopernicus was refused as a changed Kerbin, though most packs leave Kerbin as it is.
+- **As built:**
+  - `KerbinFingerprint` refuses by what is measured on Kerbin. KSCSwitcher is the one mod still refused by name, since it moves the space center later.
+  - `RacePlanetPlace` (parent, orbit angles, start, ground) beside the values of `RaceWorldValues`, compared by `RaceContentCheck` as before. `Stock` holds KSP's 17,
+    which the shipped table means; the in-game cell `ContentProbeMatchesRnD` of RACE-9 holds them to a running game.
+  - `PlanetGround` hashes, from the loaded `Kopernicus` config, the terrain mods that move the ground. Which ones are only looks was read in KSP's
+    decompiled `PQSMod_*` classes: those that never write `vertHeight`.
+  - `RaceGameTable` takes every planet but Kerbin from the creator; a game's `content.cfg` has a `place` line for each.
+  - `LadderWorlds` adds the rows of the added planets, from the game's table alone, so every player has the same points.
+  - `SitePlacementMath.CameraDrop`: Kopernicus' patch of `SpaceCenterCamera2.Start` puts the camera at the space center's height, so it is not lowered twice.
+- **Filled in from the ruling,** for the owner to change until the release: the points of added planets, stock's rows untouched, no extra entries for added planets,
+  packs that change Kerbin refused.
+- **Proof:** `RacePlanetPlaceTests`, `PlanetGroundTests`, `LadderWorldsTests`, `KerbinFingerprintTests`, `Race62LaneLogTests`; the lanes above.
+- **Size:** M. **Depends on:** R1-28, R2-02, R7-04. **PC:** three lanes.
+
 ### R7-11 A multiplayer save opens only with Parsek
 
 Owner: "multiplayer saves should only be able to be opened with Parsek".
