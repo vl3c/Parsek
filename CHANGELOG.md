@@ -16,6 +16,8 @@ Not released yet.
   of new flights. On EVA the Y key is the mod's. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **KAS links are drawn on replays:** pipes, winch cables and hoses between two ships, or to the
   kerbal who carries the connector. New flights only. (KSP-TETHERS-NOT-ON-REPLAYS)
+- **With Kerbal OverEngineering, replayed ships keep the paint of their stock parts.** The mod
+  itself is not tested with Parsek. (KOE-STRIPS-GHOST-PART-TEXTURES)
 - **With FreeIva, Y in the cabin view no longer opens the Parsek windows** as well as leaving the
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **After high warp or a load every looped and supply ship on its way is drawn again,** not only the

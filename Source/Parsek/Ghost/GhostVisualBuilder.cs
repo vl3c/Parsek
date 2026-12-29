@@ -1156,6 +1156,7 @@ namespace Parsek
             roboticInfos = null;
             colorChangerInfos = null;
             compoundPartInfo = null;
+            EmptiedPartTextures.AskFor(prefab, partName);
             // A procedural part: everything below reads a hidden copy in the player's shape instead.
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
