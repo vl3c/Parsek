@@ -2617,7 +2617,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 ## BLUEDOG-DEPTH-MASKS-NOT-JUDGED: 22 pictures of Bluedog parts with an opening are taken and not judged [FOUND 2026-12-23 in PP-34; test tooling, no fault of the game seen, low; OPEN]
 
 - The pack hides what lies behind an opening (a docking port, a nozzle, an airlock) with a module of its own, `ModuleBdbDepthMask`. The sweep photographs each part alone, as the root of a ship, where such a mask does not work and hides the inside too. For ReStock's module `PartParityDepthMaskRepair` puts that right; Bluedog's has other members (`members-missing`), so the case ends as the setup fault `depth-mask-unrepaired`.
-- 20 cases of PP-34 and 2 of PP-35 (`bluedog.mariner.louver`, `bluedog.pioneer.mediumlouver`), the same ones in every flight since the first (`2026-12-23_0501`). They are on the lanes' `notRun` lists, so a lane does not stop on them, and would not see a new fault on them either.
+- 20 cases of PP-34, the same in every flight since the first (`2026-12-23_0501`), and 2 of PP-35 on 2026-12-29 (`bluedog.mariner.louver`, not judged on 2026-12-25 either, and `bluedog.pioneer.mediumlouver`, which that sweep had for the first time). They are on the lanes' `notRun` lists, so a lane does not stop on them, and would not see a new fault on them either.
 - Looked at by eye 2026-12-29 (21 of the 22 pictures; the 22nd is the twin of another): part and replay are alike but for the view into the opening, where the replay shows the inside and the test's part a hole or the white mask itself.
 - Fix, if wanted: read the module's source for its member names and let the repair know them.
 

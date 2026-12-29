@@ -145,7 +145,8 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
                        why: Dict[str, str], stamp: str) -> Tuple[Dict, List[str]]:
     """(the label's section from the flights that were read, newest last; the failing cases no
     ``why`` pattern gives a reason). What fails is what the newest one shows; an older one only
-    widens the size of a fail both have and takes out a wisp of an effect it does not show."""
+    widens the size of a fail both have and takes out a wisp of an effect it does not show;
+    a case it measured is not excused."""
     _run, manifest, sidecars = runs[-1]
     planned = planned_cases(manifest)
     fails: Dict[str, Dict[str, Optional[float]]] = {}
@@ -184,6 +185,10 @@ def build_read_section(runs: Sequence[Tuple[str, Dict, Dict[str, Optional[Dict]]
                 judged[cid] = [n for n in judged[cid] if len(newest[n]) > 1 or n in judged_layers(cv)]
                 if not judged[cid]:
                     del judged[cid]
+    # What an older flight could measure was lost by chance and stays asked for.
+    not_run = [cid for cid in not_run if not any(
+        isinstance(older.get(cid), dict) and pp.judge_case(older[cid]).verdict != pp.VERDICT_ERROR
+        for _r, _m, older in runs[:-1])]
     used = {p: t for p, t in why.items() if any(fnmatch.fnmatchcase(c, p) for c in fails)}
     section = {
         "runs": [r for r, _m, _s in runs], "writtenUtc": stamp, "cases": len(planned),

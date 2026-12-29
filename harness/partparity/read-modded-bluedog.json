@@ -4,7 +4,7 @@
   "labels": {
     "pp34all": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:01Z",
+      "writtenUtc": "2026-12-29T17:39:14Z",
       "cases": 260,
       "notRun": ["bluedog.apollo.dockingspotlight--textureswitchpaint-default--acc60a72", "bluedog.apollo.feetshield--textureswitchpaint-boilerplate--49921c56", "bluedog.gemini.magnetometer--default--37788897", "bluedog.jupiter.vernier--default--160952ae", "bluedog.mariner.louver--meshswitchtype-mariner-8-9--c0207f58", "bluedog.ranger.engine--default--4f658a1b", "bluedog.x15.aerocamera--default--37c7957e"],
       "judged": {},
@@ -21,7 +21,7 @@
     },
     "pp34cen": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:14Z",
       "cases": 6,
       "notRun": [],
       "judged": {},
@@ -30,7 +30,7 @@
     },
     "pp34gem": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 57,
       "notRun": ["bluedog.gemini.inflatableairlock--default--4eea5afa", "bluedog.gemini.lunarrecon.antenna--default--92fc1431", "bluedog.gemini.magnetometer--default--37788897", "bluedog.gemini.oamsthruster--default--f63d6024", "bluedog.gemini.radialattachpoint--default--3b773f0b", "bluedog.gemini.spectrometer--default--c8e25346"],
       "judged": {},
@@ -39,7 +39,7 @@
     },
     "pp34mer": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 12,
       "notRun": [],
       "judged": {},
@@ -52,7 +52,7 @@
     },
     "pp34pkm": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 4,
       "notRun": [],
       "judged": {},
@@ -61,7 +61,7 @@
     },
     "pp34psm": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 6,
       "notRun": [],
       "judged": {},
@@ -70,16 +70,16 @@
     },
     "pp34saf": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:02Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 38,
-      "notRun": ["bluedog.strawman.bus.saf--default--9348335f"],
+      "notRun": [],
       "judged": {},
       "why": {},
       "fails": {}
     },
     "pp34sat": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:03Z",
+      "writtenUtc": "2026-12-29T17:39:15Z",
       "cases": 88,
       "notRun": ["bluedog.saturn.s1d.parachute--default--a78bed14", "bluedog.saturn.s4.enginemount--default--4336b795", "bluedog.saturn.sidedockingport--default--86057806"],
       "judged": {},
@@ -88,7 +88,7 @@
     },
     "pp34sky": {
       "runs": ["2026-12-23_0602_PP-34-part-parity-bluedog-stowed", "2026-12-29_1654_PP-34-part-parity-bluedog-stowed"],
-      "writtenUtc": "2026-12-29T17:31:03Z",
+      "writtenUtc": "2026-12-29T17:39:16Z",
       "cases": 65,
       "notRun": ["bluedog.skylab.parasol--default--fdd528fe", "bluedog.skylab.powermodule.berthing.active--default--7deef650", "bluedog.skylab.powermodule.berthing.passive--default--beee4b73", "bluedog.skylab.rap--default--833c03ab"],
       "judged": {},

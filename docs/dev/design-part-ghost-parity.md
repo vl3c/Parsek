@@ -7564,7 +7564,8 @@ baseline section keeps the bands; a label with neither reds an armed lane.
 
 **Writing one.** `tools/part_parity_baseline.py read --label L --why 'CASES=TEXT' <sweep dir>` takes what
 the newest flight shows; an older one given with it only widens the sizes, and takes a wisp
-of smoke off `judged` that one view shows now and none did then. It writes nothing while a failing case has
+of smoke off `judged` that one view shows now and none did then. A case it measured is not excused
+(`notRun`) when the newest one lost it. It writes nothing while a failing case has
 no reason. The steps are in `harness/partparity/README.md`.
 
 **Measured** on 253 archived sweeps of 107 labels, 2026-12-21 to 2026-12-29. Two flights of one label

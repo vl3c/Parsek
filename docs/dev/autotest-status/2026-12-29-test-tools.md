@@ -24,7 +24,8 @@ flights still owed are at the end.
 - **PP-34, PP-53 and PP-54 armed too**, off their flights on 46a951369d (`2026-12-29_1654`, `_1715`,
   `_1722`): PP-53 and PP-54 have no fail in 488 cases; PP-34 has four known ones of 536. Its 20 setup
   faults are the pack's own depth masks, the same 20 as in both flights of 2026-12-23 (todo
-  BLUEDOG-DEPTH-MASKS-NOT-JUDGED).
+  BLUEDOG-DEPTH-MASKS-NOT-JUDGED). A 21st, the Strawman bus fairing, broke up a second after it was set
+  out, once in three flights: it is not excused, so a flight that loses it reads INVALID.
 - **PP-35 fell on the test, not on the replay**: the Voyager scan platform turns to the planet the ship is
   at, and the sweep never told its ghosts which one that is (`PartParityStateDriver.TellPlanet` does now).
 
