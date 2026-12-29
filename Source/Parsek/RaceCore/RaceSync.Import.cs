@@ -55,6 +55,7 @@ namespace Parsek
             rivals.Step(result);
             if (!rivals.IsConcludedAt(inputs.Memory.Shared) || !rivals.TakeFirstOnesAnswered() && wasConcluded)
                 return false;
+            inputs.Memory.RivalsSeen = true;
             FillBoard(ports, inputs, result);
             return true;
         }

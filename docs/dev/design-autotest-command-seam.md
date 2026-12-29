@@ -6676,7 +6676,7 @@ before a race is joined, so that the new race save never sees a rival. `RaceSetu
 `changed`.
 
 **`clock` (R7-16).** Sets how far the clock a multiplayer game reads (`RaceClock`) is ahead of the PC's: whole seconds, 0 to a year. The end of a
-game is a real date, so this lets it pass without a wait of days. It holds for the process, across loads, and `ahead=0` takes it back. The game's dates, stock's clock and
+game is a real date, so this lets it pass without a wait of days. A date (`2026-12-22T18:45:00Z`) sets the clock to that time, also backwards (RACE-61). It holds for the process, across loads, and `ahead=0` takes it back. The game's dates, stock's clock and
 the files' own times are not touched; what is shared meanwhile is stamped with the moved time, so only a lane's own folder may see it. OK payload: `action`, `ahead`, `now` (the time the
 game reads from now on). REJECTED `racecommand-ahead-arg-invalid` for anything else.
 

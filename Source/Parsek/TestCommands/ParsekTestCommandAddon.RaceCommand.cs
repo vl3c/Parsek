@@ -100,7 +100,7 @@ namespace Parsek.TestCommands
         {
             TimeSpan ahead = TimeSpan.Zero;
             string reason = raw == null ? TestCommandRaceCommand.MissingArgReason + " " + TestCommandRaceCommand.AheadKey
-                : !TestCommandRaceCommand.TryParseAhead(raw, out ahead) ? TestCommandRaceCommand.AheadInvalidReason : null;
+                : !TestCommandRaceCommand.TryParseAhead(raw, DateTime.UtcNow, out ahead) ? TestCommandRaceCommand.AheadInvalidReason : null;
             if (reason != null)
             {
                 ParsekLog.Warn(Tag, "racecommand clock rejected reason=" + reason);

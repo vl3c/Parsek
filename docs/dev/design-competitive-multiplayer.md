@@ -892,6 +892,10 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
   playerId: string          - must match the subtree
   exportedRealTime: string  - the writer's clock when the newest change in it was
                               first seen (6.5)
+  lastByClock: string       - optional: the writer's clock was found to be slow after
+                              an end, so the date above is the latest one known; this
+                              is the date of the writer's newest standing that has it
+                              from the clock (7.10)
   prevSeq: int              - the seq of the standing prevHash names (empty for the
                               first); with it a pruned older standing ("history
                               incomplete") is told apart from another file under
@@ -1419,7 +1423,8 @@ ghost lane is section 15 (15.4 to 15.6).
 
 Real-time stamps use the fixed-width invariant format `yyyy-MM-ddTHH:mm:ssZ` (UTC), compared
 after parsing. A standing whose stamp does not parse is refused. A standing is stamped with the
-writer's PC clock as it is, read when the newest change in it was first seen (7.5). The share number
+writer's PC clock as it is, read when the newest change in it was first seen (7.5); the one
+exception is a clock found to be slow after an end (7.10, "A clock set back"). The share number
 (`seq`), never the stamp, says which of a player's standings is newer, so a stamp lower than the one
 before it is a good stamp.
 
@@ -1435,7 +1440,8 @@ carries the date its own clock showed, and since a share is her complete state, 
 with a right clock holds that evening too. If she plays nothing more, the game writes one share
 with nothing new to say: a new standing is also written when the player's newest one is stamped
 more than 5 minutes in the future. There is no message about the clock: it would be a standing
-warning, and nobody can know which PC is right.
+warning, and one PC alone cannot know which clock is right. Two exceptions, both around an end, are in 7.10
+("A clock set back").
 
 ### 6.6 Game dates
 
@@ -2940,7 +2946,7 @@ the final board.
   share at the last hour; the race has no referee to say when a flight "should" have been
   shared. What a player risks by holding back is the sync itself: a standing that is not in
   the folder cannot count.
-- **The clock is the writer's own.** A standing stamped before the end that a machine first sees
+- **The clock is the writer's own,** but for a clock set back after the end ("A clock set back", below). A standing stamped before the end that a machine first sees
   more than 1 hour after the end date (a tunable constant) is marked "arrived late" on every
   machine that saw it late (7.12). The hour is for a sync that is slow: a share of the last evening
   gets no mark. "First saw" is the earliest time the machine saw the date in any share of that player from
@@ -3010,9 +3016,29 @@ How every PC gets the same result from the files alone (principle 4):
   spoken differ, the one with the **lower** number counts, and an entry counts before none. (One number with two proofs is a changed file, 7.15; the smaller proof counts.)
 - **Out of touch.** One player alone starts nothing, so somebody whose folder does not sync cannot lead a game of their own away from the others. Two pairs who are
   out of touch for a whole stage can: when they meet, an end that was gone on from holds before one that was not, then the earlier one.
-- **Known limit: a clock set back.** A share made after the end on a PC whose clock reads a time before it counts as finished before the end. Once a player's game knows
-  of the next stage its word for the old one stands, so this is closed for finished stages, with one gap: a player who has not synced since the end, is
-  offline, and sets the clock back. In a game nobody goes on with it is open; a time source better than the PC's clock is a later item (todo MP-CLOCK-SET-BACK-AFTER-END).
+- **A clock set back** (2026-12-29; owner's rule that a finished stage changes only by what was flown before its end). A share made after the end on a
+  PC whose clock reads a time before it would count as finished before the end. The rule: **when your own newest share and a rival's newest are both
+  dated later than your PC's clock shows, and one of them after the end, your clock is slow, and the game goes by the later date.** Example: the game
+  ended on 31 January, and Bogdan and Ana synced in February. On 20 February Bogdan's PC says 20 January. What he flies now is dated like the later of the two
+  shares, so it counts after the end, the window says the game has ended, and a next stage gets an end that is far enough away.
+  - *Later* is more than 5 minutes, as in 6.5; for a rival's date from before the end more than a day, because many clocks are off by hours. One date alone
+    changes nothing, and neither do those of two rivals: that is what a clock that ran fast looks like.
+  - A share that was dated this way says so and names the date of the player's newest share that was dated by the clock (`lastByClock`, 6.1). Only dates from a clock are signs, for a rival and for
+    the player. So two PCs that both ran fast for an evening do not hold each other in February, and once the clock has passed the player's own last date the rule is over.
+  - While the PC's clock reads a time before the player's own newest share and the end is still to come by it, nothing goes out until the rivals' newest shares were read, once
+    since the clock went back and once in each loading of the save. Without the shared folder it waits for the folder, or for the clock to pass that date or the end. What waited was flown without the news of
+    that look, and its share says so ("no retakes", 7.11).
+  - Everybody else goes by the date in the file, so all PCs show the same result. No message. How long something lies in the folder still goes by the plain clock.
+- **Known limits of it.**
+  - As without the rule: the player's own newest share, or every rival's that was read, is older than what the slow clock shows, or a rival's from before the end is less than a day later;
+    all of them are from before the end; two slow clocks at once; the player's own newest share does not read.
+  - A clock that stays slow comes past the player's own last date by the clock. From then on it is taken for right, as it is after one slow evening, and the next sync dates the player's
+    flights before the end again, also those that an earlier share had dated after it.
+  - New with it, and only for a player whose own clock showed a later date than now at an earlier share: when a rival's clock ran fast too, one of the two past the end, what the player shares
+    is dated after the end until that rival has synced with a right clock or the player's clock has passed that earlier date, whichever is first; and when the
+    shared folder is away from then until after the end, what was flown meanwhile is dated when the folder is back.
+  - "No retakes": a player who leaves the Space Center in the middle of such a first look and flies again shares both flights as flown with what that look had read.
+  - Once a player's game knows of the next stage its word for the old one stands, whatever a clock says.
 - **One chain.** So the ends make one line, each stage starts where the one before it ended, and at most one stage runs.
 
 **The dialog at the end of a stage** (owner, 2026-12-28). At the Space Center, once for each end, when the rivals were looked at for
@@ -3884,8 +3910,11 @@ not taken; the reasons above are the ones to answer first.
     ends on 31 January, and on 10 January my clock reads 10 February. That evening's share is
     dated after the end, and my own window may say the race is over; from the 11th on
     everything is dated right and counts, the 10th included. Starting the game once with a right
-    clock before the end is enough. Parsek shows no warning about it; rivals see a last-shared
+    clock before the end is enough, but for the two limits in 7.10 ("A clock set back"). Parsek shows no warning about it; rivals see a last-shared
     time in the future, or "arrived late", and can say so (6.5).
+20a. **My PC clock is set back after the end.** The game ended on 31 January and my rival and I synced in February; now my
+    clock says 20 January. My game goes by the later date of our two newest shares: it still says that the game has ended, and what I fly
+    now does not count for the finished stage (7.10, "A clock set back").
 21. **I change difficulty settings mid-race.** Allowed; the others see which settings I
     changed (owner, 2026-11-15; 7.12). The one exception is stock's "allow other launch
     sites" in a race created without the alternate sites: the race setting wins, launches
@@ -4509,7 +4538,7 @@ so none was asked; the owner can overrule any of them.
 | Teleport test mode is allowed in a race unless its creator switched it off, leaves no mark, and nothing from it is shared or counted | "lets make sure we don't block it" (2026-12-08); "this should be a toggle when creating the multiplayer game" (2026-12-26) | 7.2, 7.12 |
 | A Mission Rewatch draws rivals as known when it started; no Watch, Focus or target on them; sharing waits for the return | the rewatch rules (2026-12-01); no Watch on rivals (Q-07) | 7.5, 7.7 |
 | A cheat's mark travels with the cheat through a rewind | a tool marks everything after it (2026-11-15); a cheat keeps its moment (2026-12-11) | 7.12 |
-| A standing is stamped with the PC clock as it is, and its number gives the order; no message about a wrong clock | the last standing stamped before the end counts (D2) | 6.5, 7.10 |
+| A standing is stamped with the PC clock as it is, but for a clock found to be slow after an end, and its number gives the order; no message about a wrong clock | the last standing stamped before the end counts (D2) | 6.5, 7.10 |
 | The setup dialog says "Set this folder to always stay on this PC.", and Parsek asks the sync program for the same | the setup dialog and its texts (0) | 7.2, 15.9 |
 | While Parsek is off, the space center and the race's held rules stay; only the race pauses | a race save never loads on stock Kerbin (Q-10) | 7.1 |
 | A flight that cannot be read stays as last shared; milestones from days without Parsek score nothing | the replay is the proof (7.8) | 6.3, 7.8 |

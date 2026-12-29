@@ -63,7 +63,10 @@ namespace Parsek
                 return snapshot.NotReadyReason;
             ForgetLoadedContent(ports, inputs.Memory);
 
+            inputs.Memory.Rivals.StagesNow(ports, PlayerOf(inputs));
             DateTime now = ports.Clock.UtcNow;
+            DateTime? later = SlowClockTime(inputs, now);
+            now = later ?? now;
             Standing latest = inputs.Mirror.Latest;
             state = result.PublicState = KeepEnds(state, latest);
             CarriedRows carried = Carry(state, latest);
@@ -71,6 +74,9 @@ namespace Parsek
             MilestoneTable milestones = MilestoneTable.Build(state, carried.Milestones, inputs.Mirror.FirstShared, seq);
             List<StandingLoop> loops = NextLoops(state, carried, latest);
             List<string> changes = NoteChanges(state, milestones, loops, latest, carried, inputs, now);
+            string hold = HoldForClock(ports, inputs);
+            if (hold != null)
+                return hold;
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName != null && rec.GhostName != null)
@@ -87,13 +93,13 @@ namespace Parsek
             next.Loops.AddRange(loops);
             next.Seq = seq;
             next.PlayerId = inputs.PlayerId;
-            next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
+            StampNext(next, changes, latest, inputs.Memory, now, later);
             if (latest != null)
             {
                 next.PrevSeq = latest.Seq;
                 next.PrevHash = inputs.Mirror.Standings[latest.Seq];
             }
-            inputs.Memory.Rivals.AddReceipts(ports, PlayerOf(inputs), next);
+            AddReceipts(ports, inputs, changes, next);
             AddStages(ports, inputs, next, now);
             if (changes.Count == 0 && next.Counts != null && latest?.Counts == null)
                 next.ShareNote = NoteAfterEnd;
@@ -134,7 +140,7 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
-            string hold = HoldNewStanding(ports, inputs, state, next);
+            hold = HoldNewStanding(ports, inputs, state, next);
             if (hold != null)
                 return hold;
             // Never over a file that is there: a number is given out once.
@@ -146,6 +152,7 @@ namespace Parsek
             inputs.Mirror.HighestSeq = next.Seq;
             inputs.Memory.HasWritten = true;
             inputs.Memory.Extension = null;
+            inputs.Memory.WaitedWith = null;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
@@ -165,8 +172,14 @@ namespace Parsek
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
-                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + (next.Stopped ? " stopped=true" : ""));
+                next.Leftovers.Count, next.Flags.Count, next.Loops.Count) + Choices(next));
             return null;
+        }
+
+        private static string Choices(Standing next)
+        {
+            return (next.Stopped ? " stopped=true" : "")
+                + (next.LastByClock.HasValue ? " clockSlow=true lastByClock=" + RaceTimestamp.Format(next.LastByClock.Value) : "");
         }
 
         /// <summary>

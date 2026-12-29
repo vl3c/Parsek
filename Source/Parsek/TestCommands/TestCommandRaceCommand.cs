@@ -16,7 +16,7 @@ namespace Parsek.TestCommands
     /// as Sync now in Settings does. <c>offline</c> and <c>online</c> (T-19, single-phase) hold the
     /// exchange off every shared folder and let it back, also before a race is joined; no file is touched.
     /// <c>clock ahead=</c> (R7-16, single-phase) moves the clock a multiplayer game reads, so that an end date passes
-    /// without the wait for it. <c>press button=</c> (R7-16, two-phase) waits until the open multiplayer dialog has
+    /// without the wait for it, or sets it to a date. <c>press button=</c> (R7-16, two-phase) waits until the open multiplayer dialog has
     /// that button and presses it, as the player does; for "Stop here" it answers at the main menu. It also presses the button
     /// of the welcome window of a new career (<see cref="WelcomeButton"/>), because no multiplayer dialog comes over it.
     /// </summary>
@@ -59,7 +59,7 @@ namespace Parsek.TestCommands
         /// <summary>ERROR: the exchange was not done within the verb's budget, or never reached the shared folder.</summary>
         internal const string SyncTimeoutReason = "racecommand-sync-timeout";
 
-        /// <summary>REJECTED: <c>ahead=</c> is no whole number of seconds from 0 to <see cref="MostSecondsAhead"/>.</summary>
+        /// <summary>REJECTED: <c>ahead=</c> is no whole number of seconds from 0 to <see cref="MostSecondsAhead"/>, and no date.</summary>
         internal const string AheadInvalidReason = "racecommand-ahead-arg-invalid";
 
         /// <summary>A year: a stage ends half a year ahead at most.</summary>
@@ -166,10 +166,16 @@ namespace Parsek.TestCommands
             add("nameTaken", Bool(status.NameTaken));
         }
 
-        /// <summary>False when <c>ahead=</c> cannot be used.</summary>
-        internal static bool TryParseAhead(string raw, out TimeSpan ahead)
+        /// <summary>False when <c>ahead=</c> cannot be used. A date, as the files have it, is how far that is from the PC's clock, also backwards.</summary>
+        internal static bool TryParseAhead(string raw, DateTime pcClock, out TimeSpan ahead)
         {
             int seconds;
+            DateTime date;
+            if (RaceTimestamp.TryParse(raw, out date))
+            {
+                ahead = date - pcClock;
+                return true;
+            }
             bool reads = int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out seconds) && seconds <= MostSecondsAhead;
             ahead = TimeSpan.FromSeconds(reads ? seconds : 0);
             return reads;

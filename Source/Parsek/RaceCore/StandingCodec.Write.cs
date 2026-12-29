@@ -27,6 +27,8 @@ namespace Parsek
             node.AddValue(KeySeq, Number(s.Seq));
             node.AddValue(RaceLinkCodec.KeyPlayerId, s.PlayerId);
             node.AddValue(KeyExportedRealTime, RaceTimestamp.Format(s.ExportedRealTime));
+            if (s.LastByClock.HasValue)
+                node.AddValue(KeyLastByClock, RaceTimestamp.Format(s.LastByClock.Value));
             if (s.PrevSeq != 0)
             {
                 node.AddValue(KeyPrevSeq, Number(s.PrevSeq));

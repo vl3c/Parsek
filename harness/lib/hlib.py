@@ -1416,7 +1416,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=offline | online (T-19), SINGLE-PHASE, also with no race: every shared
     #     folder reads as gone to the exchange until `online`, across loads (`changed=`).
     #   RaceCommand action=clock ahead=<seconds> (R7-16), SINGLE-PHASE: the clock a multiplayer game
-    #     reads goes that far ahead of the PC's, so that an end date passes without the wait.
+    #     reads goes that far ahead of the PC's, so that an end date passes without the wait. A date
+    #     (yyyy-MM-ddTHH:mm:ssZ) sets it to that time, also backwards.
     #   RaceCommand action=press button=<text> (R7-16), in a running race, TWO-PHASE: waits for that
     #     button in the open multiplayer dialog and presses it.
     "RaceCommand",
@@ -7114,10 +7115,11 @@ RACECOMMAND_NOW_KEY = "now"
 RACECOMMAND_NOW_VALUE = "true"
 RACECOMMAND_NOW_INVALID_REASON = "racecommand-now-arg-invalid"
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
-# clock's arg: whole seconds, a year at most.
+# clock's arg: whole seconds, a year at most, or the date to set it to.
 RACECOMMAND_AHEAD_KEY = "ahead"
 RACECOMMAND_MOST_SECONDS_AHEAD = 366 * 86400
 RACECOMMAND_AHEAD_INVALID_REASON = "racecommand-ahead-arg-invalid"
+RACECOMMAND_CLOCK_DATE_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\dZ$")
 # press's ERROR: no multiplayer dialog with that button, ready to be pressed, came up in 60 s.
 RACECOMMAND_PRESS_TIMEOUT_REASON = "racecommand-press-timeout"
 # sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
@@ -7154,8 +7156,9 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
                           "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
     ahead = step_args.get(RACECOMMAND_AHEAD_KEY)
     if action == "clock" and ahead and not (re.match(r"^[0-9]{1,8}$", str(ahead))
-                                            and int(ahead) <= RACECOMMAND_MOST_SECONDS_AHEAD):
-        errors.append("driver.steps[%d].args.%s: %r must be whole seconds, %d at most; the seam answers "
+                                            and int(ahead) <= RACECOMMAND_MOST_SECONDS_AHEAD
+                                            or RACECOMMAND_CLOCK_DATE_RE.match(str(ahead))):
+        errors.append("driver.steps[%d].args.%s: %r must be whole seconds, %d at most, or a date; the seam answers "
                       "REJECTED %s" % (index, RACECOMMAND_AHEAD_KEY, ahead, RACECOMMAND_MOST_SECONDS_AHEAD,
                                        RACECOMMAND_AHEAD_INVALID_REASON))
     for key in sorted(step_args):
