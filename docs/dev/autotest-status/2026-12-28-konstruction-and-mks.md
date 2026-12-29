@@ -34,3 +34,8 @@ Second flights, 2026-12-29 (build 08f435dacb):
   one while its G reading of the ship in focus is above 0.1. That reading is the mean of 20 physics steps
   (`Vessel.accelSmoothingLength`, decompiled), so it lags a load. The test now waits for `FlightGlobals.ClearToSave`. The fix
   for a recorded base is not flown yet.
+
+PP-67 again, 2026-12-29 (build b98d944a08, run 2026-12-29_1122): PASS, 154 of 166 match, 3 warn, 9 fail, none left
+unprepared. No new fault of the replay: six empty deploy clips, the ballast tank's caps on one surface, and two parts that
+turn (Karbonite's scanner, the habitat ring), which the judge now knows as turning (Python only, the flown pictures
+judged again: both pass).
