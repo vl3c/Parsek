@@ -376,7 +376,7 @@ class LoopLaneTests(unittest.TestCase):
         at = [s["args"].get("op") for s in steps if s["cmd"] == "Rewatch"]
         self.assertEqual(["start", "status"], at)
         i = next(i for i, s in enumerate(steps) if s["cmd"] == "Rewatch" and s["args"]["op"] == "status")
-        self.assertEqual(["${rw.startUT+60010}", "LoadGame"], [steps[i - 1]["args"]["ut"], steps[i + 1]["cmd"]])
+        self.assertEqual(["${rw.startUT+60020}", "LoadGame"], [steps[i - 1]["args"]["ut"], steps[i + 1]["cmd"]])
         self.assertLess(waits([steps[i - 2]])[0][0], 60000.0)
 
     def several_ships(self):
@@ -586,6 +586,20 @@ class LoopLaneTests(unittest.TestCase):
         self.assertIsNone(rate(1e6 + 30000))                      # jumped over
         self.assertIsNone(rate(1e6 + 1.0))                        # before the watch starts
         self.assertEqual([], ll.watched(spec, "another", T0, [1e6]))
+
+    def test_the_stretches_are_of_the_launches_the_lane_follows(self):
+        # catches: the second pass read with the times of a launch that left while the first was still followed.
+        own = rows()
+        for r in own:
+            if r["kind"] == "event" and r["event"] == "End" and r["launch"] == 1:
+                r["liveUT"] = r["lastLiveUT"] = 2.1e6
+        third = [dict(r, launch=3, **{k: r[k] + 1e6 for k in ("launchUT", "endUT", "liveUT", "lastLiveUT") if k in r}) for r in own if r.get("launch") == 2]
+        ln = lane(own + third, rewatch=False)
+        self.assertEqual([1e6, 3e6], [la["launchUT"] for la in ln.mission.flown(3)])
+        seen = ll.watched(tomllib.loads(ll.build(ln)), TREE, T0, [la["launchUT"] for la in ln.mission.launches])
+        self.assertEqual(seen, sorted(seen))
+        self.assertGreater(seen[-1][1], 3e6)
+        self.assertFalse([s for s in seen if 2.11e6 < s[0] < 3e6])
 
     def test_dry_samples_are_cut_to_what_the_lane_sees(self):
         samples = [{"k": "tree", "id": TREE}] + [dict(r, n=n, ut=ut) for n, ut, w in ((1, 5.0, 1), (2, 15.0, 1), (3, 5.0, 0), (4, 25.0, 1))

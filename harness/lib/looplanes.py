@@ -31,8 +31,9 @@ LAST = 8.0
 # 0.4 s after that (CLG-1, CLG-3, CLG-4).
 WATCH_OVER = 1.5
 # The last picture of a rewatch is taken before this, and then one wait goes across the end. Its clock is that of the Space Center after the
-# return, which is past any recording, so a second wait would be refused.
-REWATCH_ENDS, REWATCH_OVER, REWATCH_LEAVES = 1.5, 10.0, 420
+# return, which is past any recording, so a second wait would be refused. A rewatch whose ship is destroyed leaves 10 s after the end: the
+# 5 s its watch holds, then the 5 s it counts down (MRW-9).
+REWATCH_ENDS, REWATCH_OVER, REWATCH_LEAVES = 1.5, 20.0, 420
 SEEN_AFTER = 3.0                  # a landing or a dock stays in view this long after it, so a ship is not left earlier
 TENTH = 0.1                       # waits are written in tenths of a second: what is shorter than one is no wait of its own
 SHOT_ROOM = 2.0                   # a picture in the last window of a pass is taken this long before it is over
@@ -582,6 +583,9 @@ def watched(spec, tree, start, launches):
         elif cmd == "Rewatch" and args["op"] == "stop":
             rewatch = on = False
         elif cmd == "StartLoopPlayback" and args["tree"] == tree:
+            # A launch that left while the one before was still followed is not gone to (Mission.flown).
+            while left and now is not None and out and not out[-1][3] and left[0] <= out[-1][1] - WATCH_OVER:
+                left.pop(0)
             now = base[st["label"] + ".relaunchUt"] = left.pop(0) if left else float("inf")
         elif cmd == "FarWatch" and args["op"] in ("start", "stop"):
             on = args["op"] == "start"
