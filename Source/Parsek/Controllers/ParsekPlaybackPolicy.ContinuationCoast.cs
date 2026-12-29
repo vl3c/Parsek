@@ -985,7 +985,7 @@ namespace Parsek
         {
             if (other == null || string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                 return false;
-            return GhostCommNetMath.CarriesTheVesselOn(rec, other) || GhostCommNetMath.IsJoinedShipOfAClaim(chain, other);
+            return GhostCommNetMath.CarriesTheVesselOn(rec, other) || GhostCommNetMath.IsJoinedShipOfAClaim(chain, rec, other);
         }
 
         /// <summary>

@@ -14,6 +14,9 @@ namespace Parsek
         // chain claims for two distinct launches of the same craft (same baked pid) separate
         // instead of pooling them into one chain. Null/empty = unknown (legacy -> pid-only pooling).
         public string recordedVesselGuid;
+        // The vessel this link claims. A merged chain also holds links that claim another vessel
+        // (GhostChainWalker.MergeCrossTreeLinks). 0 = not stamped: the chain's own vessel.
+        public uint claimedVesselPid;
 
         public override string ToString()
         {

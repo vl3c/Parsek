@@ -236,6 +236,77 @@ namespace Parsek.Tests
             Assert.Equal(stands ? 5000.0 : (double?)null, until);
         }
 
+        // The ship that docks here docked with a third ship before: the chain then holds that docking too, and it says
+        // nothing about this ship. catches: waiting for, or being handed to, a ship that never came here.
+        [Theory]
+        [InlineData(100, 200, null)]
+        [InlineData(500, 600, null)]              // the third ship's joined recording runs at this one's end
+        [InlineData(500, 600, "tug-joined")]      // the same, marked as today's game does
+        public void ShipJoinedLater_AnEarlierDockingOfTheOtherShipIsNotItsNextFlight(double startUT, double endUT, string mark)
+        {
+            Recording depot = Flight("depot", startUT, endUT, TerminalState.Landed);
+            depot.TerminalSpawnSupersededByRecordingId = mark;
+            Recording Of(string name, uint pid, double from, double to, string parent, string child)
+            {
+                Recording r = Flight(name, from, to, TerminalState.Orbiting);
+                r.VesselPersistentId = pid;
+                r.RecordedVesselGuid = null;
+                r.ParentBranchPointId = parent;
+                r.ChildBranchPointId = child;
+                return r;
+            }
+            Recording tanker = Of("tanker", 888, 450, 500, null, "bp-tanker");
+            Recording tankerJoined = Of("tanker-joined", 777, 500, 900, "bp-tanker", null);
+            Recording tug = Of("tug", 777, 1000, 1060, null, "bp-depot");
+            Recording tugJoined = Of("tug-joined", 777, 1060, 1200, "bp-depot", null);
+            RecordingTree Tree(string treeId, Recording from, Recording to, string bp, double ut, uint target)
+            {
+                var tree = new RecordingTree { Id = treeId, RootRecordingId = from.RecordingId };
+                from.TreeId = to.TreeId = treeId;
+                tree.Recordings[from.RecordingId] = from;
+                tree.Recordings[to.RecordingId] = to;
+                var dock = new BranchPoint { Id = bp, Type = BranchPointType.Dock, UT = ut, TargetVesselPersistentId = target };
+                dock.ParentRecordingIds.Add(from.RecordingId);
+                dock.ChildRecordingIds.Add(to.RecordingId);
+                tree.BranchPoints.Add(dock);
+                return tree;
+            }
+            Dictionary<uint, GhostChain> chains = GhostChainWalker.ComputeAllGhostChains(new List<RecordingTree>
+            {
+                Tree("tree-tug", tug, tugJoined, "bp-depot", 1060, depot.VesselPersistentId),
+                Tree("tree-tanker", tanker, tankerJoined, "bp-tanker", 500, 777),
+            }, 0);
+            GhostChain chain = chains[depot.VesselPersistentId];
+            Assert.Equal(new[] { 500.0, 1060.0 }, chain.Links.Select(l => l.ut));
+            Assert.Equal(new[] { 777u, depot.VesselPersistentId }, chain.Links.Select(l => l.claimedVesselPid));
+
+            var all = new List<Recording> { depot, tanker, tankerJoined, tug, tugJoined };
+            ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(depot, all, chain, null, out Recording next);
+            Assert.Equal(ContinuationTakeoverKind.HoldUntil, takeover.Kind);
+            Assert.Equal(1060, takeover.TakeoverUT);
+            Assert.Same(tugJoined, next);
+            Assert.True(GhostCommNetMath.TryResolveContinuationHold(depot, all, chain, null, null, out double until, out _));
+            Assert.Equal(1060, until);
+        }
+
+        // A docking before the recording is history: the ship was joined, came apart again and landed.
+        [Theory]
+        [InlineData(150, false)]
+        [InlineData(200, true)]
+        [InlineData(1000, true)]
+        public void JoinedShip_OnlyOfADockingAtTheEndOrLater(double dockUT, bool joins)
+        {
+            Recording first = Flight("first", 160, 200, TerminalState.Landed);
+            Recording joined = Flight("joined", dockUT, 5000, TerminalState.Landed);
+            joined.ParentBranchPointId = "bp-dock";
+            var chain = new GhostChain { OriginalVesselPid = first.VesselPersistentId };
+            chain.Links.Add(new ChainLink
+            {
+                branchPointId = "bp-dock", ut = dockUT, interactionType = "MERGE", claimedVesselPid = first.VesselPersistentId,
+            });
+            Assert.Equal(joins, GhostCommNetMath.IsJoinedShipOfAClaim(chain, first, joined));
+        }
+
         // catches: the map showing the ship twice, where it stands and on the orbit of its last flight.
         [Fact]
         public void StandingShip_ItsMapStandInYields()

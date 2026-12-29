@@ -1091,7 +1091,8 @@ namespace Parsek
 
         /// <summary>
         /// The takeover UTs of <paramref name="rec"/>, into cleared lists: <paramref name="claims"/>
-        /// gets every link UT of <paramref name="chain"/> (none when null), <paramref name="carriers"/>
+        /// gets the UT of every link of <paramref name="chain"/> that claims the recording's own vessel
+        /// (<see cref="ClaimsTheVesselOf"/>; none when null), <paramref name="carriers"/>
         /// every other committed recording of the same launch, the superseding recording and the joined
         /// ship of a docking the chain claims (<see cref="IsJoinedShipOfAClaim"/>) as
         /// (activation start, EndUT), with the recording itself in <paramref name="carrierRecordings"/>
@@ -1135,7 +1136,8 @@ namespace Parsek
             if (chain != null && chain.Links != null)
             {
                 for (int i = 0; i < chain.Links.Count; i++)
-                    claims.Add(chain.Links[i].ut);
+                    if (ClaimsTheVesselOf(chain.Links[i], rec))
+                        claims.Add(chain.Links[i].ut);
             }
             int count = committed != null ? committed.Count : 0;
             for (int i = 0; i < count; i++)
@@ -1146,7 +1148,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(rec.RecordingId)
                     && string.Equals(other.RecordingId, rec.RecordingId, StringComparison.Ordinal))
                     continue;
-                if (!CarriesTheVesselOn(rec, other) && !IsJoinedShipOfAClaim(chain, other))
+                if (!CarriesTheVesselOn(rec, other) && !IsJoinedShipOfAClaim(chain, rec, other))
                     continue;
                 if (!IsContinuationCarrierCandidate(other, timelineInactiveIds))
                 {
@@ -1179,19 +1181,35 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Is <paramref name="other"/> the recording of the joined ship that starts at a docking or boarding of
-        /// <paramref name="chain"/>'s claims? The joined ship may fly on as the OTHER ship, so neither the launch nor
+        /// Does <paramref name="link"/> claim the vessel <paramref name="rec"/> records? A merged chain also holds the
+        /// links of the ship its tip flies on as, whose dockings say nothing about this one. Pure.
+        /// </summary>
+        internal static bool ClaimsTheVesselOf(ChainLink link, Recording rec)
+        {
+            if (rec == null)
+                return false;
+            return link.claimedVesselPid == 0
+                || (link.claimedVesselPid == rec.VesselPersistentId
+                    && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(link.recordedVesselGuid, rec.RecordedVesselGuid));
+        }
+
+        /// <summary>
+        /// Is <paramref name="other"/> the recording of the joined ship that starts where another ship docks with or
+        /// boards <paramref name="rec"/>'s vessel, by <paramref name="chain"/>'s claims, at its end or later?
+        /// The joined ship may fly on as the OTHER ship, so neither the launch nor
         /// a switch link names it; the mark does, but a build before 1.0.6 left it out for a docking in the
         /// background and for a ship Parsek had put back. Pure.
         /// </summary>
-        internal static bool IsJoinedShipOfAClaim(GhostChain chain, Recording other)
+        internal static bool IsJoinedShipOfAClaim(GhostChain chain, Recording rec, Recording other)
         {
-            if (chain == null || chain.Links == null || other == null || string.IsNullOrEmpty(other.ParentBranchPointId))
+            if (chain == null || chain.Links == null || rec == null || other == null || string.IsNullOrEmpty(other.ParentBranchPointId))
                 return false;
             for (int i = 0; i < chain.Links.Count; i++)
             {
                 ChainLink link = chain.Links[i];
                 if (link.interactionType == "MERGE"
+                    && link.ut >= rec.EndUT - ContinuationTakeoverToleranceSeconds
+                    && ClaimsTheVesselOf(link, rec)
                     && string.Equals(link.branchPointId, other.ParentBranchPointId, StringComparison.Ordinal))
                     return true;
             }
@@ -1201,10 +1219,11 @@ namespace Parsek
         /// <summary>
         /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
         /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
-        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none).
+        /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none)
+        /// that claims its vessel.
         /// Carriers: every other committed recording of the same launch (baked pid AND a launch
-        /// guid that does not conclusively differ), and the recording its terminal spawn is
-        /// superseded by, each only when a carrier candidate
+        /// guid that does not conclusively differ), the recording its terminal spawn is
+        /// superseded by, and the joined ship of such a claim, each only when a carrier candidate
         /// (<see cref="IsContinuationCarrierCandidate"/> over <paramref name="timelineInactiveIds"/>). <paramref name="source"/> names what ends the hold.
         /// </summary>
         internal static bool TryResolveContinuationHold(
