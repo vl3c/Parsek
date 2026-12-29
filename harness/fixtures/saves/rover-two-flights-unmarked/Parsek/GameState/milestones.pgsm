@@ -1,0 +1,61 @@
+version = 1
+MILESTONE
+{
+	id = 5f0ad9c414fb46798da34d45021345df
+	startUT = 0
+	endUT = 30.299999999999994
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 30.02
+		type = 29
+		key = RecordsAltitude
+		detail = record=65.844324277946725
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 30.02
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;band=1:0:0:0
+		cseq = 2
+	}
+}
+MILESTONE
+{
+	id = 3d152bfca59c456bba621ea1eaeee4b3
+	startUT = 30.299999999999994
+	endUT = 31.519999999999968
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 0
+	GAME_STATE_EVENT
+	{
+		ut = 31.499999999999968
+		type = 29
+		key = RecordsSpeed
+		detail = record=0.31880136441683177
+		cseq = 3
+	}
+}
+MILESTONE
+{
+	id = 758dbb5f0f224081976118a3a64911ec
+	startUT = 31.519999999999968
+	endUT = 54.880000000003534
+	recordingId = 2cfa5a7c8f024f0d9b26a6c0fe334ede
+	committed = True
+	lastReplayedIdx = 0
+	GAME_STATE_EVENT
+	{
+		ut = 31.639999999999965
+		type = 29
+		key = RecordsSpeed
+		detail = record=0.66204546097904293
+		recordingId = 019042c3b8f347fd8c030a274e3372f3
+		cseq = 4
+	}
+}

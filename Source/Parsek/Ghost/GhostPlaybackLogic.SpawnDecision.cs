@@ -1293,6 +1293,22 @@ namespace Parsek
             out string detail)
         {
             detail = null;
+            if (!TryFindSwitchContinuationOfSameLaunch(rec, treeContext, out string branchId, out string firstChild,
+                    out int sameLaunch))
+                return false;
+            detail = string.Format(CultureInfo.InvariantCulture,
+                "switch-continuation branch point {0} child={1} sameLaunchChildren={2}",
+                branchId, firstChild, sameLaunch);
+            return true;
+        }
+
+        // The test of IsSwitchContinuationParentOfSameLaunch, without its log text: asked per frame.
+        private static bool TryFindSwitchContinuationOfSameLaunch(Recording rec, RecordingTree treeContext,
+            out string branchId, out string firstChild, out int sameLaunch)
+        {
+            branchId = null;
+            firstChild = null;
+            sameLaunch = 0;
             if (rec == null || string.IsNullOrEmpty(rec.ChildBranchPointId))
                 return false;
             RecordingTree tree;
@@ -1305,8 +1321,6 @@ namespace Parsek
                     continue;
                 if (bp.Type != BranchPointType.VesselSwitchContinuation || bp.ChildRecordingIds == null)
                     return false;
-                int sameLaunch = 0;
-                string firstChild = null;
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
                     Recording child;
@@ -1322,12 +1336,26 @@ namespace Parsek
                 }
                 if (sameLaunch == 0)
                     return false;
-                detail = string.Format(CultureInfo.InvariantCulture,
-                    "switch-continuation branch point {0} child={1} sameLaunchChildren={2}",
-                    bp.Id, firstChild, sameLaunch);
+                branchId = bp.Id;
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Does a later flight own the end of <paramref name="rec"/>, so that no real vessel comes there and
+        /// the ship waits as a ghost until that flight takes it on? Either the end spawn carries the mark
+        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>), or the recording's own switch link
+        /// names the later flight. The link alone is what a ship has that was flown on before Parsek ever took
+        /// a real vessel for the one it left (<see cref="TreeCommitService.ShouldMarkSupersededTerminalSpawn"/>
+        /// marks inside one tree only by that vessel's PID); its end spawn is refused as a non-leaf's. The
+        /// ghost's wait, CommNet's gap hold and the flight map all ask this.
+        /// </summary>
+        internal static bool LaterFlightOwnsTheEnd(Recording rec)
+        {
+            return rec != null
+                && (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
+                    || TryFindSwitchContinuationOfSameLaunch(rec, null, out _, out _, out _));
         }
 
         /// <summary>
