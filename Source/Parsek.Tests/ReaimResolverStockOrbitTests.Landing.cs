@@ -40,7 +40,8 @@ namespace Parsek.Tests
         [InlineData("duna-direct-recorded", 0, 0, 21, 0)]
         // The path that would arrive later is refused as too steep: the way in is turned, it does not wait.
         [InlineData("eve-orbit-recorded", 0, 1, 0, 0, 45, 45)]
-        [InlineData("eve-orbit-recorded", 0, 1, 0, 0, 272, 272)]
+        // With its laps round Eve left out (a level orbit) this one needs no jump at the edge.
+        [InlineData("eve-orbit-recorded", 1, 0, 0, 0, 272, 272)]
         public void DirectLanding_MeetsItsGroundWithoutAWait(string fixture, int aimed, int jumps, int later, int waits, long from = 0, long to = 20)
         {
             Subject s = LoadLanding(fixture, 3, out DescentTriggerDirectPathHazardTests.Shape shape);

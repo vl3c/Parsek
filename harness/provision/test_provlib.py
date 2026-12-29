@@ -298,7 +298,8 @@ class ModdedFerramProfileTests(unittest.TestCase):
 
 class ModdedPartsProfileTests(unittest.TestCase):
     """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92,
-    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118) is modded-restock
+    PP-100, PP-101, PP-105, PP-120, PP-124 to PP-126, SCN-1, TRJ-1, KER-1, EVS-1, BLN-1, PP-117, PP-118,
+    PP-132, PP-133) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
@@ -312,7 +313,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "easyvesselswitch",
              "impact", "shabby", "conformaldecals", "flexibledocking", "dockrotate",
              "kerballoons",
-             "ksptethers", "felineutilityrovers"]
+             "ksptethers", "felineutilityrovers",
+             "haystack", "trackingstationevolved"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:

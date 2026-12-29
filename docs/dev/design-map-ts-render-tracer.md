@@ -879,7 +879,12 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   (`TimeJumpManager.ForgetLastClockSet`, from the scenario's `onGameSceneSwitchRequested`
   handler, the event on which the probe drops its per-pid samples), so no jump outlives its
   scene. Without the span a 120 s jump read as a 1.4 Mm teleport in 0.02 s (todo
-  V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP). The check stays live across the jump. Note that the
+  V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP). In a turning frame a step that spans the jump or ends on its
+  settle frames is not judged (`MapRenderTrace.IsJumpStepInTurningFrame`): stock places an icon with
+  the new clock's turn at once (`Orbit.UpdateFromUT`, `Planetarium.ZupAtT`), and
+  `Planetarium.InverseRotAngle` follows on the next fixed update, which can be two frames after the
+  jump (todo TRACER-JUMP-TURN-READ-A-FRAME-LATE). The off-orbit checks wait for that fixed update too
+  (`IsTimeJumpSettling`). The check stays live across the jump. Note that the
   floating-origin skip mutes this check on every fixed update while the active vessel flies in
   physics above Krakensbane's threshold (stock shifts the origin each step through
   `FloatingOrigin.SetOutOfFrameOffset`); it is live while the active vessel is packed.
