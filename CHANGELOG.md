@@ -24,6 +24,8 @@ Not released yet.
   Rewatch. (KERBAL-EYES-OUTSIDE)
 - **Replayed ships on ground higher than 10 km no longer sink into it,** as on Bop's mountains or in
   a rescaled system. (RESCALED-SYSTEMS-SUPPORT)
+- **New flights in larger systems and planet packs are cut into recordings at the right places,** as
+  in stock. (RESCALED-SYSTEMS-SUPPORT)
 - **Feline Utility Rovers look right on replays:** covers, mounts, tank labels, rotors, and each
   lamp on its own switch. A hitch with a trailer still stays straight. (FELINE-ROVER-PARTS)
 - **Physics Range Extender is supported:** your recording stays on your ship, and its long range is
@@ -62,8 +64,8 @@ Not released yet.
   (LOOP-MOON-FLIGHT-THAT-BURNS-ON-THE-WAY-HOME)
 - **A looped flight meets its moon again** when it dropped a stage close to it, the Mun on its way
   out, and Ike on the way past Duna or down to it. (LOOP-MINMUS-MISSED-BY-A-TILTED-ORBIT)
-- **A supply route to a Duna base meets Ike on the way down too.** A ship under way at the update
-  keeps its path; a route with several ships does until restarted. (ROUTES-KEEP-RULES-OF-1-0-6)
+- **Supply routes fly like loops here too: they meet Ike at Duna and make a big burn far from any
+  planet.** A ship under way at the update keeps its path. (ROUTES-KEEP-RULES-OF-1-0-6)
 - **A looped ship is no longer drawn beside the real ship you left in orbit** after the same flight.
   (LOOP-OWN-SHIP-TAKEN-FOR-A-LIVE-STATION)
 - **In a looped flight to a moon the lander docks with its mother ship again,** not far beside it.
@@ -84,6 +86,8 @@ Not released yet.
   RasterPropMonitor. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
 - **Light mods shine on replays:** Aviation Lights flash as they did, Surface Mounted Lights switch
   as they did, and Engine Lighting Relit's engines light their surroundings. (MOD-LIGHTS-ON-REPLAYS)
+- **Orbit decay mods leave replays on the map alone,** such as Space Weather and Atmospheric Orbital
+  Decay. They lowered or removed them. (ORBIT-DECAY-MODS-MOVE-REPLAYS)
 - **A kerbal a crew mod takes out of a ship is free to fly again,** not counted as lost, for example
   with Crew Manifest or Ship Manifest. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Easy Vessel Switch's Alt + click now keeps your recording as the [ and ] keys do,** and its

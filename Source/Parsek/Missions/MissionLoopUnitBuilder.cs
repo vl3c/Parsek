@@ -125,9 +125,13 @@ namespace Parsek
                 if (built.Ships != null && built.Ships.TryGet(owner, out GhostPlaybackLogic.FlightShips ships))
                 {
                     for (int s = 0; s < ships.Count && anyHeld; s++)
-                        if (ships[s].Launches.TryGetActive(currentUT, out long launch)
-                            && mission.StayedHome(ships[s].Launches.WindowUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
-                            AddOwner(ref owners, ships[s].OwnerIndex);
+                    {
+                        // One that ends a run on the clock before is held by the launch of that run.
+                        GhostPlaybackLogic.LoopUnit flying = ships[s].At(currentUT);
+                        if (flying.Launches.TryGetActive(currentUT, out long launch)
+                            && mission.StayedHome(flying.Launches.WindowUT(launch), HeldLaunchTolerance(flying, ships.Count)))
+                            AddOwner(ref owners, flying.OwnerIndex);
+                    }
                 }
                 else if (mission.WaitsForLaunch)
                     AddOwner(ref owners, owner);
