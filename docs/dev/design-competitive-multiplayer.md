@@ -1584,7 +1584,8 @@ shared, so it says this and refuses nothing.
   and visual mods are never listed because anyone may use them;
 - on the same page, what happens to players who differ (owner, 2026-12-24), one of two: "Only players with exactly
   these mods can play", first and chosen at first (owner, 2026-12-29), or "Others can play too, but do not score". It covers the tech
-  tree, the counted parts, the physics settings and the planets as well ("Play without scoring" below). It holds
+  tree, the counted parts and the physics settings as well ("Play without scoring" below); the planets have to be the
+  same in every game. It holds
   for the creator too: a mod they have and did not tick says beside its box that they do not score while they
   have it, when no mod is ticked and others may play too; else that they have to tick or remove it, and then Next names it
   instead of going on, with the ways out: tick it, remove it, or, when no mod is ticked, let others play too;
@@ -1772,8 +1773,14 @@ counted parts (the base set and the ticked sets), the resources, the physics set
 with the table, and its gameplay mods with the game's (above). The physics settings and the planets are read as they are at that moment, because
 stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
-mod's extra branch), a counted part this install lacks (13.B), and a planet the table does not
-have.
+mod's extra branch), and a counted part this install lacks (13.B).
+
+**Every player has the same planets** (owner, 2026-12-29). A planet or moon with other values than the game's, one that
+is missing and one that the game does not have refuse the create, the join and the load of the save in both states of
+the choice below. The message names them: "This KSP is not the one this game was made for: Mun's gravity (0.1, stock
+0.166). All players need the same planets." The save is untouched. In a strict game whose mods differ too, the message is the one about
+the mods, because taking a planet mod out is what helps. Planets that could not be read are not known to be others: they
+only keep flights from scoring, and nobody is kept out of a save because of them.
 
 **Play without scoring.** What a difference does, one of the gameplay mods included, is the creator's choice on
 the page of the mods: "Only players with exactly these mods can play" (Off, chosen at first; owner,
@@ -1788,14 +1795,14 @@ should have an option 'allow play without scoring'"; put this way on 2026-12-24)
   and the player fixes their mods and plays on. A check that found no difference but could not read
   everything refuses a create or a join only: a save the player has loads after the warning below, which
   then says that the game could not be compared.
-- **On** (chosen at first from 2026-11-15 to 2026-12-29; a race file that does not say means On): nothing is blocked ("without scoring, i think everyone
+- **On** (chosen at first from 2026-11-15 to 2026-12-29; a race file that does not say means On): nothing but other planets is blocked ("without scoring, i think everyone
   can use whatever they want, right?"). Before the create, the join or the load one warning says
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
   save untouched. When the gameplay mods differ, the warning says so first: none of this player's flights score
   until this KSP has exactly the gameplay mods of the game, and every flight recorded meanwhile carries a mark
   (7.12); it marks no save. While the tree differs, every flight the game records carries a mark like a tool's
-  (7.12), so none scores; so it is while the physics settings or a planet differ, but research bought
+  (7.12), so none scores; so it is while the physics settings differ, but research bought
   then is stock research and marks no save. A flight carrying a counted part with changed values scores 0, like a
   flight with an uncounted part (7.12). A tech node bought while the tree differs marks the save
   from that game date on, for good, even if the mod is removed later, because the research stays
@@ -1804,7 +1811,7 @@ should have an option 'allow play without scoring'"; put this way on 2026-12-24)
 
 In both states a part of an expansion or of ReStock+ whose set is not ticked may be installed and flown, and its
 flights score 0 by what flew (7.12). The choice governs only the gameplay mods, the tree, the changed values
-of counted parts, the physics settings and the planets. In the first build no launch, research or
+of counted parts and the physics settings. In the first build no launch, research or
 other stock button is blocked in either state: Off refuses only the create, the join and the load.
 In a game with gameplay mods the warning's texts say "this game" where they say "stock" in others.
 
@@ -3960,7 +3967,8 @@ not taken; the reasons above are the ones to answer first.
     already under way whose space center cannot be set up (Kerbin changed after the race
     started) is not loaded: the game stays at the main menu with one message and the save
     is left untouched, since loading it on stock Kerbin could destroy its vessels (owner,
-    2026-11-15). The refusal is decided before the first scene loads (7.3).
+    2026-11-15). The refusal is decided before the first scene loads (7.3). Any other planet that is not the
+    game's refuses the same way since 2026-12-29 (owner), also where others may play without scoring (7.2).
 25. **Three players; site 3 is empty.** Its buildings stand, fully built like every site, and
     nobody launches from them.
 26. **My site starts at night and my rival's in daylight.** Yes: the sites are spread around
@@ -4530,7 +4538,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
-| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts, the physics settings and the planets; a creator who ticks some of their gameplay mods and leaves another in is refused by its name | 7.2 |
+| Strict is the choice made at first (owner, 2026-12-29; relaxed before); it also covers the tree, the parts and the physics settings; other planets are refused in every game (owner, 2026-12-29); a creator who ticks some of their gameplay mods and leaves another in is refused by its name | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and the stock planets stay the shipped table's, and the ladder does not grow | 6.1, 7.2 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,

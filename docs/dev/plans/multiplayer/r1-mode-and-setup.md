@@ -2197,7 +2197,7 @@ removed" answered minutes before.
     has them scores; it is judged for each player alone, at every create, join, start over and load.
   - The creator chooses what happens to everybody else, on the page of the mods: "Only players with
     exactly these mods can play" (chosen at first since 2026-12-29, owner) or "Others can play too, but do not score". It is R1-19's
-    `allowUnscoredPlay`, so it also covers the tree, the counted parts, the physics settings and the planets.
+    `allowUnscoredPlay`, so it also covers the tree, the counted parts and the physics settings; other planets are refused in every game since 2026-12-29 (owner).
   - Relaxed: the question of R1-20 names the mods and says that none of the player's flights score; the Join page
     says so before Join; each flight carries the mark `ContentDiffers` with `mods`, and the Space Race window
     says why the player is not scoring. Strict: no create, join, start over or load, and one message

@@ -26,7 +26,8 @@ namespace Parsek
         /// <summary>The two answers to who can play (owner, 2026-12-24), the strict one first (owner, 2026-12-29).</summary>
         internal const string OthersRefused = "Only players with exactly these mods can play";
         internal const string OthersUnscored = "Others can play too, but do not score";
-        internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts, physics or planets.";
+        internal const string OthersMeans = "Others are players with more or fewer gameplay mods, or with a changed tech tree, parts or physics. Everyone needs the same planets.";
+        private const string SamePlanets = " All players need the same planets.";
         /// <summary>The creator's switch for practice by teleport, what it means, and what a joiner reads of it (owner, 2026-12-26).</summary>
         internal const string TeleportSwitch = "Allow teleport test mode";
         internal const string TeleportMeans = "To practise with KSP's Set Orbit and Set Position, in a copy that does not count. KSP's other cheats are always off.";
@@ -156,6 +157,14 @@ namespace Parsek
             return string.Join(between, lines.ToArray());
         }
 
+        /// <summary>The first planets that differ: the reason of a refusal that holds in every game.</summary>
+        internal static string DescribePlanets(RaceContentDiff diff)
+        {
+            var planets = new RaceContentDiff { OfGameTable = diff.OfGameTable };
+            planets.Differences.AddRange(diff.Differences.FindAll(RaceContentDiff.IsPlanet));
+            return Describe(planets) + SamePlanets;
+        }
+
         /// <param name="ofGameTable">What it is compared with is the game's own and not stock's.</param>
         private static string Difference(RaceContentDifference d, bool ofGameTable)
         {
@@ -188,6 +197,8 @@ namespace Parsek
                     return name + " (" + Values(d, ofGameTable) + ").";
                 case RaceContentDifferenceKind.PlanetMissing:
                     return name + " is missing.";
+                case RaceContentDifferenceKind.PlanetNotInGame:
+                    return name + " is not in this game.";
                 case RaceContentDifferenceKind.ModsMissing:
                     return "This game has gameplay mods that you do not have: " + d.Title + ".";
                 case RaceContentDifferenceKind.ModsNotInGame:
