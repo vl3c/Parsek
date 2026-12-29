@@ -100,6 +100,10 @@ namespace Parsek
         /// module also clears without moving anything (<see cref="SentClipState"/>). A module of
         /// the row that names no clip has no deploy state at all.</summary>
         internal bool clipSpeedIsState;
+        /// <summary>The module flips its state, which is also what it saves, only when a clip has ended. A
+        /// recording that starts while one runs begins with the state, as its start snapshot does, and the
+        /// first poll writes where the clip goes.</summary>
+        internal bool stateLagsClip;
         /// <summary>Deploy rows: the config field with the clip's animation layer. Null for layer 0.</summary>
         internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
@@ -900,7 +904,7 @@ namespace Parsek
                 moduleName = MepLabModuleName, family = ModPartStateFamily.Deploy,
                 stateField = MepLabStateField, savedStateKey = MepLabSavedStateKey,
                 onValue = "READY|RUNNING|ERROR_ON_START|ERROR_ON_STOP", offValue = "NOT_READY",
-                clipName = "Deploy", startMarked = true, ownClip = true, clipSpeedIsState = true,
+                clipName = "Deploy", startMarked = true, ownClip = true, clipSpeedIsState = true, stateLagsClip = true,
             },
             new ModPartModuleRow
             {

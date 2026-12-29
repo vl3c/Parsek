@@ -12,7 +12,8 @@ namespace Parsek.InGameTests
     /// Orbital Material Science's MEP-825 lab on ghosts (todo NEOS-PLATFORM-NOT-ON-REPLAYS): a real lab folds its
     /// platform out, moves its arm through every clip it has, jams it on both ways and folds in again, read by the
     /// recorders' own poll. The ghosts built from the lab in each of its five states must stand like it at every
-    /// stop and be where it was on the way. Skips when the mod is not installed.
+    /// stop and be where it was on the way, and a recording that starts during a
+    /// move must end like the lab. Skips when the mod is not installed.
     /// </summary>
     public class MepLabGhostTests
     {
@@ -26,6 +27,8 @@ namespace Parsek.InGameTests
         private const double NearbySeconds = 0.3;
         /// <summary>Longer than the recorder waits for a stale state to clear.</summary>
         private const float StandSeconds = 2f;
+        /// <summary>How far into a move the late recording starts: inside the shortest clip, the platform's.</summary>
+        private const double LateSeconds = 0.8;
         private const float StopTimeoutSeconds = 40f;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -42,6 +45,42 @@ namespace Parsek.InGameTests
             internal string State;
             internal Shot Shot;
             internal ConfigNode Snapshot;
+        }
+
+        /// <summary>A recorder of its own on the lab, seeded as the recorders are when they start.</summary>
+        private sealed class Watcher
+        {
+            internal readonly TestCommands.PartParityPollSink Sink = new TestCommands.PartParityPollSink();
+            private readonly ModPartStateSets sets;
+            private readonly List<ModPartModuleEntry> modules;
+            private readonly Vessel ship;
+
+            internal Watcher(Vessel ship, bool writeSeeds)
+            {
+                this.ship = ship;
+                Part part = ship.rootPart;
+                var tracking = new PartTrackingSets();
+                ModPartModulePoll.SeedPart(part, tracking, LogTag);
+                sets = ModPartStateSets.From(tracking);
+                modules = ModPartModulePoll.Cache(ship, LogTag);
+                InGameAssert.IsNotNull(modules, "the recorder watches the lab");
+                if (writeSeeds)
+                    Sink.Events.AddRange(PartStateSeeder.EmitSeedEvents(tracking,
+                        new Dictionary<uint, string> { { part.persistentId, part.partInfo.name } },
+                        Planetarium.GetUniversalTime(), LogTag, ship));
+            }
+
+            internal void Poll() => ModPartModulePoll.Poll(ship, modules, sets, Planetarium.GetUniversalTime(), Sink);
+        }
+
+        /// <summary>A recording that starts while the lab moves.</summary>
+        private sealed class LateStart
+        {
+            internal string What;
+            internal Watcher Watcher;
+            internal ConfigNode Snapshot;
+            internal double UT;
+            internal Shot End;
         }
 
         /// <summary>One move: the call MEP_Module makes for it, the state it ends in, and what is recorded.</summary>
@@ -142,7 +181,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             RestoreBatchFlightBaselineAfterExecution = true,
-            Description = "A real lab folds out, sends its arm out and back, jams it on both ways and folds in: each move is recorded once, and the ghosts started in each of its five states stand like it at every stop, on the way and on the next pass of a loop")]
+            Description = "A real lab folds out, sends its arm out and back, jams it on both ways and folds in: each move is recorded once, and the ghosts started in each of its five states stand like it at every stop, on the way and on the next pass of a loop; a recording started during each move ends like it too")]
         public IEnumerator ALabAndItsGhostsMoveAlike()
         {
             Part prefab = Labs()[0];
@@ -164,18 +203,17 @@ namespace Parsek.InGameTests
 
                 Part part = ship.rootPart;
                 PartModule lab = LabOf(part);
-                var sink = new TestCommands.PartParityPollSink();
-                var tracking = new PartTrackingSets();
-                ModPartModulePoll.SeedPart(part, tracking, LogTag);
-                ModPartStateSets sets = ModPartStateSets.From(tracking);
-                List<ModPartModuleEntry> modules = ModPartModulePoll.Cache(ship, LogTag);
-                InGameAssert.IsNotNull(modules, "the recorder watches the lab");
+                var watcher = new Watcher(ship, false);
+                TestCommands.PartParityPollSink sink = watcher.Sink;
+                var lateStarts = new List<LateStart>();
+                LateStart late = null;
 
                 var shots = new List<Shot>();
                 var stops = new List<Stop>();
                 Shot Look()
                 {
-                    ModPartModulePoll.Poll(ship, modules, sets, Planetarium.GetUniversalTime(), sink);
+                    watcher.Poll();
+                    late?.Watcher.Poll();
                     var shot = new Shot { UT = Planetarium.GetUniversalTime(), Poses = FlexoTubeGhostTests.Seen(part.transform) };
                     shots.Add(shot);
                     return shot;
@@ -201,6 +239,13 @@ namespace Parsek.InGameTests
                         InGameAssert.IsTrue(Time.realtimeSinceStartup < deadline, $"{move.What}: still {StateOf(lab)}, not {move.EndsIn}");
                         yield return null;
                         Look();
+                        if (late != null || Planetarium.GetUniversalTime() - startUT < LateSeconds || StateOf(lab) == move.EndsIn) continue;
+                        late = new LateStart
+                        {
+                            What = "started during " + move.What, UT = Planetarium.GetUniversalTime(),
+                            Snapshot = FlexoTubeGhostTests.Snapshot(ship, move.What), Watcher = new Watcher(ship, true),
+                        };
+                        lateStarts.Add(late);
                     }
                     double endUT = Planetarium.GetUniversalTime();
                     for (float until = Time.time + StandSeconds; Time.time < until;)
@@ -209,6 +254,8 @@ namespace Parsek.InGameTests
                         Look();
                     }
                     StopNow();
+                    if (late != null) late.End = stops[stops.Count - 1].Shot;
+                    late = null;
                     List<PartEvent> written = sink.Events.Skip(before).ToList();
                     ParsekLog.Info(LogTag, string.Format(IC, "MepLab {0}: {1:F2} s, recorded {2}", move.What, endUT - startUT,
                         string.Join(", ", written.Select(e => string.Format(IC, "{0} {1:F0} at +{2:F2}s", e.eventType, e.value, e.ut - startUT)).ToArray())));
@@ -224,6 +271,8 @@ namespace Parsek.InGameTests
                     if (tried.Add(stops[from].State))
                         wrong += ComparePlayed(stops, from, shots, sink.Events, part.persistentId, ghosts);
                 InGameAssert.AreEqual(5, tried.Count, "states a ghost was started in");
+                InGameAssert.AreEqual(Moves.Length, lateStarts.Count, "recordings started during a move");
+                foreach (LateStart start in lateStarts) wrong += CompareLate(start, part.persistentId, ghosts);
                 InGameAssert.IsTrue(wrong.Length == 0, wrong);
             }
             finally
@@ -239,23 +288,43 @@ namespace Parsek.InGameTests
         {
             string what = "started " + stops[from].State;
             double startUT = stops[from].Shot.UT;
-            InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromSnapshot(stops[from].Snapshot,
-                "parsektest-lab-" + from.ToString(IC), "ParsekTest_MepLab", events.FindAll(e => e.ut > startUT),
-                "parsektest-lab", partPid, startUT, out GhostCoOrbitalRig.LiveGhost ghost, out string fail), what + ": no ghost: " + fail);
-            ghosts.Add(ghost);
-            ghost.Recording.ExplicitEndUT = stops[stops.Count - 1].Shot.UT + 10.0;
-            Transform part = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, partPid);
-            InGameAssert.IsNotNull(part, what + ": the ghost has the lab");
-            var moved = new HashSet<string>();
-            foreach (ModPoseGhostInfo pose in ghost.State.synthesizedMotionInfos?.modPoses ?? new List<ModPoseGhostInfo>())
-                if (pose.armClips != null) moved.UnionWith(pose.armClips.SelectMany(c => c.transforms).Select(t => t.t.name));
-            InGameAssert.IsTrue(moved.Count >= 6, what + ": the ghost moves only " + moved.Count.ToString(IC) + " pieces of the arm");
-            moved.Add(Platform);
+            GhostCoOrbitalRig.LiveGhost ghost = Ghost(what, stops[from].Snapshot, events.FindAll(e => e.ut > startUT), startUT,
+                stops[stops.Count - 1].Shot.UT, partPid, ghosts, out Transform part, out HashSet<string> moved);
 
             string wrong = PlayThrough(ghost, part, what, stops, from, shots, moved);
             GhostPlaybackLogic.ResetForLoopCycle(ghost.State, 1);
             GhostPlaybackLogic.ReapplySpawnTimeModuleBaselinesForLoopCycle(ghost.State, ghost.Recording);
             return wrong + PlayThrough(ghost, part, what + " again", stops, from, shots, moved);
+        }
+
+        private static GhostCoOrbitalRig.LiveGhost Ghost(string what, ConfigNode snapshot, List<PartEvent> events, double startUT,
+            double endUT, uint partPid, List<GhostCoOrbitalRig.LiveGhost> ghosts, out Transform part, out HashSet<string> moved)
+        {
+            InGameAssert.IsTrue(GhostCoOrbitalRig.TryBuildGhostFromSnapshot(snapshot,
+                "parsektest-lab-" + ghosts.Count.ToString(IC), "ParsekTest_MepLab", events,
+                "parsektest-lab", partPid, startUT, out GhostCoOrbitalRig.LiveGhost ghost, out string fail), what + ": no ghost: " + fail);
+            ghosts.Add(ghost);
+            ghost.Recording.ExplicitEndUT = endUT + 10.0;
+            part = GhostVisualBuilder.FindGhostPartTransform(ghost.State.ghost, partPid);
+            InGameAssert.IsNotNull(part, what + ": the ghost has the lab");
+            moved = new HashSet<string>();
+            foreach (ModPoseGhostInfo pose in ghost.State.synthesizedMotionInfos?.modPoses ?? new List<ModPoseGhostInfo>())
+                if (pose.armClips != null) moved.UnionWith(pose.armClips.SelectMany(c => c.transforms).Select(t => t.t.name));
+            InGameAssert.IsTrue(moved.Count >= 6, what + ": the ghost moves only " + moved.Count.ToString(IC) + " pieces of the arm");
+            moved.Add(Platform);
+            return ghost;
+        }
+
+        /// <summary>A replay that starts while the lab moves plays the move from its beginning, so it is late, but it
+        /// must end where the lab did.</summary>
+        private static string CompareLate(LateStart late, uint partPid, List<GhostCoOrbitalRig.LiveGhost> ghosts)
+        {
+            GhostCoOrbitalRig.LiveGhost ghost = Ghost(late.What, late.Snapshot, late.Watcher.Sink.Events, late.UT, late.End.UT,
+                partPid, ghosts, out Transform part, out HashSet<string> moved);
+            // Past the end by more than the late start, so the whole clip fits.
+            double endUT = late.End.UT + LateSeconds + 1.0;
+            for (double ut = late.UT; ut < endUT; ut += 0.05) ModPartModuleGhostTests.Play(ghost.Recording, ghost.State, ut);
+            return AtRest(late.What, late.End, FlexoTubeGhostTests.Seen(part), moved);
         }
 
         private static string PlayThrough(GhostCoOrbitalRig.LiveGhost ghost, Transform part, string what,

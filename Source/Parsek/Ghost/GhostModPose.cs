@@ -445,7 +445,7 @@ namespace Parsek
             if (p.armClips != null)
             {
                 int clip = MepLabArm.ClipAt(value, p.armSeconds, out double position);
-                // The two jams move less than the way out does, so it puts the rest of the arm in its place first.
+                // The jam on the way back does not move the sample rack, so the way out puts that in its place first.
                 if (clip != 1) WriteModClip(p.armClips[1], clip == 0 ? 0.0 : 1.0);
                 WriteModClip(p.armClips[clip], position);
                 return;

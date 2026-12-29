@@ -454,7 +454,10 @@ namespace Parsek
                 ModPoseRow row = e.poses[i].row;
                 if (ReadFlag(e.module, row.unsetFlag) && ReadFlag(e.module, row.unsetGate))
                     foreach (string method in row.unsetMethods) ModPartMember.Call(e.module, method);
-                float? target = Read(e.poses[i], e.module);
+                // The arm's saved state lags the clip that runs, so the seed is the state, as in the start
+                // snapshot, and the first poll writes where the clip goes.
+                float? target = row.kind == ModPoseKind.LabArm
+                    ? MepLabArm.Place(e.poses[i].target.ReadText(e.module), null) : Read(e.poses[i], e.module);
                 if (!target.HasValue) continue;
                 SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, e.poses[i].ordinal), target.Value);
                 if (Math.Abs(target.Value) >= TargetEpsilon) away++;

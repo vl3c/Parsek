@@ -37,7 +37,7 @@ namespace Parsek.Tests
         }
 
         // The mod's MEPLabStatus.
-        private enum LabState { NOT_READY, READY, RUNNING, ERROR_ON_START, ERROR_ON_STOP, NONE }
+        public enum LabState { NOT_READY, READY, RUNNING, ERROR_ON_START, ERROR_ON_STOP, NONE }
 
         private sealed class LabStub : PartModule
         {
@@ -116,6 +116,39 @@ namespace Parsek.Tests
         public void TheClipsAreTheRowsOwn_SoThePlatformHasADeployState()
             => Assert.False(ModPartModulePoll.IsOneWay(
                 ModPartModuleTable.RowsOf(MepLabArm.ModuleName)[0], Module<LabStub>(MepLabArm.ModuleName)));
+
+        // The state, and with it the start snapshot, is still the old one while a clip runs.
+        [Theory]
+        [InlineData(LabState.RUNNING, 0f, 1f)]          // on its way home
+        [InlineData(LabState.READY, 1f, 0f)]            // on its way out
+        [InlineData(LabState.ERROR_ON_START, 0f, -1f)]  // being repaired
+        public void ARecordingThatStartsWhileTheArmMoves_WritesWhereItGoes(LabState state, float goal, float seeded)
+        {
+            var lab = Module<LabStub>(MepLabArm.ModuleName);
+            lab.MEPlabState = state;
+            ModPartModuleEntry entry = ModPartModulePoll.Cache(MakeVessel(PartName, lab), "Recorder")
+                .Single(e => e.row.family == ModPartStateFamily.Pose);
+            entry.poses[0].readState = () => goal;
+            var targets = new Dictionary<ulong, float>();
+            ModPartPoses.Seed(entry, Pid, targets);
+            Assert.Equal(seeded, targets.Values.DefaultIfEmpty(0f).Single());
+
+            PartEvent? Poll(double ut) => ModPartPoses.PollTarget(entry.poses[0], lab, Pid, PartName, targets, ut);
+            Assert.Null(Poll(1000.0));
+            PartEvent written = Poll(1001.5).Value;
+            Assert.Equal((1000.0, goal), (written.ut, written.value));
+        }
+
+        [Fact]
+        public void ARecordingThatStartsWhileThePlatformFolds_StartsWithItOut()
+        {
+            var lab = Module<LabStub>(MepLabArm.ModuleName);
+            lab.MEPlabState = LabState.READY;
+            ModPartModuleEntry entry = ModPartModulePoll.Cache(MakeVessel(PartName, lab), "Recorder")
+                .Single(e => e.row.family == ModPartStateFamily.Deploy);
+            entry.sharedClipSpeed = () => -1f;
+            Assert.Equal((ModPartStateRead.On, ModPartStateRead.Off), (entry.ReadSeedState(), entry.ReadState()));
+        }
 
         // ------------------------------------------------------------- the saved craft
 
