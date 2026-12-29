@@ -9,13 +9,16 @@ id = "GEN-2-stock-probe-four-liquid-boosters"
 #
 # THE SHIP: 36 parts, 29.4 t: a HECS2 relay probe under a 1.875 m fairing, a Bobcat core with
 # four Kodiak liquid boosters, a Cheetah upper stage. Stock and Making History parts. Delta-v:
-# boosters and core 704 m/s, core alone 1307, upper stage 3478 in vacuum; about 1800 m/s are
-# left over. It lies in the host save as `Ships/VAB/GEN-2.craft` and is KEPT, never made
-# again: the tool's answer to a seed hangs on the number of CPU cores and on the part models
-# it finds (seed 23, no crew, satellite, style Soyuz).
+# boosters and core 704 m/s, core alone 1307, upper stage 3478 in vacuum; 1509 m/s were left
+# in orbit. It lies in the host save as `Ships/VAB/GEN-2.craft` and is KEPT, never made again:
+# the tool's answer to a seed hangs on the number of CPU cores and on the part models it finds
+# (seed 23, no crew, satellite, style Soyuz).
 #
-# THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
-# the Procedural Fairings mod, so a stock fairing goes at the next press.
+# THE FAIRING is opened by the mission at 65 km, in the coast (`openFairingAltitudeMeters`).
+# MechJeb's own height and heat limits know only the Procedural Fairings mod: left to itself
+# it opens a stock fairing half a second after the upper stage lights. That is how this ship
+# was lost on its first flight (run `2026-12-29_1438`, INVALID): fairing open at 22 km, and
+# 0.8 s later the upper tank exploded.
 #
 # WHAT IT PROVES: each of the 36 parts is drawn on the replay (`Ghost built: 36/36`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, so
@@ -35,14 +38,20 @@ id = "GEN-2-stock-probe-four-liquid-boosters"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane flies this ship, and the ship is
 # the point. (2) the waits are keyed on the replay's start and the flight's own mark. (3) park
 # dwell 30 game s, LABX-1's; 8 s at 1x for the picture. (4) burns at MechJeb's own pace, the
-# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count window is wide until
-# the first flight. (8) tier operator until a p50 exists. (9) flight_efficiency.py owed. NEVER
-# FLOWN.
+# replay at up to 10x. (5) no b5 coast. (6) retry `none`. (7) the count is pinned to the
+# 2026-12-29 flight's 7: two recordings of the ship, four boosters and the core. (8) tier
+# operator until a p50 exists; that flight took 439 s. (9) of its 521 game s of mission, 490
+# were the climb and 30 the park dwell; nothing to save. LIVE-PROVEN 2026-12-29 (run
+# `2026-12-29_1512`, PASS on its first flight with the fairing held closed): orbit 103.9 x
+# 95.5 km, 1509 m/s left, 36/36 parts on the replay. The fairing opened between 65.25 and
+# 65.45 km and opens on the replay too. The pictures show the whole ship in the climb and the
+# same bare probe and upper stage in orbit as in the real flight; the engine is dark on the
+# replay's picture because the burn started 14 s later.
 # =====================================================================================
 tier = "operator"
 description = "Generated ship 2 of 6: stock relay probe with four liquid boosters and a fairing (36 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "stock-minimal"
-tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots"]
+tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/bdock-forge-base"
@@ -86,6 +95,7 @@ steps = [
 craftName                   = "GEN-2"
 launchSite                  = "LaunchPad"
 parkAttached                = true
+openFairingAltitudeMeters   = 65000
 minCrew                     = 0
 launchTimeoutSeconds        = 300
 launchSettleDebounceFrames  = 3
@@ -113,8 +123,8 @@ minSafePeriapsisMeters      = 75000
 allowedAnomalies = []
 
 [expectations.recordings]
-# The ship plus its dropped stages; to be pinned from the first flight.
-count = { min = 2, max = 30 }
+# Measured on the first flight to orbit: two recordings of the ship, four boosters and the core.
+count = { min = 7, max = 7 }
 
 [expectations.logContracts]
 required = [

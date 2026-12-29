@@ -1,0 +1,103 @@
+{
+  "schema": "parsek-part-parity-read/1",
+  "profile": "modded-planes",
+  "labels": {
+    "pp127": {
+      "runs": ["2026-12-28_1857_PP-127-part-parity-kerbal-aircraft-expansion", "2026-12-28_1938_PP-127-part-parity-kerbal-aircraft-expansion"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 20,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp127fx": {
+      "runs": ["2026-12-28_1857_PP-127-part-parity-kerbal-aircraft-expansion", "2026-12-28_1938_PP-127-part-parity-kerbal-aircraft-expansion"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 4,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp127st": {
+      "runs": ["2026-12-28_1857_PP-127-part-parity-kerbal-aircraft-expansion", "2026-12-28_1938_PP-127-part-parity-kerbal-aircraft-expansion"],
+      "writtenUtc": "2026-12-29T15:12:45Z",
+      "cases": 16,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp30": {
+      "runs": ["2026-12-25_1355_PP-30-part-parity-planes-stowed", "2026-12-25_2017_PP-30-part-parity-planes-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 792,
+      "notRun": ["m2x.chinelong--b9-chine-wingroot-long--23e3d497", "m2x.chinelong--b9-long-chine-cap--30536c04", "m2x.chineshort--b9-chine-wingroot-adapter--52a8f786", "m2x.chineshort--b9-chine-wingroot-short--e1b5891d", "m2x.chineshort--b9-short-chine-cap--7f1ccf9e"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp30opt": {
+      "runs": ["2026-12-25_1355_PP-30-part-parity-planes-stowed", "2026-12-25_2017_PP-30-part-parity-planes-stowed"],
+      "writtenUtc": "2026-12-29T15:12:46Z",
+      "cases": 234,
+      "notRun": ["opt.vtol.egg--shell--a02b5ffc", "opt.vtol.heli1--default--4cbee15b", "opt.vtol.rudder1--default--6c87c539"],
+      "judged": {},
+      "why": {
+        "opt.vtol.hc1*": "the real part shows the plume of its unlit second mode at rest, a fault of the pack (PP-30-RED-PARTS)"
+      },
+      "fails": {
+        "opt.vtol.hc1--default--9deb086a": {"color-blob": 6.0, "shape-blob": 461.1}
+      }
+    },
+    "pp31": {
+      "runs": ["2026-12-23_0655_PP-31-part-parity-planes-states", "2026-12-25_0548_PP-31-part-parity-planes-states"],
+      "writtenUtc": "2026-12-29T15:12:47Z",
+      "cases": 242,
+      "notRun": [],
+      "judged": {},
+      "why": {
+        "a.8m.cockpit*": "a renderer without a mesh (a collider): nothing to draw on either side",
+        "k.*": "no difference in the pictures: the test has no pose to compare for this clip",
+        "kh.*": "no difference in the pictures: the test has no pose to compare for this clip",
+        "m2x.*": "two faces in one place that flicker, different in every flight (PP-30-RED-PARTS)",
+        "m3x.crewsegment*": "no difference in the pictures: the test has no pose to compare for this clip",
+        "m3x.linearaerospike*": "two faces in one place that flicker, different in every flight (PP-30-RED-PARTS)",
+        "opt.vtol.hc1*": "the real part shows the plume of its unlit second mode at rest, a fault of the pack (PP-30-RED-PARTS)"
+      },
+      "fails": {
+        "a.8m.cockpit--default--lit--f6ae1982": {"missing-rendered:Axis/Ladder": null},
+        "k.3m.fuselage--default--open--7e4afed7": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "k.3m.genbay--default--open--1a958163": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "k.6m.fuselage--default--open--81476986": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "kh.3m.fuselage--default--open--c2bcccc3": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "kh.3m.genbay--default--open--a125e727": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "kh.6m.fuselage--default--open--048c28ca": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "m2x.linearaerospike--default--stowed--stacked--880ff223": {"color-blob": 3.0},
+        "m2x.mattockv2--default--stowed--stacked--2d3ad976": {"color-blob": 1.1},
+        "m3x.crewsegment--default--deployed--8101eae0": {"flag:start-pose-not-first-frame": null, "flag:state-not-modelled:event:no-info": null, "flag:state-not-modelled:start:no-info": null},
+        "m3x.linearaerospike--default--stowed--stacked--07180438": {"color-blob": 2.4},
+        "opt.vtol.hc1--default--deployed--38674f24": {"color-blob": 6.0, "shape-blob": 404.5}
+      }
+    },
+    "pp70": {
+      "runs": ["2026-12-25_0459_PP-70-part-parity-firespitter-motion"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 18,
+      "notRun": ["fsbomberwingextender--default--motion-deployed--radial--eef926d3"],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    },
+    "pp71": {
+      "runs": ["2026-12-25_0502_PP-71-part-parity-firespitter-states"],
+      "writtenUtc": "2026-12-29T15:12:50Z",
+      "cases": 8,
+      "notRun": [],
+      "judged": {},
+      "why": {},
+      "fails": {}
+    }
+  }
+}

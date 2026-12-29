@@ -27,8 +27,8 @@ tier = "operator"
 # add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log pins,
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The log pins,
 # per label: the run-step line with `crashed=0` and `controls=ok`, and the applier's OK line; then
 # the two `fx cases:` lines, the turboprop held in the air, the jump to orbit and the batch's
 # counts; and no `[Parsek][ERROR]`. A turning propeller stands at another angle than its ghost; the
@@ -44,7 +44,7 @@ tier = "operator"
 # cases the propellers differed by their angle alone, three vintage propellers carried a second smoke
 # emitter on the ghost, and the jump jet did not start. With all three handled, `2026-12-28_1938`
 # (PASS, 487 s): all 40 cases match.
-description = "FLOWN 2026-12-28 (`2026-12-28_1938` PASS, 40 of 40 cases match; todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers and rotors burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "FLOWN 2026-12-28 (`2026-12-28_1938` PASS, 40 of 40 cases match; todo KERBAL-AIRCRAFT-EXPANSION): part ghost parity of Kerbal Aircraft Expansion on modded-planes: its air-breathing propellers and rotors burning full and low over the KSC showcase band from a pad host, then, with that host put in orbit, all 16 parts stowed in every skin and the electric propeller and heat glow at work, beside their Parsek ghosts, over three source-filtered PartParitySweep labels, then the PartPacks in-game cells, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-planes"
 tags = ["part-parity", "ghost-visual", "modded-planes", "flown", "PP-127"]
 
@@ -94,8 +94,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

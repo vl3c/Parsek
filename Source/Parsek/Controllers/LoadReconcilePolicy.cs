@@ -99,6 +99,9 @@ namespace Parsek
         /// replay plants them again (todo LOOP-REPLAY-REPLANTS-REMOVED-FLAG), saved in the PARSEK
         /// node.</summary>
         RemovedReplayFlags,
+        /// <summary><c>ShipyardBuilds</c>: the ships bases built and the base that paid for each
+        /// (todo USI-KONSTRUCTION-AND-MKS), saved in the PARSEK node.</summary>
+        ShipyardBuilds,
         /// <summary><c>AwayDriveLog</c>: the drives ships made while unloaded (BonVoyage) that no
         /// recording shows yet, saved in the PARSEK node.</summary>
         AwayDrives,
@@ -585,6 +588,7 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow:
                 case LoadStateCategory.PlaybackReplayScope:
                 case LoadStateCategory.RemovedReplayFlags:
+                case LoadStateCategory.ShipyardBuilds:
                 case LoadStateCategory.AwayDrives:
                 case LoadStateCategory.RescueAcceptDeferrals:
                     return true;
@@ -659,6 +663,7 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow: return DecideLedgerHeldWindow(kind);
                 case LoadStateCategory.PlaybackReplayScope: return DecidePlaybackReplayScope(kind);
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
+                case LoadStateCategory.ShipyardBuilds: return DecideShipyardBuilds(kind);
                 case LoadStateCategory.AwayDrives: return DecideAwayDrives(kind);
                 case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
                 case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
@@ -1442,6 +1447,28 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, RemovedReplayFlagsReconcile);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private static LoadReconcileDecision DecideShipyardBuilds(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadShipyardBuilds -> ShipyardBuilds.LoadFrom installs the loaded node's "
+                        + "SHIPYARD_BUILDS: every save that holds a built ship was written after the build was noted "
+                        + "(KonstructionShipyardPatch.NoteBeforeStockSaves)");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Memory,
+                        "ShipyardBuilds is static memory, kept across the load: a row whose ship the loaded "
+                        + "world does not hold matches nothing (the launch guid is new with every build)");
             }
             throw UnknownKind(kind);
         }

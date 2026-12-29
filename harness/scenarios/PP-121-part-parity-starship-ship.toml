@@ -25,8 +25,8 @@ tier = "operator"
 # INVALID(parity-incomplete): add a run step, never a longer one.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins, per label: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line;
 # the three `cases:` lines, one flap that reached its pose with its event written, the plume plan
 # of a booster cluster, the flame of seven booster engine groups on the part and on its ghost,
@@ -44,7 +44,7 @@ tier = "operator"
 # clusters (a fault, fixed) and 2 of the thrusters (the ruled limit above).
 # LIVE-PROVEN 2026-12-29_0907 on 82f71fe4e, 911 s: 108 of 111 cases pass, one warning, the two
 # thruster cases fail as before; the staging ring was photographed 2.18 s into its 3.2 s.
-description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts report-only), and the ModPartPoses batch."
+description = "LIVE-PROVEN 2026-12-29 (todo STARSHIP-EXPANSION-REPLAY): part ghost parity of Starship Expansion Project on modded-starship: the ship's flaps, doors and control surfaces pressed for real in LKO and photographed live beside their Parsek ghosts, their end poses, and the booster clusters', hot staging ring's and Raptors' plumes on a held test stand, over source-filtered PartParitySweep steps judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list), and the ModPartPoses batch."
 instanceProfile = "modded-starship"
 tags = ["part-parity", "ghost-visual", "modded-starship", "PP-121"]
 
@@ -91,8 +91,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

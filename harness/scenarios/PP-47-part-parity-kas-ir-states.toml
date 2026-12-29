@@ -36,8 +36,8 @@ tier = "operator"
 # steps (and 540 s each to the budget), never a longer step.
 #
 # GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
-# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# The part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a
+# fail that is not on it, or that grew, reds the lane. The
 # log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
 # step's `state cases:` line, and no `[Parsek][ERROR]`.
 #
@@ -53,7 +53,7 @@ tier = "operator"
 # read INVALID (parity-state-press) on the sweep's lights press and the two-pipe cells, both
 # test faults. Three Station Science labs are left out (`no-control`): with SystemHeat installed
 # nothing on them switches the lights on.
-description = "LIVE-PROVEN 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-47"]
 
@@ -97,8 +97,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

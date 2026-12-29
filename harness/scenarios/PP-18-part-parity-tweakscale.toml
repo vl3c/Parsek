@@ -24,7 +24,7 @@ tier = "operator"
 # each have a second, stowed label (`...0`).
 #
 # GATES. PP-17's: the instrument gates (controls, completeness, the Python recompute) gate; the
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`). The log pins:
+# part verdicts are gated by the read list. The log pins:
 # each label done in its one run step with `crashed=0` and `controls=ok`, the size written on
 # the real part by a known fork, the ghost resized, no size left unwritten, no
 # `[Parsek][ERROR]`.
@@ -40,7 +40,7 @@ tier = "operator"
 # FIRST FLIGHT 2026-12-22 (run `2026-12-22_0304`): INVALID(parity-incomplete). A tenth label
 # (`strutConnector`) planned no case and was removed, and the ghost's `resized x2` line was
 # rate-limited behind the `x0.5` one (its key now carries the size). NOT YET GREEN.
-description = "LIVE-PROVEN 2026-12-22 (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-22 (todo TWEAKSCALE-SUPPORT): part ghost parity of parts resized with TweakScale to half and double size on modded-parts (four variant tanks, a radial tank, lights, a solar panel, rover wheels, one engine's plume), photographed beside their Parsek ghosts in LKO over nine name-filtered skins=scaled PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-18"]
 
@@ -99,8 +99,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY until two matching reading runs pin a baseline (design Appendix F).
-gating = false
+# Armed on the read list (design Appendix I).
+gating = true
 
 [expectations.logContracts]
 required = [

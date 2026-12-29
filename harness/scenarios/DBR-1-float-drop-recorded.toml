@@ -48,7 +48,7 @@ id = "DBR-1-float-drop-recorded"
 # Forbidden: any `[Parsek][ERROR]`, a breakup summary that skipped a piece (the old rule),
 # and a stage separation the fire watch could not tie to a waiting joint.
 # The structure block (2 or 3 recordings, one `PSUB-1 Debris` recording, one JointBreak,
-# no rewind point) is REPORT-ONLY until a reading run.
+# no rewind point) gates since 2026-12-29.
 #
 # READ ON THE FIRST FLIGHT (`2026-12-17_1727`): the debris vessel is named `PSUB-1 Debris`
 # at the breakup; the TT-70 kept persistentId 1700030868 on load (`Decouple fire recorded:
@@ -139,13 +139,15 @@ forbidden = [
   "Stage separation names no waiting joint: origin 'radialDecoupler1-2'",
 ]
 
-# REPORT-ONLY (gating absent): read on the first flight, then pin.
 [expectations.rewind]
+gating        = true  # with the block below
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-29 (todo LANE-REVIEW-LEFTOVERS) off `2026-12-17_1727` and `2026-12-27_1432`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 branchPoints   = { JointBreak = { min = 1, max = 1 } }

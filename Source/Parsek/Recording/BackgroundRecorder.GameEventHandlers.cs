@@ -123,6 +123,7 @@ namespace Parsek
                 p.persistentId, hasChute, state.parachuteStates,
                 hasRealChute, state.realChuteCanopyStates));
 
+            JointWeld.RecordSlide(p, treeRec.PartEvents, Planetarium.GetUniversalTime());
             treeRec.PartEvents.Add(FlightRecorder.BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
             treeRec.MarkFilesDirty();

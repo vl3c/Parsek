@@ -111,10 +111,13 @@ targetTimeoutSeconds   = 30
 # A class-A rock: a few metres to its centre at contact; the last metres close at the 0.15 m/s
 # floor, under stock's 0.3 m/s capture limit.
 standoffMeters         = 2
-approachTimeoutSeconds = 300
+approachTimeoutSeconds = 400
 # Every archived grab captured at 3.76-4.41 m and every miss went on to 2.72-2.77 m, so the
-# miss is called at contact instead of riding out the give-up above.
+# miss is called at contact instead of riding out the give-up above. The claw captures only a
+# surface it meets within 3.6 degrees of head-on, so a miss backs away to 8 m and closes again,
+# twice at most, inside the one give-up above.
 missDistanceMeters     = 3.2
+approachRetries        = 2    # a miss backs away and closes again (AST-1's comment)
 holdSeconds            = 15
 settleSeconds          = 5
 

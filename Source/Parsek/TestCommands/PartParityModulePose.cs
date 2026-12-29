@@ -205,7 +205,8 @@ namespace Parsek.TestCommands
                         excluded.Add(new KeyValuePair<PartParityStateModule, string>(m, PartParityStateRules.ExcludeNoControl));
                         break;
                     }
-                    if (pose.kind == ModPoseKind.ClipSpeed || string.IsNullOrEmpty(m.Text(pose.transformField))) continue;
+                    if (pose.kind == ModPoseKind.ClipSpeed
+                        || (pose.transformField != null && string.IsNullOrEmpty(m.Text(pose.transformField)))) continue;
                     // A choice made at the part's own menu has no action to press; in-game cells cover it.
                     if (pose.IsChoice)
                     {

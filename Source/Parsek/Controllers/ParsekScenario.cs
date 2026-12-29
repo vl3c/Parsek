@@ -669,6 +669,11 @@ namespace Parsek
                 savePhase = "removed-replay-flags";
                 RemovedReplayFlags.SaveInto(node);
 
+                // The ships bases built, so one first flown after the game was closed still finds
+                // the base that paid for it (todo USI-KONSTRUCTION-AND-MKS).
+                savePhase = "shipyard-builds";
+                ShipyardBuilds.SaveInto(node);
+
                 // What ships drove while unloaded, until a recording shows it (BonVoyage).
                 savePhase = "away-drives";
                 SaveAwayDrives(node);
@@ -1571,6 +1576,11 @@ namespace Parsek
             // other load keeps memory's and drops the removals after the loaded world's UT below.
             ctx.Phase = "removed-replay-flags-load";
             LoadRemovedReplayFlags(node, earlyLoadKind);
+
+            // The ships bases built (LoadReconcilePolicy, ShipyardBuilds): a cold load takes the
+            // save's, every other load keeps memory's.
+            ctx.Phase = "shipyard-builds-load";
+            LoadShipyardBuilds(node, earlyLoadKind);
 
             // What the ships of the loaded world drove while unloaded (LoadReconcilePolicy,
             // AwayDrives), by the same rule.

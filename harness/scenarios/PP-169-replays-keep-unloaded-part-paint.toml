@@ -1,0 +1,69 @@
+schema = 1
+id = "PP-169-replays-keep-unloaded-part-paint"
+# =====================================================================================
+# PP-169: REPLAYED SHIPS KEEP THEIR PAINT WHEN A MOD UNLOADED THE TEXTURES OF THEIR PARTS.
+# AUTHORED 2026-12-29 (todo KOE-STRIPS-GHOST-PART-TEXTURES). LIVE-PROVEN 2026-12-29:
+# run 2026-12-29_1527 PASS on d1161da018, first flight, 77 s, 431 parts.
+#
+# THE MOD IS NOT INSTALLED (owner's rule: only mods whose whole source can be read). The in-game
+# cell brings a stand-in that does to a part what Kerbal OverEngineering does: it empties the texture
+# slots on the prefab's materials and in the game database, and fills them again only when the
+# database is asked for the texture by name. What the lane cannot show is the mod itself.
+#
+# THE ACT is the in-game category EmptiedPartTextures, one cell over every loaded part: a ghost built
+# with the textures there, one built after they were emptied (same paint), and one built the same way
+# with Parsek's request switched off, which has to lose the paint or the cell shows nothing.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: PP-119's host, and no lane
+# on it has a second to spare for a sweep over every part. 2 no warp: the cell reads materials, not the
+# picture. 3 no dwells. 4/5 no burns, no coasts. 6 retry "none". 7 exact total. 8 tier operator until
+# measured. 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_1527, 77 s; todo KOE-STRIPS-GHOST-PART-TEXTURES). On eva2-lko-crewed, the textures of every part in turn are taken off its prefab and out of the game database, as Kerbal OverEngineering does with parts that are on no ship: the ghost built next has the same paint as before, and without Parsek's request to the database it has none."
+instanceProfile = "stock-minimal"
+tags = ["PP-169", "flown", "ghost-visual", "ingame-batch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "EmptiedPartTextures" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: nothing is flown, and the cell's recordings are never committed.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=EmptiedPartTextures scene=FLIGHT",
+  "PASSED: EmptiedPartTexturesInGameTests\\.EveryPartKeepsItsPaint ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartTextures\\] Part textures read: parts=[1-9][0-9]+ slots=[1-9][0-9]+",
+  "EmptiedPartTextures: parts=[1-9][0-9]+ withoutPaint=0 withoutPaintUnasked=[1-9][0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
