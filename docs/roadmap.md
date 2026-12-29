@@ -762,7 +762,8 @@ Done:
   Karbonite, Kerbal Foundries, and Firespitter's own flaps, slats, air brake and tilting engines. In
   1.0.7 also Sterling Systems, Modular Launch Pads, Raidernick's seven packs, FASA, Knes, Fuel Tanks
   Plus, Munar Industries, Rational Resources Parts, Asteroid Recycling Technologies, Malemute, USI
-  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, ReStock's ore converters
+  Nuclear and Sounding Rockets, HabTech Robotics, Kerbal Aircraft Expansion, Mk2
+  Lobes, Moldavite Machines, Tea Kettle RCS, Impulse Party (without Blueshift), ReStock's ore converters
   and RealPlume's engine plumes. The parts were compared with their ghosts; no whole flight with these
   packs is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod and Minor Planets Expansion, with looped

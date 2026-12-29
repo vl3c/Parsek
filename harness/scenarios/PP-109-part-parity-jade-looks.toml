@@ -37,9 +37,9 @@ tier = "operator"
 # keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, flown 2026-12-29 (todo JADEOFMAAR-PACKS). Owed again with the fix for parts
-# with two variant modules, whose second module has cases of its own now (variant2=Red).
-description = "Flown 2026-12-29, owed again with the scoop fix (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every part stowed in every skin, the transforming parts deployed and photographed through their motion beside their Parsek ghosts in LKO, over 6 resumable source-filtered PartParitySweep steps, then the SterlingParts batch for the parts with the converter animation of ReStock, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-28, GREEN 2026-12-29 (todo JADEOFMAAR-PACKS), with the fix for parts
+# with two variant modules, whose second module has cases of its own (variant2=Red).
+description = "Green 2026-12-29 (todo JADEOFMAAR-PACKS): part ghost parity of Impulse Party, Mk2 Lobes, Moldavite Machines and Tea Kettle RCS on modded-sterling: every part stowed in every skin, the transforming parts deployed and photographed through their motion beside their Parsek ghosts in LKO, over 6 resumable source-filtered PartParitySweep steps, then the SterlingParts batch for the parts with the converter animation of ReStock, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-109"]
 
