@@ -16,8 +16,8 @@ tier = "operator"
 # INVALID(parity-incomplete): add run steps, never a longer step.
 #
 # GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
-# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
-# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# part verdicts gate against the read list (`harness/partparity/read-<profile>.json`): a fail
+# that is not on it, or that grew, reds the lane. The log
 # pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
 # `motion cases:` line, and no `[Parsek][ERROR]`.
 #
@@ -29,7 +29,7 @@ tier = "operator"
 # check owed.
 #
 # LIVE-PROVEN 2026-12-25 (run 2026-12-25_0516).
-description = "LIVE-PROVEN 2026-12-25 (todo STATION-PACKS): part ghost parity of HabTech2 with its robotics and shared parts, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 on modded-stations: every transforming part pressed for real in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+description = "LIVE-PROVEN 2026-12-25 (todo STATION-PACKS): part ghost parity of HabTech2 with its robotics and shared parts, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 on modded-stations: every transforming part pressed for real in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts gated by the read list)."
 instanceProfile = "modded-stations"
 tags = ["part-parity", "ghost-visual", "modded-stations", "flown", "PP-64"]
 
@@ -68,8 +68,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.partParity]
-# REPORT-ONLY: no baseline. The instrument gates gate regardless.
-gating = false
+# Armed on the read list. The instrument gates gate regardless.
+gating = true
 
 [expectations.logContracts]
 required = [

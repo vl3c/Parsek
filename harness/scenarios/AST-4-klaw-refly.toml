@@ -124,6 +124,7 @@ standoffMeters         = 2
 # The rock is 100 m out here (60 m in AST-1).
 approachTimeoutSeconds = 400
 missDistanceMeters     = 3.2  # a missed grab fails at once (AST-1's comment)
+approachRetries        = 2    # a miss backs away and closes again (AST-1's comment)
 holdSeconds            = 15
 settleSeconds          = 5
 

@@ -124,6 +124,16 @@ min = 0.0
 required = false
 type = "bool"
 
+# Height (m) at which the mission opens a STOCK fairing during the coast to the
+# apoapsis. Unset or 0 = the craft has none and nothing changes. MechJeb's own
+# fairing height rule knows only the Procedural Fairings mod and opens a stock one
+# right after the last stage lights, wherever that is. Set, autostaging stops above
+# stage 0 and the mission fires stage 0, which must hold the fairing alone.
+[params.openFairingAltitudeMeters]
+required = false
+type = "number"
+min = 0.0
+
 # --- separation (the two-step contract) -------------------------------------
 
 # Give-up (GAME seconds) spanning BOTH separation steps: drop the spent core AND

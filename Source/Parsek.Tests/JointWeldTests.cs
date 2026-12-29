@@ -8,7 +8,8 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Two ships welded at their docking ports by the mod Dock Rotate (<see cref="JointWeld"/>): the
-    /// joints it builds again are no separation, and its two ports go without an explosion.
+    /// joints it builds again are no separation, and its two ports go without an explosion. And by
+    /// Konstruction, which also moves the welded half up.
     /// </summary>
     [Collection("Sequential")]
     public class JointWeldTests : IDisposable
@@ -25,6 +26,7 @@ namespace Parsek.Tests
         {
             JointWeld.EndHangAgain();
             JointWeld.EndRemovePort();
+            JointWeld.EndWeld();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -39,6 +41,28 @@ namespace Parsek.Tests
         }
 
         private class ChangedWelder { }
+
+        // Konstruction as read from 112.0.1 (ModuleWeldablePort.cs, WeldingData.cs), and changed ones.
+        private class WeldData
+        {
+            public Part DockingPortA { get; set; }
+            public Part DockingPortB { get; set; }
+            public Part LinkedPartA { get; set; }
+            public Part LinkedPartB { get; set; }
+        }
+
+        private class WeldDataWithoutPorts { public Part LinkedPartB { get; set; } }
+
+#pragma warning disable xUnit1013, IDE0051, IDE0060
+        private class WeldablePort
+        {
+            private void PerformWeld(WeldData wData, bool compress, bool fixRotation = false) { }
+        }
+
+        private class WeldablePortWithOtherData { private void PerformWeld(WeldDataWithoutPorts wData) { } }
+
+        private class WeldablePortWithoutData { private void PerformWeld() { } }
+#pragma warning restore xUnit1013, IDE0051, IDE0060
 
         [Fact]
         public void OnlyThePortBeingRemovedGoesWithoutAnExplosion()
@@ -67,11 +91,55 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(typeof(DockRotateWeldJointsPatch))]
         [InlineData(typeof(DockRotateWeldPortPatch))]
+        [InlineData(typeof(KonstructionWeldPatch))]
         public void WithoutTheModThePatchIsSkippedInSilence(Type patch)
         {
             MethodInfo prepare = patch.GetMethod("Prepare", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.Equal(false, prepare.Invoke(null, null));
             Assert.Empty(logLines);
+        }
+
+        [Fact]
+        public void KonstructionsWeldIsFoundWithItsThreeParts()
+        {
+            MethodBase weld = KonstructionWeldPatch.Resolve(typeof(WeldablePort),
+                out PropertyInfo moved, out PropertyInfo port, out PropertyInfo far);
+            Assert.Equal("PerformWeld", weld.Name);
+            Assert.Equal(("LinkedPartB", "DockingPortB", "DockingPortA"), (moved.Name, port.Name, far.Name));
+            foreach (Type changed in new[] { typeof(WeldablePortWithOtherData), typeof(WeldablePortWithoutData),
+                typeof(ChangedWelder), null })
+                Assert.Null(KonstructionWeldPatch.Resolve(changed, out _, out _, out _));
+        }
+
+        [Fact]
+        public void TheWeldedHalfMovesUpAtOnce()
+        {
+            var events = new List<PartEvent>();
+            JointWeld.AddSlide(events, 9, "fuelTank", 0.56f, 40.0);
+            Assert.Collection(events,
+                e => Assert.Equal((PartEventType.RoboticMotionStarted, 0f), (e.eventType, e.value)),
+                e => Assert.Equal((PartEventType.RoboticMotionStopped, 0.56f), (e.eventType, e.value)));
+            Assert.All(events, e => Assert.Equal((40.0, 9u, "fuelTank", JointTurn.WeldSlideIndex),
+                (e.ut, e.partPersistentId, e.partName, e.moduleIndex)));
+            Assert.Contains(logLines, l => l.Contains("[" + JointWeld.Tag + "]") && l.Contains("moved up by 0.560 m"));
+
+            // "Weld", unlike "Compress", leaves the half where it was.
+            events.Clear();
+            JointWeld.AddSlide(events, 9, "fuelTank", 0.001f, 41.0);
+            Assert.Empty(events);
+            Assert.Contains(logLines, l => l.Contains("0.001 m, not recorded"));
+        }
+
+        // The half has moved by then, and the replay moves it before the ports blow.
+        [Theory]
+        [InlineData("FlightRecorder.PartEvents.cs", "private void OnPartDie(Part p)")]
+        [InlineData("BackgroundRecorder.GameEventHandlers.cs", "internal void OnBackgroundPartDie(Part p)")]
+        public void ThePortsEndWritesTheMoveFirst(string file, string method)
+        {
+            string body = FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Recording", file)), method);
+            int slide = body.IndexOf("JointWeld.RecordSlide(p, ", StringComparison.Ordinal);
+            int death = body.IndexOf("BuildDestroyedPartEvent(", StringComparison.Ordinal);
+            Assert.True(slide >= 0 && death > slide, $"slide={slide} death={death}");
         }
 
         // Each recorder's joint break handler asks before it writes the event that hides the parts.

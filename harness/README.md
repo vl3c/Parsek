@@ -74,7 +74,8 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   tolerance from the committed baseline `partparity/baseline-<profile>.json`
   or a fail the accepted list `partparity/accepted.toml` does not cover
   (writer and checker `tools/part_parity_baseline.py`, see "The part parity
-  baseline" below),
+  baseline" below); a mod pack's label has the read list
+  `partparity/read-<profile>.json` instead (`partparityread.py`),
   + `careercmp.py`, the pure career comparer behind the `careerCompare` row
   (`[expectations.careerCompare]`: a reference save and its rewind /
   fast-forward candidates, diffed facet by facet; REPORT-ONLY unless armed
@@ -914,6 +915,13 @@ TOML block for each, with an empty reason and todo to fill in: a difference is n
 silently. `check` exits 1 on a gate red. Tests `lib/test_partparity_gate.py`, which also check
 the committed files: the list parses, every todo id is a todo header, every baseline file is in
 its canonical rendering, and every armed PP lane has a section per label it sweeps.
+
+**The read list (mod packs).** A label with no baseline section is gated by its section of
+`partparity/read-<profile>.json`: the fails of a flight somebody looked at, with their sizes and a
+reason each. `python tools/part_parity_baseline.py read --label pp81 [--why 'CASES=TEXT'] <sweep dir>`
+writes it and refuses (exit 3) while a failing case has no reason; `check` reads it by itself. How
+to arm a lane: `harness/partparity/README.md`; rules and measured numbers:
+`docs/dev/design-part-ghost-parity.md` Appendix I. Tests `lib/test_partparityread.py`.
 
 ### The part parity viewer (`tools/part_parity_view.py`)
 

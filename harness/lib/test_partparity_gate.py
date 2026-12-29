@@ -1697,6 +1697,11 @@ class CommittedFilesTests(unittest.TestCase):
 
     def test_every_armed_part_parity_lane_has_a_baseline_section_per_label(self):
         baselines = self._baselines()
+        read = set()
+        for name in os.listdir(COMMITTED_DIR):
+            if name.startswith("read-"):
+                with open(os.path.join(COMMITTED_DIR, name), encoding="utf-8") as fh:
+                    read |= set(json.load(fh)["labels"])
         armed = []
         for name in sorted(os.listdir(SCENARIOS)):
             if not name.endswith(".toml"):
@@ -1704,6 +1709,8 @@ class CommittedFilesTests(unittest.TestCase):
             spec = load_toml(os.path.join(SCENARIOS, name))
             if not pp.gating_armed(spec.get("expectations") or {}):
                 continue
+            if set(pp.sweep_labels(spec)) <= read:
+                continue  # gated by its read lists (test_partparityread)
             armed.append(name)
             doc = baselines.get(spec.get("instanceProfile"))
             self.assertIsNotNone(doc, "%s is armed but has no baseline file" % name)

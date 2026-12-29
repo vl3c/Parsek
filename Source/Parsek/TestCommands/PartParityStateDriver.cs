@@ -285,6 +285,7 @@ namespace Parsek.TestCommands
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             sp.PowerEffectLights = prefab.findFxGroup("power")?.lights?.Count ?? 0;
             sp.IgnitionPlumeSeconds = GhostVisualBuilder.WaterfallIgnitionPlumeSeconds(prefab);
+            sp.PlumeGrowthSeconds = throttle => GhostVisualBuilder.WaterfallPlumeGrowthSeconds(prefab, throttle);
             sp.HasTransform = name => !string.IsNullOrEmpty(name) && prefab.FindModelTransform(name) != null;
             return sp;
         }
@@ -471,6 +472,12 @@ namespace Parsek.TestCommands
             if (opt.Pose != null)
             {
                 PartParityPoseDriver.AuthorRest(subject, info.partPrefab, opt);
+                return;
+            }
+            if (opt.Family == PartParityStateRules.FamilyAnimateGeneric)
+            {
+                string limit = PartParityCaseAuthoring.AuthorDeployLimit(subject, info.partPrefab, opt.ModuleIndex);
+                if (limit != null) ParsekLog.Verbose(Tag, $"authored deploy limit {info.name}: {limit}");
                 return;
             }
             if (opt.Family != PartParityStateRules.FamilyGear && opt.Family != PartParityStateRules.FamilyCargoBay) return;

@@ -159,7 +159,7 @@ TimelineEntry
 **Recording lifecycle** (5 types):
 `RecordingStart`, `VesselSpawn`, `CrewDeath`, `UnfinishedFlightSeparation`, `Separation`
 
-**Game actions** (23 entry types. Not shown, because the player sees the same event elsewhere or nothing happened: `VesselRecovered`, `VesselTerminated`, `VesselDestroyed`, `StockPoolAdjustment`, `MilestoneKindAchieved`, `MilestoneRecordReached`, and a `FundsSpending` of 0. The rows of an uninstall gap show as one `Parsek resumed: ...` row. The nine reserved supply-route ids never reach the ledger since 0.10.6, when route events moved to the route event log, so the timeline has no route entries). Eight later action types reuse an existing bucket instead of adding an entry type: `ScienceLabEarning` renders as `ScienceEarning`, `ResourceScanUnlocked` as `MilestoneAchievement` (Overview), `ContractParameterComplete` as `ContractComplete` (Overview), `KerbalDismissal` (`Dismiss: <name>`) as `KerbalHire`, `StrategyScienceDebit` / `StrategyScienceCredit` render as `ScienceSpending` / `ScienceEarning`, and `KerbalRecovered` (`Recovered: <name>`) and `KerbalExperience` (`XP: <name> (<career-log entries>)`, e.g. `XP: Jebediah Kerman (Landed Kerbin, Flight Kerbin, Recovered)`) render in the `KerbalAssignment` bucket. The entry types:
+**Game actions** (23 entry types. Not shown, because the player sees the same event elsewhere or nothing happened: `VesselRecovered`, `VesselTerminated`, `VesselDestroyed`, `StockPoolAdjustment`, `MilestoneKindAchieved`, `MilestoneRecordReached`, and a `FundsSpending` of 0. The rows of an uninstall gap show as one `Parsek resumed: ...` row. The nine reserved supply-route ids never reach the ledger since 0.10.6, when route events moved to the route event log, so the timeline has no route entries). Nine later action types reuse an existing bucket instead of adding an entry type: `ScienceLabEarning` renders as `ScienceEarning`, `ResourceScanUnlocked` and `ModProgress` (another mod's progress with a text, e.g. `Discovered: Duna`; one without a text, such as a SCANsat map, is not shown) as `MilestoneAchievement` (Overview), `ContractParameterComplete` as `ContractComplete` (Overview), `KerbalDismissal` (`Dismiss: <name>`) as `KerbalHire`, `StrategyScienceDebit` / `StrategyScienceCredit` render as `ScienceSpending` / `ScienceEarning`, and `KerbalRecovered` (`Recovered: <name>`) and `KerbalExperience` (`XP: <name> (<career-log entries>)`, e.g. `XP: Jebediah Kerman (Landed Kerbin, Flight Kerbin, Recovered)`) render in the `KerbalAssignment` bucket. The entry types:
 `ScienceEarning`, `ScienceSpending`, `FundsEarning`, `FundsSpending`, `ReputationEarning`, `ReputationPenalty`, `MilestoneAchievement`, `ContractAccept`, `ContractComplete`, `ContractFail`, `ContractCancel`, `KerbalAssignment`, `KerbalHire`, `KerbalRescue`, `KerbalStandIn`, `FacilityUpgrade`, `FacilityDestruction`, `FacilityRepair`, `StrategyActivate`, `StrategyDeactivate`, `FundsInitial`, `ScienceInitial`, `ReputationInitial`
 
 **Legacy** (1 type):
@@ -219,7 +219,7 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit, the
 | VesselSpawn (not a Board, a controllable vessel) | Vessel materialization with terminal state - the outcome. A `Board:` row (an EVA kerbal that boarded a vessel) is T2; an EVA kerbal left standing somewhere keeps its T1 `Spawn:` row. The `Spawn:` row of a vessel the player cannot control directly is T2 (V 2026-12-11, section 4.2) |
 | CrewDeath | Crew fatality (bug #229) - roster loss; permanent, or until the stock crew respawn stamped at the death ("respawns after ...", owner ruling S8) |
 | UnfinishedFlightSeparation | Re-flyable staging split - carries Fly/Seal buttons |
-| MilestoneAchievement | One-time progression gate, often with large rewards; also an unlocked resource scan |
+| MilestoneAchievement | One-time progression gate, often with large rewards; also an unlocked resource scan and a planet found with ResearchBodies |
 | ContractComplete | Mission objective achieved; also a paid objective inside a contract |
 | ContractFail | Mission objective failed |
 | FacilityUpgrade | KSC progression |
@@ -277,8 +277,7 @@ Game rule, as the player sees it:
   reason once (owner ruling 2026-12-11, game-actions design 3.15 item 9).
 
 The rows are built from the effective ledger like every other ledger row, so a rewind to before a
-cheat keeps its row as a future row, and loading a save made before the cheat, or reverting the flight it was made in, removes the row with it. The Actions window keeps one row per ledger row
-(`Income (Cheating) +500`).
+cheat keeps its row as a future row, and loading a save made before the cheat, or reverting the flight it was made in, removes the row with it. The ledger keeps one row per change.
 
 ---
 

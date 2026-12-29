@@ -372,8 +372,10 @@ namespace Parsek.Reaim
             {
                 case BranchPointType.Dock:
                 case BranchPointType.Undock:
-                case BranchPointType.InventoryTransfer:
                     return true;
+                // The base that built the ship is where the flight starts, not a station it meets.
+                case BranchPointType.InventoryTransfer:
+                    return !bp.IsShipyardBuild;
                 case BranchPointType.Board:
                     return bp.ParentRecordingIds == null || bp.ParentRecordingIds.Count < 2;
                 default:

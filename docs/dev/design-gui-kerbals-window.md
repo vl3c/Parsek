@@ -132,14 +132,15 @@ list no longer carries.
 |---|---|
 | `HighLogic.CurrentGame.CrewRoster.Crew` | every one, always |
 | `.Applicants`, `.Tourist` | only when `KerbalsModule.IsManaged(name)` - a hiring pool of forty applicants is not what this window is for |
+| a kerbal DeepFreeze has frozen aboard a live ship (off stock's crew list) | always (`FrozenCrewReader.LooksFrozen`) |
 | `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced or retired, not in the stock roster, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
 | `KerbalsModule.GetRetiredKerbals()` | adds no row: it only gives the `Retired` status |
 
 Sort: GROUPED BY SLOT (ruling 14). Top-level rows by kerbal name, `StringComparer.Ordinal`
 ascending, within each partition; each slot owner's row is followed directly by his chain
 members in CHAIN order (`RosterRow.Depth` 1). A member is attached to the first slot
-(ordinal owner order) that lists him; a member who owns a slot of his own (a reserved
-stand-in gets one) carries his own members one level deeper. Not user-selectable.
+(ordinal owner order) that lists him; a member who owns a slot of his own (only from an older
+save: a reserved stand-in opens none) carries his own members one level deeper. Not user-selectable.
 
 ### Columns and their sources
 
@@ -156,7 +157,7 @@ stand-in gets one) carries his own members one level deeper. Not user-selectable
 | Lost | `Lost` / `Lost until <date>` | `KerbalSlot.OwnerPermanentlyGone`, or a loss hold (`KerbalsModule.IsLossHold`: a permanent death, or a death whose stock respawn is still pending). `Lost until <date>` names the respawn (`FormatLostUntilDate`) when one is pending and the text fits the cell |
 | Retired | `Retired` | in the retired set |
 | Reserved | `Reserved until <date>` / `Reserved: aboard <vessel>` / `Reserved: <mission>` / `Reserved` / `Reserved for <owner>` | a reservation in force NOW (`KerbalsModule.ActiveReservations`). A finite hold (a Recovered flight's end) reads `Reserved until <date>` (ruling 13). Otherwise the flight is `ResolveHoldFlight`: for an open-ended (`+inf`) hold the latest mission that ends Still aboard, else the latest-ending mission; `aboard <vessel>` when that mission ends with the kerbal aboard (vessel = its last segment's recorded vessel), the mission name otherwise, bare `Reserved` when the kerbal has no flight of his own; a composed text past `StatusCellMaxChars` falls back to `Reserved: still aboard` / `Reserved`. The `for <owner>` form only when the kerbal is a stand-in in someone else's chain |
-| Lost, by stock's list | `Lost` | the kerbal is Dead or Missing in the stock roster and nothing above says so (`RosterKerbal.LostInStock`): a crash that was never recorded, or one from before Parsek |
+| Lost, by stock's list | `Lost` | the kerbal is Dead or Missing in the stock roster, aboard no ship (one a mod froze is aboard), and nothing above says so (`RosterKerbal.LostInStock`): a crash that was never recorded, or one from before Parsek |
 | Stand-in | `Stand-in for <owner>` / `Stand-in for <owner> (aboard <vessel>)` / `(on EVA)` | the kerbal is the **ACTIVE** occupant of some OTHER kerbal's slot chain |
 | Assigned | `Assigned (<vessel>)` / `On EVA` | the kerbal is aboard a live vessel (ghost-map ProtoVessels excluded first); `On EVA` when that vessel is his own EVA vessel (`Vessel.isEVA`, gathered into `RosterKerbal.AssignedVesselIsEva`) |
 | Available | `Available` | none of the above |

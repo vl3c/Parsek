@@ -278,6 +278,7 @@ namespace Parsek
             var evtType = JointWeld.DeathEvent(p.persistentId, ClassifyPartDeathWithRealChute(
                 p.persistentId, hasChute, parachuteStates, hasRealChute, realChuteCanopyStates));
 
+            JointWeld.RecordSlide(p, PartEvents, Planetarium.GetUniversalTime());
             PartEvents.Add(BuildDestroyedPartEvent(
                 p.persistentId, p.partInfo?.name, Planetarium.GetUniversalTime(), evtType));
             ActivateHighFidelitySampling(PartEvents[PartEvents.Count - 1].ut, $"part-event-{evtType}");
@@ -1219,6 +1220,7 @@ namespace Parsek
                    string.Equals(moduleName, "ModuleRoboticRotationServo", StringComparison.Ordinal) ||
                    string.Equals(moduleName, "ModuleRoboticServoRotor", StringComparison.Ordinal) ||
                    InfernalRoboticsServo.IsServoModuleName(moduleName) ||
+                   KonstructionServo.IsServoModuleName(moduleName) ||
                    IsWheelRoboticModuleName(moduleName);
         }
 
