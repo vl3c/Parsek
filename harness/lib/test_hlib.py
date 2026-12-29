@@ -12519,7 +12519,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LAB-14-lab-recover.toml": "operator by the reading-run discipline; AUTHORED 2026-10-17, NEVER FLOWN (the stock Recover of the recording pad lab: the request carries labScience=12.50, the pending lab payout vetoes idle-on-pad at the Space Center (needs PR #2136), the tree commits, and stock pays one untagged 12.50 VesselRecovery credit booked at the KSC with none after a reload, on lab-pad-seeded); the recovery ordering and the count are re-pinned off the first flight, then the tier is promoted by its measured p50",
         # Science-lab time jumps on lab-lko-science, loaded and unloaded (a probe on
         # the pad holds FLIGHT); operator by the same reading-run discipline.
-        "LAB-5-lab-time-jumps.toml": "operator by the reading-run discipline; AUTHORED 2026-10-18, NEVER FLOWN (a TimeJump with the researching lab loaded shifts its live converter clock, loadedShifted=1, and a TimeJump from a Settings Probe on the pad shifts its saved clock, unloadedShifted=1; the witness is the lab's charge, since stock's EC-limited catch-up is under half an F2 science step; research continues after both, on lab-lko-science); the pre / delta UT windows and the EC tolerances are re-pinned off the first flight, then the tier is promoted by its measured p50",
+        "LAB-5-lab-time-jumps.toml": "operator by the reading-run discipline; live-proven 2026-10-17 under the old rule, RE-AUTHORED 2026-12-29 for the owner ruling that a time jump works like stock time warp, flight owed (a TimeJump with the researching lab loaded and one from a Settings Probe on the pad each add about 0.27 science, on lab-lko-science); then the tier is promoted by its measured p50",
         # Science-lab background catch-up on lab-lko-science: the lab left for a probe
         # on the pad for six hours; operator by the same reading-run discipline.
         "LAB-6-lab-background-catch-up.toml": "operator by the reading-run discipline; AUTHORED 2026-10-18, NEVER FLOWN (research running, the player leaves for a Settings Probe on the pad for six hours of real warp and flies the lab again: nothing ran unloaded, one EC-limited catch-up of about 0.005 science with the batteries drained, none on a second save and load, no converter jump policy line; storedScience read at F4 against a committed reference recording, on lab-lko-science); the catch-up window, the EC windows and the restore-and-discard count are re-pinned off the first flight, then the tier is promoted by its measured p50",
@@ -34502,6 +34502,9 @@ class LedgerWalkRowReaderTests(unittest.TestCase):
             "\\[Funds\\] FundsEarning: \\+[^,]*, source=Recovery"))
         self.assertEqual([], hlib.ledger_walk_row_literals_in(
             "KSC spending recorded: type=ScienceLabEarning, UT=1"))
+        # An optional group in the middle of the head hides nothing (LAB-7, LAB-8).
+        self.assertEqual(["Reservation: '"], hlib.ledger_walk_row_literals_in(
+            "\\[KerbalsModule\\] Reservation(?: extended)?: 'Bob Kerman' endUT"))
 
     def test_every_lane_that_reads_a_walk_row_line_has_ledger_tracing_on(self):
         scenarios = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

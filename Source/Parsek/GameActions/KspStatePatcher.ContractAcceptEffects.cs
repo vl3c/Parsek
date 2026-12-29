@@ -910,6 +910,18 @@ namespace Parsek
             return index.CrewAboard;
         }
 
+        /// <summary>
+        /// The names aboard every real ship that has left the launch pad, frozen ones included. A
+        /// kerbal seated in a craft on the pad has not flown: he is still at the Space Center.
+        /// </summary>
+        internal static HashSet<string> ReadCrewUnderWay()
+        {
+            HashSet<string> names = ContractAcceptWorldIndexer.SelectCrewUnderWay(
+                ReadSavedWorldVesselFacts(), ReadLiveWorldVesselFacts(out _));
+            names.UnionWith(FrozenCrewReader.EverybodyFrozen());
+            return names;
+        }
+
         /// <summary>Every saved and live vessel object now, for the regeneration witness.</summary>
         private static HashSet<object> CaptureWorldVesselKeys()
         {
@@ -1008,7 +1020,8 @@ namespace Parsek
                         Id = vessel.id,
                         PersistentId = vessel.persistentId,
                         Name = vessel.vesselName,
-                        Live = true
+                        Live = true,
+                        OnPad = vessel.situation == Vessel.Situations.PRELAUNCH
                     };
                     for (int p = 0; p < vessel.parts.Count; p++)
                     {
@@ -1025,6 +1038,7 @@ namespace Parsek
                     WorldVesselFact f = ProtoVesselFact(vessel.protoVessel, vessel, live: true);
                     f.Id = vessel.id;
                     f.PersistentId = vessel.persistentId;
+                    f.OnPad = vessel.situation == Vessel.Situations.PRELAUNCH;
                     facts.Add(f);
                 }
             }
@@ -1039,7 +1053,8 @@ namespace Parsek
                 Id = pv.vesselID,
                 PersistentId = pv.persistentId,
                 Name = pv.vesselName,
-                Live = live
+                Live = live,
+                OnPad = pv.situation == Vessel.Situations.PRELAUNCH
             };
             for (int p = 0; p < pv.protoPartSnapshots.Count; p++)
             {

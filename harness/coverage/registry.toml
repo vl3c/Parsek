@@ -519,6 +519,9 @@ values = ["default-mission", "leg-trim", "whole-mission-loop", "self-overlap",
 # `2026-08-03_2147`, `'Tilan Kerman'` on `2026-08-04_2136`). The gate direction is
 # REQUIRED, never forbidden: the re-pin record above shows a forbidden `Stand-in
 # generated` passing exactly when the tombstone did nothing.
+# SINCE 2026-12-29 (game actions 9.4.1) the line prints only for an owner who is AT HOME with a
+# saved flight ahead, a death on it included, and never for one who is away. On the CL family that is
+# the first load, before the Re-Fly, not the strip.
 #
 # COVERAGE WAVE 1 (2026-09-25, branch `cov-wave1`). Every entry below that says
 # "operator-confirmed 2026-09-26" was a supervisor ruling of 2026-09-25, confirmed by the

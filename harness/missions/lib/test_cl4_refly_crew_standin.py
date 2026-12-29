@@ -6,8 +6,9 @@ Runnable with the stdlib runner only (NO pytest, NO kRPC, NO KSP, NO network)::
 
 CL-4 is CL-3's shape step for step (same fixture, same injected preset, same
 mission machine, same conclusion) with ONE new claim, D12 `stand-ins`, and ONE new
-REQUIRED token, the `Stand-in generated` line the tombstone's release of the
-death-derived permanent reservation triggers. CL-1, CL-2 and CL-3 each carry a pin
+REQUIRED token, the `Stand-in generated` line. Until 2026-12-29 the tombstone's release
+of the death-derived permanent reservation triggered it; since game actions 9.4.1 the kerbal is at
+home and booked at the first load, so it is generated there and carried over the Re-Fly's load. CL-1, CL-2 and CL-3 each carry a pin
 file binding their claims to the tokens that gate them; this is CL-4's. Every cell
 names the failure that would otherwise pass silently: a claim that outlives its
 token, a token whose direction has been flipped to the inverted `forbidden` form the
@@ -131,15 +132,18 @@ class Cl4ClaimPinTests(unittest.TestCase):
                         "the stand-in token must pin the slot OWNER and depth 0")
 
     def test_the_stand_in_token_is_never_forbidden(self):
-        # THE INVERSION the registry's re-pin record documents: a Dead row makes the
-        # reservation permanent and permanents get no slot, so a FORBIDDEN stand-in
-        # gate passes exactly when the tombstone did nothing.
+        # A kerbal who is at home and booked gets a stand-in, a coming death included
+        # (game actions 9.4.1 rule 3), so a FORBIDDEN stand-in gate asks for the defect.
         self.assertFalse(any(STAND_IN_TOKEN_PREFIX in tok for tok in self.forbidden),
                          "a forbidden `Stand-in generated` row is the inverted gate")
 
-    def test_the_stand_in_token_is_downstream_of_the_strip_chain(self):
-        # The stand-in is a consequence; requiring the chain ahead of it makes a red
-        # name its cause. All three predecessors are CL-3's own REQUIRED tokens.
+    def test_the_stand_in_token_spans_the_reflys_load(self):
+        # Generated before the Re-Fly, still there after the load that knows nobody yet: only a
+        # Re-Fly's start and its discard print the second half.
+        token = next(t for t in self.required if STAND_IN_TOKEN_PREFIX in t)
+        self.assertLess(token.index(STAND_IN_OWNER), token.index("Kept 1 kerbal slot"))
+
+    def test_the_strip_chain_has_its_own_tokens(self):
         for fragment in ("supersede relations for subtree rooted at",
                          "Tombstoned [1-9][0-9]* career actions",
                          "(permanent=0 "):

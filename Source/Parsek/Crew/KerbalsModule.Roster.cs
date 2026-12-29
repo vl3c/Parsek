@@ -1116,7 +1116,7 @@ namespace Parsek
                         // The "person being replaced at depth i" is the slot
                         // owner at depth 0 and the prior chain entry at
                         // deeper levels.
-                        string replacedName = i == 0 ? slot.OwnerName : slot.Chain[i - 1];
+                        string replacedName = CoveredBy(slot, i);
                         // RESCUE-PLACED-MARKER-NEVER-RETIRES: a row from a recording that
                         // started after the rescue is a flight flown after it, a new
                         // reservation the rescue did not complete. Retire the marker so this
@@ -1251,7 +1251,7 @@ namespace Parsek
                         string generatedName;
                         if (roster.TryCreateGeneratedStandIn(slot.OwnerTrait, out generatedName))
                         {
-                            slot.Chain[i] = generatedName;
+                            slot.NamePending(i, generatedName);
                             standInsCreated++;
                             ParsekLog.Info(Tag,
                                 $"Stand-in generated: '{generatedName}' ({slot.OwnerTrait}) " +

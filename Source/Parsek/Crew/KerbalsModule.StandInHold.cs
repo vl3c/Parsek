@@ -63,8 +63,9 @@ namespace Parsek
         }
 
         /// <summary><paramref name="replacements"/> (owner to active stand-in) with every held
-        /// stand-in added, for the live-ship passes that ask who is reserved and who takes his
-        /// seat. A copy: the map itself keeps owners only.</summary>
+        /// stand-in added, and with a null for a kerbal on a saved flight whom nobody covers, for
+        /// the live-ship passes that ask who is reserved and who takes his seat. A copy: the map
+        /// itself keeps owners only.</summary>
         internal Dictionary<string, string> WithHeldStandIns(IReadOnlyDictionary<string, string> replacements)
         {
             var all = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -79,6 +80,8 @@ namespace Parsek
                     string standIn = ResolveHeldStandInReplacement(name);
                     if (standIn != null) all[name] = standIn;
                 }
+            foreach (string name in flightSpans.Keys)
+                if (!all.ContainsKey(name) && IsOnSavedFlight(name)) all[name] = null;
             return all;
         }
 

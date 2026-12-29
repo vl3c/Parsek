@@ -525,7 +525,7 @@ namespace Parsek.Tests
             string onLoad = PreparedMethodBody("Controllers/ParsekScenario.cs", "public override void OnLoad(ConfigNode node)");
             int classify = IndexOrFail(onLoad, "LoadReconcilePolicy.ClassifyEarly(");
             int reset = IndexOrFail(onLoad, "ResetSaveScopedSessionState(");
-            int crew = IndexOrFail(onLoad, "LoadCrewAndGroupState(node);");
+            int crew = IndexOrFail(onLoad, "LoadCrewAndGroupState(node, earlyLoadKind);");
             int external2 = IndexOrFail(onLoad, "LoadExternalFiles(node);");
             int coldRestore = IndexOrFail(onLoad, "EarlyLoadKind.Cold, HighLogic.LoadedScene == GameScenes.FLIGHT");
             int attempt = IndexOrFail(onLoad, "ApplySaveAttemptEventsAfterActiveTreeRestore();");

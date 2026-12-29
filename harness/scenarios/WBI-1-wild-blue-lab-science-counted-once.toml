@@ -25,6 +25,8 @@ tier = "operator"
 # THE JUMP. 49,090 s passed between the end of the recording and the ship's return, eight cycles. The
 # spawn moves the laboratory's clock over them, so it still holds exactly 12 and its cycle started at
 # 355.8 + 49,090 = about 49,446. Unmoved it would read 355.8, or a new start and random extra science.
+# (A laboratory that was there before the jump does work through it, owner ruling 2026-12-29; this one
+# was not, its ship was a replay.)
 #
 # TIMES. The transmission is 15 Mits, eight packets of 2, by the ship's first antenna of the largest
 # packet (the mod's `TransmitHelper`; the pod's own one is slower than the SurfAntenna), so 5 to 12 s
@@ -134,8 +136,9 @@ required = [
   # Rewound: the pool of the launch.
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   "MISSIONMARK label=wbi1-before-rewind ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=100\\.00 (?:(?!MISSIONMARK label=)[\\s\\S])*?MISSIONMARK label=wbi1-rewound ",
-  # The jump: the clocks move over it, the timeline's 12 comes on its date, the ship comes back.
-  "\\[TimeJump\\] Clock of unloaded ships over a time jump: WBIOmniScenario Shifted ",
+  # The jump: working time for the ships that are there (the mod's hourly pass runs before the ship
+  # comes back), the timeline's 12 comes on its date, the ship comes back.
+  "Converter jump policy \\([^)]*\\): pre=[0-9.]+ post=50000\\.0 working time for every ship here, loadedModLabs=0 modScenarios=1 ",
   "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\S+ science=112\\.00 ",
   "MISSIONMARK label=wbi1-rewound ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?Converter jump policy \\(spawn\\): (?:RespawnVessel|SpawnAtPosition) vessel=LABX Orbital Lab modules=[1-9][0-9]* removed=490[89][0-9]\\.[0-9] ",
   "MISSIONMARK label=wbi1-put-back-true-[0-9]+ ",
@@ -148,6 +151,7 @@ required = [
   "MISSIONMARK label=wbi1-paid-again ut=(?:(?!MISSIONMARK label=)[\\s\\S])*?partaction applied button=inspect pid=(?!2200110055 )[0-9]+ part='Large\\.Crewed\\.Lab' [^\\r\\n]*wildblue:science=0\\.00 ",
 ]
 forbidden = [
+  "Unloaded ships' work over a time jump: ",
   "\\[Parsek\\]\\[ERROR\\]",
   "A Wild Blue plugin is loaded but these methods were not found",
   "partaction rejected ",

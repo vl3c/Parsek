@@ -289,7 +289,7 @@ namespace Parsek.Tests
             Flight("D", 600, 700, Jeb);
             var roster = new FakeRoster(Jeb) { NextGenerated = Zed };
 
-            Walk(600, Fired);
+            Walk(590, Fired);
             module.ApplyToRoster(roster);
 
             Assert.Empty(roster.RecreateRequests);
@@ -587,7 +587,7 @@ namespace Parsek.Tests
         {
             KerbalRoster roster = StockRoster(Jeb, Debwig, Zed);
             JebHeldTo480_DebwigFlewTo425();
-            Walk(430);
+            Walk(480);
             var ship = new ConfigNode("VESSEL");
             ship.AddNode("PART").AddValue("crew", Jeb);
 

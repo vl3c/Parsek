@@ -21,6 +21,13 @@ An entry that is only partly done stays here with what is left, and its full tex
 
 ---
 
+## ~~TYPED-PERIOD-NOT-FINITE: a loop period box takes "NaN" and "Infinity" and stores them~~ [FOUND 2026-12-29 by reading; windows, loops and supply routes, low; FIXED 2026-12-29, unit tests]
+
+- `double.TryParse` accepts "NaN" and "Infinity", and the later checks (`< 0`, `< MinCycleDuration`) are false for NaN. So in minutes or hours the period of a recording, of a mission and of the auto-launch setting could become not finite. `1e308` min became infinite once it was seconds, and the setting, a float, already at `1e39` min.
+- A route's interval refused both words, but a number of more runs than an int holds (`1e15` s) wrapped in the cast and set the route to 1x, the most frequent.
+- Fix: `ParsekUI.TryParseLoopInput` takes only a number that is finite in seconds, `SettingsWindowPresentation.TryResolveAutoLoopEdit` also one that fits a float, and `RouteCadence.ParseAndSnapInterval` refuses more runs than an int holds. A refused text leaves the stored value and is logged, now in the Missions tab too. The warp date boxes read whole numbers and need nothing.
+- A save that already holds such a period keeps it until the player types a new one.
+
 ## ~~GHOST-FLAME-GONE-AT-ENGINE-STOP: on a replay an engine's flame and smoke vanished the moment it stopped, on the real ship they fade out~~ [FOUND 2026-12-29 in the log of lane GEN-5 (run 2026-12-29_1531); ghosts, visual; FIXED 2026-12-29, unit tests, lane PP-173 green (`2026-12-29_1812`: three engines and a thruster block fade as the real ones, within 0.1 s)]
 
 - Real part (stock, decompiled): at power 0 `ModelMultiParticleFX.OnEvent` only sets `emit = false`, `PrefabParticleFX.OnEvent` and `FXGroup.setActive(false)` call `ParticleSystem.Stop()`. The particles already in the air live out their time. RCS thrusters use the same effect classes.
@@ -592,6 +599,7 @@ Read from the source of all four mods and their library DockingFunctions, checke
 - `ConverterJumpPolicy` moved only stock's `lastUpdateTime`, so that a jump is not production time. The Wild Blue converters and laboratories count their cycles from their own saved `cycleStartTime`, and run every cycle that passed at once.
 - Fix: rows for nine module classes in `ConverterJumpPolicy.ModClockKey`, so the clock moves on loaded ships, unloaded ships and ships put back after a jump. A ship put back keeps the progress of the cycle its recording ended in (`ShiftSpawnSnapshotClock` counts from the module's last work). The save-wide clock that runs the converters of unloaded ships once an hour (`WBIOmniScenario`, `WBIOmniManager` in WildBlueTools) moves too (`ConverterJumpPolicy.ShiftModScenarios`).
 - Not moved, because no part of the packs above uses it: `WBIModuleResourceConverterExtended` of WildBlueCore.
+- CHANGED 2026-12-29 by the owner's ruling that a jump works "like stock time warp" (DESIGN-REVIEW-2026-12-23, S2-G3): a ship that was there works through the jump, so being paid for it is right and this entry's jump half is moot. What stays: the rows of `ModClockKey` for a ship put back after a jump. `ShiftModScenarios` is gone; `RunModScenarios` runs the hourly pass at the jump instead.
 
 ---
 
@@ -664,7 +672,7 @@ The mod moves unloaded ships along a path once per real second. What went wrong 
 The mod keeps each unloaded ship's tanks as an amount, a rate and a clock in its own vessel module and writes the ship's saved tanks only when a rate changes. What went wrong beside Parsek, and what is done now (`BackgroundResourceBridge`):
 
 - **A supply route read old amounts.** The saved tanks are as old as the last change of a rate, days sometimes, so a route waited for cargo that was there. Every route read and write of an unloaded ship settles that ship first (the constructors of the two probes and the two writers), and after a write the mod takes over the new amounts and works out its rates again, or a drill that stopped on full tanks never starts again. A ship that unloads gets its new tanks linked at once.
-- **A Parsek time jump counted as production time.** `ConverterJumpPolicy.Apply` now takes the jumped span out of the mod's clock too.
+- **A Parsek time jump counted as production time.** The jumped span was taken out of the mod's clock; since the owner's ruling of 2026-12-29 ("like stock time warp", DESIGN-REVIEW-2026-12-23) it is working time: the due changes of every unloaded ship are worked off at the jump, before a route or a load can come to it. Only a ship put back after the jump gets its clock moved.
 - **A ship put back from a recording came with the mod's state of the last game save** and under old part ids. The snapshot now gets the state of its own moment (or none), the spawn carries it to the new part ids, and the spans jumped before the spawn are taken out.
 - **The far watch's camera part was refused,** because the mod adds its module to every ship (`CameraDrone.AllowedModVesselModules`).
 - Checked, nothing to do: a depot that fills by itself is no proof of cargo flown there, because the mod does nothing on a loaded ship and a dock window is read on loaded ships. Routes still ignore electric charge.
@@ -1124,10 +1132,11 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 
 ## ~~NEOS-LAB-WORKS-THROUGH-A-JUMP: a lab of Orbital Material Science away from the player works through a Parsek time jump~~ [FOUND 2026-12-28 by reading the mod's source after the owner's question, not seen in the game; mod support, small; FIXED 2026-12-28, unit tests]
 
-- What should happen: a Parsek time jump is not production time (`docs/parsek-flight-recorder-design.md` 15.7, `ConverterJumpPolicy`).
+- What should have happened by the rule of the day: a Parsek time jump is not production time (changed 2026-12-29, last line).
 - What happened: the policy moved the clock of stock's `BaseConverter` and its subclasses only. The mod's labs (`MPL_Module`, `MSL_Module`, `MEP_Module`, `Kemini_Module`, `KEES_Lab`) keep their own, `last_active`, and take `now - last_active` as work when their ship loads. So a station left working, or one put back after a jump, gets the jumped time for free, up to the electricity aboard. A lab that is loaded during the jump is right.
 - Fix: `ConverterJumpPolicy.ModClockKey` names a mod module's own clock, one row per class, and all three paths (unloaded, put back after a jump, loaded) move it like stock's. `last_active` is a text field, "0" while the lab rests, which stays 0. Another mod with a clock of its own is one more row.
-- Tests: `ConverterJumpPolicyTests` (`UnloadedOrbitalMaterialScienceLab_*`, `SpawnSnapshot_OrbitalMaterialScienceLab_*`, `LoadedModClock_*`).
+- CHANGED 2026-12-29 by the owner's ruling that a jump works "like stock time warp" (DESIGN-REVIEW-2026-12-23, S2-G3): a lab that was there before the jump works through it, an unloaded one by its own clock, a loaded one by `ConverterJumpPolicy.OweJumpToLoadedLab`. Only a lab on a ship put back after a jump still has its clock moved.
+- Tests: `ConverterJumpPolicyTests` (`SpawnSnapshot_OrbitalMaterialScienceLab_*`, `LoadedOrbitalMaterialScienceLab_*`).
 
 ---
 
@@ -2756,6 +2765,8 @@ Bugs that wait for an answer of the owner
 - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
 - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
 
+- ~~S4-G2 and X1-G5: free stand-ins without any rewind.~~ BUILT 2026-12-29: a stand-in only for a kerbal who is at home and booked, until he is real again (game actions design 9.4.1, lane RF-41).
+
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
 - ~~X1-G2, what was left of it: a rewind takes out of a ship the fuel and ore a route had brought, but stored parts a route brought stayed aboard and could then exist twice.~~ FIXED 2026-12-29 (owner, the same day: "we restore the state of the ship at that particular moment"). Fix: the rows a rewind keeps for a ship that comes back (`RetiredRouteCargoRow`) carry the stored parts too, and `RetiredRouteParts.Undo` takes delivered ones out of the spawn copy and puts taken ones back in. Limit: a rewind made with 1.0.6 or older kept no parts, so its ships stay as they are. Lanes FFL-168 (the ship a route fills) and FFL-169 (the one it loads at), both flown green 2026-12-29.
@@ -2789,7 +2800,7 @@ Rules: the game does what was decided; the owner chose, and nothing waits for hi
 
 - Answered and built 2026-12-29: S4-G3 a kerbal who flew can be dismissed once home and not needed by a later saved flight; S7-G2 a route that was running comes back running after a plain rewind too, and after a stock Revert; S8-G4 no route offer for a flight that only took cargo.
 - Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out.
-- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); ~~X1-G3 a rewind keeps every alarm (flight recorder design 14.1)~~ BUILT 2026-12-29 (`AlarmCarry` merges the lists on the three time-travel loads, `AlarmShipLinks` finds the ship again; `AlarmCarryTests`; lanes RF-34 to RF-36 green; Kerbal Alarm Clock's own list is not covered); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
+- Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); ~~X1-G3 a rewind keeps every alarm (flight recorder design 14.1)~~ BUILT 2026-12-29 (`AlarmCarry` merges the lists on the three time-travel loads, `AlarmShipLinks` finds the ship again; `AlarmCarryTests`; lanes RF-34 to RF-36 green; Kerbal Alarm Clock's own list is not covered); ~~S2-G3 a time jump is working time for drills, refineries and labs (15.7)~~ (built 2026-12-29).
 - ~~S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9)~~ BUILT 2026-12-29 (`UnfinishedFlightsListRuleTests`, lanes RF-37 to RF-40): an open slot is listed when it crashed, is falling, or its landing is only predicted; a safe ship keeps its rewind point and its Fly and Seal, and an escape no longer counts as falling.
 - ~~X1-G4 a time jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1)~~ BUILT 2026-12-29: `Controllers/JumpAlarmStop.cs` gives every player jump its end; lanes H81 to H84. Left: the alarms of the mod Kerbal Alarm Clock are a list of their own and do not stop a jump (reach it by reflection, as `KerbalAlarmClockSwitch` does). Low, size S.
 - Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts too since then, above); S7-G6 a base built later takes over a lost depot's route, as today.

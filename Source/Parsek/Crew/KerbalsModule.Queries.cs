@@ -412,6 +412,11 @@ namespace Parsek
             if (slot != null && (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet))
                 return NoActiveChainOccupant;
 
+            // The last walk decided it with the dates and the ships (ResolveCover). Below is the
+            // rule for slots no walk has seen: the reservations alone.
+            if (slot != null && slot.CoverPath != null)
+                return slot.CoverActiveIndex;
+
             if (isReserved == null || !isReserved(slotOwnerName))
                 return ActiveOwnerIndex;
 
@@ -445,6 +450,9 @@ namespace Parsek
 
             if (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet)
                 return true;
+
+            if (slot.CoverPath != null)
+                return !slot.CoverPath.Contains(slot.Chain[chainIndex]);
 
             int activeIndex = GetActiveChainIndex(slot);
             if (activeIndex == NoActiveChainOccupant)
