@@ -1,0 +1,122 @@
+schema = 1
+id = "PP-114-painted-staging-replay"
+tier = "operator"
+# A PAINTED SHIP STAGES TWICE, AND ITS REPLAY (todo TECHNICOLOR-PAINT-ON-REPLAYS).
+#
+# THE HOST. `satellite-carrier-painted` (harness/tools/build_satellite_carrier_painted.py) on
+# modded-pbr: Kerbal X (pid 3620499050) in low orbit with four probes on radial decouplers, painted
+# with Technicolor as in the editor. Its asteroid is removed as in SAT-1.
+#
+# THE ACTS.
+#   1. Recorded from UT 420. At 432 a radial decoupler (partPid 1700000300) lets a probe go, at 440 the
+#      upper stack decoupler (2923926328) parts the pod's stage from the lower one. ReStockPBR's issue
+#      list has a report "decouplers not decoupling"; `newPid` says that both ships came apart.
+#   2. The Mission Rewatch: the same three moments, painted.
+#
+# WHAT THE LOG PROVES. The ghosts of the pod, both kinds of decoupler, the big tanks and the probe's
+# tank wear the colours the fixture saved. They come from the recording's snapshot, which is written
+# by the live module, so the real parts had them too. The engine and the RCS blocks stay unpainted and
+# wear their configs' colours. Both decouplings are played. The pictures are for a person: real and
+# replay in pairs.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PRB-1's host and releases, painted.
+# (2) Explicit-UT waits, in the rewatch keyed on the captured start. (3) 40 s recorded at 1x and as much
+# replayed. (4)/(5) No burns, no coasts. (6) retry "none". (7) Recording count within one. (8) Tier:
+# operator (modded install). (9) flight_efficiency.py check owed.
+#
+# NEVER FLOWN (authored 2026-12-29).
+description = "NEVER FLOWN. Todo TECHNICOLOR-PAINT-ON-REPLAYS: a Kerbal X painted with Technicolor on modded-pbr (ReStockPBR) lets a probe go from a radial decoupler and parts at a stack decoupler while it records; both ships separate, and its Mission Rewatch shows the painted parts and both decouplings."
+instanceProfile = "modded-pbr"
+tags = ["ghost-visual", "modded-pbr", "PP-114", "decouple", "rewatch", "screenshots", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate = "fixtures/saves/satellite-carrier-painted"
+injectedRecordings = "none"
+craft = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  # LOAD-BEARING: `TechnicolorPaint part=` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the flight ----
+  { cmd = "WarpToUT",   args = { ut = "420", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-real-whole" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "432", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "radialDecoupler1-2", partPid = "1700000300" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "435", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-real-probe" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "PartAction", args = { button = "decouple", pid = "3620499050", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "444", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-real-stage" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "460", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- the replay ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "latest" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "MissionMark", args = { label = "pp114-replay" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${rw.startUT+8}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-replay-whole" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${rw.startUT+15}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-replay-probe" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${rw.startUT+24}", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "pp114-replay-stage" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp114-replay-done" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" }, expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Kerbal X, the probe and the lower stage; one more when the exit catches a recorder's first frames.
+count = { min = 3, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # The real ships came apart.
+  "partaction applied button=decouple pid=3620499050 part='radialDecoupler1-2' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "partaction applied button=decouple pid=3620499050 part='Decoupler\\.2' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  # The saved colours on the ghosts.
+  "TechnicolorPaint part='mk1-3pod' pid=[0-9]+ look=tc;main=intenseCyan/intenseBlue;hatches=intenseRed/intenseRed meshes=[1-9]",
+  "TechnicolorPaint part='Decoupler\\.2' pid=[0-9]+ look=tc;main=intenseRed/intenseYellow meshes=[1-9]",
+  "TechnicolorPaint part='Rockomax32\\.BW' pid=[0-9]+ look=tc;main=intenseYellow/intenseBlue;insulation=intenseGreen/intenseGreen meshes=[1-9]",
+  "TechnicolorPaint part='radialDecoupler1-2' pid=[0-9]+ look=tc;main=intensePurple/intenseCyan meshes=[1-9]",
+  "TechnicolorPaint part='fuelTank' pid=[0-9]+ look=tc;main=intenseGreen/intensePurple meshes=[1-9]",
+  # An unpainted part wears its config's colours.
+  "TechnicolorPaint part='RCSBlock\\.v2' pid=[0-9]+ look=tc;main=porkjetWhite/porkjetBlack meshes=[1-9]",
+  # Both decouplings in the replay, the probe first.
+  "MISSIONMARK label=pp114-replay ut=[\\s\\S]*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=170000030[0-2] applied=[1-9][\\s\\S]*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=2923926328 applied=[1-9][\\s\\S]*?MISSIONMARK label=pp114-replay-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "TechnicolorPaint failed part=",
+  "partaction (?:rejected|error|failed)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

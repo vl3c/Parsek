@@ -231,8 +231,9 @@ FULL_RUN_EXCLUDED_TIERS: Tuple[str, ...] = ("pending-fixture",)
 # modded-seamless (stock-minimal plus Seamless, operator lanes SML-1 to SML-3 only),
 # modded-krash (stock-minimal plus KRASH, operator lane KRASH-1 only),
 # modded-funding (stock-minimal plus the budget mods, operator lane FMP-1 only)
-# and modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
-# PP-157 / PP-158 only) are last.
+# modded-paint (modded-restock plus Textures Unlimited and ReStock Recolour, operator lanes PP-142 / PP-143 /
+# PP-157 / PP-158 only) and modded-pbr (modded-restock plus ReStockPBR, operator lanes PP-113 / PP-114
+# only) are last.
 FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modded-compat",
                                            "modded-restock", "c1-career", "steam-mirror",
                                            "modded-realchute", "modded-parts", "modded-planets",
@@ -246,7 +247,7 @@ FULL_RUN_PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "stock-tree", "modde
                                            "modded-strategia", "modded-starship", "modded-range", "modded-ferram",
                                            "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
                                            "modded-avalanche", "modded-seamless", "modded-krash",
-                                           "modded-funding", "modded-paint")
+                                           "modded-funding", "modded-paint", "modded-pbr")
 
 PLAN_SCHEMA = "parsek-full-run-plan/1"
 

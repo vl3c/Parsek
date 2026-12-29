@@ -352,6 +352,7 @@ class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
     PP-35), modded-procedural (todos PROCEDURAL-PART-SUPPORT and DECOUPLER-SHROUD-SUPPORT, PP-49, PP-50,
     PP-93 and PP-94),
+    modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS, PP-113 and PP-114),
     modded-stations (todo STATION-PACKS, PP-62 to PP-65) and modded-usi
     (todo USI-FOUNDRIES-PARTS, PP-66 to PP-69, and USI-KONSTRUCTION-AND-MKS, PP-147), modded-raidernick (todo
     STERLING-AND-SMALL-PACKS, PP-82 to PP-85), modded-starship
@@ -386,6 +387,7 @@ class PartPackProfileTests(unittest.TestCase):
                             "kspcommunitypartmodules", "communityresourcepack", "shabby", None],
         "modded-paint": ["texturesunlimited", "restockrecolour", "proceduralparts", "proceduralfairings",
                          "b9proceduralwings", "routils", "serializationfix", "decouplershroud", None],
+        "modded-pbr": ["shabby", "deferred", "resurfaced", "restockpbr"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -407,6 +409,8 @@ class PartPackProfileTests(unittest.TestCase):
                             "KSPCommunityPartModules", "CommunityResourcePack", "Shabby"},
         "modded-paint": {"000_TexturesUnlimited", "TURD/TU_Restock", "ROUtils", "000_SerializationFix",
                          "SpaceTuxLibrary"},
+        "modded-pbr": {"Shabby", "zzz_Deferred", "Resurfaced", "Technicolor/Plugins/Technicolor.dll",
+                       "Technicolor/TechnicolorZones.cfg", "ReStockPBR", "ReStockPlusPBR"},
     }
 
     def _load(self, name):

@@ -1106,6 +1106,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # satellite-carrier-lko is gs2-orbital-stack with four probes on radial decouplers
         # (harness/tools/build_satellite_carrier_lko.py), so it carries gs2's inert node.
         "satellite-carrier-lko": True,
+        # `satellite-carrier-lko` with Kerbal X painted with Technicolor (harness/tools/
+        # build_satellite_carrier_painted.py, the PP-114 host). Inherits the node.
+        "satellite-carrier-painted": True,
         # kerbin-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved
         # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
         # so it carries gs2's inert node.
