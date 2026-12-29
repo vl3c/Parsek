@@ -350,6 +350,11 @@ namespace Parsek
             if (tree.Recordings[recordingId].VesselDestroyed)
                 return;
 
+            // Physics Range Extender lifts this ship and sets it down on its ground: a sample would
+            // put that lift into the replay (ResumeAfterModHold takes the recording up again).
+            if (BorrowedFocus.IsHeldByMod(pid))
+                return;
+
             // Only process loaded/physics vessels (not packed).
             // Load-bearing for the eccentric-orbit invariant: this early-return is the
             // sole reason on-rails BG vessels do not run `EnvironmentHysteresis.Update`
@@ -926,6 +931,7 @@ namespace Parsek
             uint pid = v.persistentId;
             string recordingId;
             if (!tree.BackgroundMap.TryGetValue(pid, out recordingId) || recordingId == null) return;
+            if (SkipRailsChangeWhileHeldByMod(pid, "go-on-rails")) return;
 
             // The separations of this vessel collected so far become their branch point while
             // the vessel is still loaded (never drop one, owner ruling 2026-11-18).
@@ -1180,6 +1186,37 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The player terminates a background member (<see cref="ParsekFlight.EndTerminatedVessel"/>)
+        /// while its vessel still stands: its recording is closed at <paramref name="ut"/> on the
+        /// vessel's own pose, as an ended debris recording is, and the vessel is no longer a
+        /// background member. No ending is written here (the caller stamps the one every terminate
+        /// gets), and no destroy refresh runs: that would forecast a fall or an impact for a ship
+        /// that simply stops existing. Returns the recording that ended, null when the tree does
+        /// not background the vessel.
+        /// </summary>
+        internal string EndTerminatedMember(uint pid, double ut)
+        {
+            if (tree == null || !tree.BackgroundMap.ContainsKey(pid)) return null;
+            CompletePendingMemberDocks("vessel-terminated");
+            // The pieces that came off before keep their branch point; it can hand the vessel to
+            // another recording, so the recording is read after it.
+            EmitBackgroundSeparationWindowNow(pid, "vessel-terminated");
+            if (!tree.BackgroundMap.TryGetValue(pid, out string recordingId)) return null;
+
+            Recording rec = null;
+            if (!string.IsNullOrEmpty(recordingId))
+                tree.Recordings.TryGetValue(recordingId, out rec);
+            if (!IsBackgroundRecordingDestroyed(recordingId))
+            {
+                EmitEndTerminalEvents(pid, rec, ut, "EndTerminatedMember");
+                OnVesselRemovedFromBackground(pid, ut);
+            }
+            RetireDestroyedBackgroundEntry(pid, recordingId, ut);
+            ForgetFinalizationCache(pid);
+            return recordingId;
+        }
+
+        /// <summary>
         /// Where a background vessel's go-off-rails or SOI-change event goes, in the order
         /// both handlers apply: a vessel the tree does not map is ignored; a destroyed
         /// recording is never touched again (a post-terminal point or a later orbit-segment
@@ -1302,6 +1339,7 @@ namespace Parsek
             BackgroundRailsEventRoute route = RouteBackgroundRailsEvent(
                 pid, nameof(OnBackgroundVesselGoOffRails), "go_off_rails", out recordingId);
             if (!IsBackgroundRailsEventHandled(route)) return;
+            if (SkipRailsChangeWhileHeldByMod(pid, "go-off-rails")) return;
 
             double ut = Planetarium.GetUniversalTime();
 

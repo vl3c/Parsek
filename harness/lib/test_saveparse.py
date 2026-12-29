@@ -899,6 +899,12 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # engineer Bill aboard (harness/tools/build_eva2_lko_descent.py, the EVA-25 host).
         # Inherits the node.
         "eva2-lko-descent": True,
+        # `eva2-lko-crewed` with a Decoupler Shroud module on Kerbal X's TD-25 (harness/tools/
+        # build_eva2_lko_shroud.py, the PP-93 / PP-94 host). Inherits the node.
+        "eva2-lko-shroud": True,
+        # `eva2-lko-crewed`'s pod over a DeepFreeze freezer and a USI cryo tank, four kerbals awake
+        # (harness/tools/build_frozen_crew_lko.py, the FRZ-1 host). Inherits the node.
+        "frozen-crew-lko": True,
         # `eva2-lko-crewed` with a Station Science Spectrometron on its probe
         # (harness/tools/build_eva2_lko_spectrometer.py, the PP-108 host). Inherits the node.
         "eva2-lko-spectrometer": True,
@@ -922,6 +928,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # the MINE-11 hosts). Both inherit the node.
         "miner-rover-full": True,
         "miner-rover-starved": True,
+        # `miner-rover-landed` with BonVoyage's autopilot part on the miner (same builder, the
+        # PP-131 host). Inherits the node.
+        "miner-rover-autopilot": True,
         # `miner-rover-landed` with a docking port on the miner's front and an Ore Depot
         # (the miner without drills, ports facing) 1.5 m ahead of it
         # (harness/tools/build_miner_rover_depot.py, the MINE-5b host). Inherits the node.

@@ -1,0 +1,92 @@
+schema = 1
+id = "PP-140-tiled-heat-shields-textures-unlimited"
+tier = "operator"
+# TILED HEAT SHIELDS ON REPLAYS, WITH TEXTURES UNLIMITED (todo TILED-HEAT-SHIELDS).
+# Procedural Tiled Heatshield 2.0.0 (GameData folder AblatorDecals) on modded-usi
+# (harness/provision/profiles/modded-usi.toml).
+#
+# WHY IN-GAME CELLS AND NO SWEEP. The mod's one part draws its tiles on the part it is glued to, so
+# alone in space, as a parity sweep places parts, it draws nothing. The TiledShields cells build the
+# ship it needs: a tank, a bay with doors behind a decoupler and a fin with a flap, each tiled.
+#
+# WITH TEXTURES UNLIMITED, which modded-usi carries for Kerbal Foundries. The mod then draws its
+# tiles with TU/Metallic, whose soot goes through other material properties than those of PP-139.
+#
+# THE CELLS. In flight: the real ship beside its ghost (the same tiles on the same pieces, no
+# placeholder box, the same picture; sheet Screenshots/tiles-real-and-replay.png); tiles open with
+# the doors and leave with a dropped stage; tiles glow and darken in reentry and are clean again when
+# the replay starts over; five ghosts share one set of tiles, and the cost is measured. At the Space
+# Center: a ghost there has tiles too. Every cell ends with a check that no part, vessel or hidden
+# copy is left. The box check has its own control: the cell first asserts that the part has a box.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: the parity lanes' host; no parity lane
+# of this install runs a batch at both scenes. (2) No game-time wait. (3) Dwells: the glow cell's
+# 10 s, the frame measurement's 9 x 70 frames. (4)/(5) No burns, no coasts. (6) `[retry] policy =
+# "none"`. (7) Recording count pinned at 0. (8) Tier: operator, like every lane of a mod install.
+# (9) 111 s of wall time in all, most of it the boot.
+#
+# FLOWN GREEN 2026-12-29_0855. The passed counts are whole since.
+description = "LIVE-PROVEN 2026-12-29 (2026-12-29_0855; todo TILED-HEAT-SHIELDS): the tiles of Procedural Tiled Heatshield on replays, with Textures Unlimited, on modded-usi: a real tiled ship beside its ghost, doors, a dropped stage, reentry glow and soot, the cost of five replays, and a replay at the Space Center."
+instanceProfile = "modded-usi"
+tags = ["ghost-visual", "modded-usi", "PP-140"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # The spawned ship may not start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The tile shop's lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "TiledShields" }, expect = "OK", budget = 480 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests",   args = { category = "TiledShields" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one category batched twice in one boot, in FLIGHT and at SPACECENTER; one pattern requires both batch lines in order and each cell's own line is required"
+required = [
+  "(?s)BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=TiledShields scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=1 failed=0 skipped=4 category=TiledShields scene=SPACECENTER",
+  "PASSED: TiledShieldGhostTests\\.TheGhostOfARealShipWearsItsTiles ",
+  "PASSED: TiledShieldGhostTests\\.TilesGoWithThePartTheyAreOn ",
+  "PASSED: TiledShieldGhostTests\\.TilesGlowInReentry ",
+  "PASSED: TiledShieldGhostTests\\.SeveralGhostsShareTheirTiles ",
+  "PASSED: TiledShieldGhostTests\\.TilesAtTheSpaceCenter ",
+  # The shader the mod chose on this install.
+  "\\[Parsek\\]\\[INFO\\]\\[TiledShields\\] real and ghost tiles alike: pieces=[1-9][0-9]* tiles=[1-9][0-9]* worst=[0-9.]+ shader='TU/[^']+'",
+  "\\[Parsek\\]\\[INFO\\]\\[TiledShields\\] tile picture [a-z-]+: realPx=[1-9][0-9]{3,} ghostPx=[1-9][0-9]{3,} ",
+  "\\[Parsek\\]\\[INFO\\]\\[TiledShields\\] tiles measured: ghosts=5 tiles=[1-9][0-9]* ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostTiles\\] Heat shield tiles laid ship=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Heat shield tiles failed ship=",
+]
+
+[runtime]
+# Two loads of 300 s, the batches' 480 and 240 s, and the boot of a modded install.
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

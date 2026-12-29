@@ -1,0 +1,271 @@
+schema = 1
+name = "modded-sterling"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-sterling"  # created by CLONE
+
+# modded-sterling = modded-compat PLUS Sterling Systems, Modular Launch Pads, Fuel Tanks Plus, Munar
+# Industries, Rational Resources Parts and Knes with what they need, all PINNED in pins.toml (todo
+# STERLING-AND-SMALL-PACKS, Vlad's pick of 2026-12-28), four packs of JadeOfMaar: Mk2 Lobes,
+# Moldavite Machines, Tea Kettle RCS and Impulse Party (todo JADEOFMAAR-PACKS, his pick the same day),
+# and Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies with the two plugins
+# they need (todo HEAT-CONTROL-AND-FOUR-PACKS, his requests of the same day).
+#
+# EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in the same
+# order, the same stack components, the same pinned optional mods ahead of the new entries, the same
+# [settings]. test_provlib.ModdedSterlingProfileTests asserts it key for key. It has Waterfall because
+# Knes needs it and Sterling Systems' engines draw their plumes with it, and ReStock, whose converters
+# its lanes check too.
+#
+# Squad + SquadExpansion are junctioned stock payloads (see stock-minimal note),
+# not listed here. PersistentRotation + SpaceTuxLibrary are PINNED optional mods
+# exactly as on modded-compat (see that profile's note).
+devSourcedMods = [
+  # --- shared with stock-minimal ---
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+  # --- modded-compat additions (present in dev GameData per GT-8) ---
+  "Waterfall", "WaterfallRestock", "RestockWaterfallExpansion",
+  "StockWaterfallEffects", "ReStock", "ReStockPlus", "BetterTimeWarp",
+  "Kopernicus", "ModularFlightIntegrator", "B9PartSwitch", "KSPCommunityFixes",
+  "DistantObject", "KSPTextureLoader", "HideEmptyTechTreeNodes",
+]
+
+# Stack components installed by the script (not from dev GameData): kRPC,
+# TestingTools.dll, MechJeb2, KRPC.MechJeb, Parsek.
+#
+# MUST stay ABOVE the [[optionalMods]] array-of-tables below: TOML assigns every
+# bare key that follows a [[table]] header to THAT table entry, so a
+# stackComponents defined after [[optionalMods]] would silently become a key of
+# the PersistentRotation entry and leave the profile with NO stack components
+# (a live run would install nothing while writing a manifest).
+# Guarded by test_provlib.RealProfileFileTests.
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+# Optional mods that are not in the dev-sourced list (GT-8 / EC-12). Two sources:
+# - `pin = "<pins.toml table>"`: a PINNED mod. The dev GameData is never consulted;
+#   DOWNLOAD fetches the release zip through the shared artifact cache (content
+#   addressed by the committed sha256, re-hashed on every use) and INSTALL extracts the
+#   pin's `gamedataFolders` into the instance GameData, recorded under the manifest's
+#   `pinnedMods` and re-hashed by VERIFY.
+# - no `pin`: copied from the dev GameData when present. required=false => absent is a
+#   WARN + `absent-source` manifest record, not an abort; required=true => aborts.
+[[optionalMods]]
+name = "PersistentRotation"
+required = true
+pin = "persistentrotation"
+reason = "GT-8 closed 2026-09-26: PersistentRotationUpgraded 1.9.2.1, the only KSP 1.12 build, pinned in pins.toml; hosts D17 persistent-rotation."
+
+[[optionalMods]]
+name = "SpaceTuxLibrary"
+required = true
+pin = "spacetuxlibrary"
+reason = "PersistentRotationUpgraded's CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "UtilityWeight"
+required = true
+pin = "utilityweight"
+reason = "Owner request 2026-11-26: Utility Weight 2.0.0 parts, pinned in pins.toml; its B9 size subtypes are the ghost B9 TRANSFORM proof (lane PP-11)."
+
+[[optionalMods]]
+name = "PicoPort"
+required = true
+pin = "picoport"
+reason = "Owner request 2026-11-26: PicoPort 0.1.6.4 docking ports (GameData/SHED/PicoPort), pinned in pins.toml; lane PP-11."
+
+[[optionalMods]]
+name = "CommunityResourcePack"
+required = true
+pin = "communityresourcepack"
+reason = "Sterling Systems recommends it: its heat and charge resources are part of what the lanes check."
+
+[[optionalMods]]
+name = "SystemHeat"
+required = true
+pin = "systemheat"
+reason = "Sterling Systems recommends it."
+
+[[optionalMods]]
+name = "SterlingSystemsCore"
+required = true
+pin = "sterlingcore"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, the plugin, resources and tank types; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsCommunication"
+required = true
+pin = "sterlingcommunication"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, fixed antennas; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsElectrics"
+required = true
+pin = "sterlingelectrics"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, fuel cells, generators and panels; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsEngines"
+required = true
+pin = "sterlingengines"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, engines; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsStructural"
+required = true
+pin = "sterlingstructural"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, structural parts; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsTankage"
+required = true
+pin = "sterlingtankage"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, tanks; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsThermals"
+required = true
+pin = "sterlingthermals"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, reactors and radiators; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsUtilities"
+required = true
+pin = "sterlingutilities"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, converters and excavators; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "SterlingSystemsWorldPower"
+required = true
+pin = "sterlingworldpower"
+reason = "Vlad 2026-12-28 (the small ones): Sterling Systems 0.7, two-way solar panels and ground antennas; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "ModularLaunchPads"
+required = true
+pin = "modularlaunchpads"
+reason = "Vlad 2026-12-28 (the small ones): Modular Launch Pads 2.9.1 with StagedAnimation, which moves its arms; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "FuelTanksPlus"
+required = true
+pin = "fueltanksplus"
+reason = "Vlad 2026-12-28 (the small ones): Fuel Tanks Plus 2.2.1.1; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "MunarIndustries"
+required = true
+pin = "munarindustries"
+reason = "Vlad 2026-12-28 (the small ones): Munar Industries Fuel Tank Expansion 0.9.7.1; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "RationalResourcesParts"
+required = true
+pin = "rationalresourcesparts"
+reason = "Vlad 2026-12-28 (the small ones): Rational Resources Parts 3.9; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "Knes"
+required = true
+pin = "knes"
+reason = "Vlad 2026-12-28 (the small ones): Knes 1.9.9, which needs Waterfall; lanes PP-78 to PP-81."
+
+[[optionalMods]]
+name = "Mk2Lobes"
+required = true
+pin = "mk2lobes"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Mk2 Lobes 0.9.6; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "MoldaviteMachines"
+required = true
+pin = "moldavitemachines"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Moldavite Machines 1.5.1; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "TeaKettleRCS"
+required = true
+pin = "teakettlercs"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Tea Kettle RCS 1.4; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "ImpulseParty"
+required = true
+pin = "impulseparty"
+reason = "Vlad 2026-12-28 (all four JadeOfMaar packs): Impulse Party 0.6.1; lanes PP-109 to PP-111."
+
+[[optionalMods]]
+name = "B9AnimationModules"
+required = true
+pin = "b9animationmodules"
+reason = "KARE's intake cones move with it."
+
+[[optionalMods]]
+name = "RetractableLiftingSurface"
+required = true
+pin = "retractableliftingsurface"
+reason = "Kerbonov requires it: the lift of its folding grid fins."
+
+[[optionalMods]]
+name = "HeatControl"
+required = true
+pin = "heatcontrol"
+reason = "Vlad 2026-12-28: Heat Control 0.6.2; lanes PP-95 and PP-96."
+
+[[optionalMods]]
+name = "KARE"
+required = true
+pin = "kare"
+reason = "Vlad 2026-12-28: KARE 2.1.1; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "NRAP"
+required = true
+pin = "nrap"
+reason = "Vlad 2026-12-28: NRAP 1.6.1.1, test weights drawn at their edited size; lane PP-95."
+
+[[optionalMods]]
+name = "Kerbonov"
+required = true
+pin = "kerbonov"
+reason = "Vlad 2026-12-28: Kerbonov 2.0.4; lanes PP-95 to PP-97."
+
+[[optionalMods]]
+name = "LithobrakeExplorationTechnologies"
+required = true
+pin = "lithobrake"
+reason = "Vlad 2026-12-28: Lithobrake Exploration Technologies 0.6.2; lanes PP-95 to PP-97."
+
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+# Volumes: unattended automation instance, no background audio - same
+# rationale as stock-minimal (operator request 2026-07-19). MASTER_VOLUME alone
+# silences everything; the other per-channel keys are zeroed too so a later
+# master tweak stays silent. SHIP_VOLUME = "1" is the same deliberate exception
+# stock-minimal carries (W2-SHIP-VOLUME-ZERO, 2026-08-05): a zero SHIP_VOLUME
+# makes Parsek's ghost-audio start path structurally unreachable, and the
+# UNATTENDED_SETTINGS contract pins these keys identically across profiles.
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+# Player-default vessel budget and KSC declutter - same ruling and rationale as
+# stock-minimal (S6 / Q4, 2026-09-26).
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

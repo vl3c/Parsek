@@ -43,6 +43,9 @@ namespace Parsek
         /// <summary>The cabin this view looks out of, or null for a camera on the hull. A cabin's
         /// pose, lens and picture come from <see cref="WatchCabinView"/>.</summary>
         internal GhostCabinSpec Cabin;
+        /// <summary>Whose eyes the view uses, in a cabin or outside, as the snapshots name him; null for
+        /// a camera on the hull.</summary>
+        internal string Kerbal;
         /// <summary>The part is a kerbal outside a ship and the view is his own. The pose comes from
         /// <see cref="WatchKerbalView"/>.</summary>
         internal bool IsEyes => ModuleIndex == EyesModuleIndex;
@@ -62,7 +65,9 @@ namespace Parsek
 
         internal bool SameCameraAs(WatchMountedCamera other)
         {
-            return other != null && other.PartPid == PartPid && other.ModuleIndex == ModuleIndex;
+            return other != null && other.PartPid == PartPid && other.ModuleIndex == ModuleIndex
+                && string.Equals(other.Kerbal, Kerbal, StringComparison.Ordinal)
+                && (Cabin == null || other.Cabin == null || Cabin.Viewer == other.Cabin.Viewer);
         }
 
         public override string ToString()
@@ -162,13 +167,25 @@ namespace Parsek
                 : head;
         }
 
+        /// <summary>
+        /// The chosen camera's place on the ship: the same one, or for a kerbal's eyes the kerbal himself,
+        /// in another seat of the same part first, then anywhere on the ship.
+        /// </summary>
         internal static int IndexOf(IList<WatchMountedCamera> cameras, WatchMountedCamera camera)
         {
-            if (cameras != null && camera != null)
-                for (int i = 0; i < cameras.Count; i++)
-                    if (cameras[i].SameCameraAs(camera))
-                        return i;
-            return -1;
+            if (cameras == null || camera == null) return -1;
+            for (int i = 0; i < cameras.Count; i++)
+                if (cameras[i].SameCameraAs(camera))
+                    return i;
+            if (string.IsNullOrEmpty(camera.Kerbal)) return -1;
+            int elsewhere = -1;
+            for (int i = 0; i < cameras.Count; i++)
+            {
+                if (!string.Equals(cameras[i].Kerbal, camera.Kerbal, StringComparison.Ordinal)) continue;
+                if (cameras[i].PartPid == camera.PartPid) return i;
+                if (elsewhere < 0) elsewhere = i;
+            }
+            return elsewhere;
         }
 
         /// <summary>

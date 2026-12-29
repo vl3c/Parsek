@@ -65,6 +65,7 @@ namespace Parsek.Tests.Generators
         private List<DeltaVSnapshot> deltaVSnapshots;
         private List<ScienceDataMove> scienceDataMoves;
         private List<CrewSeating> crewSeatings;
+        private List<CrewTakenOut> crewTakenOut;
         private List<ForeignAnchorRecord> foreignAnchors;
 
         // Default rotation for points that don't specify one explicitly
@@ -544,6 +545,16 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>The real ships that stood at the ship when its flight ended
+        /// (<see cref="SurfacePosition.standingShips"/>). After <see cref="WithTerminalPosition"/>.</summary>
+        internal RecordingBuilder WithShipsAtEnd(params StandingShipNote[] notes)
+        {
+            SurfacePosition end = terminalPosition.Value;
+            end.standingShips = new List<StandingShipNote>(notes);
+            terminalPosition = end;
+            return this;
+        }
+
         /// <summary>
         /// Stamps the recorded terminal orbit (<c>Recording.TerminalOrbit*</c>), which an
         /// Orbiting-terminal spawn propagates to the current UT instead of spawning at the
@@ -797,6 +808,16 @@ namespace Parsek.Tests.Generators
         }
 
         internal List<CrewSeating> GetCrewSeatings() => crewSeatings;
+
+        /// <summary>Notes a kerbal a crew mod took out of the ship alive; a builder with none writes no
+        /// <c>CREW_TAKEN_OUT</c> node.</summary>
+        internal RecordingBuilder AddCrewTakenOut(double ut, string kerbal, string standIn = null)
+        {
+            CrewTakenOutList.Add(ref crewTakenOut, new CrewTakenOut { UT = ut, Kerbal = kerbal, StandIn = standIn });
+            return this;
+        }
+
+        internal List<CrewTakenOut> GetCrewTakenOut() => crewTakenOut;
 
         /// <summary>
         /// Adds a FOREIGN_ANCHOR entry (a live vessel outside the tree the recorder anchored a
@@ -1193,6 +1214,7 @@ namespace Parsek.Tests.Generators
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
             CrewSeatingCodec.Serialize(node, crewSeatings);
+            CrewTakenOutCodec.Serialize(node, crewTakenOut);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);
@@ -1425,6 +1447,7 @@ namespace Parsek.Tests.Generators
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
             CrewSeatingCodec.Serialize(node, crewSeatings);
+            CrewTakenOutCodec.Serialize(node, crewTakenOut);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);

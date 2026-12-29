@@ -47,7 +47,9 @@ namespace Parsek.InGameTests
             "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle", "writtenPosition",
             "writtenDegrees", "writtenLength", "writtenFraction", "writtenOffset",
             "writtenTime", "writtenHang", "writtenSteering",
-            "writtenValue",
+            "writtenValue", "writtenEnabled",
+            // An engine light's own numbers, worked out again in the first frame.
+            "shown", "shownPower", "shownGlow",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped
@@ -73,7 +75,8 @@ namespace Parsek.InGameTests
                     + (y?.ghost == null ? "missing" : "present"));
                 return;
             }
-            CompareTransforms(x.ghost.transform, y.ghost.transform, when + ":", true, GlowingMaterials(x, y), differences);
+            CompareTransforms(x.ghost.transform, y.ghost.transform, when + ":", true, GlowingMaterials(x, y),
+                GhostPlumeSeamCheck.DarkOnBoth(x, y), differences);
             CompareManaged(x, y, when + ":state", typeof(GhostPlaybackState),
                 new HashSet<object>(ReferenceComparer.Instance), 0, differences);
         }
@@ -91,7 +94,8 @@ namespace Parsek.InGameTests
         }
 
         private static void CompareTransforms(
-            Transform x, Transform y, string path, bool root, HashSet<Material> glowing, List<string> differences)
+            Transform x, Transform y, string path, bool root, HashSet<Material> glowing, HashSet<Transform> dark,
+            List<string> differences)
         {
             if (x.name == GhostVisualBuilder.LaunchDustObjectName) return;
             if (x.gameObject.activeSelf != y.gameObject.activeSelf)
@@ -99,7 +103,7 @@ namespace Parsek.InGameTests
                 differences.Add(path + " shown " + x.gameObject.activeSelf + " / " + y.gameObject.activeSelf);
                 return;
             }
-            if (!root)
+            if (!root && !dark.Contains(x))
             {
                 if ((x.localPosition - y.localPosition).magnitude > PositionTolerance)
                     differences.Add(path + " position " + x.localPosition.ToString("F4") + " / " + y.localPosition.ToString("F4"));
@@ -117,7 +121,7 @@ namespace Parsek.InGameTests
             foreach (KeyValuePair<string, Transform> kvp in xs)
             {
                 if (ys.TryGetValue(kvp.Key, out Transform other))
-                    CompareTransforms(kvp.Value, other, path + "/" + kvp.Key, false, glowing, differences);
+                    CompareTransforms(kvp.Value, other, path + "/" + kvp.Key, false, glowing, dark, differences);
                 else if (IsCountedAlone(kvp.Value))
                     differences.Add(path + "/" + kvp.Key + " present / missing");
             }

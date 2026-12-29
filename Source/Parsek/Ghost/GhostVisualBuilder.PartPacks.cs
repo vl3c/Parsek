@@ -283,6 +283,49 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// The rotors of Feline Utility Rovers' hover engines and its boat's propeller
+        /// (<c>ModuleKerbetrotterEngineAnimation</c> 1.3.6), which turn with the running engine's power about
+        /// their own Z. The config's <c>speedCurve</c> and <c>rotationAxis</c> are private fields: Unity does
+        /// not copy them from the prefab to a part in flight, so the real rotor does without them too.
+        /// </summary>
+        private static void AppendKerbetrotterRotors(
+            Part prefab, uint persistentId, string partName, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, List<ModSpinGhostInfo> spins)
+        {
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || module.moduleName != ModPartModuleTable.KerbetrotterRotor) continue;
+                string name = ModPartMember.ReadText(module, "transformName");
+                List<Transform> rotors = GhostTransformsNamed(new List<string> { name }, modelRoot, modelNode, cloneMap);
+                ModPartMember.TryReadFloat(module, "maxRotationSpeed", out float most);
+                ModPartMember.TryReadFloat(module, "minRotationSpeed", out float least);
+                ModPartMember.TryReadFloat(module, "speedChangeRate", out float seconds);
+                if (rotors.Count == 0 || !(most > 0f) || !(seconds > 0f))
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName,
+                        rotors.Count == 0 ? $"no rotor '{name}'" : "no speed or run-up time");
+                    continue;
+                }
+                foreach (Transform rotor in rotors)
+                    spins.Add(new ModSpinGhostInfo
+                    {
+                        partPersistentId = persistentId, followsEngine = true, propeller = new PropellerGhostInfo
+                        {
+                            propeller = rotor, propellerRest = rotor.localRotation, motion = new PropellerMotion
+                            {
+                                bladeRate = most * 360f, response = 1f / seconds, followsPower = true, idleShare = least / most,
+                            },
+                        },
+                    });
+                ParsekLog.VerboseRateLimited("GhostVisual", $"kerbetrotter-rotor-{partName}-{m}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Rotor '{0}' pid={1}: '{2}' x{3} rate={4:F0} idle={5:F2} run-up={6:F2}",
+                        partName, persistentId, name, rotors.Count, most * 360f, least / most, seconds), 60.0);
+            }
+        }
+
         private static bool SetStockEnginePace(PropellerMotion motion, PartModule spinner, float acceleration)
         {
             if (!ModPartMember.TryReadFloat(spinner, "spinUpTime", out float seconds) || !(seconds > 0f)
@@ -397,6 +440,72 @@ namespace Parsek
                     string.Format(CultureInfo.InvariantCulture,
                         "    Fill clip '{0}' pid={1}: module={2} clip='{3}' at {4:F3}",
                         partName, persistentId, module.moduleName, clip, position), 60.0);
+            }
+        }
+
+        /// <summary>
+        /// Poses the clip of each mod module the recorder leaves out, because a stock deploy module owns
+        /// the part's deploy events (<see cref="FlightRecorder.StockPosesDeploy"/>), as the snapshot saved
+        /// it: the model alone may stand open (the dish of the Raidernick packs' Venera 1). A press during
+        /// the recording is not followed.
+        /// </summary>
+        private static void PoseClipsBesideStockDeploy(
+            Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
+            DeployableGhostInfo deployable, HeatGhostInfo heatInfo, LightGhostInfo lightInfo,
+            List<ColorChangerGhostInfo> colorChangerInfos)
+        {
+            if (!FlightRecorder.StockPosesDeploy(prefab)) return;
+            HashSet<Material> materials = null;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null
+                    || !ModPartModuleTable.TryGetRow(module.moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                    || !row.ownClip || ModPartModulePoll.IsOneWay(row, module)) continue;
+                int ordinal = 0;
+                for (int i = 0; i < m; i++)
+                    if (prefab.Modules[i] != null && prefab.Modules[i].moduleName == module.moduleName) ordinal++;
+                float position = ClipPositionFromSave(row, FindModuleNode(partNode, module.moduleName, ordinal));
+                if (float.IsNaN(position)) continue;
+                string clip = ResolveModPartClipName(row, module);
+                ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clip);
+                if (materials == null)
+                {
+                    materials = new HashSet<Material>(
+                        CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
+                    AddDeployColorMaterials(deployable, materials);
+                }
+                ModClipGhostInfo info = samples != null
+                    ? BindModClip(samples, modelRoot, modelNode, cloneMap, materials) : null;
+                // What the recorded deploy moves stays its own.
+                info?.transforms.RemoveAll(
+                    moved => deployable?.transforms != null && deployable.transforms.Exists(own => own.t == moved.t));
+                if (info == null || (info.transforms.Count == 0 && info.colors.Count == 0))
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName, $"clip '{clip}' moves nothing");
+                    continue;
+                }
+                info.kind = ModClipKind.Held;
+                GhostPlaybackLogic.WriteModClip(info, position);
+                ParsekLog.VerboseRateLimited("GhostVisual", $"saved-clip-{partName}-{m}",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "    Saved clip '{0}' pid={1}: module={2} clip='{3}' at {4:F0}, beside the part's stock deploy, " +
+                        "transforms={5} colors={6}", partName, persistentId, module.moduleName, clip, position,
+                        info.transforms.Count, info.colors.Count), 60.0);
+            }
+        }
+
+        /// <summary>Pure: where a deploy row's clip stands by the module's saved state: one of its two ends;
+        /// NaN when nothing readable was saved, and for a one-shot clip that has not played, which leaves
+        /// the model as it is.</summary>
+        internal static float ClipPositionFromSave(ModPartModuleRow row, ConfigNode moduleNode)
+        {
+            switch (row.Classify(moduleNode?.GetValue(row.stateField)))
+            {
+                case ModPartStateRead.On: return row.deployedTime;
+                case ModPartStateRead.Off: return row.clipStartsState ? float.NaN : row.StowedTime;
+                default: return float.NaN;
             }
         }
 

@@ -22,6 +22,22 @@ namespace Parsek
                 $"{modelNode.localScale.x.ToString("0.####", CultureInfo.InvariantCulture)}", 60.0);
         }
 
+        /// <summary>Multiplies the ghost's model node by the width and height of a resized test weight
+        /// (<see cref="GhostTestWeightSize"/>). No part with that module has an effect to keep in size.
+        /// False when there was nothing to change.</summary>
+        private static bool ApplyTestWeightSize(Transform modelNode, ConfigNode partNode, string partName, uint persistentId)
+        {
+            Vector3 size = GhostTestWeightSize.Resolve(partNode);
+            if (size == Vector3.one) return false;
+            modelNode.localScale = Vector3.Scale(modelNode.localScale, size);
+            string pid = persistentId.ToString(CultureInfo.InvariantCulture);
+            string drawn = $"x{size.x.ToString("0.####", CultureInfo.InvariantCulture)} wide, " +
+                $"x{size.y.ToString("0.####", CultureInfo.InvariantCulture)} high";
+            ParsekLog.VerboseRateLimited("GhostVisual", "test-weight-size-" + pid + "|" + drawn,
+                $"  Part '{partName}' pid={pid}: test weight drawn {drawn}", 60.0);
+            return true;
+        }
+
         internal static Vector3 ScaledModelScale(Vector3 modelScale, float factor) => modelScale * factor;
 
         /// <summary>The scale a live part's effect mount had when stock nested an effect under it: the

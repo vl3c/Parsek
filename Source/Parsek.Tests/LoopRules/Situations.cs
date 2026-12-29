@@ -69,8 +69,14 @@ namespace Parsek.Tests.LoopRules
         // "May add up to 10 laps in the parking orbit" to meet a station.
         internal const double DockLaps = 10.0;
         // What a flight burns round the Sun in all: the corrections of the recorded ones go up to 484 m/s (dres-orbit), their big
-        // burns begin at 953 (duna3-landing-stock).
-        internal const double BigBurnSpeed = 700.0;
+        // burns begin at 953 (duna3-landing-stock). Round a bigger home planet it is more by as much as a low orbit there is
+        // faster (G9).
+        internal static double BigBurnSpeed(LoopWorld world)
+        {
+            const double kerbinLowOrbit = 2426.1;
+            double low = Math.Sqrt(world.Bodies.GravParameter("Kerbin") / world.Bodies.Radius("Kerbin"));
+            return 700.0 * Math.Max(1.0, low / kerbinLowOrbit);
+        }
         // "A pass that hardly bent the path (less than about 5 degrees)" is no gravity assist.
         internal const double PassTurnDeg = 5.0;
         /// <summary>426 days of 6 hours, KSP's calendar year.</summary>
@@ -164,7 +170,7 @@ namespace Parsek.Tests.LoopRules
                     double ut = 0.5 * (sun[n - 1].endUT + sun[n].startUT);
                     burnt += (f.World.OrbitVel(sun[n], ut) - f.World.OrbitVel(sun[n - 1], ut)).magnitude;
                 }
-            return burnt > BigBurnSpeed;
+            return burnt > BigBurnSpeed(f.World);
         }
 
         // One wait that takes more than half of the recorded flight: docked, on the ground, or going round.

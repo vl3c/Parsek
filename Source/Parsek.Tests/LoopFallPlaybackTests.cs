@@ -8,9 +8,9 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Owner ruling 2026-11-24, the RENDERING half: a member or debris whose predicted tail outlasts the
-    /// unit's recorded span is drawn past it (per launch in flight and, for a uniform unit, at the Space
-    /// Center; one copy cut at the next relaunch in the Tracking Station, LoopFallKscTests), with the cadence untouched and the copies past
-    /// the cap ended quietly. Units with no such member keep their old handling.
+    /// unit's recorded span is drawn past it, per launch (the Space Center: LoopFallKscTests; the map of a unit
+    /// whose cycles are not uniform: OlderLaunchMapTests), with the cadence untouched and the copies past the
+    /// cap ended quietly. Units with no such member keep their old handling.
     /// </summary>
     [Collection("Sequential")]
     public class LoopFallPlaybackTests : IDisposable
@@ -320,12 +320,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Map_NonUniformUnitsFall_StaysOneCopy_EvenWithFallCopies()
+        public void Map_NonUniformUnitsFall_IsOnNoOverlapSchedule_ItsOlderLaunchesAreBesideIt()
         {
             var committed = new List<Recording> { MapRec("a", SpanStart, SpanEnd), MapRec("b", CoreStart, CoreEnd) };
             var cut = new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } };
             var map = SetOf(Unit(cuts: cut)).WithFallCopies();
             Assert.False(GhostMapPresence.IsOverlapRecording(committed[1], 1, committed, map));
+            var older = new List<(long cycle, double headUT)>();
+            Assert.True(GhostMapPresence.TryGetOlderLaunchHeadUTs(committed[1], 1, map, 430, older));
+            Assert.Equal(0, Assert.Single(older).cycle);
+            // The Space Center has no map and builds its set without fall copies.
+            Assert.False(GhostMapPresence.TryGetOlderLaunchHeadUTs(committed[1], 1, SetOf(Unit(cuts: cut)), 430, older));
         }
 
         // The scenes that draw a map (flight, Tracking Station) build their set with fall copies; the

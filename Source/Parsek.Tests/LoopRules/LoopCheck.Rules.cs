@@ -115,7 +115,7 @@ namespace Parsek.Tests.LoopRules
                 if (was.bodyName != f.World.Root || then.bodyName != f.World.Root)
                     continue;
                 double burnt = (f.World.OrbitVel(then, then.startUT) - f.World.OrbitVel(was, then.startUT)).magnitude;
-                if (!(burnt > Situations.BigBurnSpeed))
+                if (!(burnt > Situations.BigBurnSpeed(f.World)))
                     continue;
                 string what = string.Format(IC, "the burn of {0:F0} m/s round the Sun", burnt);
                 // A burn that is cut out is told by its cut.
@@ -167,7 +167,7 @@ namespace Parsek.Tests.LoopRules
             else
             {
                 // Only what is no big burn may be made up for by the aim of the arc.
-                bool small = before == after && before == f.World.Root && burnt <= Situations.BigBurnSpeed;
+                bool small = before == after && before == f.World.Root && burnt <= Situations.BigBurnSpeed(f.World);
                 Told(small ? CheckVerdict.Accepted : CheckVerdict.Fault, string.Format(IC, "leaves out a change of orbit by {0:F0} m/s, {1} {2:F0} km to {3} {4:F0} km",
                     burnt, before, sizeBefore / 1000.0, after, sizeAfter / 1000.0),
                     small ? "a small burn on the way is left out where the arc is aimed anew (what each part may change, Transfer; fits-no-rule, 12-23 20:41)" : "");
@@ -382,7 +382,8 @@ namespace Parsek.Tests.LoopRules
                 foreach (string check in new[] { "A4", "A5" })
                     Say(check, CheckVerdict.Ok, launch, ship, "stays in the space of one body");
             List<LoopEvent> planets = events.Where(e => e.Kind == LoopEventKind.Edge && IsPlanet(e.Body)).ToList();
-            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT));
+            // A flight that ends in the space of its last planet passes none there: the way out is predicted, and no loop flies it.
+            bool passes = planets.Exists(e => e.Entering && planets.Exists(o => !o.Entering && o.Body == e.Body && o.UT > e.UT && o.UT <= ship.FlownTo));
             List<AuditRow> clean = edges.Where(r => IsPlanet(r.Event.Body) && !double.IsNaN(r.MissMeters)).ToList();
             bool fits = clean.All(r => r.CornerDeg <= Corner) && clean.Sum(r => r.SpeedStep) <= CleanSpeeds;
             foreach (AuditRow r in edges)
@@ -553,6 +554,7 @@ namespace Parsek.Tests.LoopRules
         {
             CheckEvent Event(string kind, int member, double ut, string body)
             {
+                GhostPlaybackLogic.LoopUnit unit = f.UnitOf(member);
                 var e = new CheckEvent
                 {
                     Launch = launch, Cycle = cycle, Kind = kind, Body = body, Ship = ship.Said.Head, ShipName = ship.Said.Name, RecordingId = f.Committed[member].RecordingId,
@@ -560,6 +562,10 @@ namespace Parsek.Tests.LoopRules
                 };
                 if (ship.Film.When(cycle, ut, out double first, out double last))
                     (e.LiveUT, e.LastLiveUT) = (first, last);
+                else if (ut > unit.SpanEndUT && ut <= unit.MemberEndUT(member, f.Committed[member].EndUT)
+                         && GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, cycle, out double recordedTo))
+                    // On the predicted ending of the recording, which is drawn at the pace it has and never timed.
+                    e.LiveUT = e.LastLiveUT = recordedTo + ut - unit.SpanEndUT;
                 report.Events.Add(e);
                 return e;
             }

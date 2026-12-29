@@ -8,7 +8,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Procedural Parts, Procedural Fairings and B9 Procedural Wings: what a saved PART node says about
+    /// Procedural Parts, Procedural Fairings, B9 Procedural Wings and Decoupler Shroud: what a saved PART node says about
     /// the shape (<see cref="ProceduralPartShape"/>), the reflection lookups that call the mods, and the
     /// shapes the parity sweep authors.
     /// </summary>
@@ -103,6 +103,90 @@ namespace Parsek.Tests
             Assert.Equal(Extent(Part()), Extent(Tank("0.5")), 1e-3f);
         }
 
+        // ----- Decoupler Shroud -----
+
+        private const string Shroud = "ModuleDecouplerShroud";
+        private const string Ring = "ModuleDecouplerScaler";
+
+        private static ConfigNode ShroudModule(params string[] changes)
+        {
+            ConfigNode m = Module(Shroud, "shroudEnabled", "True", "topWidth", "1.25", "botWidth", "2.5", "height", "2",
+                "segments", "2", "textureName", "Striped", "shroudFlagURL", "", "jettisoned", "False", "invisibleShroud", "False");
+            for (int i = 0; i < changes.Length; i += 2) m.SetValue(changes[i], changes[i + 1], true);
+            return m;
+        }
+
+        private static string DecouplerKey(ConfigNode part)
+            => ProceduralPartShape.ShapeKey(ProceduralPartShape.KindOf(part), "decoupler", part);
+
+        [Theory]
+        [InlineData("shroudEnabled", "False")]
+        [InlineData("jettisoned", "True")]
+        [InlineData("invisibleShroud", "True")]
+        public void ADecouplerWithNoShroudToDraw_KeepsItsOwnPrefab(string key, string value)
+        {
+            Assert.NotNull(DecouplerKey(Part(ShroudModule())));
+            Assert.True(ProceduralPartShape.ShowsShroud(Part(ShroudModule())));
+            Assert.Null(DecouplerKey(Part(ShroudModule(key, value))));
+            Assert.False(ProceduralPartShape.ShowsShroud(Part(ShroudModule(key, value))));
+        }
+
+        [Fact]
+        public void TheShroudsKeyHoldsWhatThePlayerChose()
+        {
+            string plain = DecouplerKey(Part(ShroudModule()));
+            Assert.Equal(plain, DecouplerKey(Part(ShroudModule())));
+            foreach (string key in new[] { "topWidth", "botWidth", "height", "segments", "textureName", "shroudFlagURL" })
+                Assert.NotEqual(plain, DecouplerKey(Part(ShroudModule(key, "4"))));
+            ConfigNode resized = Part(ShroudModule(), Module("TweakScale", "currentScaleFactor", "2"));
+            Assert.NotEqual(plain, DecouplerKey(resized));
+        }
+
+        // The mod throws the shells a frame after the decoupler let go of the part above.
+        [Theory]
+        [InlineData("2", "True", "-1", false)]
+        [InlineData("2", "True", "4", true)]
+        [InlineData("2", "False", "-1", true)]
+        [InlineData("1", "True", "-1", true)]
+        public void AFiredDecouplerHasLostItsShells(string segments, string decoupled, string above, bool shown)
+        {
+            ConfigNode part = Part(ShroudModule("segments", segments), Module("ModuleDecouple", "isDecoupled", decoupled));
+            part.AddValue("attN", "bottom, 7");
+            part.AddValue("attN", "top, " + above);
+            Assert.Equal(shown, ProceduralPartShape.ShowsShroud(part));
+        }
+
+        [Fact]
+        public void ADecouplerOfTheModsOwnHasItsSizeInTheKeyAndInTheReach()
+        {
+            ConfigNode Sized(string diameter) => Part(ShroudModule("shroudEnabled", "False"), Module(Ring, "diameter", diameter));
+            Assert.True(ProceduralPartShape.IsSizedDecoupler(Sized("5")));
+            Assert.NotNull(DecouplerKey(Sized("5")));
+            Assert.NotEqual(DecouplerKey(Sized("5")), DecouplerKey(Sized("2.5")));
+            Assert.DoesNotContain(Shroud, DecouplerKey(Sized("5")));
+            Assert.True(ProceduralPartShape.TryReadReach(Sized("5"), out float reach));
+            Assert.Equal(2.5f, reach, 1e-3f);
+            Assert.False(ProceduralPartShape.TryReadReach(Part(ShroudModule()), out _));
+            Assert.False(ProceduralPartShape.IsSizedDecoupler(Part(ShroudModule())));
+        }
+
+        [Fact]
+        public void AProceduralDecouplerStaysOne_WithTheShroudInItsKey()
+        {
+            ConfigNode tank = Tank("3");
+            ConfigNode With(ConfigNode shroud)
+            {
+                // The shroud's module first: the order of the modules must not decide the kind.
+                ConfigNode part = Part(shroud);
+                foreach (ConfigNode m in Tank("3").GetNodes("MODULE")) part.AddNode(m);
+                return part;
+            }
+            Assert.Equal(ProceduralPartKind.ProceduralPart, ProceduralPartShape.KindOf(With(ShroudModule())));
+            Assert.Equal(DecouplerKey(tank), DecouplerKey(With(ShroudModule("shroudEnabled", "False"))));
+            Assert.NotEqual(DecouplerKey(tank), DecouplerKey(With(ShroudModule())));
+            Assert.NotEqual(DecouplerKey(With(ShroudModule())), DecouplerKey(With(ShroudModule("height", "9"))));
+        }
+
         // ----- the calls into the mods -----
 
         private abstract class ShapeBase
@@ -151,7 +235,57 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "half-shell", "third-interstage" }, Labels(Part(Module("ProceduralFairingSide"))));
             Assert.Equal(new[] { "swept", "mirrored-coloured" }, Labels(Part(Module("WingProcedural"))));
             Assert.Equal(new[] { "longer-tank" }, Labels(Part(Module("ConfigurableTank"))));
+            Assert.Equal(new[] { "shroud-shells", "shroud-flag" }, Labels(TopNode(Part(Module(Shroud)))));
+            Assert.Equal(new[] { "shroud-shells", "shroud-flag", "wide-ring" }, Labels(TopNode(Part(Module(Shroud), Module(Ring)))));
+            Assert.Equal(new[] { "pill", "pill-shroud" },
+                Labels(TopNode(Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud)))));
+            // A decoupler whose shapes lack the one the shroud case is written with.
+            Assert.Equal(new[] { "cylinder" },
+                Labels(TopNode(Part(Module("ProceduralPart"), Module("ProceduralShapeCylinder"), Module(Shroud)))));
             Assert.Empty(Labels(Part()));
+        }
+
+        private static ConfigNode TopNode(ConfigNode part)
+        {
+            part.AddValue("node_stack_top", "0,0.1,0,0,1,0,1");
+            return part;
+        }
+
+        // The mod takes its module off a radial decoupler, so the sweep would ask for a shroud that never is.
+        [Fact]
+        public void APartTheModTakesItsShroudFromOffersNone()
+        {
+            Assert.Empty(PartParityShapeRules.CasesOf(Part(Module(Shroud))));
+            ConfigNode radial = Part(Module(Shroud));
+            radial.AddValue("node_stack_bottom", "0,0,0,0,-1,0,1");
+            radial.AddValue("node_attach", "0,0,0,0,-1,0,1");
+            radial.AddNode("NODE").AddValue("name", "top01");
+            Assert.Empty(PartParityShapeRules.CasesOf(radial));
+            ConfigNode inner = Part(Module(Shroud)), named = Part(Module(Shroud));
+            inner.AddValue("node_stack_InnerNode", "0,0,0,0,1,0,1");
+            named.AddNode("NODE").AddValue("name", "top");
+            Assert.Equal(2, PartParityShapeRules.CasesOf(inner).Count);
+            Assert.Equal(2, PartParityShapeRules.CasesOf(named).Count);
+        }
+
+        // The mod works the shell count out of the choice it saves, so the two must agree.
+        [Fact]
+        public void EveryShroudShapeIsOneTheGhostDraws()
+        {
+            int[] shells = { 1, 2, 3, 4, 6 };
+            ConfigNode config = Part(Module("ProceduralPart"), Module("ProceduralShapePill"), Module(Shroud), Module(Ring));
+            int seen = 0;
+            foreach (PartParityShapeCase c in PartParityShapeRules.All)
+            {
+                if (!c.Fields.Any(f => f.StartsWith(Shroud + ".", StringComparison.Ordinal))) continue;
+                seen++;
+                ConfigNode part = config.CreateCopy();
+                Assert.True(PartParityShapeRules.Author(part, config, new PartParitySkinOption { Shape = c }), c.Label);
+                Assert.True(ProceduralPartShape.ShowsShroud(part), c.Label);
+                ConfigNode m = GhostPartScale.FindModule(part, Shroud);
+                Assert.Equal(m.GetValue("segments"), shells[int.Parse(m.GetValue("segmentIndex"))].ToString());
+            }
+            Assert.Equal(4, seen);
         }
 
         [Fact]

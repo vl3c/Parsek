@@ -721,7 +721,15 @@ namespace Parsek
             else
                 ParsekLog.Warn("Flight", $"Background vessel destroyed: pid={pending.vesselPid} recId={pending.recordingId}");
 
-            // Check if all tree vessels are now destroyed — trigger merge dialog
+            OfferMergeWhenAllLeavesEnded("background destruction");
+        }
+
+        /// <summary>
+        /// When the last vessel of the flight has ended, the merge flow starts, as it does when the
+        /// flown ship is lost last.
+        /// </summary>
+        private void OfferMergeWhenAllLeavesEnded(string cause)
+        {
             if (!treeDestructionDialogPending)
             {
                 bool activeDestroyed = recorder == null || !recorder.IsRecording
@@ -730,10 +738,57 @@ namespace Parsek
                 {
                     treeDestructionDialogPending = true;
                     ParsekLog.Info("Flight",
-                        "All tree leaves now terminal after background destruction — triggering tree merge");
+                        $"All tree leaves now terminal after {cause} — triggering tree merge");
                     StartCoroutine(ShowPostDestructionTreeMergeDialog());
                 }
             }
+        }
+
+        /// <summary>
+        /// The player terminated <paramref name="pv"/> during a flight. Stock has no Terminate
+        /// there, but a mod's ship list can (Haystack), with the Tracking Station's own steps:
+        /// <c>onVesselTerminated</c>, then <c>DestroyImmediate</c>, which fires no
+        /// <c>onVesselWillDestroy</c>. The recording of a ship this flight records in the
+        /// background is closed here, while the ship still stands, and gets the ending a terminate
+        /// in the Tracking Station gives a flight that waits for its merge
+        /// (<see cref="ParsekScenario.StampTreeForTerminalEvent"/>). The ship the player flies is
+        /// left to its own recorder. Returns true when a recording was ended.
+        /// </summary>
+        internal static bool EndTerminatedVessel(ProtoVessel pv, RecoveredVesselIdentity identity, double ut)
+        {
+            ParsekFlight flight = Instance;
+            if (pv == null || flight == null || flight.activeTree == null) return false;
+            uint pid = pv.persistentId;
+            if (restoringActiveTree)
+            {
+                ParsekLog.Warn("Flight", $"Vessel terminated during a tree restore: recordings left as they are pid={pid}");
+                return false;
+            }
+            if (flight.recorder != null && flight.recorder.IsRecording && flight.recorder.RecordingVesselId == pid)
+            {
+                ParsekLog.Info("Flight", $"Vessel terminated while it is the ship being flown: left to its recorder pid={pid}");
+                return false;
+            }
+
+            RecordingTree tree = flight.activeTree;
+            Recording member = null;
+            string memberId = flight.backgroundRecorder?.EndTerminatedMember(pid, ut);
+            if (!string.IsNullOrEmpty(memberId))
+                tree.Recordings.TryGetValue(memberId, out member);
+            bool ended = ParsekScenario.StampTreeForTerminalEvent(
+                tree, "active", identity, TerminalState.Destroyed, ut, pid, member, keepCommitted: true);
+            if (member != null)
+            {
+                flight.packStates.Remove(pid);
+                BackgroundRecorder.PersistFinalizedRecording(member, $"EndTerminatedVessel pid={pid}");
+                ParsekLog.Info("Flight",
+                    $"Background vessel terminated by the player: pid={pid} recId={memberId} " +
+                    $"terminal={member.TerminalStateValue?.ToString() ?? "null"} " +
+                    $"ut={ut.ToString("F1", CultureInfo.InvariantCulture)}");
+            }
+            if (ended)
+                flight.OfferMergeWhenAllLeavesEnded("a terminated vessel");
+            return ended;
         }
 
         #endregion

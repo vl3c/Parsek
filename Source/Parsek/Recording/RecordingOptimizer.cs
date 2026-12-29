@@ -1159,7 +1159,7 @@ namespace Parsek
                 ParsekLog.Verbose("Optimizer",
                     $"FindSplitCandidatesForOptimizer: held {skippedNewerRules.ToString(CultureInfo.InvariantCulture)} " +
                     $"recording(s) whole: split rules newer than this build " +
-                    $"(v{SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)}), kept verbatim");
+                    $"(v{SplitRuleVersionNewest.ToString(CultureInfo.InvariantCulture)}), kept verbatim");
             }
 
             return candidates;
@@ -1470,6 +1470,8 @@ namespace Parsek
             // 3d. Who sat where, the same way.
             if (absorbed.CrewSeatings != null && absorbed.CrewSeatings.Count > 0)
                 target.CrewSeatings = CrewSeatingList.Concat(target.CrewSeatings, absorbed.CrewSeatings);
+            if (absorbed.CrewTakenOutAlive != null && absorbed.CrewTakenOutAlive.Count > 0)
+                target.CrewTakenOutAlive = CrewTakenOutList.Concat(target.CrewTakenOutAlive, absorbed.CrewTakenOutAlive);
 
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
@@ -1938,9 +1940,11 @@ namespace Parsek
             SeedRemovedInventoryParts(original.PartEvents, second.PartEvents, splitUT);
 
             // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
-            // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14).
+            // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14), and so
+            // is every cable that still hangs there (CableTrack, section 4.17).
             PartitionSegmentEvents(original.SegmentEvents, second.SegmentEvents, splitUT);
             HeldPartTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
+            CableTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
 
             // 5. Partition FlagEvents by UT
             if (original.FlagEvents != null)
@@ -1953,6 +1957,7 @@ namespace Parsek
             second.DeltaVSnapshots = DeltaVSnapshotList.SplitAtUT(ref original.DeltaVSnapshots, splitUT);
             second.ScienceDataMoves = ScienceDataMoveList.SplitAtUT(ref original.ScienceDataMoves, splitUT);
             second.CrewSeatings = CrewSeatingList.SplitAtUT(ref original.CrewSeatings, splitUT);
+            second.CrewTakenOutAlive = CrewTakenOutList.SplitAtUT(ref original.CrewTakenOutAlive, splitUT);
 
             // 6. Partition TrackSections
             second.TrackSections = new List<TrackSection>(

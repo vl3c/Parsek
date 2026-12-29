@@ -161,7 +161,7 @@ namespace Parsek
         /// </summary>
         internal static MoonsArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, IMoonOrbitSource orbits, IStationGeometrySource geometry,
-            IBodyInfo bodies, double firstOffsetSeconds, double cadenceSeconds, double withinSeconds,
+            IBodyInfo bodies, SpeedLimits limits, double firstOffsetSeconds, double cadenceSeconds, double withinSeconds,
             Func<double, double> waitUnaimed, IReadOnlyList<MoonTour.StationStop> stops, bool someWillDo, out string reason)
         {
             BodyRotation? planet = geometry?.BodyRotationOf(trip.PlanetName);
@@ -171,7 +171,7 @@ namespace Parsek
                 return null;
             }
             MoonTrip flown = trip;
-            MoonTour Read(out string why) => MoonTour.TryRead(flown, orbits, geometry, bodies, out why);
+            MoonTour Read(out string why) => MoonTour.TryRead(flown, orbits, geometry, bodies, out why, limits);
             MoonTour bare = Read(out reason);
             MoonBends bends = bare == null ? null
                 : MoonBends.TryRead(trip, pieces, planet.Value.GravParameter, bare.Targets(OffPathRadians), out reason);

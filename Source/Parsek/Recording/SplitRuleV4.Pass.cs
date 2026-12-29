@@ -8,7 +8,7 @@ namespace Parsek
     /// <summary>
     /// The version-4 part of the optimization pass (docs/dev/design-split-rule-v4.md 3.9): the
     /// judgment at the start of the pass, the cut set the split scan and the merge guard read
-    /// during it, and the clear at its end. Only rows stamped version 4 and pending are judged,
+    /// during it, and the clear at its end. Only rows stamped version 4 or 5 and pending are judged,
     /// so a pass over rows stamped 1, 2 or 3 does nothing here.
     /// </summary>
     internal static partial class SplitRuleV4
@@ -36,7 +36,7 @@ namespace Parsek
             internal readonly Dictionary<string, List<PassCut>> CutsByLine = new Dictionary<string, List<PassCut>>(StringComparer.Ordinal);
             internal readonly Dictionary<string, List<string>> LinesOfRec = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             internal readonly HashSet<string> HeldTrees = new HashSet<string>(StringComparer.Ordinal);
-            internal int Lines, Cuts, Placed, Moved, Dropped;
+            internal int Lines, Cuts, Placed, Moved, Dropped, OwnBodies;
         }
 
         /// <summary>The pass in progress (null outside a pass). Set by <see cref="BeginPass"/>,
@@ -49,13 +49,13 @@ namespace Parsek
         /// leaves no cut set for a later merge to read).</summary>
         internal static void ForgetPass() => activePass = null;
 
-        /// <summary>A pending version-4 row: stamped version 4 and not organized yet.</summary>
+        /// <summary>A pending row: stamped version 4 or 5 and not organized yet.</summary>
         internal static bool IsPendingRow(Recording rec)
-            => rec != null && rec.SplitRuleVersion == Version && rec.SplitPending;
+            => rec != null && IsCausalVersion(rec.SplitRuleVersion) && rec.SplitPending;
 
-        /// <summary>An organized version-4 row (1.6): every later pass leaves it as it is.</summary>
+        /// <summary>An organized row of version 4 or 5 (1.6): every later pass leaves it as it is.</summary>
         internal static bool IsOrganizedRow(Recording rec)
-            => rec != null && rec.SplitRuleVersion == Version && !rec.SplitPending;
+            => rec != null && IsCausalVersion(rec.SplitRuleVersion) && !rec.SplitPending;
 
         /// <summary>
         /// The judgment at the start of the pass (3.9 steps 1 to 4): for every committed tree with
@@ -84,6 +84,7 @@ namespace Parsek
             List<RecordingSupersedeRelation> rels = supersedes?.ToList() ?? new List<RecordingSupersedeRelation>();
             var seenTrees = new HashSet<string>(StringComparer.Ordinal);
             int pendingPieces = 0, normalized = 0;
+            BodySystem running = null;
             foreach (RecordingTree tree in trees)
             {
                 if (tree?.Recordings == null || tree.Id == null || !seenTrees.Add(tree.Id)) continue;
@@ -92,6 +93,8 @@ namespace Parsek
                 {
                     if (IsPendingRow(rec) && JudgmentCovers(rec)) pending = true;
                     if (rec?.RecordingId != null && heldIds != null && heldIds.Contains(rec.RecordingId)) held = true;
+                    // Bodies that cannot be read now: not judged, so the end of the pass keeps the rows pending.
+                    if (AsksForOwnBodies(rec) && (running = running ?? RunningSystem()) == null) held = true;
                 }
                 if (!pending) continue;
                 if (held)
@@ -113,7 +116,11 @@ namespace Parsek
                         AddLineOf(state, p.Rec.RecordingId, lineKey);
                     }
                     LoadCommitFacts(line);
-                    Judgment j = Judge(line, FixedTierOptions(log: true));
+                    bool byOwnBodies = line.Pieces.Any(p => AsksForOwnBodies(p.Rec));
+                    Judgment j;
+                    using (JudgeBy(byOwnBodies ? running : null))
+                        j = Judge(line, FixedTierOptions(log: true));
+                    if (byOwnBodies) state.OwnBodies++;
                     state.Lines++;
                     var cuts = new List<PassCut>();
                     foreach (CutCandidate c in j.Kept)
@@ -132,8 +139,9 @@ namespace Parsek
             activePass = state;
             clock.Stop();
             ParsekLog.Info("Optimizer", string.Format(CultureInfo.InvariantCulture,
-                "Split rules v4: judged lines={0} pending-pieces={1} normalized={2} cut-set={3} held-trees={4} ms={5:F1}",
-                state.Lines, pendingPieces, normalized, state.Cuts, state.HeldTrees.Count, clock.Elapsed.TotalMilliseconds));
+                "Split rules v4: judged lines={0} pending-pieces={1} normalized={2} cut-set={3} held-trees={4} ms={5:F1}{6}",
+                state.Lines, pendingPieces, normalized, state.Cuts, state.HeldTrees.Count, clock.Elapsed.TotalMilliseconds,
+                state.OwnBodies > 0 ? " lines-by-own-bodies=" + state.OwnBodies.ToString(CultureInfo.InvariantCulture) : ""));
         }
 
         private static void AddLineOf(PassState state, string recId, string lineKey)
@@ -274,7 +282,7 @@ namespace Parsek
         /// organized row, and a pending row the pass already named (a cut's role is causal and
         /// never re-read); a pending row with no role still gets its start role.</summary>
         internal static bool KeepsRole(Recording rec)
-            => rec != null && rec.SplitRuleVersion == Version && (!rec.SplitPending || rec.SegmentRole != null);
+            => rec != null && IsCausalVersion(rec.SplitRuleVersion) && (!rec.SplitPending || rec.SegmentRole != null);
 
         /// <summary>The cut set the merge guard reads for a row: the entries of its lines (null
         /// outside a pass or when the row is on no judged line).</summary>

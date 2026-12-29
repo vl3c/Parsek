@@ -219,6 +219,8 @@ namespace Parsek.Tests
             public string sampleAnimationName;
             public int experimentsNumber;
             public bool isDecoupled;
+            public bool animationComplete;
+            public bool hasPlayed;
         }
 
         private static Side SideOf(Vessel v, bool background) => background ? BackgroundSide(v) : ActiveSide(v);
@@ -298,13 +300,19 @@ namespace Parsek.Tests
             }, Events(side));
         }
 
-        [Fact]
-        public void ADecoupler_IsOutFromTheMomentItsClipRuns_ForGood()
+        [Theory]
+        [InlineData("USDecouple")]
+        [InlineData("BDAnimatedDec")]
+        [InlineData("BDAnimDecAnchor")]
+        [InlineData("ModuleAnimatedDecoupler")]
+        [InlineData("ModuleAnimatedAnchoredDecoupler")]
+        [InlineData("ModuleStagedAnimation")]
+        public void ADecoupler_IsOutFromTheMomentItsClipRuns_ForGood(string module)
         {
             bool playing = false;
             var entry = new ModPartModuleEntry
             {
-                row = Row("USDecouple"), module = Module<StationStub>("USDecouple"), deployClipPlaying = () => playing,
+                row = Row(module), module = Module<StationStub>(module), deployClipPlaying = () => playing,
             };
             entry.state = ModPartMember.Resolve(entry.module, entry.row.stateField);
             Assert.Equal(ModPartStateRead.Off, entry.ReadState());
@@ -313,6 +321,15 @@ namespace Parsek.Tests
             // The clip is over before the flag is set.
             playing = false;
             Assert.Equal(ModPartStateRead.On, entry.ReadState());
+            // The staging makes the recorder read the vessel's modules again.
+            ModPartModuleEntry Again(PartModule of) => new ModPartModuleEntry
+            {
+                row = entry.row, module = of, deployClipPlaying = () => false,
+                state = ModPartMember.Resolve(of, entry.row.stateField),
+            };
+            Assert.Equal(ModPartStateRead.On, Again(entry.module).ReadState());
+            // The same part loaded again stands at rest, as its model does.
+            Assert.Equal(ModPartStateRead.Off, Again(Module<StationStub>(module)).ReadState());
         }
 
         // ------------------------------------------------------------- what a part shows

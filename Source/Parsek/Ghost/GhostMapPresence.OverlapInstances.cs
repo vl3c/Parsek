@@ -36,6 +36,8 @@ namespace Parsek
         /// <see cref="GhostPlayback.MaxSpawnsPerFrame"/> headroom this frame; once exhausted,
         /// remaining live-but-missing cycles are deferred to a later frame (the create path re-runs
         /// every lifecycle tick), exactly like the flight engine's spawn throttle.
+        /// <paramref name="stayedHome"/> (null = none) names the launches in the window that have no ship: they
+        /// are neither created nor counted against the budget, and one that has an instance loses it.
         /// </summary>
         internal static void DecideOverlapInstanceChanges(
             IEnumerable<long> existingCycles,
@@ -43,7 +45,8 @@ namespace Parsek
             long lastCycle,
             int spawnBudget,
             out List<long> toCreate,
-            out List<long> toDestroy)
+            out List<long> toDestroy,
+            ICollection<long> stayedHome = null)
         {
             toCreate = new List<long>();
             toDestroy = new List<long>();
@@ -55,7 +58,7 @@ namespace Parsek
                     present.Add(c);
                     // Expired: a cycle that has dropped out of the live window (below firstCycle, the
                     // cap clamp or natural completion) OR somehow ahead of the newest cycle.
-                    if (c < firstCycle || c > lastCycle)
+                    if (c < firstCycle || c > lastCycle || stayedHome?.Contains(c) == true)
                         toDestroy.Add(c);
                 }
             }
@@ -68,7 +71,7 @@ namespace Parsek
             int budget = spawnBudget;
             for (long c = lastCycle; c >= firstCycle; c--)
             {
-                if (present.Contains(c))
+                if (present.Contains(c) || stayedHome?.Contains(c) == true)
                     continue;
                 if (budget <= 0)
                     break;
@@ -158,6 +161,19 @@ namespace Parsek
                     existing.Add(kvp.Key.cycle);
             }
 
+            // A supply route's launch that stayed home has no ship. The collapse below keeps whichever live
+            // copy is the newest, so such a launch's copy goes before it is asked.
+            List<long> stayedHome = CollectLaunchesThatStayedHome(
+                rec, recIdx, loopUnits, firstCycle, lastCycle, currentUT);
+            int destroyed = 0;
+            for (int i = 0; stayedHome != null && i < stayedHome.Count; i++)
+            {
+                if (!existing.Remove(stayedHome[i]))
+                    continue;
+                RemoveOverlapInstance(recIdx, stayedHome[i], "overlap-launch-stayed-home");
+                destroyed++;
+            }
+
             // High-warp collapse (todo OVERLAP-MAP-GHOSTS-CHURN-AT-HIGH-WARP): when this sweep spans
             // a launch cycle above the ghost-hide warp, the window moves past live instances on every
             // sweep; keep one map vessel and re-point it instead of creating and destroying vessels.
@@ -174,9 +190,8 @@ namespace Parsek
 
             DecideOverlapInstanceChanges(
                 existing, firstCycle, lastCycle, spawnBudget,
-                out List<long> toCreate, out List<long> toDestroy);
+                out List<long> toCreate, out List<long> toDestroy, stayedHome);
 
-            int destroyed = 0;
             for (int i = 0; i < toDestroy.Count; i++)
             {
                 RemoveOverlapInstance(recIdx, toDestroy[i], "overlap-cycle-expired");
@@ -189,6 +204,7 @@ namespace Parsek
                 long live = existing[i];
                 if (live < firstCycle || live > lastCycle)
                     continue;
+                MarkCompanionInstance(recIdx, live, false);
                 double liveEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
                     currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, live);
                 RefreshOverlapCopyOrbit(
@@ -359,8 +375,8 @@ namespace Parsek
 
         /// <summary>
         /// One committed recording's turn of <see cref="RunOverlapPerInstanceSweep"/>: its overlap
-        /// copies, or its boundary-overlap secondary. Returns true when it has live copies the
-        /// sweep's reaper must spare.
+        /// copies, its boundary-overlap secondary, or the older launches of a falling member. Returns true
+        /// when it has live copies the sweep's reaper must spare.
         /// </summary>
         private static bool DriveOverlapRecordingInSweep(
             int i, Recording rec, double currentUT, IReadOnlyList<Recording> committed,
@@ -388,8 +404,12 @@ namespace Parsek
                 // in-SOI escape conic resolves to a Segment source (verified for aa48920e), so it is
                 // loop-shift driven exactly like an overlap instance. Inert (NoSecondary) for every
                 // non-launch-hold member and every already-aligned loop.
+                // A member that falls past a non-uniform unit's span has its older launches there instead:
+                // never both, a launch hold excludes them (GhostPlaybackLogic.DrawsOlderLaunches).
                 return TryEnsureBoundaryOverlapSecondaryInstance(
-                        i, rec, currentUT, committed, loopUnits, ref frameSpawnCount);
+                        i, rec, currentUT, committed, loopUnits, ref frameSpawnCount)
+                    || TryEnsureOlderLaunchInstances(
+                        i, rec, currentUT, loopUnits, ref frameSpawnCount, warpRate, sweepGameSeconds);
             }
             EnsureOverlapInstances(i, rec, currentUT, committed, loopUnits, ref frameSpawnCount,
                 warpRate, sweepGameSeconds);
@@ -507,10 +527,10 @@ namespace Parsek
 
             if (inst != null)
             {
-                // M1: tag this pid so the vesselsByRecordingIndex-reader fall-through
+                // Tag this pid so the vesselsByRecordingIndex-reader fall-through
                 // (GetGhostVesselPidForRecording / HasGhostVesselForRecording) does not let the secondary
                 // shadow the launch recording's identity. Dropped on reap in RemoveOverlapInstance.
-                boundaryOverlapSecondaryPids.Add(inst.persistentId);
+                companionInstancePids.Add(inst.persistentId);
                 frameSpawnCount++;
                 ParsekLog.VerboseRateLimited(Tag,
                     string.Format(ic, "boundary-overlap-secondary-create-{0}", recIdx),
@@ -874,7 +894,7 @@ namespace Parsek
 
             if (ghostPid != 0)
             {
-                boundaryOverlapSecondaryPids.Remove(ghostPid); // M1: no-op for genuine self-overlap instances
+                companionInstancePids.Remove(ghostPid); // no-op for genuine self-overlap instances
                 ghostMapVesselPids.Remove(ghostPid);
                 ForgetGhostPidLogKeys(ghostPid, reason);
                 ghostsWithSuppressedIcon.Remove(ghostPid);
@@ -947,7 +967,7 @@ namespace Parsek
         /// newest instance's pid (matching the legacy "one icon == newest cycle" behavior) instead of 0.
         /// </summary>
         internal static uint GetNewestOverlapInstancePidForRecording(
-            int recIdx, bool excludeBoundarySecondary = false)
+            int recIdx, bool excludeCompanions = false)
         {
             uint newestPid = 0;
             long newestCycle = long.MinValue;
@@ -957,10 +977,10 @@ namespace Parsek
                     continue;
                 if (kvp.Value == null)
                     continue;
-                // M1: the vesselsByRecordingIndex-reader fall-through excludes the boundary-overlap secondary
-                // so it never shadows the launch recording's identity (the polyline's second-head resolution
-                // passes false and still gets it). No-op for genuine self-overlap instances (not in the set).
-                if (excludeBoundarySecondary && boundaryOverlapSecondaryPids.Contains(kvp.Value.persistentId))
+                // The vesselsByRecordingIndex-reader fall-through excludes the companions, so none shadows the
+                // recording's identity (the polyline's second-head resolution passes false and still gets the
+                // boundary-overlap secondary). No-op for genuine self-overlap instances (not in the set).
+                if (excludeCompanions && companionInstancePids.Contains(kvp.Value.persistentId))
                     continue;
                 if (kvp.Key.cycle > newestCycle)
                 {
@@ -1017,15 +1037,16 @@ namespace Parsek
         /// should ride for an OVERLAP recording this frame - one entry per live overlap cycle, each
         /// at its own <see cref="GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT"/> head (NOT the
         /// span-clock collapse of <see cref="GhostPlaybackLogic.ResolveTrackingStationSampleUT"/>).
-        /// The cycle SET is byte-identical to the slice-(i) <see cref="OverlapCyclesForTesting"/> /
-        /// <see cref="EnsureOverlapInstances"/> set (same gate + same schedule + same GetActiveCycles
-        /// call), so the N markers on the shared polyline match the N flight meshes.
+        /// The cycle SET is the slice-(i) <see cref="OverlapCyclesForTesting"/> window (same gate + same
+        /// schedule + same GetActiveCycles call) less the launches that stayed home, as in
+        /// <see cref="EnsureOverlapInstances"/>, so the N markers on the shared polyline match the N flight
+        /// meshes.
         ///
         /// Returns false (so the caller's legacy single-marker tail runs byte-identically) when the
         /// recording is not driven by the per-instance path (gate off / non-overlap), the schedule is
         /// unresolvable, or <paramref name="currentUT"/> precedes the first launch. On true,
         /// <paramref name="outBuffer"/> holds (cycle, headUT) for each live cycle in
-        /// [firstCycle, lastCycle].
+        /// [firstCycle, lastCycle] that has a ship.
         /// </summary>
         internal static bool TryGetLiveOverlapHeadUTs(
             Recording rec, int recIdx, IReadOnlyList<Recording> committed,
@@ -1053,8 +1074,12 @@ namespace Parsek
                 effectiveCadence, GhostPlayback.MaxOverlapGhostsPerRecording,
                 out long firstCycle, out long lastCycle);
 
+            List<long> stayedHome = CollectLaunchesThatStayedHome(
+                rec, recIdx, loopUnits, firstCycle, lastCycle, currentUT);
             for (long cycle = firstCycle; cycle <= lastCycle; cycle++)
             {
+                if (stayedHome?.Contains(cycle) == true)
+                    continue;
                 double headUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
                     currentUT, scheduleStartUT, playbackStartUT,
                     duration, cycleDuration, cycle);
@@ -1062,6 +1087,22 @@ namespace Parsek
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// The launches of [<paramref name="firstCycle"/>, <paramref name="lastCycle"/>] that never left
+        /// (<see cref="GhostPlaybackLogic.LaunchStayedHome"/>), null when all did. The newest is not asked, as
+        /// in the flight engine: a unit whose newest launch waits is not in the set at all.
+        /// </summary>
+        internal static List<long> CollectLaunchesThatStayedHome(
+            Recording rec, int recIdx, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            long firstCycle, long lastCycle, double currentUT)
+        {
+            List<long> home = null;
+            for (long cycle = firstCycle; loopUnits != null && cycle < lastCycle; cycle++)
+                if (GhostPlaybackLogic.LaunchStayedHome(loopUnits, recIdx, rec.LoopSyncParentIdx, cycle, currentUT))
+                    (home ?? (home = new List<long>())).Add(cycle);
+            return home;
         }
 
         /// <summary>

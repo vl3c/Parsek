@@ -303,8 +303,9 @@ namespace Parsek
                 MeshFilter mf = meshFilters[m];
                 if (mf == null || mf.sharedMesh == null) continue;
                 if (filterActiveInHierarchy && !mf.gameObject.activeInHierarchy) continue;
-                // A lamp's Waterfall flare and beam are light, not hull: no sheath over them.
-                if (IsUnderWaterfallFx(mf.transform, null)) continue;
+                // A lamp's Waterfall flare and beam are light, not hull: no sheath over them. A decal
+                // is a hull mesh drawn again: the sheath covers that mesh already.
+                if (GhostNotHull.IsUnderExtra(mf.transform, null)) continue;
                 // A watched ghost carries the flight camera, and mods hang helper quads on it.
                 if (GhostMapPresence.IsUnderFlightCamera(mf.transform)) continue;
                 // A flame shape Firefly's patches add to the part is no hull either.
@@ -580,7 +581,7 @@ namespace Parsek
             string vesselName,
             Dictionary<Material, string> ghostOwnedMaterials = null)
         {
-            var info = new ReentryFxInfo();
+            var info = new ReentryFxInfo { tiledShip = ghostRoot.GetComponentInChildren<GhostTiledShip>(true) };
             int skippedHeatCount = 0;
 
             // --- Layer A: Collect glow materials ---
@@ -681,11 +682,11 @@ namespace Parsek
                 uint partPid = 0;
                 bool foundPart = false;
                 Transform current = renderer.transform;
-                bool waterfallFx = false;
+                bool extra = false;
                 while (current != null && current != ghostRoot.transform)
                 {
-                    // A lamp's Waterfall flare and beam keep their own additive material.
-                    if (IsWaterfallFxObjectName(current.name)) { waterfallFx = true; break; }
+                    // A lamp's Waterfall flare and beam keep their own additive material, a decal its own.
+                    if (GhostNotHull.IsExtraObjectName(current.name)) { extra = true; break; }
                     if (current.name.StartsWith("ghost_part_"))
                     {
                         string pidStr = current.name.Substring("ghost_part_".Length);
@@ -699,7 +700,7 @@ namespace Parsek
                     }
                     current = current.parent;
                 }
-                if (waterfallFx) continue;
+                if (extra) continue;
 
                 // Skip renderers on parts managed by HeatGhostInfo
                 if (foundPart && heatPartIds.Contains(partPid))
@@ -910,7 +911,7 @@ namespace Parsek
                 // particles which can span hundreds of meters (engine plumes, RCS jets)
                 if (renderers[i] is ParticleSystemRenderer) continue;
                 // A lamp's Waterfall beam is light, not hull.
-                if (IsUnderWaterfallFx(renderers[i].transform, ghostRoot.transform)) continue;
+                if (GhostNotHull.IsUnderExtra(renderers[i].transform, ghostRoot.transform)) continue;
                 Bounds b = renderers[i].bounds;
                 if (b.size.sqrMagnitude < 0.0001f) continue;
 

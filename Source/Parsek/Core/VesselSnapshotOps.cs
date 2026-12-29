@@ -32,6 +32,38 @@ namespace Parsek
     internal static class VesselSnapshotOps
     {
         /// <summary>
+        /// Pure: true only when the snapshot has an "attN = nodeId, index" row for the node and
+        /// its index is negative (stock writes -1 for an empty node).
+        /// </summary>
+        internal static bool IsAttachNodeEmptyInSnapshot(ConfigNode partNode, string nodeId)
+        {
+            int idx;
+            return TryReadAttachNodeIndexInSnapshot(partNode, nodeId, out idx) && idx < 0;
+        }
+
+        /// <summary>
+        /// Pure: the snapshot PART index on the "attN = nodeId, index" row (negative when the
+        /// node is empty). False when the part has no such row or its index does not parse.
+        /// </summary>
+        internal static bool TryReadAttachNodeIndexInSnapshot(ConfigNode partNode, string nodeId, out int index)
+        {
+            index = -1;
+            if (partNode == null || string.IsNullOrEmpty(nodeId)) return false;
+            string[] rows = partNode.GetValues("attN");
+            if (rows == null) return false;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (string.IsNullOrEmpty(rows[i])) continue;
+                string[] fields = rows[i].Split(',');
+                if (fields.Length < 2) continue;
+                if (!string.Equals(fields[0].Trim(), nodeId, System.StringComparison.Ordinal)) continue;
+                return int.TryParse(fields[1].Trim(), System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out index);
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Walk PART > RESOURCE nodes in a vessel snapshot ConfigNode and return
         /// a dictionary of resource names to summed amount/maxAmount.
         /// Excludes ElectricCharge and IntakeAir (noise, not meaningful cargo).

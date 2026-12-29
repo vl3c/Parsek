@@ -129,11 +129,13 @@ namespace Parsek
             GhostAssetOwner.Attach(root);
             root.SetActive(false);
 
+            Transform visualsRoot = EnsureGhostVisualsRoot(root.transform);
             return new PendingGhostVisualBuild
             {
                 rootName = rootName,
                 root = root,
-                visualsRoot = EnsureGhostVisualsRoot(root.transform),
+                visualsRoot = visualsRoot,
+                tiledShip = GhostTiledShip.Begin(visualsRoot, snapshotNode, partNodes, rec?.VesselName),
                 snapshotNode = snapshotNode,
                 partNodes = partNodes,
                 raiseLightVisualOnly =
@@ -204,6 +206,7 @@ namespace Parsek
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
                             build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
                             waterfallPlumeSets: build.waterfallPlumeSets, pulseEngines: build.pulseEngines,
+                            tiledShip: build.tiledShip, partIndex: build.nextPartIndex - 1,
                             netHookClips: build.netHookClips);
                         if (partVisualAdded)
                             build.visualCount++;
@@ -240,6 +243,7 @@ namespace Parsek
                             build.roboticInfos.AddRange(partRoboticInfos);
                             CollectServoFollowerInputs(build, build.nextPartIndex - 1, partNode, partRoboticInfos);
                         }
+                        NoteTurningPort(build, build.nextPartIndex - 1, ap.partPrefab);
                         GhostAttachedMeshes.ResolveNeighbourPids(
                             partSynthesizedMotionInfos?.attachedMeshes, build.partNodes);
                         if (partSynthesizedMotionInfos != null)
@@ -326,6 +330,11 @@ namespace Parsek
                 if (sink.converterLoops == null) sink.converterLoops = new List<ConverterLoopGhostInfo>();
                 sink.converterLoops.AddRange(part.converterLoops);
             }
+            if (part.converterClips != null)
+            {
+                if (sink.converterClips == null) sink.converterClips = new List<ConverterClipGhostInfo>();
+                sink.converterClips.AddRange(part.converterClips);
+            }
             if (part.modSpins != null)
             {
                 if (sink.modSpins == null) sink.modSpins = new List<ModSpinGhostInfo>();
@@ -340,6 +349,16 @@ namespace Parsek
             {
                 if (sink.modPoses == null) sink.modPoses = new List<ModPoseGhostInfo>();
                 sink.modPoses.AddRange(part.modPoses);
+            }
+            if (part.modLamps != null)
+            {
+                if (sink.modLamps == null) sink.modLamps = new List<ModLampGhostInfo>();
+                sink.modLamps.AddRange(part.modLamps);
+            }
+            if (part.engineLights != null)
+            {
+                if (sink.engineLights == null) sink.engineLights = new List<EngineLightGhostInfo>();
+                sink.engineLights.AddRange(part.engineLights);
             }
             if (part.attachedMeshes != null)
             {
@@ -375,6 +394,11 @@ namespace Parsek
 
             BuildInheritedCarriedShrouds(build, rec);
             BuildRecoveryNets(build);
+            GhostDecal.AttachAll(build.root, build.partNodes, build.rootName,
+                pid => FindGhostPartTransform(build.root, pid));
+            AttachJointTurns(build, rec);
+            // Last: it lies over every mesh the ghost has.
+            GhostMarkBuilder.AttachAll(build, rec);
             AttachAttitudeAxisTag(build, rec);
 
             return new GhostBuildResult
@@ -1059,6 +1083,12 @@ namespace Parsek
                 ghostLine.gameObject.SetActive(false);
             }
 
+            Transform srcStartCap = prefab.FindModelTransform(linkedMesh.anchorCapName);
+            Transform ghostStartCap = null;
+            if (srcStartCap != null) cloneMap.TryGetValue(srcStartCap, out ghostStartCap);
+            foreach (Transform piece in new[] { ghostLine, ghostTargetAnchor, ghostTargetCap, ghostStartCap })
+                if (piece != null && piece.gameObject.activeSelf)
+                    compoundPartInfo.linkPieces.Add(piece.gameObject);
             return compoundPartInfo;
         }
 
@@ -1111,7 +1141,8 @@ namespace Parsek
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
             bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null,
-            List<GhostPulseEngine> pulseEngines = null, Dictionary<uint, ModClipGhostInfo> netHookClips = null)
+            List<GhostPulseEngine> pulseEngines = null, GhostTiledShip tiledShip = null, int partIndex = -1,
+            Dictionary<uint, ModClipGhostInfo> netHookClips = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1132,6 +1163,8 @@ namespace Parsek
             Part stockPrefab = prefab;
             prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
             bool proceduralShape = !ReferenceEquals(prefab, stockPrefab);
+            bool dropSwitchedOff = proceduralShape
+                && ProceduralPartShape.KindOf(partNode) != ProceduralPartKind.DecouplerShroud;
             Transform modelRoot = FindModelRoot(prefab);
 
             // Dump full hierarchy for engine parts to diagnose missing nozzle/shroud meshes.
@@ -1159,6 +1192,7 @@ namespace Parsek
             string selectedVariantName = null;
             string variantResolutionPath = null;
             Dictionary<string, bool> selectedVariantGameObjects = null;
+            List<SelectedVariantNode> severalVariants = null;
             if (hasPartVariants)
             {
                 hasVariantGameObjectRules = TryGetSelectedVariantGameObjectStates(
@@ -1166,7 +1200,8 @@ namespace Parsek
                     partNode,
                     out selectedVariantName,
                     out selectedVariantGameObjects,
-                    out variantResolutionPath);
+                    out variantResolutionPath,
+                    out severalVariants);
             }
             int activeMR = 0;
             int activeSMR = 0;
@@ -1208,6 +1243,7 @@ namespace Parsek
                 {
                     variantName = selectedVariantName,
                     variantResolutionPath = variantResolutionPath,
+                    variantNames = severalVariants?.ConvertAll(v => v.name),
                 };
 
             // Name by persistentId for O(1) lookup during playback; fall back to part name
@@ -1225,6 +1261,14 @@ namespace Parsek
             Quaternion localRot;
             if (TryParseQuaternion(GetPartRotationRaw(partNode), out localRot))
                 partRoot.transform.localRotation = localRot;
+
+            // A decal part's model is the paper it shows in the editor: in flight the decal is drawn on the
+            // part below, which is built by the end of the ghost (GhostDecal.AttachAll).
+            if (GhostDecal.TryMark(partRoot, prefab, partNode, partName, persistentId))
+                return true;
+            // A tiled heat shield's model is a box for the parts list: its tiles are laid on the hull later.
+            if (GhostTiledShip.TryMark(tiledShip, partIndex, partRoot, prefab, partNode, persistentId))
+                return true;
 
             bool added = false;
 
@@ -1248,6 +1292,12 @@ namespace Parsek
                 if (appliedSkin == null)
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.partScale = partSize.Factor;
+            }
+            if (ApplyTestWeightSize(modelNode.transform, partNode, partName, persistentId))
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.testWeightSize = true;
             }
             if (proceduralShape)
             {
@@ -1354,7 +1404,7 @@ namespace Parsek
                     continue;
                 }
                 if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames)
-                    || (proceduralShape && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
+                    || (dropSwitchedOff && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
                 {
                     damagedSkipped++;
                     continue;
@@ -1501,6 +1551,9 @@ namespace Parsek
                     5.0);
             }
 
+            // The part's look is complete here, and nothing has moved yet.
+            tiledShip?.Keep(partIndex, prefab, partNode, persistentId, partSize.Factor, partRoot.transform, cloneMap);
+
             // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
@@ -1520,13 +1573,14 @@ namespace Parsek
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules, flamelessEngineModules);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules,
+                b9Selections, flamelessEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
                 modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
-                plumeRcsModules, flamelessRcsModules);
+                damagedFilterNames, plumeRcsModules, flamelessRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1596,7 +1650,8 @@ namespace Parsek
                     hasRoboticModules);
 
             bool hasModPartModules = HasModPartVisualModule(prefab);
-            if (needsFullHierarchy || hasModPartModules)
+            bool hasRestockConverter = HasRestockConverterClips(prefab);
+            if (needsFullHierarchy || hasModPartModules || hasRestockConverter)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
             // Before everything that looks for the propeller's blades.
             if (hasModPartModules)
@@ -1698,14 +1753,27 @@ namespace Parsek
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
             if (hasModPartModules)
+                PoseClipsBesideStockDeploy(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
+                    partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
                 PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
                     heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
+                BuildModLamps(prefab, partNode, partRoot.transform, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, colorChangerInfos, ref synthesizedMotionInfos);
+            BuildEngineLight(prefab, partRoot.transform, persistentId, partName, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);
             if (hasModPartModules)
                 BuildKspWheels(prefab, partNode, modelRoot, modelNode.transform, partRoot.transform, cloneMap,
                     partSize.Factor, persistentId, partName, ref synthesizedMotionInfos);
+
+            if (hasRestockConverter)
+                BuildRestockConverterClips(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                    heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
+            AddConverterLoopColors(prefab, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                heatInfo, lightInfo, colorChangerInfos, deployableInfo, ref synthesizedMotionInfos);
 
             BuildPulseEngines(prefab, modelRoot, modelNode.transform, cloneMap, animatedColors, heatInfo, lightInfo,
                 colorChangerInfos, waterfallPlumeSets, pulseEngines, persistentId, partName);
@@ -1868,7 +1936,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The ModuleColorChanger MODULE nodes of one PART node, in declaration order.
+        /// The colour changer MODULE nodes of one PART node, in declaration order.
         /// Pure over ConfigNode: never null, possibly empty.
         /// </summary>
         internal static List<ConfigNode> CollectColorChangerModuleNodes(ConfigNode partNode)
@@ -1882,7 +1950,7 @@ namespace Parsek
             for (int m = 0; m < moduleNodes.Length; m++)
             {
                 if (moduleNodes[m] == null) continue;
-                if (moduleNodes[m].GetValue("name") == "ModuleColorChanger")
+                if (IsColorChangerName(moduleNodes[m].GetValue("name")))
                     found.Add(moduleNodes[m]);
             }
             return found;

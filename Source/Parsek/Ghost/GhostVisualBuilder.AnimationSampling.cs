@@ -642,7 +642,7 @@ namespace Parsek
                 // property of the clip, and a clip that produced no usable transform deltas for
                 // one family is still the right duration for the family that does resolve. The
                 // key is per PART, so a multi-family part is last-write-wins - bounded by the
-                // [0.25, 30] s clamp, and the family that actually resolves samples last.
+                // clip clamp, and the family that actually resolves samples last.
                 float clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(state.length);
                 animationClipLengthCache[partKey] = clipSeconds;
                 // Per clip too: a part with several deploy modules reads each clip's own length.
@@ -1177,6 +1177,15 @@ namespace Parsek
         {
             if (!row.everyAnimation || string.IsNullOrEmpty(animationName))
                 return SampleModPartClipStates(prefab, animationName, row.StowedTime, row.deployedTime);
+            return SampleEveryAnimation(prefab, partNode, animationName, row.StowedTime, deployedTime);
+        }
+
+        /// <summary>A clip on every animation of the shown shapes that holds it, as one motion as long as
+        /// the longest of them.</summary>
+        private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+            Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleEveryAnimation(
+            Part prefab, ConfigNode partNode, string animationName, float stowedTime, float deployedTime)
+        {
             string partKey = ProceduralPartCopy.CacheName(prefab);
             // Shapes of one part may have clips of one name but not of one length.
             List<KeyValuePair<int, float>> shown = ShownAnimations(prefab, partNode, animationName, out float seconds);
@@ -1189,7 +1198,7 @@ namespace Parsek
                 if (!animationSampleCache.TryGetValue(key, out var states))
                 {
                     states = SampleAnimationStates(prefab, animationName, "ModPart",
-                        AnimLookup.ByTransformThenClipSearch, null, row.StowedTime, deployedTime,
+                        AnimLookup.ByTransformThenClipSearch, null, stowedTime, deployedTime,
                         useScoring: false, ordinal: shown[i].Key);
                     animationSampleCache[key] = states;
                 }

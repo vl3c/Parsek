@@ -268,6 +268,10 @@ namespace Parsek
             uint pid = PersistentId;
             Guid vesselId = vessel != null ? vessel.id : (proto != null ? proto.vesselID : Guid.Empty);
             if (vessel != null)
+                FrozenCrewKeeper.Release(vessel, "claimed-vessel removal");
+            else
+                FrozenCrewKeeper.Release(proto, "claimed-vessel removal");
+            if (vessel != null)
             {
                 // Stock contracts must not read the hold as the vessel being lost.
                 ParsekRemovalContractGuard.NoteRemoval(vessel, vesselId, pid, "claimed-vessel removal");

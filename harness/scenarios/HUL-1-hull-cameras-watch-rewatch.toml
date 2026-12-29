@@ -9,20 +9,22 @@ id = "HUL-1-hull-cameras-watch-rewatch"
 # read 0.000 m and 0.00 degrees on all three cameras, and the batch 2 of 2 with 0.0000 m and
 # 0.000 degrees between the mod's own view and Parsek's place. The six pictures were looked at:
 # the NavCam ones show the docking filter and stars. The port faces away from Kerbin, so no
-# picture shows the planet through it; its turn rests on the logged planetsTurnErrDeg.
+# picture shows the planet through it; its turn rests on the logged planetsTurnErrDeg. CHANGED 2026-12-28
+# (todo KERBAL-EYES-OUTSIDE): the pod's cabin has a view for each of its two kerbals; green again
+# 2026-12-29 (`2026-12-29_0846`).
 #
 # THE HOST. GA-1's, act A only: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
 # `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and
 # committed. Its docking port (dockingPort2) gets the mod's NavCam from the mod's own
 # ModuleManager patch, so its ghost has exactly one hull camera: 60 degrees, the docking filter. Its crewed
-# Mk1-3 pod adds one cabin view after it (todo IVA-VIEW-IN-WATCH; the view itself is IVA-1's).
+# Mk1-3 pod adds two views after it, one for each kerbal (the views themselves are IVA-1's).
 #
 # THE ACTS.
 #   0. The HullcamCameras batch: every camera part of the mod is read, and the mod's own view
 #      from the flown ship's NavCam stands where Parsek places it (the oracle of the lane).
-#   1. A Mission Rewatch of the flight from the Space Center (the far watch's drone): V four
-#      times: Horizon, NavCam, the cabin, Free, with a picture of each view.
-#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same four
+#   1. A Mission Rewatch of the flight from the Space Center (the far watch's drone): V five
+#      times: Horizon, NavCam, the cabin from both seats, Free, with a picture of each view.
+#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same five
 #      presses, and the map opened and closed while NavCam is on screen.
 #
 # WHAT IS GATED. Each press's answer (`rewatch probe check=VKey ... camera= cameraIndex=
@@ -36,7 +38,7 @@ id = "HUL-1-hull-cameras-watch-rewatch"
 # 7 exact count 1. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH). On eva2-lko-crewed with HullcamVDS Continued, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, four V presses go Horizon, the docking port's NavCam, the pod's cabin and Free. The HullcamCameras batch checks the camera's place against the mod's own view."
+description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH). On eva2-lko-crewed with HullcamVDS Continued, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, five V presses go Horizon, the docking port's NavCam, the pod's cabin from its two taken seats and Free. The HullcamCameras batch checks the camera's place against the mod's own view."
 instanceProfile = "modded-parts"
 tags = ["HUL-1", "hullcam", "watch-mode", "far-watch", "rewatch", "watch-camera", "modded-parts",
         "ingame-batch", "flown", "rewind-to-launch", "kerbin", "sandbox"]
@@ -85,6 +87,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "hul1-rewatch-navcam" }, expect = "OK" },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "502", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "hul1-rewatch-free" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "hul1-rewatch-done" }, expect = "OK" },
@@ -111,6 +114,7 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "hul1-near-navcam-after-map" }, expect = "OK" },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "514", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "hul1-near-free" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "hul1-near-done" }, expect = "OK" },
@@ -135,10 +139,10 @@ required = [
   "PASSED: HullcamInGameTests\\.TheModsOwnViewStandsWhereParsekPlacesIt ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
-  # Rewatch: Horizon, the port's camera, the cabin, Free.
-  "(?s)MISSIONMARK label=hul1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/2 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=2 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=2 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=hul1-rewatch-done ",
-  # Near: Horizon, the port's camera, the cabin, Free.
-  "(?s)MISSIONMARK label=hul1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/2 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=2 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=2 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=hul1-near-done ",
+  # Rewatch: Horizon, the port's camera, the cabin twice, Free.
+  "(?s)MISSIONMARK label=hul1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=3 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/3 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=3 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=3 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=2 cameraCount=3 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=3 .*?MISSIONMARK label=hul1-rewatch-done ",
+  # Near: the same.
+  "(?s)MISSIONMARK label=hul1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=3 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/3 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=3 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=1 cameraCount=3 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=2 cameraCount=3 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=3 .*?MISSIONMARK label=hul1-near-done ",
   # The map takes the picture and gives it back.
   "(?s)MISSIONMARK label=hul1-near-start .*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Watch mounted camera view on: .*?MISSIONMARK label=hul1-near-done ",
 ]

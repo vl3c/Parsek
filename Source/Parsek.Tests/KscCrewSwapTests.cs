@@ -177,12 +177,12 @@ namespace Parsek.Tests
 
         private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
-        private static void SetField(object target, string name, object value) =>
+        internal static void SetField(object target, string name, object value) =>
             target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
 
         /// <summary>A current game with a real roster of Available crew and no vessels: what a
         /// rewind to the Space Center leaves (RescueOrphanedCrew frees everybody).</summary>
-        private static KerbalRoster NewGame(params string[] names)
+        internal static KerbalRoster NewGame(params string[] names)
         {
             var roster = Blank<KerbalRoster>();
             FieldInfo kerbalsField = typeof(KerbalRoster).GetField("kerbals", BindingFlags.Instance | BindingFlags.NonPublic);

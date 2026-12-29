@@ -9,15 +9,16 @@
 # (`kerbal-eyes.png`, in the lane's shots dir). It runs first, on the unflown pad. (2) SEAT-1's flight
 # with a walk after it: Jebediah out of the pod, onto its outside seat, off it, a few steps. A Mission
 # Rewatch follows him: ] to the kerbal, V to his eyes, the head turned, the map opened and closed over
-# it; he sits down with the view on, which stays his (the same part on the ship's ghost); he gets up,
-# which gives the normal view back; ] and V once more, and he walks.
+# it; he sits down with the view on, which stays his (the same part on the ship's ghost); he gets up
+# and walks, and the view goes with him to his own row (design 7.12).
 #
 # HOST: SEAT-1's `seat-pad`. The watch starts in Horizon this close to the ground, so one V press goes
 # to his eyes and the next to Free.
 #
 # READING A RED. `rewatch probe check=VKey ... cameraCount=0` while he is watched: his ghost's snapshot
 # has no kerbalEVA part, or its model no eye bones. No `view on` after the board: the ship's ghost gives
-# his part another id than his own ghost did. How the pictures LOOK is judged on them.
+# his part another id than his own ghost did. `Watch no longer follows the kerbal ... reason=` names why
+# the view let go of him. How the pictures LOOK is judged on them.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) SEAT-1's host and flight; that lane watches nothing;
 # (2) explicit-UT waits only; (3) dwells hold one press or one picture; (4)(5) no burns or coasts; (6)
@@ -25,6 +26,7 @@
 # (8) operator until a p50 exists (first flight: 194 s); (9) done. No mouse, no focus.
 #
 # STATUS: LIVE-PROVEN 2026-12-28 on its first flight, `2026-12-28_1716`, flown under the number EVA-28.
+# Green again 2026-12-29 (`2026-12-29_0833`) with the view staying on when he gets up (was: the normal view).
 # =============================================================================
 schema = 1
 id = "EVA-29-rewatch-through-his-eyes"
@@ -90,11 +92,9 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "eva29-seated-down" },                     expect = "OK" },
   { cmd = "MissionMark",       args = { label = "eva29-gets-up" },                         expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${ex.ut+36}", maxRate = "1" },               expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "eva29-normal-view" },                     expect = "OK" },
-  # ---- he walks ----
-  { cmd = "Rewatch",           args = { op = "probe", check = "nextkey" },                 expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "eva29-got-up" },                          expect = "OK" },
+  # ---- he walks, with the view still his ----
   { cmd = "MissionMark",       args = { label = "eva29-walks" },                           expect = "OK" },
-  { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
   { cmd = "WarpToUT",          args = { ut = "${mv.startUT+2}", maxRate = "1" },           expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "eva29-walking" },                         expect = "OK" },
   { cmd = "Rewatch",           args = { op = "probe", check = "vkey" },                    expect = "OK", budget = 60 },
@@ -128,14 +128,15 @@ required = [
   "(?s)MISSIONMARK label=eva29-on-foot .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=EVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?rewatch probe check=Look look=left pitch=0 yaw=-100.*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Kerbal head shown again: .*?Watch mounted camera view on: .*?MISSIONMARK label=eva29-sits-down ",
   # Seated: the ship's ghost carries him as the same part, and the view is still his.
   "(?s)MISSIONMARK label=eva29-sits-down .*?Watch mounted cameras read: [^\\r\\n]*vessel='SEAT1 Seat Pod' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?rewatch probe check=Look look=down pitch=70 yaw=0.*?MISSIONMARK label=eva29-gets-up ",
-  # He gets up: the normal view comes back.
-  "(?s)MISSIONMARK label=eva29-gets-up .*?Watch mounted camera left: 'EVA, Jebediah Kerman' [^\\r\\n]*reason=camera-not-on-ship.*?MISSIONMARK label=eva29-walks ",
-  "(?s)MISSIONMARK label=eva29-walks .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=EVA,_Jebediah_Kerman cameraIndex=0 cameraCount=1 .*?Watch mounted camera view on: .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?Kerbal head shown again: [^\\r\\n]*gone=0.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=eva29-watched ",
+  # He gets up: the watch goes with him to his own row, and the view is still his (design 7.12).
+  "(?s)MISSIONMARK label=eva29-gets-up .*?Watch mounted cameras read: [^\\r\\n]*vessel='Jebediah Kerman' [^\\r\\n]*outside=1.*?Kerbal head hidden for his own view: .*?MISSIONMARK label=eva29-walks ",
+  "(?s)MISSIONMARK label=eva29-walks .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?Kerbal head shown again: [^\\r\\n]*gone=0.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=eva29-watched ",
   "\\[Rewatch\\] Leave reason=Seam",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "Watch mounted camera left: [^\\r\\n]*reason=no-head",
+  "Watch mounted camera left: [^\\r\\n]*reason=(?:no-head|camera-not-on-ship)",
+  "Watch no longer follows the kerbal",
   "Watch mounted camera picture check: [^\\r\\n]*posErrM=(?:0\\.[1-9]|[1-9])",
   "Watch mounted camera picture check: [^\\r\\n]*[tT]urnErrDeg=(?:0\\.[1-9]|[1-9]|-)",
   "Watch kerbal picture check: [^\\r\\n]*(?:head=none|hidden=False)",

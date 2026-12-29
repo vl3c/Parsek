@@ -128,7 +128,7 @@ namespace Parsek.Tests
             foreach (int mode in new[] { 1, 9 })
             {
                 WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(ClusterPlume(mode), null, null, null,
-                    EngineModeClusterPlan.Throttles(part, "TQ12A_V3_Mode" + mode));
+                    throttles: EngineModeClusterPlan.Throttles(part, "TQ12A_V3_Mode" + mode));
                 Assert.Empty(plan.skipped);
                 Assert.True(plan.hasEngineInput);
                 Assert.Equal("TQ12A_V3_Stock_Mode" + mode, plan.controllers[0].engineId);
