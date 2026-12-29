@@ -2,7 +2,7 @@ schema = 1
 id = "MRW-34-rewatch-late-flight-scene"
 # =====================================================================================
 # A MISSION REWATCH WHOSE HELD FLIGHT SCENE COMES UP AFTER THE SAVE WAS PUT BACK (todo
-# REWATCH-HELD-SCENE-LOAD; design-mission-rewatch.md 11.23). NOT FLOWN YET.
+# REWATCH-HELD-SCENE-LOAD; design-mission-rewatch.md 11.23). Flown green 2026-12-29, 276 s.
 #
 # The worst case of MRW-33: the holding mod already loads the FLIGHT scene with activation off
 # and never repeats its LoadScene. Unity then brings that scene up on the next scene load, the
@@ -21,7 +21,7 @@ id = "MRW-34-rewatch-late-flight-scene"
 # FAST LANE: MRW-1's hop, no visit flown; retry none; tier operator; about 8 min.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch whose held flight start is never repeated while the FLIGHT scene is already loading (test-only patch): it comes up on the return's load, after the put-back, and must start from the restored save; the career in memory and on disk equals the one before the visit (careerCompare). Not flown yet."
+description = "Mission Rewatch whose held flight start is never repeated while the FLIGHT scene is already loading (test-only patch): it comes up on the return's load, after the put-back, and must start from the restored save; the career in memory and on disk equals the one before the visit (careerCompare)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-34", "rewatch", "scene-load", "save-compare", "kerbin"]
 

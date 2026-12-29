@@ -2,7 +2,7 @@ schema = 1
 id = "MRW-33-rewatch-held-scene-loads"
 # =====================================================================================
 # A MISSION REWATCH WHOSE OWN SCENE LOADS ANOTHER MOD HOLDS BACK (todo REWATCH-HELD-SCENE-LOAD;
-# design-mission-rewatch.md 6.1 and 11.23). NOT FLOWN YET.
+# design-mission-rewatch.md 6.1 and 11.23). Flown green 2026-12-29, 353 s.
 #
 # A mod that plays its own transition instead of the loading screen refuses the first
 # HighLogic.LoadScene and repeats it seconds later. `Rewatch op=start hold=<mode>` does the
@@ -24,7 +24,7 @@ id = "MRW-33-rewatch-held-scene-loads"
 # a p50 exists (MRW-1's 476 s plus two visits, about 11 min).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch with its own scene loads held back, as a mod with camera transitions does (test-only patch): held and repeated after a save in the hold, the return held and never repeated, the flight start held and never repeated; the save comes back whole each time (careerCompare). Not flown yet."
+description = "Mission Rewatch with its own scene loads held back, as a mod with camera transitions does (test-only patch): held and repeated after a save in the hold, the return held and never repeated, the flight start held and never repeated; the save comes back whole each time (careerCompare)."
 instanceProfile = "stock-minimal"
 tags = ["MRW-33", "rewatch", "scene-load", "save-compare", "kerbin"]
 
