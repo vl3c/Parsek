@@ -99,6 +99,8 @@ namespace Parsek.Logistics
                 return true;
             }
 
+            if (RouteOrchestrator.WaitsForItsLaunches(route, unit, currentUT))
+                return Wait(route, "launches-worked-out", currentUT);
             RouteOrchestrator.SeedPendingCursors(route, unit, currentUT);
             if (RouteOrchestrator.NextOwedWindow(route, unit, currentUT, out _))
                 return Wait(route, "owes-a-window", currentUT);

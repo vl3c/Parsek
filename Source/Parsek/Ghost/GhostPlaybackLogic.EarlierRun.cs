@@ -114,9 +114,15 @@ namespace Parsek
         /// </summary>
         internal static bool TryGetRunUnderWay(
             in LoopUnit unit, double ut, out double lastLaunchUT, out double endUT)
+            => TryGetRunUnderWay(unit, ut, out lastLaunchUT, out endUT, out _);
+
+        /// <summary>The same, with the recorded UT the run is at.</summary>
+        internal static bool TryGetRunUnderWay(
+            in LoopUnit unit, double ut, out double lastLaunchUT, out double endUT, out double recordedUT)
         {
             lastLaunchUT = double.NaN;
             endUT = double.NaN;
+            recordedUT = double.NaN;
             if (double.IsNaN(ut) || double.IsInfinity(ut) || OverlapsItself(unit))
                 return false;
             using (ParsekLog.SuppressScope())
@@ -125,6 +131,7 @@ namespace Parsek
                 if (!now.Resolved)
                     return false;
                 long cycle = now.CycleIndex;
+                recordedUT = now.LoopUT;
                 lastLaunchUT = RunLaunchUT(unit, ut, cycle);
                 double overUT = ut;
                 bool clockRuns = !now.IsInInterCycleTail;
