@@ -363,7 +363,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AFullGameCanOnlyBeStartedOver()
+        public void AFullGameCannotBeJoined()
         {
             InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
             shared.WithPlayer(RaceJoinPlanTests.Player('b', "Ana", 0, 1)).WithPlayer(RaceJoinPlanTests.Player('c', "Dan", 1, 2))
@@ -371,12 +371,8 @@ namespace Parsek.Tests
             RaceJoinForm form = Shown(shared);
             Assert.True(form.IsFull);
             Assert.False(form.CanJoin);
-            Assert.StartsWith("All four seats", form.NoRoom);
+            Assert.Equal("All four seats of this game are taken.", form.NoRoom);
             Assert.All(Enumerable.Range(0, 4), look => Assert.NotNull(form.WhoHasLook(look)));
-            Assert.Equal(new[] { "Vera", "Ana", "Dan", "Eve" }, form.Players.Select(p => p.DisplayName));
-
-            RaceJoinRequest request = form.StartOverRequest(form.Players[1]);
-            Assert.True(RaceJoinPlanTests.Plan(request, shared).StartsOver);
         }
 
         [Fact]
@@ -404,13 +400,6 @@ namespace Parsek.Tests
             Assert.Contains(means, Shown(shared).Notes());
             Assert.DoesNotContain(means, Shown(RaceJoinPlanTests.Shared()).Notes());
             Assert.Contains("No retakes.", Shown(shared).Rules(mode => mode));
-            shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
-            RaceJoinForm form = Shown(shared);
-
-            // Starting over as somebody who has shared takes his flights out; as another it costs nothing.
-            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(form.Players[0]));
-            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(
-                Shown(RaceJoinPlanTests.Shared()).Players[0]));
         }
     }
 }

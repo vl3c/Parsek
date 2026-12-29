@@ -1898,17 +1898,17 @@ dates stay in the race (owner, 2026-11-15; 8, cases 6 and 7a).
 - *An older backup of the save was restored:* the game plays on. Once the player flies on in it,
   the next export is a snapshot of that state, so flights made after the backup leave the race, as
   after any load of an older save (7.5). Numbering continues from what is in the folder.
-- *The save is lost for good:* Join offers "start over as" for an existing player. It makes
-  a fresh save with that player's id, site and look. Its first export lists no flights, so
-  everything that player had flown leaves the race; the dialog says so before it is
-  confirmed. Like joining, it is as open as the folder is.
+- *The save is lost for good:* the first version offers nothing for it (owner ruling 2026-12-29: anyone could wipe
+  a rival's flights with it). The player joins under another name while a seat is free. The shared folder holds only flights, milestones and
+  flags, not the save, so the user guide says to keep a copy. The setup core can still start over in a seat (a fresh save with that
+  player's id, site and look, whose first export lists no flights, so everything he had flown leaves the race); only the test lanes ask for it.
 - *The same save copied and played on two machines at once:* two games write as one player.
   Every game notices (edge case 3) and says so; nothing is merged.
 
 In a race save the existing Settings window gains a Multiplayer section: the shared folder
 location, the player's display name and look (both cosmetic, changeable to any free one; the
 change reaches the others with the player's next standing, 6.1),
-Sync now, and status text: how far the sharing is, in one line. "Up to date" is said only when nothing
+Sync now, and status text: how far the sharing is, in one line. "Synced 3 minutes ago" is said only when nothing
 waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
 waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
 rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
@@ -4525,7 +4525,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Rival flags are plaque replicas (flag model plus a click target that opens the stock plaque dialog), not real flag vessels | 7.7 |
 | An any-time replay viewer of rival flights is later; in the first build a rival flight is seen while the local clock is inside it, without the Watch camera (owner answer Q-07, 13.A) | 7.7, 7.13 |
 | Under "no retakes": a block lasts only while the rival's claim stands, and improving your own date never costs you the date you had | 7.11 |
-| Moving to a new PC is copying the save folder; "start over in my seat" exists only for a lost save and says what it costs | 7.2 |
+| Moving to a new PC is copying the save folder; the first version has no "start over in my seat" for a lost save (owner, 2026-12-29) | 7.2 |
 | The 60-second standing-still rule is not in the first build | 7.7 |
 | A rival's ship on a launch site stays in view while the rest of its mission goes on beside it (a pilot who walks about), an hour at most | 7.7 |
 | Rival sites get no map marker (how the folder location is entered is the owner's, 13.A) | 0, 7.2 |
@@ -5377,7 +5377,7 @@ itself. Named here so the phase plans carry them, not discover them:
   fields (7.2). Built as stock `PopupDialog`s they follow the stock UI scale and need no UI-scale
   host of their own; only an IMGUI fallback would need one. Spike S6 (2026-12-22) flew both at scale
   1.5 and 2: they scale and fit. The Settings window opens 280 wide, too narrow for a folder
-  path, so its Multiplayer section shows the path shortened, with the whole path in the hover and a
+  path, so its Multiplayer section shows the path shortened, with more of it in the hover and a
   button that opens the setup dialog's field to change it.
 - The stock-control annotation rules: the two race blocks on stock controls (the suit choice
   of the suit picker, 7.4, and the "allow other launch sites" option, 7.3) are clickable

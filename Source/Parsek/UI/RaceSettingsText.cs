@@ -20,7 +20,7 @@ namespace Parsek
         internal const string PutBackFirst = "A rewatch was cut off. Restart KSP to put this save back first.";
 
         internal const string NoFolder = "No shared folder is set.";
-        /// <summary>The line under it also says why Change beside the player's name is greyed.</summary>
+        /// <summary>The line under it also says why Change player is greyed.</summary>
         internal const string NoFolderStatus = "Set the folder your game is shared in. Without it nobody sees what you fly, "
             + "and you cannot change your name or color.";
         internal const string NotChecked = "Not checked yet.";
@@ -36,7 +36,6 @@ namespace Parsek
             { RacePlayerSettings.LocalNewer, "A newer Parsek wrote your multiplayer settings in this save. Update Parsek to change them." },
             { RacePlayerSettings.OwnFilesUnreadable,
                 "This folder has no game file, and your save's copy of it is damaged. Use the folder the other players use." },
-            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one." },
             { RaceSetupReasons.RaceFormatNewer, "The game in this folder was written by a newer Parsek. Update Parsek." },
         };
 
@@ -64,7 +63,7 @@ namespace Parsek
                 : "There is no game in this folder. Save asks whether this game moves there.";
         }
 
-        // ------------------------------------------------------------------ the line beside Sync now
+        // ------------------------------------------------------------------ the line on the sharing
 
         /// <summary>Of a folder that was named in this scene.</summary>
         internal const string NextScene = "Sharing begins in the next scene.";
@@ -122,7 +121,7 @@ namespace Parsek
                 return "Something the others shared is still on its way.";
             if (sync.NeverOut > 0)
                 return string.Format(CultureInfo.InvariantCulture, "{0} of your missions cannot be shared: files of it are missing or damaged.", sync.NeverOut);
-            return "Up to date, looked " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
+            return "Synced " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
         }
 
         /// <summary>The section's line under the folder.</summary>

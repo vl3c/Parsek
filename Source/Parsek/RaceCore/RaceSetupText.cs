@@ -93,7 +93,7 @@ namespace Parsek
             { RaceSetupReasons.DifficultyUnreadable, "The difficulty of this game cannot be read." + Again },
             { RaceSetupReasons.PlayersArriving, "The files of a player are still on their way." + Again },
             { RaceSetupReasons.RaceFull, "All four seats of this game are taken." },
-            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one, or start over as that player." },
+            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one." },
             { RaceSetupReasons.LookTaken, "Somebody has this color and suit. Pick another one." },
             { RaceSetupReasons.PlayerUnknown, "This player is not in the folder any more." + Again },
             { RaceSetupReasons.PlayerUnreadable, "The files of this player cannot be read yet." + Again },

@@ -25,9 +25,6 @@ namespace Parsek
         /// <summary>The mods of the game that the rules name; a table can list a thousand.</summary>
         internal const int ModsNamed = 60;
 
-        /// <summary>The players who can be started over as, in the order they joined.</summary>
-        internal List<PlayerManifest> Players { get; private set; }
-
         internal void Show(RaceJoinView read, RaceInstall install)
         {
             // Another game, or the missing player is there now: the answer was for what he saw.
@@ -40,8 +37,6 @@ namespace Parsek
             extraMods = RaceModCheck.Extra(read.Mods, install.Mods);
             missingPartSets = Array.FindAll(read.Race.PartSets, set => Array.IndexOf(install.PartSets, set) < 0);
             uncountedPartSets = Array.FindAll(install.PartSets, set => Array.IndexOf(read.Race.PartSets, set) < 0);
-            List<PlayerManifest> ignored;
-            Players = RaceSlots.RacePlayers(read.Folders.Players, out ignored);
             // As the join sees them, so the page never offers what the join refuses.
             settled = RaceSlots.Settle(read.Folders.Players);
             if (WhoHasLook(Look) != null)
@@ -125,8 +120,7 @@ namespace Parsek
         }
 
         /// <summary>What the page says of a game that nobody else can join; null while there is room.</summary>
-        internal string NoRoom => !IsFull ? null
-            : RaceSetupText.Reasons[RaceSetupReasons.RaceFull] + " You can only start over as one of these players.";
+        internal string NoRoom => IsFull ? RaceSetupText.Reasons[RaceSetupReasons.RaceFull] : null;
 
         internal RaceJoinRequest Request()
         {
@@ -137,21 +131,6 @@ namespace Parsek
                 Look = Look,
                 JoinAnyway = JoinAnyway,
             };
-        }
-
-        internal RaceJoinRequest StartOverRequest(PlayerManifest player)
-        {
-            return new RaceJoinRequest { SharedFolderPath = SharedFolder, StartOverPlayerId = player.PlayerId };
-        }
-
-        /// <summary>What starting over as the player costs, for the question before it (design 7.2).</summary>
-        internal static string StartOverWarning(PlayerManifest player)
-        {
-            string name = RaceText.TypedName(player.DisplayName);
-            return "You get a new save with the space center, color and suit of " + name + ".\n\n"
-                + (player.HasShared
-                    ? "Everything " + name + " has flown so far leaves the game, for every player. To go on with the old save instead, use Continue a game."
-                    : name + " has not synced a flight yet, so nothing is lost.");
         }
     }
 }

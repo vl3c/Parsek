@@ -87,7 +87,6 @@ namespace Parsek.TestCommands
         internal static readonly string[] FromTokens = { FromStartNew, FromCheck, FromFolder, FromPlayer, FromSync };
 
         internal const string PageClosed = nameof(RaceSetupPage.Closed);
-        internal const string PageStartOver = "StartOver";
         internal const string PageMove = "Move";
         internal const string PageStock = "StockNewGame";
         /// <summary>Not a page: the race's game runs at the Space Center.</summary>
@@ -95,7 +94,7 @@ namespace Parsek.TestCommands
 
         /// <summary>What <c>setupThen=</c> may name.</summary>
         internal static readonly string[] ThenTokens =
-            Enum.GetNames(typeof(RaceSetupPage)).Concat(new[] { PageStartOver, PageMove, PageStock, ThenGame }).ToArray();
+            Enum.GetNames(typeof(RaceSetupPage)).Concat(new[] { PageMove, PageStock, ThenGame }).ToArray();
 
         /// <summary>The name of stock's new game window and of its lock (decompiled KSP 1.12.5, <c>MainMenu.NewGame</c>).</summary>
         internal const string StockWindow = "CreateNewGame", StockLock = "newGameDialog";

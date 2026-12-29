@@ -26347,7 +26347,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
             flow = _strip_cs_comment_lines(fh.read())
         pages = re.findall(r"\w+", re.search(r"enum RaceSetupPage\s*\{([^}]*)\}", flow).group(1))
         self.assertEqual(hlib.UISETUP_THEN_VALUES, tuple(pages) + tuple(
-            consts[k] for k in ("PageStartOver", "PageMove", "PageStock", "ThenGame")))
+            consts[k] for k in ("PageMove", "PageStock", "ThenGame")))
         self.assertIn("GameSeconds = %.1f;" % hlib.UISETUP_GAME_SECONDS, text)
         reasons = {v for k, v in consts.items() if k.endswith("Reason")}
         self.assertEqual({"setup-act-arg-invalid", "setup-from-arg-invalid",

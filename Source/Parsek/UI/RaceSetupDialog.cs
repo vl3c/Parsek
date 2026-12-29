@@ -101,7 +101,6 @@ namespace Parsek
 
         private readonly IRaceSetupHost host;
         private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
-        private readonly List<DialogGUIButton> nameButtons = new List<DialogGUIButton>();
         private readonly List<DialogGUIImage> playerColors = new List<DialogGUIImage>();
         private readonly List<DialogGUILabel> rowLabels = new List<DialogGUILabel>();
         private RaceSetupArt art;
@@ -229,7 +228,6 @@ namespace Parsek
             keys = null;
             firstKey = null;
             typedText.Clear();
-            nameButtons.Clear();
             playerColors.Clear();
             rowLabels.Clear();
             fields.Clear();
@@ -481,13 +479,7 @@ namespace Parsek
                 LayoutElement room = button.GetComponent<LayoutElement>();
                 if (label == null || room == null)
                     continue;
-                if (nameButtons.Exists(b => b.uiItem == button.gameObject))
-                {
-                    label.richText = false;
-                    label.margin = new Vector4(ButtonMargin / 2f, 0f, ButtonMargin / 2f, 0f);
-                }
-                else
-                    room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + margin);
+                room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + margin);
             }
         }
 

@@ -3981,8 +3981,8 @@ game `RaceSetupMenu` (RACE-21). Owed: RACE-21 again, for the hint in the name fi
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
 What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
-in Basic and Advanced: the shared folder with Check and Change, what the last look at it found, the
-player's name with Change, his color and suit. Both Change buttons open a page of the race setup
+in Basic and Advanced: the player with his kerbal's picture, his color, his name and Change player on one line, the
+shared folder with Change, Check and Sync now, and how the sharing stands (laid out anew 2026-12-29, owner). Both change buttons open a page of the race setup
 dialog (`UI/RaceSetupDialog.Settings.cs`), the second with the same suit pictures as Join. A
 single-player save asks one flag per draw and shows nothing.
 
@@ -4055,8 +4055,8 @@ Decided in it:
   form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
 - **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
   tick.
-- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose. The
-  folder is read again before the question, since the player can have shared a flight meanwhile.
+- ~~**Starting over asks first,** in stock's confirmation dialog, and says what the others lose.~~ Taken off the page
+  on 2026-12-29 (owner: too risky for the first version); the setup core keeps it for the test lanes.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on

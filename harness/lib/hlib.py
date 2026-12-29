@@ -4562,7 +4562,7 @@ UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (
     "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateMods", "CreateRules",
     "JoinFolder", "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer",
-    "StageEnd", "NewStage", "Stopping", "StartOver", "Move", "StockNewGame", UISETUP_THEN_GAME)
+    "StageEnd", "NewStage", "Stopping", "Move", "StockNewGame", UISETUP_THEN_GAME)
 UISETUP_READS: Dict[str, Tuple[str, ...]] = {
     "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
     "pick": (UISETUP_LABEL_KEY,), "press": (UISETUP_LABEL_KEY,), "escape": ()}

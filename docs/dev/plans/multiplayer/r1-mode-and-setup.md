@@ -1386,6 +1386,8 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-17 The Join page and "start over in my seat"
 
+- **Changed 2026-12-29 (owner):** the page no longer offers to start over as a player ("can't this overwrite the game of another
+  player?"); the setup core and its lanes keep it. What this task says below about it is history.
 - **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table).
   - **Page 5:** the folder field with the same sentence under it as the Create page ("Set this folder
     to always stay on this PC."), and Check, which says how many players it found: "3 players found. If
@@ -1434,6 +1436,8 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-18 The Multiplayer section in Settings
 
+- **Changed 2026-12-29 (owner):** the player stands first and on one line (the kerbal's picture, the color as a bar as high as the
+  picture, the name, `Change player`), then the folder with `Change`, `Check` and `Sync now`, then the status; layout in the GUI inventory 3.8.
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
   `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
   are greyed with the text "Not available while rewatching" (R1-25): the folder's end with

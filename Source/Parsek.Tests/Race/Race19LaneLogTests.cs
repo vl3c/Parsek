@@ -243,7 +243,6 @@ namespace Parsek.Tests.Race
                             owner == null, look == game.Join.Look));
                     }
                     parts.AddRange(new[] { button("Check again"), button("Back"), button("Cancel"), Part(UiSetupPartKind.Button, "Join", game.Join.CanJoin) });
-                    parts.AddRange(game.Join.Players.Select(p => button(p.DisplayName)));
                     break;
                 case "Continue":
                     parts.AddRange(game.Scan.Rows.Select(row => Part(UiSetupPartKind.Choice, row.Title + "\n"
