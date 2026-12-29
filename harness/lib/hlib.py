@@ -190,8 +190,8 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets", "modded-sterling",
                                       "modded-raidernick", "modded-terrain",
-                                      "modded-strategia", "modded-range", "modded-ferram", "modded-lights",
-                                      "modded-background", "modded-rescale", "modded-cryo")
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
