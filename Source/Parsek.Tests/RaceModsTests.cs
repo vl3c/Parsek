@@ -195,7 +195,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheCheckIsTheTickList()
+        public void TheCheckIsTheGamesList()
         {
             List<RaceInstalledMod> here = Installed();
             Assert.Null(RaceModCheck.Check(Ticked("communitytechtree", "MECHJEB2"), here));
@@ -469,9 +469,9 @@ namespace Parsek.Tests
             Assert.True(shared.Undone);
         }
 
-        /// <summary>The creator is held to his own rule.</summary>
+        /// <summary>Only the automation can leave mods out; a strict game holds for its creator too.</summary>
         [Fact]
-        public void TheCreatorsOwnUntickedMod_RefusesAStrictGame()
+        public void AModLeftOut_RefusesAStrictGame()
         {
             const bool allow = false;
             RaceCreatePlan plan;
@@ -481,7 +481,7 @@ namespace Parsek.Tests
 
         /// <summary>He is asked, as every other player with a mod too many, and scores nothing meanwhile.</summary>
         [Fact]
-        public void TheCreatorsOwnUntickedMod_IsAskedInARelaxedGame()
+        public void EveryModLeftOut_IsAskedInARelaxedGame()
         {
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
             RaceCreatePlan plan;
@@ -499,14 +499,14 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The table would hold what the unticked mod did, and nobody with exactly the ticked ones could score. A node it
-        /// only adds is no difference to the shipped table, and what it did to a ticked mod's part shows nowhere.
+        /// Only the automation can name some of the mods. The table would hold what the others did, and nobody with exactly the named ones could score. A node it
+        /// only adds is no difference to the shipped table, and what it did to a named mod's part shows nowhere.
         /// </summary>
         [Theory]
         [InlineData("moved part")]
         [InlineData("added node")]
         [InlineData("nothing seen")]
-        public void AnUntickedModBesideATickedOne_CannotBeToldApart(string what)
+        public void AModLeftOutBesideANamedOne_CannotBeToldApart(string what)
         {
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
             RaceInstall install = Install();
@@ -518,11 +518,9 @@ namespace Parsek.Tests
             install.ReadContent = () => seen;
             RaceCreatePlan plan;
             string reason = TryPlan(out plan, install, true, "CommunityTechTree");
-            Assert.Equal("mods-mixed MechJeb 2", reason);
-            Assert.Equal("Parsek cannot leave out what these unticked mods change: MechJeb 2. "
-                + "Tick them, or remove them from GameData and restart KSP.", RaceSetupText.ForReason(reason));
+            Assert.Equal("mods-not-allowed MechJeb 2", reason);
             Assert.Null(TryPlan(out plan, install, true, "CommunityTechTree", "MechJeb2"));
-            // Without a ticked mod the game has the shipped table, which nothing here touches.
+            // Without a named mod the game has the shipped table, which nothing here touches.
             Assert.Null(TryPlan(out plan, install, true));
         }
 

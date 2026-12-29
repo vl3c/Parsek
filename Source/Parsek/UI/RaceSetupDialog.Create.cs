@@ -14,8 +14,11 @@ namespace Parsek
     {
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;
-        /// <summary>The page of the mods without its list, with a refusal of three lines (RACE-21 measured 285 with a line that is empty).</summary>
-        private const float ModsPageRest = 315f;
+        /// <summary>
+        /// The page of the mods without its list, with some room to spare: RACE-21 measured 285 before the parts that count stood on it, and
+        /// sees that the page fits. The list's least height shows four rows; a 1080p screen at UI Scale 2 has 540.
+        /// </summary>
+        private const float ModsPageRest = 410f, LeastModList = 100f;
         // A pasted link has up to nine characters for one of the path, and one cut short would name another folder.
         private const int MaxPathTyped = 1200, PathShown = 46;
         internal const string PathEndsIn = "\nIt ends in ";
@@ -95,24 +98,31 @@ namespace Parsek
         internal static float ModListHeight(float room)
         {
             float left = room - ModsPageRest;
-            return left < 120f ? 0f : Math.Min(left, 220f);
+            return left < LeastModList ? 0f : Math.Min(left, 220f);
         }
 
-        /// <summary>The gameplay mods of this install, a tick each, and who can play without them (multiplayer plan R1-28).</summary>
+        /// <summary>
+        /// The sets of parts that count, the gameplay mods of this install, which the game uses, and who can play without them (owner,
+        /// 2026-12-29; multiplayer plan R1-28).
+        /// </summary>
         private List<DialogGUIBase> CreateModsPage()
         {
             float listHeight = ModListHeight(Room());
-            var parts = new List<DialogGUIBase> { new DialogGUILabel("Gameplay mods of the game:", true) };
+            var parts = new List<DialogGUIBase>
+            {
+                new DialogGUILabel("Parts that count:", true),
+                WhiteLabel((create.Mods.Count == 0 ? "The base game's parts" : "The parts of the base game and of the game's mods")
+                    + " always count. A flight with parts of a set you do not tick scores nothing."),
+                new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
+                    Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
+                        () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
+                new DialogGUILabel("Gameplay mods:", true),
+            };
             if (create.Mods.Count == 0)
                 parts.Add(WhiteLabel(RaceSetupText.NoGameplayMods));
             else
             {
-                parts.Add(WhiteLabel(RaceSetupText.GameplayMods));
-                List<DialogGUIBase> rows = create.Mods.ConvertAll(mod => (DialogGUIBase)new DialogGUIToggle(create.HasMod(mod), () => create.ModLabel(mod), on =>
-                {
-                    create.SetMod(mod, on);
-                    createAnswer = " ";
-                }, RowWidth - 20f, 34f));
+                List<DialogGUIBase> rows = create.Mods.ConvertAll(mod => (DialogGUIBase)WhiteLabel(RaceSetupForm.ModLabel(mod)));
                 if (listHeight == 0f)
                     parts.AddRange(rows);
                 else
@@ -122,13 +132,14 @@ namespace Parsek
                     parts.Add(new DialogGUIScrollList(new Vector2(480f, listHeight), false, true,
                         new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
                 }
+                parts.Add(WhiteLabel(RaceSetupText.PlayWithoutAMod));
             }
             parts.Add(WhiteLabel(RaceSetupText.NeverListed));
             parts.Add(new DialogGUILabel("Players who differ:", true));
             parts.Add(new DialogGUIVerticalLayout(false, true, 4f, new RectOffset(), TextAnchor.UpperLeft,
                 new DialogGUIToggleGroup(OthersToggle(false, RaceSetupText.OthersRefused), OthersToggle(true, RaceSetupText.OthersUnscored))));
             parts.Add(WhiteLabel(RaceSetupText.OthersMeans));
-            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
+            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), Button("Next", RaceSetupAct.Next)));
             return parts;
         }
 
@@ -136,10 +147,8 @@ namespace Parsek
         {
             return new DialogGUIToggle(create.AllowUnscoredPlay == allow, text, on =>
             {
-                if (!on)
-                    return;
-                create.AllowUnscoredPlay = allow;
-                createAnswer = " ";
+                if (on)
+                    create.AllowUnscoredPlay = allow;
             }, RowWidth, ControlHeight);
         }
 
@@ -155,12 +164,6 @@ namespace Parsek
                 new DialogGUILabel("Your color and suit:", true),
                 WhiteLabel("Click one. Your kerbals wear this suit, and your ships and orbits show in this color."),
                 SuitRow(create.Look, look => create.Look = look, look => null),
-                new DialogGUILabel("Parts that count:", true),
-                WhiteLabel((create.Mods.Count == 0 ? "The base game's parts" : "The parts of the base game and of the game's mods")
-                    + " always count. A flight with parts of a set you do not tick scores nothing."),
-                new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
-                    Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
-                        () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
                 sites,
                 WhiteLabel(create.HasMakingHistory
                     ? "They come with Making History. With this on, only players who have it can join."
@@ -177,19 +180,13 @@ namespace Parsek
 
         // ---- what the buttons do ----
 
-        /// <summary>
-        /// Everything the setup would refuse, asked before anything is made; but the mods, which are the next
-        /// page's.
-        /// </summary>
+        /// <summary>Everything the setup would refuse, asked before anything is made.</summary>
         private bool CheckCreate()
         {
             RaceCreateRequest request;
             string problem, reason;
             if (create.TryRequest(out request, out problem))
-            {
-                request.Mods = null;
                 problem = host.CheckCreate(request, mode, difficulty, out reason) ? null : RaceSetupText.ForReason(reason);
-            }
             createAnswer = problem != null ? Problem(problem)
                 : RaceSetupText.Ready(request.EndRealTime);
             return problem == null;
@@ -201,14 +198,6 @@ namespace Parsek
                 return;
             createAnswer = " ";
             Press(RaceSetupAct.Next);
-        }
-
-        private void LeaveCreateMods()
-        {
-            string problem = create.ModsProblem();
-            createAnswer = problem == null ? " " : Problem(problem);
-            if (problem == null)
-                Press(RaceSetupAct.Next);
         }
 
         /// <param name="accepted">The warning the player has answered with Continue; null from the page.</param>

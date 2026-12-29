@@ -14,26 +14,12 @@ namespace Parsek
         /// Null, or <see cref="RaceSetupReasons.ModsMissing"/> or <see cref="RaceSetupReasons.ModsNotAllowed"/> with
         /// the names of the mods behind it.
         /// </summary>
-        /// <param name="ofGame">The mods its creator ticked.</param>
+        /// <param name="ofGame">The gameplay mods its creator had.</param>
         internal static string Check(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {
             List<string> missing = Missing(ofGame, here), extra = Extra(ofGame, here);
             return missing.Count > 0 ? RaceSetupReasons.With(RaceSetupReasons.ModsMissing, RaceSetupText.Few(missing))
                 : extra.Count > 0 ? RaceSetupReasons.With(RaceSetupReasons.ModsNotAllowed, RaceSetupText.Few(extra)) : null;
-        }
-
-        /// <summary>
-        /// Null when a creator with the mods <paramref name="here"/> can make a game of the ones he ticked, else the reason.
-        /// The strict rule holds for him too. In a relaxed game he may tick none, which leaves the shipped table; a ticked mod
-        /// makes the table from his install, where what an unticked one added cannot be told apart, and then nobody
-        /// with exactly the ticked mods would score.
-        /// </summary>
-        internal static string CheckCreator(ICollection<RaceGameMod> ticked, ICollection<RaceInstalledMod> here, bool allowUnscoredPlay)
-        {
-            if (!allowUnscoredPlay)
-                return Check(ticked, here);
-            List<string> extra = Extra(ticked, here);
-            return ticked.Count == 0 || extra.Count == 0 ? null : RaceSetupReasons.With(RaceSetupReasons.ModsMixed, RaceSetupText.Few(extra));
         }
 
         /// <summary>The names of the game's mods that are not here.</summary>
@@ -48,7 +34,7 @@ namespace Parsek
             return here.Where(m => m.IsGameplay && !m.IsTestTool && RaceModCatalog.Find(ofGame, m.FolderName) == null).Select(Name).ToList();
         }
 
-        /// <summary>The mods a game's creator ticked, by the content table it names, which must be known; none for no table.</summary>
+        /// <summary>The gameplay mods a game's creator had, by the content table it names, which must be known; none for no table.</summary>
         internal static ICollection<RaceGameMod> ModsOf(string tableId)
         {
             RaceContentTable table;

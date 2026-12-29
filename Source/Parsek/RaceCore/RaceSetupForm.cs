@@ -12,7 +12,6 @@ namespace Parsek
     {
         private readonly string[] installed;
         private readonly List<string> counted;
-        private readonly HashSet<string> unticked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         internal string RaceName = "";
         internal string DisplayName = "";
@@ -29,10 +28,10 @@ namespace Parsek
         /// <summary>On at first (owner, 2026-12-26).</summary>
         internal bool AllowTeleportTest = true;
 
-        /// <summary>The gameplay mods of this install, in the order the page lists them.</summary>
+        /// <summary>The gameplay mods of this install, in the order the page lists them: the game's mods, all of them (owner, 2026-12-29).</summary>
         internal readonly List<RaceInstalledMod> Mods;
 
-        /// <summary>The sets this install has are ticked at first (owner, 2026-12-22), and so are its gameplay mods.</summary>
+        /// <summary>The sets this install has are ticked at first (owner, 2026-12-22).</summary>
         internal RaceSetupForm(string[] installedPartSets, List<RaceInstalledMod> installedMods)
         {
             Mods = installedMods.FindAll(m => m.IsGameplay && !m.IsTestTool);
@@ -74,38 +73,12 @@ namespace Parsek
             return Counts(set) ? name : name + "\n(installed, will not score)";
         }
 
-        internal bool HasMod(RaceInstalledMod mod) => !unticked.Contains(mod.FolderName);
-
-        internal void SetMod(RaceInstalledMod mod, bool ofGame)
-        {
-            if (ofGame)
-                unticked.Remove(mod.FolderName);
-            else
-                unticked.Add(mod.FolderName);
-        }
-
-        /// <summary>The mod's name, its version and its parts, and what an unticked one asks of the creator.</summary>
-        internal string ModLabel(RaceInstalledMod mod)
+        /// <summary>The mod's name, its version and its parts.</summary>
+        internal static string ModLabel(RaceInstalledMod mod)
         {
             return RaceModCheck.WithVersion(mod)
-                + (mod.Parts == 0 ? "" : mod.Parts == 1 ? " (1 part)" : " (" + RaceSetupText.Number(mod.Parts) + " parts)")
-                + (HasMod(mod) ? "" : TickedMods().Count > 0 || !AllowUnscoredPlay ? "\n(tick it, or remove it before you press Create)" : "\n(you do not score while you have it)");
+                + (mod.Parts == 0 ? "" : mod.Parts == 1 ? " (1 part)" : " (" + RaceSetupText.Number(mod.Parts) + " parts)");
         }
-
-        /// <summary>
-        /// Null when Create can go on with these ticks, else what it would say. A creator who may play without scoring is
-        /// asked at Create. A reason of the strict rule is for joiners too, who cannot tick anything, so the creator's ways out are
-        /// said here.
-        /// </summary>
-        internal string ModsProblem()
-        {
-            string reason = RaceModCheck.CheckCreator(TickedMods().ConvertAll(m => (RaceGameMod)m), Mods, AllowUnscoredPlay);
-            return reason == null ? null
-                : reason.StartsWith(RaceSetupReasons.ModsNotAllowed, StringComparison.Ordinal) ? RaceSetupText.CreatorsMods(reason, TickedMods().Count > 0)
-                : RaceSetupText.ForReason(reason);
-        }
-
-        private List<RaceInstalledMod> TickedMods() => Mods.FindAll(HasMod);
 
         /// <summary>False with the line the page shows, for an end that does not read; every other check is the setup's own.</summary>
         internal bool TryRequest(out RaceCreateRequest request, out string problem)
@@ -123,7 +96,6 @@ namespace Parsek
                 SharedFolderPath = SharedFolder,
                 AlternateSites = AlternateSites,
                 PartSets = counted.ToArray(),
-                Mods = TickedMods().ConvertAll(m => m.FolderName).ToArray(),
                 EndRealTime = end,
                 NoRetakes = NoRetakes,
                 AllowUnscoredPlay = AllowUnscoredPlay,

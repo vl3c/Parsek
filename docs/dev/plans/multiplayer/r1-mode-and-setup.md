@@ -2211,8 +2211,8 @@ removed" answered minutes before.
   - Making History, Breaking Ground and ReStock+ stay what they are, counted sets a player may lack
     (owner, 2026-11-15), and are not on the page.
   - Without a ticked mod a game is compared with the shipped table, as before.
-- **The list:** the gameplay mods installed on the creator's PC, all ticked at first (as the sets are,
-  owner, 2026-12-22). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
+- **The list:** the gameplay mods installed on the creator's PC, all of them the game's (owner, 2026-12-29;
+  ticked by the creator before). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
   is the folder below. `RaceCore/RaceModCatalog.cs` (pure) says what a folder is:
   - known as visual, as a library or as a helper that changes no flight: never listed;
   - known as gameplay (autopilots, aerodynamics, life support, tech trees, teleport tools ...): listed;
@@ -2234,11 +2234,10 @@ removed" answered minutes before.
   - Each reader gives `RaceContentTables` the bytes before it asks for the table: create, join, the load
     gate and the session's start. A save whose copy is gone or changed takes it from the shared folder
     again, and is refused by name when that has none either.
-- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page is a
-  scrolling list of checkboxes with title, version and how many parts, one line that says who scores, one
-  that says which mods are never listed, and the two choices for players who differ; a row that is
-  unticked says that the creator does not score while he has the mod (no mod ticked), that he has to tick or remove it
-  (another one ticked), or, in a strict game, that he has to remove it before Create works; and one line instead of the list when there is none. The Join page names the
+- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page has the part sets on top (moved from the rules, owner, 2026-12-29) and then is a
+  scrolling list of plain rows with title, version and how many parts, one line that says that their parts count, one that says how to
+  play without a mod, one that says which mods are never listed, and the two choices for players who differ (checkboxes until
+  2026-12-29); and one line instead of the list when there is no gameplay mod. The Join page names the
   game's mods and those whose version differs, and says first whether the player will score.
 - **Known limits:** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
   one of those, a player with ReStock and one without have other values and one of them does not score
@@ -2257,9 +2256,10 @@ removed" answered minutes before.
     `RaceGameTableFile.MakeKnown` (the save's copy, else the shared folder's, and puts the copy back).
   - The check comes after Kerbin's, so a changed Kerbin keeps its own reason. A game that names no table is not
     compared, as before.
-  - A relaxed creator may leave all his gameplay mods unticked: the game has the shipped table. When he ticks some and
-    not all, Create refuses with `mods-mixed <names>`, whatever his tree looks like: a node, a planet or a value that an
-    unticked mod gave a ticked mod's part would be in the table, and the comparison with the shipped one does not show it.
+  - Until 2026-12-29 the creator ticked the mods. The owner replaced the checkboxes by a plain list of all installed gameplay
+    mods ("yes, that's more reliable"), so `mods-mixed` and the notes beside unticked rows are gone. Only the automation's
+    `mods=` can still leave mods out: a strict game, or one with some of them named, then answers `mods-not-allowed`, because
+    a node, a planet or a value of a mod left out would be in the table; with `mods=none` a relaxed game has the shipped table.
   - A strict game made before this change (`race-content-1`, `allowUnscoredPlay = False`) no longer loads while a gameplay
     mod is installed, also one that changes neither the tree nor a counted part. Its save is not touched, and it
     loads when the mod is out of GameData. Accepted: no release has multiplayer.
@@ -2274,7 +2274,7 @@ removed" answered minutes before.
   - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
     (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.
   - **MechJeb2 while the automation is armed:** it is in every profile of the harness, so it keeps nobody out there and is
-    not on the page; `mods=MechJeb2` ticks it. In a player's game it is a gameplay mod like any other.
+    not on the page; `mods=MechJeb2` puts it into the game. In a player's game it is a gameplay mod like any other.
   - If reading the mods fails at a load, the player is asked, also in a strict game (as R1-20 does); a strict create or
     join is refused.
   - A ticked mod that moves a part of an expansion the creator lacks changes it for the others only, so with them

@@ -322,7 +322,7 @@ namespace Parsek.Tests.Race
                         if (on == "Create")
                             Start(game, plan);
                         break;
-                    case "CreateMods Next": Assert.Null(game.Create.ModsProblem()); game.Page = "CreateRules"; break;
+                    case "CreateMods Next": game.Page = "CreateRules"; break;
                     case "CreateMods Back": game.Page = "CreateGame"; break;
                     case "CreateRules Back": game.Page = "CreateMods"; break;
                     case "JoinFolder Check":

@@ -41,7 +41,7 @@ namespace Parsek.Tests
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             Assert.Equal(0, request.Look);
-            Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, request.Mods);
+            Assert.Null(request.Mods);
         }
 
         [Fact]
@@ -57,7 +57,6 @@ namespace Parsek.Tests
             form.SetCounts("restock-plus", false);
             form.SetCounts("breaking-ground", true);
             form.SetCounts("breaking-ground", true);
-            form.Mods.ForEach(m => form.SetMod(m, false));
 
             RaceCreatePlan plan;
             string reason;
@@ -100,36 +99,15 @@ namespace Parsek.Tests
             Assert.True(form.Counts("restock-plus"));
         }
 
+        /// <summary>Owner, 2026-12-29: a plain list, and the game takes every gameplay mod there is at Create.</summary>
         [Fact]
-        public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePage()
+        public void TheGameplayModsAreListed_AndNoneCanBeLeftOut()
         {
             RaceSetupForm form = Filled();
-            form.AllowUnscoredPlay = true;
-            Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.FolderName));
-            Assert.True(form.Mods.TrueForAll(form.HasMod));
-            Assert.Null(form.ModsProblem());
-            RaceInstalledMod mech = form.Mods[1];
-            Assert.Equal("Community Tech Tree 3.4.4", form.ModLabel(form.Mods[0]));
-            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)", form.ModLabel(mech));
-            form.SetMod(mech, false);
-            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(tick it, or remove it before you press Create)", form.ModLabel(mech));
-            Assert.Equal("Parsek cannot leave out what these unticked mods change: MechJeb 2. "
-                + "Tick them, or remove them from GameData and restart KSP.", form.ModsProblem());
-            form.SetMod(form.Mods[0], false);
-            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(you do not score while you have it)", form.ModLabel(mech));
-            Assert.Null(form.ModsProblem());
-            form.SetMod(form.Mods[0], true);
-            form.AllowUnscoredPlay = false;
-            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(tick it, or remove it before you press Create)", form.ModLabel(mech));
-            Assert.Equal("This KSP has gameplay mods that are not in this game: MechJeb 2. Tick them, or remove them from GameData and restart KSP.",
-                form.ModsProblem());
-            Assert.Equal(new[] { "CommunityTechTree" }, Request(form).Mods);
-            form.SetMod(form.Mods[0], false);
-            Assert.Equal("This KSP has gameplay mods that are not in this game: Community Tech Tree, MechJeb 2. "
-                + "Tick them, let others play too, or remove them from GameData and restart KSP.", form.ModsProblem());
-            form.SetMod(form.Mods[0], true);
-            form.SetMod(mech, true);
-            Assert.Null(form.ModsProblem());
+            Assert.Equal(new[] { "Community Tech Tree 3.4.4", "MechJeb 2 2.14.3.0 (1 part)" }, form.Mods.Select(RaceSetupForm.ModLabel));
+            form.Mods[0].Parts = 12;
+            Assert.Equal("Community Tech Tree 3.4.4 (12 parts)", RaceSetupForm.ModLabel(form.Mods[0]));
+            Assert.Null(Request(form).Mods);
         }
 
         [Theory]
@@ -157,7 +135,7 @@ namespace Parsek.Tests
             foreach (string reason in RaceSetupReasons.All)
             {
                 // The one detail that is the player's to read.
-                bool names = reason == RaceSetupReasons.ModsMissing || reason == RaceSetupReasons.ModsNotAllowed || reason == RaceSetupReasons.ModsMixed;
+                bool names = reason == RaceSetupReasons.ModsMissing || reason == RaceSetupReasons.ModsNotAllowed;
                 string detail = reason == RaceSetupReasons.ContentDiffers ? "" : names ? " Big Tanks" : " io:IOException";
                 string line = RaceSetupText.ForReason(reason + detail);
                 Assert.StartsWith(RaceSetupText.Reasons[reason] + (names ? " Big Tanks. " : ""), line);

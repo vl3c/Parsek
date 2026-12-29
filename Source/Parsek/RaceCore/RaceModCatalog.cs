@@ -34,7 +34,7 @@ namespace Parsek
     {
         /// <summary>It changes what a flight can do. Only these are on the Create page, and only these can keep a player out.</summary>
         internal bool IsGameplay;
-        /// <summary>The automation flies with it: never held against its install, and ticked only when it is named.</summary>
+        /// <summary>The automation flies with it: never held against its install, and a game's only when it is named.</summary>
         internal bool IsTestTool;
         internal int Parts;
     }

@@ -20,7 +20,7 @@ namespace Parsek
         internal const string HowToWin = "First to a milestone is the earliest by game date: rewind and fly earlier to win.";
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
-        internal const string GameplayMods = "Tick the gameplay mods of this game. Only players with exactly these mods score, and the parts of the mods count.";
+        internal const string PlayWithoutAMod = "To play without one, remove it from GameData before you create the game.";
         internal const string NoGameplayMods = "This KSP has no gameplay mods, so only players without gameplay mods score.";
         internal const string NeverListed = "Mods that only change looks or show information are not listed: everyone may have them.";
         /// <summary>The two answers to who can play (owner, 2026-12-24), the strict one first (owner, 2026-12-29).</summary>
@@ -93,7 +93,6 @@ namespace Parsek
             { RaceSetupReasons.ContentTableMissing, "The list of mods and parts of this game is not in the folder yet." + Again },
             { RaceSetupReasons.ModsMissing, "This game needs mods you do not have:" },
             { RaceSetupReasons.ModsNotAllowed, "This KSP has gameplay mods that are not in this game:" },
-            { RaceSetupReasons.ModsMixed, "Parsek cannot leave out what these unticked mods change:" },
             { RaceSetupReasons.KerbinChanged, "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin." },
             { RaceSetupReasons.ContentDiffers, OtherKsp },
             { RaceSetupReasons.ContentNotConfirmed, "This KSP is not the one this game was made for, so your flights would not score." },
@@ -126,22 +125,9 @@ namespace Parsek
                 return text + reason.Substring(token.Length) + ". Install them and restart KSP.";
             if (token == RaceSetupReasons.ModsNotAllowed)
                 return text + reason.Substring(token.Length) + ". Remove them from GameData and restart KSP.";
-            if (token == RaceSetupReasons.ModsMixed)
-                return text + reason.Substring(token.Length) + ". Tick them, or remove them from GameData and restart KSP.";
             return reason.EndsWith(" " + RaceSetupReasons.LeftBehind, StringComparison.Ordinal)
                 ? text.Replace(NothingLeft, "") + " Some of its files could not be removed; KSP.log names them."
                 : text;
-        }
-
-        /// <summary>
-        /// <see cref="RaceSetupReasons.ModsNotAllowed"/> as the creator reads it. Letting others play too helps only while
-        /// <paramref name="anyTicked"/> is false: then the game has no mods, and he plays without scoring.
-        /// </summary>
-        internal static string CreatorsMods(string reason, bool anyTicked)
-        {
-            return Reasons[RaceSetupReasons.ModsNotAllowed] + reason.Substring(RaceSetupReasons.ModsNotAllowed.Length)
-                + (anyTicked ? ". Tick them, or remove them from GameData and restart KSP."
-                    : ". Tick them, let others play too, or remove them from GameData and restart KSP.");
         }
 
         /// <summary>How many differences a text names; the others are counted.</summary>

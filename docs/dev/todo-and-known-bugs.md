@@ -4105,12 +4105,12 @@ Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertne
 
 ---
 
-## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; its lanes green 2026-12-24]
+## MP-GAMEPLAY-MODS: a multiplayer game is played with the gameplay mods of its creator, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; its lanes green 2026-12-24]
 
-What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP with a
-checkbox each. A game with ticked mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
+What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP, which are
+the game's (a plain list since 2026-12-29, owner: "yes, that's more reliable"; checkboxes before). A game with gameplay mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
 shipped one and the creator's tree, resources and parts, so those score. The same page has the choice for a KSP that lacks a
-ticked mod or has a gameplay mod that is not ticked: it can play without scoring (asked before create, join, start over and
+mod of the game or has another gameplay mod: it can play without scoring (asked before create, join, start over and
 load, the flights marked, the reason in the Space Race window), or it cannot play.
 
 Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28, "As built"):
@@ -4118,14 +4118,14 @@ Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28
 - **A mod is its folder in `GameData`.** `RaceCore/RaceModCatalog.cs` lists the known ones; a folder in no list is judged
   by the configs it has loaded and the ones it patches.
 - **The choice is the old "Allow play without scoring"** in other words, so it covers the tech tree and the parts too.
-- **A creator who ticks some of his gameplay mods has to tick or remove the rest** (`mods-mixed`), because what an unticked one
-  added would be in the game's table and nobody with exactly the ticked mods would score. He can leave all of them unticked.
+- **None of the installed gameplay mods can be left out,** because what it added would be in the game's table and nobody with
+  exactly the others would score. Only the automation's `mods=` still names some.
 - **What Parsek cannot judge is held against nobody:** a mod that is only a dll and in no list is named as before.
 - **A few patches of parts are not a gameplay mod,** since players keep such files of their own. What one changes in a
   counted part is R1-20's to find.
 - **MechJeb keeps nobody out while the test automation is armed,** because the harness has it on every install.
 
-Limits: ReStock changes a few stock parts, so where a ticked mod patches one of those, players with and without ReStock do
+Limits: ReStock changes a few stock parts, so where a mod of the game patches one of those, players with and without ReStock do
 not both score with it. A `content.cfg` that alone is deleted from the shared folder is put back only when a player who has it confirms
 the folder in Settings. Physics files are read as in R1-20.
 

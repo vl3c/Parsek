@@ -38,7 +38,7 @@ namespace Parsek
 
         /// <summary>
         /// The automation flies its missions with MechJeb, on every install it has. With it armed, that one mod keeps
-        /// nobody out and is ticked only when a step names it.
+        /// nobody out and is a game's only when a step names it.
         /// </summary>
         internal static void ArmForSeam()
         {

@@ -45,14 +45,14 @@ namespace Parsek
         /// the resources; what only the shipped table has of these stays, for a player with an expansion the creator
         /// lacks. Physics and stock's planets stay the shipped table's; a planet it lacks comes in as it is
         /// here.</para>
-        /// <para>Every part of a ticked mod is in the set that always counts. A part of the shipped table keeps its
+        /// <para>Every part of a mod of the game is in the set that always counts. A part of the shipped table keeps its
         /// versions there while the creator's is one of them; else his is the only one.</para>
         /// </summary>
         /// <param name="world">Of the creator's KSP, for the planets.</param>
-        internal static byte[] Build(RaceContentTable shipped, RaceContentSeen seen, RaceWorldReading world, ICollection<RaceGameMod> ticked)
+        internal static byte[] Build(RaceContentTable shipped, RaceContentSeen seen, RaceWorldReading world, ICollection<RaceGameMod> gameMods)
         {
             var body = new StringBuilder();
-            foreach (RaceGameMod mod in ticked)
+            foreach (RaceGameMod mod in gameMods)
                 Add(body, "mod", mod.FolderName, Cell(mod.Title), Cell(mod.Version));
             foreach (IGrouping<string, RaceTechNode> node in seen.Nodes.GroupBy(n => n.Id))
                 Add(body, "node", node.First().AsLine);
@@ -74,7 +74,7 @@ namespace Parsek
                 Add(body, "world", planet.Key, RaceWorldValues.LineOf(planet.Value));
                 Add(body, "body", planet.Key, seen.Bodies.TryGetValue(planet.Key, out science) ? science : shipped.Bodies[planet.Key]);
             }
-            AddParts(body, shipped, seen, ticked);
+            AddParts(body, shipped, seen, gameMods);
 
             byte[] rest = Encoding.UTF8.GetBytes(body.ToString());
             byte[] first = Encoding.UTF8.GetBytes("id = " + IdPrefix + RaceHash.Proof256(rest).Substring(0, HashLength) + LineEnd);
@@ -83,7 +83,7 @@ namespace Parsek
 
         private static bool IsNumber(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
-        private static void AddParts(StringBuilder body, RaceContentTable shipped, RaceContentSeen seen, ICollection<RaceGameMod> ticked)
+        private static void AddParts(StringBuilder body, RaceContentTable shipped, RaceContentSeen seen, ICollection<RaceGameMod> gameMods)
         {
             var none = new HashSet<string>();
             var here = new Dictionary<string, RaceSeenPart>(StringComparer.Ordinal);
@@ -92,7 +92,7 @@ namespace Parsek
                 string name = GameplayFingerprint.Clean(part.Name);
                 RaceContentPart known;
                 shipped.Parts.TryGetValue(name, out known);
-                bool ofMod = RaceModCatalog.Find(ticked, part.FolderName) != null
+                bool ofMod = RaceModCatalog.Find(gameMods, part.FolderName) != null
                     // A patch that copies a stock part leaves the copy in stock's file.
                     || (known == null && RaceModCatalog.KindOf(part.FolderName) == RaceModKind.Stock);
                 if (!ofMod && known == null)
@@ -103,7 +103,7 @@ namespace Parsek
                     here.Add(name, part);
                     Add(body, "part", name, ofMod ? RaceContentTable.GameSet : known.Set);
                     AddVersion(body, CreatorSource, part.Node, part.EntryCost, part.Values.Hash,
-                        part.Values.Modules.Where(m => IsAskedOfAll(m.Name, seen, ticked)).Select(m => m.Entry),
+                        part.Values.Modules.Where(m => IsAskedOfAll(m.Name, seen, gameMods)).Select(m => m.Entry),
                         part.Values.Variants.Select(v => new KeyValuePair<string, string>(v.Name, v.Hash)));
                 }
             }
@@ -116,16 +116,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether everybody's copy of a part must have this module: stock's, a ticked mod's or a library's. One that
+        /// Whether everybody's copy of a part must have this module: stock's, a mod's of the game or a library's. One that
         /// a visual mod or a tool put there is this install's own affair, and would read as missing for all others.
         /// </summary>
-        private static bool IsAskedOfAll(string module, RaceContentSeen seen, ICollection<RaceGameMod> ticked)
+        private static bool IsAskedOfAll(string module, RaceContentSeen seen, ICollection<RaceGameMod> gameMods)
         {
             string folder;
             if (!seen.ModuleFolders.TryGetValue(module, out folder))
                 return false;
             RaceModKind kind = RaceModCatalog.KindOf(folder);
-            return kind == RaceModKind.Stock || kind == RaceModKind.Library || RaceModCatalog.Find(ticked, folder) != null;
+            return kind == RaceModKind.Stock || kind == RaceModKind.Library || RaceModCatalog.Find(gameMods, folder) != null;
         }
 
         private static void AddVersion(StringBuilder body, string sources, string node, int entryCost, string hash,

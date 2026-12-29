@@ -14,7 +14,8 @@ namespace Parsek
         /// <summary>Null: the sets this install has (owner, 2026-12-22).</summary>
         internal string[] PartSets;
         /// <summary>
-        /// The folders of the gameplay mods of the game (<see cref="RaceInstalledMod"/>). Null: all this install has.
+        /// The folders of the gameplay mods of the game (<see cref="RaceInstalledMod"/>). Null, as the Create page has it: all this
+        /// install has (owner, 2026-12-29). Only the automation seam names some.
         /// </summary>
         internal string[] Mods;
         /// <summary>UTC; null: the race never ends.</summary>
@@ -109,8 +110,8 @@ namespace Parsek
             bad = CheckFolderPath(request.SharedFolderPath, out folder);
             if (bad != null)
                 return Refuse(bad, out reason);
-            List<RaceGameMod> ticked;
-            if (!TryTickMods(request.Mods, install.Mods, out ticked, out reason))
+            List<RaceGameMod> gameMods;
+            if (!TryFindMods(request.Mods, install.Mods, out gameMods, out reason))
                 return false;
 
             var race = new RaceManifest
@@ -138,11 +139,14 @@ namespace Parsek
                 ModList = install.ModList,
             };
             byte[] content = null;
-            // With the shipped table first: an install that is refused whatever is ticked needs no table.
-            bad = RaceInstallCheck.Check(race, install)
-                ?? RaceModCheck.CheckCreator(ticked, install.Mods, request.AllowUnscoredPlay);
-            if (bad == null && ticked.Count > 0)
-                bad = TryBuildTable(race, install, ticked, out content);
+            // With the shipped table first: an install that is refused with any mods needs no table.
+            bad = RaceInstallCheck.Check(race, install);
+            // Only the seam gets here with some of the mods left out. With none named and others free to play the game has the
+            // shipped table; else it is made from this install, where what a mod left out has added cannot be told apart.
+            if (bad == null && (gameMods.Count > 0 || !request.AllowUnscoredPlay))
+                bad = RaceModCheck.Check(gameMods, install.Mods);
+            if (bad == null && gameMods.Count > 0)
+                bad = TryBuildTable(race, install, gameMods, out content);
             if (bad != null)
                 return Refuse(bad, out reason);
 
@@ -156,7 +160,7 @@ namespace Parsek
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
                 request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame,
-                RaceJoinPlan.Names(ticked.ConvertAll(m => m.FolderName)))
+                RaceJoinPlan.Names(gameMods.ConvertAll(m => m.FolderName)))
             {
                 ContentFile = content,
             };
@@ -176,19 +180,19 @@ namespace Parsek
         }
 
         /// <summary>The mods of the game. False for one that is not here: its parts and its tree are read from this install.</summary>
-        private static bool TryTickMods(string[] wanted, List<RaceInstalledMod> here, out List<RaceGameMod> ticked, out string reason)
+        private static bool TryFindMods(string[] wanted, List<RaceInstalledMod> here, out List<RaceGameMod> found, out string reason)
         {
-            ticked = here.FindAll(m => wanted == null ? m.IsGameplay && !m.IsTestTool
+            List<RaceGameMod> ofGame = here.FindAll(m => wanted == null ? m.IsGameplay && !m.IsTestTool
                 : m.IsGameplay && Array.Exists(wanted, w => string.Equals(w, m.FolderName, StringComparison.OrdinalIgnoreCase)))
                 .ConvertAll(m => (RaceGameMod)m);
-            List<RaceGameMod> found = ticked;
-            string[] unknown = Array.FindAll(wanted ?? new string[0], w => RaceModCatalog.Find(found, w) == null);
+            found = ofGame;
+            string[] unknown = Array.FindAll(wanted ?? new string[0], w => RaceModCatalog.Find(ofGame, w) == null);
             reason = unknown.Length == 0 ? null : RaceSetupReasons.With(RaceSetupReasons.ModsMissing, RaceSetupText.Few(unknown));
             return reason == null;
         }
 
         /// <summary>Null once the race names its own table, which is known from here on; else why there is none.</summary>
-        private static string TryBuildTable(RaceManifest race, RaceInstall install, List<RaceGameMod> ticked, out byte[] content)
+        private static string TryBuildTable(RaceManifest race, RaceInstall install, List<RaceGameMod> mods, out byte[] content)
         {
             content = null;
             RaceContentTable shipped;
@@ -196,7 +200,7 @@ namespace Parsek
                 return RaceSetupReasons.ContentTableUnknown;
             try
             {
-                content = RaceGameTable.Build(shipped, install.ReadContent(), install.ReadWorld(), ticked);
+                content = RaceGameTable.Build(shipped, install.ReadContent(), install.ReadWorld(), mods);
             }
             catch (Exception ex)
             {

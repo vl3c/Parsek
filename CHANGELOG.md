@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** Share one folder in Dropbox, OneDrive,
   Google Drive or Syncthing; everyone types where it is on their own PC. (MP-CREATE-JOIN-PAGES)
-- **Whoever creates a multiplayer game ticks its gameplay mods.** Players with the same ones score;
-  the creator chooses whether others can play without scoring or not at all. (MP-GAMEPLAY-MODS)
+- **A multiplayer game uses the gameplay mods its creator has installed.** The creator chooses if
+  players with others can play without scoring. All need the same planets. (MP-GAMEPLAY-MODS)
 - **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
   a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.

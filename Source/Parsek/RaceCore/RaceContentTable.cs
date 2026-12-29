@@ -145,11 +145,11 @@ namespace Parsek
     internal sealed class RaceContentTable
     {
         internal const string BaseSet = "base";
-        /// <summary>The parts of the mods the creator of a game ticked. They count in it like the base game's.</summary>
+        /// <summary>The parts of the gameplay mods of a game. They count in it like the base game's.</summary>
         internal const string GameSet = "game";
 
         internal string Id;
-        /// <summary>The mods the creator of the game ticked; none in a table Parsek ships.</summary>
+        /// <summary>The gameplay mods of the game; none in a table Parsek ships.</summary>
         internal readonly List<RaceGameMod> Mods = new List<RaceGameMod>();
         internal readonly Dictionary<string, RaceTechNode> Nodes = new Dictionary<string, RaceTechNode>(StringComparer.Ordinal);
         internal readonly Dictionary<string, RaceContentPart> Parts = new Dictionary<string, RaceContentPart>(StringComparer.Ordinal);
