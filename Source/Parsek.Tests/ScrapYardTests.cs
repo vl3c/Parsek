@@ -256,6 +256,43 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void StoreTooBigForOneRow_IsFiledInSeveral_AndEveryPartReturns()
+        {
+            Poll(10);
+            FakeScrapYard early = Save();
+            string wear = new string('x', ModProgressRows.MaxUnpackedBytes / 8);
+            for (uint id = 1; id <= 9; id++)
+                Store.AddPart(new FakePart("engine", id, 1, wear));
+            for (int i = 0; i < 6; i++)
+                Poll(100 + i);
+            // Two parts reach the size of a row.
+            Assert.Equal(5, Rows().Count);
+
+            Load(early);
+            Poll(20);
+            Poll(200);
+            Assert.Equal("1,2,3,4,5,6,7,8,9", Store.Ids);
+        }
+
+        [Fact]
+        public void SameCountsAndSameRows_AreAddedUpOnce()
+        {
+            var adapter = new ScrapYardBuildsAdapter(() => null);
+            var known = new ScrapYardBuilds();
+            known.Entries["a"] = new ScrapYardBuilds.Entry
+                { Id = "a", UT = 1, Counts = new Dictionary<string, int[]> { ["engine"] = new[] { 1, 1, 0, 1, 1, 0 } } };
+            var live = new Dictionary<string, int[]> { ["engine"] = new[] { 1, 1, 0, 1, 1, 0 } };
+            Assert.Null(adapter.Diff("builds", known, live, false));
+            live["engine"][0] = 2;
+            Assert.Null(adapter.Diff("builds", known, live, false));
+            // A new read or a new row is looked at again.
+            var again = new Dictionary<string, int[]>(live);
+            Assert.NotNull(adapter.Diff("builds", known, again, false));
+            Assert.NotNull(adapter.Diff("builds", known, again, false));
+            Assert.NotNull(adapter.Diff("builds", ScrapYardBuilds.Merge(known, null), live, false));
+        }
+
+        [Fact]
         public void PartALaterLaunchTakes_IsHeldBackUntilThen_AndReturnsAfterItsNextRecovery()
         {
             Recover(100, new FakePart("engine", 7, 1), new FakePart("tank", 8, 1));

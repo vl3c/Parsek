@@ -1,7 +1,7 @@
 # PP-170: ScrapYard's used parts and build counts across a rewind
 
 Support for ScrapYard (todo SCRAPYARD-PARTS-LOST-AFTER-A-REWIND, game actions design 3.16). The lane needs an install of its own,
-`modded-scrapyard` (stock-minimal plus ScrapYard, port 50880); the hash of the download is still to be put into `pins.toml`.
+`modded-scrapyard` (stock-minimal plus ScrapYard, port 50880).
 The three cells of the in-game category `ScrapYard` run at its end, at the Space Center.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |

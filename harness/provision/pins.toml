@@ -855,12 +855,13 @@ gamedataFolders = ["Missioncontroller"]
 # ScrapYard 2.2.1.0-prerelease (zer0Kerbal, 2021-09-25), MIT at that tag (todo
 # SCRAPYARD-PARTS-LOST-AFTER-A-REWIND). The newest build on GitHub; CKAN's 2.2.2.1 comes from SpaceDock
 # only and holds the same plugin source. Needs ModuleManager only. Source read at the tag before the pin.
-# The sha256 is NOT KNOWN YET: the zeros refuse the install until the zip has been hashed. 116003 bytes.
+# Installed as shipped: ScrapYard_ContractConfigurator.dll needs Contract Configurator, which is not in
+# this profile, so stock logs one loader error for it and goes on, as in a player's game. 116003 bytes.
 mode = "release"
 kind = "gamedata-mod"
 version = "2.2.1.0-prerelease"
 downloadUrl = "https://github.com/zer0Kerbal/ScrapYard/releases/download/2.2.1.0-prerelease/ScrapYard-2.2.1.0-prerelease.zip"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+sha256 = "6db018f0aa0d984122ddabe5a2df7e3941c37c64bfdbd2ebb9bebf12a9c7f009"
 gamedataFolders = ["ScrapYard"]
 
 [flighttracker]

@@ -173,10 +173,21 @@ namespace Parsek
                 known != null ? ScrapYardParts.Of(known) : null, ScrapYardParts.Of(live));
             if (diff == null)
                 return null;
-            foreach (ScrapYardPart part in diff.Values)
+            // One row is read back only up to a size (ModProgressRows.MaxUnpackedBytes): what is
+            // over it waits for the next look.
+            var row = new Dictionary<uint, ScrapYardPart>();
+            long chars = 0;
+            foreach (KeyValuePair<uint, ScrapYardPart> kv in diff)
+            {
+                ScrapYardPart part = kv.Value;
                 if (!part.Out && part.Node == null && part.Source != null)
                     part.Node = Live.ReadNode(part.Source);
-            return diff;
+                row[kv.Key] = part;
+                chars += part.Node != null ? part.Node.Length : 0;
+                if (chars > ModProgressRows.MaxUnpackedBytes / 4)
+                    break;
+            }
+            return row;
         }
 
         public bool IsCleared(string subject, object known, object live) => false;
@@ -219,6 +230,11 @@ namespace Parsek
         private object readOf;
         private long readUses;
         private Dictionary<string, int[]> read;
+
+        // The last pair Diff found nothing in. Neither object is changed in place, so the same
+        // pair needs no second look; adding up every build of a long career at each poll is slow.
+        private object sameKnown;
+        private object sameLive;
 
         private double clockUT;
         private bool first;
@@ -277,8 +293,13 @@ namespace Parsek
 
         public object Diff(string subject, object known, object live, bool everything)
         {
-            return ScrapYardBuilds.Diff((ScrapYardBuilds)known, (Dictionary<string, int[]>)live, clockUT,
-                first, Guid.NewGuid().ToString("N").Substring(0, 12));
+            if (live != null && ReferenceEquals(live, sameLive) && ReferenceEquals(known, sameKnown))
+                return null;
+            ScrapYardBuilds diff = ScrapYardBuilds.Diff((ScrapYardBuilds)known, (Dictionary<string, int[]>)live,
+                clockUT, first, Guid.NewGuid().ToString("N").Substring(0, 12));
+            sameKnown = diff == null ? known : null;
+            sameLive = diff == null ? live : null;
+            return diff;
         }
 
         public bool IsCleared(string subject, object known, object live) => false;
