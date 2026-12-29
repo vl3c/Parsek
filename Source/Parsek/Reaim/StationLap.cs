@@ -62,7 +62,7 @@ namespace Parsek.Reaim
             var pole = new StationLap(orbit.eccentricity, mean, Math.Cos(orbit.inclination * Degree) < 0.0 ? -1 : 1);
             pole.MissShare = pole.WorstMissShare(path, passUT, new Vector3d(0.0, 0.0, 1.0));
             pole.StretchedShare = pole.MissShare - pushedShare;
-            if (aboutThePole || pole.StretchedShare <= LaunchStation.MaxMissShare)
+            if (aboutThePole || pole.MissShare <= LaunchStation.MaxMissShare)
                 return pole;
             Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
             var own = new StationLap(orbit.eccentricity, mean, 1)
