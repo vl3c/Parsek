@@ -136,6 +136,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OldBuildFlight_StandInAboardTerminatedShip_IsLost_AndTheOwnerIsNot()
+        {
+            LoadSlot(module, Jeb, Hanley);
+            Recording b = Flight("B", 411, 425, Jeb, end: KerbalEndState.Aboard);
+            foreach (ConfigNode n in new[] { b.GhostVisualSnapshot, b.VesselSnapshot })
+                n.GetNode("PART").SetValue("crew", Hanley);
+            var row = new GameAction { UT = 500, Type = GameActionType.VesselTerminated, RecordingId = "B",
+                CrewRespawns = false, CrewRespawnSeconds = 7200, LostCrew = Hanley };
+            Walk(600, Kirrim, row);
+            string state = string.Join(";", module.Reservations.Select(k => k.Key + " perm=" + k.Value.IsPermanent + " until=" + k.Value.ReservedUntilUT));
+            Assert.False(module.Reservations.ContainsKey(Jeb) && module.Reservations[Jeb].IsPermanent, state);
+            Assert.True(module.Reservations.ContainsKey(Hanley) && module.Reservations[Hanley].IsPermanent, state);
+        }
+
+        [Fact]
         public void RewoundTwice_TheSameNamesTakeTheSameSeats()
         {
             HanleyFlewB();

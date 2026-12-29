@@ -934,56 +934,38 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Resource-write filter shared by the live writers and the live
-        /// capacity probe. Returns <c>true</c> only when the destination tank
-        /// is BOTH:
-        /// <list type="bullet">
-        ///   <item><c>flowState == true</c> — the player has not closed the
-        ///     tank's flow toggle. Writing to a closed tank silently violates
-        ///     player intent (the tank is locked from the player's POV).</item>
-        ///   <item><paramref name="flowMode"/> not <see cref="ResourceFlowMode.NO_FLOW"/>
-        ///     — v0 simplicity: <c>SolidFuel</c>, <c>EVAPropellant</c>,
-        ///     <c>Ablator</c>, etc. don't cross part boundaries in stock, so
-        ///     depositing them via route delivery would be a stock contract
-        ///     violation. v1+ may surface a player option to override.</item>
-        /// </list>
-        /// Extracting this as a pure helper lets xUnit pin the policy without
-        /// touching live KSP <c>PartResource</c> / <c>ProtoPartResourceSnapshot</c>
-        /// instances; the writers and probes call it at the tank-iteration
-        /// boundary.
+        /// The filter the live writers and probes share, asked for each tank: true only when the player left the tank open
+        /// (<paramref name="flowState"/>) and stock moves the resource from part to part (<see cref="StockMovesResource(ResourceFlowMode, ResourceTransferMode)"/>).
         /// </summary>
-        internal static bool ShouldDeliverToResource(bool flowState, ResourceFlowMode flowMode)
-        {
-            if (!flowState) return false;
-            if (flowMode == ResourceFlowMode.NO_FLOW) return false;
-            return true;
-        }
+        internal static bool ShouldDeliverToResource(bool flowState, bool stockMoves) => flowState && stockMoves;
 
         /// <summary>
-        /// Looks up the <see cref="ResourceFlowMode"/> for a named resource via
-        /// <see cref="PartResourceLibrary"/>. Returns <see cref="ResourceFlowMode.ALL_VESSEL"/>
-        /// (a "delivery allowed" value) when the library is not available or
-        /// the resource is missing, so writes/probes don't accidentally suppress
-        /// a legitimate delivery when the library is mid-load. <see cref="NO_FLOW"/>
-        /// is a deliberate gate — only the explicit definition triggers the
-        /// suppression in <see cref="ShouldDeliverToResource"/>.
+        /// Whether stock moves a resource between parts, by flow or by hand. The part window offers a transfer for every
+        /// resource whose transfer mode is not NONE and never asks for the flow mode (decompiled
+        /// <c>UIPartActionWindow</c>, KSP 1.12.5), so a mod's NO_FLOW cargo that can be pumped is cargo. SolidFuel and
+        /// Ablator have neither. Pure.
         /// </summary>
-        internal static ResourceFlowMode LookupResourceFlowMode(string resourceName)
+        internal static bool StockMovesResource(ResourceFlowMode flowMode, ResourceTransferMode transferMode)
+            => flowMode != ResourceFlowMode.NO_FLOW || transferMode != ResourceTransferMode.NONE;
+
+        /// <summary>The same for a definition. True without one: a library still loading must not stop a delivery.</summary>
+        internal static bool StockMovesResource(PartResourceDefinition definition)
+            => definition == null || StockMovesResource(definition.resourceFlowMode, definition.resourceTransferMode);
+
+        /// <summary>The same for a name, asked from <see cref="PartResourceLibrary"/>.</summary>
+        internal static bool StockMovesResource(string resourceName)
         {
-            if (string.IsNullOrEmpty(resourceName)) return ResourceFlowMode.ALL_VESSEL;
+            if (string.IsNullOrEmpty(resourceName)) return true;
             try
             {
-                PartResourceDefinition def =
-                    PartResourceLibrary.Instance != null
-                        ? PartResourceLibrary.Instance.GetDefinition(resourceName)
-                        : null;
-                return def != null ? def.resourceFlowMode : ResourceFlowMode.ALL_VESSEL;
+                return PartResourceLibrary.Instance == null
+                    || StockMovesResource(PartResourceLibrary.Instance.GetDefinition(resourceName));
             }
             catch (Exception ex)
             {
                 ParsekLog.Verbose(Tag,
-                    $"LookupResourceFlowMode({resourceName}) threw {ex.GetType().Name}: {ex.Message}; defaulting ALL_VESSEL");
-                return ResourceFlowMode.ALL_VESSEL;
+                    $"StockMovesResource({resourceName}) threw {ex.GetType().Name}: {ex.Message}; taken as movable");
+                return true;
             }
         }
 

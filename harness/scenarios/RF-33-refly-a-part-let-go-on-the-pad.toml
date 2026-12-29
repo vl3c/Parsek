@@ -19,14 +19,15 @@ id = "RF-33-refly-a-part-let-go-on-the-pad"
 # HOST: cs-career-mun4 and its CS Flea Probe, as RF-32.
 # FAST-LANE CHECKLIST: 1 no host lets a part go on the pad after physics starts. 2 explicit-UT waits
 # only. 3 15 s for physics to settle, 8 s and 10 s to see the stand rest. 4-5 n/a. 6 none. 7 applied
-# where known. 8 operator until flown. 9 owed.
+# where known. 8 operator. 9 owed.
 #
-# STATUS: AUTHORED 2026-12-29, never flown.
+# STATUS: LIVE-PROVEN 2026-12-29 (`2026-12-29_1628`, 128 s). The stand touches the pad, so it is stored
+# LANDED and loads at exactly the stored height: the fall above does not happen to a part that stands.
 # =====================================================================================
 tier = "operator"
 description = "A part let go on the pad is re-flown: on cs-career-mun4 a CS Flea Probe stands on the pad for 15 s, drops its probe stand without starting and is saved; the stand is re-flown from the split. It is stored with a usable orbit, so the pad repair does not run, and it must come through the load in one piece where it was let go."
 instanceProfile = "stock-tree"
-tags = ["RF-33", "career", "refly", "refly-merge", "rewind", "launch-pad", "controlled-child",
+tags = ["RF-33", "flown", "career", "refly", "refly-merge", "rewind", "launch-pad", "controlled-child",
         "unfinished-flights", "editor", "kerbin"]
 
 [fixture]
@@ -84,9 +85,8 @@ D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# DERIVED: the host's 34, the ship, the stand, the attempt, and the stand's piece before the rewind
-# point; the first flight pins it.
-count = { min = 36, max = 39 }
+# The host's 34, the ship, the stand and the attempt (37 in the first flight).
+count = { min = 37, max = 37 }
 
 [expectations.logContracts]
 required = [
