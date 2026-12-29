@@ -3,7 +3,7 @@ id = "RF-38-four-probes-four-releases-two-lost"
 tier = "operator"
 # =====================================================================================
 # RF-38: FOUR PROBES LET GO ONE AFTER ANOTHER, TWO LOST; A SAFE ONE IS FLOWN AGAIN.
-# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+# Owner ruling 2026-12-29 (rewind design 1.9). Flown green 2026-12-29 (2026-12-29_2022, 98 s).
 #
 # In gameplay terms: RF-37's loss, but each probe has a separation of its own, five seconds apart,
 # so there are four rewind points with one probe each. The list holds the second and the fourth,
@@ -118,8 +118,8 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The carrier and four probes; a break-up piece of a lost probe is allowed for until measured.
-count = { min = 5, max = 7 }
+# The carrier and four probes (measured).
+count = { min = 5, max = 5 }
 
 [expectations.logContracts]
 required = [

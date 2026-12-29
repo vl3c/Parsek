@@ -3,7 +3,7 @@ id = "RF-37-four-probes-one-staging-two-lost"
 tier = "operator"
 # =====================================================================================
 # RF-37: FOUR PROBES LET GO BY ONE STAGING, TWO LOST: THE LIST HOLDS THE TWO, ALL FOUR CAN BE
-# FLOWN AGAIN. Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+# FLOWN AGAIN. Owner ruling 2026-12-29 (rewind design 1.9). Flown green 2026-12-29 (2026-12-29_2019, 155 s).
 #
 # In gameplay terms: a carrier in orbit lets go of four probes with one stage press; two of them
 # are lost, two stay in orbit. Unfinished Flights lists the two that were lost and nothing else.
@@ -115,8 +115,8 @@ D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The carrier and four probes; a break-up piece of a lost probe is allowed for until measured.
-count = { min = 5, max = 7 }
+# The carrier and four probes (measured).
+count = { min = 5, max = 5 }
 
 # REPORT-ONLY until the first green flight.
 [expectations.recordings.structure]

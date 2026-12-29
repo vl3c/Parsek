@@ -3,7 +3,8 @@ id = "RF-39-tanker-visit-lists-nothing"
 tier = "operator"
 # =====================================================================================
 # RF-39: A TANKER LEAVES A STATION, THE PLAYER STAYS WITH EITHER ONE: NOTHING IS LISTED.
-# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29, never flown.
+# Owner ruling 2026-12-29 (rewind design 1.9). AUTHORED 2026-12-29. First flight
+# red (2026-12-29_2027): act B's load kept act A's flight, because it was not the player's load.
 #
 # In gameplay terms: a tanker undocks from a station and both stay in orbit. Before the ruling the
 # half the player did not fly stood under Unfinished Flights although nothing was wrong with it.
@@ -71,7 +72,9 @@ steps = [
   { cmd = "UiAction",       args = { op = "find", window = "timeline", text = "Separation: LABX Orbital Lab Probe" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rf39-station-read" },                 expect = "OK" },
   # ---- act B: the same undock, then to the tanker ----
-  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf39-before" },    expect = "OK", budget = 300 },
+  # playerLoad: the player loading a save, which puts back that save alone. The plain verb is an
+  # in-session load and keeps act A's committed flight (design-load-restores-the-save.md 4.1).
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "rf39-before", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "DiscardTree",                                                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
@@ -129,7 +132,9 @@ required = [
   # Act A: the tanker is open and not listed; its row and its Timeline row carry Fly.
   "MISSIONMARK label=rf39-station-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"LABX Orbital Lab Probe\": showing Fly and Seal on a safely ended ship",
   "MISSIONMARK label=rf39-station-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?text=[^\\r\\n]*Separation: LABX Orbital Lab Probe[^\\r\\n]* ctrl=\\w+ match=\\w+ matches=1 [\\s\\S]*?MISSIONMARK label=rf39-station-read ",
-  # Act B: flown on by the player, still open, still not listed.
+  # Act B starts from the save alone, without act A's flight.
+  "MISSIONMARK label=rf39-station-read [\\s\\S]*?Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*coldReason=save-file saveFileLoad=true [\\s\\S]*?MISSIONMARK label=rf39-act-b ",
+  # Flown on by the player, still open, still not listed.
   "MISSIONMARK label=rf39-act-b [\\s\\S]*?switchclick complete site=map [^\\r\\n]*targetName=LABX Orbital Lab Probe [\\s\\S]*?MISSIONMARK label=rf39-tanker-reloaded-1-true-end ",
   "MISSIONMARK label=rf39-tanker-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?Re-Fly #[0-9]+ \"LABX Orbital Lab Probe\": showing Fly and Seal on a safely ended ship",
   "MISSIONMARK label=rf39-tanker-reloaded-(?:(?!MISSIONMARK )[\\s\\S])*?uiaction find window=timeline text=Fly ctrl=\\w+ match=exact matches=1 (?:(?!MISSIONMARK )[\\s\\S])*?text=[^\\r\\n]*Separation: LABX Orbital Lab Probe[^\\r\\n]* ctrl=\\w+ [\\s\\S]*?MISSIONMARK label=rf39-tanker-read ",
