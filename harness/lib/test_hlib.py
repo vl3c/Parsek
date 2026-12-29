@@ -4365,6 +4365,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
         "H71-resource-topbar-ksc":   ("ResourceTopBar", 2, "SPACECENTER"),
+        # Time jumps that stop at an alarm (flight recorder design 14.6.1), one cell per scene and
+        # host over an injected preset. Authored 2026-12-29, never flown; each cell's only Skip is
+        # for a save without the lane's recording, so the tally is pinned whole.
+        "H81-jump-alarm-orbit":      ("JumpAlarmOrbit", 1, "FLIGHT"),
+        "H82-jump-alarm-landed":     ("JumpAlarmLanded", 1, "FLIGHT"),
+        "H83-jump-alarm-tracking-station": ("JumpAlarmTrackingStation", 1, "TRACKSTATION"),
+        "H84-jump-alarm-space-center": ("JumpAlarmSpaceCenter", 1, "SPACECENTER"),
         # H34's driver over `gloops-airshow-career` (H34's host converted to CAREER by
         # harness/tools/build_route_career.py). Same (category, scene), so the same
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
@@ -5351,8 +5358,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(47, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 group is 47 "
+        self.assertEqual(51, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H81-H84 group is 51 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5591,6 +5598,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                             # 2026-11-16: H59's batch reads the route ghost the
                             # `rover-route-recorded` template's committed tree drives.
                             "H59-surface-route-map-lines"}
+        # THE FOURTH SHAPE (2026-12-29). A PRESET member injects ONE named preset the cell looks
+        # for by its recording: without it the cell skips, and the whole tally pin reds.
+        preset_backed = {"H81-jump-alarm-orbit": "spawn-room",
+                         "H82-jump-alarm-landed": "spawn-control-target",
+                         "H83-jump-alarm-tracking-station": "leaves-departure",
+                         "H84-jump-alarm-space-center": "leaves-departure"}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
                          "recorded-fixture; the two rules contradict")
@@ -5605,6 +5618,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                                        "%s must pin a non-zero corpus count - it is "
                                        "the only guard against a store walk over "
                                        "nothing" % sid)
+                elif sid in preset_backed:
+                    self.assertEqual(preset_backed[sid], fixture.get("injectedRecordings"))
+                    self.assertEqual({"min": 1, "max": 1}, count, sid)
                 elif sid in recorded_fixture:
                     self.assertEqual("none", fixture.get("injectedRecordings"),
                                      "%s carries its payload in the TEMPLATE; "
@@ -7282,6 +7298,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         "EasyVesselSwitch": "loaded-vessel",
         # Two of the three SmallReplayFaults cells skip unless the flown ship is ORBITING.
         "SmallReplayFaults": "orbiting",
+        # The orbit cell moves the flown ship beside the replay it orbits with; the landed one
+        # reads where the flown ship stands.
+        "JumpAlarmOrbit": "orbiting",
+        "JumpAlarmLanded": "loaded-vessel",
     }
 
     # spec id -> the requirement THAT LANE's host is held to, consulted BEFORE
@@ -11647,6 +11667,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-142-part-parity-paint-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT): every part Textures Unlimited can paint in loud colours, the Making History panels in every variant and the pods as they come, beside their Parsek ghosts in LKO; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1616",
         "PP-143-part-parity-paint-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-142's painted parts at work (todo TEXTURES-UNLIMITED-SUPPORT): deployed, lit and jettisoned states, plumes and heat glow; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1629",
         "PP-157-part-parity-paint-procedural.toml": "tier=operator by PURPOSE, NOT debt: PP-49's shape on modded-paint (todo TEXTURES-UNLIMITED-SUPPORT, step 2): Procedural Parts, B9 Procedural Wings and Decoupler Shroud in loud colours and in every shape, and stock fairings with a test set; its parity verdicts gate against the read list. LIVE-PROVEN 2026-12-29_1622",
+        "PP-113-part-parity-technicolor.toml": "tier=operator by PURPOSE, NOT debt: PP-142's shape on modded-pbr (todo TECHNICOLOR-PAINT-ON-REPLAYS): every part Technicolor can paint in loud colours, ReStockPBR's parts in every variant, fairings closed and open, painted engines at work, beside their Parsek ghosts in LKO; its parity verdicts are read and stay report-only (some come and go by chance). LIVE-PROVEN 2026-12-29_1857",
+        "PP-114-painted-staging-replay.toml": "tier=operator by PURPOSE, NOT debt: a painted Kerbal X parts at a radial and a stack decoupler while it is recorded, and its rewatch, on the one install with ReStockPBR (todo TECHNICOLOR-PAINT-ON-REPLAYS). LIVE-PROVEN 2026-12-29_1854",
         "PP-158-repaint-in-flight-replay.toml": "tier=operator by PURPOSE, NOT debt: a launch painted while it is recorded and its rewatch, on the one install with Textures Unlimited (todo TEXTURES-UNLIMITED-SUPPORT, step 3), then repainted ghosts against ghosts built in the paint. LIVE-PROVEN 2026-12-29_1551",
         "PP-58-part-parity-b9aero-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the parts of B9 Aerospace, SXT Continued and Ven's Stock Revamp stowed in every skin beside their Parsek ghosts in LKO over four source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-25",
@@ -24282,6 +24304,56 @@ class PartParityPaintLanesShapeTests(unittest.TestCase):
                 self.assertEqual(0, hits(painted.replace("_Paint", "_Default")))
                 self.assertEqual(0, hits(painted.replace("meshes=5", "meshes=0")))
                 self.assertEqual(1 if "pp142v" in labels else 0, hits(panel))
+
+
+class PartParityTechnicolorLaneShapeTests(unittest.TestCase):
+    """PP-113 (todo TECHNICOLOR-PAINT-ON-REPLAYS): parts painted with Technicolor, still and at work."""
+
+    LABELS = {
+        "pp113": ({"skins": "painted"}, 3),
+        "pp113v": ({"source": "ReStockPBR,ReStockPlusPBR", "skins": "all"}, 3),
+        # Not painted: a painted run plans no fairing case (PartParitySkinRules.AtSelectedSkins).
+        "pp113f": ({"filter": "fairingSize*", "states": "all"}, 1),
+        "pp113fx": ({"filter": "liquidEngine*,LiquidEngine*,solidBooster*", "fx": "all", "skins": "painted"}, 2),
+    }
+
+    def test_it_sweeps_its_labels_and_wants_the_painted_colours_on_a_ghost(self):
+        spec = load_spec("PP-113-part-parity-technicolor.toml")
+        self.assertEqual(("modded-pbr", "operator", "none"),
+                         (spec["instanceProfile"], spec["tier"], spec["retry"]["policy"]))
+        self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+        self.assertEqual(list(self.LABELS), partparity.sweep_labels(spec))
+        assert_armed_when_read(self, spec)
+        contracts = spec["expectations"]["logContracts"]
+        hits = lambda text: sum(bool(re.search(p, text)) for p in contracts["required"])
+        sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+        for label, (selection, runs) in self.LABELS.items():
+            mine = [s for s in sweeps if s["args"]["label"] == label]
+            self.assertEqual({"label": label, "op": "reset"}, mine[0]["args"])
+            self.assertEqual(runs, len(mine[1:]), label)
+            for step in mine[1:]:
+                args = dict(step["args"])
+                self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                self.assertEqual(dict(selection, label=label, op="run", controls="true"), args)
+            line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true label=%s done=true "
+                    "next=78 cases=78 complete=78 crashed=0 setupFaults=0 controls=ok wall=301.4" % (label, label))
+            self.assertEqual(1, hits(line), label)
+            self.assertEqual(0, hits(line.replace("done=true", "done=false")), label)
+        total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+        self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+        loud = "tc;main=intensePurple/intenseYellow;shrouds=intenseCyan/intenseRed"
+        part = ("[Parsek][VERBOSE][GhostVisual]   TechnicolorPaint part='solidBooster.v2' pid=3 look=%s "
+                "meshes=%d shared=2 own=0 kept=4")
+        self.assertEqual(1, hits(part % (loud, 2)))
+        # The colours of the config, and paint that reached no mesh, prove nothing.
+        self.assertEqual(0, hits(part % ("tc;main=porkjetWhite/porkjetBlack;shrouds=metalBasic/metalBasic", 2)))
+        self.assertEqual(0, hits(part % (loud, 0)))
+        for panel in ("side", "cap"):
+            self.assertEqual(1, hits("[Parsek][VERBOSE][GhostVisual]   TechnicolorPaint fairing part='fairingSize1' "
+                                     "pid=3 look=tc;main=porkjetWhite/porkjetGrey;shrouds=porkjetWhite/porkjetGrey "
+                                     "panel=%s" % panel))
+        failed = "[Parsek][WARN][GhostVisual]   TechnicolorPaint failed part='fairingSize1' pid=3: no shader"
+        self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
 
 
 class RepaintInFlightLaneTests(unittest.TestCase):

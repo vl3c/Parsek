@@ -144,10 +144,10 @@ namespace Parsek.Tests
                 OnTheCoast(GhostRenderDirector.Decide(ChainSampler.Sample(geometry, ut, units), before, "X"), ut);
             }
 
-            // The burn into the coast stays: its flown path is drawn on over it.
+            // From the burn into it too: nothing is flown after this coast, so the burn's path is not drawn on over it.
             GhostRenderIntent burn = GhostRenderDirector.Decide(
                 GhostSample.InSegment(TracedSeg(90, 100), 0, 99), default(GhostRenderIntent), "X");
-            Assert.Equal(Treatment.TracedPath, GhostRenderDirector.Decide(chain, 800, units, burn, "X").Treatment);
+            OnTheCoast(GhostRenderDirector.Decide(chain, 800, units, burn, "X"), 800);
 
             // Past the coast nothing is known, and it is not held there.
             Assert.False(GhostRenderDirector.Decide(

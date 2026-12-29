@@ -65,6 +65,9 @@ namespace Parsek
         private readonly List<KeyValuePair<PartModule, TexturesUnlimitedChoice>> variants
             = new List<KeyValuePair<PartModule, TexturesUnlimitedChoice>>();
         private PartVariant variant;
+        // The part has a stock variant whose materials the ghost takes itself: not on a hidden copy, whose own
+        // modules already painted it.
+        private bool wearsStockVariant;
 
         public string LookKey { get; private set; }
 
@@ -82,7 +85,12 @@ namespace Parsek
                 PartModule module = prefab.Modules[i];
                 bool isSwitch = module != null && module.moduleName == SwitchModule;
                 if (!isSwitch && (module == null || module.moduleName != VariantModule)) continue;
-                if (paint == null) paint = new TexturesUnlimitedPaint { variant = VariantOf(prefab, variantName) };
+                if (paint == null)
+                    paint = new TexturesUnlimitedPaint
+                    {
+                        variant = VariantOf(prefab, variantName),
+                        wearsStockVariant = prefab.FindModuleImplementing<ModulePartVariants>() != null,
+                    };
                 if (isSwitch)
                 {
                     TexturesUnlimitedChoice choice = SwitchChoice(ProceduralPartShape.SavedModule(partNode, SwitchModule, switchCount),
@@ -99,7 +107,7 @@ namespace Parsek
             }
             if (paint == null) return null;
             paint.LookKey = KeyOf(paint.switches.ConvertAll(s => s.Value), paint.variants.ConvertAll(v => v.Value),
-                paint.variant?.Name);
+                paint.variant?.Name, paint.wearsStockVariant);
             return paint.LookKey == null ? null : paint;
         }
 
@@ -124,6 +132,7 @@ namespace Parsek
         private bool KeepVariantsOnly()
         {
             switches.Clear();
+            wearsStockVariant = false;
             LookKey = KeyOf(new TexturesUnlimitedChoice[0], variants.ConvertAll(v => v.Value), variant?.Name);
             return LookKey != null;
         }
@@ -197,19 +206,20 @@ namespace Parsek
             return choice;
         }
 
-        /// <summary>The look's key, null when no module paints anything.</summary>
+        /// <summary>The look's key, null when no module paints anything. The stock variant is part of it when a
+        /// set follows it or the unpainted meshes take its materials.</summary>
         internal static string KeyOf(IList<TexturesUnlimitedChoice> switches, IList<TexturesUnlimitedChoice> variants,
-            string variantName)
+            string variantName, bool wearsStockVariant = false)
         {
             var key = new StringBuilder(KeyStart);
             bool any = Append(key, "set", switches);
-            // Only a TUPartVariant set depends on the variant.
             var byVariant = new StringBuilder();
             if (Append(byVariant, "variantSet", variants))
             {
                 any = true;
                 key.Append(";variant=").Append(variantName).Append(byVariant);
             }
+            else if (any && wearsStockVariant) key.Append(";stockVariant=").Append(variantName);
             return any ? key.ToString() : null;
         }
 
@@ -240,6 +250,7 @@ namespace Parsek
                 if (set == null) continue;
                 foreach (Transform root in SwitchRoots(s.Key, copy.Root)) Enable(set, root, s.Value.Colours, copy);
             }
+            if (wearsStockVariant) copy.WearVariantMaterials(variant?.Materials);
             if (variants.Count == 0) return;
             Transform model = FindFirst(copy.Root, "model");
             if (model == null) return;

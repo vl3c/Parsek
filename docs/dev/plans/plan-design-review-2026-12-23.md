@@ -31,7 +31,7 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
 | 7, 8 a ship comes back where it stood | flight recorder design 13.4 |
 | 10 Unfinished Flights | rewind design 1.9 |
-| 13 a jump stops at an alarm | flight recorder design 14.6.1 |
+| 13 a jump stops at an alarm (BUILT 2026-12-29) | flight recorder design 14.6.1 |
 | 14 alarms after a rewind; 38, 19 waiting ships | flight recorder design 14.1, "What a rewind changes" |
 | 24 a pushed station | `../route-and-loop-rules.md`, "When a station counts as moved" |
 
@@ -78,7 +78,7 @@ tests, M several files with a lane, L a design of its own.
 | 10 | 6, new 3 | Is a ship no longer listed as unfinished because it undocked from a station? | S5-G2 | The list shows only ships that crashed or are falling | M | **YES, 2026-12-29** ("A. Only crashed or falling ships") |
 | 11 | fix | "Docked" swallows the whole trip | S11-G1 | Docked ends where the joined ships leave together | M | FAULT, "sounds right" 2026-12-29 |
 | 12 | | Do replayed kerbals stand, walk and run? | S14-G2 | | | DECIDED 2026-12-28, built |
-| 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm |
+| 13 | 7, new 5 | Does a jump name the first alarm it passes? | X1-G4 | (was: yes, one line in the existing question) | M | **CHANGED, 2026-12-29**: the jump stops at the alarm. BUILT the same day (lanes H81 to H84) |
 | 14 | 7, new 4 | Does the alarm list survive a rewind? | X1-G3 | Yes, at once | M | **YES, 2026-12-29** ("Keep all my alarms"), built |
 | 15 | 10 | Does a route come back running after a plain rewind too? | S7-G2 | Yes, as after a Re-Fly | S | **YES, 2026-12-29** for the plain rewind, built; for a Re-Fly yes 2026-12-27, built |
 | 16 | texts | A closed tank reads as "out of fuel" or "full" | S8-G5 | Keep the rule, name the closed tank | S | TEXT, item 33 |
@@ -303,7 +303,7 @@ of S5-G5.
 **14: YES, "Keep all my alarms"** (owner, 2026-12-29 18:36). **13: CHANGED, "B. The jump stops there"** (18:38), with "do
 what the stock game does when time warping and encountering an alarm" and "but also check how it affects special cases
 like "warp to real"". Two questions since 17:33 ("split these in two separate questions"). 14 was built the same day
-(`AlarmCarry`, `AlarmShipLinks`, lanes RF-34 to RF-36); 13 is built in its own PR.
+(`AlarmCarry`, `AlarmShipLinks`, lanes RF-34 to RF-36); 13 was built the same day in its own PR.
 
 - The rule for 13, from his words and the stock code: a Parsek jump ends at the first alarm that would stop a time warp.
   Stock stops for an alarm set to stop warp (its default) or to pause the game, not for "do nothing"
@@ -314,8 +314,8 @@ like "warp to real"". Two questions since 17:33 ("split these in two separate qu
 
 - Before, 14: after a Rewind, Warp back or Re-Fly the alarm list was the one of the old save. Alarms set later were gone
   for good, although the ship they were set for returned on its day with its planned manoeuvre.
-- Today, 13: FF, a mission's "Warp to..." and Warp to time jump over an alarm; it rings after the jump. The user guide
-  says so since 2026-12-23 (line 355).
+- Before 2026-12-29, 13: FF, a mission's "Warp to..." and Warp to time jumped over an alarm; it rang after the jump. 13 is
+  built: `Controllers/JumpAlarmStop.cs`, lanes H81 to H84. Left for later: the alarms of the mod Kerbal Alarm Clock.
 - Proposed rule, 14: a rewind loses no alarm. The list holds the alarms of the old save and the ones the player has now,
   at once. An alarm tied to a ship that is not back yet waits for it and is pointed at it when it returns. F9 and Load
   stay as the game has them.

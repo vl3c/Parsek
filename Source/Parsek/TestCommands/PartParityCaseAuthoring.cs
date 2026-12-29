@@ -335,7 +335,8 @@ namespace Parsek.TestCommands
                 info.partConfig, e.SkinOptions.Count + 1));
             e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
             e.SkinOptions.AddRange(PartParityPaintRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1,
-                set => TexturesUnlimitedPaint.InstallHasSet(prefab, set)));
+                set => TexturesUnlimitedPaint.InstallHasSet(prefab, set),
+                e.Modules.Contains(TechnicolorPaint.ModuleName) ? TechnicolorPaint.Library() : null));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -570,7 +571,9 @@ namespace Parsek.TestCommands
             {
                 member = "the paint fields on the live modules";
                 return PartParityPaintRules.ReadBack(proof.Paint,
-                    (module, occurrence, key) => LiveField(part, module, occurrence, key));
+                    (module, occurrence, key) => module == TechnicolorPaint.ModuleName
+                        ? PartParityPaintRules.LiveZone(part.Modules[TechnicolorPaint.ModuleName], key)
+                        : LiveField(part, module, occurrence, key));
             }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;

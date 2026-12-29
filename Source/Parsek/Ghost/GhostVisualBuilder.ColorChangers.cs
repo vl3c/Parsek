@@ -45,10 +45,12 @@ namespace Parsek
             public List<ColorChangerOverlap> overlaps;
         }
 
-        /// <summary>Materials whose property other throttle-driven modules write before the plan does.</summary>
+        /// <summary>Materials whose property other throttle-driven modules write before the plan
+        /// does (<c>under</c>), or bring there for it (<c>carriers</c>).</summary>
         private sealed class ColorChangerOverlap
         {
             public int[] under;
+            public int[] carriers;
             public List<ColorChangerMaterialState> materials = new List<ColorChangerMaterialState>();
         }
 
@@ -146,6 +148,7 @@ namespace Parsek
             int renderersWritten = 0;
             int renderersFiltered = 0;
             int overlapped = 0;
+            int carried = 0;
             if (plans.Count > 0)
             {
                 var patterns = new List<ColorChangerPattern>(plans.Count);
@@ -212,7 +215,9 @@ namespace Parsek
                             ColorChangerWritePlan plan = plans[frameOrder[source.Value]];
                             int[] under = ResolveThrottleGlowWritersUnder(
                                 writerProperties, writerKeeps, writerIsGlow, source.Value, r);
-                            MaterialsOf(plan, under).Add(new ColorChangerMaterialState
+                            int[] carriers = ResolveThrottleGlowCarriers(
+                                writerKeeps, writerIsGlow, source.Value, r);
+                            MaterialsOf(plan, under, carriers).Add(new ColorChangerMaterialState
                             {
                                 material = slots[s],
                                 offColor = plan.offColor,
@@ -232,14 +237,14 @@ namespace Parsek
                 {
                     ColorChangerWritePlan plan = plans[i];
                     if (plan.materials.Count > 0)
-                        AddColorChangerInfo(ref results, persistentId, plan, plan.materials, null);
+                        AddColorChangerInfo(ref results, persistentId, plan, plan.materials, null, null);
                     for (int o = 0; plan.overlaps != null && o < plan.overlaps.Count; o++)
                     {
-                        var under = new List<ThrottleGlowCurve>();
-                        for (int u = 0; u < plan.overlaps[o].under.Length; u++)
-                            under.Add(plans[frameOrder[plan.overlaps[o].under[u]]].throttleGlow);
-                        overlapped += plan.overlaps[o].materials.Count;
-                        AddColorChangerInfo(ref results, persistentId, plan, plan.overlaps[o].materials, under);
+                        ColorChangerOverlap overlap = plan.overlaps[o];
+                        if (overlap.carriers.Length > 0) carried += overlap.materials.Count;
+                        else overlapped += overlap.materials.Count;
+                        AddColorChangerInfo(ref results, persistentId, plan, overlap.materials,
+                            CurvesOf(plans, frameOrder, overlap.under), CurvesOf(plans, frameOrder, overlap.carriers));
                     }
                 }
             }
@@ -260,14 +265,15 @@ namespace Parsek
                 $"cabinLight={cabin} ablationChar={charCount} restState={rest} throttleGlow={throttle} " +
                 $"noShaderProperty={skippedNoShaderProperty} neverWritten={skippedNeverWritten} " +
                 $"renderersWritten={renderersWritten} renderersFiltered={renderersFiltered} " +
-                $"materialsWithMoreGlowWriters={overlapped}", 60.0);
+                $"materialsWithMoreGlowWriters={overlapped} materialsWithCarriedGlow={carried}", 60.0);
 
             return results;
         }
 
         private static void AddColorChangerInfo(
             ref List<ColorChangerGhostInfo> results, uint persistentId, ColorChangerWritePlan plan,
-            List<ColorChangerMaterialState> materials, List<ThrottleGlowCurve> under)
+            List<ColorChangerMaterialState> materials, List<ThrottleGlowCurve> under,
+            List<ThrottleGlowCurve> carriers)
         {
             if (results == null)
                 results = new List<ColorChangerGhostInfo>();
@@ -281,17 +287,29 @@ namespace Parsek
                 materials = materials,
                 throttleGlow = plan.throttleGlow,
                 throttleGlowUnder = under,
+                throttleGlowCarriers = carriers,
             });
         }
 
-        private static List<ColorChangerMaterialState> MaterialsOf(ColorChangerWritePlan plan, int[] under)
+        private static List<ThrottleGlowCurve> CurvesOf(
+            List<ColorChangerWritePlan> plans, int[] frameOrder, int[] writers)
         {
-            if (under.Length == 0) return plan.materials;
+            if (writers.Length == 0) return null;
+            var curves = new List<ThrottleGlowCurve>();
+            for (int w = 0; w < writers.Length; w++) curves.Add(plans[frameOrder[writers[w]]].throttleGlow);
+            return curves;
+        }
+
+        private static List<ColorChangerMaterialState> MaterialsOf(
+            ColorChangerWritePlan plan, int[] under, int[] carriers)
+        {
+            if (under.Length == 0 && carriers.Length == 0) return plan.materials;
             if (plan.overlaps == null) plan.overlaps = new List<ColorChangerOverlap>();
             for (int o = 0; o < plan.overlaps.Count; o++)
-                if (System.Linq.Enumerable.SequenceEqual(plan.overlaps[o].under, under))
+                if (System.Linq.Enumerable.SequenceEqual(plan.overlaps[o].under, under)
+                    && System.Linq.Enumerable.SequenceEqual(plan.overlaps[o].carriers, carriers))
                     return plan.overlaps[o].materials;
-            var overlap = new ColorChangerOverlap { under = under };
+            var overlap = new ColorChangerOverlap { under = under, carriers = carriers };
             plan.overlaps.Add(overlap);
             return overlap.materials;
         }
@@ -493,6 +511,30 @@ namespace Parsek
                     && writerProperties[w] == writerProperties[writer])
                     under.Add(w);
             return under.ToArray();
+        }
+
+        /// <summary>
+        /// Pure: the throttle-driven writers (frame order) that bring <paramref name="writer"/>'s
+        /// colour to a renderer it does not list: each applies the part's whole shared block, so the
+        /// colour there is the one the block held at their last write
+        /// (<c>GhostPlaybackLogic.CarriedNozzleGlowShowsRamp</c>). ReStock Recolour paints the
+        /// <c>EngineCore</c> of the Ant and the Spider with a shader that has
+        /// <c>_EmissiveColor</c>: heatColor excludes that mesh, throttleColor brings the heat along.
+        /// Empty when the writer lists the renderer itself, or when a module without a setter does
+        /// too (its place among the writes is not known).
+        /// </summary>
+        internal static int[] ResolveThrottleGlowCarriers(
+            IList<bool[]> writerKeepsRenderer, IList<bool> writerIsGlow, int writer, int renderer)
+        {
+            if (!writerIsGlow[writer] || writerKeepsRenderer[writer][renderer]) return new int[0];
+            var carriers = new List<int>();
+            for (int w = 0; w < writerKeepsRenderer.Count; w++)
+            {
+                if (!writerKeepsRenderer[w][renderer]) continue;
+                if (!writerIsGlow[w]) return new int[0];
+                carriers.Add(w);
+            }
+            return carriers.ToArray();
         }
 
         /// <summary>

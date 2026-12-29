@@ -746,6 +746,11 @@ default = "process"
 reason = "disk-usage snapshot with a 10 s time-to-live"
 
 [[type]]
+name = "Parsek.GhostChainWalker"
+default = "process"
+reason = "the live game's ghost chains, keyed on RecordingStore.StateVersion, the tree count, the scenario, its SupersedeStateVersion and the Re-Fly marker"
+
+[[type]]
 name = "Parsek.DockEventGraphCache"
 default = "process"
 reason = "graph cache keyed on a topology signature (StateVersion, SupersedeStateVersion, per-tree counts)"
@@ -773,7 +778,12 @@ reason = "hidden copies of procedural parts, each a pure function of its key (pa
 [[type]]
 name = "Parsek.GhostPaintStore"
 default = "process"
-reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks"
+reason = "the materials of painted parts, one set per look, each a pure function of its key (part prefab and the saved skin and colours), capped at MaxLooks; and copies of single materials, each a pure function of its key (material and the two colours), capped at MaxCopies"
+
+[[type]]
+name = "Parsek.TechnicolorPaint"
+default = "process"
+reason = "the paint colours and zones of the install's configs, which do not change while the game runs"
 
 [[type]]
 name = "Parsek.GhostDecalCopies"

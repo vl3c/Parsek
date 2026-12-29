@@ -82,7 +82,7 @@ The time jump is a specialized mechanism for **multi-vessel rendezvous configura
 
 16. **Visual honesty.** Planet rotation, sun angle, and star field change to reflect the new UT. The player sees that time passed. Only the local bubble geometry is preserved.
 
-17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, but drills, refineries and labs make nothing for the time skipped (Section 15.7; by the owner ruling of 2026-12-29 they will, and a jump will stop at an alarm, Section 14.6.1, both not built yet). Rewind undoes it normally. Recordings are not modified.
+17. **No persistent side effects.** The time jump is equivalent to a warp — it advances UT and processes the timeline, but drills, refineries and labs make nothing for the time skipped (Section 15.7; by the owner ruling of 2026-12-29 they will, not built yet). It ends at the first alarm that would stop a time warp (Section 14.6.1). Rewind undoes it normally. Recordings are not modified.
 
 18. **Game actions processed atomically.** All resource recalculation happens once at the target UT, same as warp exit.
 
@@ -1236,8 +1236,10 @@ picture: it pulls nothing and nothing can be clipped to it. Flights recorded bef
 - **Drawing a KAS link** (`KasLinkVisual`): from the prefab of the part it comes from, with the poses KAS gives it. That
   part's parked pipe or connector is hidden on the ghost meanwhile, never on a real ship.
 - **Not shown.** A KAS connector that swings loose from its winch or lies on the ground. The real rope goes round a hull it touches, the replayed one through it. A released line is gone at once
-  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod. A
-  ship or kerbal Parsek puts back at the end of its recording comes without its cable: a later step.
+  and does not reel in. The Space Center view draws none, and neither does the map, as in the mod.
+- **A kerbal Parsek puts back** at the end of his recording hangs on his KSP Tethers line again, clipped to the part
+  it held or the one that part became (`KspTethersSpawn`); when that part is not in the world the line is let go.
+  A cable between two ships does not come back with them.
 - **Log:** `[Recorder]` / `[BgRecorder] Cable: CableHeld|CableReleased ship= pid= ut= <details>`; `[GhostCables]
   Cable drawn: rec= cycle= ut= kind= length= apart= hangs= far=replay:<recording>|ship:<pid>` once per cable and ghost, and
   `Cable not drawn:` when no far end is in play. For a KAS link `kind=` is its
@@ -2486,7 +2488,7 @@ Rover                 210 m   8.1 m/s   T- 1h 5m   Y1, D01, 01:05    Too fast  [
 
 **Chained jumps:** The player can perform multiple jumps in sequence. Each jump uses its own chosen ghost and moves whatever group is around the player at that click (including real vessels spawned by previous jumps).
 
-#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; NOT BUILT YET)
+#### 14.6.1 A jump stops at an alarm (owner ruling 2026-12-29, "B. The jump stops there"; built 2026-12-29)
 
 His words: "do what the stock game does when time warping and encountering an alarm", "but also check how it affects special cases like "warp to real"".
 
@@ -2499,7 +2501,7 @@ His words: "do what the stock game does when time warping and encountering an al
 
 **Why.** His rulings treat a jump as a warp for routes (2026-12-16) and for crashes (2026-12-22). **Not taken:** one line in the question that names the first alarm. It leaves the alarm to ring late, after the moment it was set for, and Warp to Spawn and Real Spawn Control ask no question at all. The price: a second click.
 
-**For the build.** One function gives the end of a jump from now, the target and stock's alarm list. The callers: `ParsekFlightSpawnHost` (`WarpToRecordingEnd`, `WarpToDeparture`, `FastForwardToRecording` with its `pendingWatchAfterFFId`, `FastForwardToEventUT`), `ParsekTrackingStation` (Warp to Spawn and the handoff after it), `WarpToTimeConsumer`, `WarpToTimeController`, `MissionsWindowUI.Interact`, `RecordingsTableUI.RewindColumns`. An early stop in orbit uses the Leaves placement of `dev/design-realspawn-time-jump-move.md` 4 with the alarm as T1, its gates included.
+**As built.** `JumpAlarmStop.ForJump(entry, now, target)` gives every one of these jumps its end: the target, or 1 s before the first alarm that has not rung and is set to stop warp or pause the game. The second is there so that a jump in orbit has put the ships down before an alarm that pauses the game rings. Stock rings the alarm itself. When that alarm is due within the second, the press makes no jump. An alarm at the target or after it changes nothing. After a stop one message names the alarm (`Stopped at the alarm "Burn" (3h 20m)`) in place of the usual one. The jumps that ask a question first say there how far the clock will really go (`Time will advance by 3 hours and 20 minutes, to the alarm "Burn" on the way.`) and list only the ships lost up to that point; Warp to time backwards cannot know that before its rewind. In orbit the stop uses the placement of `dev/design-realspawn-time-jump-move.md` 4 with T1 = the stop, and the row is greyed by the gates of that move. In the Tracking Station the replay stays selected after a stop. Every jump that asks writes one `[JumpAlarm] Jump end (...)` line. **Not covered:** alarms of the mod Kerbal Alarm Clock, which keeps a list of its own; a jump passes them as before.
 
 ### 14.7 Time Jump Scenario Walkthroughs
 
@@ -2714,7 +2716,7 @@ For a coasting pair the curve is the world-space cubic Hermite `TrajectoryMath.T
 
 - **Which pairs.** Both samples in one ExoBallistic section's body-fixed samples, on one body, with a dip of at least 2 cm, and the acceleration measured from the neighbouring samples within 10 percent of gravity at each end that has a neighbour (at least one must). Anything else in such a section (an RCS push) and every other kind (atmosphere, approach, surface, a section seam, a body change) keeps the line; a burn has its own rule, next. The pair and its neighbours are read from the section's own samples, never from the flat point list, so an anchor-local offset at a shared time cannot be read as a place. The answer depends on the recorded samples alone.
 - **Under thrust** (an ExoPropulsive section). The engine's push is not known, so the change of velocity over the pair is read from the two recorded velocities (`CoastArcKick`). They are stored in world axes turned about the body's axis by an angle nobody recorded; the pair's own displacement gives that angle, because a steady burn's mean velocity points along it. The pair is used only when the two then agree within 9 percent (surface or orbital velocity, whichever fits), so an engine that starts or stops inside the pair keeps the line, and so does a pair too slow to read the angle or with a dip under 2 cm. Half the change is kept in the pair's own axes (up, pole, east), so the curve needs nothing of the moment of playback.
-- **Every reader agrees.** The drawn ghost and its LateUpdate re-apply, the far watch and distance resolver, and the recorded anchor pose a Relative section is placed from all use the same pair test and the same curve.
+- **Every reader agrees.** The drawn ghost and its LateUpdate re-apply, the far watch and distance resolver, the map icon in flight and in the Tracking Station, and the recorded anchor pose a Relative section is placed from all use the same pair test and the same curve.
 - **What a Relative section was measured from.** Offsets from a live anchor need the anchor on the curve. Offsets from a ghost anchor (a Re-Fly beside a replayed vessel) were measured from the line, because the recorder resolves a ghost anchor without the curve, so the section keeps the line. `RelativeAnchorCoastArc` reads which one it was from the section's own body-fixed shadow, once per section; while the anchor does not resolve there is no answer and the curve is used, and it asks again after 64 calls, then twice as many each time up to 4096, and at once when a reader's own resolve of that anchor gets through.
 - **Nothing stored changes.** The recorders never ask for the curve and no recording is rewritten.
 
