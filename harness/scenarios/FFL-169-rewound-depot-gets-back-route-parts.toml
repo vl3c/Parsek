@@ -7,6 +7,7 @@ tier = "operator"
 # restore the state of the ship at that particular moment"): logistics design 10.6, flight
 # recorder design 12.5; todo DESIGN-REVIEW-2026-12-23 (item 5). AUTHORED 2026-12-29. First
 # flight `2026-12-29_1937`: as FFL-168's, red only on the three flight records (`known` below).
+# LIVE-PROVEN `2026-12-29_1947` PASS, 81 s.
 #
 # THE PLAYER'S STORY. The player flies depot B for two minutes, and in those minutes a route
 # loads 154.4 LiquidFuel, a chute, a science kit and a science station there. They rewind to
@@ -30,7 +31,7 @@ tier = "operator"
 description = "On rover-relay-c-recorded a supply route takes 154.4 LiquidFuel and three stored parts from depot B inside a recorded flight of B; after a Rewind to Launch B comes back with the tank and the parts it had before that flight, and the next run loads the same again. The saves are compared pair by pair: tanks, stored parts and the route."
 instanceProfile = "stock-minimal"
 tags = ["FFL-169", "logistics", "route", "multi-stop", "stored-parts", "rewind-to-launch", "timeline-ops",
-        "career-compare", "design-review-2026-12-23", "recorded-fixture"]
+        "career-compare", "design-review-2026-12-23", "recorded-fixture", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
