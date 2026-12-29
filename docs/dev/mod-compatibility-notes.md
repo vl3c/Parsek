@@ -1260,7 +1260,7 @@ Todo HEAT-CONTROL-AND-FOUR-PACKS, install `modded-sterling`. Read 2026-12-28 fro
 - NRAP moves the parts attached to a weight when it is resized, in the editor. A ship is saved with every part where it stands, so the ghost moves nothing but the weight's own model.
 - The weight's mass is not shown anywhere on a replay. A spawned ship gets it from the mod itself.
 
-**Status:** xUnit-proven (`GhostTestWeightSizeTests`, `MirroredTrackerAndClipLampTests`). Lanes PP-96 and PP-97 flown 2026-12-29; PP-95 found two faults that day, fixed, and flies again.
+**Status:** xUnit-proven (`GhostTestWeightSizeTests`, `MirroredTrackerAndClipLampTests`). Lanes PP-95 to PP-97, flown 2026-12-29.
 
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.

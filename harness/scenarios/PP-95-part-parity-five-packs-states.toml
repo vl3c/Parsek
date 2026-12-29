@@ -29,7 +29,7 @@ tier = "operator"
 # run keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a
 # mod install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-28, FIRST FLOWN 2026-12-29 (run 2026-12-29_1215): 85 pass, 16 warn, 3 fail, all three fixed.
+# AUTHORED 2026-12-28, FLOWN 2026-12-29 (runs 2026-12-29_1215 and _1345): 88 pass, 16 warn, 0 fail after two fixes.
 description = "Authored 2026-12-28, first flown 2026-12-29 (todo HEAT-CONTROL-AND-FOUR-PACKS): part ghost parity of Heat Control, KARE, NRAP, Kerbonov and Lithobrake Exploration Technologies on modded-sterling: every part stowed, NRAP's test weights at two sizes, and every transforming part deployed beside its Parsek ghost in LKO, over 5 resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-sterling"
 tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-95"]
@@ -94,8 +94,9 @@ required = [
   # The two sizes the ghost drew (PartParityShapeRules.WeightCase).
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]   Part '[^']+' pid=[0-9]+: test weight drawn x2 wide, x0\\.5 high",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]   Part '[^']+' pid=[0-9]+: test weight drawn x0\\.5 wide, x2\\.5 high",
-  # The lamps inside Lithobrake's octagonal bays, which the bay names as its door.
-  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]     Clip lamps '[^']+' pid=[0-9]+: clip='LETbay2mOctLight' lights=3 bay=True",
+  # The two lamps inside Lithobrake's octagonal bays, which the bay names as its door (the clip has
+  # curves for a third light, which neither model holds).
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\]     Clip lamps '[^']+' pid=[0-9]+: clip='LETbay2mOctLight' lights=2 bay=True",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

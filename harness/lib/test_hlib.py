@@ -23483,7 +23483,7 @@ class PartParityFivePacksLanesShapeTests(unittest.TestCase):
                               "drawn x%s wide, x%s high" % size for size in (("2", "0.5"), ("0.5", "2.5"))]
                     # GhostVisualBuilder.AttachDeployClipLamps.
                     lines.append("[Parsek][VERBOSE][GhostVisual]     Clip lamps 'LETbay2mOct1' pid=7: "
-                                 "clip='LETbay2mOctLight' lights=3 bay=True")
+                                 "clip='LETbay2mOctLight' lights=2 bay=True")
                 required = spec["expectations"]["logContracts"]["required"]
                 self.assertEqual(len(lines), len(required))
                 for line in lines:
