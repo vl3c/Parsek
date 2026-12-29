@@ -138,6 +138,8 @@ namespace Parsek.TestCommands
         /// (<c>WBIBasicScienceLab.TransmitResults()</c>, found by name, MOLE 1.31.2 source): it
         /// sends the science the laboratory holds through the ship's antenna.</summary>
         WildBlueTransmit,
+        /// <summary>Paints a part with Textures Unlimited's own methods (<see cref="RepaintPress"/>).</summary>
+        Repaint,
     }
 
     /// <summary>One module reading of the target part for the <c>state=</c> answer field: plain
@@ -296,7 +298,7 @@ namespace Parsek.TestCommands
     /// <para><b>Grammar.</b> <c>cmd=PartAction button=undock|decouple|controlfrom|deploy|retract|
     /// startconverter|stopconverter|experiment|labprocess|labtransmit|inspect|radiatoron|radiatoroff|
     /// activate|explode|chute|runtest|transfer|servomax|servomin|rotoron|rotoroff|rotorbrake|breakpanel|breakwheel|
-    /// takedata|collectall|takeall|wildbluetransmit|menu [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
+    /// takedata|collectall|takeall|jettison|wildbluetransmit|menu|repaint [part=&lt;part name&gt;] [event=&lt;event name&gt;] [converter=&lt;ConverterName&gt;] [all=true] [pid=&lt;persistentId&gt;]
     /// [partPid=&lt;part persistentId&gt;] [resource=&lt;resource name&gt;] [amount=&lt;units&gt;]
     /// [expectSnapshot=true|false rec=&lt;recordingId&gt; tolerance=&lt;abs&gt;]</c>. The three snapshot
     /// args are for <c>inspect</c> only (<c>snapshot-arg-unexpected</c> elsewhere, and for
@@ -485,6 +487,7 @@ namespace Parsek.TestCommands
         internal const string JettisonToken = "jettison";
         internal const string MenuToken = "menu";
         internal const string WildBlueTransmitToken = "wildbluetransmit";
+        internal const string RepaintToken = "repaint";
 
         /// <summary>The <c>event=</c> of every takedata (the experiment's EVA "Take Data") and of
         /// every takeall (the container's, the same event name).</summary>
@@ -542,7 +545,7 @@ namespace Parsek.TestCommands
             LabTransmitToken, InspectToken, RadiatorOnToken, RadiatorOffToken, ActivateToken,
             ExplodeToken, ChuteToken, RunTestToken, TransferToken, ServoMaxToken, ServoMinToken,
             RotorOnToken, RotorOffToken, RotorBrakeToken, BreakPanelToken, BreakWheelToken,
-            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, WildBlueTransmitToken, MenuToken,
+            TakeDataToken, CollectAllToken, TakeAllToken, JettisonToken, WildBlueTransmitToken, MenuToken, RepaintToken,
         };
 
         /// <summary>The <c>event=</c> of every labprocess: the results dialog page's own lab
@@ -727,6 +730,7 @@ namespace Parsek.TestCommands
                 case JettisonToken: kind = PartActionKind.Jettison; return null;
                 case MenuToken: kind = PartActionKind.Menu; return null;
                 case WildBlueTransmitToken: kind = PartActionKind.WildBlueTransmit; return null;
+                case RepaintToken: kind = PartActionKind.Repaint; return null;
                 default: return ButtonArgInvalidReason;
             }
         }
@@ -767,6 +771,7 @@ namespace Parsek.TestCommands
                 case PartActionKind.Jettison: return JettisonToken;
                 case PartActionKind.Menu: return MenuToken;
                 case PartActionKind.WildBlueTransmit: return WildBlueTransmitToken;
+                case PartActionKind.Repaint: return RepaintToken;
                 default: return "unknown";
             }
         }

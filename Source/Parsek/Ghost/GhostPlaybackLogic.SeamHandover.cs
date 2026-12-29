@@ -35,6 +35,7 @@ namespace Parsek
             to.activeDeployableTransitions = from.activeDeployableTransitions;
             to.wheelDamageInfos = from.wheelDamageInfos;
             to.synthesizedMotionInfos = from.synthesizedMotionInfos;
+            to.repaints = from.repaints;
             to.heatInfos = from.heatInfos;
             to.lightInfos = from.lightInfos;
             to.waterfallAirLightFxCount = from.waterfallAirLightFxCount;
