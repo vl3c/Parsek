@@ -7,17 +7,17 @@ id = "GEN-6-spacey-probe"
 # watched from the pad to the orbit. The six ships are GEN-1 to GEN-3 (stock and Making
 # History) and GEN-4 to GEN-6 (Bluedog, Tantares, SpaceY).
 #
-# THE SHIP: 36 parts, 24.7 t: a HECS2 relay probe under a 1.25 m fairing, two SpaceY Kiwi
-# engines (core and upper stage) and four SpaceY solid boosters, the rest stock. Delta-v:
-# boosters and core 1181 m/s, core alone 1174, upper stage 2088 in vacuum; about 770 m/s are
-# left over. It lies in the host save as `Ships/VAB/GEN-6.craft` and is KEPT, never made
-# again: the tool's answer to a seed hangs on the number of CPU cores and on the part models
-# it finds (seed 82, no crew, satellite, 4 boosters, engines and boosters from SpaceY).
+# THE SHIP: 31 parts, 45.7 t: an RGU relay probe under a 2.5 m fairing, a SpaceY Moa core with
+# four SpaceY solid boosters, a SpaceY Kiwi upper stage, the rest stock. Delta-v: boosters and
+# core 966 m/s, core alone 1595, upper stage 3167 in vacuum; about 2000 m/s should be left in
+# orbit. It lies in the host save as `Ships/VAB/GEN-6.craft` and is KEPT, never made again:
+# the tool's answer to a seed hangs on the number of CPU cores and on the part models it finds
+# (seed 46, no crew, satellite, 4 boosters, margin 0.35, engines and boosters from SpaceY).
 #
 # THE FAIRING opens when the upper stage has lit: MechJeb's height and heat limits know only
 # the Procedural Fairings mod, so a stock fairing goes at the next press.
 #
-# WHAT IT PROVES: each of the 36 parts is drawn on the replay (`Ghost built: 36/36`, none
+# WHAT IT PROVES: each of the 31 parts is drawn on the replay (`Ghost built: 31/31`, none
 # without a prefab), the stages the flight dropped are recorded and leave the replay too, so
 # does the fairing, and the flight goes through the commit, the rewind and the return without
 # a Parsek error.
@@ -28,7 +28,7 @@ id = "GEN-6-spacey-probe"
 # that. The replay half is RCH-1's.
 #
 # RED READING. A ship that does not reach orbit is the ship's or MechJeb's fault (driver
-# INVALID), never Parsek's. A `Ghost built:` line under 36 or a `no prefab` is Parsek's, or a
+# INVALID), never Parsek's. A `Ghost built:` line under 31 or a `no prefab` is Parsek's, or a
 # part the install does not have. The pictures (`gen6-real`, `gen6-climb`, `gen6-replay-orbit`) are
 # for the eye and decide nothing.
 #
@@ -40,7 +40,7 @@ id = "GEN-6-spacey-probe"
 # FLOWN.
 # =====================================================================================
 tier = "operator"
-description = "Generated ship 6 of 6: SpaceY probe with four solid boosters and a fairing (36 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
+description = "Generated ship 6 of 6: SpaceY probe with four solid boosters and a fairing (31 parts) flies to a 100 km orbit under MechJeb, is recorded and committed, and its replay is watched from the pad to the orbit with every part drawn."
 instanceProfile = "modded-rockets"
 tags = ["GEN", "generated-ship", "rewatch", "ghost-visual", "mechjeb", "screenshots", "modded-rockets"]
 
@@ -122,7 +122,7 @@ required = [
   "(?s)(?:\\[Recorder\\] Part event: Decoupled '.*?){5}",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
   # The whole ship is drawn.
-  "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 36/36 parts with visuals",
+  "(?s)\\[Rewatch\\] Rewinding mission=.*?\\[GhostVisual\\] Ghost built: 31/31 parts with visuals",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
   # The stages leave the replay and the fairing opens on it.

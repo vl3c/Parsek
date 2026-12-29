@@ -175,6 +175,8 @@ namespace Parsek.Tests
             RivalFlight flight = Piece(nextUT, Orbit(periapsisAltitude));
             Assert.Equal(stands ? nextUT : Ends, flight.EndUT);
             Assert.Equal(stands, flight.StandsInAPause);
+            // In the air it is no parked ship: a fast warp hides it.
+            Assert.False(flight.StandsOnTheGroundAt(203));
             Assert.Single(flight.OrbitSegments);
             Assert.Equal(stands ? RivalMapKind.Sample : RivalMapKind.None, OnMap(flight, 203).PlaceKind);
         }
@@ -189,6 +191,8 @@ namespace Parsek.Tests
             RivalMapPlace place = OnMap(flight, 80000);
             Assert.Equal(RivalMapKind.Sample, place.PlaceKind);
             Assert.Equal(70, place.Sample.altitude, 6);
+            Assert.False(GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(1000f, flight, 80000));
+            Assert.False(flight.StandsOnTheGroundAt(90000.1));
         }
 
         [Fact]

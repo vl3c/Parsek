@@ -325,32 +325,56 @@ namespace Parsek.Tests
             Near(1, Bright(set));
         }
 
-        [Fact]
-        public void AnIgnition_PlaysOnceAndNotForAnEngineAlreadyRunning()
+        // One effect drawn by an ignition curve; with a throttle, a second one that follows the engine.
+        private static WaterfallPlumeModulePlan Flash(bool throttle = false, string duration = "1", string eventName = "ignition")
         {
             ConfigNode m = Node("MODULE", "name", "ModuleWaterfallFX", "version", "FixedRampRates");
-            ConfigNode c = Node("ENGINEEVENTCONTROLLER", "name", "ignite", "eventName", "ignition", "eventDuration", "1");
+            ConfigNode c = Node("ENGINEEVENTCONTROLLER", "name", "ignite", "eventName", eventName, "eventDuration", duration);
             c.AddNode(Curve("eventCurve", "0 0 0 0", "0.1 1 0 0", "1 0 0 0"));
             m.AddNode(c);
-            ConfigNode flash = Effect("flash");
-            ConfigNode mod = Modifier("FLOATMODIFIER", "ignite", "REPLACE", "Cylinder", "floatName", "_Brightness");
-            mod.AddNode(Curve("floatCurve", "0 0 0 1", "1 1 1 0"));
-            flash.AddNode(mod);
-            m.AddNode(flash);
-            WaterfallPlumeModulePlan plan = WaterfallPlumePlan.ParseModule(m, null, null);
+            m.AddNode(Node("THROTTLECONTROLLER", "name", "throttle"));
+            foreach (string source in throttle ? new[] { "ignite", "throttle" } : new[] { "ignite" })
+            {
+                ConfigNode flash = Effect(source);
+                ConfigNode mod = Modifier("FLOATMODIFIER", source, "REPLACE", "Cylinder", "floatName", "_Brightness");
+                mod.AddNode(Curve("floatCurve", "0 0 0 1", "1 1 1 0"));
+                flash.AddNode(mod);
+                m.AddNode(flash);
+            }
+            return WaterfallPlumePlan.ParseModule(m, null, null);
+        }
 
+        // The curve is read at the seconds since the recorded ignition (GhostEngineEdgeTests).
+        [Fact]
+        public void AnIgnition_PlaysOnceFromItsRecordedMomentAndNotWithoutOne()
+        {
             var engine = new EngineGhostInfo();
-            WaterfallPlumeSet set = Build(plan, engine);
-            WaterfallPlumeEval.Update(set, Frame(0.1f));
-            engine.currentPower = 1f;
-            float peak = 0f;
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); peak = Math.Max(peak, Bright(set)); }
-            Near(1, peak);
+            WaterfallPlumeSet set = Build(Flash(), engine);
+            WaterfallPlumeFrame At(double ut) => new WaterfallPlumeFrame { deltaTime = 0.1f, distance = 10.0, ut = ut };
+            WaterfallPlumeEval.Update(set, At(49.9));
             Assert.False(set.anyVisible);
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); Assert.False(set.anyVisible); }
+            engine.currentPower = 1f;
+            engine.edge = new GhostEngineEdge { known = true, lit = true, startUT = 50.0, stopUT = double.NaN };
+            WaterfallPlumeEval.Update(set, At(50.1));
+            Near(1, Bright(set));
+            WaterfallPlumeEval.Update(set, At(50.5));
+            Assert.InRange(Bright(set), 0.05f, 0.95f);
+            for (int i = 1; i < 20; i++) { WaterfallPlumeEval.Update(set, At(51.0 + 0.1 * i)); Assert.False(set.anyVisible); }
 
-            set = Build(plan, engine);
-            for (int i = 0; i < 20; i++) { WaterfallPlumeEval.Update(set, Frame(0.1f)); Assert.False(set.anyVisible); }
+            engine.edge.startUT = double.NaN;
+            WaterfallPlumeEval.Update(set, At(50.1));
+            Assert.False(set.anyVisible);
+        }
+
+        [Fact]
+        public void IgnitionPlumeSeconds_OnlyOfAPlumeThatNothingElseDraws()
+        {
+            Assert.Equal(4f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(duration: "4") }));
+            Assert.Equal(2f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(duration: "4"), Flash(duration: "2") }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(throttle: true) }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Flash(eventName: "flameout") }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(new[] { Terrier() }));
+            Assert.Equal(0f, WaterfallPlumePlan.IgnitionPlumeSeconds(null));
         }
 
         // ----- thrusters -----
@@ -464,6 +488,88 @@ namespace Parsek.Tests
             engine.currentPower = 1f;
             WaterfallPlumeEval.Update(set, Frame());
             Near(0.22, set.controllers[1].values[0]);
+        }
+
+        private static GhostPlaybackState PlumeGhost(EngineGhostInfo engine, out WaterfallPlumeSet set)
+        {
+            WaterfallPlumeModulePlan plan = Terrier();
+            plan.controllers[1].responseRateUp = plan.controllers[1].responseRateDown = 1f;
+            set = Build(plan, engine);
+            GhostWaterfallPlumes plumes = GhostWaterfallPlumes.From(new List<WaterfallPlumeSet> { set });
+            plumes.hidden = false;
+            return new GhostPlaybackState { waterfallPlumes = plumes };
+        }
+
+        // The in-game check of a seam hand-over (lanes SGH-1, SGH-2) compares both plumes once their ramps are over.
+        [Theory]
+        [InlineData(0.6f)]
+        [InlineData(0f)]
+        public void TheSeamCheck_FindsAHandedOverPlumeLikeAFreshOne_OnceBothAreSettled(float powerAfterTheSeam)
+        {
+            var engine = new EngineGhostInfo { currentPower = 1f };
+            GhostPlaybackState handed = PlumeGhost(engine, out WaterfallPlumeSet ranOn);
+            for (int i = 0; i < 7; i++) WaterfallPlumeEval.Update(ranOn, Frame());
+            engine.currentPower = powerAfterTheSeam;
+            GhostPlaybackState built = PlumeGhost(new EngineGhostInfo { currentPower = powerAfterTheSeam }, out WaterfallPlumeSet fresh);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Near(0.98, Bright(ranOn));
+            Near(powerAfterTheSeam, Bright(fresh));
+
+            InGameTests.GhostPlumeSeamCheck.Align(handed, built);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Assert.Equal(Bright(fresh), Bright(ranOn));
+            bool dark = powerAfterTheSeam == 0f;
+            Assert.Equal(dark, InGameTests.GhostPlumeSeamCheck.IsDark(ranOn.instances[0]));
+            Assert.Equal(dark, InGameTests.GhostPlumeSeamCheck.IsDark(fresh.instances[0]));
+            if (!dark) Assert.Equal(Other(fresh, WaterfallDriveTarget.Float).last.x, Other(ranOn, WaterfallDriveTarget.Float).last.x);
+        }
+
+        [Fact]
+        public void TheSeamCheck_NamesAPlumeThatReadsAnotherEngine()
+        {
+            GhostPlaybackState handed = PlumeGhost(new EngineGhostInfo { currentPower = 1f }, out WaterfallPlumeSet ranOn);
+            GhostPlaybackState built = PlumeGhost(new EngineGhostInfo(), out WaterfallPlumeSet fresh);
+            InGameTests.GhostPlumeSeamCheck.Align(handed, built);
+            WaterfallPlumeEval.Update(ranOn, Frame());
+            WaterfallPlumeEval.Update(fresh, Frame());
+            Assert.False(InGameTests.GhostPlumeSeamCheck.IsDark(ranOn.instances[0]));
+            Assert.True(InGameTests.GhostPlumeSeamCheck.IsDark(fresh.instances[0]));
+        }
+
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 1)]
+        public void TheSeamCheck_NamesAPlumeThatJumpsAtTheSeam(bool startsAnew, int named)
+        {
+            var engine = new EngineGhostInfo { currentPower = 1f };
+            GhostPlaybackState state = PlumeGhost(engine, out WaterfallPlumeSet set);
+            WaterfallPlumeEval.Update(set, Frame());
+            InGameTests.GhostPlumeSeamCheck.Inputs before = InGameTests.GhostPlumeSeamCheck.Read(state);
+            Assert.Equal(1f, Assert.Single(before.values));
+            engine.currentPower = 0f;
+            if (startsAnew) GhostPlaybackLogic.SnapWaterfallPlumes(state);
+            WaterfallPlumeEval.Update(set, Frame());
+            var differences = new List<string>();
+            InGameTests.GhostPlumeSeamCheck.CheckRunsOn(before, state, 0.02f, differences);
+            Assert.Equal(named, differences.Count);
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(named, differences.Count);
+
+            // One that no frame moves any more, with its engine off.
+            engine.currentPower = 1f;
+            set.snap = true;
+            WaterfallPlumeEval.Update(set, Frame());
+            before = InGameTests.GhostPlumeSeamCheck.Read(state);
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(named, differences.Count);
+            engine.currentPower = 0f;
+            InGameTests.GhostPlumeSeamCheck.CheckMoves(before, "seam", differences);
+            Assert.Equal(++named, differences.Count);
+
+            InGameTests.GhostPlumeSeamCheck.CheckRunsOn(before, new GhostPlaybackState(), 0.02f, differences);
+            Assert.Equal(named + 1, differences.Count);
         }
 
         [Fact]

@@ -63,7 +63,7 @@ function why2(p) {
   if (p.k == "load") return X.own ? "the lander and the mother ship are together" : "the planned stop";
   if (p.k == "past") return `on the recorded path, turned to fit${Math.abs(r.near.burn) >= 20 ? `, with the recorded burn of ${ms(Math.abs(r.near.burn))} at its lowest point, ${lowKm(r.near, Y.b)} above the ground` : ""}`;
   if (p.k == "in" && r.way) return `past ${list(l.tour.M.slice(1))}, all in place again. A simple picture: the ship passes them at a greater distance than it really does`;
-  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
+  if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place${Math.abs(r.turned) >= 1 ? `, and turned with it: a corner of ${turnedBy(r.turned)} at the edge of ${the(O[l.Y.b].par)}'s space${Math.abs(r.turned) > 90 ? ", where the icon jumps" : ""}` : ""}. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
     return r.bend != null && Math.abs(r.bend) >= 1
       ? `${p.way && p.way.M ? `aimed so that ${the(p.way.M)} is in place. The way down is the recorded one, turned to the landing place, so the ship comes from another side` : "the recorded way in, turned to the landing place. The ship comes from another side"}: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
@@ -244,7 +244,7 @@ function onWay(p, u) {
     sw = c.turn || r.aim || (was && own(l) && c.k2) ? mod(g2 - g1, TAU) : Math.PI;
   const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
     out = c.r1 < c.r2,
-    Ek = kep(Math.PI * f + (out ? 0 : Math.PI), e),
+    Ek = kepE(Math.PI * f + (out ? 0 : Math.PI), e),
     nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(Ek / 2), Math.sqrt(1 - e) * Math.cos(Ek / 2)),
     w = f >= 1 ? Math.PI : mod(nu - (out ? 0 : Math.PI), TAU) || 0;
   return pol(((c.r1 + c.r2) / 2) * (1 - e * Math.cos(Ek)), g1 + (w * sw) / Math.PI);
@@ -746,10 +746,10 @@ function whyOften(R, Q, old) {
   }
   if (!w.between.length) return `A ${one} can leave at any time.${more || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
   const say = lineUp(l, w.between);
-  if (w.beat > RARE)
+  if (w.beat > RARE())
     return (
       `${say} only every ${dur(w.beat)}. ` +
-      (w.rare ? `A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${more || (loop() ? "" : ` One ship at a time, and a flight takes ${dur(tot)}.`)}` : `One ${one} flies each time.${more}`)
+      (w.rare ? `A ${one} that would wait longer than ${YEARS() / HY} years${larger() ? " of Kerbin" : ""} flies the best path of those years.${more || (loop() ? "" : ` One ship at a time, and a flight takes ${dur(tot)}.`)}` : `One ${one} flies each time.${more}`)
     );
   const k = c / w.beat,
     also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
@@ -1078,7 +1078,7 @@ function orbits() {
     need = new Set(trips.map((q) => q.need).filter(Boolean)),
     // the trip with the largest corner of a turned way in, or out
     most = (k) => trips.reduce((a, q) => (Math.abs(q[k] || 0) > Math.abs(a[k] || 0) ? q : a), {}),
-    [bend, out] = [most("bend"), most("out")];
+    [bend, out, past] = [most("bend"), most("out"), most("turned")];
   E("rst")
     .querySelectorAll("[data-sw]")
     .forEach((q) => {
@@ -1126,6 +1126,14 @@ function orbits() {
       say.push(
         `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from ${the(bend.l.c.m2 ? bend.l.c.k2 : "Sun")} to ${pl} at that moment.` +
           (Math.abs(bend.bend) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
+      );
+    }
+    if (Math.abs(past.turned) >= 1) {
+      const m = past.l.Y.b,
+        pl = the(O[m].par);
+      say.push(
+        `The ship comes when ${the(m)} and ${z.Y.g ? "the landing place" : "the station"} are in place together, so the recorded way in is turned to them. The path then has a corner of up to ${turnedBy(past.turned)} at the edge of ${pl}'s space.` +
+          (Math.abs(past.turned) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
     }
     if (Math.abs(out.out) >= 1) {
@@ -1358,7 +1366,7 @@ const spot0 = (s) => {
 };
 // slingshots and mother ships belong to the examples: another list of stops is an ordinary route
 const special = (s) => s.past || s.tour || s.own || s.b == DOT;
-const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", 100))));
+const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", O.Kerbin.lo))));
 E("rst").onchange = (e) => {
   const q = e.target,
     s = ST[q.dataset.i],
@@ -1423,7 +1431,7 @@ E("rst").onclick = (e) => {
   if (!b) return;
   if (b.id == "radd") {
     const l = ST[ST.length - 1];
-    if (l.b == DOT) ST.push(OR("Kerbin", 100));
+    if (l.b == DOT) ST.push(OR("Kerbin", O.Kerbin.lo));
     else ST.push({ ...l, past: null, tour: null, own: null, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
     return redo();
   }
@@ -1433,7 +1441,8 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-const here = (e) => !e[2] || e[2] == SYS; // an example, or a group of them, that this planet system has
+const here = (e) => (e[2] ? e[2] == SYS : !larger()), // an example, or a group of them, that this planet system has
+  first = () => EXR.findIndex((e) => e[1] && here(e));
 function examples() {
   let n = 0;
   E("rex").innerHTML =
@@ -1481,7 +1490,8 @@ function heading() {
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function load(i, show) {
   tripListed = false;
-  if (!here(EXR[i])) system(EXR[i][2]);
+  if (!here(EXR[i])) system(EXR[i][2] || STOCK);
+  limits();
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
@@ -1610,7 +1620,7 @@ function fromLink() {
   }
   return goTo(h);
 }
-// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; one of the lists, #examples or #trips; or a whole setup
+// h: an address. The number of an example alone, as in #59, or with &loop, &today, &two= and other planets, as in #5&x25; one of the lists, #examples or #trips; or a whole setup
 function goTo(h) {
   if (/^#(trips|examples)(&|$)/.test(h)) return listFrom(h);
   let m = /^#(\d+)(&|$)/.exec(h);
@@ -1620,6 +1630,8 @@ function goTo(h) {
     tab = "r";
     engine();
     load(NUM[m[1] - 1]);
+    const v = Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h));
+    if (v && !EXR[NUM[m[1] - 1]][2]) among(v);
     tab = pair(h) ? "s" : "r";
     modes();
     replays();
@@ -1636,14 +1648,14 @@ function goTo(h) {
   system(was);
   return false;
 }
-// #examples or #trips, with &loop, &opm and what the trips are narrowed to
+// #examples or #trips, with &loop, &opm (or another planet system) and what the trips are narrowed to
 function listFrom(h) {
   const y = (history.state || {}).y || 0;
   system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
   tab = "r"; // the first tab gets its route by the rules it flies there
   engine();
-  load(1);
+  load(first());
   replays();
   if (h.startsWith("#trips")) tripsFrom(h);
   open(h.startsWith("#trips") ? "t" : "e");
@@ -1661,7 +1673,7 @@ function setup(stops, h) {
     if (b == DOT && g == "g") s.g = 1;
     Object.assign(s, { dep: bit(dep), arr: bit(arr), via: bit(via), wl: lim(wl, 0, 10) });
     if (NAMES.includes(past)) s.past = past;
-    if (Object.hasOwn(TOURS, tour || "")) s.tour = tour;
+    if (Object.hasOwn(TOURS, tour || "") && !larger()) s.tour = tour;
     if (own == "1") s.own = 1;
     return s;
   });
@@ -1779,21 +1791,46 @@ function system(name) {
   newBodies();
   systems();
   examples();
+  limits();
+}
+// what grows with the planets
+function limits() {
+  E("sysn").hidden = !larger();
+  E("sysn").textContent = "";
+  if (!larger()) return;
+  const kept = 700 * GROW,
+    clean = 1000 * GROW,
+    // from noon to noon, as a clock on the ground there counts
+    day = 1 / (O.Kerbin.w / TAU - 1 / O.Kerbin.T);
+  E("sysn").textContent =
+    `A low orbit round Kerbin is ${nf(GROW, 2)} times as fast here as in stock, and the speed limits of the rules grow with it: aiming a path may cost ${nf(AIM())} m/s (stock 100), ` +
+    `a burn between planets is kept from ${nf(kept)} m/s on (stock 700), and the speeds of a clean launch may differ by ${nf(clean)} m/s (stock 1,000). ` +
+    "Today's game has the same. " +
+    `All times on this page are in days of 6 hours and years of 426 days, as in stock. Kerbin's own day is ${+(day / 3600).toFixed(1)} hours here, and its year ${nf(O.Kerbin.T / day)} of those days` +
+    (SYS == "jnsq" ? ": the clock of the game counts in them (Kronometer, which JNSQ sets up), so it shows half as many days." : ".");
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
-    system(v);
-    if (tab == "t") tripsShow();
-    // the route stays where all of its places exist there too
-    if (!ST.every((s) => O[s.b])) load(1);
-    else {
-      for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
-      if (!ST.some(special)) fixS();
-      solve();
-      edit();
-    }
+    among(v);
     toLink();
   });
+// The route that is set, among the planets v. It stays where all of its places exist there too, and a flight past several planets is one of
+// stock: else the first example comes in its place, and the page says so.
+function among(v) {
+  system(v);
+  if (tab == "t") tripsShow();
+  if (!ST.every((s) => O[s.b] && (!s.past || O[s.past]) && !(s.tour && larger()))) {
+    const why = ST.some((s) => s.tour) ? "passes several planets and is worked out for the stock planets only" : "has a place that is not among these planets";
+    load(first());
+    E("sysn").textContent = `The flight you had ${why}, so this is the first example. ` + E("sysn").textContent;
+    E("sysn").hidden = false;
+  } else {
+    for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
+    if (!ST.some(special)) fixS();
+    solve();
+    edit();
+  }
+}
 systems();
 replays();
 tabs();
@@ -1810,7 +1847,7 @@ for (const i of ["vR", "vE"]) E(i).addEventListener("click", (e) => {
 changed = () => {
   if (toLink.on && tab == "s") toLink();
 };
-if (!fromLink()) load(1);
+if (!fromLink()) load(first());
 setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
   ship,

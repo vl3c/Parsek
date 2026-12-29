@@ -34,8 +34,16 @@ namespace Parsek
         /// its commit's pass (design docs/dev/design-split-rule-v4.md).</summary>
         internal const int SplitRuleVersionManeuverCuts = 4;
 
-        /// <summary>The rules every new commit is stamped with (a test may force another version
-        /// through <see cref="SplitRuleV4.CurrentVersionForTesting"/>, never a player build).</summary>
+        /// <summary>The version-4 rules with the bodies of the running game, where those are not stock's (design section 13).</summary>
+        internal const int SplitRuleVersionOwnBodies = SplitRuleV4.VersionOwnBodies;
+
+        /// <summary>The newest rules this build knows; a row above it is held verbatim.</summary>
+        internal static int SplitRuleVersionNewest
+            => SplitRuleV4.CurrentVersionForTesting > 0 ? SplitRuleV4.CurrentVersionForTesting : SplitRuleVersionOwnBodies;
+
+        /// <summary>The rules a new commit is stamped with in the stock system (a test may force another version through
+        /// <see cref="SplitRuleV4.CurrentVersionForTesting"/>, never a player build). In any other system it is
+        /// <see cref="SplitRuleVersionOwnBodies"/> (<see cref="SplitRuleV4.VersionForNewRows"/>).</summary>
         internal static int SplitRuleVersionCurrent
             => SplitRuleV4.CurrentVersionForTesting > 0 ? SplitRuleV4.CurrentVersionForTesting : SplitRuleVersionManeuverCuts;
 
@@ -98,12 +106,12 @@ namespace Parsek
         /// <summary>
         /// The forward gate (save-format policy: data newer than the build is held, never
         /// coerced): true when <paramref name="rec"/> carries a split rule version above
-        /// <see cref="SplitRuleVersionCurrent"/>. A newer build cut it under rules this build
+        /// <see cref="SplitRuleVersionNewest"/>. A newer build cut it under rules this build
         /// does not know, so the optimizer holds it verbatim: never split, merged, trimmed or
         /// folded here, and the codec writes its version back.
         /// </summary>
         internal static bool IsSplitRuleVersionNewerThanBuild(Recording rec)
-            => rec != null && rec.SplitRuleVersion > SplitRuleVersionCurrent;
+            => rec != null && rec.SplitRuleVersion > SplitRuleVersionNewest;
 
         /// <summary>
         /// The merge-side half of the version gate (<see cref="CanAutoMerge"/>): true, logged,
@@ -120,7 +128,7 @@ namespace Parsek
                 ParsekLog.Verbose("Optimizer",
                     $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
                     $"- split rules v{va.ToString(CultureInfo.InvariantCulture)}/v{vb.ToString(CultureInfo.InvariantCulture)} " +
-                    $"newer than this build (v{SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)}), held verbatim");
+                    $"newer than this build (v{SplitRuleVersionNewest.ToString(CultureInfo.InvariantCulture)}), held verbatim");
                 return true;
             }
             if (va == vb && string.Equals(a.SegmentRole, b.SegmentRole, StringComparison.Ordinal))
@@ -148,17 +156,17 @@ namespace Parsek
 
         /// <summary>
         /// Commit-time stamp: a recording entering the committed list with no rule version
-        /// (<see cref="SplitRuleVersionUnset"/>) gets <see cref="SplitRuleVersionCurrent"/>. A
+        /// (<see cref="SplitRuleVersionUnset"/>) gets <see cref="SplitRuleV4.VersionForNewRows"/>. A
         /// recording that already carries a version (a resumed committed flight, a clone)
         /// keeps it. Returns true when it stamped.
         /// </summary>
         internal static bool StampSplitRulesAtCommit(Recording rec, string context)
         {
             if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) return false;
-            rec.SplitRuleVersion = SplitRuleVersionCurrent;
+            rec.SplitRuleVersion = SplitRuleV4.VersionForNewRows();
             rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
             ParsekLog.Verbose("Optimizer",
-                $"Split rules: stamped version {SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)} " +
+                $"Split rules: stamped version {rec.SplitRuleVersion.ToString(CultureInfo.InvariantCulture)} " +
                 $"on rec={rec.RecordingId ?? "<no-id>"} at {context ?? "commit"}");
             return true;
         }
@@ -174,17 +182,17 @@ namespace Parsek
         internal static int StampSplitRulesForSave(RecordingTree tree, string context)
         {
             if (tree?.Recordings == null) return 0;
-            int stamped = 0;
+            int stamped = 0, version = SplitRuleV4.VersionForNewRows();
             foreach (var rec in tree.Recordings.Values)
             {
                 if (rec == null || rec.SplitRuleVersion != SplitRuleVersionUnset) continue;
-                rec.SplitRuleVersion = SplitRuleVersionCurrent;
+                rec.SplitRuleVersion = version;
                 rec.SplitPending = SplitRuleV4.PendingAtFirstStamp(rec, rec.SplitRuleVersion);
                 stamped++;
             }
             if (stamped > 0)
                 ParsekLog.Verbose("Optimizer",
-                    $"Split rules: stamped version {SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)} " +
+                    $"Split rules: stamped version {version.ToString(CultureInfo.InvariantCulture)} " +
                     $"on {stamped.ToString(CultureInfo.InvariantCulture)} recording(s) of tree " +
                     $"{tree.Id ?? "<no-id>"} at {context ?? "save"}");
             return stamped;

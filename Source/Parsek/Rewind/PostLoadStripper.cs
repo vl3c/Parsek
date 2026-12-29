@@ -278,6 +278,7 @@ namespace Parsek
                 // Stock contracts must not read the strip as the vessel being lost.
                 if (v.LiveVessel != null && Guid.TryParse(v.LaunchGuid ?? "", out Guid stripGuid))
                     ParsekRemovalContractGuard.NoteRemoval(v.LiveVessel, stripGuid, pid, "Re-Fly strip");
+                FrozenCrewKeeper.Release(v.LiveVessel, "Re-Fly strip");
                 using (SuppressionGuard.Crew())
                 {
                     v.Die();

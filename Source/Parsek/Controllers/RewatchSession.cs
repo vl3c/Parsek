@@ -159,7 +159,8 @@ namespace Parsek
             RewatchHooks.InstallFinish(() => IsInVisitFlight, RequestPauseMenuExit, OnApplicationQuit,
                 ReadOverlayFacts);
             RewatchHooks.InstallPutBackGate(AllowMenuLoad,
-                () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L);
+                () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L,
+                () => RewatchDecisions.RefusesSaves(state));
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
             RewatchHooks.InstallNextShip(MemberLineEndUT, HoldsRealSpawnOf);
@@ -337,14 +338,20 @@ namespace Parsek
             bool own = ownSceneLoadExpected != null
                 && string.Equals(ownSceneLoadExpected, destination, StringComparison.Ordinal);
             if (own)
+            {
                 ownSceneLoadExpected = null;
+                ReassertHeldFlightStart();
+            }
             bool mainMenu = string.Equals(destination, GameScenes.MAINMENU.ToString(), StringComparison.Ordinal);
             bool menuOpen = RewatchDecisions.IsMainMenuExitOpen(state, restoreHeld, failedLeaves);
             // Stock's flight start falls back to the Space Center only.
             bool gaveUp = !own && state == RewatchState.Entering
                 && string.Equals(destination, GameScenes.SPACECENTER.ToString(), StringComparison.Ordinal)
                 && FlightStartGaveUp();
-            RewatchSceneLoadVerdict verdict = RewatchDecisions.DecideSceneLoad(state, own, mainMenu, menuOpen, gaveUp);
+            bool returns = !returnToMainMenu
+                && string.Equals(destination, GameScenes.SPACECENTER.ToString(), StringComparison.Ordinal);
+            RewatchSceneLoadVerdict verdict = RewatchDecisions.DecideSceneLoad(state, own, mainMenu, menuOpen, gaveUp,
+                returns);
             string dest = destination ?? "(none)";
             switch (verdict)
             {
@@ -378,12 +385,19 @@ namespace Parsek
                     if (restoreHeld)
                         HeldLoadRefusedMessage();
                     return false;
+                case RewatchSceneLoadVerdict.RefuseWhileReturning:
+                    ParsekLog.InfoRateLimited(Tag, "scene-load-refused-returning-" + destination,
+                        "Scene load refused dest=" + dest + " state=" + state
+                        + ": the save is put back and only the return's own scene loads it", 2.0);
+                    return false;
                 default:
                     if (own)
                         ParsekLog.Verbose(Tag, "Scene load allowed dest=" + dest + " (the rewatch's own)");
                     else if (state == RewatchState.Restoring)
                         ParsekLog.Info(Tag, "Scene load allowed dest=" + dest
                             + " while holding (the main menu loads no save; the game can be quit there)");
+                    else if (state == RewatchState.Returning)
+                        NoteReturnLoadPassed(dest);
                     return true;
             }
         }
@@ -684,6 +698,9 @@ namespace Parsek
                     NoteQuicksaveKeysCore();
                     TickEnding();
                     break;
+                case RewatchState.Returning:
+                    TickReturning();
+                    break;
             }
         }
 
@@ -983,10 +1000,12 @@ namespace Parsek
                 framesSinceFlightLoad++;
             float now = RealNow();
             RewatchEnteringCheck check = RewatchDecisions.DecideEntering(otherSceneLoadedWhileEntering,
-                enteringFlightLoaded, now - enteringFlightLoadedReal, framesSinceFlightLoad, now - stateEnteredReal);
+                enteringFlightLoaded, now - enteringFlightLoadedReal, framesSinceFlightLoad, now - stateEnteredReal,
+                EnteringOuterBoundSeconds());
             if (check == RewatchEnteringCheck.Wait)
                 return;
             enteringWatchdogFired = true;
+            RevokeHeldFlightStart();
             if (check == RewatchEnteringCheck.AbortTimeout && flightInitialSavePending)
             {
                 // 60 s and EnteringTimeoutMinFrames frames after the flight's load (or no flight
@@ -1025,6 +1044,7 @@ namespace Parsek
                 // No flight is loading, so no flight start's first save is to come.
                 flightInitialSavePending = false;
                 ownSceneLoadExpected = null;
+                ForgetHeldFlightStart();
                 Abort("flight-start-threw");
             }
         }
@@ -1098,11 +1118,13 @@ namespace Parsek
                 dronePid, body.bodyName, rootRecordingId ?? "(none)", RewatchDecisions.FormatUT(rootStartUT),
                 RewatchDecisions.FormatUT(nowUT), RewatchDecisions.FormatUT(startUT)));
             // From here until flight ready no restore may run (the flight's first save is to come),
-            // and the scene-load gate lets this one FLIGHT load through.
+            // and the scene-load gate lets this one FLIGHT load through: at once, or when a mod
+            // that held it repeats it.
             flightInitialSavePending = true;
+            FlightState flightState = game.flightState;
             ownSceneLoadExpected = GameScenes.FLIGHT.ToString();
             FlightDriver.StartAndFocusVessel(game, 0);
-            ownSceneLoadExpected = null;
+            NoteFlightStartAsked(game, flightState);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1156,6 +1178,8 @@ namespace Parsek
                 if (flight != flightInitialSavePending)
                     ParsekLog.Verbose(Tag, "flight first save pending=" + flight + " (scene " + scene + " loaded)");
                 flightInitialSavePending = flight;
+                if (flight)
+                    ForgetHeldFlightStart();
             }
             switch (state)
             {
@@ -1403,6 +1427,7 @@ namespace Parsek
             if (RestoreFolder(true))
             {
                 SetState(RewatchState.Returning, "restored");
+                DisarmHeldFlightStart();
                 if (returnToMainMenu)
                     ReturnToMainMenuAfterRestore();
                 else
@@ -1481,6 +1506,7 @@ namespace Parsek
         /// </summary>
         private static void ArmColdReturnAndLoad()
         {
+            ExpectReturnLoad();
             if (ColdReturnForTesting != null)
             {
                 ColdReturnForTesting();
@@ -1518,7 +1544,9 @@ namespace Parsek
         {
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", false, CameraDrone.Is);
             RewatchReturnMainBodyPatch.ArmForThisFrame();
-            ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return");
+            returnLoadAsking = true;
+            try { ParsekFlight.LoadSpaceCenterPastTheSceneExitInterceptor("rewatch-return"); }
+            finally { returnLoadAsking = false; }
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.SPACECENTER, "rewatch-return", true, CameraDrone.Is);
         }
 
@@ -1531,6 +1559,12 @@ namespace Parsek
         private static void ReturnToMainMenuAfterRestore()
         {
             ParsekLog.Info(Tag, "Return to the main menu after the restore (pause-menu Main Menu)");
+            ExpectReturnLoad();
+            LoadMainMenuForReturn();
+        }
+
+        private static void LoadMainMenuForReturn()
+        {
             if (MainMenuReturnForTesting != null)
             {
                 MainMenuReturnForTesting();
@@ -1543,7 +1577,9 @@ namespace Parsek
         private static void ReturnToMainMenuCore()
         {
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.MAINMENU, "rewatch-return-main-menu", false, CameraDrone.Is);
-            ParsekFlight.LoadScenePastTheSceneExitInterceptor(GameScenes.MAINMENU, "rewatch-return-main-menu");
+            returnLoadAsking = true;
+            try { ParsekFlight.LoadScenePastTheSceneExitInterceptor(GameScenes.MAINMENU, "rewatch-return-main-menu"); }
+            finally { returnLoadAsking = false; }
             RewatchReturnBodyTraceProbe.AtRequest(GameScenes.MAINMENU, "rewatch-return-main-menu", true, CameraDrone.Is);
         }
 
@@ -1751,6 +1787,9 @@ namespace Parsek
             if (!RewatchDecisions.IsLegalTransition(from, to))
                 ParsekLog.Warn(Tag, "state " + from + " -> " + to + " is not a designed move (" + (why ?? "") + ")");
             state = to;
+            // No permission of the visit's own loads outlives the visit's world.
+            if (to == RewatchState.Restoring)
+                ownSceneLoadExpected = null;
             stateEnteredReal = RealNow();
             ParsekLog.Info(Tag, "State " + from + " -> " + to + " (" + (why ?? "") + ")");
             ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(to), "state-" + to);
@@ -1858,6 +1897,7 @@ namespace Parsek
             ClearEndApproach();
             ClearNextShip();
             ResetLostWatch();
+            ClearHeldLoads();
         }
 
         /// <summary>
@@ -1988,6 +2028,7 @@ namespace Parsek
             FrameBoundRealSForTesting = null;
             EndingWarpLockForTesting = null;
             ResetNextShipTestSeams();
+            ResetHeldLoadTestSeams();
         }
 
         /// <summary>Test seam: put the session in a state without running its side effects.</summary>

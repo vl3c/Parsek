@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -19,6 +20,16 @@ namespace Parsek
 
             // RPM * 360deg / 60s
             return rpm * 6f * (float)deltaSeconds;
+        }
+
+        /// <summary>
+        /// Pure: the angle of a servo that turns without end, a function of the playback UT alone, so
+        /// a ghost built, watched or scrubbed in the middle of a spin stands where one played from the
+        /// start does. Kept within one turn.
+        /// </summary>
+        internal static float SpinAngleAt(double fromAngle, float rpm, double fromUT, double ut)
+        {
+            return (float)((fromAngle + rpm * 6.0 * Math.Max(0.0, ut - fromUT)) % 360.0);
         }
 
         /// <summary>
@@ -248,6 +259,11 @@ namespace Parsek
         {
             if (info == null || info.servoTransform == null)
                 return;
+            if (info.hitch != null)
+            {
+                PoseHitchChannel(info, value);
+                return;
+            }
 
             Vector3 axis = info.axisLocal.sqrMagnitude > 0.0001f
                 ? info.axisLocal.normalized
@@ -272,6 +288,18 @@ namespace Parsek
             if (info.followers != null)
                 PropagateServoFollowers(info);
             ApplyLookAtConstraints(info.transformConstraints);
+        }
+
+        /// <summary>Sets one of the three numbers of a trailer hitch's bend and poses the joint, with
+        /// everything that hangs on it.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PoseHitchChannel(RoboticGhostInfo channel, float degrees)
+        {
+            HitchGhostInfo hitch = channel.hitch;
+            hitch.bend[channel.moduleIndex - HitchBend.FirstChannel] = degrees;
+            channel.servoTransform.localRotation = HitchBend.ToRotation(hitch.bend);
+            PropagateServoFollowers(channel.hitchLead);
+            hitch.PoseMeshes();
         }
 
         /// <summary>
@@ -307,6 +335,26 @@ namespace Parsek
             if (FlightRecorder.IsWheelSuspensionModuleName(info.moduleName))
                 return GhostPartEventOutcome.IgnoredRecordedSignal;
 
+            if (evt.eventType == PartEventType.RoboticSpinRate)
+            {
+                if (info.visualMode != RoboticVisualMode.Rotational)
+                    return GhostPartEventOutcome.IgnoredRecordedSignal;
+                info.spinFromAngle = info.spinRpm != 0f
+                    ? SpinAngleAt(info.spinFromAngle, info.spinRpm, info.spinFromUT, evt.ut)
+                    : info.currentValue;
+                info.spinFromUT = evt.ut;
+                info.spinRpm = evt.value;
+                info.hasSegment = false;
+                info.active = true;
+                info.lastUpdateUT = currentUT;
+                state.roboticSegmentsArmed = true;
+                info.currentValue = SpinAngleAt(info.spinFromAngle, info.spinRpm, info.spinFromUT, currentUT);
+                LiftDockedArms(state);
+                ApplyRoboticPose(info, info.currentValue);
+                return GhostPartEventOutcome.Applied;
+            }
+
+            info.spinRpm = 0f;
             info.currentValue = evt.value;
             // The walk re-arms the segment to this module's next event right after this call
             // (ArmRoboticInterpolation); any other caller poses and holds.
@@ -320,12 +368,32 @@ namespace Parsek
             }
             else
             {
+                LiftDockedArms(state);
                 ApplyRoboticPose(info, evt.value);
                 info.active = evt.eventType != PartEventType.RoboticMotionStopped;
                 info.lastUpdateUT = currentUT;
             }
 
             return GhostPartEventOutcome.Applied;
+        }
+
+        /// <summary>
+        /// Poses a servo in rotor mode at <paramref name="ut"/>. Writes only when the angle changed,
+        /// so the second call of a frame costs a compare. How fast it is seen to turn is right at any
+        /// speed; which way it stands is only as good as the rate, and the Stopped event states where
+        /// it came to rest.
+        /// </summary>
+        private static void TryApplySpinPose(GhostPlaybackState state, RoboticGhostInfo info, double ut)
+        {
+            float value = SpinAngleAt(info.spinFromAngle, info.spinRpm, info.spinFromUT, ut);
+            if (value == info.currentValue) return;
+            float delta = value - info.currentValue;
+            info.currentValue = value;
+            LiftDockedArms(state);
+            ApplyRoboticPose(info, value);
+            if (ConsumeFirstRotorSpin(info))
+                ParsekLog.Verbose("GhostVisual", FormatRotorSpinLine(
+                    info.partPersistentId, info.moduleName, info.spinRpm, delta, info.followers?.Count ?? 0));
         }
 
         /// <param name="trackSections">
@@ -337,7 +405,10 @@ namespace Parsek
             GhostPlaybackState state, double currentUT, List<TrackSection> trackSections)
         {
             if (state == null || state.roboticInfos == null || state.roboticInfos.Count == 0)
+            {
+                PlaceDockedArms(state);
                 return;
+            }
 
             // Wheel-spin inputs are resolved ONCE per ghost per frame, not once per wheel: the
             // ground-contact gate, the body lookup, the surface normal and the ground-speed vector
@@ -375,7 +446,9 @@ namespace Parsek
                 // (a scrub or a re-walk at an earlier UT poses too). ApplyRoboticPose applies the
                 // part's transform constraints itself.
                 if (info.hasSegment)
-                    TryApplyRoboticSegmentPose(info, currentUT);
+                    TryApplyRoboticSegmentPose(info, currentUT, state);
+                else if (info.spinRpm != 0f)
+                    TryApplySpinPose(state, info, currentUT);
 
                 if (info.servoTransform == null)
                     continue;
@@ -404,6 +477,7 @@ namespace Parsek
                         Vector3 axis = info.axisLocal.sqrMagnitude > 0.0001f
                             ? info.axisLocal.normalized
                             : Vector3.up;
+                        LiftDockedArms(state);
                         info.servoTransform.localRotation =
                             info.servoTransform.localRotation * Quaternion.AngleAxis(deltaDegrees, axis);
                         if (info.followers != null)
@@ -506,6 +580,7 @@ namespace Parsek
             }
 
             ApplyLookAtConstraints(pendingConstraints);
+            PlaceDockedArms(state);
         }
 
         /// <summary>

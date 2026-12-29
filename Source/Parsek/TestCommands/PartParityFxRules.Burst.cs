@@ -107,7 +107,7 @@ namespace Parsek.TestCommands
         /// so every run named before P9 plans what it planned.</summary>
         internal static readonly string[] KnownArgWords =
         {
-            ArgPlume, ArgRcs, ArgHeat, ArgPlate, ArgPlumeMain,
+            ArgPlume, ArgRcs, ArgHeat, ArgPlate, ArgPlumeMain, ArgPlumeAir,
             ArgExplode, ArgVesselExplode, ArgBurstCustom, ArgDecouple,
             ArgDust,
         };

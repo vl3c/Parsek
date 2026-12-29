@@ -333,6 +333,9 @@ required = [
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?\\[FarWatch\\] past-end hold ended reason=released rec=#[0-9]+ id=\\1 hold=Inertial ticks=[1-9][0-9]* droneMinAltM=(?:[89][0-9]{4}|1[0-4][0-9]{4}) .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=fw22-far-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 .*?Orbit line decision: pid=[0-9]+ reason=terminal-visible lineActive=True.*?Continuation coast HandOver: .*?MISSIONMARK label=fw22-far-done ",
   "(?s)MISSIONMARK label=fw22-far-map .*?Watch camera map entry: rec=#[0-9]+ farWatch=True .*?Watch camera state read from the last flight view \\(map view on\\): rec=#[0-9]+ .*?Continuation coast HandOver: .*?Watch camera map exit: rec=#[0-9]+ farWatch=True .*?MISSIONMARK label=fw22-far-done ",
+  # Act 2, stock's gauges in the coast (todo WATCH-ALTIMETER-READS-THE-CAMERA): they go on with the drone,
+  # which flies the ghost's orbit, and do not stand still at the recording's last sample.
+  "(?s)MISSIONMARK label=fw22-far-start .*?drone placed on the end orbit context=past-end .*?\\[FarWatch\\] gauges show the watched ship: altimeter=([0-9]{5,6}\\.[0-9]) mode=ASL shipAlt=\\1 [^\\r\\n]* onSurface=False from=Drone cameraAlt=\\1 .*?MISSIONMARK label=fw22-far-done ",
   # Act 2, the plain map focus: A's ghost at the map open, B's at the hand-over.
   "(?s)MISSIONMARK label=fw22-far-map .*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=[0-9]+\\).*?Auto-following: #[0-9]+ \"Kerbal X\" -> #([0-9]+) \"Kerbal X\".*?Restored map focus to watched ghost 'Ghost: Kerbal X' \\(recIndex=\\1\\).*?MISSIONMARK label=fw22-far-done ",
   # ---- act 3: nobody watching; the ghost coasts beside the probe and is handed over ----

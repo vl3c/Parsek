@@ -175,7 +175,7 @@ namespace Parsek
         /// falls take <see cref="MemberFallUsesOverlapSchedule"/> instead in flight and at the Space
         /// Center): in the wait between cycles, a member still falling
         /// is rendered at its fall UT instead of hidden, until its own end. The next relaunch takes
-        /// the clock back, so a longer fall is cut there. Changes <paramref name="decision"/> only
+        /// the clock back; a longer fall goes on as a copy of its own from there. Changes <paramref name="decision"/> only
         /// from <see cref="UnitMemberRenderDecision.HiddenInterCycleTail"/> to
         /// <see cref="UnitMemberRenderDecision.Render"/>. A descent-set member and the descent's
         /// transfer member are driven by the descent trigger and left alone. Pure.
@@ -282,6 +282,44 @@ namespace Parsek
             return TryComputeFallLoopUT(fallUnit.Value, cycle, currentUT, out double fallLoopUT)
                 ? fallLoopUT - playbackStartUT
                 : double.NegativeInfinity;
+        }
+
+        /// <summary>What an older launch's copy does at one moment (<see cref="DecideOlderCopy"/>).</summary>
+        internal enum OlderCopy
+        {
+            /// <summary>It is under way and has to be drawn.</summary>
+            UnderWay,
+            /// <summary>There is no such launch, or its fall has not begun.</summary>
+            NotThere,
+            /// <summary>It played to its end, and so did every launch before it.</summary>
+            Over,
+        }
+
+        /// <summary>
+        /// Whether the launch of an older cycle is still under way <paramref name="phaseSeconds"/> into its window
+        /// (<see cref="OverlapCopyPhaseSeconds"/>). A copy that is, and has no ghost, gets one: high warp takes the
+        /// older copies away, and a load, a time jump or a scene change starts with none. Pure.
+        /// </summary>
+        internal static OlderCopy DecideOlderCopy(double phaseSeconds, double durationSeconds)
+        {
+            if (phaseSeconds > durationSeconds)
+                return OlderCopy.Over;
+            return phaseSeconds >= 0.0 ? OlderCopy.UnderWay : OlderCopy.NotThere;
+        }
+
+        /// <summary>
+        /// Whether launch <paramref name="cycle"/> of the loop unit that row <paramref name="index"/> flies in, or its
+        /// parent row for debris that rides along, never left (<see cref="LaunchTimings.StayedHome"/>). False for a row in
+        /// no unit. Pure.
+        /// </summary>
+        internal static bool LaunchStayedHome(
+            LoopUnitSet units, int index, int parentIndex, long cycle, double currentUT)
+        {
+            if (units == null
+                || !(units.TryGetUnitForMember(index, out LoopUnit unit)
+                    || (parentIndex >= 0 && units.TryGetUnitForMember(parentIndex, out unit))))
+                return false;
+            return unit.At(currentUT).Launches?.StayedHome(cycle) == true;
         }
 
         /// <summary>

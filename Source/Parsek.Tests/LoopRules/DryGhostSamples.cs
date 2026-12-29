@@ -27,6 +27,7 @@ namespace Parsek.Tests.LoopRules
         internal DryGhostSamples(LoopWorld world, LoopFlight flight, TextWriter to)
         {
             world.SpinBodies();
+            world.JoinOrbits();
             this.world = world;
             this.flight = flight;
             this.to = to;
@@ -41,7 +42,8 @@ namespace Parsek.Tests.LoopRules
                     LoopWorldBody b = world.Row(name);
                     var line = new GhostSampleLog.Line("body").Put("name", b.Name).Put("parent", b.Parent).Put("radius", b.Radius, "R").Put("mu", b.Mu, "R")
                         .Put("day", b.RotationPeriod, "R").Put("turn0", b.InitialRotationDeg, "R").Put("locked", b.TidallyLocked ? 1 : 0)
-                        .Put("soi", double.IsInfinity(b.Soi) ? double.MaxValue : b.Soi, "R").Put("air", b.AtmosphereDepth, "R");
+                        .Put("soi", double.IsInfinity(b.Soi) ? double.MaxValue : b.Soi, "R").Put("air", b.AtmosphereDepth, "R")
+                        .Put("turnsBelow", b.TurnsBelow, "R");
                     if (b.Parent != null)
                         line.Put("sma", b.Sma, "R").Put("ecc", b.Ecc, "R").Put("inc", b.IncDeg, "R").Put("lan", b.LanDeg, "R").Put("argpe", b.ArgPeDeg, "R")
                             .Put("mna", b.MeanAnomalyAtEpoch, "R").Put("epoch", b.Epoch, "R");

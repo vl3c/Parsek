@@ -203,8 +203,8 @@ namespace Parsek
                     currentUT = ut,
                     warpRate = TimeWarp.CurrentRate,
                     warpRateIndex = TimeWarp.CurrentRateIndex,
-                    activeVesselPos = FlightGlobals.ActiveVessel != null
-                        ? (Vector3d)FlightGlobals.ActiveVessel.transform.position
+                    activeVesselPos = BorrowedFocus.FlownVessel() != null
+                        ? (Vector3d)BorrowedFocus.FlownVessel().transform.position
                         : Vector3d.zero,
                     protectedIndex = -1,
                     protectedLoopCycleIndex = -1,
@@ -242,13 +242,13 @@ namespace Parsek
         // The camera drone is the active vessel while a far watch runs.
         private static double DistanceOfLeftover(RivalFlight flight, double ut)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             return active != null ? RivalMapPresence.LeftoverDistance(flight, ut, active.GetWorldPos3D()) : double.NaN;
         }
 
         private void TickPlaques(double ut)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             plaques.Tick(ut, Time.realtimeSinceStartup, active != null ? active.GetWorldPos3D() : (Vector3d?)null);
         }
 
@@ -317,7 +317,7 @@ namespace Parsek
             {
                 int shown = 0;
                 Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
-                Vessel flown = FlightGlobals.ActiveVessel;
+                Vessel flown = BorrowedFocus.FlownVessel();
                 if (GameSettings.FLT_VESSEL_LABELS && !MapView.MapIsEnabled && VesselLabels.Instance != null
                     && camera != null && flown != null)
                     shown = DrawLabels(camera, flown.transform.position, VesselLabels.Instance.ShipLabel.maxDrawDistance);

@@ -1,0 +1,91 @@
+schema = 1
+id = "PP-111-part-parity-jade-air"
+tier = "operator"
+# PART GHOST PARITY OF THE MK2 LOBES TURBOFAN, WHICH NEEDS AIR (todo JADEOFMAAR-PACKS). What
+# PP-110's orbit sweep cannot light: both modes of the VTOL turbofan. PP-77's shape on the modded-sterling install: a pad host, each case held in the
+# air over the KSC showcase band.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url; an air run
+# plans only what needs air or water, so nothing of PP-110 is flown twice.
+#
+# NOT JUDGED: the strutjet's air-breathing mode. Its velCurve gives no thrust below Mach 1 and a
+# held part stands still, so its cases are expected to read `state-timeout`; its closed cycle is
+# PP-110's.
+#
+# SIZING. Two parts, three engine modes and the controls: a few minutes.
+# A run step stops itself after its `maxSeconds` and the next one resumes where it stopped; a
+# step after the sweep is done answers at once. If the last step of a label answers
+# `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute) gate. The part
+# verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: no other lane has a pad host on this install.
+# (2) No game-time wait.
+# (3) The time box is the measurement. (4)/(5) No burns, no coasts.
+# (6) `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run
+# keeps. (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
+# install. (9) flight_efficiency.py check owed after the first green flight.
+#
+# AUTHORED 2026-12-28, flown 2026-12-29.
+description = "Flown 2026-12-29 (todo JADEOFMAAR-PACKS): part ghost parity of the Mk2 Lobes VTOL turbofan, which burns intake air, on modded-sterling, held over the KSC showcase band beside its Parsek ghost, over one resumable source-filtered contexts=air PartParitySweep step, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-sterling"
+tags = ["part-parity", "ghost-visual", "modded-sterling", "PP-111"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # One time-boxed step.
+  { cmd = "PartParitySweep", args = { label = "pp111", op = "reset", contexts = "air", fx = "all" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp111", op = "run", source = "Mk2Lobes", contexts = "air", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp111 op=run ok=true label=pp111 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp111 elapsed=[0-9.]+s label=pp111 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=air install=[1-9][0-9]* \\(",
+  # Where a case is held.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case mk2l-engvtf--\\S+: held in the air at lat=\\S+ lon=\\S+ alt=1600m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets come to 960 s; the rest is the slower boot of the modded install.
+budgetSeconds = 1140
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

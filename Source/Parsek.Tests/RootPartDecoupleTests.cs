@@ -159,12 +159,11 @@ namespace Parsek.Tests
             GhostPlaybackState state = StateFor(StackSnapshot());
             var tally = new GhostPartEventApplyTally();
             bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
-            HashSet<uint> placed = null;
 
             GhostPlaybackLogic.ApplyOnePartEvent(
                 tally, state, null, state.logicalPartIds, state.partTree,
                 Decoupled(1.4, RootPid, "mk1pod.v2"), 1.4, false,
-                ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+                ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
 
             Assert.Equal(new[] { RootPid, TankPid, DecouplerPid, EnginePid },
                 state.logicalPartIds.OrderBy(p => p).ToArray());
@@ -185,12 +184,11 @@ namespace Parsek.Tests
             GhostPlaybackState state = StateFor(StackSnapshot());
             var tally = new GhostPartEventApplyTally();
             bool visibilityChanged = false, needsReentryMeshRebuild = false, audioPowerTouched = false;
-            HashSet<uint> placed = null;
 
             GhostPlaybackLogic.ApplyOnePartEvent(
                 tally, state, null, state.logicalPartIds, state.partTree,
                 Decoupled(60.0, DecouplerPid, "Decoupler.1"), 60.0, false,
-                ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched, ref placed);
+                ref visibilityChanged, ref needsReentryMeshRebuild, ref audioPowerTouched);
 
             Assert.Equal(new[] { RootPid, TankPid }, state.logicalPartIds.OrderBy(p => p).ToArray());
             Assert.True(visibilityChanged);

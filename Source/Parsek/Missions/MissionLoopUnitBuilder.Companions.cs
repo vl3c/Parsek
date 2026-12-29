@@ -16,6 +16,12 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, in ArrivalHoldPlanner.ArrivalHoldResult hold,
             bool descentTrigger, IBodyInfo bodyInfo, double retimedForUT, out double removedSeconds, out string reason)
         {
+            if (plan.CutOverTheGround is GhostPlaybackLogic.LoopCut cut)
+            {
+                removedSeconds = cut.LengthSeconds;
+                reason = "cut-over-the-ground";
+                return null;
+            }
             bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
                 && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(plan.TargetBody);
             return GhostPlaybackLogic.DecideArrivalCutShift(
@@ -31,6 +37,9 @@ namespace Parsek
             in ArrivalHoldPlanner.ArrivalHoldResult hold, bool descentTrigger, IBodyInfo bodyInfo, double retimedForUT)
         {
             inputs.TurnsCompanions = OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.Landing);
+            // The ground stands to them as recorded, before that cut too.
+            if (plan.CutOverTheGround.HasValue)
+                inputs.CutIsTakenBackFor = _ => true;
             ArrivalCutShift shift = ArrivalCutShiftOf(committed, new List<int>(inputs.MemberIndices), plan, cuts, hold,
                 descentTrigger, bodyInfo, retimedForUT, out double _, out string _);
             if (shift == null)

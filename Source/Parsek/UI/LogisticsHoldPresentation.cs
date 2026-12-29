@@ -564,6 +564,10 @@ namespace Parsek
                     return origin
                         ? (compact ? LogisticsHoldClauses.CompactOriginStationGone : LogisticsHoldClauses.OriginStationGone)
                         : (compact ? LogisticsHoldClauses.CompactDestinationStationGone : LogisticsHoldClauses.DestinationStationGone);
+                case StationOrbitClass.LeftItsPlace:
+                    return origin
+                        ? (compact ? LogisticsHoldClauses.CompactOriginBaseMoved : LogisticsHoldClauses.OriginBaseMoved)
+                        : (compact ? LogisticsHoldClauses.CompactDestinationBaseMoved : LogisticsHoldClauses.DestinationBaseMoved);
                 case StationOrbitClass.NotAnOrbit:
                     return origin
                         ? (compact ? LogisticsHoldClauses.CompactOriginStationNotInStableOrbit

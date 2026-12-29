@@ -99,10 +99,70 @@ namespace Parsek.Tests
             // SXT's folding wing: the part's deploy events are its flap's.
             Part wing = MakeVessel("wing", Door("Fold"), Module<ModuleControlSurface>("ModuleControlSurface")).parts[0];
             Assert.True(FlightRecorder.SkipsStandaloneAnimateGeneric(wing, out _));
-            Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(wing, out _));
+            Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(wing, false, out _));
             Part door = MakeVessel("door", Door("Fold")).parts[0];
-            Assert.True(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, out string clip));
+            Assert.True(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, false, out string clip));
             Assert.Equal("Fold", clip);
+            Assert.False(GhostVisualBuilder.TryGetStandaloneAnimateGenericDeployAnimation(door, true, out _));
+        }
+
+        // Ferram takes ModuleCargoBay off every part, and a Mk2 or Mk3 bay is shut at its clip's far end.
+        private static ConfigNode SavedBay(params string[] modules)
+        {
+            var part = new ConfigNode("PART");
+            foreach (string name in modules) part.AddNode("MODULE").AddValue("name", name);
+            return part;
+        }
+
+        [Fact]
+        public void ABayWithASecondDoor_RecordedWithFerram_HasTwoPlainDoors()
+        {
+            Part two = MakeVessel("bay", Door("Left"), Door("Right"), Bay(0)).parts[0];
+            List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(two);
+            Assert.Equal(new[] { true, false }, modules.ConvertAll(m => m.cargoBay));
+            Assert.Equal(new[] { false, false }, GhostVisualBuilder.WithoutCargoBay(modules).ConvertAll(m => m.cargoBay));
+            Assert.Null(GhostVisualBuilder.WithoutCargoBay(null));
+        }
+
+        private static (float, int)? BayOf(Part prefab, ConfigNode saved)
+        {
+            RecordedCargoBay bay = GhostVisualBuilder.ResolveRecordedCargoBay(prefab, saved);
+            return bay == null ? ((float, int)?)null : (bay.closedPosition, bay.deployModuleIndex);
+        }
+
+        [Fact]
+        public void TheReplaysBay_IsTheOneThePartHadWhenItWasRecorded()
+        {
+            ModuleCargoBay module = Bay(0);
+            module.closedPosition = 1f;
+            Part stock = MakeVessel("mk3CargoBayS", Door("Cargo"), module).parts[0];
+            Assert.Equal((1f, 0), BayOf(stock, null));
+            Assert.Equal((1f, 0), BayOf(stock, SavedBay("ModuleAnimateGeneric", "ModuleCargoBay")));
+            Assert.Equal((1f, 0), BayOf(stock, SavedBay("ModuleAnimateGeneric")));
+            // Recorded with Ferram: its events are the lone animation's.
+            Assert.Null(BayOf(stock, SavedBay("ModuleAnimateGeneric", "GeometryPartModule")));
+
+            Part ferram = MakeVessel("mk3CargoBayS", Door("Cargo")).parts[0];
+            Assert.Null(BayOf(ferram, SavedBay("ModuleAnimateGeneric", "GeometryPartModule")));
+            ferram.partInfo = new AvailablePart { name = "mk3CargoBayS", configFileFullName = "bay.cfg" };
+            var file = new ConfigNode();
+            ConfigNode config = file.AddNode("PART");
+            config.AddValue("name", "mk3CargoBayS");
+            ConfigNode bay = config.AddNode("MODULE");
+            bay.AddValue("name", "ModuleCargoBay");
+            bay.AddValue("DeployModuleIndex", "0");
+            bay.AddValue("closedPosition", "1");
+            PristinePartFxResolver.ResetForTesting();
+            PristinePartFxResolver.LoadFileRootOverrideForTesting = _ => file;
+            try
+            {
+                // Recorded before Ferram: the bay from the part's own file.
+                Assert.Equal((1f, 0), BayOf(ferram, SavedBay("ModuleAnimateGeneric", "ModuleCargoBay")));
+            }
+            finally
+            {
+                PristinePartFxResolver.ResetForTesting();
+            }
         }
 
         [Fact]

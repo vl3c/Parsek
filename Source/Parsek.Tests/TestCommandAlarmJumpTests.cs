@@ -48,6 +48,18 @@ namespace Parsek.Tests
             Assert.Equal(wantPress, pr);
         }
 
+        [Theory]
+        [InlineData(null, false, null)]
+        [InlineData("stock", false, null)]
+        [InlineData("kac", true, null)]
+        [InlineData("KAC", false, "alarmjump-clock-arg-invalid")]
+        [InlineData("", false, "alarmjump-clock-arg-invalid")]
+        public void ParseClock(string raw, bool wantKac, string wantReason)
+        {
+            Assert.Equal(wantReason, TestCommandAlarmJump.ParseClock(raw, out bool kac));
+            Assert.Equal(wantKac, kac);
+        }
+
         [Fact]
         public void Reasons_AreInGateOrder_AndDisjointFromErrors()
         {
@@ -57,6 +69,8 @@ namespace Parsek.Tests
                 TestCommandAlarmJump.TargetArgConflictReason,
                 TestCommandAlarmJump.PidArgInvalidReason,
                 TestCommandAlarmJump.JumpArgInvalidReason,
+                TestCommandAlarmJump.ClockArgInvalidReason,
+                TestCommandAlarmJump.NoKacReason,
                 TestCommandAlarmJump.NoAlarmClockReason,
                 TestCommandAlarmJump.TargetNotFoundReason,
                 TestCommandAlarmJump.TargetAmbiguousReason,

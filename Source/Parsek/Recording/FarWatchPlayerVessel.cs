@@ -49,7 +49,7 @@ namespace Parsek
         {
             try
             {
-                return FlightGlobals.ActiveVessel;
+                return BorrowedFocus.FlownVessel();
             }
             catch (Exception)
             {

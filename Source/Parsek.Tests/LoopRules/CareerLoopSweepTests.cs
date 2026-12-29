@@ -116,12 +116,18 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        // The save's own clock, stations, names and mission settings.
-        internal static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now)
+        // The save's own clock, stations, names and mission settings. `parts`: the start of the id of a tree whose ships are asked
+        // for their parts; of the others only one that undocks has its craft files read.
+        internal static Dictionary<string, Mission> Load(string save, LoopWorld world, out double now, string parts = null)
         {
             OptimizerRepeatPassSweepTests.LoadFixture(save);
-            foreach (RecordingTree tree in RecordingStore.CommittedTrees.Where(t => t.BranchPoints.Exists(b => b.Type == BranchPointType.Undock)))
+            foreach (RecordingTree tree in RecordingStore.CommittedTrees.Where(t => t.BranchPoints.Exists(b => b.Type == BranchPointType.Undock)
+                || parts != null && t.Id.StartsWith(parts, StringComparison.Ordinal)))
                 UndockStationHalfTests.LoadSnapshots(save, tree);
+            // As the game does with every save it loads: it cuts the minutes a ship only stands at the end of its recording, and
+            // cuts a recording in two where its split rules say. A second half has a new id at every load and no craft file of its
+            // own: it gets its ship from the first one here, so the files are read before.
+            CommittedListOptimizer.RunOptimizationPass();
             ConfigNode scenario = FixtureCorpus.ScenarioNode(save);
             VesselNameStore.Load(scenario);
             ConfigNode root = FixtureCorpus.LoadTextNode(Path.Combine(save, "persistent.sfs"));

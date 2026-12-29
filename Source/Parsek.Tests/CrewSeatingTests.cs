@@ -319,7 +319,8 @@ namespace Parsek.Tests
             var allowed = new[]
             {
                 "CrewSeatingTracker.cs", "ParsekScenario.Trim.cs", "Recording.cs", "RecordingOptimizer.TailTrim.cs",
-                "RecordingOptimizer.cs", "RecordingTreeRecordCodec.cs", "WatchModeController.MountedCamera.cs",
+                "RecordingOptimizer.cs", "RecordingTreeRecordCodec.cs", "WatchKerbalItinerary.cs",
+                "WatchModeController.MountedCamera.cs",
             };
             string[] naming = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(path => SourceTextCache.IsCacheable(path) && SourceTextCache.ReadAllText(path)

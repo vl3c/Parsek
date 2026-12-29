@@ -36,7 +36,10 @@ namespace Parsek
         Moved,
         /// <summary>The live orbit still passes the meeting point; a phase shift alone is a match
         /// (it is the bias).</summary>
-        Match
+        Match,
+        /// <summary>Not an orbit's class: a base on the ground that stands too far from where the
+        /// recordings leave it (<c>Logistics.RouteBaseGate</c>).</summary>
+        LeftItsPlace
     }
 
     /// <summary>

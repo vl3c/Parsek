@@ -38,6 +38,8 @@ namespace Parsek.Logistics
     /// </summary>
     internal static class RouteStationOrbitGate
     {
+        // The ground half, a base that was driven away, is RouteBaseGate; TryGetHold asks both.
+
         /// <summary>The hold token of an endpoint whose station left its recorded orbit. Hold
         /// presentation keys on it, so it is one constant. The full detail is
         /// <c>stop-&lt;i&gt;-endpoint-station-off-orbit:&lt;class&gt;</c>, with
@@ -68,17 +70,6 @@ namespace Parsek.Logistics
         /// same way, and so do every one after that and the one it goes up to first on its way to another planet
         /// (<see cref="StationLoopCancel.TryGetRouteBackingFirstReading"/>).
         /// </summary>
-        internal static bool TryGetBlock(Route route, out int stopIndex, out StationLoopReading reading)
-        {
-            stopIndex = -1;
-            reading = default(StationLoopReading);
-            if (route == null || !route.IsLoopRoute)
-                return false;
-            return TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out stopIndex, out reading);
-        }
-
-        /// <summary>As <see cref="TryGetBlock(Route, out int, out StationLoopReading)"/>, with
-        /// the backing mission id the caller already holds.</summary>
         internal static bool TryGetBlock(
             Route route, string backingMissionId, out int stopIndex, out StationLoopReading reading)
         {
@@ -153,8 +144,10 @@ namespace Parsek.Logistics
         /// <summary>
         /// The route's station hold, origin first (owner ruling 2026-12-12: a route whose start
         /// station moved pauses too): the origin station off its recorded orbit
-        /// (<see cref="TryGetOriginBlock"/>), else a stop station off its recorded orbit
-        /// (<see cref="TryGetBlock(Route, string, out int, out StationLoopReading)"/>).
+        /// (<see cref="TryGetOriginBlock"/>) or the start base away from its place
+        /// (<see cref="RouteBaseGate"/>), else a stop station off its recorded orbit
+        /// (<see cref="TryGetBlock(Route, string, out int, out StationLoopReading)"/>) or a stop's
+        /// base away from its place.
         /// <paramref name="detail"/> is the EndpointLost detail
         /// (<see cref="FormatOriginDetail(in StationLoopReading)"/> or
         /// <see cref="FormatDetail(int, in StationLoopReading)"/>); <paramref name="stopIndex"/>
@@ -165,17 +158,32 @@ namespace Parsek.Logistics
         {
             detail = null;
             stopIndex = -1;
-            if (TryGetOriginBlock(route, backingMissionId, out reading))
+            reading = default(StationLoopReading);
+            if (route == null || !route.IsLoopRoute)
+                return false;
+            if (TryGetOriginBlock(route, backingMissionId, out reading)
+                || RouteBaseGate.TryGetHold(route, true, out stopIndex, out reading))
             {
                 detail = FormatOriginDetail(reading);
                 return true;
             }
-            if (TryGetBlock(route, backingMissionId, out stopIndex, out reading))
+            if (TryGetBlock(route, backingMissionId, out stopIndex, out reading)
+                || RouteBaseGate.TryGetHold(route, false, out stopIndex, out reading))
             {
                 detail = FormatDetail(stopIndex, reading);
                 return true;
             }
             return false;
+        }
+
+        /// <summary>The hold of a station in space alone, which is what the loop clock is timed to: a
+        /// base that left its place on the ground changes no launch.</summary>
+        internal static bool TryGetStationHold(Route route, string backingMissionId, out string detail)
+        {
+            detail = TryGetOriginBlock(route, backingMissionId, out StationLoopReading reading) ? FormatOriginDetail(reading)
+                : TryGetBlock(route, backingMissionId, out int stopIndex, out reading) ? FormatDetail(stopIndex, reading)
+                : null;
+            return detail != null;
         }
 
         /// <summary>As <see cref="TryGetHold(Route, string, out string, out int, out StationLoopReading)"/>
@@ -185,19 +193,8 @@ namespace Parsek.Logistics
             detail = null;
             stopIndex = -1;
             reading = default(StationLoopReading);
-            if (route == null || !route.IsLoopRoute)
-                return false;
-            if (TryGetOriginBlock(route, RouteBackingMission.MissionIdFor(route), out reading))
-            {
-                detail = FormatOriginDetail(reading);
-                return true;
-            }
-            if (TryGetBlock(route, out stopIndex, out reading))
-            {
-                detail = FormatDetail(stopIndex, reading);
-                return true;
-            }
-            return false;
+            return route != null && route.IsLoopRoute
+                && TryGetHold(route, RouteBackingMission.MissionIdFor(route), out detail, out stopIndex, out reading);
         }
 
         /// <summary>The origin station hold's detail:
@@ -239,7 +236,7 @@ namespace Parsek.Logistics
             return -1;
         }
 
-        private static bool IsStation(RouteEndpoint endpoint, uint stationPid, string stationGuid)
+        internal static bool IsStation(RouteEndpoint endpoint, uint stationPid, string stationGuid)
         {
             if (endpoint.VesselPersistentId == stationPid
                 && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(endpoint.LaunchGuid, stationGuid))
@@ -289,6 +286,7 @@ namespace Parsek.Logistics
                 case "NotAnOrbit": cls = StationOrbitClass.NotAnOrbit; break;
                 case "OtherBody": cls = StationOrbitClass.OtherBody; break;
                 case "Moved": cls = StationOrbitClass.Moved; break;
+                case "LeftItsPlace": cls = StationOrbitClass.LeftItsPlace; break;
                 default: return false;
             }
             movedBySpeed = cls == StationOrbitClass.Moved && colon >= 0
@@ -328,19 +326,25 @@ namespace Parsek.Logistics
         /// (<see cref="RouteBackingMission.HasOrbitalOriginStation"/>; a route re-trimmed to
         /// another start keeps no origin); a route held for a stop checks the stop reading (its
         /// backing flight no longer meets a station). A route not held either way forgets when
-        /// neither reading exists. A route whose reading of the held kind is still there and now
+        /// neither reading exists. A route held for a base on the ground
+        /// (<see cref="RouteBaseGate"/>) checks that base alone. A route whose reading of the held kind is still there and now
         /// matches is released with the resumed message.
         /// </summary>
         internal static bool ShouldForgetHoldSilently(Route route, string backingMissionId)
         {
+            bool heldNow = StationLoopCancel.TryGetRouteHoldKind(
+                route.Id, out bool heldForOrigin, out StationOrbitClass heldFor, out uint heldPid);
+            if (heldNow && heldFor == StationOrbitClass.LeftItsPlace)
+                return !RouteBaseGate.HasReading(route, heldForOrigin, heldPid);
             bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
                 && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
             bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _)
                 || StationLoopCancel.TryGetRouteBackingFirstReading(backingMissionId, out _)
                 || StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out _);
-            if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
+            if (heldNow)
                 return heldForOrigin ? !haveOrigin : !haveStop;
-            return !haveOrigin && !haveStop;
+            return !haveOrigin && !haveStop
+                && !RouteBaseGate.HasReading(route, true) && !RouteBaseGate.HasReading(route, false);
         }
 
         /// <summary>True when an EndpointLost detail carries <see cref="HoldReason"/>. Pure.</summary>

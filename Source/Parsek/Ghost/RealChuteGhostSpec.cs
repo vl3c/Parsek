@@ -199,6 +199,39 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Ferram's chute (<see cref="FerramChuteRead"/>) as a spec of one canopy, from the part
+        /// prefab's module: its names and speeds are the part's own, never the craft's. It aims
+        /// the canopy as RealChute does, <c>invertCanopy</c> false being RealChute's reversed one
+        /// (<c>RealChuteFAR.FollowDragDirection</c>), and never rescales or retextures it.
+        /// </summary>
+        internal static RealChuteGhostSpec ReadFerram(object prefabModule)
+        {
+            var canopy = new RealChuteCanopySpec
+            {
+                preDeploymentSeconds = (float)FerramChuteRead.ClipSeconds(
+                    FerramChuteRead.ReadNumber(prefabModule, FerramChuteRead.SemiDeploymentSpeedName)),
+                deploymentSeconds = (float)FerramChuteRead.ClipSeconds(
+                    FerramChuteRead.ReadNumber(prefabModule, FerramChuteRead.DeploymentSpeedName)),
+            };
+            canopy.nameCandidates.Add(new RealChuteCanopyNames
+            {
+                canopyName = FerramChuteRead.ReadField(prefabModule, FerramChuteRead.CanopyNameName) as string,
+                capName = FerramChuteRead.ReadField(prefabModule, FerramChuteRead.CapNameName) as string,
+                preDeploymentAnimation =
+                    FerramChuteRead.ReadField(prefabModule, FerramChuteRead.SemiDeployedAnimationName) as string,
+                deploymentAnimation =
+                    FerramChuteRead.ReadField(prefabModule, FerramChuteRead.FullyDeployedAnimationName) as string,
+                source = "ferram-prefab"
+            });
+            var spec = new RealChuteGhostSpec
+            {
+                reverseOrientation = FerramChuteRead.IsReversed(prefabModule)
+            };
+            spec.canopies.Add(canopy);
+            return spec;
+        }
+
+        /// <summary>
         /// The library choices (<c>ProceduralChute</c>): <c>type</c> from the part config (a
         /// KSPField, not persisted), <c>caseId</c> and each <c>CHUTE</c> node's <c>chuteID</c> /
         /// <c>modelID</c> from the snapshot (RealChute's flight OnLoad builds its templates from

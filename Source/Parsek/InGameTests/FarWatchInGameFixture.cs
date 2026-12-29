@@ -89,6 +89,25 @@ namespace Parsek.InGameTests
             return -1;
         }
 
+        /// <summary>
+        /// Waits (up to <see cref="AdmissionWaitSeconds"/>) for <see cref="FindFarGhost"/> and leaves
+        /// the answer in <see cref="GhostIndex"/> (-1 when none). A ghost built again after a warp
+        /// reads distance 0 until the playback has measured it once.
+        /// </summary>
+        internal IEnumerator WaitForFarGhost()
+        {
+            float started = Time.realtimeSinceStartup;
+            int frames = 0;
+            while ((GhostIndex = FindFarGhost(null)) < 0
+                && Time.realtimeSinceStartup < started + AdmissionWaitSeconds)
+            {
+                frames++;
+                yield return null;
+            }
+            ParsekLog.Info(Tag, string.Format(ic, "far ghost rec=#{0} waitedFrames={1} waitedS={2:F2}",
+                GhostIndex, frames, Time.realtimeSinceStartup - started));
+        }
+
         private bool IsFar(int index)
         {
             if (!Flight.IsGhostOnShipBody(index))

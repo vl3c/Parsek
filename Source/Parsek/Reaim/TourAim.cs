@@ -29,6 +29,8 @@ namespace Parsek.Reaim
         internal bool[] JumpsIn;
         /// <summary>The speeds that do not fit at the edges and at the bends, all together, m/s.</summary>
         internal double SpeedMisfit;
+        /// <summary>The most they may be on a launch that fits (<see cref="TourSearch.Fits"/>).</summary>
+        internal SpeedLimits Limits;
         /// <summary>For each stay in a round orbit how much further round the ship leaves it than recorded, degrees from 0 to
         /// 360 the way it goes round.</summary>
         internal readonly double[] FurtherRoundDeg;
@@ -355,7 +357,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0, BurnPlace[] burns = null)
         {
-            var aim = new TourAim((double[])anchors.Clone()) { Burns = (BurnPlace[])burns?.Clone() };
+            var aim = new TourAim((double[])anchors.Clone()) { Limits = Plan.Limits, Burns = (BurnPlace[])burns?.Clone() };
             int arcs = Plan.Arcs.Count;
             var leaving = new Vector3d?[arcs];
             var arriving = new Vector3d?[arcs];

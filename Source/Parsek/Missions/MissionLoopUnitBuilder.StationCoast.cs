@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 
 namespace Parsek
 {
@@ -14,7 +15,7 @@ namespace Parsek
         private static void AimCoastToStation(
             LoopStationApproachPlan plan, in StationLockResult stationLock, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
-            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, MissionRelaunchSchedule schedule)
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, MissionRelaunchSchedule schedule, in SpeedLimits limits)
         {
             // The ramp lies on one side of the wait: across it the clock would read the launch before it has waited.
             double waitUT = plan == null ? double.NegativeInfinity
@@ -36,7 +37,7 @@ namespace Parsek
             if (body.HasValue)
                 plan.Coast = StationApproachCoast.TryBuild(
                     plan, stationLock.Meeting, source.ReadStationOrbit(plan.StationPid, plan.StationGuid), body.Value,
-                    committed[plan.CarrierIndex], fromUT, tree, out reason);
+                    committed[plan.CarrierIndex], fromUT, tree, out reason, limits);
             if (!SuppressLogging)
                 ParsekLog.Verbose(LoopStationAnchor.Tag,
                     $"coast to the station: carrier=#{plan.CarrierIndex.ToString(CultureInfo.InvariantCulture)} " +

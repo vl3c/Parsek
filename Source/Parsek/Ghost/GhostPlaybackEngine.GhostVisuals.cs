@@ -563,6 +563,7 @@ namespace Parsek
         private void PositionLoadedGhostAsRecorded(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT)
         {
+            IPlaybackTrajectory flown = traj;
             traj = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             if (TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     index, traj, state, playbackUT,
@@ -589,7 +590,8 @@ namespace Parsek
             }
 
             if (TryPositionRelativeSectionAtPlaybackUT(
-                    index, traj, state, playbackUT, suppressFx: true, out _))
+                    index, traj, state, playbackUT, suppressFx: true, out _)
+                || TryPositionAcrossShortHole(index, flown, state, playbackUT))
                 return;
 
             bool hasPoints = traj.Points != null && traj.Points.Count >= 2;
@@ -617,7 +619,7 @@ namespace Parsek
             }
 
             if (hasOrbitData)
-                positioner.PositionFromOrbit(index, traj, state, playbackUT);
+                PositionOnOrbitsAlone(index, flown, traj, state, playbackUT);
         }
 
         /// <summary>

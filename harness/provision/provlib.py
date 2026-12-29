@@ -1123,21 +1123,31 @@ def free_space_margin_bytes(copy: int) -> int:
 @dataclass(frozen=True)
 class CopyRemovalDecision:
     ok: bool
-    reason: str  # "ok" | "copy-1-never-removed" | "instance-aliases-dev-install"
+    reason: str  # "ok" | "copy-1-never-removed" | "profile-always-kept" | "instance-aliases-dev-install"
                  # | "instance-is-a-link" | "slot-locked" | "ksp-running"
 
 
+# Profiles whose own instance no option removes: every tier flies the first, the second
+# is kept for good (owner, 2026-12-03), and the third hosts the part mod lanes.
+ALWAYS_KEPT_PROFILES = frozenset({"stock-minimal", "steam-mirror", "modded-parts"})
+
+
 def decide_copy_removal(copy: int, alias_ok: bool, instance_is_link: bool,
-                        slot_lock_live: bool, ksp_running: bool) -> CopyRemovalDecision:
+                        slot_lock_live: bool, ksp_running: bool,
+                        finished_profile: Optional[str] = None) -> CopyRemovalDecision:
     """May ``provision.py --copy <k> --remove`` delete the copy's directory?
 
     Copy 1 is the profile's own instance (every serial run and tier flies it)
-    and is never removed this way. The remaining guards, in order: the dir must
+    and is never removed this way. ``finished_profile`` is the profile name of a
+    ``--remove-finished-profile`` run, the one that may remove copy 1, except
+    for ``ALWAYS_KEPT_PROFILES``. The remaining guards, in order: the dir must
     not alias the dev install (EC-16), must not itself be a link (deleting
     through it would reach the target), its slot lock must not be live, and no
     KSP may run from it (an unreadable process path counts as running)."""
-    if copy <= 1:
+    if copy <= 1 and finished_profile is None:
         return CopyRemovalDecision(False, "copy-1-never-removed")
+    if (finished_profile or "").lower() in ALWAYS_KEPT_PROFILES:  # Windows ignores case in folder names
+        return CopyRemovalDecision(False, "profile-always-kept")
     if not alias_ok:
         return CopyRemovalDecision(False, "instance-aliases-dev-install")
     if instance_is_link:
@@ -1427,9 +1437,9 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
         return "[%s] kind=%r, expected %r" % (key, pin.get("kind"), PINNED_MOD_KIND)
     folders = pin.get("gamedataFolders")
     if not isinstance(folders, list) or not folders or not all(
-            _is_plain_relative_path(f, 2) for f in folders):
+            _is_plain_relative_path(f, 3) for f in folders):
         return ("[%s] gamedataFolders must be a non-empty list of plain folder names "
-                "(or Folder/Subfolder)" % key)
+                "(or up to two folders deeper)" % key)
     if "gamedataRoot" in pin and not _is_plain_relative_path(pin["gamedataRoot"], None):
         return "[%s] gamedataRoot must be a plain relative path inside the zip" % key
     return None

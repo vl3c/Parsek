@@ -25,6 +25,9 @@ namespace Parsek
         /// <summary>A kerbal on EVA is flown and the key is also stock's Deploy Parachute
         /// key: stock keeps it (owner ruling 2026-12-14).</summary>
         SkipEvaParachute,
+        /// <summary>An installed mod uses the key for the kerbal the player is with: KSP Tethers
+        /// on EVA, FreeIva in the cabin view. The mod keeps it there.</summary>
+        SkipModKey,
     }
 
     /// <summary>
@@ -41,10 +44,12 @@ namespace Parsek
         /// Pure: the outcome of this frame. A press is ignored while the player types into a
         /// text field (Parsek's own or a stock one), while the pause menu is open, while F2
         /// hides the game's UI, and while a kerbal on EVA is flown and the key is also stock's
-        /// "Deploy Parachute" key.
+        /// "Deploy Parachute" key, or a mod's key for that kerbal
+        /// (<paramref name="modUsesKeyHere"/>, <see cref="ModSharedKeys"/>).
         /// </summary>
         internal static ToggleKeyOutcome Decide(bool pressed, bool hasToolbar, bool textFieldFocused,
-            bool pauseMenuOpen, bool uiHidden, bool evaKerbalFlown, bool sharesEvaParachuteKey)
+            bool pauseMenuOpen, bool uiHidden, bool evaKerbalFlown, bool sharesEvaParachuteKey,
+            bool modUsesKeyHere = false)
         {
             if (!pressed)
                 return ToggleKeyOutcome.None;
@@ -58,6 +63,8 @@ namespace Parsek
                 return ToggleKeyOutcome.SkipUiHidden;
             if (evaKerbalFlown && sharesEvaParachuteKey)
                 return ToggleKeyOutcome.SkipEvaParachute;
+            if (modUsesKeyHere)
+                return ToggleKeyOutcome.SkipModKey;
             return ToggleKeyOutcome.Toggle;
         }
 
@@ -82,7 +89,8 @@ namespace Parsek
             bool pauseMenuOpen = inFlight ? PauseMenuGate.IsPauseMenuOpen() : IsKscPauseMenuOpen();
 
             ToggleKeyOutcome outcome = Decide(true, hasToolbar, textFieldFocused, pauseMenuOpen,
-                uiHidden, evaKerbalFlown, sharesParachuteKey);
+                uiHidden, evaKerbalFlown, sharesParachuteKey,
+                inFlight && ModSharedKeys.UsesKeyHere(binding, evaKerbalFlown));
             if (outcome != ToggleKeyOutcome.Toggle)
                 ParsekLog.Verbose(Tag, "Parsek menus key ignored: scene=" + (scene ?? "?")
                     + " key=" + ParsekKeyBindings.Describe(binding) + " reason=" + outcome);

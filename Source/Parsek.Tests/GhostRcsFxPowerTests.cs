@@ -136,7 +136,10 @@ namespace Parsek.Tests
         {
             string rcs = GhostSource("GhostVisualBuilder.RcsFx.cs");
             Assert.Contains("AddRcsFxRule(info, fxInstance, fxDefinitions[f].curves);", rcs);
-            Assert.Contains("CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);", rcs);
+            Assert.Contains("CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, hiddenNames, info);", rcs);
+            // Nozzles of a B9PartSwitch subtype that is not shown never fire.
+            Assert.Contains("IsRendererOnDamagedTransform(nozzles[i], hiddenNames)", rcs);
+            Assert.Contains("damagedFilterNames, plumeRcsModules);", GhostSource("GhostVisualBuilder.cs"));
             int capture = rcs.IndexOf("CaptureFxMagnitudeBaselines(", StringComparison.Ordinal);
             int mark = rcs.IndexOf("MarkStockRuledRcsFx(result[i], partName);", StringComparison.Ordinal);
             Assert.True(capture > 0 && mark > capture);

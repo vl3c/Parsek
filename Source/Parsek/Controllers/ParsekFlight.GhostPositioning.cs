@@ -399,7 +399,7 @@ namespace Parsek
                 ut,
                 out pose,
                 joinedPointsMoved.HasValue
-                    ? AnchorOrbitJoins.Of(recording, segment, joinedPointsMoved.Value, CoastBridgePlayback.LiveBodies)
+                    ? AnchorOrbitJoins.Of(recording, segment, joinedPointsMoved.Value, OrbitPointJoin.DrawingBodies)
                     : default(OrbitPointJoin));
         }
 
@@ -450,7 +450,8 @@ namespace Parsek
                 worldPos,
                 rotation.ghostRot,
                 sectionIndex,
-                recording?.RecordingId);
+                recording?.RecordingId,
+                attitudeIsGuessed: !TrajectoryMath.HasOrbitalFrameRotation(segment) && !TrajectoryMath.IsSpinning(segment));
             return true;
         }
 

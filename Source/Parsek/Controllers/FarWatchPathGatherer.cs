@@ -265,6 +265,15 @@ namespace Parsek
                 for (int k = 0; k < nodes.Count; k++)
                     if (FarWatchShipSafety.IsDockingCaptureState(nodes[k].state))
                         return true;
+                for (int i = 0; i < v.parts.Count; i++)
+                {
+                    PartModuleList modules = v.parts[i]?.Modules;
+                    for (int m = 0; modules != null && m < modules.Count; m++)
+                        if (modules[m] != null
+                            && DockingPortModules.TryReadConnectionSystemState(modules[m], out string state)
+                            && DockingPortModules.IsConnectionSystemCaptureState(state))
+                            return true;
+                }
             }
             catch (Exception)
             {

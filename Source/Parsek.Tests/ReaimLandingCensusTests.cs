@@ -374,7 +374,9 @@ namespace Parsek.Tests
             // without it the other 153 read 6b1c5eed9f3073e1 unchanged.
             // 155 units since a landing past a moon turns (duna-one-recorded has one); the other 155 read
             // f95e04fbed4d1ea1 before it too.
-            Assert.Equal("155 units digest=f95e04fbed4d1ea1", Got(0));
+            // 156 units since the derived fixture rover-two-flights-unmarked; without it the other 155 read
+            // f95e04fbed4d1ea1 unchanged.
+            Assert.Equal("156 units digest=721ee5a1f3fdf7da", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

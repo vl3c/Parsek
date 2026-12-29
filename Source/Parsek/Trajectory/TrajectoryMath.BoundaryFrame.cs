@@ -126,6 +126,32 @@ namespace Parsek
             }
 
             /// <summary>
+            /// The last sample moved over the ground as the recorded orbit moves from the sample's time to the given instant.
+            /// Only the way it goes is read from the orbit: the samples of a piece turned with its
+            /// planet are longitudes of their own, so a place read off the orbit can be thousands of km from them.
+            /// Pure.</summary>
+            internal static bool TryGoOnAlongOrbit(
+                List<OrbitSegment> orbits, double ut, TrajectoryPoint last, double withinSeconds, Func<string, BodyRotation?> bodies,
+                out TrajectoryPoint point)
+            {
+                point = last;
+                if (!(ut > last.ut + 1e-6) || !(ut - last.ut < withinSeconds)
+                    || !TryOrbitSegmentBodyFixedAtUT(orbits, last.ut, bodies,
+                        out string fromBody, out double fromLat, out double fromLon, out double fromAlt)
+                    || !TryOrbitSegmentBodyFixedAtUT(orbits, ut, bodies,
+                        out string toBody, out double toLat, out double toLon, out double toAlt)
+                    || !string.Equals(fromBody, last.bodyName, StringComparison.Ordinal)
+                    || !string.Equals(toBody, last.bodyName, StringComparison.Ordinal))
+                    return false;
+                double turned = (toLon - fromLon) % 360.0;
+                point.ut = ut;
+                point.latitude += toLat - fromLat;
+                point.longitude += turned > 180.0 ? turned - 360.0 : turned < -180.0 ? turned + 360.0 : turned;
+                point.altitude += toAlt - fromAlt;
+                return true;
+            }
+
+            /// <summary>
             /// A conic's state as two body-fixed points: the position, and the point
             /// <see cref="Step"/> metres further along the velocity, both lat / lon / alt;
             /// <see cref="Speed"/> is the velocity's magnitude. A rigid placement maps the pair to

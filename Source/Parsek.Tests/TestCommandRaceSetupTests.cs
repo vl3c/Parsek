@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Parsek.TestCommands;
 using Xunit;
@@ -233,6 +234,20 @@ namespace Parsek.Tests
                 + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " mods=0 unscored=on teleport=on look=0 startedOver=false late=true"
                 + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
                 + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0) gameModsChanged=none", line);
+        }
+
+        /// <summary>The main menu is still the open scene for some polls after the start, and the exit to it was a scene change
+        /// too: left standing, that one makes the poll read the menu as a start that came back to it.</summary>
+        [Fact]
+        public void TheStart_ForgetsTheSceneChangeOfTheExit()
+        {
+            string addon = SourceScanText.NormalizeLineEndings(SourceScanText.ReadCode(Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.RaceSetup.cs"))));
+            string start = SourceScanText.BraceMatchedBlock(addon, addon.IndexOf('{', addon.IndexOf("void StartRaceGame(", StringComparison.Ordinal)));
+            int forgotten = start.IndexOf("loadSceneChangeSeen = false;", StringComparison.Ordinal);
+            // The call starts the game itself.
+            Assert.InRange(forgotten, 0, start.IndexOf("p.Race(", StringComparison.Ordinal));
         }
     }
 }

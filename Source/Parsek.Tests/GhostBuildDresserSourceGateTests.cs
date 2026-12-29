@@ -24,6 +24,8 @@ namespace Parsek.Tests
         {
             "GhostVisualBuilder::BuildFairingVisual",  // the generated cone
             "SpaceObjectGhostVisual::Attach",          // the generated rock
+            "GhostDecal::Cover",                       // a decal's own material over a dressed hull
+            "ProceduralPartCopy::AttachShroud",        // on the hidden part copy; AddPartVisuals copies and dresses it
         };
 
         /// <summary>Methods that copy what a kerbal holds, from a prefab of its own. A dresser is asked for the renderers of a

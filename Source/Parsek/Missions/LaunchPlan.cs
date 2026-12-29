@@ -61,6 +61,10 @@ namespace Parsek
         /// with.</summary>
         public double RetimedForUT = double.NaN;
 
+        /// <summary>The laps left out before the landing are those of a level orbit
+        /// (<see cref="DestinationLoiterTrim.DestinationLoiterTrimResult.FromALevelOrbit"/>).</summary>
+        public bool LandsWithinALap;
+
         public ArrivalHoldPlanner.ArrivalHoldResult ArrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
         public EarlyLaunch LaunchHold = EarlyLaunch.None;
         public DescentWait Descent = DescentWait.None;

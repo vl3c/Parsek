@@ -380,6 +380,9 @@ namespace Parsek
 
         private Func<string, string> planetOf;
 
+        /// <summary>True on a tour for the body its planets go round. Pure.</summary>
+        internal bool IsBetweenPlanets(string bodyName) => planetOf != null && planetOf(bodyName) == null;
+
         /// <summary>True on a tour for a body near a planet that no part of the flight is at then. A sample over its ground
         /// takes no turn there: right for a ship that stands on it, the one that is drawn from samples then. A sample above the
         /// ground would stay over its spot too; nothing here asks what the ship was doing. Pure.</summary>

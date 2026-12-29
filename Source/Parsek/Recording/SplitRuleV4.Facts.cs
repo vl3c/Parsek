@@ -107,7 +107,7 @@ namespace Parsek
                 Lan = lan, ArgPe = argPe, MeanAnomalyAtEpoch = m0, RotationPeriod = rotation,
             };
 
-        // Version 4's own constant (design 3.1, REACHES). A later table is version 5.
+        // Version 4's own constant (design 3.1, REACHES). Version 5 reads the running game's bodies (SplitRuleV4.Bodies.cs).
         private static readonly Body[] BodyTable =
         {
             B("Sun", 0, 261600000, 600000, double.PositiveInfinity, 1.1723328e18, null, double.NaN, double.NaN, 0, 0, 0, 0, 432000),
@@ -129,29 +129,21 @@ namespace Parsek
             B("Eeloo", 16, 210000, 0, 1.1908294e8, 7.4410815e10, "Sun", 90118820000, 0.26, 6.15, 50, 260, 3.14, 19460),
         };
 
-        /// <summary>The frozen table's row for <paramref name="name"/> (Kerbol reads as the Sun);
-        /// unknown -> not Known.</summary>
+        // In this file, below the table: static fields of a partial class are set in the order of one file only.
+        private static readonly BodySystem StockSystem = new BodySystem(BodyTable);
+
+        /// <summary>The body called <paramref name="name"/> (Kerbol reads as the Sun) in the frozen table, or in the running game
+        /// while a version-5 line is judged (<see cref="VersionOwnBodies"/>); unknown -> not Known.</summary>
         internal static Body BodyOf(string name)
         {
             if (string.IsNullOrEmpty(name)) return default(Body);
             if (name == "Kerbol") name = "Sun";
-            for (int i = 0; i < BodyTable.Length; i++)
-                if (string.Equals(BodyTable[i].Name, name, StringComparison.Ordinal)) return BodyTable[i];
-            return default(Body);
+            return Bodies.Of(name);
         }
 
-        internal static string BodyNameOfIndex(int index)
-        {
-            for (int i = 0; i < BodyTable.Length; i++)
-                if (BodyTable[i].Index == index) return BodyTable[i].Name;
-            return null;
-        }
+        internal static string BodyNameOfIndex(int index) => Bodies.NameOfIndex(index);
 
-        internal static IEnumerable<Body> ChildrenOf(string parent)
-        {
-            for (int i = 0; i < BodyTable.Length; i++)
-                if (string.Equals(BodyTable[i].Parent, parent, StringComparison.Ordinal)) yield return BodyTable[i];
-        }
+        internal static IEnumerable<Body> ChildrenOf(string parent) => Bodies.ChildrenOf(parent);
 
         // ------------------------------------------------------------------ fact types
 
@@ -753,7 +745,7 @@ namespace Parsek
             double mu = body.GravParameter;
             bool closed = c.Closed && c.ApoapsisRadius <= body.SoiRadius;
             double horizon = closed ? Period(c, mu)
-                : EscapeHorizonSeconds * (body.Name == "Sun" ? SunHorizonFactor : 1.0);
+                : EscapeHorizonSeconds * (body.Parent == null ? SunHorizonFactor : 1.0);
             if (double.IsNaN(horizon) || horizon <= 0) return false;
             var children = new List<EncounterChild>();
             foreach (Body k in ChildrenOf(body.Name))

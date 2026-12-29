@@ -19,18 +19,13 @@ const RS = () => (mode == "ex" ? RE : RN);
 let whole = null;
 const asleep = () => !whole || $("vS").hidden;
 // ---- drawing helpers
-function kep(M, e) {
-  let E = M;
-  for (let i = 0; i < 14; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-  return E;
-}
 function pos(mu, r1, r2, s) {
   const a = (r1 + r2) / 2,
     e = Math.abs(r1 - r2) / (r1 + r2),
     out = r1 <= r2;
   let M = TAU * (s / per(mu, a));
   if (!out) M += Math.PI;
-  const E = kep(mod(M, TAU), e),
+  const E = kepE(mod(M, TAU), e),
     x = a * (Math.cos(E) - e),
     y = a * Math.sqrt(1 - e * e) * Math.sin(E);
   return out ? [x, y] : [-x, -y];
@@ -443,7 +438,7 @@ function frCross(c, { i, r, s }) {
     e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2);
   const tr = (f) => {
     const M = Math.PI * f + (out ? 0 : Math.PI),
-      Ek = kep(M, e),
+      Ek = kepE(M, e),
       nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(Ek / 2), Math.sqrt(1 - e) * Math.cos(Ek / 2)),
       u = mod(nu - (out ? 0 : Math.PI), TAU) || 0,
       rr = at * (1 - e * Math.cos(Ek));
@@ -757,6 +752,7 @@ function newBodies() {
       ).join("")),
   );
   matrix();
+  for (const e of [$("ex"), $("ex").previousElementSibling]) e.hidden = larger(); // their heights are for stock
   if (![A, Z].every((s) => O[s.b])) return use(EX[0]());
   for (const s of [A, Z]) for (const k of ["h", "hi"]) s[k] = Math.min(hmax(s.b), Math.max(hmin(s.b), s[k]));
   apart();
@@ -874,7 +870,7 @@ function sync(skip) {
   );
   $("ex")
     .querySelectorAll("button")
-    .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
+    .forEach((b, i) => b.setAttribute("aria-pressed", !larger() && ttl(EX[i]()) == ttl(cur)));
 }
 const now2 = () =>
     A.g
@@ -883,7 +879,7 @@ const now2 = () =>
         ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn)
         : make(A.b, A.h, Z.b, Z.h),
   EX = [
-    () => make("Kerbin", 100, "Mun", 20),
+    () => make("Kerbin", O.Kerbin.lo, "Mun", O.Mun.lo),
     () => pad("Kerbin", [150, 150]),
     () => pad("Kerbin", [203, 215], 0.1, 90),
     () => pad("Kerbin", [150, 150], 5),

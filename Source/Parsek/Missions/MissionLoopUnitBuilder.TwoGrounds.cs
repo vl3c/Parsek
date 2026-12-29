@@ -21,7 +21,7 @@ namespace Parsek
                 return null;
             MoonTrip aboutTheMoon = trip;
             aboutTheMoon.TouchesPlanet = false;
-            if (TurnToMoon(aboutTheMoon, pieces, request.Bodies, out _, out _)?.AnyTime == true)
+            if (TurnToMoon(aboutTheMoon, pieces, request.Bodies, out _, out _, limits: request.Limits)?.AnyTime == true)
             {
                 reason = "the moon takes its ground along";
                 return null;

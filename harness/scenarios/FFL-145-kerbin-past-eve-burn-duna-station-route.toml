@@ -1,0 +1,146 @@
+schema = 1
+id = "FFL-145-kerbin-past-eve-burn-duna-station-route"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE FLIES THE BIG BURN MADE FAR FROM ANY PLANET, AND DOCKS WITH THE REAL STATION, TWICE.
+# AUTHORED 2026-12-28, LIVE-PROVEN the same day: `2026-12-28_2308` PASS at the first attempt (00ae4e7a5d) (todo ROUTES-KEEP-RULES-OF-1-0-6).
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 14; owner 2026-12-23 21:04: the same rules for loops and routes): a route
+# makes the burn as it was flown. One that ran before the update does so from its next launch (unit tests,
+# `RouteRules107HandOverTests`).
+#
+# THE FLIGHT IS MADE UP. `kerbin-past-eve-burn-duna-station` of `ForgedFlights`: from the pad, a pass of Eve, 840 m/s round the Sun,
+# dock 60 km over Duna, 10 LiquidFuel handed over. The preset `forged-kerbin-past-eve-burn-duna-station` (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` and stands the station in the save, pid 2710512000, a tank of 660 of 720 LiquidFuel, a port and a
+# probe core.
+#
+# THE DRIVE: make and start the route on the pad and jump over the launch and the pass of Eve; from the Space Center warp over the
+# burn to just before the dock, see the ship dock from beside the station; the same dock one launch later.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): docks 106251191.72 and 133159077.43.
+#
+# WHAT IT PROVES: 1. the burn is part of the path (`farBurn=` on the unit's line). 2. the drawn ship reaches the live station twice
+# (`dock reached ... ghostToStation=` under 100 m). 3. 10 LiquidFuel come out of the ship each time, once.
+# A RED MEANS: at `farBurn=`, the route leaves the burn out; at `dock reached`, the ship is drawn off the live station; at `FIRED`,
+# the route's clock and the drawn flight went apart.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the steps of FFL-92; no other route has a burn far from any planet.
+#   2 explicit-UT waits only.                  3 dwells: 20 s at 1x at each dock.
+#   4 the warps of FFL-92.                     5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator; expected wall about 500 s. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "A made-up flight (preset forged-kerbin-past-eve-burn-duna-station) from the pad past Eve and with a big burn round the Sun to a station round Duna, run as a supply route: it makes the burn and docks with the real station twice, 10 LiquidFuel each time."
+instanceProfile = "stock-minimal"
+tags = ["FFL-145", "flown", "forged-flight", "logistics", "route", "tour", "burn", "station", "docking", "kerbin", "eve", "duna"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-past-eve-burn-duna-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "create", tree = "89ba46d328913626191a0488d68ed65a", name = "FFL145 Eve Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL145 Eve Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl145-active" }, expect = "OK" },
+  # The first part of the flight is jumped over from the pad, for a jump beside the station would move it on its orbit; the
+  # last 100 days, with the burn 48 days before the dock, are flown.
+  { cmd = "TimeJump", args = { ut = "97611252" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Dock 1, 106251191.72, seen from the station.
+  { cmd = "WarpToUT", args = { ut = "106239191", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "106250791", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl145-near1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "106251178", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "106251198", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl145-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  # The same for the next launch.
+  { cmd = "SaveGame", args = { name = "ffl145-between" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl145-between", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "124519137" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # Dock 2, 133159077.43, seen from the station.
+  { cmd = "WarpToUT", args = { ut = "133147077", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "133158677", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl145-near2" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "133159063", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "133159087", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl145-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D11 = ["reaim-lambert", "station-phase-lock"]
+D14 = ["kerbin", "eve", "duna", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 5, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=89ba46d328913626191a0488d68ed65a route=[^ \\r\\n]+ name='FFL145 Eve Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL145 Eve Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "tree=89ba46d328913626191a0488d68ed65a tour=Kerbin\\*2-Eve-Duna\\*1 farBurn=840m/s@46452542 recordings=2 of 2 ",
+  "station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=50639011\\.82 ",
+  "(?s)MISSIONMARK label=ffl145-near1 (?:(?!MISSIONMARK label=ffl145-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=(?:106251191|106251192|106251193)(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl145-near1 (?:(?!MISSIONMARK label=ffl145-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
+  "(?s)MISSIONMARK label=ffl145-near1 (?:(?!MISSIONMARK label=ffl145-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=50639011\\.82 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl145-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL145 Eve Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl145-near2 (?:(?!MISSIONMARK label=ffl145-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=(?:1331590[6-7][0-9]|13315908[0-5])(?:\\.[0-9]+)?",
+  "(?s)MISSIONMARK label=ffl145-near2 (?:(?!MISSIONMARK label=ffl145-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station D pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
+  "(?s)MISSIONMARK label=ffl145-near2 (?:(?!MISSIONMARK label=ffl145-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=50639011\\.82 [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=ffl145-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL145 Eve Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "its station is not timed past other planets: ",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

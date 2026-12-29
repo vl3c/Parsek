@@ -166,15 +166,11 @@ namespace Parsek
             /// <summary>The row draws no ghost: unticked, suppressed, no data, its anchor not loaded.</summary>
             NotDrawn,
 
-            /// <summary>High warp hides the row now, and nothing says when that ends.</summary>
+            /// <summary>High warp hides the row now, or keeps its newest copy alone, and nothing says when that ends.</summary>
             WarpHidden,
 
             /// <summary>The copy cap drops that launch's copy.</summary>
             PastCopyCap,
-
-            /// <summary>The row started without it (a warp went over its start): the engine builds only
-            /// the newest launch's copy, so this one is never built.</summary>
-            SkippedAtStart,
 
             /// <summary>Its ended copy waited long enough for a copy that does not become ready.</summary>
             WaitedTooLong,
@@ -182,7 +178,7 @@ namespace Parsek
             /// <summary>The row starts within the look-ahead.</summary>
             NotStarted,
 
-            /// <summary>The copy exists, or is the newest one and is built this frame.</summary>
+            /// <summary>The copy exists or is built this frame.</summary>
             Live
         }
 
@@ -195,13 +191,12 @@ namespace Parsek
         /// <summary>
         /// The single decision of <see cref="NextRowCopy"/> for one row of a self-overlapping mission: what
         /// the engine does with launch <paramref name="cycle"/>'s copy of it, in the engine's own terms (the
-        /// trimmed window, the spacing the row is drawn with, only the newest launch spawned).
-        /// <paramref name="inSlot"/> / <paramref name="inOverlapList"/> say where that copy is now, if
-        /// anywhere. Pure.
+        /// trimmed window, the spacing the row is drawn with, every launch under way drawn up to the cap).
+        /// <paramref name="inSlot"/> says that the copy has the row's slot now. Pure.
         /// </summary>
         internal static NextRowCopy DecideNextRowCopy(
             in LoopUnit unit, int memberIndex, IPlaybackTrajectory member, long cycle, double currentUT,
-            bool rowDrawn, bool suppressGhosts, float warpRate, bool inSlot, bool inOverlapList)
+            bool rowDrawn, bool suppressGhosts, float warpRate, bool inSlot)
         {
             double start = unit.MemberStartUT(memberIndex, member.StartUT);
             double end = unit.MemberEndUT(memberIndex, member.EndUT);
@@ -230,9 +225,7 @@ namespace Parsek
             if (hasFall && IsFallCopyPastCap(cycle, OldestDrawnFallCycle(newest)))
                 return NextRowCopy.PastCopyCap;
             // At high warp a row keeps the newest copy alone.
-            return cycle == newest || inSlot || (inOverlapList && !suppressGhosts)
-                ? NextRowCopy.Live
-                : NextRowCopy.SkippedAtStart;
+            return cycle == newest || inSlot || !suppressGhosts ? NextRowCopy.Live : NextRowCopy.WarpHidden;
         }
     }
 }

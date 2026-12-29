@@ -54,6 +54,10 @@ namespace Parsek
             }
         }
 
+        /// <summary>One set of engines or covers of a booster (<c>GhostMeshSwitches.AddEngineSets</c>): each line
+        /// is the name of an object of the model and whether the player left it on.</summary>
+        private static readonly PublicKeys EngineSet = new PublicKeys();
+
         /// <summary>
         /// One list for every module, not one per module name: the ghost builder finds many modules by
         /// the class of the prefab's module, which a mod may derive and rename. The node of every
@@ -68,10 +72,12 @@ namespace Parsek
                 "deployState", "deployPercent", "deploy", "aeroDeployAngle", "deployAngle", "isDeployed",
                 "isDamaged", "LegExtension",
                 // Parachutes.
-                "persistentState", "reverseOrientation", "size", "originalSize", "caseId",
+                "persistentState", "reverseOrientation", "size", "originalSize", "caseId", "depState", "currentArea",
                 // Lamps.
                 "isOn", "isBlinking", "blinkRate", "lightR", "lightG", "lightB", "movementTransformName",
-                "rotationAngle", "pitchAngle",
+                "rotationAngle", "pitchAngle", "lampOn", "lightRangeOverride", "spotAngleOverride",
+                // Aviation Lights: how a lamp was set up in the editor.
+                "Color", "Intensity", "Range", "spotLight", "FlashOn", "FlashOff", "Interval",
                 // Shrouds, fairings, decouplers, structural nodes.
                 "isJettisoned", "activejettisonName", "shroudHideOverride", "fsm", "nArcs", "visibilityState",
                 "spawnState", "showMesh", "parsekStructureShown", "NodeSetIdx", "isDecoupled",
@@ -92,7 +98,10 @@ namespace Parsek
                 // model and its extra meshes (GhostAttachedMeshes), the side a gear is mounted on.
                 "selectedObject", "selectedTexture", "isSideA", "selectedIndex", "toggleSoot", "numSegments",
                 "bladeNumber", "bladeLengthSlider", "engineLengthSlider", "invertMotion", "numModel", "transformsVisible",
-                "CurrentSelection", "IsActive", "greeblesActive",
+                "CurrentSelection", "IsActive", "greeblesActive", "activeEngineType",
+                // A test weight's size, a balloon's, the turns a control surface leaves out.
+                "baseDiameter", "height", "minAtmoPressure", "maxAtmoPressure", "minScale", "maxScale",
+                "ignorePitch", "ignoreYaw", "ignoreRoll",
                 // A B9 clip, a wind turbine's head, a fusion engine's glow, indicator lamps.
                 "animationState", "savedRotation", "currentModeIndex", "CurrentCharge", "status", "color", "slot",
                 "blinkEnabled", "onMillis", "offMillis",
@@ -107,7 +116,9 @@ namespace Parsek
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
                 "referenceDiameter", "canopyCount", "depState", "time"))
             .With("CHUTE", new PublicKeys("chuteID", "modelID"))
-            .With(StoredParts, new PublicKeys().With("STOREDPART", new PublicKeys("partName")));
+            .With(StoredParts, new PublicKeys().With("STOREDPART", new PublicKeys("partName")))
+            .With("State", new PublicKeys().With("Keys", new PublicKeys("key"))
+                .With("Values", new PublicKeys().With("ValueType", EngineSet)));
 
         /// <summary>What an inventory holds. Kept of a kerbal alone, whose packs are drawn by it
         /// (<c>GhostVisualBuilder.ResolveEvaPackModels</c>); a craft's cargo stays at home.</summary>
@@ -116,7 +127,7 @@ namespace Parsek
         internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "root").PlacedBy("CoM")
             .With("CTRLSTATE", new PublicKeys("mainThrottle"))
             .With("PART", new PublicKeys("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
-                    "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")
+                    "attm", "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")
                 .With("PARTDATA", new PublicKeys("pos", "rot", "tpersID"))
                 .With("RESOURCE", new PublicKeys("name", "amount", "maxAmount"))
                 .With("MODULE", Module));
@@ -131,6 +142,8 @@ namespace Parsek
             internal bool HasDecals;
             /// <summary>A mod builds the part's mesh from this module's values (<see cref="IsShape"/>).</summary>
             internal bool HasShape;
+            /// <summary>It is the module that keeps <see cref="EngineSet"/>s.</summary>
+            internal bool HasEngineSets;
         }
 
         private readonly byte[] text;
@@ -224,7 +237,7 @@ namespace Parsek
             else if (open[open.Count - 1].Keys != null)
             {
                 string name = Text(nameStart, nameStart + nameLength);
-                if (name != StoredParts || kerbal)
+                if ((name != StoredParts || kerbal) && (name != "State" || open[open.Count - 1].HasEngineSets))
                     open[open.Count - 1].Keys.Nodes.TryGetValue(name, out frame.Keys);
                 if (frame.Keys == Part)
                     kerbal = false;
@@ -269,16 +282,18 @@ namespace Parsek
             Trim(ref valueStart, ref end);
             string key = Text(start, keyEnd);
             if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key))
-                && !(frame.HasDecals && IsDecal(key)) && !frame.HasShape)
+                && !(frame.HasDecals && IsDecal(key)) && !frame.HasShape && frame.Keys != EngineSet)
                 return;
             string value = Text(valueStart, end);
-            if (frame.HasShape && !frame.Keys.Values.Contains(key) && !IsShape(key, value))
+            if (frame.HasShape && !frame.Keys.Values.Contains(key) && !IsShape(key, value)
+                || frame.Keys == EngineSet && value != "True" && value != "False")
                 return;
             if (frame.Keys == Module && key == "name")
             {
                 frame.Also = FieldsOf(value);
                 frame.HasDecals = value == DecalModule;
                 frame.HasShape = RacePayloadLimits.IsProceduralShapeModule(value);
+                frame.HasEngineSets = value == EngineSetModule;
                 open[open.Count - 1] = frame;
             }
             // Stock's reader ends a value at either.
@@ -287,7 +302,7 @@ namespace Parsek
             // A name is a name, also one that reads like a number.
             if (key != "name" && (frame.HasShape
                 ? RacePayloadLimits.HoldsBadShapeNumber(key, value)
-                : RacePayloadLimits.HoldsBadNumber(value)))
+                : RacePayloadLimits.HoldsBadNumber(key, value)))
             {
                 if (frame.Keys.Places.Contains(key))
                     Reason = ReasonBadNumber;
@@ -308,6 +323,9 @@ namespace Parsek
         /// <summary><c>GhostMeshSwitches.TundraSoot</c>; this module may not name the Ghost module.</summary>
         private const string DecalModule = "ModuleTundraSoot";
 
+        /// <summary><c>GhostMeshSwitches.StarshipEngineSet</c>.</summary>
+        private const string EngineSetModule = "ModuleSEPProceduralEngineGUI";
+
         /// <summary>The two values <c>GhostMeshSwitches</c> reads per decal: whether it is on, and its picture.</summary>
         private static bool IsDecal(string key)
         {
@@ -318,10 +336,13 @@ namespace Parsek
         /// <summary>
         /// What a procedural part's shape is saved as: some hundred sizes, offsets and switches, which each
         /// version of the three mods names anew, so all of a module's numbers and yes/no values are kept.
-        /// Of its text only the names of a shape, a bell or a paint (<see cref="ShapeNames"/>).
+        /// Of its text only the names of a shape, a bell or a paint (<see cref="ShapeNames"/>). What the player
+        /// wrote on a text decal stays at home, also when it is a number.
         /// </summary>
         private static bool IsShape(string key, string value)
         {
+            if (key == "text")
+                return false;
             if (ShapeNames.Contains(key) || value == "True" || value == "False")
                 return true;
             foreach (char c in value)
@@ -334,7 +355,12 @@ namespace Parsek
 
         private static readonly HashSet<string> ShapeNames = new HashSet<string>(StringComparer.Ordinal)
         {
-            "shapeName", "textureSet", "selectedShape", "selectedBellName", "fairingTextureSet", "mode", "shapePreset"
+            "shapeName", "textureSet", "selectedShape", "selectedBellName", "fairingTextureSet", "mode", "shapePreset",
+            // Procedural Tiled Heatshield, Conformal Decals, then the flag on a Decoupler Shroud, whose
+            // paint is a textureName too.
+            "pattern", "finish", "hullForm", "rccMode", "textureName",
+            "flagUrl", "fontName", "fillColor", "outlineColor",
+            "shroudFlagURL"
         };
 
         private static HashSet<string> FieldsOf(string moduleName)

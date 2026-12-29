@@ -27,6 +27,13 @@ namespace Parsek
     /// while a current OR a completed comet sample names that comet
     /// (<c>GetCompletedContracts</c>).</item>
     /// </list>
+    /// <para>One mod's type carries one too, <c>StnSciContract</c> of Station Science 2.6.2.1 (read
+    /// from its source): the experiment and the body, but only on the FIRST contract of the pair,
+    /// the one that pays the mod's first-time bonus (30 times the funds). The mod calls a contract
+    /// first while no completed contract of the pair exists and never has two of a pair offered or
+    /// active at once, so that offer is paid once per career. A later repeat has no key. A saved
+    /// node does not say which one it is, so only the live reader answers
+    /// (<see cref="ContractGoalKeyReader"/>).</para>
     /// <para>Every other type gets no key: either its ContractID already names the goal (part
     /// test ONCEPERPART / BODYANDSITUATION, science collection, the Breaking Ground science
     /// contracts), or stock offers the same goal again (grand tour, rescue, tourism, satellite,
@@ -45,6 +52,9 @@ namespace Parsek
         internal const string PlantFlagType = "PlantFlag";
         internal const string CometSampleType = "CometSampleContract";
 
+        /// <summary>Station Science's contract (<c>StationScience.Contracts.StnSciContract</c>).</summary>
+        internal const string StationExperimentType = "StnSciContract";
+
         /// <summary>The <c>ContractPrestige.Significant</c> value stock saves as <c>prestige</c>.</summary>
         internal const int SignificantPrestige = 1;
 
@@ -57,7 +67,8 @@ namespace Parsek
         {
             return string.Equals(contractTypeName, ExplorationType, StringComparison.Ordinal)
                 || string.Equals(contractTypeName, PlantFlagType, StringComparison.Ordinal)
-                || string.Equals(contractTypeName, CometSampleType, StringComparison.Ordinal);
+                || string.Equals(contractTypeName, CometSampleType, StringComparison.Ordinal)
+                || string.Equals(contractTypeName, StationExperimentType, StringComparison.Ordinal);
         }
 
         /// <summary>Exploration: one token per (milestone type, body index); null when none.</summary>
@@ -89,6 +100,15 @@ namespace Parsek
             if (cometPersistentId == 0)
                 return null;
             return Compose(CometSampleType, new[] { "comet@" + cometPersistentId.ToString(IC) });
+        }
+
+        /// <summary>Station Science: the experiment part and the body; null when either is unknown
+        /// or a contract of the pair is already completed (a repeat, at normal pay).</summary>
+        internal static string ForStationExperiment(string experimentPart, int bodyIndex, bool pairCompleted)
+        {
+            if (pairCompleted || string.IsNullOrEmpty(experimentPart) || bodyIndex < 0)
+                return null;
+            return Compose(StationExperimentType, new[] { Clean(experimentPart) + "@" + bodyIndex.ToString(IC) });
         }
 
         /// <summary>
@@ -128,6 +148,8 @@ namespace Parsek
                         return null;
                     return ForPlantFlag(prestige, index);
                 }
+                case StationExperimentType:
+                    return null; // the node does not say whether it is the pair's first contract
                 default:
                 {
                     uint pid;

@@ -567,7 +567,8 @@ namespace Parsek.Rendering
                     spinning: false).ghostRot;
             }
 
-            pose = new AnchorPose(worldPos, rotation, sectionIndex, recording?.RecordingId);
+            pose = new AnchorPose(worldPos, rotation, sectionIndex, recording?.RecordingId,
+                attitudeIsGuessed: !TrajectoryMath.HasOrbitalFrameRotation(segment) && !TrajectoryMath.IsSpinning(segment));
             return IsFinite(worldPos);
         }
 

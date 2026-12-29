@@ -1,0 +1,122 @@
+schema = 1
+id = "PP-94-decoupler-shroud-staging-replay"
+tier = "operator"
+# DECOUPLER SHROUD: A STAGING AND ITS REPLAY (todo DECOUPLER-SHROUD-SUPPORT).
+#
+# THE HOST. `eva2-lko-shroud` (harness/tools/build_eva2_lko_shroud.py) on modded-procedural:
+# Kerbal X (pid 3620499050) in orbit, its TD-25 (pid 2833781794) carrying a shroud of three
+# shells around the heat shield and the foot of the pod, the Kerbal X Probe (pid 2614652043)
+# 16 m beside it.
+#
+# THE ACTS.
+#   1. Kerbal X is recorded from UT 424 and decoupled at UT 450. The TD-25 leaves with the lower
+#      stage, and the mod throws the shells by itself because the part above it is gone.
+#   2. Rewind-to-Launch, the probe focused, the ghost watched at 20 m (GA-1's road): one picture
+#      with the shroud on, two after the staging. No shroud may stand on either part then.
+#
+# WHAT THE LOG PROVES. In the replay the shroud is built for the TD-25 of the watched ghost and
+# the TD-25 leaves that ghost at the staging. The pictures are for a person to look at. Heading 180
+# has the Sun behind the camera; at 0 the ship shows its dark side.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: GA-1's host and road, one
+# recording. (2) Explicit-UT waits only. (3) 46 s recorded, about 36 s replayed at 1x. (4)/(5) No
+# burns, no coasts. (6) retry "none". (7) Recording count pinned at 2. (8)
+# Tier: operator (modded install). (9) flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-28: `2026-12-28_1757` PASS attempt 1.
+description = "LIVE-PROVEN 2026-12-28 (todo DECOUPLER-SHROUD-SUPPORT): on eva2-lko-shroud with Decoupler Shroud installed, Kerbal X is recorded through a decouple that throws its three-shell shroud, committed and rewound; its replay, watched at 20 m, shows the shroud before the staging and none after it."
+instanceProfile = "modded-procedural"
+tags = ["ghost-visual", "modded-procedural", "decoupler-shroud", "decouple", "rewind-to-launch", "watch-mode",
+        "screenshots", "PP-94", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-shroud"
+injectedRecordings = "none"
+craft = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the shape line is verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # (1) The staging.
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp94-real-before" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "450", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "decouple", part = "Decoupler.2" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "454", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp94-real-after" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  # (2) The replay, from the probe.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "pp94-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "pp94-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp94-replay" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "5" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}", distance = "20", pitch = "10", heading = "180" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "440", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp94-replay-before" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "453", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp94-replay-after" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "460", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "pp94-replay-apart" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "pp94-replay-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Kerbal X and the lower stage.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.2' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # A ghost of the TD-25 with its shroud. The shaped copy outlives a scene change, so the line is
+  # written once, by the first ghost after the commit.
+  "committree committed=true[\\s\\S]*?ProceduralShape built part='Decoupler\\.2' pid=2833781794 kind=DecouplerShroud shroud=yes copy=#",
+  # The replay: the TD-25 leaves the watched ghost at the staging.
+  "MISSIONMARK label=pp94-replay ut=[\\s\\S]*?\\[GhostPartEvents\\] apply family=Decoupled surface=visibility rec=[0-9]+ pid=2833781794 applied=[1-9][\\s\\S]*?MISSIONMARK label=pp94-replay-done ",
+  "enterwatchmode camera framing set: index=[0-9]+ distance=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "ProceduralShape failed part=",
+  "invokerewindtolaunch (?:refused|failed)",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

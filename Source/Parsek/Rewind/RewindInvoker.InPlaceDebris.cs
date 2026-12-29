@@ -646,6 +646,7 @@ namespace Parsek
                 string name = v.vesselName ?? "<unnamed>";
                 // Stock contracts must not read the strip as the vessel being lost.
                 ParsekRemovalContractGuard.NoteRemoval(v, v.id, v.persistentId, "Re-Fly debris strip");
+                FrozenCrewKeeper.Release(v, "Re-Fly debris strip");
                 try
                 {
                     using (SuppressionGuard.Crew())

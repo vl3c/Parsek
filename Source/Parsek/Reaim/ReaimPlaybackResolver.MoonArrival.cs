@@ -188,9 +188,9 @@ namespace Parsek.Reaim
                 {
                     double later = plan.LandingHold.HoldSeconds(window, psi);
                     double cost = CostOfArriving(later);
-                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(psi, later))
+                    if (!(cost <= LandingAim.MostExtra(plan.LandingHold)) || !fly(psi, later))
                         continue;
-                    landing = new LandingAim.Window { PsiDeg = psi, WaitSeconds = later, AimCost = cost };
+                    landing = new LandingAim.Window { PsiDeg = psi, WaitSeconds = later, AimCost = cost, Limits = plan.LandingHold.Limits };
                     arrivalTurnDeg = psi;
                     laterSeconds = later;
                     return true;
@@ -201,9 +201,9 @@ namespace Parsek.Reaim
                 {
                     double later = plan.LandingHold.HoldSeconds(window, only[i]);
                     double cost = CostOfArriving(later);
-                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(null, later))
+                    if (!(cost <= LandingAim.MostExtra(plan.LandingHold)) || !fly(null, later))
                         continue;
-                    landing = new LandingAim.Window { TurnsTheWayIn = true, PsiDeg = only[i], WaitSeconds = later, AimCost = cost };
+                    landing = new LandingAim.Window { TurnsTheWayIn = true, PsiDeg = only[i], WaitSeconds = later, AimCost = cost, Limits = plan.LandingHold.Limits };
                     arrivalTurnDeg = only[i];
                     laterSeconds = later;
                     return true;
@@ -279,9 +279,9 @@ namespace Parsek.Reaim
                 {
                     double later = hold.HoldSeconds(window, psi);
                     double cost = (reach == MoonReach.CheapBurn ? aim.Meets(psi) : aim.Reaches(psi)) ? costOfArriving(later) : double.PositiveInfinity;
-                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(jumps ? (double?)null : psi, later))
+                    if (!(cost <= LandingAim.MostExtra(hold)) || !fly(jumps ? (double?)null : psi, later))
                         continue;
-                    l = new LandingAim.Window { TurnsTheWayIn = jumps, PsiDeg = psi, WaitSeconds = later, AimCost = cost };
+                    l = new LandingAim.Window { TurnsTheWayIn = jumps, PsiDeg = psi, WaitSeconds = later, AimCost = cost, Limits = hold.Limits };
                     turnDeg = psi;
                     laterBy = later;
                     return true;

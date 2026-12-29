@@ -5,7 +5,7 @@ STANDING
 	playerId = p_22222222222222222222222222222222
 	exportedRealTime = 2026-12-22T19:30:00Z
 	prevSeq = 2
-	prevHash = 96bcf6bb7e27627699eb012570af67b395b88a709c8aeb6e4d39992f973cdd12
+	prevHash = fda1426347bd2c1fc2d82f76c3a8fdde49f27e26af0a35fa62e21a0bdcd2985d
 	frontierUT = 186300
 	LOOK
 	{
@@ -22,7 +22,7 @@ STANDING
 			startUT = 185900
 			endUT = 186300
 			prec = 6a2a2794e843cdb6
-			ghost = b9ca06ea87ecc392
+			ghost = e1d7727d9fa5cc29
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -33,7 +33,7 @@ STANDING
 			startUT = 70000
 			endUT = 70400
 			prec = 7b5feb3de93d848f
-			ghost = 72b4834b53ce4202
+			ghost = 5edffe37569a1123
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -44,7 +44,7 @@ STANDING
 			startUT = 1000
 			endUT = 9000
 			prec = 106d2e5c7d74c741
-			ghost = 93a29017a0e2485c
+			ghost = 803cd6c6eb270f17
 			recordingFormatVersion = 2
 			recordingSchemaGeneration = 4
 		}
@@ -54,20 +54,20 @@ STANDING
 		TREE
 		{
 			id = tree-bob-hop
-			hash = 652eca46f9307ff7
-			proof = 35c04f523e5c105b7da13b034baa3aeac248870e2809430c4f3fb92cc943d20e
+			hash = ef5133c22cb16dc2
+			proof = 78e10705fb80f1179d990160ec7612eea8c4a8e723c6f6fb45db28dede6a74c4
 		}
 		TREE
 		{
 			id = tree-bob-lander
-			hash = e277caf1183b21ee
-			proof = cb4572c108d33e3bcd56aadc2e5534bba3127838dd4891556b5d5af835b3b6d3
+			hash = 325a622072a886e5
+			proof = 6f2a00e5b23c13ba11de408381b46a0dcdcf68db9674fd60c7044e75dcbcb0bb
 		}
 		TREE
 		{
 			id = tree-bob-station
-			hash = 555a3282e066cb9c
-			proof = b19417b486ffc0c9c6b74859d8eaf9600ae098752f199269b7e153e2920a9e92
+			hash = c178bf102c2ca184
+			proof = f480ef84cd44290e4cdac716747b84be4642e36574f88b2e4063461ed2b64753
 		}
 	}
 	MILESTONES
@@ -163,4 +163,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2517 fb15365d93f62575b03a7cec80f12222c7848e635bafd9d640f093bf82765b23
+// parsek-proof 2517 3a5eed6a9969205fae23138d7802f8e92dbb3eec485b394be10b01eb4d02224c

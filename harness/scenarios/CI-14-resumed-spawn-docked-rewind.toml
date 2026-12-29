@@ -14,7 +14,9 @@
 #      and `Dock-merge superseded 0 committed terminal spawn(s): absorbedPid=2710524000`
 #      (forbidden) in its place;
 #   2. after the rewind: `Claimed vessel hold ghost shown: pid=2710524000` with a UT inside the
-#      recording, 345 to 355.5 (forbidden), and so no new one after 355.5 (required).
+#      recording, 345 to 355.5 (forbidden). Since 2026-12-29 it is forbidden after 355.5 too: the
+#      recording's own ghost coasts on to the dock, and the two were drawn at once there (todo
+#      LANDED-SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT).
 # `covered-by-recording-node` read the link before the fix as well. It is here as the proof that
 # the flight scene was entered while the recording played, without which 2 would say nothing.
 #
@@ -34,7 +36,7 @@
 #   2. Rewind to Launch of that flight: it lands 15 s before it, at UT ~343, and the tug is held
 #      for the dock;
 #   3. into flight on the watcher ship before UT 355: the tug's recording plays, alone;
-#   4. after it ends the stand-in ghost takes over until the replayed dock at ~405, and one
+#   4. after it ends its ghost coasts on until the replayed dock at ~405, and one
 #      docked stack is spawned at the end, ~415.
 #
 # READING A RED. No covered-by-recording-node line and `MISSIONMARK label=ci14-flight ut=` past
@@ -47,7 +49,8 @@
 # recording and the flight's two, three when the recorder CommitTree re-takes got two frames in
 # (ASR-9); (8) operator until flown; (9) owed.
 #
-# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_1958`, PASS, 191 s wall).
+# STATUS: LIVE-PROVEN 2026-12-25 (`2026-12-25_1958`, PASS, 191 s wall). Changed 2026-12-29 as
+# point 4 says; that form PASS `2026-12-29_0550`, 200 s wall.
 # =============================================================================
 schema = 1
 id = "CI-14-resumed-spawn-docked-rewind"
@@ -125,9 +128,8 @@ required = [
   "invokerewindtolaunch complete [\\s\\S]*?loadgame focus pid=2710522000 ",
   # 3: in flight while the tug's recording plays (the proof that the window was seen).
   "invokerewindtolaunch complete [\\s\\S]*No ghost node for key=chain:2710524000 vessel=\"DKN Tug\": covered-by-recording-node",
-  # THE SECOND HALF OF THE FIX: the stand-in ghost comes only when the recording has ended.
-  "invokerewindtolaunch complete [\\s\\S]*Claimed vessel hold ghost shown: pid=2710524000 name='DKN Tug' [^\\r\\n]* UT=(?:355\\.[5-9]|35[6-9]\\.|3[6-9][0-9]\\.|40[0-9]\\.)[0-9]+ from=",
-  "MISSIONMARK label=ci14-flight [\\s\\S]*Claimed vessel hold ghost released: pid=2710524000 name='DKN Tug' reason=claimed ",
+  # The recording's own ghost coasts on to the replayed dock, and the stand-in ghost stays away.
+  "MISSIONMARK label=ci14-flight [\\s\\S]*?Ghost coasts past its end for the later recording: #[0-9]+ \"DKN Tug\" [\\s\\S]*?Continuation coast HandOver: #[0-9]+ \"DKN Tug\" [\\s\\S]*MISSIONMARK label=ci14-ended ",
   # 4: the docked stack comes back.
   "MISSIONMARK label=ci14-flight [\\s\\S]*Chain tip spawn complete: #[0-9]+ \"DKN Station\" pid=[1-9][0-9]*[\\s\\S]*MISSIONMARK label=ci14-ended ",
   "savegame name=persistent folder=\\S+ saved=true",
@@ -136,7 +138,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # Red before the fix, 1 and 2.
   "Dock-merge superseded 0 committed terminal spawn\\(s\\): absorbedPid=2710524000 ",
-  "Claimed vessel hold ghost shown: pid=2710524000 [^\\r\\n]* UT=(?:34[6-9]\\.|35[0-4]\\.|355\\.[0-4])[0-9]+ from=",
+  "Claimed vessel hold ghost shown: pid=2710524000 [^\\r\\n]* UT=(?:34[6-9]|3[5-9][0-9]|40[0-9])\\.[0-9]+ from=",
   "Claimed vessel hold ghost not drawn: pid=2710524000 ",
   # A second docked stack, or the tug on its own beside it.
   "Chain tip spawn complete: [\\s\\S]*Chain tip spawn complete: ",

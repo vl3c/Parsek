@@ -1,7 +1,8 @@
 # Split rule version 4: causal maneuver cuts (design)
 
 Status (2026-12-07): BUILT and live-proven. `SplitRuleVersionCurrent` is 4, so every flight
-committed since 2026-12-06 is cut by these rules; the three proof lanes passed on 2026-12-07 and
+committed since 2026-12-06 is cut by these rules (since 1.0.7 a flight in a system that is not stock's
+is cut by version 5, the same rules with that system's own bodies: section 13); the three proof lanes passed on 2026-12-07 and
 the fixture `mun-landing-recorded-v4` is harvested and pinned (7.3 step 5, "Flown").
 CS-7 and KSS-1 still owe their first version-4 flight, CS-5 a green one on its corrected count (todo
 PROFILE-SECTION-EDGE-UNKNOWN-ORBIT).
@@ -713,8 +714,7 @@ explain an old coast. The design closes that case by rule, not by measurement:
   table is version 4's own constant; a body whose name, radius or SOI radius does not match it
   (a modded system) is reached only by an actual SOI change. Measured 66 of 66 (section 2).
   FOUND 2026-12-28: the code compares the name alone (`SplitRuleV4.BodyOf`), so a rescaled Kerbin is
-  read with stock numbers. Version 4 stays as it is; version 5 is to close it (todo
-  RESCALED-SYSTEMS-SUPPORT).
+  read with stock numbers. Version 4 stays as it is; version 5 closes it for new flights (section 13).
 - WENT AROUND: the coast alone counts 0.75 revolutions or more (4.8.3).
 - KIND of a coast, five values: F falling (bound, periapsis in the air or under the surface); O in
   orbit (bound, clear, reaches nothing); R reaching (bound, clear, reaches a child or the parent);
@@ -2892,3 +2892,47 @@ Step 5 (flip):
   trip, the forward-gate cell, the CHANGELOG line and todo entry, the live proof lanes with
   `SplitRuleV4FixtureAlignmentTests`, a committed fixture with organized version-4 rows (6.2), the
   pass time R8 (11.4), and the `CLAUDE.md` split-predicate paragraph (7.3 step 5).
+
+## 13. Version 5: the same rules with the system's own bodies (2026-12-28)
+
+Built 2026-12-28 for 1.0.7 (owner, 2026-12-28, card "Shall I build the rest of the support for JNSQ and
+rescales?": "Yes, both parts"; todo RESCALED-SYSTEMS-SUPPORT). Proven in the 2.5 times larger test install
+of `docs/dev/plans/planet-mod-support-priority.md` section 6 by lane PP-136 (`2026-12-28_1931`).
+
+**The game rule.** A flight is divided into rows by what its burns did in the system it was flown in. The same
+flight in a system 2.5 times larger is divided at the same places. In the stock system nothing changes, and a flight
+that is already saved keeps the rows it has.
+
+**What was wrong.** Version 4 reads body sizes, orbits and SOIs from a frozen stock table and finds a body by its name
+alone. In JNSQ and in a rescale the bodies keep the stock names, so a larger Kerbin was read with stock numbers: a
+climb whose lowest point was still deep under the ground counted as an orbit (any point more than 670 km from
+the centre is above stock's air), and a coast to the Mun met nothing. A body a pack adds was not known at
+all, so a burn around one was never cut.
+
+**What version 5 is.** Every rule, number and step of version 4, with one difference: the judgment asks the
+running game for the bodies (`SplitRuleV4.Bodies.cs`). All other limits (120 s between burns, 45 s rows, 0.75
+revolutions, 0.9 of an SOI) are times of a flight or shares, so they stay.
+
+- **Which version a new row gets** (`SplitRuleV4.VersionForNewRows`): 4 when the running system is stock's, 5 when it
+  is not. It is stock's when it has the same bodies with the same parents, each within 1% of its size, air, SOI,
+  gravity and day, and on the same orbit within 1% of its size, 0.01 of its eccentricity and one degree of its
+  tilt and of its place at UT 0. So a pack that adds planets and leaves the stock ones alone gives version 5 too. With
+  no game to ask it is 4.
+- **When the bodies are read:** once, by the pass that judges the rows of a commit. A row is judged once (1.6), so the
+  numbers are not saved with the recording; a later change of the planet pack changes no saved row.
+- **When they cannot be read** the tree is held for that pass and its rows stay pending.
+- **A line with pending rows of both versions** (a flight under way when 1.0.7 was installed) is judged by the
+  running game's bodies. Its settled rows of version 4 stay as they are.
+- **A ship flown on** gets its new piece at the version of the running system, beside its older rows, whatever
+  version those have. Rows of two versions are never merged.
+- Everything said of a version-4 row elsewhere in this document (pending and organized rows, commit ends, the append of a
+  later flight, linked old tips) holds for a version-5 row: `SplitRuleV4.IsCausalVersion`. The one exception is the repair
+  of links lost by 1.0.5 (5.4): that version wrote no version-5 row.
+
+**Older builds** (1.0.3 to 1.0.6) hold a version-5 row as they hold any newer one (6.3): shown as it is, never cut
+or merged, and a ship flown on gets a new piece.
+
+**Proof** (`SplitRuleV4JudgmentTests.OwnBodies.cs`): which version stock, stock 2.5 and 10 times larger, JNSQ and stock
+with one planet more give; seven flights at stock size and 2.5 times larger through the real commit and pass, with the same
+rows, starts and roles; by the stock numbers at least three of the seven come out different; bodies that cannot be
+read; a row stamped 4 before stays 4.

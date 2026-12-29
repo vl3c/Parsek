@@ -245,7 +245,8 @@ namespace Parsek
                 Orbit o = b.orbitDriver != null ? b.orbitDriver.orbit : null;
                 var line = new GhostSampleLog.Line("body").Put("name", b.bodyName).Put("parent", o != null && b.referenceBody != b ? b.referenceBody.bodyName : null)
                     .Put("radius", b.Radius, "R").Put("mu", b.gravParameter, "R").Put("day", b.rotationPeriod, "R").Put("turn0", b.initialRotation, "R")
-                    .Put("locked", b.tidallyLocked ? 1 : 0).Put("soi", b.sphereOfInfluence, "R").Put("air", b.atmosphere ? b.atmosphereDepth : 0.0, "R");
+                    .Put("locked", b.tidallyLocked ? 1 : 0).Put("soi", b.sphereOfInfluence, "R").Put("air", b.atmosphere ? b.atmosphereDepth : 0.0, "R")
+                    .Put("turnsBelow", b.inverseRotThresholdAltitude, "R");
                 if (o != null)
                     line.Put("sma", o.semiMajorAxis, "R").Put("ecc", o.eccentricity, "R").Put("inc", o.inclination, "R").Put("lan", o.LAN, "R")
                         .Put("argpe", o.argumentOfPeriapsis, "R").Put("mna", o.meanAnomalyAtEpoch, "R").Put("epoch", o.epoch, "R");

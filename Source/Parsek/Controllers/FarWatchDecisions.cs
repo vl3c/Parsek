@@ -100,6 +100,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether the near watch asks for a takeover on this frame. A distance the engine could not read
+        /// (<see cref="IsUnknownDistance"/>) is not a far one: it asks only once the near watch no longer
+        /// waits for a reading (<paramref name="waitsForReading"/>,
+        /// <see cref="WatchModeController.WaitsForWatchDistance"/>).
+        /// </summary>
+        internal static bool AsksForTakeover(double distanceToShip, bool waitsForReading)
+        {
+            if (!(distanceToShip >= TakeoverDistanceMeters))
+                return false;
+            return !IsUnknownDistance(distanceToShip) || !waitsForReading;
+        }
+
+        /// <summary>
+        /// The engine's <c>double.MaxValue</c>: the ghost has no place now, as in the first and the last
+        /// frames of a kerbal's own ghost at the hatch. It passes every finite and every far check.
+        /// </summary>
+        internal static bool IsUnknownDistance(double distanceMeters) => distanceMeters == double.MaxValue;
+
+        /// <summary>
         /// A near watch is today's entry (8.4): the ghost on the ship's body within 200 km. A
         /// ghost at another body is never near, whatever its distance (today's near watch keeps
         /// its same-body guard), so it always needs the far watch.

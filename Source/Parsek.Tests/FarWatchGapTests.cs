@@ -688,7 +688,7 @@ namespace Parsek.Tests
         {
             string src = Read("Controllers/FarWatchController.Gaps.cs");
             string resolve = Body(src, "private bool TryResolveFollowTarget(");
-            Assert.Matches(@"if \(!CoastOverSeam\(index, rec, playbackUT\)\)\s+HoldPastRecordingEnd\(index, rec, playbackUT\);", resolve);
+            Assert.Matches(@"if \(CoastOverSeam\(index, rec, playbackUT\)\)\s+shipSampled = shipSampledBefore;\s+else\s+HoldPastRecordingEnd\(index, rec, playbackUT\);", resolve);
             Assert.Contains("EndSeamCoast(index, rec, playbackUT);", resolve);
             string coast = Body(src, "private bool CoastOverSeam(");
             Assert.Contains("droneFollowWritten && SeamCarryTable.GoesOn(index)", coast);

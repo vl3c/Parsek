@@ -319,7 +319,7 @@ namespace Parsek
         {
             if (recordedVessel != null)
                 return recordedVessel;
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool activeIsDrone = active != null && CameraDroneIdentity.IsDrone(active.persistentId, active.id);
             if (ShouldUseActiveVesselAsRecordedFallback(false, activeIsDrone))
                 return active;
@@ -595,7 +595,7 @@ namespace Parsek
             System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private Vessel ResolveResumeVessel(bool keepRecordedVessel)
         {
-            Vessel active = FlightGlobals.ActiveVessel;
+            Vessel active = BorrowedFocus.FlownVessel();
             bool activeIsDrone = active != null && CameraDroneIdentity.IsDrone(active.persistentId, active.id);
             if (ShouldResumeOnRecordedVessel(keepRecordedVessel, activeIsDrone))
                 return FindVesselByPid(RecordingVesselId);
@@ -1117,7 +1117,8 @@ namespace Parsek
                 return;
 
             SnapshotBackupCost cost;
-            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost);
+            var snapshot = FlightRecorder.TryBackupSnapshot(vessel, out cost,
+                recordBackground: force && reason != "destroy_event");
             snapshotBackupCosts.Add(cost, periodic: !force, succeeded: snapshot != null);
 
             if (snapshot != null)

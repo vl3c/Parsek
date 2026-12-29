@@ -7,7 +7,7 @@
 # `bound`; a swap inside the bound passes, and slack after a fall is not enforced until
 # a re-pin, so re-pin in the PR that lowers a count and raise one only for a change
 # the PR explains.
-# Pinned from Parsek.dll 2026-12-26
+# Pinned from Parsek.dll 2026-12-29
 
 [untagged]
 keys = [
@@ -35,9 +35,12 @@ keys = [
     "Parsek.Display.GhostTrajectoryPolylineRenderer::polylineCache",
     "Parsek.Display.GhostTrajectoryPolylineRenderer::previousDrewForwardArcRecordings",
     "Parsek.Display.GhostTrajectoryPolylineRenderer::previousDrewNonOrbitalLegRecordings",
+    "Parsek.DockedEndSwitchCall::runningVesselPid",
+    "Parsek.DockingPortModules::fieldsByType",
     "Parsek.DockingPortSeparation::armedOtherPartPid",
     "Parsek.DockingPortSeparation::armedPortPartPid",
     "Parsek.DockingPortSeparation::armedUT",
+    "Parsek.DockingPortSeparation::armedWindowSeconds",
     "Parsek.FacilityDisplayNames::facilityNameCache",
     "Parsek.FacilityRepairCapture::StructuresReset",
     "Parsek.FacilityRepairCapture::scopeActive",
@@ -59,11 +62,11 @@ keys = [
     "Parsek.GhostFxEmissionProbe::loggedKeys",
     "Parsek.GhostMapPresence::<CachedTrackingStationSuppressedIds>k__BackingField",
     "Parsek.GhostMapPresence::activeReFlyDeferredStateVectorGhostSessions",
-    "Parsek.GhostMapPresence::boundaryOverlapSecondaryPids",
     "Parsek.GhostMapPresence::cachedReFlySuppressionSearchTrees",
     "Parsek.GhostMapPresence::chainTipSegmentsCache",
     "Parsek.GhostMapPresence::chainTipSegmentsCacheSupersedeVersion",
     "Parsek.GhostMapPresence::chainTipSegmentsCacheVersion",
+    "Parsek.GhostMapPresence::companionInstancePids",
     "Parsek.GhostMapPresence::drawnRecordingIdsThisFrame",
     "Parsek.GhostMapPresence::flightChainMapOwner",
     "Parsek.GhostMapPresence::flightLastMapOrbitByIndex",
@@ -235,7 +238,6 @@ keys = [
     "Parsek.ParsekGameModeGate::lastLoggedMode",
     "Parsek.ParsekGameModeGate::lastLoggedScene",
     "Parsek.ParsekHarmony::<LastAppliedPatchCount>k__BackingField",
-    "Parsek.ParsekHarmony::<LastFailedPatchNames>k__BackingField",
     "Parsek.ParsekHarmony::initialized",
     "Parsek.ParsekHarmony::instance",
     "Parsek.ParsekHarmony::noticePosterRunning",

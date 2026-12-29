@@ -179,19 +179,19 @@ namespace Parsek.Tests.LoopRules
             uint pid = made.Stations[gone].Pid;
             LoopFlight f = LoopFlight.FromStore(world, "ground chain").AsRoute();
             Assert.Null(f.Refusal);
-            Assert.False(RouteStationOrbitGate.TryGetBlock(f.Route, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(f.Route, RouteBackingMission.MissionIdFor(f.Route), out _, out _));
             string there = SignatureOf(f);
 
             world.RemoveStation(pid);
             Assert.NotEqual(there, SignatureOf(f));
             MissionLoopUnitBuilder.Build(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
-            Assert.True(RouteStationOrbitGate.TryGetBlock(f.Route, out int stop, out StationLoopReading held));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(f.Route, RouteBackingMission.MissionIdFor(f.Route), out int stop, out StationLoopReading held));
             Assert.Equal(pid, held.StationPid);
             Assert.Equal(pid, f.Route.Stops[stop].Endpoint.VesselPersistentId);
 
             made.AddStationsTo(world);
             MissionLoopUnitBuilder.Build(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
-            Assert.False(RouteStationOrbitGate.TryGetBlock(f.Route, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(f.Route, RouteBackingMission.MissionIdFor(f.Route), out _, out _));
         }
 
         private string SignatureOf(LoopFlight f)

@@ -27,8 +27,9 @@ namespace Parsek
         /// <paramref name="unit"/> this frame, whatever its window says: a member after the dock
         /// (<see cref="LoopStationApproachPlan.HiddenAfterDockMembers"/>) while the live station
         /// exists, or the carrier of a timing-only plan whose skewed clock reached the dock while
-        /// the live station exists (it docked early and is hidden for the rest of its window).
-        /// False on a unit with no plan, on an overlapping unit (its members never take the
+        /// the live station exists (it docked early and is hidden for the rest of its window), or a station
+        /// of another mission past the end of its recording (<see cref="IsStationTailHidden"/>).
+        /// False on a unit with neither, on an overlapping unit (its members never take the
         /// approach), and for every other member. <paramref name="live"/> is asked only for a
         /// member the rule would hide, so a frame with no candidate scans no vessel list.
         /// Pure over <paramref name="live"/>.
@@ -49,6 +50,8 @@ namespace Parsek
             if (!StationMayHideMembers(unit, currentUT) || memberIndex < 0 || UnitMemberOverlaps(unit))
                 return false;
             if (IsStartStationPieceHiddenByCircling(unit, memberIndex, currentUT, spanLoopUT))
+                return true;
+            if (IsStationTailHidden(unit, memberIndex, currentUT, spanLoopUT, live, out hiding))
                 return true;
             if (unit.StationApproach == null || live == null)
                 return false;
@@ -71,10 +74,34 @@ namespace Parsek
         }
 
         /// <summary>Whether any member of <paramref name="unit"/> can be hidden for a live station: a
-        /// destination it docks to, or the start station when the launch active now circles away
-        /// from it. Pure.</summary>
+        /// destination it docks to, one that is drawn on past its recording, or the start station when the
+        /// launch active now circles away from it. Pure.</summary>
         internal static bool StationMayHideMembers(in LoopUnit unit, double currentUT)
-            => unit.StationApproach != null || TryFindCirclingWait(unit, currentUT, double.NaN, out _);
+            => unit.StationApproach != null || unit.HasStationTails || TryFindCirclingWait(unit, currentUT, double.NaN, out _);
+
+        /// <summary>
+        /// True when member <paramref name="memberIndex"/> is a station of another mission, drawn on past the end of its
+        /// recording until the flight records it again, and the real one is there (rules, The ship is always drawn: a station
+        /// recorded in the flight is left out for as long as the real one is there). A real one that was moved, so that the
+        /// loop flies to the recorded one (<see cref="LoopStationApproachPlan.AsRecorded"/>), hides nothing.
+        /// Pure over <paramref name="live"/>, which is asked only in the tail.
+        /// </summary>
+        internal static bool IsStationTailHidden(
+            in LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT,
+            IStationApproachLiveQuery live, out LoopStationApproachPlan hiding)
+        {
+            hiding = null;
+            LoopStationApproachPlan tail = unit.StationTailAt(memberIndex, spanLoopUT);
+            if (tail == null || live == null)
+                return false;
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.AsRecorded && MissionPeriodicity.IsSameAnchorIdentity(
+                        plan.StationPid, plan.StationGuid, tail.StationPid, tail.StationGuid))
+                    return false;
+            if (live.IsStationLive(tail, currentUT))
+                hiding = tail;
+            return hiding != null;
+        }
 
         /// <summary>
         /// The after-dock half of <see cref="IsUnitMemberHiddenByStationApproach"/>: member

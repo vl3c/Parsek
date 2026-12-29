@@ -217,8 +217,10 @@ namespace Parsek.Tests
             Assert.Contains("SetHoldPoint(", kept);
             // The body the drone flies round is read off the path that is drawn, not off the recording.
             Assert.Contains("ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), endUT)", src);
-            Assert.Contains("ResolveRecordingBodyName(host.PlaybackTrajectoryForFarWatch(index, rec), playbackUT)",
-                Read("Controllers/FarWatchController.cs"));
+            string follow = Read("Controllers/FarWatchController.cs");
+            int drawn = follow.IndexOf("IPlaybackTrajectory trajectory = host.PlaybackTrajectoryForFarWatch(index, rec);", StringComparison.Ordinal);
+            int body = follow.IndexOf("string recordingBody = ResolveRecordingBodyName(trajectory, playbackUT);", StringComparison.Ordinal);
+            Assert.True(drawn >= 0 && body > drawn);
         }
 
         [Fact]
@@ -544,7 +546,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static string Read(string rel)
+        internal static string Read(string rel)
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));

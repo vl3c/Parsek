@@ -1,12 +1,12 @@
 // The Ideal launches of every numbered example as JSON, to compare them with the launches of the game or of another program.
-//   node check/launches.js [stock|opm] [route|loop]
-// With stock the examples from "With Outer Planets Mod" on are left out. With opm all of them are flown among the planets of that mod.
+//   node check/launches.js [stock|opm|x25|jnsq] [route|loop]
+// With stock the examples from "With Outer Planets Mod" on are left out. With opm all but those of larger planets are flown among the planets of that mod, with x25 or jnsq only their own.
 // For each example: every place in the order of the flight, and the first 6 ships. All times in seconds from the start of the game's clock.
 // start: the ship leaves its first place. For every trip: leaves, launch (the path to the next place begins), arrives (it ends), docks.
 require("./rules.js")();
 const [, , system = "stock", replay = "route"] = process.argv;
 if (!SYSTEMS[system] || !["route", "loop"].includes(replay)) {
-  console.error("node check/launches.js [stock|opm] [route|loop]");
+  console.error("node check/launches.js [stock|opm|x25|jnsq] [route|loop]");
   process.exit(2);
 }
 useSystem(system);
@@ -23,7 +23,7 @@ const s = (t) => Math.round(t * 10) / 10,
   }),
   name = (p) => (typeof p == "string" ? p : `stop ${p.no}`);
 const out = EXR.filter((e) => e[1]).flatMap(([title, stops, only], i) => {
-  if (only && only != system) return [];
+  if (only ? only != system : larger()) return [];
   const S = stops(),
     R = build(S, false);
   setEnds(R, S);

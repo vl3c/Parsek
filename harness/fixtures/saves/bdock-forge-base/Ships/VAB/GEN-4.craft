@@ -1,10 +1,10 @@
 ship = GEN-4
 version = 1.12.5
-description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 4172 m/s (vacuum), launch TWR 1.69. Mass 36.5 t, 31 parts.
+description = Made by KSP Ship Generator. Mission: Low Kerbin orbit and back (1 kerbal). Total delta-v 5325 m/s (vacuum), launch TWR 2.24. Mass 52.4 t, 31 parts.
 type = VAB
-size = 5.0336,16.0822668,5.0336
+size = 5.0336,18.585673,5.0336
 steamPublishedFileId = 0
-persistentId = 398279775
+persistentId = 792806715
 rot = 0,0,0,1
 missionFlag = Squad/Flags/default
 vesselType = Ship
@@ -14,12 +14,12 @@ OverrideAxisControl = 0,0,0,0
 OverrideGroupNames = ,,,
 PART
 {
-	part = bluedog.Apollo.CrewPod_4292302893
+	part = bluedog.Apollo.CrewPod_4292356038
 	partName = Part
-	persistentId = 1128492289
-	pos = 0,12.3083868,0
+	persistentId = 1311907565
+	pos = 0,15.168651,0
 	attPos = 0,0,0
-	attPos0 = 0,12.3083868,0
+	attPos0 = 0,15.168651,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -38,13 +38,13 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.MiniLab.Interstage_4292302894
-	link = parachuteRadial_4292302896
-	link = parachuteRadial_4292302897
-	link = parachuteRadial_4292302898
-	link = bluedog.Saturn.S4.2p5m.spacecraftAdapter_4292302899
-	attN = top,bluedog.MiniLab.Interstage_4292302894_0|0.74178|0_0|1|0_0|0.74178|0_0|1|0
-	attN = bottom,bluedog.Saturn.S4.2p5m.spacecraftAdapter_4292302899_0|-0.59527|0_0|-1|0_0|-0.59527|0_0|-1|0
+	link = bluedog.Decoupler.1p25m_4292356039
+	link = parachuteRadial_4292356041
+	link = parachuteRadial_4292356042
+	link = parachuteRadial_4292356043
+	link = bluedog.Saturn.S4.2p5m.centaurAdapter_4292356044
+	attN = top,bluedog.Decoupler.1p25m_4292356039_0|0.74178|0_0|1|0_0|0.74178|0_0|1|0
+	attN = bottom,bluedog.Saturn.S4.2p5m.centaurAdapter_4292356044_0|-0.59527|0_0|-1|0_0|-0.59527|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -79,12 +79,12 @@ PART
 }
 PART
 {
-	part = bluedog.MiniLab.Interstage_4292302894
+	part = bluedog.Decoupler.1p25m_4292356039
 	partName = Part
-	persistentId = 2107974171
-	pos = 0,13.2602168,0
+	persistentId = 561158468
+	pos = 0,15.942052,0
 	attPos = 0,0,0
-	attPos0 = 0,0.95183,0
+	attPos0 = 0,0.773401,0
 	rot = 1,0,0,0
 	attRot = 0,0,0,1
 	attRot0 = 1,0,0,0
@@ -103,9 +103,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Gemini.LES_4292302895
-	attN = top,bluedog.Apollo.CrewPod_4292302893_0|0.21005|0_0|1|0_0|0.21005|0_0|1|0
-	attN = bottom,bluedog.Gemini.LES_4292302895_0|-0.21005|0_0|-1|0_0|-0.21005|0_0|-1|0
+	link = bluedog.Gemini.LES_4292356040
+	attN = top,bluedog.Apollo.CrewPod_4292356038_0|0.031621|0_0|1|0_0|0.031621|0_0|1|0
+	attN = bottom,bluedog.Gemini.LES_4292356040_0|-0.031621|0_0|-1|0_0|-0.031621|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -118,12 +118,12 @@ PART
 }
 PART
 {
-	part = bluedog.Gemini.LES_4292302895
+	part = bluedog.Gemini.LES_4292356040
 	partName = Part
-	persistentId = 1598291130
-	pos = 0,15.0762668,0
+	persistentId = 796723916
+	pos = 0,17.579673,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.81605,0
+	attPos0 = 0,-1.637621,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = -1,0,0,0
@@ -142,7 +142,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bluedog.MiniLab.Interstage_4292302894_0|-1.606|0_0|-1|0_0|-1.606|0_0|-1|0
+	attN = bottom,bluedog.Decoupler.1p25m_4292356039_0|-1.606|0_0|-1|0_0|-1.606|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -166,10 +166,10 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4292302896
+	part = parachuteRadial_4292356041
 	partName = Part
-	persistentId = 148675885
-	pos = 0.7469469,12.5420878,0.43125
+	persistentId = 424323388
+	pos = 0.7469469,15.402352,0.43125
 	attPos = 0,0,0
 	attPos0 = 0.7469469,0.233701,0.43125
 	rot = -0.1084481,0.8454094,-0.1878376,-0.4880973
@@ -190,9 +190,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = parachuteRadial_4292302897
-	sym = parachuteRadial_4292302898
-	srfN = srfAttach,bluedog.Apollo.CrewPod_4292302893
+	sym = parachuteRadial_4292356042
+	sym = parachuteRadial_4292356043
+	srfN = srfAttach,bluedog.Apollo.CrewPod_4292356038
 	EVENTS
 	{
 	}
@@ -205,10 +205,10 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4292302897
+	part = parachuteRadial_4292356042
 	partName = Part
-	persistentId = 963932208
-	pos = 0,12.5420878,-0.8625
+	persistentId = 2086969835
+	pos = 0,15.402352,-0.8625
 	attPos = 0,0,0
 	attPos0 = 0,0.233701,-0.8625
 	rot = -0.2168962,0,0,-0.9761947
@@ -229,9 +229,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = parachuteRadial_4292302896
-	sym = parachuteRadial_4292302898
-	srfN = srfAttach,bluedog.Apollo.CrewPod_4292302893
+	sym = parachuteRadial_4292356041
+	sym = parachuteRadial_4292356043
+	srfN = srfAttach,bluedog.Apollo.CrewPod_4292356038
 	EVENTS
 	{
 	}
@@ -244,10 +244,10 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4292302898
+	part = parachuteRadial_4292356043
 	partName = Part
-	persistentId = 1685604886
-	pos = -0.7469469,12.5420878,0.43125
+	persistentId = 222688684
+	pos = -0.7469469,15.402352,0.43125
 	attPos = 0,0,0
 	attPos0 = -0.7469469,0.233701,0.43125
 	rot = 0.1084481,0.8454094,-0.1878376,0.4880973
@@ -268,9 +268,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = parachuteRadial_4292302896
-	sym = parachuteRadial_4292302897
-	srfN = srfAttach,bluedog.Apollo.CrewPod_4292302893
+	sym = parachuteRadial_4292356041
+	sym = parachuteRadial_4292356042
+	srfN = srfAttach,bluedog.Apollo.CrewPod_4292356038
 	EVENTS
 	{
 	}
@@ -283,12 +283,12 @@ PART
 }
 PART
 {
-	part = bluedog.Saturn.S4.2p5m.spacecraftAdapter_4292302899
+	part = bluedog.Saturn.S4.2p5m.centaurAdapter_4292356044
 	partName = Part
-	persistentId = 535837769
-	pos = 0,10.4351568,0
+	persistentId = 384091131
+	pos = 0,13.989141,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.87323,0
+	attPos0 = 0,-1.17951,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -307,9 +307,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Rockomax16.BW_4292302900
-	attN = top,bluedog.Apollo.CrewPod_4292302893_0|1.27796|0_0|1|0_0|1.27796|0_0|1|0
-	attN = bottom,Rockomax16.BW_4292302900_0|-0.843337|0_0|-1|0_0|-0.843337|0_0|-1|0
+	link = Rockomax16.BW_4292356045
+	attN = top,bluedog.Apollo.CrewPod_4292356038_0|0.58424|0_0|1|0_0|0.58424|0_0|1|0
+	attN = bottom,Rockomax16.BW_4292356045_0|-0.55393|0_0|-1|0_0|-0.55393|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -322,12 +322,12 @@ PART
 }
 PART
 {
-	part = Rockomax16.BW_4292302900
+	part = Rockomax16.BW_4292356045
 	partName = Part
-	persistentId = 1368058447
-	pos = 0,8.6718198,0
+	persistentId = 459928160
+	pos = 0,12.515211,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.763337,0
+	attPos0 = 0,-1.47393,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -346,15 +346,15 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.LR87.Single_4292302901
-	link = bluedog.Titan23G.ACS_4292302902
-	link = bluedog.Titan23G.ACS_4292302903
-	link = bluedog.Apollo.RCS.2X_4292302904
-	link = bluedog.Apollo.RCS.2X_4292302905
-	link = bluedog.Apollo.RCS.2X_4292302906
-	link = bluedog.Apollo.RCS.2X_4292302907
-	attN = top,bluedog.Saturn.S4.2p5m.spacecraftAdapter_4292302899_0|0.92|0_0|1|0_0|0.92|0_0|1|0
-	attN = bottom,bluedog.LR87.Single_4292302901_0|-0.92|0_0|-1|0_0|-0.92|0_0|-1|0
+	link = bluedog.LR91_4292356046
+	link = bluedog.Titan23G.ACS_4292356047
+	link = bluedog.Titan23G.ACS_4292356048
+	link = bluedog.Apollo.RCS.2X_4292356049
+	link = bluedog.Apollo.RCS.2X_4292356050
+	link = bluedog.Apollo.RCS.2X_4292356051
+	link = bluedog.Apollo.RCS.2X_4292356052
+	attN = top,bluedog.Saturn.S4.2p5m.centaurAdapter_4292356044_0|0.92|0_0|1|0_0|0.92|0_0|1|0
+	attN = bottom,bluedog.LR91_4292356046_0|-0.92|0_0|-1|0_0|-0.92|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -389,12 +389,12 @@ PART
 }
 PART
 {
-	part = bluedog.LR87.Single_4292302901
+	part = bluedog.LR91_4292356046
 	partName = Part
-	persistentId = 1530114080
-	pos = 0,7.0253698,0
+	persistentId = 1069331372
+	pos = 0,10.929611,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.64645,0
+	attPos0 = 0,-1.5856,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -413,9 +413,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.BigG.Decoupler_4292302908
-	attN = top,Rockomax16.BW_4292302900_0|0.72645|0_0|1|0_0|0.72645|0_0|1|0
-	attN = bottom,bluedog.BigG.Decoupler_4292302908_0|-1.0634|0_0|-1|0_0|-1.0634|0_0|-1|0
+	link = bluedog.Saturn.S4.2p5m.centaurAdapter_4292356053
+	attN = top,Rockomax16.BW_4292356045_0|0.6656|0_0|1|0_0|0.6656|0_0|1|0
+	attN = bottom,bluedog.Saturn.S4.2p5m.centaurAdapter_4292356053_0|-1.0166|0_0|-1|0_0|-1.0166|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -439,12 +439,12 @@ PART
 }
 PART
 {
-	part = bluedog.BigG.Decoupler_4292302908
+	part = bluedog.Saturn.S4.2p5m.centaurAdapter_4292356053
 	partName = Part
-	persistentId = 547564991
-	pos = 0,5.8962308,0
+	persistentId = 1579908109
+	pos = 0,9.328771,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.129139,0
+	attPos0 = 0,-1.60084,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -463,9 +463,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Rockomax8BW_4292302909
-	attN = top,bluedog.LR87.Single_4292302901_0|0.065739|0_0|1|0_0|0.065739|0_0|1|0
-	attN = bottom,Rockomax8BW_4292302909_0|-0.0024718|0_0|-1|0_0|-0.0024718|0_0|-1|0
+	link = Rockomax16.BW_4292356054
+	attN = top,bluedog.LR91_4292356046_0|0.58424|0_0|1|0_0|0.58424|0_0|1|0
+	attN = bottom,Rockomax16.BW_4292356054_0|-0.55393|0_0|-1|0_0|-0.55393|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -478,12 +478,12 @@ PART
 }
 PART
 {
-	part = Rockomax8BW_4292302909
+	part = Rockomax16.BW_4292356054
 	partName = Part
-	persistentId = 619052133
-	pos = 0,5.438759,0
+	persistentId = 2093300984
+	pos = 0,7.854841,0
 	attPos = 0,0,0
-	attPos0 = 0,-0.4574718,0
+	attPos0 = 0,-1.47393,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -502,74 +502,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Rockomax16.BW_4292302910
-	attN = top,bluedog.BigG.Decoupler_4292302908_0|0.455|0_0|1|0_0|0.455|0_0|1|0
-	attN = bottom,Rockomax16.BW_4292302910_0|-0.455|0_0|-1|0_0|-0.455|0_0|-1|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	RESOURCE
-	{
-		name = LiquidFuel
-		amount = 360
-		maxAmount = 360
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-	RESOURCE
-	{
-		name = Oxidizer
-		amount = 440
-		maxAmount = 440
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-}
-PART
-{
-	part = Rockomax16.BW_4292302910
-	partName = Part
-	persistentId = 1364955696
-	pos = 0,4.063759,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.375,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 3
-	resPri = 0
-	dstg = 4
-	sidx = -1
-	sqor = -1
-	sepI = 3
-	attm = 0
-	sameVesselCollision = False
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = bluedog.E1.engine_4292302911
-	link = radialDecoupler_4292302912
-	link = radialDecoupler_4292302915
-	link = radialDecoupler_4292302918
-	link = radialDecoupler_4292302921
-	attN = top,Rockomax8BW_4292302909_0|0.92|0_0|1|0_0|0.92|0_0|1|0
-	attN = bottom,bluedog.E1.engine_4292302911_0|-0.92|0_0|-1|0_0|-0.92|0_0|-1|0
+	link = Rockomax32.BW_4292356055
+	attN = top,bluedog.Saturn.S4.2p5m.centaurAdapter_4292356053_0|0.92|0_0|1|0_0|0.92|0_0|1|0
+	attN = bottom,Rockomax32.BW_4292356055_0|-0.92|0_0|-1|0_0|-0.92|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -604,12 +539,77 @@ PART
 }
 PART
 {
-	part = bluedog.E1.engine_4292302911
+	part = Rockomax32.BW_4292356055
 	partName = Part
-	persistentId = 2089844303
-	pos = 0,1.949699,0
+	persistentId = 973687715
+	pos = 0,5.074841,0
 	attPos = 0,0,0
-	attPos0 = 0,-2.11406,0
+	attPos0 = 0,-2.78,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	sameVesselCollision = False
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = bluedog.AtlasV.RD180engine_4292356056
+	link = radialDecoupler_4292356057
+	link = radialDecoupler_4292356060
+	link = radialDecoupler_4292356063
+	link = radialDecoupler_4292356066
+	attN = top,Rockomax16.BW_4292356054_0|1.86|0_0|1|0_0|1.86|0_0|1|0
+	attN = bottom,bluedog.AtlasV.RD180engine_4292356056_0|-1.86|0_0|-1|0_0|-1.86|0_0|-1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = LiquidFuel
+		amount = 1440
+		maxAmount = 1440
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = Oxidizer
+		amount = 1760
+		maxAmount = 1760
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = bluedog.AtlasV.RD180engine_4292356056
+	partName = Part
+	persistentId = 2014057043
+	pos = 0,2.43849,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.636351,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -628,7 +628,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = top,Rockomax16.BW_4292302910_0|1.19406|0_0|1|0_0|1.19406|0_0|1|0
+	attN = top,Rockomax32.BW_4292356055_0|0.776351|0_0|1|0_0|0.776351|0_0|1|0
 	EVENTS
 	{
 	}
@@ -637,6 +637,22 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 80.5
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
 	}
 	RESOURCE
 	{
@@ -652,12 +668,12 @@ PART
 }
 PART
 {
-	part = radialDecoupler_4292302912
+	part = radialDecoupler_4292356057
 	partName = Part
-	persistentId = 1553849192
-	pos = 1.26,3.293759,0
+	persistentId = 1868539890
+	pos = 1.26,3.364841,0
 	attPos = 0,0,0
-	attPos0 = 1.26,-0.77,0
+	attPos0 = 1.26,-1.71,0
 	rot = 0,1,0,0
 	attRot = 0,0,0,1
 	attRot0 = 0,1,0,0
@@ -676,11 +692,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minotaur1.SR19_4292302913
-	sym = radialDecoupler_4292302915
-	sym = radialDecoupler_4292302918
-	sym = radialDecoupler_4292302921
-	srfN = srfAttach,Rockomax16.BW_4292302910
+	link = bluedog.Minotaur1.SR19_4292356058
+	sym = radialDecoupler_4292356060
+	sym = radialDecoupler_4292356063
+	sym = radialDecoupler_4292356066
+	srfN = srfAttach,Rockomax32.BW_4292356055
 	EVENTS
 	{
 	}
@@ -693,10 +709,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minotaur1.SR19_4292302913
+	part = bluedog.Minotaur1.SR19_4292356058
 	partName = Part
-	persistentId = 704865254
-	pos = 1.8918,3.293759,0
+	persistentId = 1124978816
+	pos = 1.8918,3.364841,0
 	attPos = 0,0,0
 	attPos0 = -0.6318,0,0
 	rot = 0,0.7071068,0,0.7071068
@@ -717,12 +733,12 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minuteman.Nose_4292302914
-	sym = bluedog.Minotaur1.SR19_4292302916
-	sym = bluedog.Minotaur1.SR19_4292302919
-	sym = bluedog.Minotaur1.SR19_4292302922
-	attN = top,bluedog.Minuteman.Nose_4292302914_0|1.052|0_0|1|0_0|1.052|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4292302912
+	link = bluedog.Minuteman.Nose_4292356059
+	sym = bluedog.Minotaur1.SR19_4292356061
+	sym = bluedog.Minotaur1.SR19_4292356064
+	sym = bluedog.Minotaur1.SR19_4292356067
+	attN = top,bluedog.Minuteman.Nose_4292356059_0|1.052|0_0|1|0_0|1.052|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4292356057
 	EVENTS
 	{
 	}
@@ -731,6 +747,22 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
 	}
 	RESOURCE
 	{
@@ -757,10 +789,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minuteman.Nose_4292302914
+	part = bluedog.Minuteman.Nose_4292356059
 	partName = Part
-	persistentId = 1259523833
-	pos = 1.8918,4.813019,0
+	persistentId = 366369583
+	pos = 1.8918,4.884101,0
 	attPos = 0,0,0
 	attPos0 = 0,1.51926,0
 	rot = 0,0,0,1
@@ -781,7 +813,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bluedog.Minotaur1.SR19_4292302913_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
+	attN = bottom,bluedog.Minotaur1.SR19_4292356058_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -794,12 +826,12 @@ PART
 }
 PART
 {
-	part = radialDecoupler_4292302915
+	part = radialDecoupler_4292356060
 	partName = Part
-	persistentId = 1159100172
-	pos = 0,3.293759,-1.26
+	persistentId = 399035969
+	pos = 0,3.364841,-1.26
 	attPos = 0,0,0
-	attPos0 = 0,-0.77,-1.26
+	attPos0 = 0,-1.71,-1.26
 	rot = 0,0.7071068,0,-0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,-0.7071068
@@ -818,11 +850,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minotaur1.SR19_4292302916
-	sym = radialDecoupler_4292302912
-	sym = radialDecoupler_4292302918
-	sym = radialDecoupler_4292302921
-	srfN = srfAttach,Rockomax16.BW_4292302910
+	link = bluedog.Minotaur1.SR19_4292356061
+	sym = radialDecoupler_4292356057
+	sym = radialDecoupler_4292356063
+	sym = radialDecoupler_4292356066
+	srfN = srfAttach,Rockomax32.BW_4292356055
 	EVENTS
 	{
 	}
@@ -835,10 +867,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minotaur1.SR19_4292302916
+	part = bluedog.Minotaur1.SR19_4292356061
 	partName = Part
-	persistentId = 1700938266
-	pos = 0,3.293759,-1.8918
+	persistentId = 1061608645
+	pos = 0,3.364841,-1.8918
 	attPos = 0,0,0
 	attPos0 = -0.6318,0,0
 	rot = 0,1,0,0
@@ -859,12 +891,12 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minuteman.Nose_4292302917
-	sym = bluedog.Minotaur1.SR19_4292302913
-	sym = bluedog.Minotaur1.SR19_4292302919
-	sym = bluedog.Minotaur1.SR19_4292302922
-	attN = top,bluedog.Minuteman.Nose_4292302917_0|1.052|0_0|1|0_0|1.052|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4292302915
+	link = bluedog.Minuteman.Nose_4292356062
+	sym = bluedog.Minotaur1.SR19_4292356058
+	sym = bluedog.Minotaur1.SR19_4292356064
+	sym = bluedog.Minotaur1.SR19_4292356067
+	attN = top,bluedog.Minuteman.Nose_4292356062_0|1.052|0_0|1|0_0|1.052|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4292356060
 	EVENTS
 	{
 	}
@@ -873,6 +905,22 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
 	}
 	RESOURCE
 	{
@@ -899,10 +947,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minuteman.Nose_4292302917
+	part = bluedog.Minuteman.Nose_4292356062
 	partName = Part
-	persistentId = 1978706420
-	pos = 0,4.813019,-1.8918
+	persistentId = 1364353914
+	pos = 0,4.884101,-1.8918
 	attPos = 0,0,0
 	attPos0 = 0,1.51926,0
 	rot = 0,0,0,1
@@ -923,7 +971,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bluedog.Minotaur1.SR19_4292302916_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
+	attN = bottom,bluedog.Minotaur1.SR19_4292356061_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -936,12 +984,12 @@ PART
 }
 PART
 {
-	part = radialDecoupler_4292302918
+	part = radialDecoupler_4292356063
 	partName = Part
-	persistentId = 683543961
-	pos = -1.26,3.293759,0
+	persistentId = 1032315577
+	pos = -1.26,3.364841,0
 	attPos = 0,0,0
-	attPos0 = -1.26,-0.77,0
+	attPos0 = -1.26,-1.71,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -960,11 +1008,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minotaur1.SR19_4292302919
-	sym = radialDecoupler_4292302912
-	sym = radialDecoupler_4292302915
-	sym = radialDecoupler_4292302921
-	srfN = srfAttach,Rockomax16.BW_4292302910
+	link = bluedog.Minotaur1.SR19_4292356064
+	sym = radialDecoupler_4292356057
+	sym = radialDecoupler_4292356060
+	sym = radialDecoupler_4292356066
+	srfN = srfAttach,Rockomax32.BW_4292356055
 	EVENTS
 	{
 	}
@@ -977,10 +1025,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minotaur1.SR19_4292302919
+	part = bluedog.Minotaur1.SR19_4292356064
 	partName = Part
-	persistentId = 2112666992
-	pos = -1.8918,3.293759,0
+	persistentId = 1574690200
+	pos = -1.8918,3.364841,0
 	attPos = 0,0,0
 	attPos0 = -0.6318,0,0
 	rot = 0,-0.7071068,0,0.7071068
@@ -1001,12 +1049,12 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minuteman.Nose_4292302920
-	sym = bluedog.Minotaur1.SR19_4292302913
-	sym = bluedog.Minotaur1.SR19_4292302916
-	sym = bluedog.Minotaur1.SR19_4292302922
-	attN = top,bluedog.Minuteman.Nose_4292302920_0|1.052|0_0|1|0_0|1.052|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4292302918
+	link = bluedog.Minuteman.Nose_4292356065
+	sym = bluedog.Minotaur1.SR19_4292356058
+	sym = bluedog.Minotaur1.SR19_4292356061
+	sym = bluedog.Minotaur1.SR19_4292356067
+	attN = top,bluedog.Minuteman.Nose_4292356065_0|1.052|0_0|1|0_0|1.052|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4292356063
 	EVENTS
 	{
 	}
@@ -1015,6 +1063,22 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
 	}
 	RESOURCE
 	{
@@ -1041,10 +1105,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minuteman.Nose_4292302920
+	part = bluedog.Minuteman.Nose_4292356065
 	partName = Part
-	persistentId = 1718731089
-	pos = -1.8918,4.813019,0
+	persistentId = 1404704787
+	pos = -1.8918,4.884101,0
 	attPos = 0,0,0
 	attPos0 = 0,1.51926,0
 	rot = 0,0,0,1
@@ -1065,7 +1129,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bluedog.Minotaur1.SR19_4292302919_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
+	attN = bottom,bluedog.Minotaur1.SR19_4292356064_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -1078,12 +1142,12 @@ PART
 }
 PART
 {
-	part = radialDecoupler_4292302921
+	part = radialDecoupler_4292356066
 	partName = Part
-	persistentId = 139434054
-	pos = 0,3.293759,1.26
+	persistentId = 1294579301
+	pos = 0,3.364841,1.26
 	attPos = 0,0,0
-	attPos0 = 0,-0.77,1.26
+	attPos0 = 0,-1.71,1.26
 	rot = 0,0.7071068,0,0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,0.7071068,0,0.7071068
@@ -1102,11 +1166,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minotaur1.SR19_4292302922
-	sym = radialDecoupler_4292302912
-	sym = radialDecoupler_4292302915
-	sym = radialDecoupler_4292302918
-	srfN = srfAttach,Rockomax16.BW_4292302910
+	link = bluedog.Minotaur1.SR19_4292356067
+	sym = radialDecoupler_4292356057
+	sym = radialDecoupler_4292356060
+	sym = radialDecoupler_4292356063
+	srfN = srfAttach,Rockomax32.BW_4292356055
 	EVENTS
 	{
 	}
@@ -1119,10 +1183,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minotaur1.SR19_4292302922
+	part = bluedog.Minotaur1.SR19_4292356067
 	partName = Part
-	persistentId = 1434353104
-	pos = 0,3.293759,1.8918
+	persistentId = 935134347
+	pos = 0,3.364841,1.8918
 	attPos = 0,0,0
 	attPos0 = -0.6318,0,0
 	rot = 0,0,0,1
@@ -1143,12 +1207,12 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = bluedog.Minuteman.Nose_4292302923
-	sym = bluedog.Minotaur1.SR19_4292302913
-	sym = bluedog.Minotaur1.SR19_4292302916
-	sym = bluedog.Minotaur1.SR19_4292302919
-	attN = top,bluedog.Minuteman.Nose_4292302923_0|1.052|0_0|1|0_0|1.052|0_0|1|0
-	srfN = srfAttach,radialDecoupler_4292302921
+	link = bluedog.Minuteman.Nose_4292356068
+	sym = bluedog.Minotaur1.SR19_4292356058
+	sym = bluedog.Minotaur1.SR19_4292356061
+	sym = bluedog.Minotaur1.SR19_4292356064
+	attN = top,bluedog.Minuteman.Nose_4292356068_0|1.052|0_0|1|0_0|1.052|0_0|1|0
+	srfN = srfAttach,radialDecoupler_4292356066
 	EVENTS
 	{
 	}
@@ -1157,6 +1221,22 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleEnginesFX
+		isEnabled = True
+		thrustPercentage = 50
+		stagingEnabled = True
+		EVENTS
+		{
+		}
+		ACTIONS
+		{
+		}
+		UPGRADESAPPLIED
+		{
+		}
 	}
 	RESOURCE
 	{
@@ -1183,10 +1263,10 @@ PART
 }
 PART
 {
-	part = bluedog.Minuteman.Nose_4292302923
+	part = bluedog.Minuteman.Nose_4292356068
 	partName = Part
-	persistentId = 1990411241
-	pos = 0,4.813019,1.8918
+	persistentId = 782600283
+	pos = 0,4.884101,1.8918
 	attPos = 0,0,0
 	attPos0 = 0,1.51926,0
 	rot = 0,0,0,1
@@ -1207,7 +1287,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,bluedog.Minotaur1.SR19_4292302922_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
+	attN = bottom,bluedog.Minotaur1.SR19_4292356067_0|-0.46726|0_0|-1|0_0|-0.46726|0_0|-1|0
 	EVENTS
 	{
 	}
@@ -1220,10 +1300,10 @@ PART
 }
 PART
 {
-	part = bluedog.Titan23G.ACS_4292302902
+	part = bluedog.Titan23G.ACS_4292356047
 	partName = Part
-	persistentId = 754642236
-	pos = 1.2621,8.4718198,0
+	persistentId = 1950079426
+	pos = 1.2621,12.315211,0
 	attPos = 0,0,0
 	attPos0 = 1.2621,-0.2,0
 	rot = 0,1,0,0
@@ -1244,8 +1324,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Titan23G.ACS_4292302903
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Titan23G.ACS_4292356048
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}
@@ -1269,10 +1349,10 @@ PART
 }
 PART
 {
-	part = bluedog.Titan23G.ACS_4292302903
+	part = bluedog.Titan23G.ACS_4292356048
 	partName = Part
-	persistentId = 2085379675
-	pos = -1.2621,8.4718198,0
+	persistentId = 1365821056
+	pos = -1.2621,12.315211,0
 	attPos = 0,0,0
 	attPos0 = -1.2621,-0.2,0
 	rot = 0,0,0,1
@@ -1293,8 +1373,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Titan23G.ACS_4292302902
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Titan23G.ACS_4292356047
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}
@@ -1318,10 +1398,10 @@ PART
 }
 PART
 {
-	part = bluedog.Apollo.RCS.2X_4292302904
+	part = bluedog.Apollo.RCS.2X_4292356049
 	partName = Part
-	persistentId = 1845891383
-	pos = 0,9.2918198,1.245
+	persistentId = 1338429542
+	pos = 0,13.135211,1.245
 	attPos = 0,0,0
 	attPos0 = 0,0.62,1.245
 	rot = 0,1,0,0
@@ -1342,10 +1422,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Apollo.RCS.2X_4292302905
-	sym = bluedog.Apollo.RCS.2X_4292302906
-	sym = bluedog.Apollo.RCS.2X_4292302907
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Apollo.RCS.2X_4292356050
+	sym = bluedog.Apollo.RCS.2X_4292356051
+	sym = bluedog.Apollo.RCS.2X_4292356052
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}
@@ -1358,10 +1438,10 @@ PART
 }
 PART
 {
-	part = bluedog.Apollo.RCS.2X_4292302905
+	part = bluedog.Apollo.RCS.2X_4292356050
 	partName = Part
-	persistentId = 1892891975
-	pos = 1.245,9.2918198,0
+	persistentId = 2115592989
+	pos = 1.245,13.135211,0
 	attPos = 0,0,0
 	attPos0 = 1.245,0.62,0
 	rot = 0,0.7071068,0,-0.7071068
@@ -1382,10 +1462,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Apollo.RCS.2X_4292302904
-	sym = bluedog.Apollo.RCS.2X_4292302906
-	sym = bluedog.Apollo.RCS.2X_4292302907
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Apollo.RCS.2X_4292356049
+	sym = bluedog.Apollo.RCS.2X_4292356051
+	sym = bluedog.Apollo.RCS.2X_4292356052
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}
@@ -1398,10 +1478,10 @@ PART
 }
 PART
 {
-	part = bluedog.Apollo.RCS.2X_4292302906
+	part = bluedog.Apollo.RCS.2X_4292356051
 	partName = Part
-	persistentId = 1721686259
-	pos = 0,9.2918198,-1.245
+	persistentId = 2133717585
+	pos = 0,13.135211,-1.245
 	attPos = 0,0,0
 	attPos0 = 0,0.62,-1.245
 	rot = 0,0,0,-1
@@ -1422,10 +1502,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Apollo.RCS.2X_4292302904
-	sym = bluedog.Apollo.RCS.2X_4292302905
-	sym = bluedog.Apollo.RCS.2X_4292302907
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Apollo.RCS.2X_4292356049
+	sym = bluedog.Apollo.RCS.2X_4292356050
+	sym = bluedog.Apollo.RCS.2X_4292356052
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}
@@ -1438,10 +1518,10 @@ PART
 }
 PART
 {
-	part = bluedog.Apollo.RCS.2X_4292302907
+	part = bluedog.Apollo.RCS.2X_4292356052
 	partName = Part
-	persistentId = 443969142
-	pos = -1.245,9.2918198,0
+	persistentId = 1510873073
+	pos = -1.245,13.135211,0
 	attPos = 0,0,0
 	attPos0 = -1.245,0.62,0
 	rot = 0,0.7071068,0,0.7071068
@@ -1462,10 +1542,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = bluedog.Apollo.RCS.2X_4292302904
-	sym = bluedog.Apollo.RCS.2X_4292302905
-	sym = bluedog.Apollo.RCS.2X_4292302906
-	srfN = srfAttach,Rockomax16.BW_4292302900
+	sym = bluedog.Apollo.RCS.2X_4292356049
+	sym = bluedog.Apollo.RCS.2X_4292356050
+	sym = bluedog.Apollo.RCS.2X_4292356051
+	srfN = srfAttach,Rockomax16.BW_4292356045
 	EVENTS
 	{
 	}

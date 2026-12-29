@@ -154,18 +154,18 @@ namespace Parsek
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
             NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
-                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnInThisFlight,
+                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnNow,
                 ParsekFlight.Instance?.policy?.ShipLosses);
         }
 
         /// <summary>
         /// Live <c>isFreshSpawn</c>: <see cref="ParsekPlaybackPolicy.IsFreshSpawn"/> of the running
-        /// flight. True outside flight, where no one watched the put-back vessel stand.
+        /// flight, <see cref="PutBackShips.IsFresh(uint, double)"/> outside flight.
         /// </summary>
-        private static bool IsFreshSpawnInThisFlight(uint pid, double ut)
+        private static bool IsFreshSpawnNow(uint pid, double ut)
         {
             ParsekPlaybackPolicy policy = ParsekFlight.Instance?.policy;
-            return policy == null || policy.IsFreshSpawn(pid, ut);
+            return policy != null ? policy.IsFreshSpawn(pid, ut) : PutBackShips.IsFresh(pid, ut);
         }
 
         /// <summary>
@@ -715,7 +715,10 @@ namespace Parsek
                 {
                     ConfigNode node = v.Node.CreateCopy();
                     if (strip.Count > 0)
+                    {
                         VesselSnapshotOps.RemoveSpecificCrewFromSnapshot(node, strip);
+                        FrozenCrewSnapshot.Drop(node, strip.Contains);
+                    }
                     uint copiedPid;
                     if (liveWorld)
                     {
@@ -725,8 +728,10 @@ namespace Parsek
                     }
                     else
                     {
+                        FrozenCrewSnapshot.WriteCryoTanks(node);
                         var pv = new ProtoVessel(node, HighLogic.CurrentGame);
                         flightState.protoVessels.Add(pv);
+                        FrozenCrewKeeper.Restore(node, pv.vesselID, pv.vesselName, context);
                         copiedPid = pv.persistentId;
                     }
                     string line = UnrecordedWorldVessels.FormatCopiedPidCheck(context, v.Pid, copiedPid, v.Name, out bool kept);
@@ -779,6 +784,10 @@ namespace Parsek
                 try { type = (ProtoCrewMember.KerbalType)Enum.Parse(typeof(ProtoCrewMember.KerbalType), rawType); }
                 catch (ArgumentException) { type = ProtoCrewMember.KerbalType.Crew; }
             }
+            // Frozen by DeepFreeze when he was captured.
+            if (type == ProtoCrewMember.KerbalType.Unowned
+                && captured.GetValue("state") == ProtoCrewMember.RosterStatus.Dead.ToString())
+                type = FrozenCrewReader.TypeOf(captured.GetValue("trait"));
             Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.CAREER;
             var pcm = new ProtoCrewMember(mode, captured.CreateCopy(), type);
             pcm.type = type;

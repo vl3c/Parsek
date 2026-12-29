@@ -1,0 +1,120 @@
+schema = 1
+id = "FFL-146-route-of-1-0-6-under-way-past-ike"
+tier = "operator"
+# =====================================================================================
+# A SUPPLY ROUTE SAVED BY 1.0.6 WITH ITS SHIP UNDER WAY FINISHES THAT RUN AS IT LEFT, AND FLIES THE NEXT BY THE RULES OF 1.0.7.
+# AUTHORED 2026-12-28, flown green the same day at the first attempt (2026-12-28_1520).
+#
+# RULE (owner, 2026-12-23 21:04): "A run already under way is finished as it was started." The next launch takes the new
+# timing. Until 2026-12-28 a route saved no date for the rules of 1.0.7, so the ship under way jumped to the new path at the
+# update when its flight lands past a moon (todo ROUTE-SHIP-JUMPS-AT-THE-UPDATE-PAST-A-MOON).
+#
+# THE FLIGHT IS MADE UP: `kerbin-past-ike-duna-base` of `ForgedFlights`, from the pad close past Ike down to a base on Duna, 10
+# LiquidFuel left there. The preset `forged-old-route-kerbin-past-ike-duna-base` (`LoopRules/ForgedSave.cs`) writes it into
+# `pad-runway-pair`, stands the base in the save (pid 2710512000, 660 of 720 LiquidFuel) and adds the running route as 1.0.6
+# saved it: without `loopRules107FromUT`, on the clock of 1.0.6, its first ship 60% of the way along.
+#
+# THE DRIVE: load, read the tank and the route, go to the Space Center, warp over the end of the old run and over the next run.
+# The base is never loaded: it is made up at the height of the flight, not of Duna's ground.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): clock 28603176, the old run docks at
+# 31080101.05, the next leaves at 44651321.04 and docks at 50953006.32.
+#
+# WHAT IT PROVES: 1. the load finds the run under way and says when it ends. 2. That run docks when it did on 1.0.6, once, though
+# its landing is not turned there. 3. The next one leaves on today's clock with its landing turned, and docks once.
+# A RED MEANS: at `hand-over from=`, the old run is dropped or on the new path; at a FIRED time or the tank, a dock lost, paid
+# twice or on the wrong clock.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: FFL-24 makes its route in the game, so it has no old run; no other save holds a route of 1.0.6 past a moon.
+#   2 explicit-UT waits only.                  3 dwells: about 48 and 43 game s at 10x round each dock.
+#   4 22,350,000 game s at 100000x from the Space Center (about 225 s wall). 5 no burn, no coast.
+#   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
+#   8 tier operator, 390 s wall. 9 the two warps at 100000x are most of it.
+# =====================================================================================
+description = "A save as 1.0.6 wrote it (preset forged-old-route-kerbin-past-ike-duna-base): a supply route to a Duna base past Ike with its ship under way. The run ends as it left and is paid once; the next one flies by the rules of 1.0.7 and is paid once."
+instanceProfile = "stock-minimal"
+tags = ["FFL-146", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "duna", "ike", "docking", "save-compat", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-old-route-kerbin-past-ike-duna-base"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl146-loaded" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # The run of 1.0.6: dock 31080101.05.
+  { cmd = "WarpToUT", args = { ut = "31068101", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "31080056", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "31080136", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl146-docked1" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
+  # The first of 1.0.7: launch 44651321.04, dock 50953006.32.
+  { cmd = "WarpToUT", args = { ut = "50941006", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "50952961", maxRate = "1000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "50953041", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl146-docked2" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:680", tolerance = "0.01" }, label = "r2", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "duna", "sandbox", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=28603176\\.0 finishes=run-under-way [^\\r\\n]*until=3108010(?:0|1|2)",
+  "MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\): [^\\r\\n]*hold=26113\\.[^\\r\\n]*passes=Ike",
+  "(?s)MISSIONMARK label=ffl146-loaded (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='Route of 1\\.0\\.6' status=Active completed=0 skipped=0 ",
+  "(?s)MISSIONMARK label=ffl146-loaded (?:(?!MISSIONMARK label=ffl146-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=[^ \\r\\n]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=3108010(?:0|1|2)",
+  "(?s)MISSIONMARK label=ffl146-loaded (?:(?!MISSIONMARK label=ffl146-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 capacity=720 path=unloaded ",
+  "Route timing hand-over: route [^ \\r\\n]+ earlier clock done at 3108010(?:0|1|2)",
+  "(?s)MISSIONMARK label=ffl146-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='Route of 1\\.0\\.6' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl146-docked1 (?:(?!MISSIONMARK label=ffl146-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=[^ \\r\\n]+ FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=5095300(?:5|6|7)",
+  "(?s)MISSIONMARK label=ffl146-docked1 (?:(?!MISSIONMARK label=ffl146-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Duna Base pid=2710512000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 capacity=720 path=unloaded ",
+  "(?s)MISSIONMARK label=ffl146-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='Route of 1\\.0\\.6' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "hand-over from=[0-9.]+ finishes=none",
+  "FIRED full cycle [^\\r\\n]*completedCycles=[3-9]",
+  "(?s)completedCycles=1 runUT=.*completedCycles=1 runUT=",
+  "(?s)completedCycles=2 runUT=.*completedCycles=2 runUT=",
+  "UnsupportedRendezvous",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

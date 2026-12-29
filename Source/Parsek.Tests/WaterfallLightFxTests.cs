@@ -590,9 +590,9 @@ namespace Parsek.Tests
         public void BuilderHelpers_MirrorWaterfall()
         {
             Assert.Equal("Waterfall_FX_lightFlare_0", GhostVisualBuilder.WaterfallFxObjectName("lightFlare", 0));
-            Assert.True(GhostVisualBuilder.IsWaterfallFxObjectName("Waterfall_FX_lightFx_1"));
-            Assert.False(GhostVisualBuilder.IsWaterfallFxObjectName("spotlight"));
-            Assert.False(GhostVisualBuilder.IsWaterfallFxObjectName(null));
+            Assert.True(GhostNotHull.IsWaterfallFxObjectName("Waterfall_FX_lightFx_1"));
+            Assert.False(GhostNotHull.IsWaterfallFxObjectName("spotlight"));
+            Assert.False(GhostNotHull.IsWaterfallFxObjectName(null));
             Assert.Equal(Vector3.one, GhostVisualBuilder.WaterfallEffectBaseScale(new Vector3(2f, 4f, 0f), true));
             Vector3 world = GhostVisualBuilder.WaterfallEffectBaseScale(new Vector3(2f, 4f, 0f), false);
             Assert.Equal(new Vector3(0.5f, 0.25f, 1f), world);

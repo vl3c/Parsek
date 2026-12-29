@@ -162,6 +162,7 @@ namespace Parsek
                     $"(pid={pv.persistentId}, guid={candidateGuid ?? "(none)"}, situation={pv.situation}) " +
                     $"from flightState — matched recording '{matched?.VesselName ?? "(unknown)"}' " +
                     $"(recordedGuid={matched?.RecordedVesselGuid ?? "(none)"}); {reason}");
+                FrozenCrewKeeper.Release(pv, "orphaned spawned vessel strip");
                 protoVessels.RemoveAt(i);
                 stripped++;
             }
@@ -207,6 +208,7 @@ namespace Parsek
                 ParsekLog.Info("Scenario",
                     $"Stripping future vessel '{pv.vesselName}' " +
                     $"(pid={pv.persistentId}, sit={pv.situation}) — not in quicksave whitelist");
+                FrozenCrewKeeper.Release(pv, "future vessel strip");
                 protoVessels.RemoveAt(i);
                 stripped++;
             }

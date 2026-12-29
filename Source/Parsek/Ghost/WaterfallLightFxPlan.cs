@@ -242,7 +242,7 @@ namespace Parsek
 
             foreach (ConfigNode templateNode in module.GetNodes("TEMPLATE"))
             {
-                string templateName = templateNode.GetValue("templateName");
+                string templateName = LastValue(templateNode, "templateName");
                 ConfigNode library = string.IsNullOrEmpty(templateName) || findTemplate == null
                     ? null : findTemplate(templateName);
                 if (library == null)
@@ -251,16 +251,28 @@ namespace Parsek
                     continue;
                 }
                 // WaterfallEffectTemplate.Load: position defaults to one, rotation and scale to zero.
-                Vector3 position = ParseVector3(templateNode.GetValue("position"), Vector3.one);
-                Vector3 rotation = ParseVector3(templateNode.GetValue("rotation"), Vector3.zero);
-                Vector3 scale = ParseVector3(templateNode.GetValue("scale"), Vector3.zero);
-                string overrideParent = templateNode.GetValue("overrideParentTransform");
+                Vector3 position = ParseVector3(LastValue(templateNode, "position"), Vector3.one);
+                Vector3 rotation = ParseVector3(LastValue(templateNode, "rotation"), Vector3.zero);
+                Vector3 scale = ParseVector3(LastValue(templateNode, "scale"), Vector3.zero);
+                string overrideParent = LastValue(templateNode, "overrideParentTransform");
                 ConfigNode[] libraryEffects = library.GetNodes("EFFECT");
                 for (int i = 0; i < libraryEffects.Length; i++)
                     AddEffect(plan, libraryEffects[i], controllers, relative, overrideParent,
                         position, rotation, scale, templateName, i);
             }
             return plan;
+        }
+
+        /// <summary>
+        /// Pure: a value of a TEMPLATE node as Waterfall reads it. A config pack that copies a TEMPLATE
+        /// (Module Manager's <c>+TEMPLATE</c>) leaves the first one's value in the copy and adds its own
+        /// behind it, and <c>ConfigNode.LoadObjectFromConfig</c> goes through the values in order, so the
+        /// last one counts (decompiled <c>ConfigNode.ReadObject</c>); <c>GetValue</c> returns the first.
+        /// </summary>
+        internal static string LastValue(ConfigNode node, string name)
+        {
+            string[] values = node?.GetValues(name);
+            return values == null || values.Length == 0 ? null : values[values.Length - 1];
         }
 
         private static void AddEffect(

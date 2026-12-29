@@ -90,7 +90,8 @@ namespace Parsek
             { TestToolFolder, "MechJeb 2" }, { "kOS", "kOS" }, { "GravityTurn", "GravityTurn" }, { "AtmosphereAutopilot", "Atmosphere Autopilot" },
             { "PilotAssistant", "Pilot Assistant" }, { "ThrottleControlledAvionics", "Throttle Controlled Avionics" },
             { "Diazo/AGExt", "Action Groups Extended" }, { "BonVoyage", "Bon Voyage" }, { "PersistentRotation", "Persistent Rotation" },
-            { "PersistentThrust", "Persistent Thrust" }, { "BackgroundProcessing", "Background Processing" }, { "MandatoryRCS", "MandatoryRCS" },
+            { "PersistentThrust", "Persistent Thrust" }, { "BackgroundProcessing", "Background Processing" },
+            { "BackgroundResourceProcessing", "Background Resource Processing" }, { "MandatoryRCS", "MandatoryRCS" },
             { "BDArmory", "BDArmory" }, { "ShipManifest", "Ship Manifest" }, { "ThunderAerospace/TacFuelBalancer", "TAC Fuel Balancer" },
             { "Trajectories", "Trajectories" },
             // Physics, heat and failures.
@@ -98,15 +99,19 @@ namespace Parsek
             { "KerbalJointReinforcement", "Kerbal Joint Reinforcement" }, { "DeadlyReentry", "Deadly Reentry" }, { "RealHeat", "RealHeat" },
             { "RealFuels", "Real Fuels" }, { "TweakScale", "TweakScale" }, { "SystemHeat", "SystemHeat" }, { "TestFlight", "TestFlight" },
             { "OhScrap", "Oh Scrap!" }, { "DangIt", "DangIt!" }, { "UtilityWeight", "Utility Weight" },
+            { "SpaceWeatherAndAtmosphericOrbitalDecay", "Space Weather and Atmospheric Orbital Decay" },
             // Life support and signal.
             { "Kerbalism", "Kerbalism" }, { "KerbalismConfig", "Kerbalism Config" }, { "ThunderAerospace/TacLifeSupport", "TAC Life Support" },
             { "UmbraSpaceIndustries/LifeSupport", "USI Life Support" }, { "REPOSoftTech/DeepFreeze", "DeepFreeze" },
             { "RemoteTech", "RemoteTech" }, { "RealAntennas", "RealAntennas" },
+            // Crew: kerbals made, hired trained or moved about in flight.
+            { "TRP-Hire", "TRP-Hire" }, { "CrewManifest", "Crew Manifest" },
             // The tech tree, science, money and contracts.
             { "CommunityTechTree", "Community Tech Tree" }, { "ProbesBeforeCrew", "Probes Before Crew" },
             { "HideEmptyTechTreeNodes", "Hide Empty Tech Tree Nodes" }, { "UnKerballedStart", "Unkerballed Start" }, { "KRnD", "KRnD" },
             { "KerbalConstructionTime", "Kerbal Construction Time" }, { "RP-0", "RP-1" }, { "RP-1", "RP-1" },
-            { "ContractConfigurator", "Contract Configurator" }, { "Strategia", "Strategia" }, { "CustomBarnKit", "Custom Barn Kit" },
+            { "ContractConfigurator", "Contract Configurator" }, { "Strategia", "Strategia" }, { "ReStrategia", "ReStrategia" },
+            { "CustomBarnKit", "Custom Barn Kit" }, { "Bureaucracy", "Bureaucracy" }, { "StateFunding", "State Funding" },
             { "StageRecovery", "StageRecovery" }, { "FMRS", "FMRS" }, { "ScrapYard", "ScrapYard" }, { "MonthlyBudgets", "Monthly Budgets" },
             { "KRASH", "KRASH" }, { "SCANsat", "SCANsat" },
             // Planets and launch sites.

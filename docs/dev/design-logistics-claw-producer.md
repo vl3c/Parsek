@@ -58,7 +58,11 @@ module scan injected):
 ConnectionProducerClassifier.Classify(Part from, Part to) -> RouteConnectionKind
 ```
 
-- Both endpoints carry `ModuleDockingNode` -> `DockingPort` (dock-pair wins even when a
+- Both endpoints carry a docking port module -> `DockingPort`. The port modules are those of
+  `DockingPortModules`: stock's `ModuleDockingNode` and, since 2026-12-28, the latching end,
+  grapple fixture and berthing ring of IR ConnectionSystem, which dock through stock's own
+  couple and undock. The player's rule: a dock made with a mod's docking port counts like one
+  made with a stock port (dock-pair wins even when a
   grapple module is also present: a port-to-port couple is most plausibly the docking FSM,
   stock claw grabs never form a dock pair, and when the guess is wrong for a modded combo
   part the consequence direction is stricter, never looser - review fix).

@@ -602,11 +602,12 @@ namespace Parsek
         private static readonly string[] PartPlaceKeys = { "pos", "position", "rot", "rotation" };
         private static readonly string[] CraftPlaceKeys = { "CoM" };
         // What it shapes or turns a piece of a part by: a line's far end, a fairing's rings, a light, a
-        // servo, a RealChute canopy. Everything else in the file is a name, a state or a number it checks itself.
+        // servo, a RealChute canopy, a test weight, a KerBalloon. Everything else in the file is a name, a state or a number it checks itself.
         private static readonly string[] ShapeKeys =
         {
             "pos", "rot", "h", "r", "rotationAngle", "pitchAngle", "originalSize",
-            "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter", "servoTransformPosition"
+            "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter", "servoTransformPosition",
+            "baseDiameter", "height", "minScale", "maxScale", "minAtmoPressure", "maxAtmoPressure"
         };
 
         /// <summary>
@@ -655,7 +656,7 @@ namespace Parsek
             {
                 // The builder reads the first value of a key.
                 string value = node.GetValue(key);
-                if (value == null || !RacePayloadLimits.HoldsBadNumber(value))
+                if (value == null || !RacePayloadLimits.HoldsBadNumber(key, value))
                     continue;
                 node.RemoveValues(key);
                 dropped = true;

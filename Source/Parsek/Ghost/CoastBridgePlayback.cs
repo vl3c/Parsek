@@ -44,6 +44,9 @@ namespace Parsek
         /// game loaded.</summary>
         internal static readonly Func<string, UnrecordedCoastBridge.BridgeBody?> LiveBodies = ResolveLiveBody;
 
+        /// <summary>Unit tests only: the bodies of the readers that ask here before <see cref="LiveBodies"/>.</summary>
+        internal static Func<string, UnrecordedCoastBridge.BridgeBody?> BridgeBodiesForTesting;
+
         /// <summary>
         /// The recorded orbit segments plus the bridges, sorted by start UT; the recorded list
         /// itself (same reference) when there is no bridge.

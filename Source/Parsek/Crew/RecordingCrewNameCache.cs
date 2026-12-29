@@ -38,6 +38,7 @@ namespace Parsek
             internal int[] CrewValueIndex;
             internal ConfigNode.Value[] CrewValues;
             internal string[] CrewTexts;
+            internal List<string> Frozen;
             internal List<string> Names;
         }
 
@@ -82,7 +83,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure over the node: the crew names <see cref="CrewReservationManager.ExtractCrewFromSnapshot"/>
-        /// reads (every non-empty <c>crew</c> value of every PART, in order), else the EVA name.
+        /// reads (every non-empty <c>crew</c> value of every PART, in order, then the kerbals frozen
+        /// aboard), else the EVA name.
         /// </summary>
         private static Entry Read(ConfigNode snapshot, string evaCrewName)
         {
@@ -133,6 +135,8 @@ namespace Parsek
             entry.CrewValueIndex = crewValue.ToArray();
             entry.CrewValues = crewValues.ToArray();
             entry.CrewTexts = crewTexts.ToArray();
+            entry.Frozen = FrozenCrewSnapshot.Names(snapshot);
+            entry.Names.AddRange(entry.Frozen);
             if (entry.Names.Count == 0 && !string.IsNullOrEmpty(evaCrewName))
                 entry.Names.Add(evaCrewName);
             return entry;
@@ -166,6 +170,14 @@ namespace Parsek
                     || !string.Equals(value.value, entry.CrewTexts[i], StringComparison.Ordinal))
                     return false;
             }
+            if (entry.Frozen.Count == 0 && !FrozenCrewSnapshot.HasCapture(snapshot))
+                return true;
+            List<string> frozen = FrozenCrewSnapshot.Names(snapshot);
+            if (frozen.Count != entry.Frozen.Count)
+                return false;
+            for (int i = 0; i < frozen.Count; i++)
+                if (!string.Equals(frozen[i], entry.Frozen[i], StringComparison.Ordinal))
+                    return false;
             return true;
         }
     }

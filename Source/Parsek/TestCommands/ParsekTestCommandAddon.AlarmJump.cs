@@ -39,7 +39,23 @@ namespace Parsek.TestCommands
                 return;
             }
 
-            if (AlarmClockScenario.Instance == null)
+            string rawClock = ArgOrNull(cmd, TestCommandAlarmJump.ClockKey);
+            reason = TestCommandAlarmJump.ParseClock(rawClock, out bool kac);
+            if (reason != null)
+            {
+                RejectAlarmJump(reason, $"clock={rawClock}");
+                return;
+            }
+            UnityEngine.Object kacAddon = kac && KerbalAlarmClockSwitch.Clock != null
+                ? UnityEngine.Object.FindObjectOfType(KerbalAlarmClockSwitch.Clock) : null;
+            if (kac && kacAddon == null)
+            {
+                RejectAlarmJump(TestCommandAlarmJump.NoKacReason,
+                    $"no running Kerbal Alarm Clock scene={HighLogic.LoadedScene}");
+                return;
+            }
+
+            if (!kac && AlarmClockScenario.Instance == null)
             {
                 RejectAlarmJump(TestCommandAlarmJump.NoAlarmClockReason,
                     $"AlarmClockScenario.Instance is null scene={HighLogic.LoadedScene}");
@@ -87,7 +103,14 @@ namespace Parsek.TestCommands
                     pid, target, HighLogic.LoadedSceneIsFlight, false, out _));
             ParsekLog.Info(Tag, $"alarmjump start targetPid={pid} vessel='{target.vesselName}' " +
                 $"targetIsGhost={Bool(targetIsGhost)} targetLoaded={Bool(targetLoaded)} active={before} " +
-                $"stockWouldShowJump={Bool(stockWouldShow)} decision={decision} jump={press}");
+                $"stockWouldShowJump={Bool(stockWouldShow)} decision={decision} jump={press}" +
+                (kac ? " clock=kac" : string.Empty));
+
+            if (kac)
+            {
+                PressKacJump(kacAddon, target, pid, targetIsGhost, targetLoaded, stockWouldShow, decision, press, before);
+                return;
+            }
 
             // ----- Add the alarm (stock's own AddAlarm) -----
             var alarm = new AlarmTypeRaw
@@ -202,6 +225,47 @@ namespace Parsek.TestCommands
             var payload = TestCommandAlarmJump.BuildOkPayload(pid, targetIsGhost, targetLoaded, alarm.Id,
                 stockWouldShow, jumpShown, decision, press, pressed, before, after, sceneLoadRequested,
                 alarmRemoved);
+            ParsekLog.Info(Tag, TestCommandAlarmJump.FormatResultLine(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary><c>clock=kac</c>: presses Kerbal Alarm Clock's Jump to Ship through the call
+        /// its alarm window makes (Harmony-patched, so <c>KerbalAlarmClockJumpPatch</c> runs as on
+        /// a click).</summary>
+        private void PressKacJump(UnityEngine.Object kacAddon, Vessel target, uint pid, bool targetIsGhost,
+            bool targetLoaded, bool stockWouldShow, string decision, string press, uint before)
+        {
+            bool pressed = TestCommandAlarmJump.ShouldPress(press, true);
+            bool sceneLoadRequested = false;
+            if (pressed)
+            {
+                EventData<GameScenes>.OnEvent onLoad = scene => sceneLoadRequested = true;
+                GameEvents.onGameSceneLoadRequested.Add(onLoad);
+                try
+                {
+                    MethodInfo jump = KerbalAlarmClockSwitch.ResolveJump(KerbalAlarmClockSwitch.Clock);
+                    if (jump == null)
+                        throw new MissingMethodException(KerbalAlarmClockSwitch.ClockTypeName,
+                            KerbalAlarmClockSwitch.JumpMethodName);
+                    object done = jump.Invoke(kacAddon, new object[] { target });
+                    ParsekLog.Info(Tag, $"alarmjump press Kerbal Alarm Clock Jump to Ship targetPid={pid} answered={done}");
+                }
+                catch (Exception ex)
+                {
+                    Exception inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                    ParsekLog.Warn(Tag, $"alarmjump failed reason={TestCommandAlarmJump.JumpThrewReason} " +
+                        $"{inner.GetType().Name}: {inner.Message} clock=kac targetPid={pid}");
+                    SetExecResult("ERROR", null, TestCommandAlarmJump.JumpThrewReason);
+                    return;
+                }
+                finally
+                {
+                    GameEvents.onGameSceneLoadRequested.Remove(onLoad);
+                }
+            }
+            var payload = TestCommandAlarmJump.BuildOkPayload(pid, targetIsGhost, targetLoaded, 0u,
+                stockWouldShow, true, decision, press, pressed, before, ActiveVesselPidOrZero(),
+                sceneLoadRequested, true);
             ParsekLog.Info(Tag, TestCommandAlarmJump.FormatResultLine(payload));
             SetExecResult("OK", payload, null);
         }

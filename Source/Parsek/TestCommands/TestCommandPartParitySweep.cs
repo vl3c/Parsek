@@ -276,7 +276,7 @@ namespace Parsek.TestCommands
         internal const int MaxMaxSeconds = 480;
         internal const int MaxShards = 64;
         internal const int MaxLimit = 100000;
-        internal const int MaxFilterLength = 128;
+        internal const int MaxFilterLength = 2048;
 
         internal const string DefaultSkinName = "default";
         internal const string DefaultState = "stowed";
@@ -400,7 +400,7 @@ namespace Parsek.TestCommands
             ControlPlateLightOff, ControlPlateLightOffPoint,
         };
 
-        /// <summary>An air FX run's controls: the solid booster held burning in the air.</summary>
+        /// <summary>An air FX run's controls: a rocket engine held burning in the air.</summary>
         internal static readonly string[] FxAirControlIds =
         {
             ControlEmpty, ControlGhostAbsent, ControlFxRealVsRealAir, ControlFxPlumeOffAir,
@@ -799,17 +799,30 @@ namespace Parsek.TestCommands
             return true;
         }
 
-        /// <summary>A glob over part names: 1..<see cref="MaxFilterLength"/> chars of
-        /// <c>[A-Za-z0-9._-]</c> plus the wildcards <c>*</c> and <c>?</c>.</summary>
+        /// <summary>A csv of globs over part names, at most <see cref="MaxFilterLength"/> chars and no
+        /// empty item: each glob is <c>[A-Za-z0-9._-]</c> plus the wildcards <c>*</c> and
+        /// <c>?</c>.</summary>
         internal static bool IsValidFilter(string raw)
         {
             if (string.IsNullOrEmpty(raw) || raw.Length > MaxFilterLength) return false;
-            for (int i = 0; i < raw.Length; i++)
+            foreach (string item in raw.Split(','))
             {
-                char c = raw[i];
-                if (!(IsIdChar(c) || c == '*' || c == '?')) return false;
+                if (item.Length == 0) return false;
+                for (int i = 0; i < item.Length; i++)
+                {
+                    char c = item[i];
+                    if (!(IsIdChar(c) || c == '*' || c == '?')) return false;
+                }
             }
             return true;
+        }
+
+        /// <summary>Whether a part name matches any glob of the filter.</summary>
+        internal static bool FilterSelects(string filter, string part)
+        {
+            foreach (string glob in (filter ?? DefaultFilter).Split(','))
+                if (GlobMatch(glob, part ?? string.Empty)) return true;
+            return false;
         }
 
         /// <summary>A non-empty csv of source names (<c>[A-Za-z0-9._-]</c>, no empty item);
@@ -938,7 +951,9 @@ namespace Parsek.TestCommands
         /// state word beside it would be silently ignored. Its words are of ONE kind (design G.7),
         /// since each kind has its own host, context and control set: P8 words with at most
         /// <c>contexts=air</c>; burst words with exactly <c>contexts=air</c> (a burst never runs in
-        /// the orbit context, G.2.1); the dust word with exactly <c>contexts=ground</c>. The parse
+        /// the orbit context, G.2.1); the dust word with exactly <c>contexts=ground</c>.
+        /// <c>plume-air</c> stands alone, with exactly <c>contexts=air</c>: beside <c>plume</c> a
+        /// two-mode engine's rocket and jet burns would share a case id. The parse
         /// reads <c>fx=</c> after <c>states=</c> and <c>contexts=</c>.
         /// </summary>
         internal static bool FxCombinationValid(PartParitySweepArgs a, IList<string> fx)
@@ -954,6 +969,8 @@ namespace Parsek.TestCommands
             if ((burst ? 1 : 0) + (dust ? 1 : 0) + (p8 ? 1 : 0) != 1) return false;
             if (burst) return OnlyContext(a, PartParityStateRules.ContextAir);
             if (dust) return OnlyContext(a, PartParityFxRules.ContextGround);
+            if (fx.Contains(PartParityFxRules.ArgPlumeAir))
+                return fx.Count == 1 && OnlyContext(a, PartParityStateRules.ContextAir);
             return a.Contexts == null || (a.Contexts.Count == 1 && a.Contexts[0] == PartParityStateRules.ContextAir);
         }
 
@@ -1170,7 +1187,7 @@ namespace Parsek.TestCommands
                 foreach (var c in cases)
                 {
                     if (c == null) continue;
-                    if (!GlobMatch(args.Filter ?? DefaultFilter, c.Part ?? string.Empty)) continue;
+                    if (!FilterSelects(args.Filter, c.Part)) continue;
                     if (args.Sources != null && !SourceSelected(args.Sources, c.Source)) continue;
                     if (!PartParitySkinRules.Selected(c, args.Skins)) continue;
                     kept.Add(c);
@@ -1204,7 +1221,7 @@ namespace Parsek.TestCommands
         /// base skin, ruling R2), except <c>scaled</c>, whose keys the runner made with
         /// <see cref="PartParitySkinRules.AtSelectedSkins"/>. An FX run (design E.5) plans ONLY the FX keys of its
         /// <c>fx=</c> families, the air cases for <c>contexts=air</c> and the orbit ones
-        /// otherwise (<see cref="PartParityFxRules.KeySelected"/>), then the same selection. A
+        /// otherwise (<see cref="PartParityFxRules.PlannedKey"/>), then the same selection. A
         /// motion run (Appendix H.1) plans ONLY the motion keys of its <c>motion=</c> families
         /// the same way (<see cref="PartParityMotionRules.KeySelected"/>).
         /// </summary>
@@ -1238,7 +1255,10 @@ namespace Parsek.TestCommands
                 bool air = IsAirRun(args);
                 if (fxKeys != null)
                     foreach (var k in fxKeys)
-                        if (PartParityFxRules.KeySelected(k, args.Fx, air)) fx.Add(k);
+                    {
+                        PartParityCaseKey planned = PartParityFxRules.PlannedKey(k, args.Fx, air);
+                        if (planned != null) fx.Add(planned);
+                    }
                 return SelectCases(fx, args);
             }
             if (!IsStateRun(args)) return SelectCases(stowedKeys, args);

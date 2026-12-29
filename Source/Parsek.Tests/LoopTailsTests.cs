@@ -24,7 +24,7 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             LoopTails.BodiesForTesting = Bodies;
-            LoopTails.BridgeBodiesForTesting = name => name != "Home" ? (UnrecordedCoastBridge.BridgeBody?)null
+            CoastBridgePlayback.BridgeBodiesForTesting = name => name != "Home" ? (UnrecordedCoastBridge.BridgeBody?)null
                 : new UnrecordedCoastBridge.BridgeBody
                 {
                     Rotation = new TrajectoryMath.BoundaryFrame.BodyRotation
@@ -39,7 +39,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             LoopTails.BodiesForTesting = null;
-            LoopTails.BridgeBodiesForTesting = null;
+            CoastBridgePlayback.BridgeBodiesForTesting = null;
             LoopTails.Forget();
             PlaybackRows.Clear();
             ParsekLog.ResetTestOverrides();
@@ -345,7 +345,8 @@ namespace Parsek.Tests
             foreach (Recording rec in recs)
                 tree.Recordings[rec.RecordingId] = rec;
             return MissionLoopUnitBuilder.WithDrawnTails(windows, MissionStructureBuilder.Build(tree), recs,
-                recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd, stations.ToList());
+                recs.Select((r, i) => (r.RecordingId, i)).ToDictionary(p => p.RecordingId, p => p.i), spanEnd, stations.ToList(),
+                stationsRecordedAgain: true);
         }
 
         // catches: a piece of no length taken for the ship's next recording, so the ship is gone until the one after it (a probe
@@ -396,6 +397,86 @@ namespace Parsek.Tests
             recs = new List<Recording> { Piece("a", 100.0, 200.0, TerminalState.Docked), Piece("b", 300.0, 400.0) };
             windows[1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(300.0, 400.0);
             Assert.Same(windows, Drawn(windows, recs, 400.0));
+        }
+
+        // Mission 40 of the career: a depot of another mission, recorded for 11 s after the undock and again 274 s later.
+        // catches: the depot gone in between; one that is drawn on after its last recording, or up to a recording that the
+        // mission leaves out.
+        [Fact]
+        public void AStationTheFlightRecordsAgain_IsDrawnUpToThere_AndNotAfter()
+        {
+            Recording a = Piece("a", 100.0, 111.0, TerminalState.Landed), b = Piece("b", 385.0, 400.0, TerminalState.Landed);
+            a.VesselPersistentId = b.VesselPersistentId = 7;
+            var recs = new List<Recording> { a, b };
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 111.0),
+                [1] = new GhostPlaybackLogic.LoopUnit.MemberWindow(385.0, 400.0),
+            };
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn = Drawn(windows, recs, 900.0, (7u, null));
+            Assert.Equal((385.0, 111.0, "b"), (drawn[0].EndUT, drawn[0].RecordedEndUT, drawn[0].NextRecordingId));
+            Assert.Equal(7u, drawn[0].StationTail.StationPid);
+            Assert.Equal(400.0, drawn[1].EndUT);
+
+            // A ship of the flight goes on to the end, and asks for no real one.
+            drawn = Drawn(windows, recs, 900.0, (8u, null));
+            Assert.Null(drawn[0].StationTail);
+            Assert.Equal((385.0, 900.0), (drawn[0].EndUT, drawn[1].EndUT));
+
+            windows[0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 105.0);
+            Assert.Same(windows, Drawn(windows, recs, 900.0, (7u, null)));
+            windows[0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(100.0, 111.0);
+            windows.Remove(1);
+            Assert.Same(windows, Drawn(windows, recs, 900.0, (7u, null)));
+        }
+
+        // The same through the whole build. Copies that overlap have no such tail: no scene asks there for the real station.
+        [Theory]
+        [InlineData(5000.0, true)]
+        [InlineData(200.0, false)]
+        public void ALoopThatComesBackToADepot_DrawsItInBetween(double intervalSeconds, bool drawn)
+        {
+            Recording Of(string id, uint pid, double start, double end, TerminalState? terminal)
+            {
+                Recording rec = Piece(id, start, end, terminal);
+                rec.VesselPersistentId = pid;
+                rec.ChainId = null;
+                rec.ChainIndex = -1;
+                return rec;
+            }
+            Recording ship = Of("ship", 1, 100.0, 200.0, TerminalState.Docked), docked = Of("docked", 7, 200.0, 300.0, null),
+                on = Of("on", 1, 300.0, 900.0, TerminalState.Landed);
+            Recording depot = Of("depot", 7, 300.0, 311.0, TerminalState.Landed), again = Of("again", 7, 585.0, 700.0, TerminalState.Landed);
+            var recs = new List<Recording> { ship, docked, on, depot, again };
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "ship" };
+            foreach (Recording rec in recs)
+                tree.Recordings[rec.RecordingId] = rec;
+            BranchPoint At(string id, double ut, BranchPointType type, Recording parent, params Recording[] children)
+            {
+                var point = new BranchPoint { Id = id, UT = ut, Type = type };
+                point.ParentRecordingIds.Add(parent.RecordingId);
+                parent.ChildBranchPointId = id;
+                foreach (Recording child in children)
+                {
+                    point.ChildRecordingIds.Add(child.RecordingId);
+                    child.ParentBranchPointId = id;
+                }
+                tree.BranchPoints.Add(point);
+                return point;
+            }
+            At("dock", 200.0, BranchPointType.Dock, ship, docked).TargetVesselPersistentId = 7;
+            At("undock", 300.0, BranchPointType.Undock, docked, depot, on);
+            At("switch", 585.0, BranchPointType.VesselSwitchContinuation, depot, again);
+
+            var mission = new Mission("m", "t", "M") { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = intervalSeconds };
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(new[] { mission }, new[] { tree }, recs, 30.0);
+            GhostPlaybackLogic.LoopUnit unit = units.UnitsByOwner.Values.Single();
+
+            Assert.Equal(!drawn, GhostPlaybackLogic.UnitMemberOverlaps(unit));
+            Assert.Equal(drawn, unit.HasStationTails);
+            Assert.Equal(drawn ? (585.0, "again") : ((double, string)?)null, TailOf(units, 3));
+            Assert.Null(TailOf(units, 4));
+            Assert.Equal((100.0, 900.0), (unit.SpanStartUT, unit.SpanEndUT));
         }
 
         // catches: a ship that dashed 65 km in five seconds to the orbit of its tail, away from its map marker.

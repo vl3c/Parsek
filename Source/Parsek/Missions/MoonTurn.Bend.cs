@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Parsek.Reaim;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -49,7 +50,7 @@ namespace Parsek
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double moonGravParameter,
             double moonSpinSeconds, double moonReachMeters, out string reason, MoonBends.Ways ways = default,
             in TrajectoryMath.BoundaryFrame.BodyRotation moonBody = default, Func<double, double, TrajectoryMath.AxisTurn?> tilt = null,
-            Func<MoonTurn, StationOverhead> homeStation = null)
+            Func<MoonTurn, StationOverhead> homeStation = null, SpeedLimits limits = default)
         {
             if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
@@ -103,7 +104,7 @@ namespace Parsek
             turn.PathTurnOverTheGround = new LoopPathTurn(overTheGround, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
-                moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
+                moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed, limits)),
                 turn.PlaceOnLap, out reason, ways: ways, tilt: tilt, lapSeconds: moon.Period);
             if (turn.bends == null)
                 return null;

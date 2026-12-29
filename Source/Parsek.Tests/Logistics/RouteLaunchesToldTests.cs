@@ -326,7 +326,7 @@ namespace Parsek.Tests.Logistics
                 Tick(1000.0 + launches * Every);
             Share();
             Assert.Equal(new[] { 1000.0 }, rows.Single().Launches.Select(l => l.UT));
-            Assert.Single(route.LaunchesAtHome);
+            Assert.Single(route.LaunchesHomeToTell);
         }
 
         /// <summary>Rewound into the middle of the launches that stayed home: the ones before it still did.</summary>
@@ -338,11 +338,11 @@ namespace Parsek.Tests.Logistics
             Tick(1350.0);
             world[B] = 1000.0;
             Tick(4000.0);
-            Assert.Equal((1500.0, 4000.0), (route.LaunchesAtHome.Single().LaunchUT, route.LaunchesAtHome.Single().LastLaunchUT));
+            Assert.Equal((1500.0, 4000.0), (route.LaunchesHomeToTell.Single().LaunchUT, route.LaunchesHomeToTell.Single().LastLaunchUT));
             route.ClearLaunchChecks(2600.0);
             world[B] = 0.0;
             Tick(3000.0);
-            LaunchAtHome before = route.LaunchesAtHome.Single();
+            LaunchAtHome before = route.LaunchesHomeToTell.Single();
             Assert.Equal(1500.0, before.LaunchUT);
             Assert.InRange(before.LastLaunchUT + before.WithinSeconds, 2500.0, 2999.0);
         }
@@ -367,13 +367,13 @@ namespace Parsek.Tests.Logistics
             Create();
             Tick(1000.0);
             // Every second one stays home.
-            for (int n = 1; n < 2 * Route.MostLaunchesAtHome + 40; n++)
+            for (int n = 1; n < 2 * Route.MostLaunchesHomeToTell + 40; n++)
             {
                 world[B] = n % 2 == 0 ? 0.0 : 1000.0;
                 Tick(1000.0 + n * Every);
             }
-            Assert.Equal(Route.MostLaunchesAtHome, route.LaunchesAtHome.Count);
-            Assert.Equal(1000.0 + (2 * Route.MostLaunchesAtHome + 39) * Every, route.LaunchesAtHome.Last().LaunchUT);
+            Assert.Equal(Route.MostLaunchesHomeToTell, route.LaunchesHomeToTell.Count);
+            Assert.Equal(1000.0 + (2 * Route.MostLaunchesHomeToTell + 39) * Every, route.LaunchesHomeToTell.Last().LaunchUT);
         }
     }
 }

@@ -51,6 +51,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
                         "LoopUnitStationReadingsEpoch", "LoopUnitInputsInPlace", "StayCutPlan", "StayCutPlanSignature",
                         "StayCutPlanMissingBody", "StayLoopCuts")
+                    .NotPersisted("where the route's bases on the ground belong and stand: read from the recordings and "
+                        + "the live vessels (RouteBaseGate)",
+                        "BaseReadings")
                     .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
                         "StaySwitch")
                     .NotPersisted("what a rewind's reset leaves for the restore of the cursors that follows it",
@@ -68,7 +71,7 @@ namespace Parsek.Tests.SaveRoundTrip
                     .NotPersisted("looked at again by the next tick",
                         "NextLaunchUT", "NextLaunchWaitSeconds", "NextLaunchHeld")
                     .NotPersisted("for the exchange of a multiplayer game, a second later: what it told is in the shared file, and the launches held last are saved",
-                        "LaunchesAtHome")
+                        "LaunchesHomeToTell")
                     .NotPersisted("read again from the loop unit at the first cursor stamp after a load",
                         "BackingLaunches")
                     .Fill("BackingLaunches", () => new EvenLaunches())

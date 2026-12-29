@@ -507,6 +507,34 @@ namespace Parsek.Tests
             Assert.Null(PartParitySkinRules.GhostSkin(B9("B9PartSwitchSize"), new GhostAppliedSkin { variantName = "Dark" }));
         }
 
+        // Pasiphae's nose cones carry two modules with one moduleID; PP-141 read the first for both.
+        [Fact]
+        public void TwoB9ModulesWithOneId_AreToldApartByTheirPlace()
+        {
+            var ids = new List<string> { "size", "meshSwitchStripe", "meshSwitchStripe" };
+            PartParitySkinProof Proof(string id, int index) => new PartParitySkinProof
+                { Module = PartParityCaseRules.B9ModuleName, ModuleId = id, ModuleIndex = index };
+            Assert.Equal(2, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 2)));
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 1)));
+            // No index, or one that names another module: the id decides.
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", -1)));
+            Assert.Equal(1, PartParitySkinRules.B9ModuleAt(ids, Proof("meshSwitchStripe", 0)));
+            Assert.Equal(0, PartParitySkinRules.B9ModuleAt(ids, Proof("size", 7)));
+            Assert.Equal(0, PartParitySkinRules.B9ModuleAt(ids, Proof(null, -1)));
+            Assert.Equal(-1, PartParitySkinRules.B9ModuleAt(ids, Proof("nope", 1)));
+            Assert.Equal(-1, PartParitySkinRules.B9ModuleAt(new List<string>(), Proof(null, 0)));
+
+            var applied = new GhostAppliedSkin
+            {
+                b9Subtypes = ids.ConvertAll(id => new GhostAppliedB9Subtype { moduleId = id, modelled = true }),
+            };
+            applied.b9Subtypes[1].subtype = "off";
+            applied.b9Subtypes[2].subtype = "ts";
+            var option = new PartParitySkinOption
+                { Module = PartParityCaseRules.B9ModuleName, ModuleId = "meshSwitchStripe", ModuleIndex = 2, Value = "ts" };
+            Assert.Equal("ts", PartParitySkinRules.GhostSkin(PartParitySkinRules.NewProof(option, null, null), applied));
+        }
+
         [Theory]
         [InlineData("ModulePartVariants", "Dark", "Dark", "")]
         [InlineData("ModulePartVariants", "Dark", "dark", "")]
@@ -645,6 +673,41 @@ namespace Parsek.Tests
             Assert.Equal("snapshot", s.variantResolutionPath);
             Assert.False(build.TryGetAppliedSkin(101111, out s));
             Assert.False(build.TryGetAppliedSkin(7, out s));
+        }
+
+        // Impulse Party's scoops: a glass choice and, in a second variant module, the glow's colour.
+        [Fact]
+        public void ASecondVariantModule_HasItsOwnCasesProvenAgainstItsOwnChoice()
+        {
+            ConfigNode part = VariantPart("On", "Off");
+            ConfigNode glow = Module(part, PartParityCaseRules.VariantModuleName);
+            glow.AddValue("baseVariant", "Blue");
+            foreach (string v in new[] { "Blue", "Red" }) glow.AddNode("VARIANT").AddValue("name", v);
+
+            List<PartParitySkinOption> options = PartParitySkinRules.EnumerateSkinOptions(part, "On");
+            Assert.Equal(new[] { "Off", "variant2=Red" }, options.ConvertAll(x => x.Skin));
+            Assert.Equal(new[] { 1, 2 }, options.ConvertAll(x => x.Ordinal));
+            PartParitySkinOption red = options[1];
+            Assert.Equal("On", PartParitySkinRules.RealVariant(red, "On"));
+            Assert.Equal("Off", PartParitySkinRules.RealVariant(options[0], "On"));
+
+            var node = new ConfigNode("PART");
+            node.AddValue("moduleVariantName", "Red");
+            Module(node, PartParityCaseRules.VariantModuleName).AddValue("selectedVariant", "On");
+            Module(node, PartParityCaseRules.VariantModuleName);
+            Assert.False(PartParitySkinRules.AuthorFurtherVariant(node, options[0]));
+            Assert.True(PartParitySkinRules.AuthorFurtherVariant(node, red));
+            Assert.Equal("On", node.GetNodes("MODULE")[0].GetValue("selectedVariant"));
+            Assert.Equal("Red", node.GetNodes("MODULE")[1].GetValue("selectedVariant"));
+
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(red, "On", null);
+            Assert.Equal("Red", proof.Requested);
+            Assert.Equal("Red", PartParitySkinRules.SnapshotSkin(node, proof));
+            var applied = new GhostAppliedSkin { variantName = "On", variantNames = new List<string> { "On", "Red" } };
+            Assert.Equal("Red", PartParitySkinRules.GhostSkin(proof, applied));
+            PartParitySkinProof first = PartParitySkinRules.NewProof(options[0], "Off", null);
+            Assert.Equal("On", PartParitySkinRules.SnapshotSkin(node, first));
+            Assert.Equal("On", PartParitySkinRules.GhostSkin(first, applied));
         }
     }
 }

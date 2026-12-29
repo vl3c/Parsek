@@ -139,7 +139,7 @@ namespace Parsek.Tests
             Assert.False(reading.NotMatched);
             Assert.Equal(StationOrbitClass.Match, reading.Class);
             Assert.Equal(D.StationPid, reading.StationPid);
-            Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
             Assert.True(RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Eligible);
             Assert.Contains(logLines, l => l.Contains("Station route reading seeded")
                 && l.Contains("class=Match") && l.Contains(" lock=Locked -> the route runs"));
@@ -175,29 +175,29 @@ namespace Parsek.Tests
             Route route = StationRoute();
             Fixture f = DockFixture(MovedStation());
             BuildBacking(f, route);
-            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out int stop, out _));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out int stop, out _));
             Assert.Equal(0, stop);
 
             Route otherPid = StationRoute();
             otherPid.Stops[0].Endpoint.VesselPersistentId = D.StationPid + 1;
             otherPid.Stops[0].Endpoint.LaunchGuid = null;
-            Assert.False(RouteStationOrbitGate.TryGetBlock(otherPid, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(otherPid, RouteBackingMission.MissionIdFor(otherPid), out _, out _));
 
             Route otherLaunch = StationRoute();
             otherLaunch.Stops[0].Endpoint.LaunchGuid = "0123456789abcdef0123456789abcdef";
-            Assert.False(RouteStationOrbitGate.TryGetBlock(otherLaunch, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(otherLaunch, RouteBackingMission.MissionIdFor(otherLaunch), out _, out _));
 
             Route surface = StationRoute();
             surface.Stops[0].Endpoint.IsSurface = true;
-            Assert.False(RouteStationOrbitGate.TryGetBlock(surface, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(surface, RouteBackingMission.MissionIdFor(surface), out _, out _));
 
             Route notLoop = StationRoute();
             notLoop.BackingMissionTreeId = null;
-            Assert.False(RouteStationOrbitGate.TryGetBlock(notLoop, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(notLoop, RouteBackingMission.MissionIdFor(notLoop), out _, out _));
 
             Route twoStops = StationRoute();
             twoStops.Stops.Insert(0, new RouteStop { Endpoint = new RouteEndpoint { VesselPersistentId = 5u } });
-            Assert.True(RouteStationOrbitGate.TryGetBlock(twoStops, out int second, out _));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(twoStops, RouteBackingMission.MissionIdFor(twoStops), out int second, out _));
             Assert.Equal(1, second);
             Assert.Equal("stop-1-endpoint-station-off-orbit:Moved",
                 RouteDispatchEvaluator.CheckEligibility(twoStops, 1150.0, new EligibleEnv()).Reason);
@@ -212,7 +212,7 @@ namespace Parsek.Tests
             sec.environment = SegmentEnvironment.SurfaceStationary;
             f.Committed[0].TrackSections[0] = sec;
             BuildBacking(f, route);
-            Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
             Assert.True(RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Eligible);
         }
 
@@ -223,11 +223,11 @@ namespace Parsek.Tests
         {
             Route route = StationRoute();
             BuildBacking(DockFixture(MovedStation()), route);
-            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
             StationLoopCancel.ResetForLoad();
             Assert.False(StationLoopCancel.TryGetRouteBackingReading(
                 RouteBackingMission.MissionIdFor(route), out _));
-            Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+            Assert.False(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
         }
 
         // --- Through the real loop crossing ---
@@ -264,7 +264,7 @@ namespace Parsek.Tests
                 RouteOrchestrator.Tick(150.0, env);
                 RouteOrchestrator.Tick(155.0, env);
                 Assert.True(route.LoopUnitBuilderSignature != null && route.CachedLoopUnit.HasValue, "no unit");
-                Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _), "not held before the load");
+                Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _), "not held before the load");
                 string signature = route.LoopUnitBuilderSignature;
                 RouteOrchestrator.Tick(160.0, env);
                 Assert.Equal(signature, route.LoopUnitBuilderSignature);
@@ -272,7 +272,7 @@ namespace Parsek.Tests
 
                 // An in-session load: the reading is gone, the route and its cache stay.
                 StationLoopCancel.ResetForLoad();
-                Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+                Assert.False(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
                 Assert.NotNull(route.LoopUnitBuilderSignature);
 
                 // Every crossing of the next cycles is held: the first resolve after the load
@@ -285,7 +285,7 @@ namespace Parsek.Tests
                 Assert.Contains(logLines, l => l.Contains("loop-unit cache rebuilt reason=station-readings-reset"));
                 Assert.NotEqual(epochBefore, route.LoopUnitStationReadingsEpoch);
                 Assert.Equal(StationLoopCancel.ReadingsEpoch, route.LoopUnitStationReadingsEpoch);
-                Assert.True(RouteStationOrbitGate.TryGetBlock(route, out _, out _), "not held after the ticks");
+                Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _), "not held after the ticks");
                 Assert.Equal(0, route.CompletedCycles);
                 Assert.Empty(RowsOf(route, RouteEventType.RouteDispatched));
                 Assert.Empty(RowsOf(route, RouteEventType.RouteCargoDelivered));
@@ -300,7 +300,7 @@ namespace Parsek.Tests
                 Assert.True(StationLoopCancel.TryGetRouteBackingReading(
                     RouteBackingMission.MissionIdFor(route), out StationLoopReading back));
                 Assert.False(back.NotMatched);
-                Assert.False(RouteStationOrbitGate.TryGetBlock(route, out _, out _));
+                Assert.False(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out _, out _));
             }
             finally
             {
@@ -766,7 +766,7 @@ namespace Parsek.Tests
             StationLoopCancel.ObserveRouteBacking(LoopMission(backing), result, new List<Recording>());
             Assert.True(StationLoopCancel.TryGetRouteBackingReading(backing, out StationLoopReading reading));
             Assert.True(reading.MovedBySpeed);
-            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out int stop, out StationLoopReading blocked));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out int stop, out StationLoopReading blocked));
             string detail = RouteStationOrbitGate.FormatDetail(stop, blocked);
             Assert.Equal("stop-0-endpoint-station-off-orbit:Moved:speed", detail);
             Assert.Equal(detail, RouteDispatchEvaluator.CheckEligibility(route, 1150.0, new EligibleEnv()).Reason);
@@ -776,7 +776,7 @@ namespace Parsek.Tests
             // The speed flag clears when the same reading is a distance move.
             result.Match.MovedBySpeed = false;
             StationLoopCancel.ObserveRouteBacking(LoopMission(backing), result, new List<Recording>());
-            Assert.True(RouteStationOrbitGate.TryGetBlock(route, out stop, out blocked));
+            Assert.True(RouteStationOrbitGate.TryGetBlock(route, RouteBackingMission.MissionIdFor(route), out stop, out blocked));
             Assert.Equal("stop-0-endpoint-station-off-orbit:Moved", RouteStationOrbitGate.FormatDetail(stop, blocked));
         }
 

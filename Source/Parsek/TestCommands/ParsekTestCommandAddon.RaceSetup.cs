@@ -115,6 +115,8 @@ namespace Parsek.TestCommands
             // Before the call: it starts the game itself, and the next poll must read as that phase.
             p.Phase = NewGamePhase.Starting;
             p.ReadyPolls = 0;
+            // One seen before, of the exit to the menu, would make the menu that is still open a failed start.
+            loadSceneChangeSeen = false;
             if (!p.Race(TestCommandNewGame.ResolveFlagUrl(menu != null ? menu.DefaultFlagURL : null),
                     out p.RacePlan, out reason))
             {

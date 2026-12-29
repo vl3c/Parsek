@@ -11,9 +11,9 @@ namespace Parsek.Reaim
     /// </summary>
     internal static class TourBurns
     {
-        /// <summary>A burn is as big as this where no path without it may stand for the recorded one, m/s: a quarter of what a
+        /// <summary>A burn is as big as this where no path without it may stand for the recorded one: a quarter of what a
         /// clean launch may lack.</summary>
-        internal const double BigBurnSpeed = 0.25 * TourSearch.FitsSpeed;
+        private const double BigBurnShare = 0.25;
 
         /// <summary>How far round the parent the planet may have gone, degrees, for a burn past its edge to count as flown at
         /// that planet: until then the way out turns with the rest of what was flown there.</summary>
@@ -23,12 +23,12 @@ namespace Parsek.Reaim
         /// How many of <paramref name="orbits"/>, one per orbit flown from a planet's edge on, come before the last big burn
         /// beside that planet; 0 without one. Pure.
         /// </summary>
-        internal static int CountBeforeABigBurn(IReadOnlyList<OrbitSegment> orbits, double planetLapSeconds, double mu)
+        internal static int CountBeforeABigBurn(IReadOnlyList<OrbitSegment> orbits, double planetLapSeconds, double mu, in SpeedLimits limits)
         {
             int count = 0;
             for (int k = 1; k < orbits.Count; k++)
                 if (orbits[k].startUT - orbits[0].startUT <= BesideThePlanetDeg / 360.0 * planetLapSeconds
-                    && TryBurn(orbits, k, mu, out _, out Vector3d burn) && burn.magnitude >= BigBurnSpeed)
+                    && TryBurn(orbits, k, mu, out _, out Vector3d burn) && burn.magnitude >= BigBurnShare * limits.CleanLaunch)
                     count = k;
             return count;
         }
@@ -88,9 +88,10 @@ namespace Parsek.Reaim
 
         /// <summary>Takes such a way off the front of <paramref name="run"/>, the orbits round the parent after
         /// <paramref name="piece"/>; the piece then ends with its burn. False when there is none. Pure.</summary>
-        internal static bool TryTake(TourPiece piece, TourBody planet, List<OrbitSegment> run, List<OrbitSegment> onePerOrbit, double mu)
+        internal static bool TryTake(TourPiece piece, TourBody planet, List<OrbitSegment> run, List<OrbitSegment> onePerOrbit, double mu,
+            in SpeedLimits limits)
         {
-            int count = TourBurns.CountBeforeABigBurn(onePerOrbit, planet.LapSeconds, mu);
+            int count = TourBurns.CountBeforeABigBurn(onePerOrbit, planet.LapSeconds, mu, limits);
             if (count == 0)
                 return false;
             var way = new TourLeadOut(onePerOrbit.GetRange(0, count + 1), mu, piece.ExitPos, piece.ExitVel);

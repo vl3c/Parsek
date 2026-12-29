@@ -563,6 +563,10 @@ namespace Parsek.Logistics
         /// </summary>
         internal string LoopUnitInputsInPlace;
 
+        /// <summary>Runtime-only (NOT serialized): where the route's bases on the ground belong and
+        /// stand (<c>RouteBaseGate</c>).</summary>
+        internal RouteBaseReadings BaseReadings;
+
         /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery
@@ -724,6 +728,13 @@ namespace Parsek.Logistics
         /// node each).</summary>
         internal List<HeldLaunch> HeldLaunches;
 
+        /// <summary>The launches that did not leave, each by its <see cref="LaunchTimings.WindowUT"/>, oldest first. Kept
+        /// after <see cref="HeldLaunches"/> has let them go, because a ship flies on after its last dock: a launch that is
+        /// under way is drawn again after a high warp or a load, and one that never left must not be. As many as copies of
+        /// one recording are drawn, for each ship. Null = none. Sparse in the codec (one <c>launchAtHome</c>
+        /// each).</summary>
+        internal List<double> LaunchesAtHome;
+
         /// <summary>The next launch, looked at just before its time so that the scenes show or hide its ship
         /// from its first moment: when it is, and whether it is held. A loop that starts anew is held from its
         /// anchor on until its first launch is checked. NaN = none looked at. Never saved. The wait is
@@ -734,25 +745,28 @@ namespace Parsek.Logistics
 
         /// <summary>The newest launches that stayed home, also those that <see cref="HeldLaunches"/> has forgotten: in fast
         /// warp several are checked between two looks of the exchange of a multiplayer game. Those in a row are one entry. Nothing
-        /// else reads it. Never saved.</summary>
-        internal List<LaunchAtHome> LaunchesAtHome;
-        internal const int MostLaunchesAtHome = 100;
+        /// else reads it: <see cref="LaunchesAtHome"/> is the list the scenes draw by. Never saved.</summary>
+        internal List<LaunchAtHome> LaunchesHomeToTell;
+        internal const int MostLaunchesHomeToTell = 100;
 
         /// <summary>Copies the launch check's state, which goes with the loop cursors.</summary>
         internal void CopyLaunchChecksFrom(Route other)
         {
             LaunchesCheckedUT = other.LaunchesCheckedUT;
             HeldLaunches = other.HeldLaunches == null ? null : new List<HeldLaunch>(other.HeldLaunches);
-            LaunchesAtHome = other.LaunchesAtHome == null ? null : new List<LaunchAtHome>(other.LaunchesAtHome);
+            LaunchesAtHome = other.LaunchesAtHome == null ? null : new List<double>(other.LaunchesAtHome);
+            LaunchesHomeToTell = other.LaunchesHomeToTell == null ? null : new List<LaunchAtHome>(other.LaunchesHomeToTell);
             NextLaunchUT = double.NaN;
         }
 
         /// <summary>Starts the launch check anew: launches after <paramref name="checkedUT"/> are checked, and a
-        /// ship then in the air counts as sent. NaN = the next tick says from when.</summary>
+        /// ship then in the air counts as sent. NaN = the next tick says from when. What
+        /// <see cref="LaunchesHomeToTell"/> holds from before stays told: the next check cuts it at its launch.</summary>
         internal void ClearLaunchChecks(double checkedUT = double.NaN)
         {
             LaunchesCheckedUT = checkedUT;
             HeldLaunches = null;
+            LaunchesAtHome = null;
             NextLaunchUT = double.NaN;
         }
 
@@ -793,6 +807,16 @@ namespace Parsek.Logistics
         /// in a save of an earlier release or in the middle of a hand-over, say which clock its cursors count.
         /// </summary>
         internal double TrueWindowsFromUT = double.NaN;
+
+        /// <summary>
+        /// The UT the timing rules of 1.0.7 hold from (<c>Mission.LoopRules107FromUT</c> of the backing mission): a run under
+        /// way there is finished as it left, every launch after it goes by them. The loop anchor on a route made, started or
+        /// restarted since; the loaded clock on one whose save has no such date, or one ahead of the clock
+        /// (<c>RouteLoadReconcile.RulesOf107From</c>). Kept once that run is over: a flight past several planets works its
+        /// earlier launches out again from it. Where several ships are under way, each ends its run
+        /// first (<c>MissionLoopUnitBuilder.ShipsOfRouteHandedOver</c>). Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        internal double LoopRules107FromUT = double.NaN;
 
         /// <summary>
         /// The UT from which the further ships of a flight between planets leave
@@ -936,6 +960,15 @@ namespace Parsek.Logistics
         /// <summary>True when the save itself says that the cursors count today's launches: 1.0.5 wrote neither the
         /// flag nor a counted launch, and a run finished on its earlier clock writes neither.</summary>
         internal bool CountsTodaysLaunches => RunsTodaysTiming || CountsLaunchChain || HasCountedLaunch;
+
+        /// <summary>Moves the start the launches count from. The rules of 1.0.7 go with it unless a run from before them
+        /// is still counted from the earlier start; a route without a date keeps none, or its ship under way would jump.</summary>
+        internal void MoveLoopAnchor(double ut)
+        {
+            if (LoopRules107FromUT <= LoopAnchorUT || LoopRules107FromUT < ut)
+                LoopRules107FromUT = ut;
+            LoopAnchorUT = ut;
+        }
 
         /// <summary>Puts the route on today's launch timing for good: no earlier run is left to finish.</summary>
         internal void SettleOnTodaysTiming()

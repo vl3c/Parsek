@@ -276,13 +276,15 @@ namespace Parsek.Tests
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RCSThrottle));
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RCSNozzles));
             Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RoboticPositionSample));
+            Assert.True(GhostPartEventApplyLog.IsPerFrameFamily(PartEventType.RoboticSpinRate));
 
             foreach (PartEventType family in Enum.GetValues(typeof(PartEventType)))
             {
                 if (family == PartEventType.EngineThrottle
                     || family == PartEventType.RCSThrottle
                     || family == PartEventType.RCSNozzles
-                    || family == PartEventType.RoboticPositionSample)
+                    || family == PartEventType.RoboticPositionSample
+                    || family == PartEventType.RoboticSpinRate)
                     continue;
                 Assert.False(GhostPartEventApplyLog.IsPerFrameFamily(family),
                     "family " + family + " must not be rate-limited");

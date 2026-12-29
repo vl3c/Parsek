@@ -222,6 +222,26 @@ namespace Parsek.Tests
                 && l.Contains("BgRecorder: decouple pid=20") && l.Contains("UNDOCK (consumed)"));
         }
 
+        [Theory]
+        [InlineData(50.0, true)]
+        [InlineData(50.08, true)]   // the end of a slow frame
+        [InlineData(50.6, false)]   // a later decouple of the same part
+        [InlineData(49.9, false)]   // a rewind went before the click
+        public void ANoteThatHoldsToTheEndOfTheFrame(double decoupleUT, bool undock)
+        {
+            // The ends of IR ConnectionSystem let go after the frame, not inside the click.
+            DockingPortSeparation.Clear();
+            DockingPortSeparation.ArmPreAttachedUndock(10u, 20u, 50.0,
+                DockingPortSeparation.EndOfFrameWindowSeconds);
+
+            Assert.Equal(undock, DockingPortSeparation.TryConsumePreAttachedUndock(10u, decoupleUT, "Recorder"));
+            Assert.False(DockingPortSeparation.TryConsumePreAttachedUndock(10u, decoupleUT, "Recorder"));
+
+            // A stock note armed next has its own window: this very moment.
+            DockingPortSeparation.ArmPreAttachedUndock(10u, 20u, 60.0);
+            Assert.False(DockingPortSeparation.TryConsumePreAttachedUndock(10u, 60.02, "Recorder"));
+        }
+
         [Fact]
         public void TryConsumePreAttachedUndock_UnarmedStaging_IsDecouple()
         {

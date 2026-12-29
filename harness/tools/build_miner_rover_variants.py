@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Build the committed `miner-rover-full` and `miner-rover-starved` fixtures BY CONSTRUCTION.
+"""Build the committed `miner-rover-full`, `-starved` and `-autopilot` fixtures BY CONSTRUCTION.
 
 WHY THESE FIXTURES EXIST. The mining program's lane MINE-11
 (`docs/dev/done/research/mining-isru-test-program-2026-10-17.md`) needs V's real miner in two
 edge states that `miner-rover-landed` (tanks empty, four RTGs, 1800 EC) cannot reach in a
 short flight: tanks nearly full, so the drills reach capacity and stop producing while
 still switched on, and no power at all, so every converter is switched on and makes
-nothing. Each is a one-vessel edit of the base; the `Observer Probe` (index 1) and
-everything else stay as the base has them.
+nothing. The BonVoyage lane PP-131 needs the same rover with that mod's autopilot part on it.
+Each is a one-vessel edit of the base; the `Observer Probe` (index 1) and everything else stay
+as the base has them.
 
 WHAT IS COPIED AND WHAT IS DERIVED.
   BASE, verbatim apart from the edits below: the committed
@@ -52,9 +53,17 @@ WHAT IS COPIED AND WHAT IS DERIVED.
   ModuleResourceHarvester depends on ElectricCharge (only overheat, not landed, no ground
   contact, no abundance, too fast).
 
+  `miner-rover-autopilot` (PP-131, install `modded-background` only). In the miner only: one
+  `BonVoyageModule` PART (BonVoyage's autopilot part) APPENDED as part 27, surface-attached on
+  top of the FL-T200 (index 7) between the RTGs. It is the first `rtg` PART block with its
+  identities re-derived from `AUTOPILOT_SEED`, no symmetry partner, the part cfg's mass and
+  cargo volume, and its ModuleGenerator / ModuleCoreHeat blocks replaced by a `BonVoyageModule`
+  MODULE without an order. No other line changes. An install without BonVoyage cannot load the
+  rover.
+
   EDITED IN EACH SAVE: the `Title` and `Description`.
 
-`--check` re-derives and compares every file of both fixtures against the committed bytes;
+`--check` re-derives and compares every file of the fixtures against the committed bytes;
 `harness/lib/test_miner_rover_variants.py` runs it in-process.
 
 Stdlib only; ASCII only; no em dashes.
@@ -63,6 +72,7 @@ Stdlib only; ASCII only; no em dashes.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -81,7 +91,8 @@ LF = "\n"
 EDITED = ("persistent.sfs",)
 FULL = "miner-rover-full"
 STARVED = "miner-rover-starved"
-VARIANTS = (FULL, STARVED)
+AUTOPILOT = "miner-rover-autopilot"
+VARIANTS = (FULL, STARVED, AUTOPILOT)
 
 FULL_ORE_PER_TANK = "74.9"
 ORE_TANKS = 2
@@ -93,15 +104,36 @@ RTG_INDICES = (12, 13, 14, 15)
 BASE_PART_COUNT = 27
 EC_RESOURCES = 3
 
+AUTOPILOT_PART = "BonVoyageModule"
+AUTOPILOT_SEED = "miner-rover-autopilot/part/v1"
+AUTOPILOT_TANK = 7
+# On the tank's top line: its radius 0.625 plus the 0.06 from the part's origin to its foot. The
+# rover's up is -z in its own axes, so the part's +y is turned onto -z.
+AUTOPILOT_POSITION = "0,-2.9000000953674316,-0.68500000238418579"
+AUTOPILOT_ROTATION = "-0.707106769,0,0,0.707106769"
+# The persistent fields of the mod's part module as it writes them for a ship without an order
+# (BonVoyageModule.cs, 1.5.1.4).
+AUTOPILOT_FIELDS = (
+    ("techLevel", "1"), ("active", "False"), ("shutdown", "False"), ("arrived", "False"),
+    ("vesselType", "0"), ("rotationVector", "3"), ("targetLatitude", "0"),
+    ("targetLongitude", "0"), ("distanceToTarget", "0"), ("distanceTravelled", "0"),
+    ("pathEncoded", ""), ("averageSpeed", "0"), ("averageSpeedAtNight", "0"),
+    ("requiredPower", "0"), ("lastTimeUpdated", "0"), ("manned", "False"),
+    ("vesselHeightFromTerrain", "0"),
+)
+
 TITLES = {
     FULL: "miner-rover-full (SANDBOX)",
     STARVED: "miner-rover-starved (SANDBOX)",
+    AUTOPILOT: "miner-rover-autopilot (SANDBOX)",
 }
 DESCRIPTIONS = {
     FULL: ("Parsek autotest fixture (file-constructed: the real mining rover with its "
            "ore tanks nearly full and its fuel tanks full)."),
     STARVED: ("Parsek autotest fixture (file-constructed: the real mining rover with its "
               "RTGs removed and no ElectricCharge)."),
+    AUTOPILOT: ("Parsek autotest fixture (file-constructed: the real mining rover with the "
+                "autopilot part of the mod BonVoyage)."),
 }
 
 _PART_HEADER = "\t\t\tPART"
@@ -222,6 +254,70 @@ def starve_miner(miner: List[str]) -> List[str]:
     return out
 
 
+def _derived_uint(tag: str) -> str:
+    digest = hashlib.sha256((AUTOPILOT_SEED + "|" + tag).encode("ascii")).digest()
+    return str(int.from_bytes(digest[:4], "big") or 1)
+
+
+def _set_key(part: List[str], key: str, value: str) -> None:
+    prefix = "\t\t\t\t" + key + " = "
+    hits = [i for i, l in enumerate(part) if l.startswith(prefix)]
+    assert len(hits) == 1, "part key %r found %d times" % (key, len(hits))
+    part[hits[0]] = prefix + value
+
+
+def autopilot_part(rtg: List[str]) -> List[str]:
+    """The autopilot PART, from the first RTG's block."""
+    part = [l for l in rtg if not l.startswith("\t\t\t\tsym = ")]
+    first = part.index("\t\t\t\tMODULE")
+    cargo = part[_last_module(part):-1]
+    assert cargo[2] == "\t\t\t\t\tname = ModuleCargoPart", cargo[2]
+    cargo = ["\t\t\t\t\tpackedVolume = 50" if l.startswith("\t\t\t\t\tpackedVolume = ") else l
+             for l in cargo]
+    module = ["\t\t\t\tMODULE", "\t\t\t\t{", "\t\t\t\t\tname = BonVoyageModule",
+              "\t\t\t\t\tisEnabled = True"]
+    module += ["\t\t\t\t\t%s = %s" % f for f in AUTOPILOT_FIELDS]
+    module += ["\t\t\t\t\tstagingEnabled = True"]
+    for node in ("EVENTS", "ACTIONS", "UPGRADESAPPLIED"):
+        module += ["\t\t\t\t\t" + node, "\t\t\t\t\t{", "\t\t\t\t\t}"]
+    module += ["\t\t\t\t}"]
+    part = part[:first] + module + cargo + [part[-1]]
+    for key, value in (
+            ("name", AUTOPILOT_PART), ("rTrf", AUTOPILOT_PART),
+            ("cid", _derived_uint("cid")), ("uid", _derived_uint("uid")),
+            ("persistentId", _derived_uint("persistentId")),
+            ("position", AUTOPILOT_POSITION), ("rotation", AUTOPILOT_ROTATION),
+            ("symMethod", "Radial"), ("mass", "0.00100000005"),
+            ("temp", "300"), ("tempExt", "300"), ("tempExtUnexp", "300")):
+        _set_key(part, key, value)
+    assert "\t\t\t\tparent = %d" % AUTOPILOT_TANK in part
+    assert "\t\t\t\tsrfN = srfAttach, %d,Cyl12" % AUTOPILOT_TANK in part
+    # The part has no stack nodes.
+    return [l for l in part if not l.startswith("\t\t\t\tattN = ")]
+
+
+def _last_module(part: List[str]) -> int:
+    return max(i for i, l in enumerate(part) if l == "\t\t\t\tMODULE")
+
+
+def add_autopilot(miner: List[str]) -> List[str]:
+    blocks = part_blocks(miner)
+    assert len(blocks) == BASE_PART_COUNT, "base miner has %d parts" % len(blocks)
+    start, end = blocks[RTG_INDICES[0]]
+    assert _part_name(miner, start) == RTG_PART
+    part = autopilot_part(miner[start:end])
+    for key in ("uid", "persistentId", "cid"):
+        line = next(l for l in part if l.startswith("\t\t\t\t" + key + " = "))
+        assert line not in miner, "%s collides" % key
+    out = list(miner)
+    out[blocks[-1][1]:blocks[-1][1]] = part
+    assert len(part_blocks(out)) == BASE_PART_COUNT + 1
+    return out
+
+
+EDITS = {FULL: fill_miner, STARVED: starve_miner, AUTOPILOT: add_autopilot}
+
+
 def build_sfs(variant: str) -> str:
     base = landed._read(os.path.join(BASE_DIR, "persistent.sfs"))
     assert "\r" not in base, "miner-rover-landed is committed LF"
@@ -231,7 +327,7 @@ def build_sfs(variant: str) -> str:
         [b[2] for b in blocks]
     m_start, m_end, _ = blocks[0]
     miner = lines[m_start:m_end]
-    edited = fill_miner(miner) if variant == FULL else starve_miner(miner)
+    edited = EDITS[variant](miner)
     lines[m_start:m_end] = edited
     assert "\t\tactiveVessel = 0" in lines, "the miner stays the active vessel"
     title = lines.index("\tTitle = " + landed.TITLE)

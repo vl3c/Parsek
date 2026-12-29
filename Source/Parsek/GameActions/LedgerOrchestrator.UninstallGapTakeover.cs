@@ -798,6 +798,7 @@ namespace Parsek
             if (roster == null)
                 return null;
             var result = new List<UninstallGapTakeover.LiveKerbal>();
+            HashSet<string> frozen = FrozenCrewReader.EverybodyFrozen();
             foreach (ProtoCrewMember pcm in roster.Crew)
             {
                 if (pcm == null)
@@ -814,8 +815,8 @@ namespace Parsek
                     Badass = pcm.isBadass,
                     AvailableOrAssigned = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Available
                         || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Assigned,
-                    DeadOrMissing = pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
-                        || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing,
+                    DeadOrMissing = (pcm.rosterStatus == ProtoCrewMember.RosterStatus.Dead
+                        || pcm.rosterStatus == ProtoCrewMember.RosterStatus.Missing) && !frozen.Contains(pcm.name),
                 });
             }
             return result;

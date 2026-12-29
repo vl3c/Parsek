@@ -71,7 +71,7 @@ namespace Parsek.Tests
         private const int DebrisIndex = 2;
 
         private static GhostPlaybackLogic.LoopUnit Unit(
-            double period, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null)
+            double period, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null, double shiftEndUT = double.NaN)
         {
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0, CoreIndex }, SpanStart, SpanEnd, Math.Max(period, SpanEnd - SpanStart), Anchor,
@@ -80,11 +80,12 @@ namespace Parsek.Tests
                 {
                     [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(SpanStart, SpanEnd),
                     [CoreIndex] = new GhostPlaybackLogic.LoopUnit.MemberWindow(CoreStart, CoreEnd)
-                }, null, null, null, cuts, renderSpanEndUT: CoreEnd);
+                }, null, null, null, cuts, renderSpanEndUT: CoreEnd,
+                launchCutShiftEndUT: shiftEndUT);
         }
 
-        private static GhostPlaybackLogic.LoopUnit CutUnit(double period) =>
-            Unit(period, new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } });
+        private static GhostPlaybackLogic.LoopUnit CutUnit(double period, double shiftEndUT = double.NaN) =>
+            Unit(period, new[] { new GhostPlaybackLogic.LoopCut { StartUT = 60, LengthSeconds = 20 } }, shiftEndUT);
 
         private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit unit) =>
             new GhostPlaybackLogic.LoopUnitSet(
@@ -559,6 +560,28 @@ namespace Parsek.Tests
                 Assert.False(engine.TryResolveUnitMemberPlaybackUT(CoreIndex, now, CoreStart, CoreEnd, out ut));
             Assert.True(engine.TryResolveUnitMemberPlaybackUT(CoreIndex, 1198, CoreStart, CoreEnd, out ut));
             Assert.Equal(CoreStart + 10, ut, 9);
+        }
+
+        // catches: the camera of a followed older ship going to the newer launch while that one flies its first
+        // recording, and the older ship's place read round the newer one's planet (LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT).
+        [Fact]
+        public void NonUniform_WatchClock_StaysWithTheWatchedLaunch_UntilItsFallEnds()
+        {
+            const double spanEnd0 = 289.5; // cycle 0's, the cut taken out
+            GhostPlaybackEngine engine = Engine(CutUnit(150), new ZoneProbe());
+            double At(double now, long copyCycle)
+            {
+                Assert.True(engine.TryResolveUnitMemberPlaybackUT(
+                    CoreIndex, now, CoreStart, CoreEnd, copyCycle, out double ut, out bool waits));
+                Assert.False(waits);
+                return ut;
+            }
+            double newest = At(360, -1);
+            Assert.InRange(newest, SpanStart, SpanEnd);
+            Assert.Equal(newest, At(360, 1), 9);
+            Assert.Equal(SpanEnd + 360 - spanEnd0, At(360, 0), 9);
+            double over = spanEnd0 + CoreEnd - SpanEnd + 1;
+            Assert.Equal(At(over, -1), At(over, 0), 9);
         }
     }
 }

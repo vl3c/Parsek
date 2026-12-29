@@ -242,7 +242,7 @@ namespace Parsek
                 }
                 if (mesh == null || r.gameObject.layer == 1) continue;
                 Transform t = r.transform;
-                if (GhostNotHull.IsUnderWaterfallFx(t, g.root)) continue;
+                if (GhostNotHull.IsUnderExtra(t, g.root)) continue;
                 // A watched ghost carries the flight camera, and mods hang helper quads on it.
                 if (GhostNotHull.IsUnderFlightCamera(t)) continue;
                 Transform part = PartRootOf(t, g.root, out string partName);
@@ -296,8 +296,8 @@ namespace Parsek
             PartModuleList modules = prefab != null ? prefab.Modules : null;
             isWheel = prefab != null && prefab.FindModuleImplementing<ModuleWheelBase>() != null;
             skip = GhostFireflyFx.PartWearsNoFlame(partName,
-                modules != null && (modules.Contains("ModuleConformalDecal")
-                    || modules.Contains("ModuleConformalFlag") || modules.Contains("ModuleConformalText")),
+                modules != null && (modules.Contains(GhostDecalPlan.DecalModuleName)
+                    || modules.Contains(GhostDecalPlan.FlagModuleName) || modules.Contains(GhostDecalPlan.TextModuleName)),
                 modules != null && modules.Contains("ModuleParachute"));
             fireflyPartSkips[partName] = skip;
             fireflyWheelParts[partName] = isWheel;

@@ -377,7 +377,7 @@ namespace Parsek.Tests
             facts["fuelTankSmallFlat"] = new PartParityFxSubjectFacts { Present = true };
             Assert.Equal("fuelTankSmallFlat", PartParityFxRules.ChooseControlSubject("ctl-burst-empty", true, null, f).Subject);
             // The P8 subjects are unchanged.
-            Assert.Equal(PartParityFxRules.SmokeControlParts, PartParityFxRules.ControlPreference("ctl-empty", true));
+            Assert.Equal(PartParityFxRules.AirControlParts, PartParityFxRules.ControlPreference("ctl-empty", true));
             Assert.Equal(PartParityFxRules.PlumeControlParts, PartParityFxRules.ControlPreference("ctl-empty", false));
         }
 

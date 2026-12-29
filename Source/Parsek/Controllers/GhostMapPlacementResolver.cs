@@ -281,8 +281,9 @@ namespace Parsek
         /// PURE core: which source answers <paramref name="ut"/> for <paramref name="rec"/>,
         /// and what places it. <paramref name="cachedIndex"/> is the caller's waypoint cache
         /// for the flat points list (a body-fixed shadow is walked cold, never written back).
+        /// <paramref name="overShortHoles"/> false: a recorded orbit is not flown on over a moment left out beside it.
         /// </summary>
-        internal static PlacementPlan Plan(Recording rec, double ut, ref int cachedIndex)
+        internal static PlacementPlan Plan(Recording rec, double ut, ref int cachedIndex, bool overShortHoles = true)
         {
             var plan = default(PlacementPlan);
             if (rec == null)
@@ -304,6 +305,17 @@ namespace Parsek
                 plan.Segment = slide;
                 plan.LastPointUT = lastPointUT;
                 plan.BodyName = slide.bodyName;
+                return plan;
+            }
+
+            // The icon flies over a moment the recording left out beside an orbit, as the ghost does, but for an
+            // orbit so short that the samples on both sides place the icon across it.
+            if (overShortHoles && OrbitAcrossShortHole.TryFind(rec, ut, out OrbitSegment acrossHole, out _, out int acrossHoleSection)
+                && !IsShortCheckpointBridge(rec.TrackSections, acrossHoleSection))
+            {
+                plan.Source = PlacementSource.OrbitTail;
+                plan.Segment = OrbitAcrossShortHole.OnTheMap(acrossHole, rec.TrackSections, acrossHoleSection, ut);
+                plan.BodyName = acrossHole.bodyName;
                 return plan;
             }
 
@@ -658,7 +670,11 @@ namespace Parsek
             ref int cachedIndex, out GhostMapPlacement placement,
             LoopTurnBack turnBack = default(LoopTurnBack), OrbitSegment? aimedOrbit = null)
         {
-            PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
+            // A launch on orbits of its own with none here: its samples place it, never the orbit of the recorded flight.
+            bool noOrbitOfItsOwn = aimedOrbit.HasValue && aimedOrbit.Value.bodyName == null;
+            if (noOrbitOfItsOwn)
+                aimedOrbit = null;
+            PlacementPlan plan = Plan(rec, ut, ref cachedIndex, overShortHoles: !noOrbitOfItsOwn);
             plan.Segment = turnBack.InSpace(plan.Segment);
             plan = OnAimedOrbit(plan, aimedOrbit);
             placement = new GhostMapPlacement

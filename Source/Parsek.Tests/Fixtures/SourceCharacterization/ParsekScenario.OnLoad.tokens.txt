@@ -175,6 +175,9 @@ A:ctx.Phase
 S:"removed-replay-flags-load"
 C:LoadRemovedReplayFlags
 A:ctx.Phase
+S:"away-drives-load"
+C:LoadAwayDrives
+A:ctx.Phase
 S:"rescue-accept-deferrals-load"
 C:LoadRescueAcceptDeferrals
 A:ctx.Phase
@@ -223,6 +226,7 @@ C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileAwayDrivesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
@@ -334,6 +338,7 @@ C:ResolveRowsHeldByLoadedState
 C:ReconcileVesselEndsAtLoad
 C:ResolveRowsHeldByLoadedState
 C:ReconcileRemovedReplayFlagsAtLoad
+C:ReconcileAwayDrivesAtLoad
 C:ReconcileUnrecordedDeparturesAtLoad
 C:ForgetStockHeldVesselsAfterTimeTravel
 C:LoadReconcilePolicy.Decide

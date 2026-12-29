@@ -196,9 +196,9 @@ namespace Parsek.Display
         internal static void LegDrawPlace(
             double latDeg, double lonDeg, string[] relativeShadowAnchor, int i, BodyFixedTurn legTurn,
             LoopTurnBack turnBack, string bodyName, double spinSeconds, CelestialBody body,
-            out double drawnLatDeg, out double drawnLonDeg)
+            out double drawnLatDeg, out double drawnLonDeg, double sampleUT = double.NaN)
         {
-            BodyFixedTurn turn = LegPointTurnBackSeconds(relativeShadowAnchor, i, legTurn, turnBack, bodyName);
+            BodyFixedTurn turn = LegPointTurnBackSeconds(relativeShadowAnchor, i, legTurn, turnBack, bodyName, sampleUT);
             drawnLatDeg = latDeg;
             drawnLonDeg = lonDeg;
             turn.At(turnBack.DrawnUT + spinSeconds).TurnPlace(ref drawnLatDeg, ref drawnLonDeg, body);
@@ -211,7 +211,7 @@ namespace Parsek.Display
             LegPolyline leg, int i, BodyFixedTurn legTurn, LoopTurnBack turnBack, double spinSeconds, CelestialBody body)
         {
             LegDrawPlace(leg.lats[i], leg.lons[i], leg.relativeShadowAnchor, i, legTurn, turnBack, leg.bodyName,
-                spinSeconds, body, out double lat, out double lon);
+                spinSeconds, body, out double lat, out double lon, leg.recordedUTs != null ? leg.recordedUTs[i] : double.NaN);
             return body.GetWorldSurfacePosition(lat, lon, leg.alts[i]);
         }
 
@@ -235,15 +235,17 @@ namespace Parsek.Display
         /// The turn-back one leg sample takes: the leg's own <paramref name="turnBackSeconds"/>,
         /// or, for a Relative-section shadow sample, the turn of that section's anchor as drawn
         /// (<see cref="LoopTurnBack.AnchoredBodyFixedShiftFor"/>: the replay offset when the anchor is
-        /// drawn turned on the leg's body, else the phasing knob's shift). Pure.
+        /// drawn turned on the leg's body, else the phasing knob's shift), as it was at the sample's own
+        /// <paramref name="sampleUT"/>.
         /// </summary>
         internal static BodyFixedTurn LegPointTurnBackSeconds(
-            string[] relativeShadowAnchor, int i, BodyFixedTurn turnBackSeconds, LoopTurnBack turnBack, string bodyName)
+            string[] relativeShadowAnchor, int i, BodyFixedTurn turnBackSeconds, LoopTurnBack turnBack, string bodyName,
+            double sampleUT = double.NaN)
         {
             string anchor = relativeShadowAnchor != null && i >= 0 && i < relativeShadowAnchor.Length
                 ? relativeShadowAnchor[i]
                 : null;
-            return anchor == null ? turnBackSeconds : turnBack.AnchoredBodyFixedShiftFor(anchor, bodyName);
+            return anchor == null ? turnBackSeconds : turnBack.AnchoredBodyFixedShiftFor(anchor, bodyName, sampleUT);
         }
 
         /// <summary>

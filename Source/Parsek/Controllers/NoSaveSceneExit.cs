@@ -28,6 +28,11 @@ namespace Parsek
     /// the note and the arm are frame-exact; nothing older than the current frame counts. That
     /// is also why nothing clears the arm at the main-menu transition: a clear there would race
     /// the flight's scene-exit finalize, both being <c>onGameSceneLoadRequested</c> handlers.</para>
+    ///
+    /// <para>One exception: a mod that plays its own transition refuses that <c>LoadScene</c> before
+    /// Parsek's prefix is asked and repeats it seconds later. The note then waits for the repeat
+    /// to the same destination, and any save in between takes it back
+    /// (<see cref="NoteLoadRefused"/>).</para>
     /// </summary>
     internal static class NoSaveSceneExit
     {
@@ -41,6 +46,9 @@ namespace Parsek
 
         private static int confirmExitFrame = -1;
         private static bool savedSinceConfirmExit;
+        // The exit's load was refused by another mod: the destination it is repeated for.
+        private static bool held;
+        private static GameScenes heldDestination = GameScenes.LOADING;
 
         private static bool armed;
         private static int armedFrame = -1;
@@ -74,12 +82,59 @@ namespace Parsek
         {
             confirmExitFrame = frame;
             savedSinceConfirmExit = false;
+            held = false;
         }
 
         internal static void NoteGameSaved(int frame)
         {
-            if (confirmExitFrame >= 0 && confirmExitFrame == frame)
+            if (confirmExitFrame >= 0 && (held || confirmExitFrame == frame))
                 savedSinceConfirmExit = true;
+        }
+
+        /// <summary>
+        /// Called when Parsek's own prefix refuses a load. Its save before the exit can leave a new
+        /// note behind when the save throws, and that load is not coming back by itself.
+        /// </summary>
+        internal static void NoteOwnRefusal()
+        {
+            held = false;
+            confirmExitFrame = -1;
+            savedSinceConfirmExit = false;
+        }
+
+        /// <summary>
+        /// Called after a <c>LoadScene</c> that a prefix refused. Parsek's own prefix clears the
+        /// note when it is asked, whatever it answers, so a note still there in its frame means
+        /// that another mod held the load back.
+        /// </summary>
+        internal static void NoteLoadRefused(GameScenes destination)
+        {
+            if (held || confirmExitFrame < 0)
+                return;
+            int now = CurrentFrame();
+            if (!IsNoSaveExit(confirmExitFrame, savedSinceConfirmExit, now))
+                return;
+            held = true;
+            heldDestination = destination;
+            ParsekLog.Info(LogTag,
+                $"Quit without saving held: another mod held the load back dest={destination} frame={now}; "
+                + "it counts when that load is repeated, unless the game is saved before");
+        }
+
+        /// <summary>Called after a <c>LoadScene</c> that ran: an exit held before it is over.</summary>
+        internal static void NoteLoadStarted()
+        {
+            if (!held)
+                return;
+            held = false;
+            confirmExitFrame = -1;
+            savedSinceConfirmExit = false;
+        }
+
+        /// <summary>Pure read of the note, for a caller that runs before the prefix consumes it.</summary>
+        internal static bool IsNoted()
+        {
+            return confirmExitFrame >= 0 && IsNoSaveExit(confirmExitFrame, savedSinceConfirmExit, CurrentFrame());
         }
 
         /// <summary>
@@ -91,10 +146,13 @@ namespace Parsek
             if (confirmExitFrame < 0)
                 return false;
             int now = CurrentFrame();
-            bool noSave = IsNoSaveExit(confirmExitFrame, savedSinceConfirmExit, now);
+            bool noSave = held
+                ? !savedSinceConfirmExit && destination == heldDestination
+                : IsNoSaveExit(confirmExitFrame, savedSinceConfirmExit, now);
             ParsekLog.Verbose(LogTag,
                 $"Quit-without-saving check dest={destination}: confirmExitFrame={confirmExitFrame} " +
-                $"frame={now} savedSinceConfirmExit={savedSinceConfirmExit} noSave={noSave}");
+                $"frame={now} savedSinceConfirmExit={savedSinceConfirmExit} held={held} noSave={noSave}");
+            held = false;
             confirmExitFrame = -1;
             savedSinceConfirmExit = false;
             return noSave;
@@ -128,6 +186,7 @@ namespace Parsek
             armed = false;
             armedFrame = -1;
             armedDestination = GameScenes.LOADING;
+            held = false;
             confirmExitFrame = -1;
             savedSinceConfirmExit = false;
         }
@@ -243,6 +302,7 @@ namespace Parsek
             droppedTreeId = null;
             droppedTreeName = null;
             FrameForTesting = null;
+            held = false;
             SaveFolderForTesting = null;
             armed = false;
             armedFrame = -1;

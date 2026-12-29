@@ -1,0 +1,17 @@
+version = 1
+GAME_STATE_EVENT
+{
+	ut = 16.839999999999961
+	type = 29
+	key = RecordsAltitude
+	detail = record=66.139753944822587
+	cseq = 5
+}
+GAME_STATE_EVENT
+{
+	ut = 18.399999999999928
+	type = 29
+	key = RecordsSpeed
+	detail = record=0.7499074086354971
+	cseq = 6
+}

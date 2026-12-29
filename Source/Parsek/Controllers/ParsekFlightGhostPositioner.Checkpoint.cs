@@ -87,9 +87,7 @@ namespace Parsek
         {
             if (!turnBack.IsActive)
                 return 0.0;
-            if (!turnBack.TurnedConicBodies.IsNone
-                && ((turnBack.LaunchTurn != null && !turnBack.LaunchTurn.IsArrival) // a turned launch piece hands out both its bodies' turned
-                    || turnBack.TurnedConicBodies.Covers(bodyName)))
+            if (turnBack.HandsOutTurned(bodyName))
                 return 0.0;
             // The conic stands in space as it was recorded, so a launch turn that tilts is read with the
             // ground as it is now.
@@ -518,6 +516,7 @@ namespace Parsek
                     pointUT = playbackUT,
                     interpolatedRot = pointRot,
                     orbitCacheKey = cp.CacheKey,
+                    orbit = cp.Orbit,
                     orbitUT = playbackUT,
                     orbitLeadSeconds = activeLoopTurnBack.CoastLeadSeconds,
                     orbitFrameRot = attitudeSegment.orbitalFrameRotation,

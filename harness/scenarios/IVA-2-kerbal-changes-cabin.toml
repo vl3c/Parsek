@@ -8,7 +8,9 @@ id = "IVA-2-kerbal-changes-cabin"
 # `docs/dev/design-far-watch.md` 7.9). First flight `2026-12-24_1450`:
 # every seat and cabin right, red only on time windows that opened at the warp's target: WarpToUT
 # answers up to about 0.1 s early, so each window opens a second before it.
-# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall).
+# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall). CHANGED 2026-12-28 (todo
+# KERBAL-EYES-OUTSIDE, design 7.12): the view stays with the kerbal who changes cabin, where it used to go
+# back to the normal one, so the rewatch half has new presses and patterns; green 2026-12-29 (`2026-12-29_0841`).
 #
 # THE HOST. `lab-lko-science` (LAB-2's): the LABX Orbital Lab (pid 2200110055) in low Kerbin
 # orbit at UT 355.8, Valentina in seat 0 of its one-seat Mk1 pod (part 1700069453) and Bob in
@@ -23,9 +25,9 @@ id = "IVA-2-kerbal-changes-cabin"
 # Bob goes back to the lab at 430 and the player leaves: only seats changed, so the visit is
 # dropped (`TryAutoDiscardNoOpNoSessionCommittedResume`), as after pumping fuel.
 #
-# THE REWATCH. V to the pod's cabin with Valentina; at 385 nobody is left in it and the normal
-# view comes back; V to the lab with Bob in 0 and Valentina in 1; at 400 the same cabin with
-# Valentina alone, the view from her seat; V to Free. One picture each.
+# THE REWATCH. V to the pod's cabin with Valentina; at 385 she goes to the lab and the view with her, to
+# her seat beside Bob; V round to Bob in seat 0; at 400 he goes to the pod and the view with him; V to
+# Valentina, now alone in the lab; V to Free. One picture each.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no flown lane on a ship of two
 # cabins is watched, and IVA-1's ship has one. 2 explicit-UT WarpToUT only. 3 dwells: every wait
@@ -33,7 +35,7 @@ id = "IVA-2-kerbal-changes-cabin"
 # operator (a promotion is a separate call). 9 flight_efficiency.py owed. No mouse, no focus.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-24 (todo CREW-SEATS-IN-CABIN-VIEW). On lab-lko-science the orbiting lab ship is recorded while Valentina moves from the pod to the lab and Bob from the lab to the pod; a visit on which only Bob moves back is dropped as idle; in a Mission Rewatch the cabin view shows each of them in the seat they had at that moment, and an emptied cabin gives the normal view back."
+description = "LIVE-PROVEN 2026-12-24 (todo CREW-SEATS-IN-CABIN-VIEW). On lab-lko-science the orbiting lab ship is recorded while Valentina moves from the pod to the lab and Bob from the lab to the pod; a visit on which only Bob moves back is dropped as idle; in a Mission Rewatch the cabin view shows each of them in the seat they had at that moment and goes with the one looked through to the other cabin."
 instanceProfile = "stock-minimal"
 tags = ["IVA-2", "iva", "cabin-view", "crew-seats", "crew-transfer", "watch-mode", "far-watch",
         "rewatch", "watch-camera", "idle-visit", "flown", "kerbin"]
@@ -80,15 +82,21 @@ steps = [
   { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "378", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "iva2-pod-valentina" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "389", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "391", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-valentina-joined" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "iva2-first-move-over" }, expect = "OK" },
   { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",       args = { ut = "394", maxRate = "1" }, expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-both" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-bob" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "iva2-second-move-ahead" }, expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "405", maxRate = "1" }, expect = "OK", budget = 60 },
-  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-valentina" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "406", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-pod-bob" }, expect = "OK" },
   { cmd = "MissionMark",    args = { label = "iva2-second-move-over" }, expect = "OK" },
+  { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "410", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva2-lab-valentina" }, expect = "OK" },
   { cmd = "Rewatch",        args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "iva2-watched" }, expect = "OK" },
   { cmd = "Rewatch",        args = { op = "stop" }, expect = "OK", budget = 420 },
@@ -115,17 +123,20 @@ required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   # Before the first move: two cabins, the pod's first, Valentina in it.
   "(?s)MISSIONMARK label=iva2-watch .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=2 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Valentina_Kerman cameraIndex=0 cameraCount=2 .*?Cabin built: [^\\r\\n]*part=mk1pod\\.v2 pid=1700069453 [^\\r\\n]*seated=1 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[0=Valentina Kerman\\].*?Watch mounted camera view on: .*?MISSIONMARK label=iva2-first-move-over ",
-  # She leaves: the pod's cabin is gone and the normal view comes back.
-  "(?s)MISSIONMARK label=iva2-watch .*?Watch mounted cameras read: [^\\r\\n]*cabins=1 crewSeatings=3 inForce=1 playbackUT=38[4-7]\\.[0-9]+.*?Watch mounted camera left: [^\\r\\n]*reason=camera-not-on-ship.*?MISSIONMARK label=iva2-first-move-over ",
-  # The lab with both, each in a seat of their own.
-  "(?s)MISSIONMARK label=iva2-first-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Bob_Kerman cameraIndex=0 cameraCount=1 .*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=2 viewer='Bob Kerman' [^\\r\\n]*crewSeats=\\[0=Bob Kerman,1=Valentina Kerman\\].*?MISSIONMARK label=iva2-second-move-ahead ",
-  # Bob leaves: the same cabin from Valentina's seat, his empty.
-  "(?s)MISSIONMARK label=iva2-second-move-ahead .*?Watch mounted cameras read: [^\\r\\n]*cabins=2 crewSeatings=3 inForce=2 playbackUT=(?:399|40[0-2])\\.[0-9]+.*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=1 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[1=Valentina Kerman\\].*?MISSIONMARK label=iva2-second-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=iva2-watched ",
+  # She goes to the lab with the view on: the view goes with her, to her seat beside Bob.
+  "(?s)MISSIONMARK label=iva2-watch .*?Watch mounted cameras read: [^\\r\\n]*cabins=1 crewSeatings=3 inForce=1 playbackUT=38[4-7]\\.[0-9]+ [^\\r\\n]*inCabins=2.*?Watch mounted camera moved with the kerbal: [^\\r\\n]*from 'IVA, Valentina Kerman' part=mk1pod\\.v2 [^\\r\\n]* to 'IVA, Valentina Kerman' part=Large\\.Crewed\\.Lab .*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=2 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[0=Bob Kerman,1=Valentina Kerman\\].*?Watch mounted camera view on: .*?MISSIONMARK label=iva2-first-move-over ",
+  # She is the lab's second: V goes to Free, to Horizon, and to Bob in the same cabin.
+  "(?s)MISSIONMARK label=iva2-first-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Bob_Kerman cameraIndex=0 cameraCount=2 .*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=2 viewer='Bob Kerman' .*?MISSIONMARK label=iva2-second-move-ahead ",
+  # Bob goes to the pod, and the view with him.
+  "(?s)MISSIONMARK label=iva2-second-move-ahead .*?Watch mounted cameras read: [^\\r\\n]*cabins=2 crewSeatings=3 inForce=2 playbackUT=(?:399|40[0-2])\\.[0-9]+ .*?Watch mounted camera moved with the kerbal: [^\\r\\n]* to 'IVA, Bob Kerman' part=mk1pod\\.v2 .*?Cabin built: [^\\r\\n]*part=mk1pod\\.v2 pid=1700069453 [^\\r\\n]*seated=1 viewer='Bob Kerman' [^\\r\\n]*crewSeats=\\[0=Bob Kerman\\].*?MISSIONMARK label=iva2-second-move-over ",
+  # V to the lab: Valentina alone in it, Bob's seat empty.
+  "(?s)MISSIONMARK label=iva2-second-move-over .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_Valentina_Kerman cameraIndex=1 cameraCount=2 .*?Cabin built: [^\\r\\n]*part=Large\\.Crewed\\.Lab pid=1700054019 [^\\r\\n]*seated=1 viewer='Valentina Kerman' [^\\r\\n]*crewSeats=\\[1=Valentina Kerman\\].*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=2 .*?MISSIONMARK label=iva2-watched ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Crew seat check failed",
-  "Watch cabin view cannot be shown",
+  "Watch cabin view (?:cannot be shown|has no eyes)",
+  "Watch mounted camera left: [^\\r\\n]*reason=camera-not-on-ship",
   "\\[GhostCabin\\] No figure prefab",
   "crewtransfer rejected",
   "\\[Rewatch\\] Entry refused",

@@ -526,7 +526,7 @@ namespace Parsek
             ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
             lastOverlapSweepGameSeconds = 0.0;
-            boundaryOverlapSecondaryPids.Clear(); // M1
+            companionInstancePids.Clear();
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();

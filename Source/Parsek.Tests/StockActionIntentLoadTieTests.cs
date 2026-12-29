@@ -122,6 +122,30 @@ namespace Parsek.Tests
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized, Consume());
         }
 
+        // catches: a mod that refuses the click's load and repeats it seconds later losing the click.
+        [Fact]
+        public void HeldLoad_TheClickWaitsForItsRepeat()
+        {
+            Click();
+            ConfigNode save = Save();
+            StartLoad(GameScenes.FLIGHT, ran: false);
+            frame += 300;
+            StartLoad(GameScenes.FLIGHT);
+            Arrive(GameScenes.FLIGHT, save, 20f);
+            Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized, Consume());
+            Assert.Equal(StockActionIntentConsumeDecision.Outcome.TargetMismatch, Consume(activePid: 7u));
+        }
+
+        [Fact]
+        public void HeldLoad_AnotherSceneDropsTheClick()
+        {
+            Click();
+            StartLoad(GameScenes.FLIGHT, ran: false);
+            frame += 300;
+            StartLoad(GameScenes.SPACECENTER);
+            Assert.Equal(StockActionIntentLoadStage.None, StockActionIntentLoadTie.Current.Stage);
+        }
+
         [Fact]
         public void SecondPressWhileTheOldSceneGoesAway_KeepsTheClick()
         {
@@ -184,13 +208,14 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("reason=click-started-no-load"));
         }
 
+        // A refused load in a later frame than the click is somebody else's.
         [Fact]
-        public void LoadAPrefixRefused_IsNotTheClicksLoad()
+        public void LoadRefusedAfterTheClicksFrame_IsNotTheClicksLoad()
         {
             Click();
+            frame += 10;
             StartLoad(GameScenes.FLIGHT, ran: false);
             Assert.Equal(StockActionIntentLoadStage.Clicked, StockActionIntentLoadTie.Current.Stage);
-            frame += 10;
             StartLoad(GameScenes.FLIGHT);
             Assert.Equal(StockActionIntentLoadStage.None, StockActionIntentLoadTie.Current.Stage);
         }

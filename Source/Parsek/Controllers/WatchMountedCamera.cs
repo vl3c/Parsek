@@ -14,6 +14,8 @@ namespace Parsek
     {
         /// <summary>The <see cref="ModuleIndex"/> of a cabin view, which belongs to no module.</summary>
         internal const int CabinModuleIndex = -1;
+        /// <summary>The <see cref="ModuleIndex"/> of the view through the eyes of a kerbal outside a ship.</summary>
+        internal const int EyesModuleIndex = -2;
 
         /// <summary>The part's persistentId in the snapshot the ghost was built from.</summary>
         internal uint PartPid;
@@ -41,10 +43,31 @@ namespace Parsek
         /// <summary>The cabin this view looks out of, or null for a camera on the hull. A cabin's
         /// pose, lens and picture come from <see cref="WatchCabinView"/>.</summary>
         internal GhostCabinSpec Cabin;
+        /// <summary>Whose eyes the view uses, in a cabin or outside, as the snapshots name him; null for
+        /// a camera on the hull.</summary>
+        internal string Kerbal;
+        /// <summary>The part is a kerbal outside a ship and the view is his own. The pose comes from
+        /// <see cref="WatchKerbalView"/>.</summary>
+        internal bool IsEyes => ModuleIndex == EyesModuleIndex;
+
+        // The ends of InternalCamera's zoom, in shares of its lens at rest.
+        private const float ZoomInShare = 0.333f;
+        private const float ZoomOutShare = 2f;
+
+        /// <summary>A kerbal's view opens with this lens and zooms as stock's IVA does.</summary>
+        internal WatchMountedCamera WithEyeLens(float atRest)
+        {
+            FovStart = atRest;
+            FovMin = atRest * ZoomInShare;
+            FovMax = atRest * ZoomOutShare;
+            return this;
+        }
 
         internal bool SameCameraAs(WatchMountedCamera other)
         {
-            return other != null && other.PartPid == PartPid && other.ModuleIndex == ModuleIndex;
+            return other != null && other.PartPid == PartPid && other.ModuleIndex == ModuleIndex
+                && string.Equals(other.Kerbal, Kerbal, StringComparison.Ordinal)
+                && (Cabin == null || other.Cabin == null || Cabin.Viewer == other.Cabin.Viewer);
         }
 
         public override string ToString()
@@ -144,13 +167,25 @@ namespace Parsek
                 : head;
         }
 
+        /// <summary>
+        /// The chosen camera's place on the ship: the same one, or for a kerbal's eyes the kerbal himself,
+        /// in another seat of the same part first, then anywhere on the ship.
+        /// </summary>
         internal static int IndexOf(IList<WatchMountedCamera> cameras, WatchMountedCamera camera)
         {
-            if (cameras != null && camera != null)
-                for (int i = 0; i < cameras.Count; i++)
-                    if (cameras[i].SameCameraAs(camera))
-                        return i;
-            return -1;
+            if (cameras == null || camera == null) return -1;
+            for (int i = 0; i < cameras.Count; i++)
+                if (cameras[i].SameCameraAs(camera))
+                    return i;
+            if (string.IsNullOrEmpty(camera.Kerbal)) return -1;
+            int elsewhere = -1;
+            for (int i = 0; i < cameras.Count; i++)
+            {
+                if (!string.Equals(cameras[i].Kerbal, camera.Kerbal, StringComparison.Ordinal)) continue;
+                if (cameras[i].PartPid == camera.PartPid) return i;
+                if (elsewhere < 0) elsewhere = i;
+            }
+            return elsewhere;
         }
 
         /// <summary>
@@ -159,6 +194,11 @@ namespace Parsek
         /// </summary>
         internal static List<WatchMountedCamera> ReadShipCameras(ConfigNode snapshot,
             Func<string, string> partNameOf, Func<string, IList<WatchMountedCamera>> camerasOfPart)
+            => ReadShipCameras(snapshot, partNameOf, (name, part) => camerasOfPart(name));
+
+        /// <summary>The same, for cameras that hang on what the snapshot says of the part.</summary>
+        internal static List<WatchMountedCamera> ReadShipCameras(ConfigNode snapshot,
+            Func<string, string> partNameOf, Func<string, ConfigNode, IList<WatchMountedCamera>> camerasOfPart)
         {
             var found = new List<WatchMountedCamera>();
             ConfigNode[] parts = snapshot != null ? snapshot.GetNodes("PART") : null;
@@ -169,7 +209,7 @@ namespace Parsek
                         CultureInfo.InvariantCulture, out pid) || pid == 0)
                     continue;
                 string name = partNameOf(parts[i].GetValue("name") ?? parts[i].GetValue("part"));
-                IList<WatchMountedCamera> cameras = string.IsNullOrEmpty(name) ? null : camerasOfPart(name);
+                IList<WatchMountedCamera> cameras = string.IsNullOrEmpty(name) ? null : camerasOfPart(name, parts[i]);
                 for (int c = 0; cameras != null && c < cameras.Count; c++)
                 {
                     cameras[c].PartPid = pid;

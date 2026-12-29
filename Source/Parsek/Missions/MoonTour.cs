@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Parsek.Reaim;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
@@ -117,7 +118,8 @@ namespace Parsek
         /// <summary>The moons of <paramref name="trip"/>, or null with <paramref name="reason"/>. Pure apart from
         /// the reads of the bodies.</summary>
         internal static MoonTour TryRead(
-            in MoonTrip trip, IMoonOrbitSource orbits, IStationGeometrySource geometry, IBodyInfo bodyInfo, out string reason)
+            in MoonTrip trip, IMoonOrbitSource orbits, IStationGeometrySource geometry, IBodyInfo bodyInfo, out string reason,
+            SpeedLimits limits = default)
         {
             var moons = new List<VisitedMoon>();
             foreach (string name in trip.Moons)
@@ -144,7 +146,7 @@ namespace Parsek
                     Touched = trip.Touched.Contains(name), CrossingUTs = crossings.ToArray(),
                     Recorded = new Vector3d[crossings.Count],
                 };
-                moon.Limit = new MoonBend.Limits(MoonBends.BurnLimitFor(at.Elements.inclination, moon.Speed));
+                moon.Limit = new MoonBend.Limits(MoonBends.BurnLimitFor(at.Elements.inclination, moon.Speed, limits));
                 for (int i = 0; i < crossings.Count; i++)
                     orbit.GetStateAtUT(crossings[i], out moon.Recorded[i], out _);
                 orbit.GetStateAtUT(crossings[0], out Vector3d position, out Vector3d velocity);

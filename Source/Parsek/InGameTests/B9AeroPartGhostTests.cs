@@ -15,7 +15,8 @@ namespace Parsek.InGameTests
     {
         private const string Category = "B9AeroParts";
 
-        private static void OnEveryPart(string what, Func<Part, bool> carries, Func<Part, string> check)
+        internal static void OnEveryPart(
+            string what, Func<Part, bool> carries, Func<Part, string> check, string category = Category)
         {
             var wrong = new List<string>();
             int parts = 0;
@@ -28,8 +29,8 @@ namespace Parsek.InGameTests
                 if (problem != null) wrong.Add(prefab.partInfo.name + ": " + problem);
             }
             if (parts == 0) InGameAssert.Skip("no loaded part for: " + what);
-            ParsekLog.Info("TestRunner", $"B9AeroParts {what}: parts={parts} wrong={wrong.Count}");
-            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"B9AeroParts {what} wrong: {line}");
+            ParsekLog.Info("TestRunner", $"{category} {what}: parts={parts} wrong={wrong.Count}");
+            foreach (string line in wrong) ParsekLog.Info("TestRunner", $"{category} {what} wrong: {line}");
             InGameAssert.IsTrue(wrong.Count == 0,
                 $"{what}: {wrong.Count} of {parts} parts are wrong, first {(wrong.Count > 0 ? wrong[0] : "")}");
         }
@@ -100,7 +101,7 @@ namespace Parsek.InGameTests
                 return problem;
             });
 
-        private static bool HasSmokeScreenEngine(Part prefab)
+        internal static bool HasSmokeScreenEngine(Part prefab)
         {
             ConfigNode effects = prefab.partInfo.partConfig.GetNode("EFFECTS");
             if (effects == null || prefab.FindModuleImplementing<ModuleEngines>() == null) return false;
@@ -112,35 +113,46 @@ namespace Parsek.InGameTests
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every engine with SmokeScreen plumes lights them on its ghost, by SmokeScreen's own curves")]
         public void EverySmokeScreenEngineLightsItsPlumes()
-            => OnEveryPart("SmokeScreen plumes", HasSmokeScreenEngine, prefab =>
+            => OnEveryPart("SmokeScreen plumes", HasSmokeScreenEngine, prefab => LitPlumeProblem(prefab, Category));
+
+        /// <summary>Lit at sea level or in space: RealPlume's ion plume is dark in thick air, as on the
+        /// real engine, and a jet's smoke is dark without air.</summary>
+        internal static string LitPlumeProblem(Part prefab, string category)
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            int engines = prefab.FindModulesImplementing<ModuleEngines>().Count;
+            int plumes = 0, lit = 0;
+            for (int m = 0; m < engines; m++)
             {
-                double t0 = Planetarium.GetUniversalTime();
-                int engines = prefab.FindModulesImplementing<ModuleEngines>().Count;
-                int plumes = 0, lit = 0;
-                for (int m = 0; m < engines; m++)
+                Recording rec = Fixture(prefab, t0);
+                AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f, m);
+                WithGhost(rec, state =>
                 {
-                    Recording rec = Fixture(prefab, t0);
-                    AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f, m);
-                    WithGhost(rec, state =>
-                    {
-                        Play(rec, state, t0 + 11.0);
-                        if (state.engineInfos == null) return;
-                        foreach (EngineGhostInfo info in state.engineInfos.Values)
-                            for (int r = 0; info?.fxRules != null && r < info.fxRules.Count; r++)
+                    Play(rec, state, t0 + 11.0);
+                    if (state.engineInfos == null) return;
+                    foreach (EngineGhostInfo info in state.engineInfos.Values)
+                        for (int r = 0; info?.fxRules != null && r < info.fxRules.Count; r++)
+                        {
+                            GhostEngineFxRule rule = info.fxRules[r];
+                            if (rule.kind != GhostEngineFxRuleKind.SmokeScreen || rule.smokeScreen == null) continue;
+                            plumes++;
+                            KSPParticleEmitter e = rule.smokeScreen.emitter;
+                            bool draws = false;
+                            foreach (GhostEngineAir air in new[] { GhostEngineAir.SeaLevel, new GhostEngineAir() })
                             {
-                                GhostEngineFxRule rule = info.fxRules[r];
-                                if (rule.kind != GhostEngineFxRuleKind.SmokeScreen || rule.smokeScreen == null) continue;
-                                plumes++;
-                                KSPParticleEmitter e = rule.smokeScreen.emitter;
-                                if (info.currentPower > 0f && e != null && e.emit
-                                    && e.maxEmission > 0 && e.maxEnergy > 0f) lit++;
+                                info.fxAir = air;
+                                GhostPlaybackLogic.ApplyEngineFxRules(info);
+                                draws |= info.currentPower > 0f && e != null && e.emit
+                                         && e.maxEmission > 0 && e.maxEnergy > 0f;
                             }
-                    });
-                }
-                ParsekLog.Info("TestRunner",
-                    $"B9AeroParts plumes {prefab.partInfo.name}: engines={engines} plumes={plumes} lit={lit}");
-                return plumes == 0 ? "no SmokeScreen plume on the ghost" : lit == 0 ? "no plume lights" : null;
-            });
+                            if (draws) lit++;
+                        }
+                });
+            }
+            ParsekLog.Info("TestRunner",
+                $"{category} plumes {prefab.partInfo.name}: engines={engines} plumes={plumes} lit={lit}");
+            return plumes == 0 ? "no SmokeScreen plume on the ghost" : lit == 0 ? "no plume lights" : null;
+        }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every part with an FXModuleConstrainPosition holds its movers to their targets on the ghost")]

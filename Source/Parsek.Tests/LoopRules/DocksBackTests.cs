@@ -30,11 +30,11 @@ namespace Parsek.Tests.LoopRules
             foreach (bool route in new[] { false, true })
             {
                 LoopFlight.ResetProduct();
-                using (LoopWorld world = LoopWorld.Stock())
+                using (LoopWorld world = ForgedSave.World(ForgedSave.Prefix + name))
                 {
                     ParsekLog.TestSinkForTesting = l => lines.Add(l);
                     MissionLoopUnitBuilder.SuppressLogging = false;
-                    ForgedFlights.Play(world, name, route);
+                    ForgedFlights.Play(world, ForgedSave.Flight(ForgedSave.Prefix + name, world), route);
                 }
             }
             Assert.Contains(lines, l => l.Contains("MissionLoopUnit: "));

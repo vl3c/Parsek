@@ -218,6 +218,7 @@ namespace Parsek
 
             // Tell the engine which ghosts fly on past their end, so a watch can be moved to one.
             engine.IsGhostKeptPastEnd = idx => heldGhosts.ContainsKey(idx) || IsContinuationCoastIndex(idx);
+            engine.IsGhostStandingPastEnd = IsStandingCoastIndex;
 
             // Tell the engine how to resolve the chain continuation for a
             // given slot. Used by ChainHandoffLogic to shadow the head when
@@ -2458,8 +2459,7 @@ namespace Parsek
             if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
-            if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                || rec.SpawnSuppressedByRewind)
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
             {
                 return false;
             }
@@ -2583,8 +2583,8 @@ namespace Parsek
             takeoverUT = double.NaN;
             carrierId = null;
             if (rec == null || hasFutureSegment || loopReplay
-                || string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId)
-                || rec.TerminalStateValue != TerminalState.Orbiting)
+                || rec.TerminalStateValue != TerminalState.Orbiting
+                || !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
                 rec, committed, null, out Recording carrier);

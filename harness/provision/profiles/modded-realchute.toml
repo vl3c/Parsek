@@ -15,9 +15,13 @@ instanceDir = "automation/modded-realchute"   # created by CLONE
 # ModuleParachute from the ReStock chutes, which would change what the existing
 # modded-restock lanes (PP-9 / PP-11 / PP-12) photograph.
 #
+# Losket 1.2.4 (2026-12-28, todo LOSKET-MARKS-ON-REPLAYS, lane PP-151) stands here because the
+# install has ReStock's textures and few lanes: it puts three modules on every part and draws only
+# on parts that are scorched, sooty or dusty, so clean parts photograph as before.
+#
 # EVERY other key is modded-restock's, byte for byte in meaning: the same
 # devSourcedMods in the same order, the same stack components, the same pinned
-# optional mods ahead of the RealChute entry, the same [settings].
+# optional mods ahead of the RealChute and Losket entries, the same [settings].
 # test_provlib.ModdedRealchuteProfileTests asserts it key for key. The D17
 # registry dimension stays modded-compat's. RealChute's CKAN dependencies
 # (ClickThroughBlocker, ToolbarController) and ModuleManager are already in the
@@ -85,6 +89,12 @@ name = "RealChute"
 required = true
 pin = "realchute"
 reason = "Owner request 2026-12-20 (todo REALCHUTE-SUPPORT): RealChute 1.4.10.1 with its Patches folder, pinned in pins.toml; lane PP-16."
+
+[[optionalMods]]
+name = "Losket"
+required = true
+pin = "losket"
+reason = "Owner go 2026-12-28 (todo LOSKET-MARKS-ON-REPLAYS): Losket 1.2.4, pinned in pins.toml; lane PP-151."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

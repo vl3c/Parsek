@@ -393,6 +393,117 @@ namespace Parsek.Tests
             Assert.Equal("6000", vessels[0].GetValue("persistentId"));
         }
 
+        [Fact]
+        public void ScrubQuicksaveToSelectedSlot_SetsTheCrewOfTheRemovedShipsAvailable()
+        {
+            // Assigned to no ship, stock would set them Missing at the next save and, with crew respawn
+            // off, kill them 2000 s later (todo REFLY-STRANDED-CREW-CAN-DIE).
+            ConfigNode other = WithCrew(MakeVessel(6000u, "Other", 555u), "Bill Kerman", "Bob Kerman");
+            other.AddNode("PART").AddValue("crew", "Verhat Kerman");
+            SaveTestGameWithRoster(
+                new[]
+                {
+                    MakeKerbal("Jebediah Kerman", "Assigned"),
+                    MakeKerbal("Bill Kerman", "Assigned"),
+                    MakeKerbal("Bob Kerman", "Assigned"),
+                    MakeKerbal("Verhat Kerman", "Assigned"),
+                    MakeKerbal("Valentina Kerman", "Assigned"),
+                },
+                WithCrew(MakeVessel(5000u, "Selected", 444u), "Jebediah Kerman"),
+                other,
+                WithCrew(MakeVessel(7778u, "Mun Station", 889u), "Valentina Kerman"));
+
+            var result = RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly(
+                tempPath, TwoSlotPoint(), selectedSlotIndex: 0);
+
+            Assert.True(result.Applied);
+            Assert.Equal(1, result.VesselsRemoved);
+            Assert.Equal(3, result.CrewFreed);
+            Assert.Equal("Available", SavedState("Bill Kerman"));
+            Assert.Equal("Available", SavedState("Bob Kerman"));
+            Assert.Equal("Available", SavedState("Verhat Kerman"));
+            // Aboard the re-flown ship and aboard an unrelated one: both still name their kerbal.
+            Assert.Equal("Assigned", SavedState("Jebediah Kerman"));
+            Assert.Equal("Assigned", SavedState("Valentina Kerman"));
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("crew of the removed ship(s) set Available: [Bill Kerman, Bob Kerman, Verhat Kerman]"));
+            Assert.Contains(logLines, l => l.Contains("Re-Fly save scrub applied") && l.Contains("crewFreed=3"));
+        }
+
+        [Fact]
+        public void ScrubQuicksaveToSelectedSlot_LeavesKerbalsNoRemovedShipStranded()
+        {
+            // Dead or Missing before the separation, named by a ship that stays too, lost earlier with
+            // no ship in this save, or a tourist: none of them is this Re-Fly's to free.
+            SaveTestGameWithRoster(
+                new[]
+                {
+                    MakeKerbal("Bill Kerman", "Dead"),
+                    MakeKerbal("Bob Kerman", "Missing"),
+                    MakeKerbal("Jebediah Kerman", "Assigned"),
+                    MakeKerbal("Valentina Kerman", "Assigned"),
+                    MakeKerbal("Tourist Kerman", "Assigned", "Tourist"),
+                },
+                WithCrew(MakeVessel(5000u, "Selected", 444u), "Jebediah Kerman"),
+                WithCrew(MakeVessel(6000u, "Other", 555u),
+                    "Bill Kerman", "Bob Kerman", "Jebediah Kerman", "Tourist Kerman"));
+
+            var result = RewindInvoker.ScrubQuicksaveToSelectedSlotForReFly(
+                tempPath, TwoSlotPoint(), selectedSlotIndex: 0);
+
+            Assert.True(result.Applied);
+            Assert.Equal(0, result.CrewFreed);
+            Assert.Equal("Dead", SavedState("Bill Kerman"));
+            Assert.Equal("Missing", SavedState("Bob Kerman"));
+            Assert.Equal("Assigned", SavedState("Jebediah Kerman"));
+            Assert.Equal("Assigned", SavedState("Valentina Kerman"));
+            Assert.Equal("Assigned", SavedState("Tourist Kerman"));
+        }
+
+        private static RewindPoint TwoSlotPoint()
+        {
+            return new RewindPoint
+            {
+                RewindPointId = "rp_crew",
+                PidSlotMap = new Dictionary<uint, int> { { 5000u, 0 }, { 6000u, 1 } },
+                RootPartPidMap = new Dictionary<uint, int> { { 444u, 0 }, { 555u, 1 } },
+            };
+        }
+
+        private static ConfigNode WithCrew(ConfigNode vessel, params string[] names)
+        {
+            foreach (string name in names)
+                vessel.GetNode("PART").AddValue("crew", name);
+            return vessel;
+        }
+
+        private static ConfigNode MakeKerbal(string name, string state, string type = "Crew")
+        {
+            var kerbal = new ConfigNode("KERBAL");
+            kerbal.AddValue("name", name);
+            kerbal.AddValue("type", type);
+            kerbal.AddValue("state", state);
+            return kerbal;
+        }
+
+        private void SaveTestGameWithRoster(ConfigNode[] kerbals, params ConfigNode[] vessels)
+        {
+            SaveTestGame(vessels);
+            ConfigNode root = ConfigNode.Load(tempPath);
+            ConfigNode roster = root.AddNode("ROSTER");
+            foreach (ConfigNode kerbal in kerbals)
+                roster.AddNode(kerbal);
+            root.Save(tempPath);
+        }
+
+        private string SavedState(string name)
+        {
+            foreach (ConfigNode kerbal in ConfigNode.Load(tempPath).GetNode("ROSTER").GetNodes("KERBAL"))
+                if (kerbal.GetValue("name") == name)
+                    return kerbal.GetValue("state");
+            return null;
+        }
+
         private void SaveTestGame(params ConfigNode[] vessels)
         {
             var root = new ConfigNode("GAME");

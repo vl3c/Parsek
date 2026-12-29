@@ -534,7 +534,7 @@ namespace Parsek.Tests
             Assert.True(dest.NotMatched);
             RouteStationOrbitGate.ObserveHold(route, mid);
             Assert.Contains(logLines, l => l.Contains("Station route hold seeded") && l.Contains("held=true"));
-            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin));
+            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin, out _, out _));
             Assert.False(heldForOrigin);
 
             OriginFixture f = OriginTree(OriginMatch(), MovedStation());
@@ -560,7 +560,7 @@ namespace Parsek.Tests
             string mid = RouteBackingMission.MissionIdFor(route);
             BuildOrigin(OriginTree(OriginMoved(), MatchStation()), route);
             RouteStationOrbitGate.ObserveHold(route, mid);
-            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin));
+            Assert.True(StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin, out _, out _));
             Assert.True(heldForOrigin);
 
             // RouteTrimService.CopyDefinition carries the Default start's -1.

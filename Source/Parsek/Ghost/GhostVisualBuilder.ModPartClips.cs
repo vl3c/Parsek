@@ -71,6 +71,7 @@ namespace Parsek
 
             var materials = new HashSet<Material>(
                 CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
+            AddDeployColorMaterials(deployable, materials);
             string partKey = ProceduralPartCopy.CacheName(prefab);
             if (deployable?.clips != null)
                 AppendClipColorsPerModule(prefab, modelRoot, modelNode, cloneMap, materials, deployable, partKey);

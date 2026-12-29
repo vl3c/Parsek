@@ -139,7 +139,7 @@ namespace Parsek
     /// because <see cref="CoastBridgePlayback"/> bridges a <c>Recording</c> only.
     /// </para>
     /// </summary>
-    internal sealed partial class RivalFlight : IOrbitsJoinPoints
+    internal sealed partial class RivalFlight : IOrbitsJoinPoints, IStandsPastItsFlight
     {
         internal const string LogTag = "RivalLane";
 
@@ -158,6 +158,8 @@ namespace Parsek
         private double flightEndUT;
         // Where the orbit of what the flight left begins; NaN for none.
         private double leftoverFromUT = double.NaN;
+        // Past its end it is on the ground, at its last sample.
+        private bool standsOnTheGround;
         private readonly RivalFlight copyOf;
         private readonly double shownFromUT = double.NegativeInfinity;
         private readonly double shownUntilUT = double.PositiveInfinity;
@@ -337,6 +339,9 @@ namespace Parsek
         /// (<see cref="RivalPauses"/>): it gives way to flights under way.</summary>
         internal bool IsDrawnOnAt(double ut) => ut > flightEndUT && ut <= endUT;
 
+        /// <summary>Whether it is parked past its own end: like a parked ship inside a flight it stays drawn at every warp.</summary>
+        public bool StandsOnTheGroundAt(double ut) => standsOnTheGround && IsDrawnOnAt(ut);
+
         /// <summary>The names, each once, of the parts of this craft that this install lacks and the ghost
         /// is drawn without. Empty, never null.</summary>
         internal IReadOnlyList<string> MissingParts => missingParts;
@@ -465,6 +470,7 @@ namespace Parsek
                 && Math.Abs(last.altitude - place.altitude) <= MaxLeftoverOffsetMeters
                 && LaunchAreaGeometry.SurfaceDistanceMeters(last.latitude, last.longitude, place.latitude, place.longitude, radius)
                     <= MaxLeftoverOffsetMeters;
+            standsOnTheGround = isThere;
             if (!isThere)
                 notDrawnWindows.Add(new RivalUtWindow { StartUT = flightEndUT, EndUT = endUT });
         }
@@ -507,6 +513,7 @@ namespace Parsek
             {
                 endUT = drawnUntilUT;
                 StandsInAPause = how == RivalPauses.Stands;
+                standsOnTheGround = StandsInAPause && SeamCarry.EndsOnTheGround(this);
                 if (!StandsInAPause)
                     AddOrbitPastTheEnd(orbit);
             }

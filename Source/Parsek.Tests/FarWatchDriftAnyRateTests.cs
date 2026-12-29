@@ -275,7 +275,7 @@ namespace Parsek.Tests
 
         private static void AssertNoForeignVessel(string body, string what)
         {
-            foreach (string bad in new[] { "ActiveVessel", "drone", "Drone", "GhostMapPresence", "ghostWarp", "ghostIndex", "Anchor", "anchor" })
+            foreach (string bad in new[] { "ActiveVessel", "FlownVessel", "drone", "Drone", "GhostMapPresence", "ghostWarp", "ghostIndex", "Anchor", "anchor" })
                 Assert.False(body.Contains(bad), what + " reads " + bad);
         }
 
@@ -283,12 +283,13 @@ namespace Parsek.Tests
         public void Admission_ReadsTheSavedShipWhileRunning_AndStockOnlyWhileIdle()
         {
             string body = FarWatchSource.Body(Controller(), "internal FarWatchSafetyVerdict EvaluateAdmission(");
-            Assert.Contains("Vessel s = IsRunning ? ship : FlightGlobals.ActiveVessel;", body);
+            Assert.Contains("Vessel s = IsRunning ? ship : BorrowedFocus.FlownVessel();", body);
             Assert.Contains("FarWatchPathGatherer.Gather(s, !IsRunning, ", body);
             int idle = body.IndexOf("if (!IsRunning)", StringComparison.Ordinal);
             int cts = body.IndexOf("FlightGlobals.ClearToSave(", StringComparison.Ordinal);
             Assert.True(idle >= 0 && cts > idle, "ClearToSave must be read only inside the idle branch");
-            Assert.Equal(1, CountOf(body, "FlightGlobals.ActiveVessel"));
+            Assert.Equal(1, CountOf(body, "FlownVessel"));
+            Assert.DoesNotContain("ActiveVessel", body);
         }
 
         [Fact]
@@ -324,6 +325,7 @@ namespace Parsek.Tests
             Assert.DoesNotContain("SrfSpeed = v.srfSpeed", body);
             Assert.Contains("SafetySurfaceSpeed(v, isActive, ", body);
             Assert.DoesNotContain("ActiveVessel", Gatherer());
+            Assert.DoesNotContain("FlownVessel", Gatherer());
         }
 
         private static int CountOf(string s, string what)

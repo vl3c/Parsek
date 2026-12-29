@@ -62,6 +62,9 @@ namespace Parsek
             }
 
             if (!foundSegment)
+                foundSegment = GhostPlaybackEngine.TryFindOrbitAcrossShortHole(traj, ut, out seg, out segmentIndex);
+
+            if (!foundSegment)
             {
                 // No segment covers the UT. A re-aim window flies its recorded launch there, and a
                 // arrival-turned one names the member's own recorded sections; anything else leaves
@@ -253,7 +256,7 @@ namespace Parsek
             GhostPlaybackState state, OrbitSegment seg, double ut, long cacheKey)
         {
             if (state?.ghost == null || lane.orbitCache == null
-                || !lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+                || !lane.orbitCache.TryGet(cacheKey, seg, out Orbit orbit))
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -323,7 +326,7 @@ namespace Parsek
             GhostPlaybackLogic.TailPlanetTurn startTurn = lastOrbitPlacementTurn;
             GhostCoastPlacement startCoast = lastOrbitPlacementCoast;
             if (lane.orbitCache == null
-                || !lane.orbitCache.TryGetValue(cacheKey, out Orbit orbit) || orbit == null)
+                || !lane.orbitCache.TryGet(cacheKey, seg, out Orbit orbit))
                 return;
             CelestialBody body = orbit.referenceBody;
             if (body == null)
@@ -423,7 +426,7 @@ namespace Parsek
                             attitudeTraj: coastTrajectory);
                         Vector3 vel = Vector3.zero;
                         Orbit orbit;
-                        bool hasOrbit = lane.orbitCache.TryGetValue(cacheKey, out orbit);
+                        bool hasOrbit = lane.orbitCache.TryGet(cacheKey, seg, out orbit);
                         Vector3d zupVelocity = hasOrbit
                             ? orbit.getOrbitalVelocityAtUT(activeLoopTurnBack.OrbitUT(targetUT)) : Vector3d.zero;
                         if (hasOrbit)
@@ -703,6 +706,7 @@ namespace Parsek
                 mode = ParsekFlight.GhostPosMode.Orbit,
                 recordingId = recordingId,
                 orbitCacheKey = cacheKey,
+                orbit = orbit,
                 orbitUT = ut,
                 orbitLeadSeconds = activeLoopTurnBack.CoastLeadSeconds,
                 orbitFrameRot = attitudeSegment.orbitalFrameRotation,
@@ -1070,19 +1074,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The cached orbit for <paramref name="cacheKey"/> when it was built from
-        /// <paramref name="segment"/>'s elements, else a new one built and cached. The key alone
-        /// is not enough: a re-aimed loop member's segment under one key changes every window.
+        /// The orbit kept for <paramref name="cacheKey"/> and <paramref name="segment"/>'s elements, else a new
+        /// one built and kept beside the others of that leg (<see cref="FlightOrbitCache"/>).
         /// </summary>
         private bool TryGetOrBuildCachedOrbit(
             OrbitSegment segment, CelestialBody body, long cacheKey,
             out Orbit orbit, out Exception buildError)
         {
             buildError = null;
-            if (lane.orbitCache.TryGetValue(cacheKey, out orbit) && orbit != null
-                && OrbitCacheElements.IsCurrent(lane.orbitCacheSources, cacheKey, segment))
+            if (lane.orbitCache.TryGet(cacheKey, segment, out orbit))
                 return true;
-            bool replaced = orbit != null;
             try
             {
                 orbit = new Orbit(
@@ -1101,14 +1102,12 @@ namespace Parsek
                 buildError = ex;
                 return false;
             }
-            lane.orbitCache[cacheKey] = orbit;
-            if (lane.orbitCacheSources != null)
-                lane.orbitCacheSources[cacheKey] = OrbitCacheElements.From(segment);
-            if (replaced)
-                ParsekLog.VerboseRateLimited("Playback", "orbit-cache-rebuilt-" + cacheKey.ToString(CultureInfo.InvariantCulture),
+            int kept = lane.orbitCache.Add(cacheKey, segment, orbit);
+            if (kept > 1)
+                ParsekLog.VerboseRateLimited("Playback", "orbit-cache-beside-" + cacheKey.ToString(CultureInfo.InvariantCulture),
                     string.Format(CultureInfo.InvariantCulture,
-                        "Orbit cache entry rebuilt: cache={0} body={1} sma={2:F0} epoch={3:F0} (segment changed under the key)",
-                        cacheKey, segment.bodyName ?? "<none>", segment.semiMajorAxis, segment.epoch),
+                        "Orbit of another launch kept for the leg: cache={0} body={1} sma={2:F0} epoch={3:F0} orbitsOfLeg={4}",
+                        cacheKey, segment.bodyName ?? "<none>", segment.semiMajorAxis, segment.epoch, kept),
                     5.0);
             return true;
         }

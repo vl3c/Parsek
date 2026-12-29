@@ -23,7 +23,7 @@ namespace Parsek
             n += overlapInstanceVessels.Count;
             n += overlapCopyByPid.Count;
             n += overlapReseedDeclinedByPid.Count;
-            n += boundaryOverlapSecondaryPids.Count;
+            n += companionInstancePids.Count;
             n += trackingStationStateVectorOrbitTrajectories.Count;
             n += trackingStationStateVectorCachedIndices.Count;
             n += activeReFlyDeferredStateVectorGhostSessions.Count;

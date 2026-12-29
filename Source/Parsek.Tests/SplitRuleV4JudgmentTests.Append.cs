@@ -477,10 +477,13 @@ namespace Parsek.Tests
         // the cell reds.
         // catches: HEAD keeping the origin's marker at the cut (a fork at a commit end of the
         // commit's own rows), or the split leaving HEAD pending.
-        [Fact]
-        public void ForkAtACommitEnd_TheRealReFlyMerge_MakesNone()
+        // The second row is version 5: the same flight, too short to be cut either way, in a larger system.
+        [Theory]
+        [InlineData("stock", 4)]
+        [InlineData("2.5x", 5)]
+        public void ForkAtACommitEnd_TheRealReFlyMerge_MakesNone(string system, int version)
         {
-            SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
+            SplitRuleV4.RunningBodiesForTesting = BodiesOf(BodyRows(system));
             const double rewindUT = 500;
             Recording origin = Build("fk-origin", 0, Lko(500), Lko(1500));
             origin.TreeId = "tree_fk";
@@ -488,8 +491,9 @@ namespace Parsek.Tests
             origin.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionUnset;
             var tree = new RecordingTree { Id = "tree_fk", TreeName = "fk", RootRecordingId = origin.RecordingId };
             tree.AddOrReplaceRecording(origin);
-            CommitAtVersion4(tree);
+            CommitWithItsStamp(tree);
             Assert.True(origin.SplitPending && origin.SplitCommitEnd, "commit 1 marked the origin's end");
+            Assert.Equal(version, origin.SplitRuleVersion);
 
             Recording prov = DepartureShape("fk-prov", rewindUT)();
             prov.TreeId = "tree_fk";

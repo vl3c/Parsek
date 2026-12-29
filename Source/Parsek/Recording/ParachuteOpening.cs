@@ -15,6 +15,8 @@ namespace Parsek
     /// <item>RealChute (<c>Parachute.DragDeployment</c>): the area is
     /// <c>Lerp(start, full, exp(t - T) * t / T)</c>, t seconds into an opening of T seconds,
     /// so most of it comes in the last second or two.</item>
+    /// <item>Ferram (<c>RealChuteFAR.DragDeployment</c>): the diameter grows evenly over the
+    /// opening, the area with its square.</item>
     /// </list>
     /// Pure.
     /// </summary>
@@ -27,6 +29,8 @@ namespace Parsek
         public double TotalSeconds;
         // Stock's deploymentCurve; 0 = RealChute's growth.
         public double StockCurve;
+        // Ferram's growth: the canopy's diameter grows evenly over the opening.
+        public bool EvenDiameter;
 
         public double RemainingSeconds => Math.Max(0.0, TotalSeconds - ElapsedSeconds);
 
@@ -35,6 +39,8 @@ namespace Parsek
         /// ship's own drag, which no sum here holds, decides its speed).</summary>
         public double DragIn(double seconds)
         {
+            if (EvenDiameter)
+                return EvenDiameterArea(StartDrag, FullDrag, (ElapsedSeconds + seconds) / TotalSeconds);
             double share = StockCurve > 0.0
                 ? StockShare((ElapsedSeconds + seconds) / TotalSeconds, StockCurve)
                 : RealChuteShare(ElapsedSeconds + seconds, TotalSeconds);
@@ -45,6 +51,15 @@ namespace Parsek
         {
             if (!(animTime > 0.0)) return 0.0;
             return animTime >= 1.0 ? 1.0 : Math.Pow(animTime, deploymentCurve);
+        }
+
+        /// <summary>The area between two circles' whose diameter is <paramref name="t"/> of the
+        /// way from one to the other.</summary>
+        internal static double EvenDiameterArea(double startArea, double fullArea, double t)
+        {
+            t = !(t > 0.0) ? 0.0 : t >= 1.0 ? 1.0 : t;
+            double root = Math.Sqrt(startArea) + (Math.Sqrt(fullArea) - Math.Sqrt(startArea)) * t;
+            return root * root;
         }
 
         internal static double RealChuteShare(double seconds, double totalSeconds)

@@ -20,7 +20,6 @@ namespace Parsek
         // One search for a moon on the way: a tail is made in a drawn frame, and the plain orbit does when it runs out.
         internal const int MaxEncounterSamples = 16384;
 
-        internal static Func<string, UnrecordedCoastBridge.BridgeBody?> BridgeBodiesForTesting;
         internal static Func<Dictionary<string, ExtrapolationBody>> BodiesForTesting;
 
         /// <summary>
@@ -36,7 +35,7 @@ namespace Parsek
             var orbits = new List<OrbitSegment>();
             double reachesUT = fromUT;
             bool onGround = rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed;
-            if (!onGround && RecordedEndOrbit.TryBuild(rec, out OrbitSegment end, out _, out how, BridgeBodiesForTesting))
+            if (!onGround && RecordedEndOrbit.TryBuild(rec, out OrbitSegment end, out _, out how, CoastBridgePlayback.BridgeBodiesForTesting))
                 reachesUT = Follow(end, fromUT, untilUT, orbits, ref how);
             Recording view = rec.CreateReadViewWithTrackSections(rec.TrackSections);
             view.CoastBridgeCache = null;
@@ -120,7 +119,7 @@ namespace Parsek
         // Where the last of these orbits is at that moment, the ship held as at the end of its recording.
         private static bool TryGetFoot(Recording rec, List<OrbitSegment> orbits, double atUT, out TrajectoryPoint pose)
         {
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies = CoastBridgePlayback.BridgeBodiesForTesting ?? CoastBridgePlayback.LiveBodies;
             if (!TryGetPose(rec, atEnd: true, out pose))
                 pose.rotation = UnityEngine.Quaternion.identity;
             pose.recordedGroundClearance = double.NaN;

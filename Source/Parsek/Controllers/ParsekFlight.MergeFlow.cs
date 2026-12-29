@@ -50,7 +50,7 @@ namespace Parsek
         double IMergeFlowHost.CurrentUniversalTime() => Planetarium.GetUniversalTime();
         bool IMergeFlowHost.IsVesselSwitchPendingFresh() => ParsekScenario.IsVesselSwitchPendingFresh();
         uint IMergeFlowHost.ActiveVesselPersistentIdOrZero() =>
-            FlightGlobals.ActiveVessel != null ? FlightGlobals.ActiveVessel.persistentId : 0u;
+            BorrowedFocus.FlownVessel() != null ? BorrowedFocus.FlownVessel().persistentId : 0u;
 
         /// <summary>
         /// Pure: true when a scene exit out of flight to a non-flight scene belongs to a save-file

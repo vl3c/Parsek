@@ -115,10 +115,10 @@ namespace Parsek.Tests.LoopRules
         // The scenes draw it joined; a test host has no live bodies to do that with. The positioner keeps a join by its index, so each way has its own.
         private Vector3d StationSeen(ParsekFlightGhostPositioner positioner, string recordingId, double ut, bool joined)
         {
-            var live = positioner.OrbitJoinBodies;
-            positioner.OrbitJoinBodies = joined ? world.BridgeBodyOf : live;
+            var before = OrbitPointJoin.BodiesForTesting;
+            OrbitPointJoin.BodiesForTesting = joined ? world.BridgeBodyOf : (Func<string, UnrecordedCoastBridge.BridgeBody?>)null;
             Assert.True(positioner.TryResolvePlaybackWorldPosition(joined ? 1000 : 0, stationSeen[recordingId], new GhostPlaybackState(), ut, out Vector3d station));
-            positioner.OrbitJoinBodies = live;
+            OrbitPointJoin.BodiesForTesting = before;
             return station;
         }
 

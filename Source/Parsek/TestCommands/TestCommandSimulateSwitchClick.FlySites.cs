@@ -200,7 +200,8 @@ namespace Parsek.TestCommands
         internal const int SelectWaitFrames = 120;
 
         /// <summary>Frames from the press to stock's FLIGHT load request (the KSC marker's
-        /// <c>FlyVessel</c> runs one frame after the press).</summary>
+        /// <c>FlyVessel</c> runs one frame after the press). A load that another mod holds back
+        /// to repeat it later has the step's own budget instead.</summary>
         internal const int PressToLoadFrames = 120;
 
         /// <summary>Frames after the flight settled for the consume to spend the intent. The
@@ -310,7 +311,8 @@ namespace Parsek.TestCommands
             bool intentStillArmed,
             bool activeIsTarget,
             int framesInPhase,
-            bool expired)
+            bool expired,
+            bool loadHeld = false)
         {
             if (phase == SwitchClickFlyPhase.Loading)
             {
@@ -337,7 +339,7 @@ namespace Parsek.TestCommands
                     return intentArmedForTarget
                         ? SwitchClickFlyPollAction.BeginLoading
                         : SwitchClickFlyPollAction.IntentNotArmed;
-                return framesInPhase >= PressToLoadFrames
+                return framesInPhase >= PressToLoadFrames && !loadHeld
                     ? SwitchClickFlyPollAction.NoSceneLoad
                     : SwitchClickFlyPollAction.NotYet;
             }

@@ -39,7 +39,7 @@ namespace Parsek.Tests.LoopRules
         public void AShipLeaves_WheneverBothStationsFit(string name, bool route, double mostDays)
         {
             SimulatorGame.Example e = SimulatorGame.Examples().First(x => x.Name == name);
-            using (LoopWorld world = e.OuterPlanets ? OuterPlanetsTable.World() : LoopWorld.Stock())
+            using (LoopWorld world = e.World())
             {
                 LoopFlight f = ForgedFlights.Play(world, SimulatorGame.Forge(world, e), route);
                 Assert.True(f.Refusal == null, f.Refusal);

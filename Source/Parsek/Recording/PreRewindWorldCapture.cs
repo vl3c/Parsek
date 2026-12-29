@@ -200,6 +200,7 @@ namespace Parsek
                 return;
             var node = new ConfigNode("VESSEL");
             pv.Save(node);
+            FrozenCrewReader.Capture(node, "pre-rewind world");
             CapturedWorldVessel c = CapturedWorldVessel.FromVesselNode(node, isGhost: false,
                 isParsekSpawn: isParsekSpawn != null && pv.persistentId != 0u && isParsekSpawn(pv.persistentId));
             if (c != null)
