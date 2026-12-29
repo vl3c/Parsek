@@ -153,6 +153,7 @@ namespace Parsek.Tests
             var decided = new[]
             {
                 "skipGhost", "skipReason", "chainEndUT", "endIsLinkedOldTip", "recordingId",
+                "endSpawnLeftToGhostChain",
                 "isMidChain", "needsSpawn", "isActiveChainMember", "isChainLooping", "vesselPersistentId",
                 "sessionSuppressedRenderCarveOutEligible", "sessionSuppressed", "anchorReFlyUnstable",
                 "isChainSeamSuccessor", "isSeatDismountSuccessor",

@@ -10,9 +10,10 @@ ApplyDeliveryContext                    core
 ArcClipPlan                             core
 ArcLogState                             core
 ArrivalHoldPlanner                      cut 1
-ArrivalTurnSource                       with ArrivalTurnSource
+ArrivalTurnSource                       cut 1
 AskedAside                              core
 AttemptDiscardSummary                   cut 4
+AwayDriveInsert                         core
 BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
@@ -481,6 +482,9 @@ RoundLaunch                             cut 1
 Route                                   core
 RouteAnalysisEngine                     core
 RouteBackingMission                     core
+RouteBaseGate                           core
+RouteBasePlace                          core
+RouteBaseReadings                       core
 RouteBuildOutcome                       core
 RouteBuilder                            core
 RouteCadence                            core
@@ -595,6 +599,8 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+StandingShipCapture                     core
+StandingShipPose                        core
 StationApproachCoast                    cut 4
 StationApproachGuide                    cut 1
 StationApproachInversion                core
@@ -610,6 +616,7 @@ StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
 StationLeaveCoast                       cut 4
 StationLeaveInversion                   cut 4
+StationLeavePort                        cut 2
 StationLeftOrbit                        cut 4
 StationLegOn                            cut 1
 StationLockMemo                         core

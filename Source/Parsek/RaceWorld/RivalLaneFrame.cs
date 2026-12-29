@@ -70,7 +70,7 @@ namespace Parsek
 
                 // The id is the playback id, which the engine compares with the trajectory's own.
                 // The fields left at their default, each because of who reads it:
-                // - needsSpawn: a rival never becomes a vessel.
+                // - needsSpawn, endSpawnLeftToGhostChain: a rival never becomes a vessel.
                 // - isMidChain, isChainLooping: read for a spawn, or by the own lane's policy, which
                 //   holds and loops; this lane's policy does neither. A piece ends at its own end
                 //   (chainEndUT) and the next piece is a flight of its own.

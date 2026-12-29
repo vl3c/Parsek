@@ -1490,7 +1490,7 @@ namespace Parsek.Tests
             + "pointCount autoAssignedStandaloneGroup folderMergeHold settingsHold maxDist generation "
             + "crewEndStatesResolved crewDeathRespawn crewDeathRespawnSec startInvSlots endInvSlots dockTargetPid "
             + "transferTargetPid transferKind runManifestVoided creatingSessionId provisionalForRpId "
-            + "RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES CREW_SEATS "
+            + "RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES CREW_SEATS CREW_TAKEN_OUT "
             + "RESOURCE_MANIFEST INVENTORY_MANIFEST CREW_MANIFEST ROUTE_ORIGIN_PROOF ROUTE_RUN_MANIFEST "
             + "ROUTE_HARVEST_WINDOWS ROUTE_CONNECTION_WINDOWS DELTAV SCIENCE_DATA FOREIGN_ANCHOR PRE_REFLY_ANCHOR "
             + "TOOL_USE groundScanEnd explodedEnd";
@@ -1539,6 +1539,12 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "ChainId", "ChildBranchPointId", "EndpointBodyName", "ParentAnchorRecordingId",
                 "ParentBranchPointId", "RecordedVesselGuid", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }.Where(f => !crashed || f != "TerminalOrbitBody"), fields);
 
+            // The ships the player's own one stood among are for its return, which a rival never has.
+            Assert.NotEmpty(rec.TerminalPosition.Value.standingShips);
+            Assert.NotEmpty(rec.SurfacePos.Value.standingShips);
+            rec.TerminalPosition = WithoutStandingShips(rec.TerminalPosition.Value);
+            rec.SurfacePos = WithoutStandingShips(rec.SurfacePos.Value);
+
             Recording back = RecordingTree.Load(TreeNode(shared)).Recordings["full"];
             foreach (string field in ("TerminalStateValue TerminalPredicted QuietDestroyedEnd EndpointPhase EndpointBodyName "
                 + "TerminalOrbitInclination TerminalOrbitEccentricity TerminalOrbitSemiMajorAxis TerminalOrbitLAN "
@@ -1554,6 +1560,12 @@ namespace Parsek.Tests
             Assert.Equal(rec.StartUT, back.StartUT);
             Assert.Equal(rec.EndUT, back.EndUT);
             Assert.Equal(0, back.SidecarEpoch);
+        }
+
+        private static SurfacePosition WithoutStandingShips(SurfacePosition place)
+        {
+            place.standingShips = null;
+            return place;
         }
 
         // ------------------------------------------------------------------ a whole career
