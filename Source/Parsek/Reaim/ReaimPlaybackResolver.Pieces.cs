@@ -201,10 +201,10 @@ namespace Parsek.Reaim
                 if (!ReferenceEquals(points, piece.Points))
                     surface.Points = surface.Points ?? points;
                 // What is flown before a wait on the way reads its orbits by the live time (ClimbLeadSeconds), cuts and all.
-                if (launch && climb == null && plan.ClockCuts != null && plan.ClockCuts.Count > 0)
+                if (launch && climb == null && plan.ClockCutsOf(pieceId) is IReadOnlyList<KeptFirstLeg.LeftOutTurns> cuts && cuts.Count > 0)
                 {
                     List<TrackSection> flown = surface.Sections ?? piece.TrackSections;
-                    LeftBehindShips.RunOnOverTheCuts(plan.ClockCuts, ref surface.Segments, ref flown);
+                    LeftBehindShips.RunOnOverTheCuts(cuts, ref surface.Segments, ref flown);
                     if (!ReferenceEquals(flown, piece.TrackSections))
                         surface.Sections = flown;
                 }

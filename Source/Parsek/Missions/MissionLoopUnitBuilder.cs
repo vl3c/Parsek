@@ -886,6 +886,7 @@ namespace Parsek
             // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
             // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
             // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
+            launch.Reaim = StampLeftAtHome(request, launch, mainWindows);
             launch.Reaim = StampLaterPieceDigests(committed, launch.Reaim, launch.ReaimSchedule, launch.LoiterCuts);
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, launch.Reaim, launch.ReaimSchedule);

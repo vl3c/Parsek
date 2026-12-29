@@ -143,5 +143,128 @@ namespace Parsek.Tests.LoopRules
             LoopFlight l = Played(f, false);
             LeavesClean(l);
         }
+
+        // ------------------------------------------------ the probe once the ship has left (GhostPlaybackLogic.LeftAtHome.cs)
+
+        // How far the probe is from the place a whole number of its laps earlier, from the ship's exit to its end.
+        private double OffItsOwnLaps(LoopFlight l, int member, long launch)
+        {
+            Recording probe = l.Committed[member];
+            double exitUT = l.Unit.ReaimPlan.Value.RecordedSoiExitUT;
+            new ReplayProbe(l); // has the rows drawn past their ends
+            Recording drawn = PlaybackRows.All[member];
+            OrbitSegment on = drawn.OrbitSegments.First(o => o.startUT <= exitUT && o.endUT > exitUT);
+            double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(on.semiMajorAxis, 3.0) / world.Bodies.GravParameter(on.bodyName));
+            double from = LandingCompanionTests.LiveAt(l, launch, exitUT) + 10.0;
+            double until = LandingCompanionTests.LiveAt(l, launch, Math.Min(drawn.Tail?.UntilUT ?? probe.EndUT, l.Unit.SpanEndUT) - 10.0);
+            Vector3d first = At(l, member, from);
+            double worst = 0.0;
+            long laps = (long)((until - from) / lap);
+            Assert.True(laps > 100);
+            for (int i = 1; i <= 200; i++)
+                worst = Math.Max(worst, (At(l, member, from + laps * i / 200 * lap) - first).magnitude);
+            output.WriteLine("launch " + launch.ToString(IC) + " off its own laps " + worst.ToString("F1", IC));
+            return worst;
+        }
+
+        // How it came there does not matter once the ship has left.
+        private static void PutAtTheMun(Recording probe)
+        {
+            OrbitSegment On(OrbitSegment o)
+            {
+                o.bodyName = "Mun";
+                o.semiMajorAxis = 300e3;
+                return o;
+            }
+            probe.OrbitSegments[probe.OrbitSegments.Count - 1] = On(probe.OrbitSegments[probe.OrbitSegments.Count - 1]);
+            List<OrbitSegment> last = probe.TrackSections[probe.TrackSections.Count - 1].checkpoints;
+            last[last.Count - 1] = On(last[last.Count - 1]);
+            probe.EndpointBodyName = probe.TerminalOrbitBody = "Mun";
+        }
+
+        // From the middle of the planet.
+        private Vector3d At(LoopFlight l, int member, double live)
+        {
+            var shown = new List<ProbeGhost>();
+            new ReplayProbe(l).Member(member, live, shown);
+            ProbeGhost g = Assert.Single(shown);
+            Assert.True(g.Placed, g.Reason);
+            return g.Pos - world.BodyPos(g.Body, live);
+        }
+
+        // catches: the probe standing with the clock while the ship waits at Duna's edge, and moved along with it where
+        // time round the Sun is left out (todo LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL).
+        [Theory]
+        [InlineData(Orbit, false, false)]
+        [InlineData(Orbit, false, true)]
+        [InlineData(Station, true, false)]
+        public void OnceTheShipHasLeft_TheProbeGoesOnRoundItsOwnOrbit(string name, bool route, bool atTheMun)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, name);
+            double ut = f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Undock).Min(b => b.UT) + 100.0;
+            List<Recording> line = LandingCompanionTests.LetGo(f, ut);
+            LandingCompanionTests.StayInOrbit(f, line, ut + 10.0);
+            if (atTheMun)
+                PutAtTheMun(line[0]);
+            LoopFlight l = Played(f, route);
+            int probe = l.Committed.FindIndex(r => r.RecordingId == line[0].RecordingId);
+            Assert.Contains(log, s => s.Contains("left in orbit at Kerbin, goes on by itself: 1 [" + line[0].RecordingId + "]"));
+            for (long k = 0; k < Launches; k++)
+                Assert.InRange(OffItsOwnLaps(l, probe, k), 0.0, 10.0);
+        }
+
+        // catches: the same for a probe whose recording ends soon after it was let go, as the commit pass leaves one that nobody
+        // flew: from there on its ghost is drawn past the end of its recording (LoopTails).
+        [Theory]
+        [InlineData(Orbit, false)]
+        [InlineData(Station, true)]
+        public void SoDoesOneDrawnPastTheEndOfItsRecording(string name, bool route)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, name);
+            LoopFlight l = Played(f, route);
+            int probe = l.Committed.FindIndex(r => r.VesselPersistentId == ForgeWriter.ProbePid);
+            Assert.True(l.Committed[probe].EndUT < l.Unit.ReaimPlan.Value.RecordedSoiExitUT);
+            for (long k = 0; k < Launches; k++)
+                Assert.InRange(OffItsOwnLaps(l, probe, k), 0.0, 10.0);
+        }
+
+        // catches: one that burns, comes down or meets something after the ship has left taken off the loop clock, its own
+        // recorded times with it; and a map line that goes before its window is over.
+        [Fact]
+        public void OneThatBurnsLater_KeepsTheLoopClock_AndTheMapKeepsTheOther()
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-duna-orbit");
+            FlightForge.Piece park = f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.EndUT - p.StartUT > p.Conic.Period);
+            double ut = park.EndUT - 1500.0;
+            List<Recording> line = LandingCompanionTests.LetGo(f, ut);
+            LandingCompanionTests.StayInOrbit(f, line, ut + 10.0);
+            LoopFlight l = Played(f, false);
+            GhostPlaybackLogic.LoopUnit unit = l.Unit;
+            string id = line[0].RecordingId;
+            double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT, arrivalUT = unit.ReaimPlan.Value.RecordedArrivalUT;
+            Assert.False(GhostPlaybackLogic.GoesOnAtHome(unit, id, exitUT - 1.0));
+            Assert.True(GhostPlaybackLogic.GoesOnAtHome(unit, id, exitUT));
+            int probe = l.Committed.FindIndex(r => r.RecordingId == id);
+            OrbitSegment on = l.Committed[probe].OrbitSegments.First(o => o.startUT <= arrivalUT && o.endUT > arrivalUT);
+            for (long k = 0; k < Launches; k++)
+            {
+                // No lead yet as the ship leaves, whatever was left out before.
+                double leaves = LandingCompanionTests.LiveAt(l, k, exitUT);
+                Assert.InRange(Math.Abs(GhostPlaybackLogic.LeftAtHomeLeadSeconds(unit, leaves + 1.0, exitUT + 1.0)), 0.0, 0.01);
+                double live = LandingCompanionTests.LiveAt(l, k, arrivalUT) - 1.0;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double loopUT, out _));
+                double lead = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(probe, live, loopUT, l.Units, l.Committed[probe]);
+                double start = on.startUT + (live - loopUT - lead), end = on.endUT + (live - loopUT - lead);
+                Assert.Equal(lead != 0.0, GhostPlaybackLogic.TryWidenCoastHoldBounds(probe, on, live, loopUT, l.Units, ref start, ref end, id));
+                Assert.True(start <= on.startUT + (live - loopUT) + 0.01 && end >= on.endUT + (live - loopUT) - 0.01);
+            }
+
+            // The same probe with an undock of its own after the exit.
+            f.Tree.BranchPoints.Add(new BranchPoint { Id = "bp-later", UT = arrivalUT - 100.0, Type = BranchPointType.Undock, ParentRecordingIds = { id } });
+            log.Clear();
+            l.Build();
+            Assert.Null(l.Unit.ReaimPlan.Value.GoOnAtHome);
+            Assert.DoesNotContain(log, s => s.Contains("goes on by itself"));
+        }
     }
 }

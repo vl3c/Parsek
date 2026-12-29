@@ -22,8 +22,11 @@ namespace Parsek
                 reason = "cut-over-the-ground";
                 return null;
             }
+            // Past a moon that does not go round with the ground a window waits up to a lap of that moon, and still lands on
+            // its recorded place (PassedMoonClock).
             bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
-                && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(plan.TargetBody);
+                && (hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(plan.TargetBody)
+                    || (plan.MoonAim as MoonArrivalAim)?.PassedWithTurns != null);
             return GhostPlaybackLogic.DecideArrivalCutShift(
                 cuts, plan.RecordedArrivalUT, plan.TargetBody, descentTrigger, holdsForTheGround, committed,
                 memberIndices, bodyInfo.ReferenceBodyName, out removedSeconds, out reason, retimedForUT);

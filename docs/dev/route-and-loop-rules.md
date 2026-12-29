@@ -157,6 +157,7 @@ non-interactable ghost in its final orbital loop" (11:11).
 | After a ship's last recording, while others of the mission still fly | The same, up to the end of the flight |
 | Ships that part and fly on by themselves | Each until the last of them has arrived, on its last orbit or where it stands. The next launch leaves after that, as before |
 | A ship the flight left behind and never went back to | It stays on its orbit up to the end of the flight |
+| The same round the launch planet or a moon of it, in a flight to another planet | From the moment the flown ship has left the launch planet it goes round that orbit at its own pace, whatever the flown ship waits or leaves out on its way. One that later burns, comes down or meets something keeps the times of the flight |
 | On the ground, or an orbit that comes down | It stands where it was left; one that came down in between, where its next recording finds it, or where it came down when there is none |
 | After a crash, a recovery, a dock or a boarding | Nothing: there the ship itself ended |
 

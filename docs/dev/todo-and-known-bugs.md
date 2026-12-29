@@ -1571,17 +1571,21 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE: a looped flight home past Minmus into a tilted orbit jumps where it brakes into that orbit [FOUND 2026-12-28 on a made-up flight, computed; mission loops, re-aim, visual, low; OPEN]
+## ~~LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE: a looped flight home past Minmus into a tilted orbit jumps where it brakes into that orbit~~ [FOUND 2026-12-28 on a made-up flight, computed; mission loops, re-aim, visual, low; FIXED 2026-12-29]
 
 - Duna, past Minmus, 30 laps round Kerbin at 150 km tilted by 6 degrees, landing: the ship steps 1,274 km where its capture burn begins, on every launch.
 - Cause: the burn is drawn over the ground, and the laps left out after it are no whole number of Kerbin's days, so the ground stands elsewhere before the cut than after it. From a level orbit past the Mun the same step (797 km) is gone, see LOOP-LANDING-FROM-A-LEVEL-ORBIT-KEEPS-LAPS.
+- Fix: what is flown over the ground before the cut is turned by the time still to be cut (`ArrivalCutShift`), as for every other landing that leaves out laps. A flight past a moon whose window turns with it (`MoonArrivalAim.PassedWithTurns`) was left out of that. Test: `LoopRules/LevelOrbitLandingTests`.
 
 ---
 
-## LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL: a probe left in orbit round Kerbin jumps along its orbit when the looped ship reaches Duna [FOUND 2026-12-28 by the loop checks on the committed save `duna-one-recorded`, computed; mission loops, visual, low; OPEN]
+## ~~LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL: a probe left in orbit round Kerbin jumps along its orbit when the looped ship reaches Duna~~ [FOUND 2026-12-28 by the loop checks on the committed save `duna-one-recorded`, computed; mission loops, visual, low; FIXED 2026-12-29, loops and supply routes]
 
 - At the instant the ship enters Duna's space, the probe it left at Kerbin jumps 807 m on launches 1 and 2, and 932 km on launch 3, where a wait of 277,851 s of the ship round the Sun is left out. The same on code from before the landings past Ike were mended.
-- Likely cause, not proven: the probe runs on the ship's clock, so a cut or a changed arrival time of the ship moves it along its own laps too.
+- Cause: every ship of a mission runs on one clock, that of the flown ship. Where that ship waits at the edge of its target the probe stood still, and where it leaves out time the probe jumped along its own laps.
+- Fix: from the moment the ship has left the launch planet, a ship or stage left in orbit round it or a moon of it reads its orbit by the live time (`GhostPlaybackLogic.LeftAtHomeLeadSeconds`; stamped by `MissionLoopUnitBuilder.StampLeftAtHome`, log line `left in orbit at Kerbin, goes on by itself`). Also past the end of its recording, where its ghost is drawn on (`LoopTails`). Laps the ship leaves out later on no longer cut that orbit in two (`ReaimMissionPlan.ClockCutsOf`).
+- Left: one that later burns, comes down, docks or meets a moon keeps the flown ship's clock, because its own recorded times hang on it.
+- Tests: `LoopRules/ProbeLeftAtHomeTests`.
 
 ---
 
@@ -2708,7 +2712,7 @@ Full history: `done/todo-and-known-bugs-v14.md` and `-v13.md`.
 
 - A wait with a small course correction in it flies up to two part turns.
 - Waits round one planet are not cut.
-- A ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut (LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26, LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
+- A ship left at the Mun or Minmus still moves where laps are left out before the ship leaves Kerbin (LEFTOVERS-OF-FINISHED-ENTRIES-2026-12-26, LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT); after that it goes on by itself since 2026-12-29.
 
 Full history: `done/todo-and-known-bugs-v14.md`.
 
@@ -2956,7 +2960,7 @@ None of these was reported by the owner. Most were found by made-up flights or b
 - LOOP-TWO-STATIONS-THERE: a tilted or stretched station of the two, two on one orbit, a flight that comes back to the first or comes down to the planet's ground.
 - LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS, as recorded with one log line each: ships that part round the Sun and dock again, a ship let go where the first ship does not go, a supply route with several such ships. A pass of a moon after which the ship leaves for the Sun is not aimed at that moon.
 - LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP: a ship left in orbit that is never met again steps along its orbit where laps are left out.
-- LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT: a ship left with no orbit round the launch planet (a probe at the Mun); points recorded between two pieces of one orbit after a cut; loops that are not aimed anew; a loop clock that stands stops every ship; a stage whose predicted fall spans a whole cut.
+- LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT: a ship left with no orbit round the launch planet (a probe at the Mun), where laps are left out before the flown ship leaves that planet; points recorded between two pieces of one orbit after a cut; loops that are not aimed anew; a loop clock that stands stops every ship (one left in orbit at home only until the flown ship has left, since 2026-12-29); a stage whose predicted fall spans a whole cut.
 - LOOP-FIRST-LAUNCH-TO-A-DUNA-STATION: Bop base to Duna station waits 18 minutes at Duna's edge on its first launch and comes in at 90 degrees. KSC to Tal station steps by 0.14 to 0.52 radii at Wal's edge on 11 of 12 launches, and launches 5 and 6 jump by one radius as they leave Kerbin.
 - LOOP-ONE-LAUNCH-LEAVES-UNTURNED: one launch from the Bop base comes in at Dres at 101 degrees; the owner's rule of 2026-12-23 allows it.
 - LOOP-STATION-ROUND-A-MOON-LEAVES-UNTURNED: a station tilted by more than about 30 degrees turns sharply at the moon's edge on some launches; a level station far out round a moon still jumps on some; after a small push of a tilted station the ship under way steps once by up to 6 km; a station round a moon of a moon (Tal) keeps its older timing.

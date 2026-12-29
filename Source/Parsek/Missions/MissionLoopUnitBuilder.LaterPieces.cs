@@ -244,8 +244,9 @@ namespace Parsek
                 if (piece == null)
                     continue;
                 ulong h = ReaimWindowDigest.Compute(piece.OrbitSegments, plan, schedule);
-                for (int c = 0; plan.ClockCuts != null && c < plan.ClockCuts.Count; c++)
-                    h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, plan.ClockCuts[c].StartUT), plan.ClockCuts[c].LengthSeconds);
+                IReadOnlyList<KeptFirstLeg.LeftOutTurns> cuts = plan.ClockCutsOf(set.TurnedIds[k]);
+                for (int c = 0; cuts != null && c < cuts.Count; c++)
+                    h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, cuts[c].StartUT), cuts[c].LengthSeconds);
                 digests[k] = OrbitArrivalTurn.MixPieceShape(h, piece);
             }
             return set.WithSwitch(true, digests);

@@ -22,6 +22,10 @@ Not released yet.
   one that left last. (LOOP-OLDER-SHIP-GONE-AFTER-HIGH-WARP)
 - **Struts and fuel lines keep their base on replays** when the ship at their other end leaves.
   (STRUT-GONE-WHEN-ITS-FAR-END-LEAVES)
+- **A probe or stage left in orbit at home no longer jumps** when the looped or supply ship it came
+  with reaches another planet. (LOOP-SHIP-LEFT-AT-HOME-JUMPS-AT-THE-ARRIVAL)
+- **A looped flight home past Minmus into a tilted orbit** no longer jumps as it brakes there.
+  (LOOP-LANDING-PAST-MINMUS-JUMPS-AT-ITS-CAPTURE)
 - **In looped missions a part a kerbal places stands there at once,** not a minute or two later.
   (GHOST-OF-A-DEPLOYED-PART-COMES-LATE)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with

@@ -117,6 +117,24 @@ namespace Parsek.Reaim
         // (LandingRiderOutcome.NeedsRulesOf107). Set only with LandingTurnEligible; moves nothing by itself.
         public bool LandsWithItsProbes;
 
+        /// <summary>The recordings of the ships and stages left in orbit round the launch planet or a moon of it, which go
+        /// on along their orbits by the live time once the ship has left (GhostPlaybackLogic.LeftAtHomeLeadSeconds);
+        /// null for none. Runtime-only.</summary>
+        internal HashSet<string> GoOnAtHome;
+
+        /// <summary>The laps and turns a ship left behind runs on over (<see cref="ClockCuts"/>): for one that goes on by the
+        /// live time from the exit on, only those before it. Its lead takes in the later ones. Pure.</summary>
+        internal IReadOnlyList<KeptFirstLeg.LeftOutTurns> ClockCutsOf(string recordingId)
+        {
+            if (ClockCuts == null || recordingId == null || GoOnAtHome?.Contains(recordingId) != true)
+                return ClockCuts;
+            var before = new List<KeptFirstLeg.LeftOutTurns>();
+            foreach (KeptFirstLeg.LeftOutTurns cut in ClockCuts)
+                if (cut.StartUT < RecordedSoiExitUT)
+                    before.Add(cut);
+            return before;
+        }
+
         // The real station round the target the flight docks with (OrbitArrivalTurn.DecideStationArrival): the clock
         // waits by its lap instead of the target's day. Set only with LandingTurnEligible; 0 on every other flight.
         public uint ArrivalStationPid;

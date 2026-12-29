@@ -110,7 +110,8 @@ namespace Parsek.Tests
         }
 
         // The stage of the Duna flight that parks round the Sun, left on its orbit round Kerbin, 50 s before the
-        // ship reaches Duna's edge.
+        // ship reaches Duna's edge. It stands with the clock, as one does that burns or meets something later (this one goes
+        // on by itself, GhostPlaybackLogic.LeftAtHome.cs).
         private static OrbitSegment StageStandingInTheWait(out Recording stage, out int left,
             out GhostPlaybackLogic.LoopUnitSet all, out double live, out double shift)
         {
@@ -123,6 +124,7 @@ namespace Parsek.Tests
             left = RecordingStore.CommittedRecordings.ToList().FindIndex(r => r.RecordingId.StartsWith("ed76396d", StringComparison.Ordinal));
             stage = RecordingStore.CommittedRecordings[left];
             Assert.True(all.TryGetUnitForMember(left, out _));
+            Assert.True(parked.ReaimPlan.Value.GoOnAtHome.Remove(stage.RecordingId));
             double stand = parked.ArrivalHoldAtUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
             Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(parked, parked.PhaseAnchorUT + 1.0, stand, out live));
             live += parked.ArrivalTurnSource.ArrivesLaterSeconds(0) - 50.0;
@@ -132,6 +134,25 @@ namespace Parsek.Tests
                 left, stage, GhostMapPresence.TrackingStationGhostSource.Segment, live, loopUT, all);
             Assert.Equal(live - loopUT, shift, 6);
             return TrajectoryMath.FindOrbitSegment(stage.OrbitSegments, loopUT).Value;
+        }
+
+        // catches: the map's offset of a stage that goes on by itself growing through the wait, which stops its icon.
+        [Fact]
+        public void AStageThatGoesOnByItself_HasOneOffsetOverTheWait()
+        {
+            StageStandingInTheWait(out Recording stage, out int left, out GhostPlaybackLogic.LoopUnitSet all, out double live, out _);
+            GhostPlaybackLogic.LoopUnit parked = all.UnitsByOwner.Values.Single();
+            parked.ReaimPlan.Value.GoOnAtHome.Add(stage.RecordingId);
+            double Shift(double at)
+            {
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(parked, at, out double loopUT, out _));
+                return GhostMapPresence.ResolveMapLoopEpochShift(
+                    left, stage, GhostMapPresence.TrackingStationGhostSource.Segment, at, loopUT, all);
+            }
+            double during = Shift(live), waited = parked.ArrivalTurnSource.ArrivesLaterSeconds(0);
+            Assert.True(waited > 100.0);
+            foreach (double at in new[] { live - 40.0, live + 20.0, live + 60.0, live - waited })
+                Assert.InRange(Shift(at) - during, -1e-3, 1e-3);
         }
 
         // catches: the map bounds of a stage left behind widened by the wait only the ship flies through: a wait
