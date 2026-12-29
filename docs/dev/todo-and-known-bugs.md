@@ -2706,7 +2706,7 @@ Full history: `done/todo-and-known-bugs-v14.md`.
 Bugs that wait for an answer of the owner
 
 - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`); that ruling names contacts only. ANSWERED 2026-12-29: flying again seals too (rewind design 1.8, rule 10). Not built. By reading, a kerbal a crew mod took out of a ship alive (possible since 2026-12-28) has the same way in; not traced to the end.
-- S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead: the owner's yes of 2026-12-29, with the base modules (plan items 7 and 8), so no answer is missing any more. Not built.
+- ~~S2-G2, second half: a lander whose spot is taken near the player is not placed at all, and base modules that ended close together come back 15 m apart~~ BUILT 2026-12-29 (owner's yes of the same day, plan items 7 and 8, text S2-G6 with them): a landed or splashed ship is tested at its recorded place by its own shape plus 0.25 m, everywhere, and is put on the nearest level spot beside it only when that place is taken, never left out (`Ghost/SpawnCollisionDetector.StandingShape.cs`, `Controllers/VesselSpawner.SpotBeside.cs`; flight recorder design 13.4). Lanes H85 to H88, first flights owed. Left as it was: a chain tip whose spot is taken keeps its ghost and waits (ruling of 2026-10-01).
 
 Faults found or confirmed on 2026-12-29, no question open (the owner on the list: "sounds right")
 
@@ -2739,13 +2739,13 @@ Left by bugs that are fixed and archived (small)
 
 Rules: the game does what was decided; the owner chose, and nothing waits for his answer any more. The numbered questions, with today's behaviour, the proposed rule, what speaks against it and the code it touches, are in `docs/dev/plans/plan-design-review-2026-12-23.md` (38 items, X2-G1 and the second half of S2-G2 included, compared again on 2026-12-29); write his answers there and here.
 
-- Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out; S4-G3 a kerbal who flew can be fired once home and not needed by a later saved flight; S7-G2 a route comes back running after a plain rewind too; S8-G4 no route offer for a flight that only took cargo.
+- Answered 2026-12-29, to be built, one PR each: ships that wait for a saved flight are listed in the Tracking Station and relay there (plan item 38, with S2-G4); ~~S2-G2 a ship comes back exactly where it stood, beside it only when that very place is taken, never left out~~ (built 2026-12-29); S4-G3 a kerbal who flew can be fired once home and not needed by a later saved flight; S7-G2 a route comes back running after a plain rewind too; S8-G4 no route offer for a flight that only took cargo.
 - Answered 2026-12-29 in a second and third round, to be built, one PR each: S4-G2 a stand-in only for a kerbal who is at home and booked (game actions design 9.4.1); X2-G1 above; S5-G2 Unfinished Flights lists only ships that crashed or are falling (rewind design 1.9); S8-G6 a pushed station keeps its routes up to 5 m/s, and farther while the ship can reach it (route-and-loop-rules.md, simulator first); X1-G4 a jump stops at the first alarm that would stop a time warp (flight recorder design 14.6.1); X1-G3 a rewind keeps every alarm (14.1); S2-G3 a time jump is working time for drills, refineries and labs (15.7).
 - Answered 2026-12-29, nothing to build: X1-G2 what a route brought is taken out at a rewind, as today (stored parts: the fault above); S7-G6 a base built later takes over a lost depot's route, as today.
 - S8-G5 is a text now: the rule for a closed tank stays, the route names it.
 - Settled: ~~S5-G1~~ (2026-12-27, ROUTE-NOT-OFFERED-OPEN-REFLY), ~~S9-G1~~ (2026-12-25, LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES), ~~S14-G2~~ (2026-12-28, KERBAL-REPLAY-ANIMATIONS), ~~S5-G4~~ (2026-12-26, STASH-BUTTON-BECOMES-FLY), ~~X2-G4~~ (No, 2026-12-27, PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN), ~~S9-G3~~ (docs line), ~~S11-G6~~ (written down as a limit).
 
-Texts, small (his yes to all, 2026-12-29; plan section 4): S1-G2, S6-G2, S8-G5, S15-G1, X1-G6, S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
+Texts, small (his yes to all, 2026-12-29; plan section 4): S1-G2, S6-G2, S8-G5, S15-G1, X1-G6, ~~S2-G6~~, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
 
 The flights that proved the fixes: `done/todo-and-known-bugs-v14.md`.
 

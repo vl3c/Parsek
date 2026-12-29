@@ -1,0 +1,93 @@
+schema = 1
+id = "H86-base-modules-back-while-away"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (owner ruling 2026-12-29: a ship comes back exactly where it stood). H85 with
+# nobody near: the player sits in the Tracking Station when two base modules come back, 6 m from the
+# parked rover and from each other, and then flies there. Before, the 15 m rule for ships that are not
+# loaded moved both away. It also looks whether ships put back this close jump when they load.
+#
+# HOST: `miner-rover-landed` plus the synthetic preset `base-modules`
+# (SyntheticRecordingTests.BaseModuleRecording): two committed Landed recordings, copies of the host's
+# own rover beside it at its own height and attitude, 6 and 12 m away, that end 3,060 and 3,080 s
+# after the save's clock (UT 30). TSS-3's shape: Tracking Station first (its playhead sweep latches
+# them), a warp over both ends, SaveGame, then FLIGHT on the host's rover, whose tree is not one of
+# theirs, so no recording is added. The cell of category ShipPlaceBaseVisit then follows both for
+# 10 s of physics: whole, within 0.3 m of the recorded place and height, no jump over 1 m.
+#
+# NEVER FLOWN. First-flight risk: the copies stand on wheels at the height the rover rests at, on
+# grass read as flat; read `up=` and `peak=` on the `ShipPlace base unloaded` lines.
+#
+# FAST-LANE CHECKLIST: a synthetic preset, no flight; one explicit-UT WarpToUT; one short batch.
+# =====================================================================================
+tier = "operator"
+description = "H86: two base modules 6 m apart come back while the player is in the Tracking Station, each exactly where it stood, and stand there whole and without a jump when the player flies to them."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "spawn-safety", "end-spawn", "tracking-station", "ts-handoff", "warp", "H86"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-landed"
+injectedRecordings = "base-modules"
+craft = []
+
+[driver]
+kind = "seam"
+# verboseLogging=true is LOAD-BEARING: the runner's PASSED line is Verbose.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "h86-ts-${c0.count}-${c0.rec0spawned}-${c0.rec1spawned}" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "4000" },                              expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "h86-back-${c1.count}-${c1.rec0spawned}-${c1.rec1spawned}-end" }, expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "110406740" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests",   args = { category = "ShipPlaceBaseVisit" },          expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["spawn-at-end-pid-dedup"]
+D14 = ["kerbin", "warp-rails", "scene-ts", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "MISSIONMARK label=h86-ts-2-false-false ",
+  # GhostMapPresence.TrackingStationLifecycle.cs: both handed off during the warp.
+  "Tracking-station handoff spawned #[0-9]+ \"Base Module A\" pid=[0-9]+ ",
+  "Tracking-station handoff spawned #[0-9]+ \"Base Module B\" pid=[0-9]+ ",
+  "MISSIONMARK label=h86-back-2-true-true-end ",
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceBaseVisit scene=FLIGHT",
+  "PASSED: ShipPlaceInGameTests\\.ModulesPutBackFarAwayStandWhereTheyStood \\(",
+  "ShipPlace base unloaded: 'Base Module A' awayFromRecorded=0\\.[0-2][0-9]*m ",
+  "ShipPlace base unloaded: 'Base Module B' awayFromRecorded=0\\.[0-2][0-9]*m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: ShipPlaceInGameTests\\.",
+  "SKIPPED: ShipPlaceInGameTests\\.",
+  # Neither module was sent anywhere else, left out or lost.
+  "\\[Spawner\\] Spot beside a taken place for ",
+  "\\[Spawner\\] De-overlap for #[0-9]+ \"Base Module [AB]\": nudged",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+  "Spawn RETIRED",
+]
+
+[runtime]
+budgetSeconds = 1300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

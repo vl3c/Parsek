@@ -236,6 +236,8 @@ RP_SIDECAR_BY_PRESET = {
     # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
     # single-recording trees, no RP.
     "spawn-stack": None,
+    # H86's two ships 6 m apart beside the host's rover: two committed trees, no RP.
+    "base-modules": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.

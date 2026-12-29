@@ -532,7 +532,7 @@ described are gone from Settings and cannot be turned off.
 
 ### Vessel Spawning
 
-- **Collision check** - Before a vessel spawns, Parsek checks the space it takes up, lying the way it was recorded, against every vessel already there. If they would overlap, the spawn is blocked and retried, or placed at an earlier clear point along the recorded path. This can happen when multiple recordings end near the same location. A ship that landed on the taken spot has no earlier point to go to: near you it does not appear until the next scene load.
+- **Where a ship comes back** - A ship that landed comes back exactly where it stood, also right next to another one: base modules 6 m apart come back 6 m apart. Only when something stands in that very place does Parsek put it beside it, on the nearest level spot (a rover or plane first looks a little back along its own track). It is never left out. In orbit, a ship whose spot is taken moves along its own orbit to a clear one.
 - **Launch pads and runways** - A flight that ends parked on a launch pad or at the start of a runway does not spawn a vessel at all: the flight is retired and its crew is freed, so the site stays free. This holds for every launch site the game offers, including sites added by Kerbal Konstructs on any world, and for a space center moved with KSC Switcher.
 - **Duplicate prevention** - Each spawned vessel is tracked by its persistent ID. If the vessel already exists (e.g. after a scene change), it won't be spawned again.
 - **Missing parts** - A ship with parts that are not installed (a part mod you removed) stays away until they are installed again; its crew are left as they are. A message names the ship and the parts, once each time you start the game.

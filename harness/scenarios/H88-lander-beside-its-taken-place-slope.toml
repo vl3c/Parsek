@@ -1,0 +1,83 @@
+schema = 1
+id = "H88-lander-beside-its-taken-place-slope"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (owner ruling 2026-12-29: when the place a ship stood in is taken, it
+# comes back beside it on the nearest level spot, and is never left out). H87 on a slope: the lander
+# is turned with the ground, so it does not come back tilted over the ground of the new spot.
+#
+# BATCH ONLY. The cell of category ShipPlaceTakenSlope finds the ground it needs near the
+# player, stands a low two-part lander square on it, lets it settle and takes its end with the
+# production code (the flight came down from 200 m over the place). The lander is removed as a rewind
+# does, another ship is parked in the very place, and `VesselSpawner.SpawnOrRecoverIfTooClose` puts
+# the lander back. After 10 s of physics it must stand whole beside the parked ship (over 5 m aside),
+# on ground of at most 5 degrees or no steeper than its place, square on that ground within 12
+# degrees, within 1.5 m of where it was put; and the parked ship has not moved.
+#
+# HOST: `mun-landing-recorded`, a Kerbal X landed on ground of about 7.6 degrees (BPQ-1's boot). The
+# place is the nearest ground of 5.5 to 16 degrees, 40 to 90 m from it.
+#
+# NEVER FLOWN. First-flight risks: no such ground within reach (the cell skips and names the steepest
+# it saw), and a lander that slides on the Mun before it settles.
+#
+# FAST-LANE CHECKLIST: an existing host, one load, one batch of one cell of about 50 s; no warp, no flight.
+# =====================================================================================
+tier = "operator"
+description = "H88: H87 on a slope on the Mun: the lander comes back on the nearest level spot beside its taken place, or the least steep one, standing square on the ground there."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "spawn-safety", "H88"]
+
+[fixture]
+saveTemplate = "fixtures/saves/mun-landing-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# verboseLogging=true is LOAD-BEARING: the runner's PASSED line is Verbose.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", focusPid = "2708531065" }, expect = "OK", budget = 540 },
+  { cmd = "StopRecording",                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "ShipPlaceTakenSlope" },          expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["mun", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's own committed Mun landing (8 files); the cell takes its recording out again. A window
+# until the first flight shows whether the boot leaves a promotion stub.
+count = { min = 8, max = 9 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceTakenSlope scene=FLIGHT",
+  "PASSED: ShipPlaceInGameTests\\.ATakenPlaceOnASlope \\(",
+  # VesselSpawner.SpotBeside.cs: the spot was looked for, and found.
+  "\\[Spawner\\] Spot beside a taken place for #[0-9]+ \\(ParsekTestLander-slope\\) site=beside-loaded-ship: [0-9.]+m aside, ",
+  "\\[Spawner\\] CheckSpawnCollisions: #[0-9]+ \\(ParsekTestLander-slope\\) comes back [0-9.]+m from its place - 'ParsekTestParked-slope' stands in it",
+  "ShipPlace taken: ground=slope recordedTilt=(?:[5-9]|1[0-6])\\.[0-9] aside=[0-9.]+m tilt=[0-9.]+ ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: ShipPlaceInGameTests\\.",
+  "SKIPPED: ShipPlaceInGameTests\\.",
+  "Spot beside a taken place [^\\r\\n]*no usable spot",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

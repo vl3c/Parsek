@@ -4368,6 +4368,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # attribute derivation; the split is MEASURED at 2/0/45, H34's, off
         # `2026-10-21_2022`. Its 45 skips are the attribute floor, so no RUNTIME_SKIPS.
         "H77-logistics-inter-body-career": ("Logistics", 47, "SPACECENTER"),
+        # 2026-12-29 (owner ruling: a ship comes back exactly where it stood). One cell each, in a
+        # category of its own, because each lane's cell needs its own host.
+        "H85-base-modules-back-beside-the-player": ("ShipPlaceBase", 1, "FLIGHT"),
+        "H86-base-modules-back-while-away":        ("ShipPlaceBaseVisit", 1, "FLIGHT"),
+        "H87-lander-beside-its-taken-place-flat":  ("ShipPlaceTakenFlat", 1, "FLIGHT"),
+        "H88-lander-beside-its-taken-place-slope": ("ShipPlaceTakenSlope", 1, "FLIGHT"),
         "H47-map-view":              ("MapView", 4, "TRACKSTATION"),
         "H48-ledger-drawdown":       ("Ledger", 5, "SPACECENTER"),
         "H49-tree-integrity":        ("TreeIntegrity", 4, "FLIGHT"),
@@ -5269,7 +5275,14 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # in docs/dev/autotest-status/ says that the split is still open.
     # H30-ghost-audio ENTERED on 2026-12-28 (todo GHOST-EXPLOSIONS-IGNORE-THE-VOLUME-SETTING: three
     # more GhostAudio cells, `total=12` literal with the split regexed). LEFT the same day (`_1650`), pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # H85 to H88 ENTERED on 2026-12-29 (a ship comes back exactly where it stood): `total=1` literal
+    # with the split regexed. They leave on their first green flights.
+    INTERIM_PIN_IDS: set = {
+        "H85-base-modules-back-beside-the-player",
+        "H86-base-modules-back-while-away",
+        "H87-lander-beside-its-taken-place-flat",
+        "H88-lander-beside-its-taken-place-slope",
+    }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
     # Membership is DISCOVERED from disk and then compared for set equality against
@@ -5349,8 +5362,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # cell below cannot catch either, because it compares two sets that shrink
         # together. Same shape as CommittedBatchTallySourceSyncTests's
         # test_the_source_tree_is_actually_readable.
-        self.assertEqual(47, len(self.GROUP),
-                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 group is 47 "
+        self.assertEqual(51, len(self.GROUP),
+                         "the H7-H20 + H22-H37 + Phase-4 Wave 1 (H42-H54) + H59 + H71 + H72 + H77 + H85-H88 group is 51 "
                          "specs; if it genuinely changed size, update this floor AND the "
                          "counts in docs/dev/autotest-ingame-category-inventory.md and "
                          "docs/dev/autotest-status.md in the same commit")
@@ -5588,7 +5601,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                             "H54-missions",
                             # 2026-11-16: H59's batch reads the route ghost the
                             # `rover-route-recorded` template's committed tree drives.
-                            "H59-surface-route-map-lines"}
+                            "H59-surface-route-map-lines",
+                            # 2026-12-29: H88's own cell cleans up after itself; the count is
+                            # the committed Mun landing its host carries.
+                            "H88-lander-beside-its-taken-place-slope"}
+        # A member with a synthetic preset of its own: its cell reads the preset's rows.
+        own_preset = {"H86-base-modules-back-while-away": ("base-modules", 2)}
         self.assertEqual(set(), corpus_backed & recorded_fixture,
                          "a member cannot be both corpus-backed and "
                          "recorded-fixture; the two rules contradict")
@@ -5638,6 +5656,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
                         "%s pins count=%s but its template stages %d .prec files; "
                         "the pin must be at least the staged floor"
                         % (sid, count.get("min"), len(precs)))
+                elif sid in own_preset:
+                    preset, rows = own_preset[sid]
+                    self.assertEqual(preset, fixture.get("injectedRecordings"))
+                    self.assertEqual({"min": rows, "max": rows}, count, sid)
                 else:
                     self.assertEqual("none", fixture.get("injectedRecordings"))
                     self.assertEqual({"min": 0, "max": 0}, count,

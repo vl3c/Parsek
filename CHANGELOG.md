@@ -8,6 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+- **Ships come back exactly where they stood, base modules close together too,** and on the nearest
+  level spot beside it when something stands there, never left out. (DESIGN-REVIEW-2026-12-23)
 - **After a rewind a tourist goes home for good when his tour ends again,** instead of staying in
   the save. (TOURIST-LEFT-AFTER-REWOUND-TOUR)
 - **After a rewind the crew of a ship you terminated stays away as long as the first time,** or for

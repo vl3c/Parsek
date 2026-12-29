@@ -1,0 +1,77 @@
+schema = 1
+id = "H87-lander-beside-its-taken-place-flat"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (owner ruling 2026-12-29: when the place a ship stood in is taken, it
+# comes back beside it on the nearest level spot, and is never left out). Before, a lander near the
+# player whose place was taken was given up: its own track goes straight up, so there was no way back.
+#
+# BATCH ONLY. The cell of category ShipPlaceTakenFlat finds the ground it needs near the
+# player, stands a low two-part lander square on it, lets it settle and takes its end with the
+# production code (the flight came down from 200 m over the place). The lander is removed as a rewind
+# does, another ship is parked in the very place, and `VesselSpawner.SpawnOrRecoverIfTooClose` puts
+# the lander back. After 10 s of physics it must stand whole beside the parked ship (over 5 m aside),
+# on ground of at most 5 degrees or no steeper than its place, square on that ground within 12
+# degrees, within 1.5 m of where it was put; and the parked ship has not moved.
+#
+# HOST: SOS-1's, a rover parked on the grass north of the runway.
+#
+# NEVER FLOWN.
+#
+# FAST-LANE CHECKLIST: an existing host, one load, one batch of one cell of about 50 s; no warp, no flight.
+# =====================================================================================
+tier = "operator"
+description = "H87: a lander whose place on flat ground is taken comes back upright on the nearest level spot beside the ship in it, near the player."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "spawn-safety", "H87"]
+
+[fixture]
+saveTemplate = "fixtures/saves/miner-rover-landed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# verboseLogging=true is LOAD-BEARING: the runner's PASSED line is Verbose.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "RunTests",   args = { category = "ShipPlaceTakenFlat" },          expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The cell takes its recording out of the store again.
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=0 category=ShipPlaceTakenFlat scene=FLIGHT",
+  "PASSED: ShipPlaceInGameTests\\.ATakenPlaceOnFlatGround \\(",
+  # VesselSpawner.SpotBeside.cs: the spot was looked for, and found.
+  "\\[Spawner\\] Spot beside a taken place for #[0-9]+ \\(ParsekTestLander-flat\\) site=beside-loaded-ship: [0-9.]+m aside, ",
+  "\\[Spawner\\] CheckSpawnCollisions: #[0-9]+ \\(ParsekTestLander-flat\\) comes back [0-9.]+m from its place - 'ParsekTestParked-flat' stands in it",
+  "ShipPlace taken: ground=flat recordedTilt=[0-3]\\.[0-9] aside=[0-9.]+m tilt=[0-9.]+ ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: ShipPlaceInGameTests\\.",
+  "SKIPPED: ShipPlaceInGameTests\\.",
+  "Spot beside a taken place [^\\r\\n]*no usable spot",
+  "Spawn ABANDONED",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
