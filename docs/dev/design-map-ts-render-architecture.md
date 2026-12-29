@@ -759,14 +759,15 @@ The tracer's tiered model is the contract every new component emits through:
   `rigid-seam-tangent-discontinuity` (G1 descent seam), `parity-drift` (the oracle below),
   `retire-not-held` (a terminal member that held instead of hiding), `anchor-resolve-fail`
   (BodyAnchor / parent-anchor resolution failed → fail-closed), `clock-not-ready` (sampled at UT≤0).
-  `line-blink` carries FOUR exemptions, each a POSITIVE fact about a real transition and never a
+  `line-blink` carries FIVE exemptions, each a POSITIVE fact about a real transition and never a
   widened window: `bodyChanged` (SOI / segment seam), `offWindowCovered` (the dark window was
   polyline-painted end to end), `windowTransitionExempt` (the toggle pair left the recording's
   rendered body-frame window and came back onto a clock it COVERS —
-  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14), and `tracedPathHandoffExempt` (the
+  LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP, closed 2026-08-14), `tracedPathHandoffExempt` (the
   dark half was the Director's designed StockConic -> TracedPath handoff and the lit half a proven
   inside-window ON; `MapRenderTrace.ResolveTracedPathHandoffExempt`, contract in
-  `design-map-ts-render-tracer.md`). The third reads a three-state
+  `design-map-ts-render-tracer.md`), and `tracedPathReturnExempt` (one frame passed a whole traced
+  leg while the map was closed; `ResolveTracedPathReturnExempt`). The third reads a three-state
   `RenderWindowCoverage` stamped by `GhostOrbitLinePatch` at exactly four sites, each one a branch
   whose condition IS the measurement (`Outside` at `past-body-frame-end` / `before-body-frame-start`
   and at `parking-conic-loiter-hold`; `Inside` at `director-stockconic-visible` and

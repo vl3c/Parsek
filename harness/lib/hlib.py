@@ -124,10 +124,13 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS, Trajectories, Camera
-# Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48,
-# PP-51, PP-52, PP-91 and PP-92,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1 and of CRM-1 to CRM-3
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
+# KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest, FreeIva, Ship Manifest and TRP-Hire, the host of the
+# mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
+# PP-124 and PP-125,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
+# of PP-132, of PP-133 and of CRM-1 to CRM-3
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
@@ -135,7 +138,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
 # modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
-# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT); modded-planes also has Kerbal Aircraft
+# Expansion, for PP-127 (todo KERBAL-AIRCRAFT-EXPANSION).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT) and, with a folder of test
 # contracts, of the contract pack lane CCR-1 (todo STRATEGIA-SUPPORT);
@@ -150,22 +154,43 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # PP-65 (todo STATION-PACKS).
 # modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
 # Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69, PP-77 (todo
-# USI-FOUNDRIES-PARTS).
+# USI-FOUNDRIES-PARTS), and since 2026-12-28 four more USI packs.
+# modded-sterling is modded-compat plus Sterling Systems, Modular Launch Pads, Fuel Tanks Plus,
+# Munar Industries, Rational Resources Parts and Knes, the host of the part parity lanes PP-78 to
+# PP-81, and four packs of JadeOfMaar, PP-109 to PP-111 (todo JADEOFMAAR-PACKS); modded-raidernick is modded-restock plus the seven Raidernick packs and FASA, the host of
+# PP-82 to PP-85 (todo STERLING-AND-SMALL-PACKS).
+# modded-realplume is stock-minimal plus SmokeScreen, RealPlume and its stock configs, the host of
+# the part parity lanes PP-86 and PP-87 (todo REALPLUME-SUPPORT).
+# modded-avalanche is stock-minimal plus B9PartSwitch, Waterfall, SmokeScreen, Shabby, Community
+# Resource Pack, Avalanche and Pasiphae Launch Systems, the host of the part parity lane PP-141
+# (todo PASIPHAE-AVALANCHE).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
-# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
+# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-4 (todo
 # NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 # modded-terrain is stock-minimal plus BurstPQS and what it needs (KSPBurst with its compiler,
-# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT).
+# Kopernicus, KSPTextureLoader), the host of the lanes BPQ-1 and BPQ-2 (todo BURSTPQS-SUPPORT);
+# with the orbit decay mod of lane PP-134.
 # modded-strategia is stock-minimal plus ReStrategia, CustomBarnKit and Contract Configurator, the
 # host of the lanes SGA-1 and SGA-2 (todo STRATEGIA-SUPPORT).
+# modded-lights is stock-minimal plus Aviation Lights, Surface Mounted Lights and Engine Lighting
+# Relit, the host of the lane PP-123 (todo MOD-LIGHTS-ON-REPLAYS).
+# modded-range is stock-minimal plus Physics Range Extender, the host of the lanes PP-98 and PP-99
+# (todo PHYSICS-RANGE-EXTENDER-SUPPORT).
 # modded-ferram is modded-restock plus Ferram Aerospace Research and what it needs, the host of
 # the lanes FERR-1, FERR-2, PP-88 and PP-90 (todo FERRAM-CHUTES-AND-FLAPS).
-# modded-background is stock-minimal plus Background Resource Processing and KSPBurst with its
-# compiler, the host of the lane PP-130 (todo BACKGROUND-RESOURCE-PROCESSING).
+# modded-background is stock-minimal plus Background Resource Processing, KSPBurst with its
+# compiler and BonVoyage, the host of the lanes PP-130 and PP-131 (todos
+# BACKGROUND-RESOURCE-PROCESSING, BONVOYAGE-DRIVES-NOT-RECORDED).
+# modded-rescale is stock-minimal plus Sigma Dimensions (with Kopernicus) and the stock planets 2.5
+# times larger, the host of the lanes PP-135 and PP-136 (todo RESCALED-SYSTEMS-SUPPORT).
+# modded-cryo is stock-minimal plus DeepFreeze, Background Resources and USI Life Support, the host
+# of the lane FRZ-1 (todo DEEPFREEZE-FROZEN-KERBAL-READS-AS-DEAD).
+# modded-seamless is stock-minimal plus Seamless, the host of the lanes SML-1 to SML-3 (todo
+# SEAMLESS-HELD-SCENE-LOADS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
@@ -173,9 +198,11 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
                                       "modded-stations", "modded-usi", "stock-nofixes",
-                                      "modded-minor-planets", "modded-terrain",
-                                      "modded-strategia", "modded-ferram",
-                                      "modded-background")
+                                      "modded-minor-planets", "modded-sterling",
+                                      "modded-raidernick", "modded-realplume", "modded-terrain",
+                                      "modded-strategia", "modded-range", "modded-ferram",
+                                      "modded-lights", "modded-background", "modded-rescale", "modded-cryo",
+                                      "modded-avalanche", "modded-seamless")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -792,9 +819,10 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         "outer-planets")
 
 # The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list,
-# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only) and
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only),
 # `forged-mpe-<flight>` one of `MinorPlanetsFlights` (Minor Planets Expansion on top of it,
-# `modded-minor-planets` only), all written into the host save by the xUnit fact `InjectForgedFlight`
+# `modded-minor-planets` only) and `forged-x25-<flight>` one of `ForgedFlights` with the stock planets
+# 2.5 times larger (`RescaledFlights`, `modded-rescale` only), all written into the host save by the xUnit fact `InjectForgedFlight`
 # (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in any list needs no preset here.
 # test_injection_preset_sync.py holds every committed spec's name to the lists.
 FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -1143,7 +1171,7 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     CollectDataExternalEvent, everything the part holds in one press; OK adds
     #     `dataBefore= dataAfter=`, ERROR science-not-moved when the receiver did not grow;
     #     refusals takedata-not-eva / takedata-needs-confirm / container-not-found /
-    #     collect-not-active-vessel)
+    #     collect-not-active-vessel)|menu event=<event name> (a mod's own menu button)
     #     [part=<part name>]
     #     [converter=<ConverterName>] [all=true] [pid=<pid>] [partPid=<part persistentId>]
     #     [resource=<R>] (transfer only: moves R from every other part of the vessel into
@@ -1178,7 +1206,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     default 60 s: drives the active LANDED / SPLASHED vessel on its own wheel motors (a
     #     Vessel.OnFlyByWire wheelThrottle, Brakes released for the drive and restored after)
     #     until the game clock covered the span. OK only when the vessel really moved (max
-    #     srfSpeed >= 0.5 m/s): `moved=true gameSeconds= maxSrfSpeed= pathMeters=
+    #     srfSpeed >= 0.5 m/s; `maxSpeed=<m/s, (0, 10]>` cuts the throttle above that speed,
+    #     2026-12-28): `moved=true gameSeconds= maxSrfSpeed= pathMeters=
     #     displacementMeters= situation=`; otherwise ERROR drivevessel-did-not-move.
     #     Dock mode (2026-11-07): `untilDocked=true [maxSpeed=<m/s, (0, 1]>]` with
     #     wheelThrottle drives (throttle cut above maxSpeed, default 0.25) until stock couples
@@ -1323,7 +1352,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
     #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
     #     MapCamera is REJECTED `far-watch-active` (a Mission Rewatch also lets RunTests
-    #     through, and EnterWatchMode on the ghost already watched, to frame the camera).
+    #     and MenusKey through, and EnterWatchMode on the ghost already watched, to frame the
+    #     camera).
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
@@ -1596,7 +1626,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:591"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:601"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1638,7 +1668,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:961"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3177"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3196"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -4937,6 +4967,7 @@ def validate_rename_vessel_step(index: int, step_args: Dict) -> List[str]:
 # decouple / controlfrom; `pid=` is OPTIONAL with Recover's grammar. `expectSnapshot=` (true |
 # false), `rec=` (a recording id) and `tolerance=` (a decimal >= 0) are for inspect only;
 # expectSnapshot=true needs rec=, and rec= / tolerance= need expectSnapshot=true.
+# `event=` (a BaseEvent.name) is REQUIRED on menu and refused on every other button.
 # `partPid=` (any button) is OPTIONAL with the same uint grammar as `pid=`; `resource=` is
 # REQUIRED on transfer and refused on every other button.
 PARTACTION_VERB = "PartAction"
@@ -4959,12 +4990,14 @@ PARTACTION_BUTTON_VALUES: Tuple[str, ...] = (
     "stopconverter", "experiment", "labprocess", "labtransmit", "inspect", "radiatoron",
     "radiatoroff", "activate", "explode", "chute", "runtest", "transfer", "servomax",
     "servomin", "rotoron", "rotoroff", "rotorbrake", "breakpanel", "breakwheel", "takedata",
-    "collectall", "takeall", "jettison",
+    "collectall", "takeall", "jettison", "menu",
 )
 PARTACTION_BUTTONS_REQUIRING_PART: Tuple[str, ...] = tuple(
     b for b in PARTACTION_BUTTON_VALUES if b != "undock")
 PARTACTION_BUTTONS_ACCEPTING_CONVERTER: Tuple[str, ...] = ("startconverter", "stopconverter")
 PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT: Tuple[str, ...] = ("experiment",)
+PARTACTION_EVENT_KEY = "event"
+PARTACTION_BUTTONS_ACCEPTING_EVENT: Tuple[str, ...] = ("menu",)
 PARTACTION_ALL_KEY = "all"
 PARTACTION_ALL_VALUES: Tuple[str, ...] = ("true",)
 PARTACTION_BUTTONS_ACCEPTING_ALL: Tuple[str, ...] = tuple(
@@ -4996,6 +5029,7 @@ PARTACTION_REASONS: Tuple[str, ...] = (
     "partaction-takedata-not-eva", "partaction-takedata-needs-confirm",
     "partaction-collect-not-active-vessel",
     "partaction-experiment-arg-unexpected", "partaction-experiment-not-found",
+    "partaction-event-arg-missing", "partaction-event-arg-unexpected",
 )
 
 
@@ -5042,6 +5076,19 @@ def validate_part_action_step(index: int, step_args: Dict) -> List[str]:
             "seam answers REJECTED partaction-experiment-arg-unexpected"
             % (index, PARTACTION_EXPERIMENT_KEY,
                " / ".join(PARTACTION_BUTTONS_ACCEPTING_EXPERIMENT), act))
+    raw_event = step_args.get(PARTACTION_EVENT_KEY)
+    has_event = raw_event is not None and str(raw_event) != ""
+    if act is not None and "${" not in str(act) and str(act) in PARTACTION_BUTTON_VALUES:
+        if str(act) in PARTACTION_BUTTONS_ACCEPTING_EVENT and not has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: button=%s REQUIRES it; the seam answers REJECTED "
+                "partaction-event-arg-missing" % (index, PARTACTION_EVENT_KEY, act))
+        elif str(act) not in PARTACTION_BUTTONS_ACCEPTING_EVENT and has_event:
+            errors.append(
+                "driver.steps[%d].args.%s: only %s reads it, but this step is button=%s; the "
+                "seam answers REJECTED partaction-event-arg-unexpected"
+                % (index, PARTACTION_EVENT_KEY,
+                   " / ".join(PARTACTION_BUTTONS_ACCEPTING_EVENT), act))
     raw_all = step_args.get(PARTACTION_ALL_KEY)
     if raw_all is not None and str(raw_all) != "" and "${" not in str(raw_all):
         # Step args are wire-encoded with str(value), so a TOML bool `true` is sent as `True`,
@@ -5193,7 +5240,8 @@ def validate_revert_to_launch_step(index: int, step_args: Dict) -> List[str]:
 # Settle mode: `settleBelow=` (m/s, finite, in (0, 0.1]) in place of `wheelThrottle=`,
 # with the same `seconds=` as its bound; giving both is refused.
 # Dock mode: the drive mode plus `untilDocked=true` (closed; refused with `settleBelow=`) and
-# an OPTIONAL `maxSpeed=` (m/s, finite, in (0, 1]; only with `untilDocked=`). It ends OK at
+# an OPTIONAL `maxSpeed=` (m/s, finite, in (0, 1]; a plain drive takes one in (0, 10], a settle
+# and a crash drive none). It ends OK at
 # stock's first couple of one of the vessel's Ready docking ports, else ERROR
 # drivevessel-did-not-dock when the span runs out.
 # Crash mode: the drive mode plus `untilCrash=true` (closed; refused with `settleBelow=` or
@@ -5211,6 +5259,7 @@ DRIVEVESSEL_UNTIL_CRASH_VALUES: Tuple[str, ...] = ("true",)
 DRIVEVESSEL_MAX_SECONDS = 30.0
 DRIVEVESSEL_MAX_SETTLE_BELOW = 0.1
 DRIVEVESSEL_MAX_DOCK_SPEED = 1.0
+DRIVEVESSEL_MAX_DRIVE_SPEED = 10.0
 DRIVEVESSEL_REASONS: Tuple[str, ...] = (
     "drivevessel-throttle-arg-missing", "drivevessel-throttle-arg-invalid",
     "drivevessel-settle-arg-conflict", "drivevessel-settle-arg-invalid",
@@ -5359,8 +5408,8 @@ def validate_read_vessel_resources_step(index: int, step_args: Dict) -> List[str
 def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``DriveVessel`` step: ``wheelThrottle=`` (drive) or
     ``settleBelow=`` (settle), never both, plus ``seconds=``, each REQUIRED and in range
-    (the C# validators' bounds); the dock mode's ``untilDocked=true`` (not with settle) and
-    its optional ``maxSpeed=``; the crash mode's ``untilCrash=true`` (not with settle or
+    (the C# validators' bounds); the dock mode's ``untilDocked=true`` (not with settle); the
+    optional ``maxSpeed=`` of a dock or plain drive; the crash mode's ``untilCrash=true`` (not with settle or
     dock); and no other key (the verb reads none, so it would be
     sent and silently ignored)."""
     errors: List[str] = []
@@ -5406,12 +5455,24 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
                 % (index, DRIVEVESSEL_SECONDS_KEY, raw, DRIVEVESSEL_MAX_SECONDS))
     docked = step_args.get(DRIVEVESSEL_UNTIL_DOCKED_KEY)
     max_speed = step_args.get(DRIVEVESSEL_MAX_SPEED_KEY)
-    if docked is None:
-        if max_speed is not None:
+
+    def check_max_speed(most: float) -> None:
+        value = _finite_float_or_none(max_speed)
+        if value is None or not 0.0 < value <= most:
             errors.append(
-                "driver.steps[%d].args.%s: only a dock drive (%s=true) reads it; the seam "
-                "answers REJECTED drivevessel-maxspeed-arg-unexpected"
-                % (index, DRIVEVESSEL_MAX_SPEED_KEY, DRIVEVESSEL_UNTIL_DOCKED_KEY))
+                "driver.steps[%d].args.%s: %r is not a speed in (0, %g] m/s; the seam answers "
+                "REJECTED drivevessel-maxspeed-arg-invalid"
+                % (index, DRIVEVESSEL_MAX_SPEED_KEY, max_speed, most))
+
+    if docked is None:
+        if max_speed is not None and (settle is not None
+                                      or step_args.get(DRIVEVESSEL_UNTIL_CRASH_KEY) is not None):
+            errors.append(
+                "driver.steps[%d].args.%s: neither a settle nor a crash drive reads it; the "
+                "seam answers REJECTED drivevessel-maxspeed-arg-unexpected"
+                % (index, DRIVEVESSEL_MAX_SPEED_KEY))
+        elif max_speed is not None:
+            check_max_speed(DRIVEVESSEL_MAX_DRIVE_SPEED)
     elif isinstance(docked, bool) or str(docked) not in DRIVEVESSEL_UNTIL_DOCKED_VALUES:
         errors.append(
             "driver.steps[%d].args.%s: %r is not the string 'true'; the seam answers REJECTED "
@@ -5422,12 +5483,7 @@ def validate_drive_vessel_step(index: int, step_args: Dict) -> List[str]:
             "drivevessel-dock-arg-conflict"
             % (index, DRIVEVESSEL_VERB, DRIVEVESSEL_UNTIL_DOCKED_KEY, DRIVEVESSEL_SETTLE_KEY))
     elif max_speed is not None:
-        value = _finite_float_or_none(max_speed)
-        if value is None or not 0.0 < value <= DRIVEVESSEL_MAX_DOCK_SPEED:
-            errors.append(
-                "driver.steps[%d].args.%s: %r is not a speed in (0, %g] m/s; the seam answers "
-                "REJECTED drivevessel-maxspeed-arg-invalid"
-                % (index, DRIVEVESSEL_MAX_SPEED_KEY, max_speed, DRIVEVESSEL_MAX_DOCK_SPEED))
+        check_max_speed(DRIVEVESSEL_MAX_DOCK_SPEED)
     crash = step_args.get(DRIVEVESSEL_UNTIL_CRASH_KEY)
     if crash is not None:
         if isinstance(crash, bool) or str(crash) not in DRIVEVESSEL_UNTIL_CRASH_VALUES:
@@ -5997,8 +6053,15 @@ REWATCH_UT_KEY = "ut"
 REWATCH_SHOW_KEY = "show"
 REWATCH_AWAIT_KEY = "await"
 REWATCH_VESSEL_KEY = "vessel"
+# op=start's optional hold=<mode> (test-only): one of the visit's own scene loads is held back
+# the way a mod with its own transitions does (AutomationHeldLoadPatch): repeat (the flight
+# start, repeated after 8 s), drop (never repeated), late (never repeated, the FLIGHT scene
+# already loading), return (the return's load, never repeated).
+REWATCH_HOLD_KEY = "hold"
+REWATCH_HOLD_VALUES: Tuple[str, ...] = ("repeat", "drop", "late", "return")
+REWATCH_HOLD_INVALID_REASON = "hold-invalid"
 REWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "tree", "check", "target", "to", "row", "ut", "show", "await",
-                                     "vessel")
+                                     "vessel", "hold")
 REWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "abandon", "probe", "jump", "profile", "jumpstop")
 # op=profile (design-mission-rewatch.md 13 item 6) does what the F key does, through the key's
 # own body: show=toggle (the default, absent), open or close (no-ops when the window already is
@@ -6059,6 +6122,7 @@ REWATCH_PARSE_REASONS: Tuple[str, ...] = (
     REWATCH_TARGET_MISSING_REASON, REWATCH_JUMP_TARGET_MISSING_REASON,
     REWATCH_JUMP_TARGET_AMBIGUOUS_REASON, REWATCH_TO_INVALID_REASON, REWATCH_UT_INVALID_REASON,
     REWATCH_ROW_NOT_FOUND_REASON, REWATCH_SHOW_INVALID_REASON, REWATCH_AWAIT_INVALID_REASON,
+    REWATCH_HOLD_INVALID_REASON,
 )
 # op=jump's run-time answers: the row picks (REJECTED) and the jump's own ERRORs.
 REWATCH_NO_LATER_ROW_REASON = "no-later-row"
@@ -6091,8 +6155,8 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
     closed set and a target exactly when the check names one; no other op reads check or
     target; op=jump may name await (arrive or start), and vessel (a non-empty Profile line
     name) beside to; op=profile reads only show (open, close
-    or toggle); op=jumpstop reads no key; no other op reads show or await; no key outside the
-    verb's set."""
+    or toggle); op=jumpstop reads no key; no other op reads show or await; op=start may name
+    hold; no key outside the verb's set."""
     errors: List[str] = []
     where = "driver.steps[%d].args" % index
     op = step_args.get(REWATCH_OP_KEY)
@@ -6112,6 +6176,16 @@ def validate_rewatch_step(index: int, step_args: Dict) -> List[str]:
             and str(op) not in (REWATCH_JUMP_OP, REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
                       % (where, op, REWATCH_AWAIT_KEY, REWATCH_ARG_UNREAD_REASON))
+    if REWATCH_HOLD_KEY in step_args and str(op) in REWATCH_OPS:
+        hold = step_args.get(REWATCH_HOLD_KEY)
+        if str(op) == "start":
+            if isinstance(hold, bool) or str(hold) not in REWATCH_HOLD_VALUES:
+                errors.append("%s.%s: %r is not one of %s (the seam would refuse %s)"
+                              % (where, REWATCH_HOLD_KEY, hold, ", ".join(REWATCH_HOLD_VALUES),
+                                 REWATCH_HOLD_INVALID_REASON))
+        elif str(op) not in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
+            errors.append("%s: op=%s does not read %s (the seam would refuse %s)"
+                          % (where, op, REWATCH_HOLD_KEY, REWATCH_ARG_UNREAD_REASON))
     if str(op) in (REWATCH_PROFILE_OP, REWATCH_JUMPSTOP_OP):
         read = (REWATCH_SHOW_KEY,) if str(op) == REWATCH_PROFILE_OP else ()
         unread = sorted(str(k) for k in step_args
@@ -7615,7 +7689,8 @@ PARTPARITY_AIR_CONTEXT = "air"
 # beside it (FxCombinationValid). An fx= run with contexts=air holds its jets in the air and
 # meets the pad host rule (host-not-at-pad) like every air run.
 PARTPARITY_FX_VALUES: Tuple[str, ...] = ("plume", "rcs", "heat", "plate")
-PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main",)
+PARTPARITY_FX_KNOWN_VALUES: Tuple[str, ...] = PARTPARITY_FX_VALUES + ("plume-main", "plume-air")
+PARTPARITY_FX_PLUME_AIR = "plume-air"  # alone, with exactly contexts=air
 PARTPARITY_FX_ALL_TOKEN = "all"
 # P9 (design-part-ghost-parity.md Appendix G; PartParityFxRules.BurstArgWords / DustArgWords):
 # the fx= csv also names burst words (with exactly contexts=air) or the dust word (with
@@ -7647,7 +7722,7 @@ PARTPARITY_TILE_RANGE: Tuple[int, int] = (256, 1024)
 PARTPARITY_MAX_SECONDS_RANGE: Tuple[int, int] = (60, 480)
 PARTPARITY_LIMIT_RANGE: Tuple[int, int] = (1, 100000)
 PARTPARITY_MAX_SHARDS = 64
-PARTPARITY_MAX_FILTER_LENGTH = 128
+PARTPARITY_MAX_FILTER_LENGTH = 2048
 # The C# default when maxSeconds= is absent (DefaultMaxSeconds).
 PARTPARITY_DEFAULT_MAX_SECONDS = 480
 PARTPARITY_REASONS: Tuple[str, ...] = (
@@ -7788,7 +7863,7 @@ def select_partparity_archive_files(label_dirs: Dict[str, Iterable[str]]
     return rows
 _PARTPARITY_DECIMAL_RE = re.compile(r"[0-9]+")
 _PARTPARITY_ID_CHARS_RE = re.compile(r"[A-Za-z0-9._-]+")
-_PARTPARITY_FILTER_RE = re.compile(r"[A-Za-z0-9._*?-]+")
+_PARTPARITY_FILTER_RE = re.compile(r"[A-Za-z0-9._*?-]+(?:,[A-Za-z0-9._*?-]+)*")
 
 
 def _partparity_int_in_range(text: str, lo: int, hi: int) -> bool:
@@ -7863,7 +7938,8 @@ def _partparity_fx_kind(fx_text: str) -> Optional[str]:
 def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None) -> bool:
     """FxCombinationValid: an fx= run names no states= and words of ONE kind; P8 words with
     at most contexts=air, burst words with exactly contexts=air, the dust word with exactly
-    contexts=ground (``none`` reads as absent, as the C# parse leaves it null; contexts= is
+    contexts=ground, ``plume-air`` alone with exactly contexts=air (``none`` reads as absent,
+    as the C# parse leaves it null; contexts= is
     canonicalised, so ``air,air`` is ``air``)."""
     states = str(step_args.get("states", PARTPARITY_NONE_TOKEN))
     contexts = str(step_args.get("contexts", PARTPARITY_NONE_TOKEN))
@@ -7875,6 +7951,8 @@ def _partparity_fx_combination_ok(step_args: Dict, fx_text: Optional[str] = None
         return named == {PARTPARITY_AIR_CONTEXT}
     if kind == "dust":
         return named == {PARTPARITY_GROUND_CONTEXT}
+    if fx_text is not None and PARTPARITY_FX_PLUME_AIR in fx_text.split(","):
+        return set(fx_text.split(",")) == {PARTPARITY_FX_PLUME_AIR} and named == {PARTPARITY_AIR_CONTEXT}
     return kind == "p8" and (not named or named == {PARTPARITY_AIR_CONTEXT})
 
 
@@ -7904,7 +7982,7 @@ def _partparity_views_ok(text: str) -> bool:
 
 
 def _partparity_filter_ok(text: str) -> bool:
-    """IsValidFilter: 1..128 chars of ``[A-Za-z0-9._-]`` plus the wildcards ``*`` / ``?``."""
+    """IsValidFilter: a csv of globs, 1..2048 chars, each ``[A-Za-z0-9._-]`` plus ``*`` / ``?``."""
     return (0 < len(text) <= PARTPARITY_MAX_FILTER_LENGTH
             and bool(_PARTPARITY_FILTER_RE.fullmatch(text)))
 
@@ -7916,7 +7994,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     ``label=`` is REQUIRED and filename-safe (CaptureScreenshot's rule, which the C#
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
-    1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
+    csv of ``[A-Za-z0-9._-*?]`` globs (1..2048 chars, no empty item), ``source`` a csv of ``[A-Za-z0-9._-]`` names,
     ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
@@ -7968,7 +8046,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
 
     closed("op", PARTPARITY_OP_VALUES, "op-arg-invalid")
     shaped("filter", _partparity_filter_ok,
-           "a 1..%d-char glob of [A-Za-z0-9._-] plus * and ?" % PARTPARITY_MAX_FILTER_LENGTH,
+           "a csv of [A-Za-z0-9._-*?] globs with no empty item, 1..%d chars" % PARTPARITY_MAX_FILTER_LENGTH,
            "filter-arg-invalid")
     shaped("source", _partparity_source_ok,
            "a csv of [A-Za-z0-9._-] source names with no empty item", "source-arg-invalid")
@@ -10922,6 +11000,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[[fixture.partInventory]]` - a FLIGHTSTATE container part's stored parts, in
     # the same compact CSV form (the ground-science cluster lanes, 2026-09-28).
     errors.extend(savepatch.validate_part_inventory(fixture))
+    errors.extend(savepatch.validate_part_pose(fixture))
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))
@@ -15621,8 +15700,11 @@ BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
 # this is a bound and not a measurement (lower it after the first flights). stock-nofixes
 # loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+# modded-rescale works out the far-away look of every resized body on its first boot; its first lane, boot
+# included, took 223 s (2026-12-28), so this is a bound for a busy PC.
 BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
-                                                       "stock-nofixes": 600.0}
+                                                       "stock-nofixes": 600.0,
+                                                       "modded-rescale": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
@@ -16120,6 +16202,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "partaction-part-arg-missing": "driver-arg",
     "partaction-converter-arg-unexpected": "driver-arg",
     "partaction-experiment-arg-unexpected": "driver-arg",
+    "partaction-event-arg-missing": "driver-arg",
+    "partaction-event-arg-unexpected": "driver-arg",
     "partaction-experiment-not-found": "driver-arg",
     "partaction-all-arg-invalid": "driver-arg",
     "partaction-all-arg-unexpected": "driver-arg",
@@ -17324,6 +17408,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-resource-arg-unexpected",
     "partaction-amount-arg-invalid", "partaction-amount-arg-unexpected",
     "partaction-experiment-arg-unexpected",
+    "partaction-event-arg-missing",
+    "partaction-event-arg-unexpected",
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",

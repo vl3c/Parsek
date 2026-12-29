@@ -24,11 +24,18 @@ namespace Parsek
     // a weight-1 state covers the lower layers, and a clip that reached its end stops writing and
     // leaves the last pose. Two resting clips of ONE layer would blend in Unity; the later module
     // stands for the blend here.
+    // The one-shot modules (StagedAnimation, the animated decouplers; sources read) only set their
+    // clip's layer and time at OnStart, so nothing holds that clip until it is played: a launch
+    // tower's staged copy of an arm leaves the arm where the arm's own button put it.
     internal static partial class GhostPlaybackLogic
     {
         private const float ClipMovesPositionSqr = 1e-8f;
         private const float ClipMovesRotationDeg = 0.01f;
         private const float ClipMovesScaleSqr = 1e-8f;
+
+        /// <summary>The release UT of a clip that never posed anything, and of a one-shot clip played before
+        /// the recording: earlier than any recorded one, the played one after the other.</summary>
+        private const double NeverPosedUT = double.NegativeInfinity, PlayedBeforeUT = double.MinValue;
 
         /// <summary>
         /// Pure: the clip an event of <paramref name="moduleIndex"/> moves. On a part with one
@@ -237,6 +244,8 @@ namespace Parsek
         internal static void ReplayEndedDeployClipMotion(GhostPlaybackState state, DeployableGhostInfo info, double eventUT)
         {
             if (info.sharedPoses == null || IsStartSeedUT(state, eventUT)) return;
+            // A second event of a one-shot clip that has run already: nothing plays.
+            if (info.notHeldOnLoad && info.poseReleasedUT > PlayedBeforeUT) return;
             ReleaseSameLayerClips(state, info, eventUT, eventUT);
             info.poseReleasedUT = eventUT;
         }
@@ -254,9 +263,26 @@ namespace Parsek
             if (state?.deployableInfos == null) return;
             foreach (KeyValuePair<uint, DeployableGhostInfo> kvp in state.deployableInfos)
             {
-                List<DeployableGhostInfo> clips = kvp.Value?.clips;
-                for (int i = 0; clips != null && i < clips.Count; i++)
-                    clips[i].poseReleasedUT = double.NaN;
+                RestDeployClipHolds(kvp.Value?.clips);
+            }
+        }
+
+        /// <summary>
+        /// The holds of a loaded craft whose clips stand where their currentDeployed says. Every clip
+        /// holds its pose but the one-shot ones; of those, one that has been played left its pose on the
+        /// transforms and stopped the other clips of its layer.
+        /// </summary>
+        internal static void RestDeployClipHolds(List<DeployableGhostInfo> clips)
+        {
+            for (int i = 0; clips != null && i < clips.Count; i++)
+                clips[i].poseReleasedUT = !clips[i].notHeldOnLoad ? double.NaN
+                    : clips[i].currentDeployed ? PlayedBeforeUT : NeverPosedUT;
+            for (int i = 0; clips != null && i < clips.Count; i++)
+            {
+                if (!clips[i].notHeldOnLoad || !clips[i].currentDeployed) continue;
+                for (int o = 0; o < clips.Count; o++)
+                    if (clips[o].clipLayer == clips[i].clipLayer && double.IsNaN(clips[o].poseReleasedUT))
+                        clips[o].poseReleasedUT = NeverPosedUT;
             }
         }
 

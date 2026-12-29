@@ -10,6 +10,11 @@ C:WriteInertGameModeNode
 C:StripGhostMapVesselsFailClosed
 S:"OnSave(inert)"
 S:"inert-node"
+C:RewatchHooks.CallRefusesSaves
+C:ParsekLog.InfoRateLimited
+S:"Rewatch"
+S:"scenario-save-refused"
+S:"Parsek's part of a save skipped state=Returning: the save folder is already put back"
 A:sw
 C:Stopwatch.StartNew
 A:recordingCount
@@ -85,6 +90,9 @@ C:PlaybackScopeTracker.SaveInto
 A:savePhase
 S:"removed-replay-flags"
 C:RemovedReplayFlags.SaveInto
+A:savePhase
+S:"away-drives"
+C:SaveAwayDrives
 A:savePhase
 S:"unrecorded-departures"
 C:UnrecordedDepartures.SaveInto

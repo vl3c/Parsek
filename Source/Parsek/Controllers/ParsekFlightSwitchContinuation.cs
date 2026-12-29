@@ -1721,7 +1721,7 @@ namespace Parsek
                 nextCommittedSpawnedRestoreRetryAt = 0f;
             }
 
-            Vessel activeVessel = FlightGlobals.ActiveVessel;
+            Vessel activeVessel = BorrowedFocus.FlownVessel();
             uint activeVesselPid = activeVessel != null ? activeVessel.persistentId : 0;
             bool hasRecorder = host.recorder != null;
             bool recorderIsRecording = hasRecorder && host.recorder.IsRecording;

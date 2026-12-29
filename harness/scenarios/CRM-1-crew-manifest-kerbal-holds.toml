@@ -2,7 +2,7 @@ schema = 1
 id = "CRM-1-crew-manifest-kerbal-holds"
 # =====================================================================================
 # CRM-1: THE MODS CREW MANIFEST AND FREEIVA FOLLOW THE KERBAL HOLDS.
-# AUTHORED 2026-12-28 (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL;
+# AUTHORED 2026-12-28, LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858 PASS), first flight, 152 s, at 722772ab (todos CREW-MANIFEST-SKIPS-THE-KERBAL-RULES, FREEIVA-SEAT-MOVES-A-HELD-KERBAL;
 # docs/dev/mod-compatibility-notes.md "Crew Manifest").
 #
 # THE HOST. LAB-12's `lab-pad-career`: the LABX Orbital Lab (pid 2200110055) PRELAUNCH on the pad,
@@ -34,7 +34,7 @@ id = "CRM-1-crew-manifest-kerbal-holds"
 # operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-28, not flown yet (todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). On lab-pad-career with the mod Crew Manifest: a held kerbal is not added, picked, moved or renamed through the mod's own methods, a kerbal it makes gets a free hire row, none of it starts a recording, and a kerbal it takes out during one is noted as alive until he is back. With FreeIva, a held kerbal who takes a seat in another part is put back in his own."
+description = "LIVE-PROVEN 2026-12-29 (run 2026-12-29_0858 PASS; todo CREW-MANIFEST-SKIPS-THE-KERBAL-RULES). On lab-pad-career with the mod Crew Manifest: a held kerbal is not added, picked, moved or renamed through the mod's own methods, a kerbal it makes gets a free hire row, none of it starts a recording, and a kerbal it takes out during one is noted as alive until he is back. With FreeIva, a held kerbal who takes a seat in another part is put back in his own."
 instanceProfile = "modded-parts"
 tags = ["CRM-1", "crew-manifest", "freeiva", "modded-parts", "crew", "ingame-batch", "kerbin", "career"]
 

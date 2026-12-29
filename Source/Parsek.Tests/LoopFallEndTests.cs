@@ -560,5 +560,27 @@ namespace Parsek.Tests
             Assert.True(engine.TryResolveUnitMemberPlaybackUT(CoreIndex, 1198, CoreStart, CoreEnd, out ut));
             Assert.Equal(CoreStart + 10, ut, 9);
         }
+
+        // catches: the camera of a followed older ship going to the newer launch while that one flies its first
+        // recording, and the older ship's place read round the newer one's planet (LOOP-OLDER-LAUNCH-ON-NEWER-ORBIT).
+        [Fact]
+        public void NonUniform_WatchClock_StaysWithTheWatchedLaunch_UntilItsFallEnds()
+        {
+            const double spanEnd0 = 289.5; // cycle 0's, the cut taken out
+            GhostPlaybackEngine engine = Engine(CutUnit(150), new ZoneProbe());
+            double At(double now, long copyCycle)
+            {
+                Assert.True(engine.TryResolveUnitMemberPlaybackUT(
+                    CoreIndex, now, CoreStart, CoreEnd, copyCycle, out double ut, out bool waits));
+                Assert.False(waits);
+                return ut;
+            }
+            double newest = At(360, -1);
+            Assert.InRange(newest, SpanStart, SpanEnd);
+            Assert.Equal(newest, At(360, 1), 9);
+            Assert.Equal(SpanEnd + 360 - spanEnd0, At(360, 0), 9);
+            double over = spanEnd0 + CoreEnd - SpanEnd + 1;
+            Assert.Equal(At(over, -1), At(over, 0), 9);
+        }
     }
 }

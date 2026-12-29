@@ -242,7 +242,8 @@ namespace Parsek.Logistics
             //     (Gone / NotAnOrbit / OtherBody / Moved, read by the Missions rule in the backing
             //     mission's loop-unit build) is a lost endpoint for this run, and so is the
             //     station the route starts docked at when it left the orbit it was on at the
-            //     recorded undock (origin first, owner ruling 2026-12-12). The detail names the
+            //     recorded undock (origin first, owner ruling 2026-12-12), or a base on the
+            //     ground that was driven away from its place (RouteBaseGate). The detail names the
             //     class only, so a hold episode writes one RouteHeld row per class. The route runs
             //     again at the first crossing after the station matches.
             if (RouteStationOrbitGate.TryGetHold(route, out string stationDetail, out _, out _))

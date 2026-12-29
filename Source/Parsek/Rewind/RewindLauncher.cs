@@ -1261,7 +1261,9 @@ namespace Parsek
             HashSet<uint> vesselPids = resolveVesselPids != null
                 ? resolveVesselPids(adjustedUT)
                 : null;
-            StripRewindSaveVessels(flightState, ownerStrip, vesselPids);
+            List<ConfigNode> strippedVessels = StripRewindSaveVessels(flightState, ownerStrip, vesselPids);
+            FrozenCrewReader.ReleaseInSave(
+                gameNode, strippedVessels, flightState.GetNodes("VESSEL"), "rewind save strip");
 
             // Capture PIDs of surviving vessels in the quicksave.
             // Used by StripFuturePrelaunchVessels to whitelist known-good PRELAUNCH
@@ -1333,9 +1335,10 @@ namespace Parsek
         /// <summary>
         /// Removes from FLIGHTSTATE every vessel the owner strip claims (by name or owner
         /// guid) and every vessel whose persistentId is in <paramref name="vesselPids"/>, keeps
-        /// an earlier launch of the owner's craft, and logs one summary of the counts.
+        /// an earlier launch of the owner's craft, and logs one summary of the counts. Returns the
+        /// removed nodes.
         /// </summary>
-        internal static void StripRewindSaveVessels(
+        internal static List<ConfigNode> StripRewindSaveVessels(
             ConfigNode flightState, RewindSpawnScope.RewindOwnerStrip ownerStrip, HashSet<uint> vesselPids)
         {
             bool hasPids = vesselPids != null && vesselPids.Count > 0;
@@ -1343,6 +1346,7 @@ namespace Parsek
             int removedByGuid = 0;
             int removedByPid = 0;
             int keptOtherLaunch = 0;
+            var removed = new List<ConfigNode>();
             var vesselNodes = flightState.GetNodes("VESSEL");
             var vesselGuids = ReadVesselNodeGuids(vesselNodes);
             bool ownerAnchored = RewindSpawnScope.RewindOwnerStripIsAnchored(ownerStrip, vesselGuids);
@@ -1355,6 +1359,7 @@ namespace Parsek
                     || ownerDecision == RewindSpawnScope.RewindOwnerStripDecision.StripOwnerGuid)
                 {
                     flightState.RemoveNode(vesselNodes[i]);
+                    removed.Add(vesselNodes[i]);
                     if (ownerDecision == RewindSpawnScope.RewindOwnerStripDecision.StripName)
                         removedByName++;
                     else
@@ -1375,6 +1380,7 @@ namespace Parsek
                 if (hasPids && IsVesselNodePidIn(vesselNodes[i], vesselPids))
                 {
                     flightState.RemoveNode(vesselNodes[i]);
+                    removed.Add(vesselNodes[i]);
                     removedByPid++;
                 }
             }
@@ -1387,6 +1393,7 @@ namespace Parsek
                     $"({removedByName} by name [{namesStr}], {removedByGuid} by owner guid, " +
                     $"{removedByPid} by PID; kept {keptOtherLaunch} other launch(es) of the owner's craft)");
             }
+            return removed;
         }
 
         /// <summary>Each VESSEL node's launch guid, by index (null where none is readable).</summary>

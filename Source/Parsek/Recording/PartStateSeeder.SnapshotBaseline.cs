@@ -97,6 +97,10 @@ namespace Parsek
         /// <summary>The saved targets of the covered modules' poses (<see cref="ModPartModuleRow.poses"/>), as
         /// (ordinal, target), rests included. Null for none.</summary>
         public List<KeyValuePair<int, float>> modPoseTargets;
+        /// <summary>The numbered lamps saved lit (<see cref="ModPartLamps"/>), as (number, LightOn value). A
+        /// saved part does not say which of them is its stock lamp, so that one may be listed too: the
+        /// ghost and the live part know their own numbers. Null for none.</summary>
+        public List<KeyValuePair<int, float>> modLamps;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -120,6 +124,7 @@ namespace Parsek
             || modSpinning.HasValue
             || (modClipNumbers != null && modClipNumbers.Count > 0)
             || (modPoseTargets != null && modPoseTargets.Count > 0)
+            || (modLamps != null && modLamps.Count > 0)
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -282,7 +287,8 @@ namespace Parsek
                             baseline.realChuteCanopyStates = ReadSnapshotRealChuteCanopyStates(
                                 FerramChuteRead.BuildSavedNode(module, null));
                         continue;
-                    case "ModuleLight":
+                    case ModPartModuleTable.StockLightModuleName:
+                    case ModPartModuleTable.EvaLightModuleName:
                         hasModuleLight = true;
                         if (!baseline.lightOn.HasValue
                             && TryParseSnapshotBool(module.GetValue("isOn"), out bool isOn))
@@ -311,7 +317,8 @@ namespace Parsek
                             && TryParseSnapshotBool(module.GetValue("isDeployed"), out bool agDeployed))
                             baseline.animationGroupDeployed = agDeployed;
                         continue;
-                    case "ModuleAnimateGeneric":
+                    case AnimateGenericName:
+                    case AnimateGenericExtraName:
                         if (firstAnimateGeneric == null)
                             firstAnimateGeneric = module;
                         if (i == cargoDeployModuleIndex)
@@ -449,7 +456,8 @@ namespace Parsek
                 baseline.cargoBayOpen = null;
             }
             ReadSnapshotModPartModules(
-                modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler, baseline);
+                modules, partNode.GetValue("name"), hasDedicatedAnimateHandler && !modPosesInStockPlace,
+                !hasDedicatedAnimateHandler, baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
             // Several surfaces on one part: each starts where its own module was saved.
             if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
@@ -497,8 +505,17 @@ namespace Parsek
             }
         }
 
+        private const string AnimateGenericName = "ModuleAnimateGeneric";
+        /// <summary>StagedAnimation's subclass (Modular Launch Pads): the same clip, the same saved keys, only
+        /// its button can be hidden.</summary>
+        internal const string AnimateGenericExtraName = "ModuleAnimateGenericExtra";
+
+        /// <summary>Pure: whether a module of this cfg name works and saves as stock's ModuleAnimateGeneric.</summary>
+        internal static bool IsAnimateGenericName(string moduleName)
+            => moduleName == AnimateGenericName || moduleName == AnimateGenericExtraName;
+
         private static bool IsSavedAnimateGeneric(ConfigNode module)
-            => module != null && (module.GetValue("name") == "ModuleAnimateGeneric"
+            => module != null && (IsAnimateGenericName(module.GetValue("name"))
                 || (module.HasValue("animTime") && module.HasValue("animSwitch")));
 
         /// <summary>
@@ -507,7 +524,7 @@ namespace Parsek
         /// before a standalone ModuleAnimateGeneric, a light module stands where the colour changer does.
         /// </summary>
         private static void ReadSnapshotModPartModules(
-            ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
+            ConfigNode[] modules, string partName, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
         {
             if (!HasTableModule(modules)) return;
             List<string> names = SnapshotModuleNames(modules);
@@ -521,6 +538,13 @@ namespace Parsek
                     {
                         ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
                         ReadSnapshotModPoses(modules[i], row, ModPartPoses.FirstOrdinal(names, i), baseline);
+                        if (row.family == ModPartStateFamily.Lamp && row.IsLampOf(partName)
+                            && row.ReadSaved(modules[i]) == ModPartStateRead.On)
+                        {
+                            if (baseline.modLamps == null) baseline.modLamps = new List<KeyValuePair<int, float>>();
+                            baseline.modLamps.Add(new KeyValuePair<int, float>(ModPartLamps.Number(i),
+                                ModPartLamps.Value(row, modules[i].GetValue(row.stateField))));
+                        }
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
                         if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
@@ -605,7 +629,7 @@ namespace Parsek
         {
             for (int i = 0; row.poses != null && i < row.poses.Length; i++)
             {
-                float? target = ModPartPoses.ParseTarget(module.GetValue(row.poses[i].targetField));
+                float? target = ModPartPoses.ReadSaved(row.poses[i], module);
                 if (!target.HasValue) continue;
                 if (baseline.modPoseTargets == null) baseline.modPoseTargets = new List<KeyValuePair<int, float>>();
                 baseline.modPoseTargets.Add(new KeyValuePair<int, float>(firstOrdinal + i, target.Value));
@@ -681,9 +705,7 @@ namespace Parsek
             {
                 ConfigNode module = modules[i];
                 if (module == null) continue;
-                if (!string.Equals(module.GetValue("name"), "ModuleAnimateGeneric",
-                        System.StringComparison.Ordinal))
-                    continue;
+                if (!IsAnimateGenericName(module.GetValue("name"))) continue;
                 if (i == deployModuleIndex)
                     return module;
                 if (first == null)

@@ -222,14 +222,14 @@ namespace Parsek.Tests
 
         private static NewGamePollOutcome Exiting(TestCommandScene scene, bool menuUp, int polls, bool expired = false)
             => TestCommandNewGame.DecidePoll(NewGamePhase.Exiting, scene, menuUp, polls,
-                false, false, false, false, false, false, 0, expired);
+                false, false, false, false, false, false, 0, expired, sceneChangeSeen: false);
 
         private static NewGamePollOutcome Starting(
             TestCommandScene scene = TestCommandScene.SpaceCenter, bool game = true, bool scenario = true,
             bool save = true, bool mode = true, bool preset = true, bool pools = true, int readyPolls = 3,
-            bool expired = false)
+            bool expired = false, bool left = true)
             => TestCommandNewGame.DecidePoll(NewGamePhase.Starting, scene, false, 0, game, scenario, save,
-                mode, preset, pools, readyPolls, expired);
+                mode, preset, pools, readyPolls, expired, sceneChangeSeen: left);
 
         [Fact]
         public void Poll_Exiting_CreatesOnlyOnASettledMenu()
@@ -265,6 +265,9 @@ namespace Parsek.Tests
             Assert.Equal(NewGamePollOutcome.ReturnedToMenu, Starting(scene: TestCommandScene.MainMenu, game: false));
             Assert.Equal(NewGamePollOutcome.Mismatch, Starting(mode: false, readyPolls: 0));
             Assert.Equal(NewGamePollOutcome.Mismatch, Starting(preset: false, readyPolls: 0));
+            // The menu it starts from, still open while a mod holds the scene request back (Seamless).
+            Assert.Equal(NewGamePollOutcome.NotYet, Starting(scene: TestCommandScene.MainMenu, left: false));
+            Assert.Equal(NewGamePollOutcome.StartTimedOut, Starting(scene: TestCommandScene.MainMenu, left: false, expired: true));
             // A mismatch is only read on the requested save with Parsek loaded.
             Assert.Equal(NewGamePollOutcome.NotYet, Starting(mode: false, save: false, readyPolls: 0));
         }
