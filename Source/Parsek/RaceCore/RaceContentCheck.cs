@@ -62,6 +62,8 @@ namespace Parsek
         /// <summary>A planet, one difference however much of it is changed.</summary>
         Planet,
         PlanetMissing,
+        /// <summary>A planet here that the game does not have.</summary>
+        PlanetNotInGame,
         /// <summary>The physics settings and the planets could not be read.</summary>
         WorldUnreadable,
         /// <summary>The tree and the parts could not be read.</summary>
@@ -140,6 +142,15 @@ namespace Parsek
         internal bool OnlyUnread => Any && Differences.TrueForAll(d => d.What == RaceContentDifferenceKind.Unreadable
             || d.What == RaceContentDifferenceKind.WorldUnreadable || d.What == RaceContentDifferenceKind.ModsUnreadable);
 
+        /// <summary>
+        /// A planet is another one, one is missing or one is too many: the game is refused, also where others may play without
+        /// scoring (owner, 2026-12-29). Planets that could not be read are not known to be others.
+        /// </summary>
+        internal bool HasOtherPlanets => Differences.Exists(IsPlanet);
+
+        internal static bool IsPlanet(RaceContentDifference d) => d.What == RaceContentDifferenceKind.Planet
+            || d.What == RaceContentDifferenceKind.PlanetMissing || d.What == RaceContentDifferenceKind.PlanetNotInGame;
+
         internal static string VariantKey(string part, string variant) => part + ":" + variant;
     }
 
@@ -149,7 +160,7 @@ namespace Parsek
         Pass,
         /// <summary>It differs, and the race allows play without scoring.</summary>
         Warn,
-        /// <summary>It differs, and the race does not.</summary>
+        /// <summary>It differs, and the race does not, or its planets differ.</summary>
         Refuse,
     }
 
@@ -270,12 +281,13 @@ namespace Parsek
             var planets = new List<RaceValueDifference>();
             if (here != null)
                 RaceWorldValues.Compare(table.World, here, physics, planets);
-            if (here != null && physics.Count + planets.Count == 0)
+            List<string> notInGame = here == null ? new List<string>() : RaceWorldValues.PlanetsNotIn(table.World, here);
+            if (here != null && physics.Count + planets.Count + notInGame.Count == 0)
                 return content;
             var diff = new RaceContentDiff
             {
                 TreeDiffers = content.TreeDiffers, PhysicsDiffers = here == null || physics.Count > 0,
-                PlanetsDiffer = here == null || planets.Count > 0, OfGameTable = table.Mods.Count > 0,
+                PlanetsDiffer = here == null || planets.Count + notInGame.Count > 0, OfGameTable = table.Mods.Count > 0,
             };
             if (here == null)
                 diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.WorldUnreadable, "world", null));
@@ -286,6 +298,7 @@ namespace Parsek
                 diff.Differences.Add(planet.First().What == null
                     ? new RaceContentDifference(RaceContentDifferenceKind.PlanetMissing, planet.Key, planet.Key)
                     : DifferenceOf(RaceContentDifferenceKind.Planet, planet.Key, planet.Key + "'s " + planet.First().What, planet.ToList()));
+            diff.Differences.AddRange(notInGame.ConvertAll(p => new RaceContentDifference(RaceContentDifferenceKind.PlanetNotInGame, p, p)));
             diff.Differences.AddRange(content.Differences);
             diff.Changed.UnionWith(content.Changed);
             return diff;
@@ -342,7 +355,7 @@ namespace Parsek
         internal static RaceContentVerdict Decide(RaceContentDiff diff, bool allowUnscoredPlay)
         {
             return !diff.Any ? RaceContentVerdict.Pass
-                : allowUnscoredPlay ? RaceContentVerdict.Warn : RaceContentVerdict.Refuse;
+                : allowUnscoredPlay && !diff.HasOtherPlanets ? RaceContentVerdict.Warn : RaceContentVerdict.Refuse;
         }
 
         /// <summary>
@@ -367,7 +380,8 @@ namespace Parsek
                 + " physics=" + (diff.PhysicsDiffers ? "differs" : "same") + " planets=" + (diff.PlanetsDiffer ? "differs" : "same")
                 + " mods=" + (diff.ModsDiffer ? "differ" : "same"));
             if (verdict == RaceContentVerdict.Refuse)
-                return diff.ModsReason ?? RaceSetupReasons.With(RaceSetupReasons.ContentDiffers, RaceSetupText.Describe(diff));
+                return (allowUnscoredPlay ? null : diff.ModsReason) ?? RaceSetupReasons.With(RaceSetupReasons.ContentDiffers,
+                    diff.HasOtherPlanets ? RaceSetupText.DescribePlanets(diff) : RaceSetupText.Describe(diff));
             return verdict == RaceContentVerdict.Pass || confirmUnscored(RaceSetupText.UnscoredWarning(diff))
                 ? null : RaceSetupReasons.ContentNotConfirmed;
         }

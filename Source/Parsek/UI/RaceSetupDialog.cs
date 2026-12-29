@@ -101,7 +101,6 @@ namespace Parsek
 
         private readonly IRaceSetupHost host;
         private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
-        private readonly List<DialogGUIButton> nameButtons = new List<DialogGUIButton>();
         private readonly List<DialogGUIImage> playerColors = new List<DialogGUIImage>();
         private readonly List<DialogGUILabel> rowLabels = new List<DialogGUILabel>();
         private RaceSetupArt art;
@@ -229,7 +228,6 @@ namespace Parsek
             keys = null;
             firstKey = null;
             typedText.Clear();
-            nameButtons.Clear();
             playerColors.Clear();
             rowLabels.Clear();
             fields.Clear();
@@ -278,11 +276,11 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateMods:
                     title = "New Multiplayer Game (2/3)";
-                    parts = ToFit(CreateModsPage(), ModsPageRest + (create.Mods.Count == 0 ? 20f : 120f), () => createAnswer);
+                    parts = ToFit(CreateModsPage(), ModsPageRest + LaunchSitesLine + (create.Mods.Count == 0 ? 0f : LeastModList), () => createAnswer);
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (3/3)";
-                    parts = ToFit(CreateRulesPage(), 617f, () => createAnswer);
+                    parts = ToFit(CreateRulesPage(), 505f, () => createAnswer);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
@@ -394,6 +392,8 @@ namespace Parsek
             {
                 new DialogGUIButton(yes, () => onYes(), true), new DialogGUIButton(CancelText, () => onNo(), true),
             };
+            text = RaceText.ForDialog(text);
+            title = RaceText.ForDialog(title);
             PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(QuestionPrefix + name, text, title, null, width, buttons)
                 : new MultiOptionDialog(QuestionPrefix + name, text, title, null, buttons), null, window =>
                 {
@@ -479,13 +479,7 @@ namespace Parsek
                 LayoutElement room = button.GetComponent<LayoutElement>();
                 if (label == null || room == null)
                     continue;
-                if (nameButtons.Exists(b => b.uiItem == button.gameObject))
-                {
-                    label.richText = false;
-                    label.margin = new Vector4(ButtonMargin / 2f, 0f, ButtonMargin / 2f, 0f);
-                }
-                else
-                    room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + margin);
+                room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + margin);
             }
         }
 
@@ -522,7 +516,7 @@ namespace Parsek
         {
             return new List<DialogGUIBase>
             {
-                new DialogGUIHorizontalLayout(RowLabel("Players:"), new DialogGUIFlexibleSpace(),
+                new DialogGUIHorizontalLayout(new DialogGUIFlexibleSpace(),
                     new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
                         new DialogGUIToggleGroup(
                             new DialogGUIToggle(!multiplayerPicked, "Singleplayer", on => { if (on) multiplayerPicked = false; }, ControlWidth, ControlHeight),
@@ -683,13 +677,13 @@ namespace Parsek
 
         private DialogGUILabel RowLine(string text, int style)
         {
-            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true));
+            return RowLine(new DialogGUILabel(RaceText.ForDialog(text), art.Skin.customStyles[style], true));
         }
 
         private DialogGUILabel RowLine(Func<string> text, int style)
         {
             // Stock asks a function first in the label's next update; until then the line shows this.
-            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true) { OptionText = text() });
+            return RowLine(new DialogGUILabel(() => RaceText.ForDialog(text()), art.Skin.customStyles[style], true) { OptionText = RaceText.ForDialog(text()) });
         }
 
         private DialogGUILabel RowLine(DialogGUILabel label)

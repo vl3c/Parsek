@@ -3981,8 +3981,8 @@ game `RaceSetupMenu` (RACE-21). Owed: RACE-21 again, for the hint in the name fi
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
 What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
-in Basic and Advanced: the shared folder with Check and Change, what the last look at it found, the
-player's name with Change, his color and suit. Both Change buttons open a page of the race setup
+in Basic and Advanced: the player with his kerbal's picture, his color, his name and Change player on one line, the
+shared folder with Change folder, and how the sharing stands (laid out anew 2026-12-29, owner; Sync now only where sharing waits for it). Both change buttons open a page of the race setup
 dialog (`UI/RaceSetupDialog.Settings.cs`), the second with the same suit pictures as Join. A
 single-player save asks one flag per draw and shows nothing.
 
@@ -4055,8 +4055,8 @@ Decided in it:
   form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
 - **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
   tick.
-- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose. The
-  folder is read again before the question, since the player can have shared a flight meanwhile.
+- ~~**Starting over asks first,** in stock's confirmation dialog, and says what the others lose.~~ Taken off the page
+  on 2026-12-29 (owner: too risky for the first version); the setup core keeps it for the test lanes.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
@@ -4105,12 +4105,12 @@ Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertne
 
 ---
 
-## MP-GAMEPLAY-MODS: the creator ticks the gameplay mods of a multiplayer game, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; its lanes green 2026-12-24]
+## MP-GAMEPLAY-MODS: a multiplayer game is played with the gameplay mods of its creator, and who has exactly those scores [BUILT 2026-12-24, branch `agent/project-thread-bm2k0n`; multiplayer R1-28, design 7.2; its lanes green 2026-12-24]
 
-What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP with a
-checkbox each. A game with ticked mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
+What: a page between the two of Create (`UI/RaceSetupDialog.Create.cs`) lists the gameplay mods of this KSP, which are
+the game's (a plain list since 2026-12-29, owner: "yes, that's more reliable"; checkboxes before). A game with gameplay mods has a content table of its own, `content.cfg` beside `race.cfg`, made from the
 shipped one and the creator's tree, resources and parts, so those score. The same page has the choice for a KSP that lacks a
-ticked mod or has a gameplay mod that is not ticked: it can play without scoring (asked before create, join, start over and
+mod of the game or has another gameplay mod: it can play without scoring (asked before create, join, start over and
 load, the flights marked, the reason in the Space Race window), or it cannot play.
 
 Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28, "As built"):
@@ -4118,14 +4118,14 @@ Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28
 - **A mod is its folder in `GameData`.** `RaceCore/RaceModCatalog.cs` lists the known ones; a folder in no list is judged
   by the configs it has loaded and the ones it patches.
 - **The choice is the old "Allow play without scoring"** in other words, so it covers the tech tree and the parts too.
-- **A creator who ticks some of his gameplay mods has to tick or remove the rest** (`mods-mixed`), because what an unticked one
-  added would be in the game's table and nobody with exactly the ticked mods would score. He can leave all of them unticked.
+- **None of the installed gameplay mods can be left out,** because what it added would be in the game's table and nobody with
+  exactly the others would score. Only the automation's `mods=` still names some.
 - **What Parsek cannot judge is held against nobody:** a mod that is only a dll and in no list is named as before.
 - **A few patches of parts are not a gameplay mod,** since players keep such files of their own. What one changes in a
   counted part is R1-20's to find.
 - **MechJeb keeps nobody out while the test automation is armed,** because the harness has it on every install.
 
-Limits: ReStock changes a few stock parts, so where a ticked mod patches one of those, players with and without ReStock do
+Limits: ReStock changes a few stock parts, so where a mod of the game patches one of those, players with and without ReStock do
 not both score with it. A `content.cfg` that alone is deleted from the shared folder is put back only when a player who has it confirms
 the folder in Settings. Physics files are read as in R1-20.
 
@@ -4361,8 +4361,8 @@ Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harnes
 What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
 multiplayer game. Since 2026-12-27 in three tabs (R7-06 to R7-08, branch `mp/r7-06-ranking-timeline`): Ranking, Timeline with the
 launches, and Milestones, with words in place of the one-letter marks (R7-09, branch `mp/r7-09-words`): the board of MP-RACE-BOARD, a block per player with points, frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
-shows or hides that rival's flights. It wears the look of stock's own dialogs
-(`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
+shows or hides that rival's flights. It looks like every other Parsek window since
+2026-12-29 (owner; before, like stock's own dialogs). What
 each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
 
 Points for the later places (R7-13, 2026-12-26, branch `mp/r7-13-later-places`; owner ruling, design 7.8, 7.11): 2nd, 3rd and 4th
@@ -4371,12 +4371,12 @@ dates share the points of the places they take. Two choices there are the builde
 level firsts share 1st and 2nd place's points (21 each of a row of 24) and not 1st place's alone (12 each, as before).
 
 Owed:
-- a look at it in the game (the copied skin, the switch, long names at the smallest width): the
+- a look at it in the game (the look, the switch, long names at the smallest width): the
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
 - the rivals' dates (see MP-RACE-BOARD).
 
-Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
+Gates: `RaceBoardPresentationTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
 `ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
 
 ---

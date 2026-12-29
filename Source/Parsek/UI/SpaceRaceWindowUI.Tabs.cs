@@ -208,7 +208,7 @@ namespace Parsek
                 right -= width;
             }
             if (hasSwitch)
-                DrawLaunchSwitch(new Rect(right - LaunchesWidth, line.y, LaunchesWidth, StockSkin.ToggleHeight));
+                DrawLaunchSwitch(new Rect(right - LaunchesWidth, line.y, LaunchesWidth, SwitchHeight));
         }
 
         private void DrawTabButton(ref float left, Rect line, SpaceRaceTab which, string text, string hover)

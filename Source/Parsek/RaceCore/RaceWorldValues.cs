@@ -126,9 +126,15 @@ namespace Parsek
             return values != null;
         }
 
+        /// <summary>The planets here that the table does not have, by name.</summary>
+        internal static List<string> PlanetsNotIn(RaceWorldReading table, RaceWorldReading here)
+        {
+            return here.Planets.Keys.Where(p => !table.Planets.ContainsKey(p)).OrderBy(p => p, StringComparer.Ordinal).ToList();
+        }
+
         /// <summary>
         /// Every value that is another one here: a setting once, a curve at its first point that is, a planet
-        /// once per value. Only the table's planets are asked for.
+        /// once per value. Only the table's planets are asked for; <see cref="PlanetsNotIn"/> has the others.
         /// </summary>
         internal static void Compare(RaceWorldReading table, RaceWorldReading here, List<RaceValueDifference> physics,
             List<RaceValueDifference> planets)

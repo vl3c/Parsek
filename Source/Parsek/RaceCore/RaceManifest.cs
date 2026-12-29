@@ -252,7 +252,8 @@ namespace Parsek
                 reason = RaceLinkCodec.MissingPrefix + NodePartSets;
                 return false;
             }
-            m.PartSets = sets.GetValues(KeySet);
+            // Each once: the Join page has a line for every one.
+            m.PartSets = new List<string>(new HashSet<string>(sets.GetValues(KeySet), StringComparer.Ordinal)).ToArray();
             if (!RaceLinkCodec.TryReadContent(node, out m.ContentTableId, out m.AllowUnscoredPlay, out reason)
                 || !RaceLinkCodec.TryReadTeleport(node, out m.AllowTeleportTest, out reason))
                 return false;

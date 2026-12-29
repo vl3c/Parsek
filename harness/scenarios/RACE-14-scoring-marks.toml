@@ -36,7 +36,7 @@ tier = "operator"
 #   - `cannot-watch-here` on a row: the game's bodies were not read. A product defect.
 #   - no `arrived-late`: the witness did not date what this PC saw first. A product defect.
 #
-# TO LOOK AT after the flight: `race14-marks`, the final board with its marks and Ada as the winner.
+# TO LOOK AT after the flight: `race14-marks`, the final board with its marks and Ada as the winner, and `race14-timeline`.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has a race with these rules; one folder has
 # every mark, so that one new game does; (2)-(5) no waits, burns or coasts; (6) every step is
@@ -79,6 +79,8 @@ steps = [
   { cmd = "UiAction",          args = { op = "tab", window = "spacerace", tab = "milestones" }, expect = "OK" },
   { cmd = "UiAction",          args = { op = "state", window = "spacerace", key = "racePlayers", value = "Ada, day 4, not scoring; Bela, at day 1; Cora, day 2, not scoring" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "race14-marks" },                            expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "spacerace", tab = "timeline" },   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race14-timeline" },                         expect = "OK" },
   { cmd = "MissionMark",       args = { label = "race14-window" },                           expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]

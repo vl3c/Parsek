@@ -4556,13 +4556,13 @@ UISETUP_THEN_KEY = "setupThen"
 UISETUP_KEYS: Tuple[str, ...] = (UISETUP_ACT_KEY, UISETUP_FROM_KEY, UISETUP_LABEL_KEY,
                                  UISETUP_TEXT_KEY, UISETUP_THEN_KEY)
 UISETUP_ACT_VALUES: Tuple[str, ...] = ("open", "read", "type", "pick", "press", "escape")
-UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFolder",
+UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsFolder",
                                         "settingsPlayer", "settingsSync")
 UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (
     "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateMods", "CreateRules",
     "JoinFolder", "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer",
-    "StageEnd", "NewStage", "Stopping", "StartOver", "Move", "StockNewGame", UISETUP_THEN_GAME)
+    "StageEnd", "NewStage", "Stopping", "Move", "StockNewGame", UISETUP_THEN_GAME)
 UISETUP_READS: Dict[str, Tuple[str, ...]] = {
     "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
     "pick": (UISETUP_LABEL_KEY,), "press": (UISETUP_LABEL_KEY,), "escape": ()}
@@ -7316,7 +7316,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
     "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
-    "content-table-missing", "kerbin-changed", "mods-missing", "mods-not-allowed", "mods-mixed",
+    "content-table-missing", "kerbin-changed", "mods-missing", "mods-not-allowed",
     "content-differs", "content-not-confirmed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
@@ -18235,7 +18235,6 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "kerbin-changed": "driver-gate",
     "mods-missing": "driver-gate",
     "mods-not-allowed": "driver-gate",
-    "mods-mixed": "driver-gate",
     "content-differs": "driver-gate",
     "content-not-confirmed": "driver-arg",
     "install-unreadable": "driver-gate",

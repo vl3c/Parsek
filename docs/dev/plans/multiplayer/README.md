@@ -89,7 +89,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-3 Edit evidence and self-heal | 7 (7) | - | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55); RACE-13a and RACE-13b (T-34) |
 | MS-4 The rival world beyond flight | 30 (30) | - | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (5) | 0 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
-| MS-6 Scoring rules | 14 (14) | 0 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a game is played with the gameplay mods its creator ticked; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41); RACE-29 (R1-28) |
+| MS-6 Scoring rules | 14 (14) | 0 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a game is played with the gameplay mods its creator has installed; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41); RACE-29 (R1-28) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (10) | - | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RACE-25 to RACE-27 (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 0 to 2 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
@@ -194,7 +194,7 @@ wrong.
    greyed progression settings, R1-21; the blocked suit choice, R5-14), which use the existing
    stock-control annotation exception, and the stock confirmation dialog that warns before a
    create, join or load of a game whose tree or part values differ (R1-20), the same stock dialog
-   the setup already uses for confirmations. **All of them look like stock KSP.** The owner's
+   the setup already uses for confirmations. **All of them look like stock KSP** (the Space Race window no more since 2026-12-29, owner). The owner's
    ruling, 2026-12-22: "the UI should look like stock KSP, and I was thinking of adding a new
    window for Singleplayer / Multiplayer before the career type selection". How:
    - Start New: Parsek wraps the button's own callback (`MainMenu.newGameBtn.onTap`); Singleplayer
@@ -356,7 +356,7 @@ wrong.
 | Milestone table | `RaceCore/MilestoneTable.cs`, owned by R3E-11; R4-03 is only the ladder filter |
 | Debug completions | wire rows `DISCLOSURE` / `DEBUG_COMPLETION`, codec member `Standing.DebugCompletions`, player mark `DebugCompleted` |
 | Race content table | `RaceCore/RaceContentTables.cs`, id `race-content-1` (manifest and link key `contentTableId`), the embedded file `RaceCore/ContentTables/<id>.cfg`, made by `scripts/race/build_content_table.py` from three dumps (stock, ReStock, ReStock+) of lane RACE-22, committed 2026-12-23, so every new game names it; a part has one version per install that differs, and any counts (Q-27); refusals `content-table-unknown` and `content-differs` (R1-19, R1-20); creator setting `allowUnscoredPlay` (on by default) and the list `PART_SETS` (`making-history`, `breaking-ground`, `restock-plus`; the ones the creator has installed ticked at first, owner, 2026-12-22) |
-| Gameplay mods of a game | `RaceCore/RaceModCatalog.cs` (what a folder of `GameData` is), `RaceWorld/RaceModProbe.cs` (what is installed), `RaceCore/RaceModCheck.cs` (refusals `mods-missing`, `mods-not-allowed`, `mods-mixed`), `RaceCore/RaceGameTable.cs` (`content.cfg`, id `game-` and 16 hex digits, part set `game`), `RaceWorld/RaceGameTableFile.cs` (makes it known; `content-table-missing`) (R1-28, owner, 2026-12-24) |
+| Gameplay mods of a game | `RaceCore/RaceModCatalog.cs` (what a folder of `GameData` is), `RaceWorld/RaceModProbe.cs` (what is installed), `RaceCore/RaceModCheck.cs` (refusals `mods-missing`, `mods-not-allowed`), `RaceCore/RaceGameTable.cs` (`content.cfg`, id `game-` and 16 hex digits, part set `game`), `RaceWorld/RaceGameTableFile.cs` (makes it known; `content-table-missing`) (R1-28, owner, 2026-12-24) |
 | Uncounted parts and save marks | wire children `REC` / `UNCOUNTED { name ut why }` (`why` = `outside` or `changed`), rows `DISCLOSURE` / `SAVE_MARK { kind detail ut }` and key `contentDiffers` (R3E-09, R3E-25); claim statuses `UncountedParts` and `SaveMarked` (R6-12); tool kind `ContentDiffers = 7` |
 | Launch areas | `SiteRow.LaunchAreas`, read through `LaunchAreaGeometry.Contains` |
 | Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name>: "` |
@@ -441,7 +441,7 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
 - The creator's choices: game name, mode, the full stock difficulty panel (presets as the fallback,
   Q-17), an optional end date, "no retakes" and shared launch sites both off by default, the part
   sets (the ones the creator has installed are ticked at first, owner, 2026-12-22) and "allow play
-  without scoring" (ticked by default), always four seats, no password, settings fixed after
+  without scoring" (off at first since 2026-12-29, owner), always four seats, no password, settings fixed after
   creation (R1-15, R1-17, R1-18). A player may change their own difficulty mid-game and a mark
   names the changed settings (R3E-15, R6-05), apart from the progression settings, which are locked
   (R1-21, design 7.12). A player who stops keeps the seat and points; nobody can be removed
@@ -449,7 +449,7 @@ The owner's rulings of 2026-11-15 changed these plan points (each plan cites the
 - One reference table shipped with Parsek (`race-content-1`) holds the stock tech tree and the parts
   of the base game, Making History, Breaking Ground and ReStock+ with their gameplay values; the
   tree is always the stock tree in the first build (other trees come later). The creator setting
-  "allow play without scoring", ticked by default and fixed after creation, decides what a game
+  "allow play without scoring", fixed after creation and off at first since 2026-12-29 (owner; ticked before), decides what a game
   whose tree or counted-part values differ does: off, it does not create, join or load; on, one
   warning, and its flights and the nodes it buys do not score. Nothing else is blocked. One checkbox
   per part set (base always counted; the creator's installed ones ticked at first, owner,

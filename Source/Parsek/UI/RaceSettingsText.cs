@@ -12,7 +12,6 @@ namespace Parsek
     internal static class RaceSettingsText
     {
         // Hover texts, each within the Settings window's two-line strip (71 characters).
-        internal const string CheckHover = "See whether the folder can be reached and holds this game.";
         internal const string ChangeFolderHover = "Name another shared folder.";
         internal const string ChangePlayerHover = "Take another name, or another color and suit.";
         internal const string SyncHover = "Share what is new and get what the others shared, right now.";
@@ -20,7 +19,7 @@ namespace Parsek
         internal const string PutBackFirst = "A rewatch was cut off. Restart KSP to put this save back first.";
 
         internal const string NoFolder = "No shared folder is set.";
-        /// <summary>The line under it also says why Change beside the player's name is greyed.</summary>
+        /// <summary>The line under it also says why Change player is greyed.</summary>
         internal const string NoFolderStatus = "Set the folder your game is shared in. Without it nobody sees what you fly, "
             + "and you cannot change your name or color.";
         internal const string NotChecked = "Not checked yet.";
@@ -36,7 +35,6 @@ namespace Parsek
             { RacePlayerSettings.LocalNewer, "A newer Parsek wrote your multiplayer settings in this save. Update Parsek to change them." },
             { RacePlayerSettings.OwnFilesUnreadable,
                 "This folder has no game file, and your save's copy of it is damaged. Use the folder the other players use." },
-            { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one." },
             { RaceSetupReasons.RaceFormatNewer, "The game in this folder was written by a newer Parsek. Update Parsek." },
         };
 
@@ -64,7 +62,7 @@ namespace Parsek
                 : "There is no game in this folder. Save asks whether this game moves there.";
         }
 
-        // ------------------------------------------------------------------ the line beside Sync now
+        // ------------------------------------------------------------------ the line on the sharing
 
         /// <summary>Of a folder that was named in this scene.</summary>
         internal const string NextScene = "Sharing begins in the next scene.";
@@ -87,6 +85,12 @@ namespace Parsek
             { RaceSync.ReasonWithdrawal, "This save is older than what you shared. The next thing you do in it shares it." },
             { RaceSync.ReasonReFly, "Waiting until you merge or discard your Re-Fly." },
         };
+
+        /// <summary>The line of a pause that lasts until the player presses Sync now, the only time the button is there.</summary>
+        internal static bool AsksForSyncNow(string syncLine)
+        {
+            return syncLine == Waits[RaceSync.SaveCopyPrefix] || syncLine == Waits[RaceSync.ReasonTwoComputers];
+        }
 
         /// <summary>Where the exchange stands. What the player can do something about, or waits for, comes first.</summary>
         internal static string Sync(RaceSyncReport sync, DateTime utcNow)
@@ -122,10 +126,16 @@ namespace Parsek
                 return "Something the others shared is still on its way.";
             if (sync.NeverOut > 0)
                 return string.Format(CultureInfo.InvariantCulture, "{0} of your missions cannot be shared: files of it are missing or damaged.", sync.NeverOut);
-            return "Up to date, looked " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
+            return "Synced " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
         }
 
-        /// <summary>The section's line under the folder.</summary>
+        /// <summary>Whether <see cref="Status"/> is worth a line beside how the sharing stands.</summary>
+        internal static bool IsProblem(string status)
+        {
+            return status != NotChecked && status != Reached;
+        }
+
+        /// <summary>What the last look at the folder by a page of the setup dialog found, or what the player misses without a folder.</summary>
         internal static string Status(bool hasFolder, string seen)
         {
             return !hasFolder ? NoFolderStatus

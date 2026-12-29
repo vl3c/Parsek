@@ -192,13 +192,12 @@ namespace Parsek.Tests
         {
             var content = new RaceContentDiff { TreeDiffers = true };
             Assert.Same(content, WithWorld(null, content));
-            // Half of what is allowed, and a planet of a mod's own.
+            // Half of what is allowed.
             Assert.False(WithWorld(here =>
             {
                 Set(here, "DragMultiplier", 8.004);
                 Set(here, "DragCurveTip", 1.0005 * here.Physics["DragCurveTip"][13], 13);
                 here.Planets["Kerbin"][7] = 0.0000005;
-                here.Planets.Add("Rock", new double[9]);
             }).Any);
         }
 
@@ -244,6 +243,33 @@ namespace Parsek.Tests
             Assert.True(diff.PlanetsDiffer);
             Assert.False(diff.PhysicsDiffers);
             Assert.Equal("Mun is missing.", RaceSetupText.Describe(diff));
+        }
+
+        /// <summary>A mod's planet that the game has is in the game's own table; any other makes this another system.</summary>
+        [Fact]
+        public void APlanetTheGameDoesNotHave_IsADifference()
+        {
+            RaceContentDiff diff = WithWorld(here =>
+            {
+                here.Planets.Add("Sarnus", new double[9]);
+                here.Planets.Add("Hale", new double[9]);
+            });
+            Assert.Equal("PlanetNotInGame:Hale PlanetNotInGame:Sarnus", Kinds(diff));
+            Assert.True(diff.PlanetsDiffer && diff.HasOtherPlanets);
+            Assert.Equal("Hale is not in this game. Sarnus is not in this game. All players need the same planets.", RaceSetupText.DescribePlanets(diff));
+        }
+
+        [Fact]
+        public void OnlyPlanetsThatWereReadRefuseAGameThatOthersMayPlay()
+        {
+            Assert.Equal(RaceContentVerdict.Refuse, RaceContentCheck.Decide(WithWorld(here => here.Planets.Remove("Mun")), true));
+            Assert.Equal(RaceContentVerdict.Refuse, RaceContentCheck.Decide(WithWorld(here => here.Planets["Mun"][1] = 0.1), true));
+            Assert.Equal(RaceContentVerdict.Refuse, RaceContentCheck.Decide(WithWorld(here => here.Planets.Add("Sarnus", new double[9])), true));
+            Assert.Equal(RaceContentVerdict.Warn, RaceContentCheck.Decide(WithWorld(here => Set(here, "DragMultiplier", 4)), true));
+            // Not read, with another difference beside it.
+            RaceContentDiff unread = RaceContentCheck.WithWorld(Compare(seen => ChangeNode(seen, "general", n => n.Cost = "10")), SyntheticRaceContent.Table(), null);
+            Assert.True(unread.PlanetsDiffer);
+            Assert.Equal(RaceContentVerdict.Warn, RaceContentCheck.Decide(unread, true));
         }
 
         [Fact]
@@ -509,6 +535,28 @@ namespace Parsek.Tests
             world.Physics["DragMultiplier"][0] = 8;
             Assert.Null(Judge(Link(false), out waits));
             Assert.Equal(1, read);
+        }
+
+        /// <summary>
+        /// Owner, 2026-12-29: another system is refused whoever may play without scoring. The refusal names the planets and
+        /// not the rest, and in a strict game the mods come first, because taking the mod out is what helps.
+        /// </summary>
+        [Fact]
+        public void OtherPlanets_AreRefusedInEveryGame()
+        {
+            const string gravity = "content-differs Mun's gravity (0.1, stock 0.166). All players need the same planets.";
+            world.Planets["Mun"][1] = 0.1;
+            world.Physics["DragMultiplier"][0] = 4;
+            bool waits;
+            Assert.Equal(gravity, Judge(Link(), out waits));
+            Assert.False(waits);
+            Assert.Null(shown);
+            Assert.Equal(gravity, Judge(Link(false), out waits));
+            mods.Add(new RaceInstalledMod { FolderName = "OPM", Title = "Outer Planets Mod", Version = "0", IsGameplay = true });
+            Assert.Equal(gravity, Judge(Link(), out waits));
+            Assert.Equal("mods-not-allowed Outer Planets Mod", Judge(Link(false), out waits));
+            Assert.Equal("This multiplayer save was not loaded, and nothing in it was changed. This KSP is not the one this game was made for: "
+                + "Mun's gravity (0.1, stock 0.166). All players need the same planets.", RaceLoadRefusal.MessageFor(gravity));
         }
 
         [Fact]

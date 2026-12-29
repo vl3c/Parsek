@@ -1290,21 +1290,21 @@ Singleplayer / Multiplayer before the career type selection".
     as stock's own new-game window does it (S6 proved it, so the presets are only what is left when
     the panel fails to open; question 2). The stock panel shows its own "allow other launch sites"
     when the expansion is installed (DifficultyOptionsMenu.cs:2469) and there is one switch, not two
-    (full review F13): our toggle sets the panel's value before it opens and takes the panel's value
-    when it closes.
+    (full review F13): the panel's own. Its value is taken when it closes and given back when it opens
+    again (since 2026-12-29, owner; before that a toggle of ours showed the same value on page 4).
   - **Page 4:** first **your color and suit**, in those words: a row of four PICTURES OF THE SUITS,
     each with its player color under it (`RaceLookTable.UiRgb`, with a dark edge) and stock's name of the suit; the player clicks one (owner,
     2026-12-22, about the spike's "Look of your space center: 1 of 4" with Previous and Next: "where
-    does the player select their color?"). Then the part sets, the other launch sites (greyed with the
-    reason when Making History is missing; on means joining needs the expansion), "no retakes", the
+    does the player select their color?"). Then the part sets (on the mods' page since
+    2026-12-29), "no retakes", the
     calendar line (question 3: read-only, the creator's own game setting; it only formats dates) and
     Create, with what it answered in stock's warning color.
   - Three part set checkboxes (Making History, Breaking Ground, ReStock+), and one line says that the
     base game's parts always count. The installed ones are ticked at first (owner, 2026-12-22); one
     that is not installed is not ticked and says "(not installed)", and an installed one the creator
-    unticks says "(installed, will not score)", because the choice is final.
-  - The line under "no retakes" says both halves: a lead cannot be taken back, and someone who joins
-    late can win only firsts nobody has yet. The page says once that only the player's own name, color
+    unticks says "(installed, earns no points)", because the choice is final.
+  - The line under "no retakes" follows the switch (owner, 2026-12-29; both texts in design 7.11): off, a rewind can
+    take a first back; on, it cannot, and someone who joins late can win only firsts nobody has yet. The page says once that only the player's own name, color
     and suit can change after Create.
   - No seat-count field (always four), no password field (anyone with the folder may join) and no test
     game field (only the test tools make a test game, R1-23).
@@ -1331,7 +1331,7 @@ Singleplayer / Multiplayer before the career type selection".
     `2027-01-31 20:00`.
   - An untouched page passes the ticked sets by name, not "none": what the page shows is what the race
     gets, also if the install were read differently a second time.
-  - **"Allow play without scoring"** stood under "no retakes", ticked at first (owner, 2026-11-15), with
+  - **"Allow play without scoring"** stood under "no retakes", ticked at first (owner, 2026-11-15; off at first since 2026-12-29), with
     one line under it saying what each state does (design 7.2); since R1-28 it is the choice for players who
     differ, on the page of the mods. It goes into the request's
     `AllowUnscoredPlay` (R1-19); the check it governs is R1-20's.
@@ -1386,6 +1386,8 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-17 The Join page and "start over in my seat"
 
+- **Changed 2026-12-29 (owner):** the page no longer offers to start over as a player ("can't this overwrite the game of another
+  player?"); the setup core and its lanes keep it. What this task says below about it is history.
 - **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table).
   - **Page 5:** the folder field with the same sentence under it as the Create page ("Set this folder
     to always stay on this PC."), and Check, which says how many players it found: "3 players found. If
@@ -1416,9 +1418,8 @@ Singleplayer / Multiplayer before the career type selection".
   - The summary says whether play without scoring is allowed (R1-19's `allowUnscoredPlay`);
     " - Test game" follows the name (R1-23's `RaceManifest.TitleOf`), as in the Continue rows; R1-20
     adds its refusal and its warning.
-  - **For R1-27:** the space center on the page is no promise. Its number and place come from
-    `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
-    a player was moved must use the same call, so "space center 3" means the same place in both (`NumberOfSlot`, which it calls too). The
+  - **For R1-27:** the page does not name the space center the player will get (owner, 2026-12-29: "redundant"; it did until then).
+    The message that a player was moved counts them from 1 in the order of the seats (`RaceSetupText.NumberOfSlot`). The
     look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
     the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
@@ -1435,6 +1436,9 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-18 The Multiplayer section in Settings
 
+- **Changed 2026-12-29 (owner):** the player stands first and on one line (the kerbal's picture, the color as a bar as high as the
+  picture, the name, `Change player`), then the folder with `Change folder`, then the status; no `Check`, and `Sync now` only when
+  sharing has stopped and waits for it; layout in the GUI inventory 3.8.
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
   `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
   are greyed with the text "Not available while rewatching" (R1-25): the folder's end with
@@ -1915,7 +1919,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   part carrying stock's `LaunchClamp` module (`isClamp`) never reported.
   `RaceWorld/UncountedPartsWarning.cs`: for the active vessel, reads its part names and the stored
   parts of its inventories, takes the changed names from R1-20's `RaceSession.ContentDiff`, and
-  posts one `ParsekLog.ScreenMessage` "This flight will not score: <first three names> (+N)" when
+  posts one `ParsekLog.ScreenMessage` "This ship earns no points: <first three names> (+N)" ("no more points" after a dock or attach) when
   the vessel holds a name not yet warned for it this flight. It is called from two handlers this
   task adds to R1-04's `ParsekRaceBoot`, on `GameEvents.onLaunch` and
   `GameEvents.onVesselWasModified`, which act only while `RaceGate.IsRaceActive`.
@@ -2195,9 +2199,9 @@ removed" answered minutes before.
 - **Rules:**
   - A player has the game's gameplay mods when every ticked one is installed and no other gameplay mod is. Who
     has them scores; it is judged for each player alone, at every create, join, start over and load.
-  - The creator chooses what happens to everybody else, on the page of the mods: "Others can play too, but
-    do not score" (chosen at first) or "Only players with exactly these mods can play". It is R1-19's
-    `allowUnscoredPlay`, so it also covers the tree, the counted parts, the physics settings and the planets.
+  - The creator chooses what happens to everybody else, on the page of the mods: "Only players with
+    exactly these mods can play" (chosen at first since 2026-12-29, owner) or "Others can play too, but do not score". It is R1-19's
+    `allowUnscoredPlay`, so it also covers the tree, the counted parts and the physics settings; other planets are refused in every game since 2026-12-29 (owner).
   - Relaxed: the question of R1-20 names the mods and says that none of the player's flights score; the Join page
     says so before Join; each flight carries the mark `ContentDiffers` with `mods`, and the Space Race window
     says why the player is not scoring. Strict: no create, join, start over or load, and one message
@@ -2211,8 +2215,8 @@ removed" answered minutes before.
   - Making History, Breaking Ground and ReStock+ stay what they are, counted sets a player may lack
     (owner, 2026-11-15), and are not on the page.
   - Without a ticked mod a game is compared with the shipped table, as before.
-- **The list:** the gameplay mods installed on the creator's PC, all ticked at first (as the sets are,
-  owner, 2026-12-22). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
+- **The list:** the gameplay mods installed on the creator's PC, all of them the game's (owner, 2026-12-29;
+  ticked by the creator before). A mod is a folder of `GameData`; for the vendor folders that hold several mods it
   is the folder below. `RaceCore/RaceModCatalog.cs` (pure) says what a folder is:
   - known as visual, as a library or as a helper that changes no flight: never listed;
   - known as gameplay (autopilots, aerodynamics, life support, tech trees, teleport tools ...): listed;
@@ -2234,11 +2238,10 @@ removed" answered minutes before.
   - Each reader gives `RaceContentTables` the bytes before it asks for the table: create, join, the load
     gate and the session's start. A save whose copy is gone or changed takes it from the shared folder
     again, and is refused by name when that has none either.
-- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page is a
-  scrolling list of checkboxes with title, version and how many parts, one line that says who scores, one
-  that says which mods are never listed, and the two choices for players who differ; a row that is
-  unticked says that the creator does not score while he has the mod (no mod ticked), that he has to tick or remove it
-  (another one ticked), or, in a strict game, that he has to remove it before Create works; and one line instead of the list when there is none. The Join page names the
+- **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page has the part sets on top (moved from the rules, owner, 2026-12-29) and then is a
+  scrolling list of plain rows with title, version and how many parts, one line that says that their parts count, one that says how to
+  play without a mod, one that says which mods are never listed, and the two choices for players who differ (checkboxes until
+  2026-12-29); and one line instead of the list when there is no gameplay mod. The Join page names the
   game's mods and those whose version differs, and says first whether the player will score.
 - **Known limits:** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
   one of those, a player with ReStock and one without have other values and one of them does not score
@@ -2257,9 +2260,10 @@ removed" answered minutes before.
     `RaceGameTableFile.MakeKnown` (the save's copy, else the shared folder's, and puts the copy back).
   - The check comes after Kerbin's, so a changed Kerbin keeps its own reason. A game that names no table is not
     compared, as before.
-  - A relaxed creator may leave all his gameplay mods unticked: the game has the shipped table. When he ticks some and
-    not all, Create refuses with `mods-mixed <names>`, whatever his tree looks like: a node, a planet or a value that an
-    unticked mod gave a ticked mod's part would be in the table, and the comparison with the shipped one does not show it.
+  - Until 2026-12-29 the creator ticked the mods. The owner replaced the checkboxes by a plain list of all installed gameplay
+    mods ("yes, that's more reliable"), so `mods-mixed` and the notes beside unticked rows are gone. Only the automation's
+    `mods=` can still leave mods out: a strict game, or one with some of them named, then answers `mods-not-allowed`, because
+    a node, a planet or a value of a mod left out would be in the table; with `mods=none` a relaxed game has the shipped table.
   - A strict game made before this change (`race-content-1`, `allowUnscoredPlay = False`) no longer loads while a gameplay
     mod is installed, also one that changes neither the tree nor a counted part. Its save is not touched, and it
     loads when the mod is out of GameData. Accepted: no release has multiplayer.
@@ -2274,7 +2278,7 @@ removed" answered minutes before.
   - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
     (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.
   - **MechJeb2 while the automation is armed:** it is in every profile of the harness, so it keeps nobody out there and is
-    not on the page; `mods=MechJeb2` ticks it. In a player's game it is a gameplay mod like any other.
+    not on the page; `mods=MechJeb2` puts it into the game. In a player's game it is a gameplay mod like any other.
   - If reading the mods fails at a load, the player is asked, also in a strict game (as R1-20 does); a strict create or
     join is refused.
   - A ticked mod that moves a part of an expansion the creator lacks changes it for the others only, so with them

@@ -46,6 +46,11 @@ Owner: "we need to explain it clearly in the first lines of the feature descript
   so the page says it and refuses nothing.
 - **Proof:** the page texts in the length and wording tests of R1-14; pictures at UI Scale 1 and 2.
 - **Size:** S. **Depends on:** nothing open. **PC:** lanes (RACE-21, the pictures).
+- **Changed (owner, 2026-12-29):** "synced" for "kept in step", Google Drive is named too, and the Create page drops the sentences on
+  sharing the folder and on where the others type it ("its self evident from the menus"). The Create text takes two lines now.
+  The line on winning speaks of any milestone instead of the Mun: "First to a milestone is the earliest by game date: rewind and fly earlier to win."
+  Check on Create answers "This folder is ready." alone when no end is typed, and the end field also takes the word "never".
+  The Join page keeps the sentence on who shares the folder and drops the one on typing where it is.
 - **As built (2026-12-26):** `RaceSetupText.ConnectCreate`, `ConnectJoin` and `HowToWin`, the first two texts of
   `New Multiplayer Game (1/3)` and of `Join a Multiplayer Game (1/2)`; the Multiplayer page says "Start a new game and
   share its folder." where it said "invite your friends". The release notes are the CHANGELOG entry of the setup pages.

@@ -132,6 +132,17 @@ namespace Parsek.Tests
             Assert.Equal("missing:PART_SETS", reason);
         }
 
+        /// <summary>The Join page has a line for each, and a made-up file could have thousands.</summary>
+        [Fact]
+        public void APartSetNamedTwice_IsOne()
+        {
+            ConfigNode node = InMemoryRaceFolder.RaceCfg();
+            ConfigNode sets = node.GetNode("PART_SETS");
+            for (int i = 0; i < 1000; i++)
+                sets.AddValue("SET", i % 2 == 0 ? "making-history" : "of-a-newer-build");
+            Assert.Equal(new[] { "making-history", "of-a-newer-build" }, Manifest(node).PartSets);
+        }
+
         [Theory]
         [InlineData("raceFormat", "2", "format-newer")]
         [InlineData("raceFormat", "0", "format-older")]
@@ -438,6 +449,8 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("C:\\Users\\Vera\\Google Drive\\Mun or Bust", true)]
+        // Where Google Drive puts a folder that somebody else shared.
+        [InlineData("G:\\.shortcut-targets-by-id\\1AbCdEfGhIjKlMnOpQrStUvWxYz012345\\Mun or Bust", true)]
         [InlineData("d:/Sync/Race/", true)]
         [InlineData("\\\\nas\\race", true)]
         [InlineData("/home/vera/race", true)]

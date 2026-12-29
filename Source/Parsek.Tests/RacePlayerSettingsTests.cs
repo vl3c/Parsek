@@ -92,7 +92,7 @@ namespace Parsek.Tests
             Assert.Null(Set(NewPath));
             Assert.True(session.FolderWaitsForNextScene);
             Assert.Equal(RaceSettingsText.NextScene, SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
-            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.Check));
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.ChangePlayer));
             RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
             start(next);
             Assert.False(next.FolderWaitsForNextScene);

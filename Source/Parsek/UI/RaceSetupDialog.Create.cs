@@ -14,8 +14,11 @@ namespace Parsek
     {
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;
-        /// <summary>The page of the mods without its list, with a refusal of three lines (RACE-21 measured 285 with a line that is empty).</summary>
-        private const float ModsPageRest = 315f;
+        /// <summary>
+        /// The page of the mods without its list, with some room to spare: RACE-21 measured 285 before the parts that count stood on it, and
+        /// sees that the page fits. The list's least height shows four rows; a 1080p screen at UI Scale 2 has 540.
+        /// </summary>
+        private const float ModsPageRest = 410f, LeastModList = 100f;
         // A pasted link has up to nine characters for one of the path, and one cut short would name another folder.
         private const int MaxPathTyped = 1200, PathShown = 46;
         internal const string PathEndsIn = "\nIt ends in ";
@@ -88,6 +91,9 @@ namespace Parsek
             return parts;
         }
 
+        /// <summary>What the page of the mods is higher by where the other launch sites are on: their sentence is the longer one.</summary>
+        private float LaunchSitesLine => create.AlternateSites ? 17f : 0f;
+
         /// <summary>
         /// The height of the list of mods where the window has <paramref name="room"/> units of height; 0 when too little
         /// is left for a list of its own, and the rows then stand in the page's (<see cref="ToFit"/>).
@@ -95,24 +101,30 @@ namespace Parsek
         internal static float ModListHeight(float room)
         {
             float left = room - ModsPageRest;
-            return left < 120f ? 0f : Math.Min(left, 220f);
+            return left < LeastModList ? 0f : Math.Min(left, 220f);
         }
 
-        /// <summary>The gameplay mods of this install, a tick each, and who can play without them (multiplayer plan R1-28).</summary>
+        /// <summary>
+        /// The sets of parts that count, the gameplay mods of this install, which the game uses, and who can play without them (owner,
+        /// 2026-12-29; multiplayer plan R1-28).
+        /// </summary>
         private List<DialogGUIBase> CreateModsPage()
         {
-            float listHeight = ModListHeight(Room());
-            var parts = new List<DialogGUIBase> { new DialogGUILabel("Gameplay mods of the game:", true) };
+            float listHeight = ModListHeight(Room() - LaunchSitesLine);
+            var parts = new List<DialogGUIBase>
+            {
+                new DialogGUILabel("Parts that score:", true),
+                WhiteLabel(RaceSetupText.PartsThatCount(create.AlternateSites)),
+                new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
+                    Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
+                        () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
+                new DialogGUILabel("Gameplay mods:", true),
+            };
             if (create.Mods.Count == 0)
                 parts.Add(WhiteLabel(RaceSetupText.NoGameplayMods));
             else
             {
-                parts.Add(WhiteLabel(RaceSetupText.GameplayMods));
-                List<DialogGUIBase> rows = create.Mods.ConvertAll(mod => (DialogGUIBase)new DialogGUIToggle(create.HasMod(mod), () => create.ModLabel(mod), on =>
-                {
-                    create.SetMod(mod, on);
-                    createAnswer = " ";
-                }, RowWidth - 20f, 34f));
+                List<DialogGUIBase> rows = create.Mods.ConvertAll(mod => (DialogGUIBase)WhiteLabel(RaceSetupForm.ModLabel(mod)));
                 if (listHeight == 0f)
                     parts.AddRange(rows);
                 else
@@ -122,13 +134,14 @@ namespace Parsek
                     parts.Add(new DialogGUIScrollList(new Vector2(480f, listHeight), false, true,
                         new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
                 }
+                parts.Add(WhiteLabel(RaceSetupText.PlayWithoutAMod));
             }
             parts.Add(WhiteLabel(RaceSetupText.NeverListed));
             parts.Add(new DialogGUILabel("Players who differ:", true));
             parts.Add(new DialogGUIVerticalLayout(false, true, 4f, new RectOffset(), TextAnchor.UpperLeft,
-                new DialogGUIToggleGroup(OthersToggle(true, RaceSetupText.OthersUnscored), OthersToggle(false, RaceSetupText.OthersRefused))));
+                new DialogGUIToggleGroup(OthersToggle(false, RaceSetupText.OthersRefused), OthersToggle(true, RaceSetupText.OthersUnscored))));
             parts.Add(WhiteLabel(RaceSetupText.OthersMeans));
-            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
+            parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), Button("Next", RaceSetupAct.Next)));
             return parts;
         }
 
@@ -136,62 +149,48 @@ namespace Parsek
         {
             return new DialogGUIToggle(create.AllowUnscoredPlay == allow, text, on =>
             {
-                if (!on)
-                    return;
-                create.AllowUnscoredPlay = allow;
-                createAnswer = " ";
+                if (on)
+                    create.AllowUnscoredPlay = allow;
             }, RowWidth, ControlHeight);
         }
 
         private List<DialogGUIBase> CreateRulesPage()
         {
-            var sites = new DialogGUIToggle(create.AlternateSites, "Everyone can also launch from the other launch sites",
-                on => create.AlternateSites = on, RowWidth, ControlHeight)
-            {
-                OptionInteractableCondition = () => create.HasMakingHistory,
-            };
             return new List<DialogGUIBase>
             {
                 new DialogGUILabel("Your color and suit:", true),
                 WhiteLabel("Click one. Your kerbals wear this suit, and your ships and orbits show in this color."),
                 SuitRow(create.Look, look => create.Look = look, look => null),
-                new DialogGUILabel("Parts that count:", true),
-                WhiteLabel((create.Mods.Count == 0 ? "The base game's parts" : "The parts of the base game and of the game's mods")
-                    + " always count. A flight with parts of a set you do not tick scores nothing."),
-                new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
-                    Array.ConvertAll(RacePartSets.All, set => (DialogGUIBase)new DialogGUIToggle(create.Counts(set),
-                        () => create.PartSetLabel(set), on => create.SetCounts(set, on), 142f, 34f))),
-                sites,
-                WhiteLabel(create.HasMakingHistory
-                    ? "They come with Making History. With this on, only players who have it can join."
-                    : "They come with Making History, which you do not have."),
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
-                WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
-                    + "Whoever joins late can be 1st only where nobody has been yet."),
+                NoRetakesLine(),
                 new DialogGUIToggle(create.AllowTeleportTest, RaceSetupText.TeleportSwitch, on => create.AllowTeleportTest = on, RowWidth, ControlHeight),
                 WhiteLabel(RaceSetupText.TeleportMeans),
-                WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
+                WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set.\nOnly your own name, color and suit can change after you press Create."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };
         }
 
+        /// <summary>It follows the switch above it. Three lines are kept for it, the longer text's, so the page does not jump.</summary>
+        private DialogGUILabel NoRetakesLine()
+        {
+            DialogGUILabel line = WhiteLabel(() => RaceSetupText.NoRetakesMeans(create.NoRetakes));
+            // Until the label's first update.
+            line.OptionText = RaceSetupText.NoRetakesMeans(create.NoRetakes);
+            line.size = new Vector2(-1f, 51f);
+            return line;
+        }
+
         // ---- what the buttons do ----
 
-        /// <summary>
-        /// Everything the setup would refuse, asked before anything is made; but the mods, which are the next
-        /// page's.
-        /// </summary>
+        /// <summary>Everything the setup would refuse, asked before anything is made.</summary>
         private bool CheckCreate()
         {
             RaceCreateRequest request;
             string problem, reason;
             if (create.TryRequest(out request, out problem))
-            {
-                request.Mods = null;
                 problem = host.CheckCreate(request, mode, difficulty, out reason) ? null : RaceSetupText.ForReason(reason);
-            }
             createAnswer = problem != null ? Problem(problem)
-                : RaceSetupText.FolderReady + " " + RaceSetupText.Ends(request.EndRealTime);
+                : RaceSetupText.Ready(request.EndRealTime);
             return problem == null;
         }
 
@@ -201,14 +200,6 @@ namespace Parsek
                 return;
             createAnswer = " ";
             Press(RaceSetupAct.Next);
-        }
-
-        private void LeaveCreateMods()
-        {
-            string problem = create.ModsProblem();
-            createAnswer = problem == null ? " " : Problem(problem);
-            if (problem == null)
-                Press(RaceSetupAct.Next);
         }
 
         /// <param name="accepted">The warning the player has answered with Continue; null from the page.</param>
@@ -253,7 +244,9 @@ namespace Parsek
         /// <summary>
         /// Stock's difficulty panel in this page's place, and the page again when it closes. The panel
         /// hands back the settings that count: a click on a preset replaced the ones it was given, and
-        /// Cancel gives a copy of the old ones (decompiled KSP 1.12.5, <c>DifficultyOptionsMenu</c>).
+        /// Cancel gives a copy of the old ones (decompiled KSP 1.12.5, <c>DifficultyOptionsMenu</c>). Its "Allow other
+        /// Launchsites" is the one switch for them, and a preset sets it too: on in Sandbox and Science, off in Career
+        /// (<c>GameParameters.GetDefaultParameters</c>). The panel shows what a preset did.
         /// </summary>
         private void OpenDifficulty()
         {
@@ -278,6 +271,8 @@ namespace Parsek
                 foreach (DifficultyOptionsMenu half in UnityEngine.Object.FindObjectsOfType<DifficultyOptionsMenu>())
                     UnityEngine.Object.Destroy(half.gameObject);
                 presetsOnly = true;
+                // Its switch is out of reach now.
+                create.AlternateSites = false;
                 ShowOrStock(page);
             }
             Dismiss(page);
@@ -364,7 +359,7 @@ namespace Parsek
             {
                 row,
                 WhiteLabel(() => RaceSetupText.StayOnThisPc
-                    + (now().Length > PathShown ? PathEndsIn + RaceSetupText.EndOfPath(now(), PathShown) : "")),
+                    + (now().Length > PathShown ? PathEndsIn + RaceText.ForDialog(RaceSetupText.EndOfPath(now(), PathShown)) : "")),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check", () => check()), WhiteLabel(answer)),
             };
@@ -508,10 +503,10 @@ namespace Parsek
 
         /// <summary>
         /// The height of the first Create page with its two texts, the end of a long path and an answer of two lines beside
-        /// Check, about 535, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
+        /// Check, about 520, and the presets' row where stock's difficulty panel did not open. A 1080p screen at UI Scale 2
         /// has 540, and there it does not scroll.
         /// </summary>
-        private float CreateGameHeight => presetsOnly ? 574f : 540f;
+        private float CreateGameHeight => presetsOnly ? 560f : 526f;
 
         /// <summary>
         /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>

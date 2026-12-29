@@ -145,12 +145,14 @@ namespace Parsek
     internal sealed class RaceContentTable
     {
         internal const string BaseSet = "base";
-        /// <summary>The parts of the mods the creator of a game ticked. They count in it like the base game's.</summary>
+        /// <summary>The parts of the gameplay mods of a game. They count in it like the base game's.</summary>
         internal const string GameSet = "game";
 
         internal string Id;
-        /// <summary>The mods the creator of the game ticked; none in a table Parsek ships.</summary>
+        /// <summary>The gameplay mods of the game; none in a table Parsek ships.</summary>
         internal readonly List<RaceGameMod> Mods = new List<RaceGameMod>();
+        /// <summary>Each is held against all before it, and a rival's file can list as many as it has lines.</summary>
+        internal const int MostMods = 1000;
         internal readonly Dictionary<string, RaceTechNode> Nodes = new Dictionary<string, RaceTechNode>(StringComparer.Ordinal);
         internal readonly Dictionary<string, RaceContentPart> Parts = new Dictionary<string, RaceContentPart>(StringComparer.Ordinal);
         /// <summary>Stock part upgrades, science experiments and the bodies' science multipliers: the dump's lines behind the name.</summary>
@@ -257,7 +259,7 @@ namespace Parsek
                     Id = cells[0];
                     return true;
                 case "mod":
-                    if (!ofGame || cells.Length != 3 || cells[0].Length == 0 || RaceModCatalog.Find(Mods, cells[0]) != null)
+                    if (!ofGame || cells.Length != 3 || cells[0].Length == 0 || Mods.Count == MostMods || RaceModCatalog.Find(Mods, cells[0]) != null)
                         return false;
                     Mods.Add(new RaceGameMod { FolderName = cells[0], Title = cells[1], Version = cells[2] });
                     return true;

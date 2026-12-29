@@ -23,7 +23,7 @@ namespace Parsek.TestCommands
     /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
     /// what the dialog offers first; left out means none, so a lane never depends on the install by
     /// accident), <c>mods=</c> (a comma list of folders of <c>GameData</c>, <c>none</c>, or <c>all</c>, the
-    /// gameplay mods this install has, which is what the dialog offers first and what left out means),
+    /// gameplay mods this install has, which is what a player's game always takes and what left out means),
     /// <c>unscored=on|off</c> (on: a game that differs from the race content table may play
     /// without scoring), <c>teleport=on|off</c> (on: teleport test mode is allowed),
     /// <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>

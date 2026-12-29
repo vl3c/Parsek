@@ -502,7 +502,7 @@ namespace Parsek
                 if (raceSection == null)
                     raceSection = new SettingsRaceSection();
                 // Scrolling sections are measured in every frame.
-                if (raceSection.Draw(parentUI.GetSectionHeaderStyle()) && !scrolling)
+                if (raceSection.Draw(parentUI.GetSectionHeaderStyle(), WidthOfSections) && !scrolling)
                     RequestHeightRemeasure();
                 GUILayout.Space(SpacingSmall);
             }

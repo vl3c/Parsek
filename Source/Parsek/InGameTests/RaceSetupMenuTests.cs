@@ -144,7 +144,7 @@ namespace Parsek.InGameTests
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Create pages over a folder of the cell's own: a bad folder is refused in words, stock's "
                 + "difficulty panel comes back to the page, the four suits are shown as pictures with their colors, "
-                + "the gameplay mods here are listed and ticked, what was typed is kept, a path pasted in quotes corrects itself, and nothing is made. Photographs "
+                + "the gameplay mods here are listed, what was typed is kept, a path pasted in quotes corrects itself, and nothing is made. Photographs "
                 + "the three pages, also at UI scale 1.5 and 2.")]
         public IEnumerator CreatePagesOpen()
         {
@@ -206,10 +206,11 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next with everything in order");
                 yield return CheckMods(dialog);
                 yield return Click("Next");
-                InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next with every gameplay mod ticked");
+                InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next from the mods");
                 CheckSuits(-1);
                 CheckFits();
                 yield return Shot("r115-create-2");
+                yield return CheckNoRetakes(dialog);
                 Suits()[1].toggle.isOn = true;
                 yield return Frames(3);
                 yield return Shot("r115-create-2-second-suit");
@@ -239,21 +240,6 @@ namespace Parsek.InGameTests
                     yield return Click("Next");
                     CheckFits();
                     yield return Shot("r128-create-mods" + Suffix(scale));
-                    if (Shows(RaceSetupText.GameplayMods))
-                    {
-                        // With the refusal under the list the page is at its tallest.
-                        DialogGUIToggle first = Ticks()[0], relaxed = Toggle(RaceSetupText.OthersUnscored), strict = Toggle(RaceSetupText.OthersRefused);
-                        strict.toggle.isOn = true;
-                        first.toggle.isOn = false;
-                        yield return Click("Next");
-                        InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with a refusal");
-                        CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]);
-                        CheckFits();
-                        yield return Shot("r128-create-mods-refused" + Suffix(scale));
-                        first.toggle.isOn = true;
-                        relaxed.toggle.isOn = true;
-                        yield return Frames(3);
-                    }
                     yield return Click("Next");
                     CheckFits();
                     yield return Shot("r115-create-2" + Suffix(scale));
@@ -271,7 +257,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "The Join pages over a shared folder the cell fills with one game: a folder without a game is "
-                + "refused in words, the creator's suit is greyed with his name, starting over asks first, and nothing "
+                + "refused in words, the creator's suit is greyed with his name, and nothing "
                 + "is made. Photographs both pages, also at UI scale 1.5 and 2.")]
         public IEnumerator JoinPagesOpen()
         {
@@ -310,15 +296,6 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(again > stocks - 1f, "Check again has " + again + " beside its text, Cancel " + stocks);
                 yield return Shot("r117-join-2");
 
-                // Other players' names never style our texts.
-                yield return Click("<b>Vera");
-                InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
-                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera?"),
-                    "the question has the name as it was typed");
-                CheckButtons();
-                yield return Shot("r117-start-over");
-                yield return Click(Cancel);
-                InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinSeat && Live("Join"), "No comes back to the page");
                 PopupDialog window = dialog.Popup;
                 window.OnDismiss();
                 window.Dismiss();
@@ -348,59 +325,57 @@ namespace Parsek.InGameTests
             {
                 LeavePages(shared);
             }
-            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
+            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed");
         }
 
-        /// <summary>A tick for each gameplay mod of this install; with every one off the creator is refused only by the strict rule.</summary>
+        /// <summary>The sets of parts, a plain row for each gameplay mod of this install, and the two choices for players who differ.</summary>
         private static IEnumerator CheckMods(RaceSetupDialog dialog)
         {
             List<RaceInstalledMod> mods = RaceModProbe.Read().FindAll(m => m.IsGameplay && !m.IsTestTool);
             DialogGUIToggle relaxed = Toggle(RaceSetupText.OthersUnscored), strict = Toggle(RaceSetupText.OthersRefused);
-            List<DialogGUIToggle> ticks = Ticks().FindAll(t => t != relaxed && t != strict);
-            ParsekLog.Info(Tag, "mods page: rows=" + ticks.Count + " mods=" + string.Join(",", mods.Select(m => m.FolderName).ToArray()));
-            InGameAssert.AreEqual(mods.Count, ticks.Count, "one tick for each gameplay mod");
-            InGameAssert.IsTrue(ticks.All(t => t.toggle.isOn), "every mod is ticked at first");
-            InGameAssert.IsTrue(relaxed.toggle.isOn && !strict.toggle.isOn, "others can play without scoring at first");
-            InGameAssert.IsTrue(mods.Count > 0 ? Shows(RaceSetupText.GameplayMods) : Shows(RaceSetupText.NoGameplayMods), "the page says what a tick does");
+            ParsekLog.Info(Tag, "mods page: rows=" + mods.Count(m => Shows(RaceSetupForm.ModLabel(m))) + " mods=" + string.Join(",", mods.Select(m => m.FolderName).ToArray()));
+            InGameAssert.IsTrue(mods.All(m => Shows(RaceSetupForm.ModLabel(m))), "one row for each gameplay mod");
+            InGameAssert.AreEqual(mods.Count > 0, Shows(RaceSetupText.PlayWithoutAMod), "the page says how to play without a mod");
+            InGameAssert.AreEqual(mods.Count == 0, Shows(RaceSetupText.NoGameplayMods), "or that it has none");
+            List<DialogGUIToggle> toggles = Toggles();
+            int sets = RacePartSets.All.Length;
+            InGameAssert.IsTrue(toggles.Count == sets + 2 && toggles[sets] == strict && toggles[sets + 1] == relaxed,
+                "the sets of parts, then the two choices, the strict one first, and nothing else to tick");
+            InGameAssert.IsTrue(strict.toggle.isOn && !relaxed.toggle.isOn, "only players with exactly these mods can play at first");
             CheckFits();
             yield return Shot("r128-create-mods");
-            if (mods.Count == 0)
-                yield break;
-            string mixed = RaceSetupText.Reasons[RaceSetupReasons.ModsMixed];
-            if (mods.Count > 1)
-            {
-                ticks[0].toggle.isOn = false;
-                yield return Click("Next");
-                InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with one mod ticked and one not");
-                CheckInSight(mixed);
-                CheckFits();
-                yield return Shot("r128-create-mods-mixed");
-            }
-            ticks.ForEach(t => t.toggle.isOn = false);
-            yield return Click("Next");
-            InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "the creator may play without scoring too");
-            yield return Click("Back");
-            relaxed = Toggle(RaceSetupText.OthersUnscored);
-            strict = Toggle(RaceSetupText.OthersRefused);
-            ticks = Ticks().FindAll(t => t != relaxed && t != strict);
-            InGameAssert.IsFalse(ticks.Any(t => t.toggle.isOn), "the ticks are kept over Back");
-            InGameAssert.IsFalse(Shows(mixed), "nothing is held against a game without mods");
-            strict.toggle.isOn = true;
-            yield return Frames(3);
-            InGameAssert.IsFalse(relaxed.toggle.isOn, "one of the two rules");
-            yield return Click("Next");
-            InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays while the creator breaks his own rule");
-            CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]);
-            CheckFits();
-            yield return Shot("r128-create-mods-refused");
-            ticks.ForEach(t => t.toggle.isOn = true);
-            yield return Frames(3);
-            InGameAssert.IsFalse(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the refusal goes with the tick");
             relaxed.toggle.isOn = true;
+            yield return Frames(3);
+            InGameAssert.IsFalse(strict.toggle.isOn, "one of the two rules");
+            yield return Click("Next");
+            InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "nothing on the page of the mods holds Next");
+            yield return Click("Back");
+            strict = Toggle(RaceSetupText.OthersRefused);
+            InGameAssert.IsTrue(Toggle(RaceSetupText.OthersUnscored).toggle.isOn && !strict.toggle.isOn, "the choice is kept over Back");
+            strict.toggle.isOn = true;
             yield return Frames(3);
         }
 
-        private static List<DialogGUIToggle> Ticks()
+        /// <summary>The line under the switch says what it does as it is set, and the page keeps its height.</summary>
+        private static IEnumerator CheckNoRetakes(RaceSetupDialog dialog)
+        {
+            RectTransform page = dialog.Popup.popupWindow.GetComponent<RectTransform>();
+            DialogGUIToggle rule = Toggle("No retakes");
+            InGameAssert.IsTrue(!rule.toggle.isOn && Shows(RaceSetupText.NoRetakesMeans(false)), "retakes are allowed at first, and the page says so");
+            float before = page.rect.height;
+            rule.toggle.isOn = true;
+            yield return Frames(3);
+            InGameAssert.IsTrue(Shows(RaceSetupText.NoRetakesMeans(true)) && !Shows(RaceSetupText.NoRetakesMeans(false)), "the line follows the switch");
+            float after = page.rect.height;
+            ParsekLog.Info(Tag, "no retakes: height=" + before + " then " + after);
+            InGameAssert.IsTrue(Mathf.Abs(after - before) < 0.5f, "the page jumped from " + before + " to " + after);
+            CheckFits();
+            yield return Shot("r115-create-2-no-retakes");
+            rule.toggle.isOn = false;
+            yield return Frames(3);
+        }
+
+        private static List<DialogGUIToggle> Toggles()
         {
             return Parts(Ours.Dialog.Popup).OfType<DialogGUIToggle>().Where(t => !(t is DialogGUIToggleButton)).ToList();
         }
