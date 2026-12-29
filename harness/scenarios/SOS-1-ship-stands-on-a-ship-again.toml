@@ -20,14 +20,11 @@ id = "SOS-1-ship-stands-on-a-ship-again"
 #
 # FIRST FLIGHT 2026-12-29_1119 on 321e68d33: FAIL through the test's own setup, before any of the
 # steps above. Stock ties a ship that has stood still for 1.5 s to its place with a joint
-# (`Vessel.AddRBAnchor`); the test moved the probe onto the tank without undoing it, so it was
-# thrown off. The test undoes it now. NOT FLOWN SINCE. READINGS to take:
-#   ShipOnShip set down: cargoParts=<1|2> wasAnchored=<bool> .. fromDeck=<m> aboveDeck=<m>
-#     (wasAnchored=True is the joint that was in the way)
-#   ShipOnShip noted: cargoParts=<1|2> notes=1 [guid=.. touching=True ..] aboveDeck=<m> terrainHeightAtEnd=<m> deckGround=<m>
-#     (the last two are the same ground: the stored height is not the tank's top)
-#   ShipOnShip placed: cargoParts=<1|2> awayFromRecorded=<m> .. deckMoved=<m> .. packedAsked=<bool> packedTouches=<bool>
-#     (packedAsked=True: the capture was also asked while the probe was still on rails)
+# (`Vessel.AddRBAnchor`); the test moved the probe onto the tank without undoing it.
+# LIVE-PROVEN 2026-12-29_1133 on 94bfefcf6: 2 of 2, both probes 0.000 m from the recorded place,
+# 0.52 m over the tank's root, tank not moved, the note right on rails too (packedTouches=True).
+# Stock lifts both by 0.5 m for a moment ("ground contact from a Part!"): any one-part ship, and the
+# two-part one because this test writes it by hand, without the PQSMin / PQSMax of a flown ship.
 # A SKIPPED line names the premise that did not hold.
 #
 # FAST-LANE CHECKLIST: SB-1's host, one load, one batch of two cells of about 40 s each; no warp, no
@@ -68,9 +65,8 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.logContracts]
-# total=2 is the category's declaration count; the split is open until the first flight.
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ShipOnShip scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=ShipOnShip scene=FLIGHT",
   "PASSED: ShipOnShipInGameTests\\.AShipThatStoodOnAShipComesBackOnIt \\(",
   "PASSED: ShipOnShipInGameTests\\.AOnePartShipComesBackOnItToo \\(",
   "\\[SpawnCollision\\] Ships at the end: 'ParsekTestCargo-two' stands on or against 1 ship\\(s\\)",
