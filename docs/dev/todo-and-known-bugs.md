@@ -141,13 +141,13 @@ Seamless holds nearly every scene load for seconds and repeats it, so whatever P
 
 ---
 
-## FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; BUILT 2026-12-29, waits for the second flight of PP-125]
+## ~~FELINE-ROVER-HITCH: a trailer hitch of Feline Utility Rovers does not bend on a replay~~ [FOUND 2026-12-28 by reading the mod's source; ghosts and recorder, medium; DONE 2026-12-29, lane PP-125 green]
 
 - `ModuleKerbetrotterHitch` (the active hitch and the bellowed joint) lets a trailer swing behind the rover; the ship is one vessel, so on a replay the trailer stood rigid behind it and the bellows stayed straight.
 - Fix: the bend is recorded on three servo channels of the hitch part, on the code of docked parts that turn (DOCKING-PORT-TURNS), and the ghost swings the part with everything below it, a second trailer included. How, how often and what counts as an action: `docs/dev/mod-compatibility-notes.md`, "Feline Utility Rovers".
 - The first flight with the new cell `AHitchBendsWithItsTrailer` (PP-125 `2026-12-29_0512`) was red: the swing itself matched the real ship within 0.3 degrees, but a hitch that stood bent in the saved ship was drawn with its two halves in line, 20 degrees off. Stock saves a persistent rotation or vector of a part module as "(x, y, z, w)", with brackets (`BaseField.GetStringValue`, decompiled), and `GhostVisualBuilder.TryParseQuaternion` / `TryParseVector3` read only the form without. Both now read both. That also mends the lamp colour a player chose for an Aviation Lights lamp (`ReadNavVector`), which fell back to the part's own colour. The cell now also runs the bend backwards from the ship saved while bent.
 - Not checked: RealChute's own reader of `originalSize` (`RealChuteGhostSpecReader.TryParseVector3`) reads the form without brackets only; look at how that mod writes it before changing it.
-- Left: a green flight of PP-125; then the README's sentence that a hitch stays stiff goes.
+- Flown green on PP-125 `2026-12-29_0632`, all seven cells: one hitch hung either way round and two trailers in a row, forwards and backwards.
 
 ---
 

@@ -63,7 +63,7 @@ On replays, the parts of these mods look and move like the real ones, in the siz
 | Robotics and links | [Infernal Robotics Next](https://github.com/meirumeiru/InfernalRobotics) with its [Canadarm](https://github.com/meirumeiru/IR-Canadarm), [ConnectionSystem](https://github.com/meirumeiru/IR-ConnectionSystem) and [Kinematics](https://github.com/meirumeiru/IR-Kinematics) packs, [KAS](https://github.com/ihsoft/KAS), [KSP Tethers](https://github.com/CritZitGaming/KSP-Tethers), [Flexible Docking](https://github.com/linuxgurugamer/KSP_Flexible_Docking), [Dock Rotate](https://github.com/peteletroll/DockRotate) |
 | Lights | [Aviation Lights](https://github.com/net-lisias-ksp/AviationLights), [Surface Mounted Lights](https://github.com/ihsoft/SurfaceLights), [Engine Lighting Relit](https://github.com/linuxgurugamer/EngineLightRelit) |
 
-On replays, Bluedog's Mariner scan platforms stand still, HabTech2's roll-out solar array stays rolled up, a trailer hitch of Feline Utility Rovers stays stiff and the shiny looks of Textures Unlimited are not shown. Supply routes need a docking port (Flexible Docking's tubes count) or a claw, not a KAS link.
+On replays, Bluedog's Mariner scan platforms stand still, HabTech2's roll-out solar array stays rolled up and the shiny looks of Textures Unlimited are not shown. Supply routes need a docking port (Flexible Docking's tubes count) or a claw, not a KAS link.
 
 ### Everything else
 
