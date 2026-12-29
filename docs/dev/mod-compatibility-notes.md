@@ -1411,10 +1411,23 @@ Tracking Station Evolved 1.0.9.2 (linuxgurugamer, after DMagic's Better Tracking
 
 **Status:** read, with one in-game cell (`TrackingStationEvolved`, skips without the mod); lane PP-133 on `modded-parts`, green 2026-12-28 (2026-12-28_2318).
 
+## Kerbal Alarm Clock - the "Jump to Ship" button
+Todo KAC-JUMP-TO-SHIP-SKIPS-GATES, Kerbal Alarm Clock 3.14.2.7 (linuxgurugamer, MIT), read 2026-12-28 from its source and decompiled.
+
+**The one path that skipped the switch rules.** Its alarm window calls `JumpToVessel(ship)`. In flight that stores the ship in the private static `vesselToJumpTo`, and the next `RepeatingWorker` (ten times a second) calls `FlightGlobals.SetActiveVessel`. In any other scene it saves `KACJumpToShip`, loads it and calls `FlightDriver.StartAndFocusVessel(game, index)`, the index taken from the live `FlightGlobals.Vessels`, where each ghost before the ship moves it one place on.
+
+**What Parsek does.** The rules of the stock alarm dialog's Jump. In flight `KerbalAlarmClockSwitchPatch` reads the stored ship at the start of the worker and decides as for Kerbal Engineer: refused for a ship outside a Re-Fly, refused in a Mission Rewatch, a ghost opens the watch, else the merge / discard step and the switch intent; a ship that may not be switched to, or was already, is dropped. Elsewhere `KerbalAlarmClockJumpPatch` refuses a ghost, a ship outside a Re-Fly and a ship held for a later flight, else takes the ghosts off the list and arms the scene's Fly intent. A refused press does nothing, as with the stock controls; the mod's button cannot be greyed.
+
+**When the mod changes.** The static and the two methods are found by name at load. If one is gone: one warning, no patch, and the button skips the rules as before.
+
+**Log** (tag `KerbalAlarmClock`): `Kerbal Alarm Clock found: version=`, `Kerbal Alarm Clock Jump to Ship targetPid= route= modSwitches= intentArmed=` (flight), `... targetPid= scene= decision=` (elsewhere).
+
+**Status:** xUnit-proven (`KerbalAlarmClockSwitchPatchTests`), in-game cell `KerbalAlarmClockSwitch` (1, FLIGHT, skips without the mod); lane KAC-1 on `modded-parts`, live-proven `2026-12-28_1518`.
+
 ## Flight and cockpit mods read on 2026-12-28
 Read from their public source after the owner's question; none of them was flown with Parsek except where a lane is named. Nothing of them is copied.
 
-- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button is the one gap (todo KAC-JUMP-TO-SHIP-SKIPS-GATES).
+- **Kerbal Alarm Clock 3.14.2.7.** Alarms live in the mod's own scenario module, so after a rewind they are those of the save it goes back to, and later ones ring again. A ringing alarm drops the time warp, which a replay and a rewatch jump already allow for. Its Jump to Ship button was the one gap, see the section above.
 - **Kerbal Joint Reinforcement, Continued 3.9.1.0 and Next 4.2.28.** Both add joints between the parts of loaded ships and write nothing to the save. Replays have no parts and get none. An added joint that breaks reaches stock's `PartJoint.OnJointBreak` on the same part, which takes the part off, so the break Parsek records is a real one. For the first moments after a ship loads its parts are held unbreakable. Nothing to build.
 - **Docking Port Alignment Indicator 6.13.1.0.** Reads the target and the active ship's ports, never switches ships, and saves only the port's name with the part. It lists ports of loaded ships only, so a replay on the map is a target without ports. Nothing to build.
 - **FreeIva 0.2.20.2, RasterPropMonitor 1.1.0.1, Avionics Systems 1.3.7, DE_IVAExtension 1.3.0, Through The Eyes 2.0.4.5.** They change the view and the cabins, not the ship. The hatches of the first two skipped the hold on a kerbal a later flight needs (todo COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD, fixed); a kerbal floating to a seat in another part is put back in his own when stock's Transfer would refuse him (`CrewFreeIvaSeatPatch`, log tag `ModCrew`: `FreeIva found: version=`; todo FREEIVA-SEAT-MOVES-A-HELD-KERBAL; in-game cell `FreeIvaSeat`, lane CRM-1 on `modded-parts`, green 2026-12-29). FreeIva's release has every name its source has at that tag, and no network, process or native calls; it was not built and compared.

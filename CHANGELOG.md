@@ -126,6 +126,8 @@ Not released yet.
   Toppler. (MOD-FREE-TECH-UNLOCK-CHARGED)
 - **A kerbal a later flight needs can no longer leave by a cockpit hatch** of FreeIva or
   RasterPropMonitor, or float to a seat in another part. (COCKPIT-HATCH-SKIPS-THE-KERBAL-HOLD)
+- **Kerbal Alarm Clock's "Jump to Ship" button now works like the game's own switch:** it keeps your
+  recording and opens the right ship. (KAC-JUMP-TO-SHIP-SKIPS-GATES)
 - **Crew Manifest is supported:** it can't seat, move or rename a kerbal a later flight needs, and a
   kerbal it makes is still yours after a rewind. (CREW-MANIFEST-SKIPS-THE-KERBAL-RULES)
 - **Light mods shine on replays:** Aviation Lights flash in the colour you chose, Surface Mounted

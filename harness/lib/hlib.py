@@ -125,11 +125,11 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
 # Systems, SCANsat, KAS, Station Science, Infernal Robotics Next with its Canadarm and Kinematics packs,
-# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Impact!, Dock Rotate,
+# HullcamVDS, Trajectories, Camera Tools, Kerbal Engineer, Easy Vessel Switch, Kerbal Alarm Clock, Impact!, Dock Rotate,
 # KerBalloons, Feline Utility Rovers, Haystack, Tracking Station Evolved, Crew Manifest and FreeIva, the host of the
 # mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51, PP-52, PP-91, PP-92, PP-100, PP-101, PP-105,
 # PP-124 and PP-125,
-# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of PP-120, of BLN-1,
+# of SCN-1 to SCN-3, of HUL-1, of TRJ-1, of CAM-1, of KER-1 to KER-3, of EVS-1, of KAC-1, of PP-120, of BLN-1,
 # of PP-132, of PP-133 and of CRM-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-parts also has Conformal Decals (with Shabby), drawn on a tank at the end of PP-51;
@@ -5765,9 +5765,13 @@ ALARMJUMP_VESSEL_KEY = "vessel"
 ALARMJUMP_PID_KEY = "pid"
 ALARMJUMP_JUMP_KEY = "jump"
 ALARMJUMP_JUMP_VALUES: Tuple[str, ...] = ("shown", "always", "never")
+# `clock=kac` presses the Jump to Ship of the mod Kerbal Alarm Clock instead of stock's dialog.
+ALARMJUMP_CLOCK_KEY = "clock"
+ALARMJUMP_CLOCK_VALUES: Tuple[str, ...] = ("stock", "kac")
 ALARMJUMP_REASONS: Tuple[str, ...] = (
     "alarmjump-target-arg-missing", "alarmjump-target-arg-conflict",
     "alarmjump-pid-arg-invalid", "alarmjump-jump-arg-invalid",
+    "alarmjump-clock-arg-invalid", "alarmjump-no-kac",
     "alarmjump-no-alarm-clock", "alarmjump-target-not-found", "alarmjump-target-ambiguous",
 )
 ALARMJUMP_ERROR_REASONS: Tuple[str, ...] = (
@@ -5808,7 +5812,13 @@ def validate_alarm_jump_step(index: int, step_args: Dict) -> List[str]:
                       "alarmjump-jump-arg-invalid"
                       % (index, ALARMJUMP_JUMP_KEY, step_args.get(ALARMJUMP_JUMP_KEY),
                          "/".join(ALARMJUMP_JUMP_VALUES)))
-    known = (ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY, ALARMJUMP_JUMP_KEY)
+    if ALARMJUMP_CLOCK_KEY in step_args and str(step_args.get(ALARMJUMP_CLOCK_KEY)) \
+            not in ALARMJUMP_CLOCK_VALUES:
+        errors.append("driver.steps[%d].args.%s: %r is not one of %s; the seam answers REJECTED "
+                      "alarmjump-clock-arg-invalid"
+                      % (index, ALARMJUMP_CLOCK_KEY, step_args.get(ALARMJUMP_CLOCK_KEY),
+                         "/".join(ALARMJUMP_CLOCK_VALUES)))
+    known = (ALARMJUMP_VESSEL_KEY, ALARMJUMP_PID_KEY, ALARMJUMP_JUMP_KEY, ALARMJUMP_CLOCK_KEY)
     extra = sorted(str(k) for k in step_args if k not in known)
     if extra:
         errors.append("driver.steps[%d].args: %s reads only %s, so %s would be silently ignored"
@@ -16547,6 +16557,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "alarmjump-target-arg-conflict": "driver-arg",
     "alarmjump-pid-arg-invalid": "driver-arg",
     "alarmjump-jump-arg-invalid": "driver-arg",
+    "alarmjump-clock-arg-invalid": "driver-arg",
+    "alarmjump-no-kac": "driver-gate",
     "alarmjump-no-alarm-clock": "driver-gate",
     "alarmjump-target-not-found": "driver-arg",
     "alarmjump-target-ambiguous": "driver-arg",
