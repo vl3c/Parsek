@@ -224,19 +224,22 @@ namespace Parsek
         /// <summary>
         /// Runs the changes of the rates that are due by <paramref name="ut"/>, each at its own time, the
         /// way the mod's dispatcher does, but at once. The dispatcher's entry goes first: left there, it
-        /// would run the first change again after the later ones. Returns how many ran.
+        /// would run the first change again after the later ones. Stops when a change stays due twice
+        /// running (the mod's step failed; once is its own way to ask for a second look). Returns how
+        /// many ran.
         /// </summary>
         internal static int WorkOffDueChanges(Members m, object module, double ut)
         {
             object processor = m.Processor.GetValue(module);
             int changes = 0;
-            for (; changes < MaxDueChanges; changes++)
+            for (int stuck = 0; changes < MaxDueChanges && stuck < 2; changes++)
             {
                 double next = (double)m.NextChangepoint.GetValue(processor);
                 if (!(next <= ut)) break;
                 m.Unregister.Invoke(null, new[] { module });
                 m.Changepoint.Invoke(module, new object[] { next });
                 m.CompleteWork.Invoke(module, null);
+                stuck = (double)m.NextChangepoint.GetValue(processor) > next ? 0 : stuck + 1;
             }
             return changes;
         }
@@ -266,8 +269,7 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited(Tag, "due-" + pid.ToString(ic), string.Format(ic,
                     "Due changes of rates worked off: pid={0} changes={1} from={2:F1} to={3:F1}", pid, changes, last, ut));
             }
-            if (changes == MaxDueChanges
-                && (double)m.NextChangepoint.GetValue(processor) <= ut)
+            if ((double)m.NextChangepoint.GetValue(processor) <= ut)
                 return SettleOutcome.ChangeDue;
             // The last change was due right now.
             if (!(ut > (double)m.LastUpdate.GetValue(processor)))

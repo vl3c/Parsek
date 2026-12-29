@@ -251,6 +251,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ADueChangeThatNeverGoes_IsTriedTwice()
+        {
+            // The fake leaves its next change where it is when nothing changed.
+            FakeModule module = Module(out List<ProtoPartSnapshot> ship);
+            module.P.nextChangepoint = 120.0;
+            Assert.Equal(BackgroundResourceBridge.SettleOutcome.ChangeDue, Settle(module, 100000.0));
+            Assert.Equal(new[] { "unregister", "change@120", "unregister", "change@120" }, module.Calls);
+        }
+
+        [Fact]
         public void MoreDueChangesThanOneSettleRuns_AWriteLeavesThemToTheMod()
         {
             FakeModule module = Module(out List<ProtoPartSnapshot> ship, rate: 0.5);
