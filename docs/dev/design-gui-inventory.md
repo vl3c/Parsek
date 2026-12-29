@@ -3,6 +3,15 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-29, a time jump stops at an alarm (owner ruling 2026-12-29, flight recorder
+design 14.6.1): one screen message joins, `Stopped at the alarm "<title>" (<span>)` (`Stopped at an
+alarm (<span>)` when it has no title), 5 s, in place of the jump's own message when it ended at an
+alarm (`JumpAlarmStop.AnnounceStop`). In the three dialogs that ask before a jump
+(`ParsekWarpToTimeConfirm` for a forward warp, `ParsekFastForwardConfirm`,
+`ParsekMissionWarpToWindowConfirm`) the sentence `Time will advance by <span>.` becomes `Time will
+advance by <span>, to the alarm "<title>" on the way.`, and the span is the one the jump will make. No new
+window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-28, a kerbal's own eyes in a watch (owner request, todo KERBAL-EYES-OUTSIDE,
 `docs/dev/design-far-watch.md` 7.11): wording only. The mode label and V message of the cabin view also
 name a kerbal on EVA or in an outside seat, `[EVA, Jebediah Kerman]` and `Camera: EVA, Jebediah Kerman`.

@@ -972,12 +972,14 @@ namespace Parsek
         /// predicted-tail continuity offset. With <paramref name="encodeEndAttitude"/> a segment without attitude data
         /// first takes the ghost's current pose as its orbital-frame rotation (encoded against
         /// world velocity and world radial, the recorder's contract), so the coast keeps the
-        /// attitude the ghost ended with. False when nothing was placed.
+        /// attitude the ghost ended with. A known <paramref name="endPose"/> says when that pose held: the ghost may
+        /// have been built long after its end. False when nothing was placed.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal bool TryPositionContinuationCoast(GameObject ghost, ref OrbitSegment segment,
             bool encodeEndAttitude, double ut, long cacheKey, string recordingId,
-            GhostPlaybackState state = null, IPlaybackTrajectory attitudeTraj = null, Recording next = null)
+            GhostPlaybackState state = null, IPlaybackTrajectory attitudeTraj = null, Recording next = null,
+            CoastEndPose endPose = default(CoastEndPose))
         {
             if (ghost == null || !TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
@@ -989,8 +991,9 @@ namespace Parsek
                 Vector3d worldVel;
                 try
                 {
-                    pos = orbit.getPositionAtUT(ut);
-                    worldVel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(ut));
+                    double poseUT = endPose.Known ? endPose.UT : ut;
+                    pos = orbit.getPositionAtUT(poseUT);
+                    worldVel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(poseUT));
                 }
                 catch (Exception ex)
                 {
@@ -999,8 +1002,17 @@ namespace Parsek
                 }
                 if (!ParsekFlight.IsFiniteVector3d(pos) || !ParsekFlight.IsFiniteVector3d(worldVel))
                     return false;
+                Vector3d radial = (pos - body.position).normalized;
+                // A pose fixed to the ground is drawn where the body has turned it since the end, so the
+                // orbit's directions at the end are turned along before the two are compared.
+                if (endPose.Known && endPose.TurnsWithBody
+                    && GhostPlaybackLogic.TryResolveTailPlanetTurn(body, endPose.UT - ut, out GhostPlaybackLogic.TailPlanetTurn sinceEnd))
+                {
+                    worldVel = (Vector3d)sinceEnd.ApplyVector((Vector3)worldVel);
+                    radial = (Vector3d)sinceEnd.ApplyVector((Vector3)radial);
+                }
                 segment.orbitalFrameRotation = TrajectoryMath.ComputeOrbitalFrameRotation(
-                    ghost.transform.rotation, worldVel, (pos - body.position).normalized);
+                    ghost.transform.rotation, worldVel, radial);
             }
             PositionGhostFromOrbit(ghost, segment, ut, cacheKey, recordingId, traj: null,
                 cacheContinuityOffset: false, attitudeTraj: attitudeTraj,
@@ -1061,6 +1073,25 @@ namespace Parsek
             place += OrbitJoinOffset(new OrbitJoinRequest { Rec = traj as Recording, PastEnd = true, Next = next },
                 segment, cacheKey, orbit, body, place, ut, ut);
             return ParsekFlight.IsFiniteVector3d(place);
+        }
+
+        /// <summary>
+        /// How far a coasting ship is from the player's ship (what the Watch controls judge its range by) and from
+        /// where the camera is anchored, the watched ghost or else the player's ship (what decides whether its model
+        /// is built). Without a player's ship both are the second. False when a place is not known.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal bool TryResolveCoastDistances(OrbitSegment segment, long cacheKey, double ut,
+            IPlaybackTrajectory traj, Recording next, out double toShip, out double toCamera)
+        {
+            toShip = toCamera = double.NaN;
+            Vector3d? anchor = ResolveCameraAnchorWorldPosition();
+            if (!anchor.HasValue || !TryResolveOrbitPlace(segment, cacheKey, ut, out Vector3d place, traj, next))
+                return false;
+            toCamera = Vector3d.Distance(place, anchor.Value);
+            Vessel ship = BorrowedFocus.FlownVessel();
+            toShip = ship != null ? Vector3d.Distance(place, ship.transform.position) : toCamera;
+            return !double.IsNaN(toShip) && !double.IsNaN(toCamera);
         }
 
         private bool TryGetOrbitForSegment(

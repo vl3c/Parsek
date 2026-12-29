@@ -387,7 +387,7 @@ namespace Parsek.Tests
             Assert.Contains("double poleTurn = afterAlone ? LegPoleTurnDegrees(rec, anchorSegments, segA, drawnAfter) : LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);", anchor);
             Assert.Contains("OrbitSegment drawnAfter = AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\");", anchor);
             Assert.Contains("TryConicWorldAtUT(drawnAfter, body,", anchor);
-            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
+            Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments, turnBackSeconds, flownHeadUT);",
                 ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
             string headPublish = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
@@ -399,7 +399,7 @@ namespace Parsek.Tests
             // The line and the head agree on which legs are laid on the orbit after them alone.
             foreach (string side in new[] { anchor, head })
                 Assert.Contains("bool afterAlone = turnBack.LeavesTheOrbitBefore(leg.startUT, segs[beforeIdx].startUT);", side);
-            Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))", headPublish);
+            Assert.Contains("out Vector3d anchored, turnBack, anchorSegments, turnBackSeconds, flownHeadUT))", headPublish);
 
             // The plain marker (option A) reads the same turn.
             string resolver = ReadSource("Source", "Parsek", "Controllers", "GhostMapPlacementResolver.cs");
