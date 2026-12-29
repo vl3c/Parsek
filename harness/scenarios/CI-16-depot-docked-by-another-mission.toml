@@ -36,6 +36,9 @@ tags = ["CI-16", "chain-interaction", "ghost-chain", "cross-tree", "map-render",
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
 injectedRecordings = "depot-docked-elsewhere"
 craft              = []
+# The host holds `ScenarioNewGameIntro tsComplete = False`: stock's first-visit introduction sets the `intro_TS` lock,
+# and WarpToUT is refused above 1x in the Tracking Station (run 2026-12-29_1848, INVALID). The stage step marks it seen.
+trackingStationIntroDone = true
 
 [driver]
 kind = "seam"
