@@ -26,8 +26,8 @@ tier = "operator"
 # burns, no coasts. (6) No retry, whose `op=reset` would clear the files. (7) Recording count pinned
 # at 0. (8) Tier: operator. (9) flight_efficiency.py after the first green flight.
 #
-# NEVER FLOWN (authored 2026-12-28).
-description = "AUTHORED 2026-12-28, never flown (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of Mk-33 1.3.2 without the Wild Blue plugins on modded-lights: every part stowed in every skin and every transforming one in its states (instrument gates gating, part verdicts report-only), then the landing light and the brake light of both landing gears beside the real ones."
+# FIRST FLIGHT 2026-12-29_1438: PASS attempt 1, 261 s.
+description = "LIVE-PROVEN 2026-12-29 (todo WILD-BLUE-LOOKS-ON-REPLAYS): part ghost parity of Mk-33 1.3.2 without the Wild Blue plugins on modded-lights: every part stowed in every skin and every transforming one in its states (instrument gates gating, part verdicts report-only), then the landing light and the brake light of both landing gears beside the real ones."
 instanceProfile = "modded-lights"
 tags = ["ingame-batch", "part-parity", "ghost-visual", "wild-blue", "modded-lights", "PP-154"]
 
