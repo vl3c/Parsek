@@ -438,6 +438,8 @@ namespace Parsek
             int chainCount = vesselsByChainPid.Count;
             int indexCount = vesselsByRecordingIndex.Count;
             int overlapInstanceCount = overlapInstanceVessels.Count;
+            // Ahead of the return below: a held ship that was refused has no vessel, and is asked again in the next scene.
+            ForgetHeldShips();
             if (chainCount == 0 && indexCount == 0 && overlapInstanceCount == 0)
             {
                 ParsekLog.VerboseRateLimited(Tag,
@@ -516,7 +518,6 @@ namespace Parsek
             ghostParkingConicLineHoldUntilUT.Clear();
             placedCarrierGhostPids.Clear();
             placedFinalPoseHoldPids.Clear();
-            ForgetHeldShips();
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();

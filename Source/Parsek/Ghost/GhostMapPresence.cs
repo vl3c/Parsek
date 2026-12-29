@@ -1115,6 +1115,8 @@ namespace Parsek
             if (rec == null && indexKey >= 0 && indexKey < committed.Count)
                 rec = committed[indexKey];
             if (rec == null)
+                rec = RecordingOfHeldShipGhost(vessel.persistentId);
+            if (rec == null)
             {
                 unresolved++;
                 return;

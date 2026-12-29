@@ -1,3 +1,5 @@
+// [ERS-exempt] The name of a held ship is looked up on any committed recording of its launch, superseded ones
+// included: every one of them carries the ship's shown name (physical-identity correlation).
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -57,12 +59,45 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The stand-in a held ship's map vessel is built from: its name, and the rewind save's copy for its type
-        /// icon. No recording id, because no recording draws it. Pure.
+        /// A recording of the held ship (<paramref name="pid"/>, <paramref name="launchGuid"/>), for its name only: it
+        /// carries every rename, the rewind save's copy does not. Null for a ship with no recording of its own, and
+        /// on any doubt about the launch, since a rename through it must never reach another ship. Pure.
         /// </summary>
-        internal static Recording BuildHeldShipStandIn(RewindVesselHold.Hold hold)
+        internal static Recording FindRecordingOfHeldShip(uint pid, string launchGuid, IReadOnlyList<Recording> rows)
         {
-            string name = hold.VesselName ?? hold.Snapshot?.GetValue("name");
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Recording rec = rows[i];
+                if (rec != null && !rec.IsDebris && rec.VesselPersistentId == pid
+                    && VesselLaunchIdentity.GuidsPositivelySameIdentity(rec.RecordedVesselGuid, launchGuid))
+                    return rec;
+            }
+            return null;
+        }
+
+        /// <summary>The recording that names the held ship ghost <paramref name="ghostPid"/> stands for, or null.</summary>
+        internal static Recording RecordingOfHeldShipGhost(uint ghostPid)
+        {
+            IReadOnlyList<RewindVesselHold.Hold> holds = RewindVesselHold.Holds;
+            for (int i = 0; i < holds.Count; i++)
+            {
+                ReFlyHoldEntry entry = holds[i]?.Entry;
+                if (entry != null && heldShipPids.Contains(entry.Pid)
+                    && vesselsByChainPid.TryGetValue(entry.Pid, out Vessel vessel)
+                    && !ReferenceEquals(vessel, null) && vessel.persistentId == ghostPid)
+                    return FindRecordingOfHeldShip(entry.Pid, entry.LaunchGuid, RecordingStore.CommittedRecordings);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The stand-in a held ship's map vessel is built from: its name (<paramref name="shownName"/> when one of its
+        /// recordings has it), and the rewind save's copy for its type icon. No recording id, because no recording
+        /// draws it. Pure.
+        /// </summary>
+        internal static Recording BuildHeldShipStandIn(RewindVesselHold.Hold hold, string shownName = null)
+        {
+            string name = shownName ?? hold.VesselName ?? hold.Snapshot?.GetValue("name");
             return new Recording
             {
                 RecordingId = null,
@@ -166,7 +201,9 @@ namespace Parsek
                     if (OrbitReseed.HasNonFiniteOrbitElement(orbit, out string nonFinite))
                         refusal = "orbit-not-finite " + nonFinite;
                     else
-                        vessel = BuildAndLoadGhostProtoVesselCore(BuildHeldShipStandIn(hold), orbit, body,
+                        vessel = BuildAndLoadGhostProtoVesselCore(
+                            BuildHeldShipStandIn(hold, FindRecordingOfHeldShip(
+                                pid, hold.Entry.LaunchGuid, RecordingStore.CommittedRecordings)?.VesselName), orbit, body,
                             string.Format(ic, "held ship pid={0}", pid),
                             pose.Landed ? "held-surface" : "held-orbit",
                             string.Format(ic, "firstClaimUT={0:F1} evidence={1}", hold.Entry.FirstClaimUT, hold.Entry.Evidence));

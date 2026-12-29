@@ -168,6 +168,9 @@ Source/Parsek/Ghost/GhostMapPresence.OverlapSampleClock.cs
 # A route ship on its circling orbit: a map store keyed by committed index, and the vessel pid of a
 # loop unit's member, whose index is a place in the raw committed list; same exemption.
 Source/Parsek/Ghost/GhostMapPresence.Circling.cs
+# HeldShips: finds the recording that names a ship a rewind holds, by pid and launch guid (physical-identity
+# correlation; any recording of the launch carries the shown name).
+Source/Parsek/Ghost/GhostMapPresence.HeldShips.cs
 Source/Parsek/Ghost/GhostPlaybackLogic.Circling.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs

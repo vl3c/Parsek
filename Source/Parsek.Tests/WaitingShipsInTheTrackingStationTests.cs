@@ -139,6 +139,26 @@ namespace Parsek.Tests
             Assert.Equal("Named in the copy", GhostMapPresence.BuildHeldShipStandIn(hold).VesselName);
         }
 
+        // catches: a held ship listed under its old name after a rename, or a rename that reaches a relaunch of the craft.
+        [Fact]
+        public void HeldShip_IsNamedByARecordingOfItsOwnLaunch()
+        {
+            const string a = "11111111111111111111111111111111", b = "22222222222222222222222222222222";
+            var rows = new List<Recording>
+            {
+                null,
+                new Recording { RecordingId = "other", VesselPersistentId = 77, RecordedVesselGuid = b, VesselName = "Other launch" },
+                new Recording { RecordingId = "unknown", VesselPersistentId = 77, VesselName = "No guid" },
+                new Recording { RecordingId = "piece", VesselPersistentId = 77, RecordedVesselGuid = a, IsDebris = true, VesselName = "Relay Debris" },
+            };
+            Assert.Null(GhostMapPresence.FindRecordingOfHeldShip(77, a, rows));
+            rows.Add(new Recording { RecordingId = "own", VesselPersistentId = 77, RecordedVesselGuid = a, VesselName = "Renamed" });
+            Recording found = GhostMapPresence.FindRecordingOfHeldShip(77, a, rows);
+            Assert.Equal("own", found?.RecordingId);
+            Assert.Null(GhostMapPresence.FindRecordingOfHeldShip(77, null, rows));
+            Assert.Equal("Renamed", GhostMapPresence.BuildHeldShipStandIn(Hold(), found.VesselName).VesselName);
+        }
+
         // catches: a click on a held ship's icon opening a box that says "Recording: unavailable".
         [Fact]
         public void HeldShip_HasNoPopup()
