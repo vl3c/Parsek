@@ -3,7 +3,7 @@ name = "modded-jnsq"
 baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
 instanceDir = "automation/modded-jnsq"   # created by CLONE
 
-# modded-jnsq = stock-minimal PLUS JNSQ, whose 32 planets and moons replace stock's: the install that
+# modded-jnsq = stock-minimal PLUS JNSQ, whose star, planets and moons (32) replace stock's: the install that
 # shows whether replays, loops and routes fit a system that is not stock's (todo
 # RESCALED-SYSTEMS-SUPPORT, owner go 2026-12-29). A profile of its own because every save flown on it
 # has other planets. ModularFlightIntegrator (a Kopernicus dependency) is the dev install's.

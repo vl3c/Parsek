@@ -11,7 +11,7 @@ namespace Parsek.Tests.LoopRules
     /// <para>Every number is the config's own (<c>GameData/JNSQ/JNSQ_Bodies/*.cfg</c>, https://github.com/Galileo88/JNSQ, version 0.10.2):
     /// the ones for a game without Principia, and Kerbin's start angle with <c>OffsetTime.cfg</c> applied. Mean anomalies in degrees
     /// (<c>meanAnomalyAtEpochD</c>) are written with <c>Deg</c>. What no config writes is worked out as <see cref="OuterPlanetsTable"/>
-    /// says; Minmus keeps the turn of its template. (The unreleased configs after 0.10.2 call Jool <c>Jool2</c>; the numbers are the same.)</para>
+    /// says. (The unreleased configs after 0.10.2 call Jool <c>Jool2</c>; the numbers are the same.)</para>
     /// </summary>
     internal static class JnsqTable
     {

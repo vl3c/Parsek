@@ -81,7 +81,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "pp168-docked1" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
-  # The second dock, 805592.05. Low over Minmus the warp is held down, so the way there is spent at the Space Center.
+  # The second dock, 805592.05. This low over Minmus the game warps at 1000x at most, so the way there is spent at the Space Center.
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "802064", maxRate = "100000" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "805194", maxRate = "1000" }, expect = "OK", budget = 120 },

@@ -11,7 +11,7 @@ id = "PP-165-jnsq-pad-and-commit"
 #
 # WHAT IT PROVES:
 #   1. JNSQ's space center stands at 91.8 degrees west on the equator, 17 degrees from stock's, and Parsek's pad and runway stand
-#      where the game puts a ship there, so ships left on that pad are put away and their replays hidden there.
+#      where the game puts a ship there. (What that place decides, ships left on the pad, is KSW-1's.)
 #   2. The 32 bodies fit together, and none has ground above the height up to which ghosts are kept over it.
 #   3. New recordings get split rules version 5 there (cut by the running system's own bodies), and the flight commits the
 #      four rows a kerbal's step out on the pad gives.
