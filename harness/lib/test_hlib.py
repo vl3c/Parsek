@@ -22906,6 +22906,8 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     # Two still parts (Engineer7500, EngineerChip), read, not swept.
                     "KerbalEngineer",
                     "EasyVesselSwitch",
+                    # Its motors turn beside their ghosts in PP-120's cells.
+                    "DockRotate",
                     # A decal alone in space explodes; the PartOverlays cells put them on a tank.
                     "Shabby", "ConformalDecals"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}

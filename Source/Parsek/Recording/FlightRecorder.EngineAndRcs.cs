@@ -116,16 +116,10 @@ namespace Parsek
             return result;
         }
 
-        internal static ulong EncodeEngineKey(uint pid, int moduleIndex)
-        {
-            return ((ulong)pid << 8) | (uint)moduleIndex;
-        }
+        internal static ulong EncodeEngineKey(uint pid, int moduleIndex) => PartModuleKey.Encode(pid, moduleIndex);
 
         internal static void DecodeEngineKey(ulong key, out uint pid, out int moduleIndex)
-        {
-            pid = (uint)(key >> 8);
-            moduleIndex = (int)(key & 0xFF);
-        }
+            => PartModuleKey.Decode(key, out pid, out moduleIndex);
 
         /// <summary>
         /// Emits synthetic EngineShutdown, RCSStopped, and RoboticMotionStopped events
