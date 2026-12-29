@@ -1,38 +1,38 @@
 # Plan: what the design review of 2026-12-23 left for Vlad to decide
 
-Status 2026-12-29: RESUMED by Vlad ("update this and tell me the bulletpoints that i should consider"). All 38
-items were compared again with main c0fbd8c63e, his rulings since 2026-12-23 and the todo. A first list went to him the
-same day (16:37 his time). On his word ("make sure to check the design documents but also the code with Opus agents in
-case there are discrepancies") six more agents then compared the design docs with the code, area by area; what they
-corrected here is marked "second check". Last, two Fable agents reviewed every suggestion critically, apart from each
-other, also on his word; their objections were checked against the code and changed items 4, 6, 7, 8, 9, 11, 13 to 16, 27,
-34 and 38. A second, corrected list went to him that evening. NOTHING marked **NEEDS VLAD'S DECISION** is approved,
-and nothing of it is built before he answers it.
+Status 2026-12-29: RESUMED by Vlad ("update this and tell me the bulletpoints that i should consider"). All 38 items
+were compared again with main c0fbd8c63e, his rulings since 2026-12-23 and the todo. A first list went to him the same
+day (16:37 his time). On his word ("make sure to check the design documents but also the code with Opus agents in case
+there are discrepancies") six more agents then compared the design docs with the code, area by area; what they corrected
+here is marked "second check". Last, two Fable agents reviewed every suggestion critically, apart from each other, also
+on his word; their objections were checked against the code and changed items 4, 6, 7, 8, 9, 11, 13 to 16, 27, 34 and
+38. A second, corrected list went to him that evening. NOTHING marked **NEEDS VLAD'S DECISION** is approved, and nothing
+of it is built before he answers it.
 
 The review read every design doc against the code as a player would live it (main 141c21762), and each finding was
-checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22.
-The bugs it found are fixed and merged (section 8). The tracking entry is todo DESIGN-REVIEW-2026-12-23; the ids
-below (S5-G1, X1-G2, ...) are the ones used there.
+checked a second time by a reviewer who did not write it (main e771fcc79). It was asked for by Vlad on 2026-12-22. The
+bugs it found are fixed and merged (section 8). The tracking entry is todo DESIGN-REVIEW-2026-12-23; the ids below
+(S5-G1, X1-G2, ...) are the ones used there.
 
 ## 0. How to use this plan
 
 1. Read each item against the design docs, his rulings and the code of that day once more before building it. He
    rejected one proposal of this review because it broke a rule he had already given (section 8).
-2. Write his answer into the item: replace the mark with `YES`, `NO` or `CHANGED: ...`, the date and his words. A
-   NO also goes into the owning design doc as a kept rule, so it is not filed again.
-3. Build a YES as its own PR: a test that fails on the old code first, the rule in player words in the design doc
-   that owns it, the user guide line, a lane where the change shows in the game. Items that share a function are
-   built together (named in the item).
+2. Write his answer into the item: replace the mark with `YES`, `NO` or `CHANGED: ...`, the date and his words. A NO
+   also goes into the owning design doc as a kept rule, so it is not filed again.
+3. Build a YES as its own PR: a test that fails on the old code first, the rule in player words in the design doc that
+   owns it, the user guide line, a lane where the change shows in the game. Items that share a function are built
+   together (named in the item).
 
 "Two opinions" (2026-12-23): two separate reviewers answered the question without seeing the first recommendation.
-"Fable" (2026-12-29): the two critical reviews of the whole plan.
-Sizes are estimates: S up to a day of agent work with tests, M several files with a lane, L a design of its own.
+"Fable" (2026-12-29): the two critical reviews of the whole plan. Sizes are estimates: S up to a day of agent work with
+tests, M several files with a lane, L a design of its own.
 
 ## 1. All items at a glance
 
-14 items need his answer (12 questions: 7 with 8 and 13 with 14 are one each), 4 are faults, 7 are texts, 3 stay as they are
-unless he objects, 10 are settled. "List" is the number in the SECOND message of 2026-12-29; the first one (16:37) had other
-numbers and called 7, 10 and 23 faults, which they are not.
+14 items need his answer (12 questions: 7 with 8 and 13 with 14 are one each), 4 are faults, 7 are texts, 3 stay as they
+are unless he objects, 10 are settled. "List" is the number in the SECOND message of 2026-12-29; the first one (16:37)
+had other numbers and called 7, 10 and 23 faults, which they are not.
 
 | No. | List | Question or topic | Ids | Recommended | Size | State |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -79,8 +79,8 @@ Items 5, 14, 15, 19 and 38 are one idea: what the player had or set is not lost 
 
 ## 2. Needs his decision
 
-What matters most to a player, best first (order of the second message): 38, 7 with 8, 20, 4, 6, 10, 14 with 13, 24, 5, and
-in one line each 15, 23, 34.
+What matters most to a player, best first (order of the second message): 38, 7 with 8, 20, 4, 6, 10, 14 with 13, 24, 5,
+and in one line each 15, 23, 34.
 
 ### 4. Free stand-ins without any rewind (S4-G2 and X1-G5)
 
@@ -89,20 +89,21 @@ in one line each 15, 23, 34.
 - Today: leave three kerbals on a station, never rewind, and Parsek still makes three free stand-ins. Leave those on a
   station too and they get stand-ins of their own (since 2026-12-23), and so on: free crew without end, also above the
   Astronaut Complex limit, because a kerbal and his stand-ins count as one (game actions design 9.13).
-- Proposed rule: a stand-in is given only while a saved flight still ahead takes a kerbal who would otherwise be home. When
-  that flight launches, an unused stand-in leaves; one who flew is greyed out, as he is today when the original comes home,
-  and can be fired. One who is flying at that moment finishes his flight first.
-- Why: "a free hired kerbal" was his own reason against stand-ins for tourists (2026-10-24), rescued kerbals (2026-11-30)
-  and kerbals not hired yet. Game actions design 9.4 gives them free because "the reservation is a Parsek artifact, not a
-  player choice"; a kerbal the player parks without a rewind is his choice. No dated ruling of his on it.
+- Proposed rule: a stand-in is given only while a saved flight still ahead takes a kerbal who would otherwise be home.
+  When that flight launches, an unused stand-in leaves; one who flew is greyed out, as he is today when the original
+  comes home, and can be fired. One who is flying at that moment finishes his flight first.
+- Why: "a free hired kerbal" was his own reason against stand-ins for tourists (2026-10-24), rescued kerbals
+  (2026-11-30) and kerbals not hired yet. Game actions design 9.4 gives them free because "the reservation is a Parsek
+  artifact, not a player choice"; a kerbal the player parks without a rewind is his choice. No dated ruling of his on
+  it.
 - For it: without any rewind a stand-in the player has trained is greyed out for good the day the original comes home.
 - Against: careers that lean on the extra crew lose the unused ones. Those already seated or flown stay.
-- DROPPED: the second half, a stand-in with the level of his kerbal (X1-G5). The two reviewers of 2026-12-23 were for it,
-  both Fable reviews against: it is the same veteran twice on the same days, once more with each rewind, and it needs a
-  hidden "borrowed" mark. Design 9.4 stays: "0 XP (level 0), as with any new kerbal."
-- For the build: the launch of a saved flight becomes a moment that matters again, and the clock passes crew rows without
-  a recalculation in flight (game actions design, todo LEDGER-CLOCK-CROSSING-STALL): take the stand-in out at the next
-  recalculation. None for a launch that is seconds away (a rewind lands 15 s before it).
+- DROPPED: the second half, a stand-in with the level of his kerbal (X1-G5). The two reviewers of 2026-12-23 were for
+  it, both Fable reviews against: it is the same veteran twice on the same days, once more with each rewind, and it
+  needs a hidden "borrowed" mark. Design 9.4 stays: "0 XP (level 0), as with any new kerbal."
+- For the build: the launch of a saved flight becomes a moment that matters again, and the clock passes crew rows
+  without a recalculation in flight (game actions design, todo LEDGER-CLOCK-CROSSING-STALL): take the stand-in out at
+  the next recalculation. None for a launch that is seconds away (a rewind lands 15 s before it).
 - Code: `KerbalsModule.Roster.cs` (`ApplyToRoster`, `TryCreateGeneratedStandIn`), `KerbalsModule.HoldClock.cs`,
   `KerbalsModule.Walk.cs`. Design: game actions doc 9.3 (row STRANDED), 9.4, 9.11, 9.13 and the table at its top; user
   guide "crew" (line 138) and 394, 474, 486. Size: M.
@@ -111,11 +112,11 @@ in one line each 15, 23, 34.
 
 **NEEDS VLAD'S DECISION** (changes his ruling of 2026-10-07)
 
-- Today: a route filled a ship, the ship flew to Duna, the player rewinds to before the delivery. When the ship
-  comes back, the delivered fuel is taken out, down to zero, also what it had already burned. It can come back with
-  a crew and empty tanks. Nothing tells the player. Stored parts a route brought stay aboard.
-- Proposed rule: cargo from the Space Center or a mine stays in the ship. Only cargo from a depot is taken out,
-  because the rewind gave it back to the depot, and one message says so.
+- Today: a route filled a ship, the ship flew to Duna, the player rewinds to before the delivery. When the ship comes
+  back, the delivered fuel is taken out, down to zero, also what it had already burned. It can come back with a crew and
+  empty tanks. Nothing tells the player. Stored parts a route brought stay aboard.
+- Proposed rule: cargo from the Space Center or a mine stays in the ship. Only cargo from a depot is taken out, because
+  the rewind gave it back to the depot, and one message says so.
 - Simpler rule: "a ship comes back as its flight left it", nothing is ever taken out. Depot cargo can then exist twice
   after a rewind, as stored parts already do. Three of the four reviewers keep the split, one prefers this one.
 - Why: free cargo comes from nowhere, so there is nothing to give back. Routes are free since 2026-10-21.
@@ -123,12 +124,11 @@ in one line each 15, 23, 34.
   protect committed recordings, not route money".
 - Rare: it needs a ship a route feeds, a later saved flight of it, and a rewind to before the delivery.
 - Not given twice (second check, by reading): a run flown again while the ship is still a ghost is held and used up
-  (`RouteEndpointResolver.IsHeldForSavedFlight`, `HoldDeliveryForSavedFlight`). The one double case is a recording
-  whose tail
-  was trimmed: the ship comes back earlier than its snapshot was taken. So a run dated AFTER the recording's CURRENT end is
-  still taken out. A row whose route is gone, a row of an old save (it stores no kind of origin), and a route that loads
-  something on the way count as not free. The taking out ignores the tank switch: it undoes a delivery. Prove these in
-  tests.
+  (`RouteEndpointResolver.IsHeldForSavedFlight`, `HoldDeliveryForSavedFlight`). The one double case is a recording whose
+  tail was trimmed: the ship comes back earlier than its snapshot was taken. So a run dated AFTER the recording's
+  CURRENT end is still taken out. A row whose route is gone, a row of an old save (it stores no kind of origin), and a
+  route that loads something on the way count as not free. The taking out ignores the tank switch: it undoes a delivery.
+  Prove these in tests.
 - Code: `ChainTipRouteCargo.cs` (`ComputeAdjustment`, `CaptureRetiredRouteCargo`), `RetiredRouteCargo.cs` (the row
   stores no origin kind today). Since 2026-12-23 the origin pays at each stop only for what lands (`RouteRunCargo`):
   read that first. The user guide does not say that tanks are emptied. Size: S to M.
@@ -137,56 +137,55 @@ in one line each 15, 23, 34.
 
 **NEEDS VLAD'S DECISION** on the price; the rule completes his ruling of 2026-11-30 (rewind design 1.8)
 
-- Today: a kerbal dies in a crash, respawns and flies again. The player re-flies the crash and saves him. He is now
-  in two places, and the later ship comes back with an empty seat. By reading, the same can happen to a kerbal a
-  crew mod took out of a ship alive (possible since 2026-12-28).
-- Proposed rule: once a kerbal who was aboard at the separation has flown a later saved flight outside that piece's
-  own branch, the piece can no longer be re-flown. It leaves the list like every sealed flight; the hover of the Re-Fly
+- Today: a kerbal dies in a crash, respawns and flies again. The player re-flies the crash and saves him. He is now in
+  two places, and the later ship comes back with an empty seat. By reading, the same can happen to a kerbal a crew mod
+  took out of a ship alive (possible since 2026-12-28).
+- Proposed rule: once a kerbal who was aboard at the separation has flown a later saved flight outside that piece's own
+  branch, the piece can no longer be re-flown. It leaves the list like every sealed flight; the hover of the Re-Fly
   column names the reason (S5-G5).
-- Why: "if I interact with a mission vessel or kerbal [...] they're fate is sealed on the timeline" (2026-11-30).
-  Rule 1 of 1.8 lists contacts only, not "flies again"; game actions design 9.1 says no kerbal exists twice.
-- Price, larger than first said: with respawn on, the game's default in Easy and Normal (2 hours), most crewed crashes close
-  as soon as their pilot flies the next saved flight, also in saves of today. "Fly the stage again" is the way out his
-  ruling
-  of 2026-11-21 names for a dead crew; it then lasts only that long.
+- Why: "if I interact with a mission vessel or kerbal [...] they're fate is sealed on the timeline" (2026-11-30). Rule 1
+  of 1.8 lists contacts only, not "flies again"; game actions design 9.1 says no kerbal exists twice.
+- Price, larger than first said: with respawn on, the game's default in Easy and Normal (2 hours), most crewed crashes
+  close as soon as their pilot flies the next saved flight, also in saves of today. "Fly the stage again" is the way out
+  his ruling of 2026-11-21 names for a dead crew; it then lasts only that long.
 - Softer rule: the Re-Fly stays open, but it cannot be saved while a kerbal would be missing for a later saved flight of
-  his. He must be home before that flight starts; the Re-Fly question names him and the date. The merge already refuses a
-  Re-Fly that kills such a kerbal (rewind design 2.12, rule 5). Against: the refusal can come after an hour of flying.
+  his. He must be home before that flight starts; the Re-Fly question names him and the date. The merge already refuses
+  a Re-Fly that kills such a kerbal (rewind design 2.12, rule 5). Against: the refusal can come after an hour of flying.
 - Three of the four reviewers are for closing it, one for the softer rule.
 - User guide 106 ("A flight whose only losses were crew or reputation stays re-flyable") changes with a yes.
 - PR 3984 (2026-12-28) fixed another case: the crew of the mission's OTHER ships stays alive during a Re-Fly.
-- Code: one more claim kind in `SlotInteractionSeal.cs`; keep it computed, not written into the save, at first. The softer
-  rule: the dominance check in `MergeDialog`. Size: S to M.
+- Code: one more claim kind in `SlotInteractionSeal.cs`; keep it computed, not written into the save, at first. The
+  softer rule: the dominance check in `MergeDialog`. Size: S to M.
 
 ### 7 and 8. Where a ship comes back when something is in the way (S2-G2)
 
 **NEEDS VLAD'S DECISION**, one question (it replaces his ruling of 2026-09-23 for landers)
 
 - Today, 7: near the player, a lander that comes back to a taken spot is not placed until the next scene load, and
-  nothing says so: its last recording starts at touchdown, so the walk back along its path has nowhere to go. After a scene
-  load the same lander is put 15 m aside, so the result depends on whether one happened.
-- Today, 8: a vehicle that ends within 15 m of a ship of another mission is put aside, or near the player walked back when
-  its box plus 5 m is not free. Two base modules 6 m apart come back 15 m apart. The recorded layout of one flight is
-  exempt, and since 2026-12-29 (PR 4061) a ship that touched the one it stood on.
+  nothing says so: its last recording starts at touchdown, so the walk back along its path has nowhere to go. After a
+  scene load the same lander is put 15 m aside, so the result depends on whether one happened.
+- Today, 8: a vehicle that ends within 15 m of a ship of another mission is put aside, or near the player walked back
+  when its box plus 5 m is not free. Two base modules 6 m apart come back 15 m apart. The recorded layout of one flight
+  is exempt, and since 2026-12-29 (PR 4061) a ship that touched the one it stood on.
 - Proposed rule: a ship comes back exactly where it stood. Only when something stands in that very place is it put down
   beside it, never left out.
 - For it: "Every ship a flight left behind comes back at the end of that flight" (flight recorder design, "What a rewind
   changes", owner rulings 2026-10-22 and 10-24; user guide line 350), and his words of 2026-12-28 for a ship standing on
   another: "just like stock does when it loads a saved game".
-- Against: "an exhausted walkback abandons the spawn" is his ruling of 2026-09-23 (design 13.7: "For a lander this is the
-  usual outcome, not a rare one"), and the text written after his word of 2026-12-28 keeps it. A lander put 15 m aside on a
-  slope can tip over; the nearest level spot must be looked for.
+- Against: "an exhausted walkback abandons the spawn" is his ruling of 2026-09-23 (design 13.7: "For a lander this is
+  the usual outcome, not a rare one"), and the text written after his word of 2026-12-28 keeps it. A lander put 15 m
+  aside on a slope can tip over; the nearest level spot must be looked for.
 - Must keep: two deliveries to one spot stay apart. They do: their shapes cut into each other.
-- For the build, two ways. (a) The note of PR 4061 also names near ships that did not touch; works only for new recordings,
-  and one ship put aside makes every neighbour "moved", so a parked rover can scatter a base. (b) Test the ship's own shape
-  without the 5 m margin (a small one stays, because an open arm is not in the box); works for old recordings too and does
-  not spread. Prefer (b), and keep the note for ships that touch. Two modules that load that close can jump: look in
-  the game.
+- For the build, two ways. (a) The note of PR 4061 also names near ships that did not touch; works only for new
+  recordings, and one ship put aside makes every neighbour "moved", so a parked rover can scatter a base. (b) Test the
+  ship's own shape without the 5 m margin (a small one stays, because an open arm is not in the box); works for old
+  recordings too and does not spread. Prefer (b), and keep the note for ships that touch. Two modules that load that
+  close can jump: look in the game.
 - Near the player the 15 m side step of 13.4 does not see loaded ships, so each new spot must also pass the box check.
 - All four reviewers are for both halves.
 - Code: `VesselSpawner.EndOfRecording.cs` (the walkback and `SpawnAbandoned`), `SpawnCollisionDetector.cs`,
-  `CoexistingTreeSiblingSpawn.cs`, `StandingShipCapture.cs`, `ParsekKSC.cs`. Design: flight recorder 4.11, 13.4, 13.7; user
-  guide 534. The "Spawn blocked" text S2-G6 becomes true with it. Size: M.
+  `CoexistingTreeSiblingSpawn.cs`, `StandingShipCapture.cs`, `ParsekKSC.cs`. Design: flight recorder 4.11, 13.4, 13.7;
+  user guide 534. The "Spawn blocked" text S2-G6 becomes true with it. Size: M.
 
 ### 10. A station visit leaves an unfinished flight (S5-G2)
 
@@ -195,17 +194,17 @@ in one line each 15, 23, 34.
 - Today: after a station visit your own ship, left in orbit, stands under Unfinished Flights as the piece you left
   behind, or the station does, whichever KSP does not keep active at the undock. Both are seen in committed saves. Since
   2026-12-27 such an entry no longer keeps a flight off the route list.
-- Proposed rule: after two ships that came up on different launches undock, neither is listed for staying in orbit, only for
-  crashing, still falling, or a landing Parsek only predicted. For two pieces of one launch today's rule stays.
+- Proposed rule: after two ships that came up on different launches undock, neither is listed for staying in orbit, only
+  for crashing, still falling, or a landing Parsek only predicted. For two pieces of one launch today's rule stays.
 - For it: rewind design 1.3, "routine dockings, and safe returns are excluded by default".
-- Against: rewind design 11, "The Seal button is the design's answer. Do not re-introduce voluntary-action heuristics", and
-  the research note behind it: "the player Seals it. One-click cleanup. Acceptable per user direction." Lost with a yes:
-  going back to the moment a satellite is let go that came up on another launch than its carrier. The satellite itself is a
-  real ship either way.
+- Against: rewind design 11, "The Seal button is the design's answer. Do not re-introduce voluntary-action heuristics",
+  and the research note behind it: "the player Seals it. One-click cleanup. Acceptable per user direction." Lost with a
+  yes: going back to the moment a satellite is let go that came up on another launch than its carrier. The satellite
+  itself is a real ship either way.
 - Close to a fault: which launch a ship came from is a fact, not a guess about what the player meant.
-- For the build: entries of today's saves stay until sealed. A ship put together in orbit from two launches that lets its
-  lander go at Duna does not list the lander; it is a real ship and shows Fly. The rewind point is still written at such an
-  undock, because the crash is not known yet. A station built from several launches shares one with the tug that
+- For the build: entries of today's saves stay until sealed. A ship put together in orbit from two launches that lets
+  its lander go at Duna does not list the lander; it is a real ship and shows Fly. The rewind point is still written at
+  such an undock, because the crash is not known yet. A station built from several launches shares one with the tug that
   brought its last module; use the root part's launch of each half.
 - All four reviewers agree with the rule.
 - Code: `RewindPointAuthor.cs` (`ResolveFocusSlotIndex`), `UnfinishedFlightClassifier.cs`. Design 1.1, 1.3, 2.3, 4.5,
@@ -219,36 +218,37 @@ in one line each 15, 23, 34.
   for good, although the ship they were set for returns on its day with its planned manoeuvre.
 - Today, 13: FF, a mission's "Warp to..." and Warp to time jump over an alarm; it rings after the jump. The user guide
   says so since 2026-12-23 (line 355).
-- Proposed rule, 14: a rewind loses no alarm. The list holds the alarms of the old save and the ones the player has now, at
-  once. An alarm tied to a ship that is not back yet waits for it and is pointed at it when it returns. F9 and Load stay as
-  the game has them.
+- Proposed rule, 14: a rewind loses no alarm. The list holds the alarms of the old save and the ones the player has now,
+  at once. An alarm tied to a ship that is not back yet waits for it and is pointed at it when it returns. F9 and Load
+  stay as the game has them.
 - Changed by both Fable reviews: the first wording, "each alarm comes back on the day it was set", copied the rule for
-  maps and discoveries (2026-12-23). An alarm is the player's own note, like a rename or a setting, not a find; knowing it
-  early gives nothing away. It needed a noted set-date and a memory of deletions, and a jump would have passed an alarm
-  that was not back yet without a word. An alarm that is in both lists is taken as it is now; one the player deleted after
-  that save was made comes back, as it does today.
+  maps and discoveries (2026-12-23). An alarm is the player's own note, like a rename or a setting, not a find; knowing
+  it early gives nothing away. It needed a noted set-date and a memory of deletions, and a jump would have passed an
+  alarm that was not back yet without a word. An alarm that is in both lists is taken as it is now; one the player
+  deleted after that save was made comes back, as it does today.
 - Proposed rule, 13: one line in the existing question names the first alarm the jump passes and how many more follow.
 - Other way for 13: the jump ends at the first alarm that is set to stop warp, which is the game's default for an alarm
-  (`AlarmActions`). His rulings treat a jump as warp for routes and crashes. Costs a second click for the rest of the way.
+  (`AlarmActions`). His rulings treat a jump as warp for routes and crashes. Costs a second click for the rest of the
+  way.
 - Real Spawn Control and Warp to Spawn ask nothing before a jump, so they stay silent.
-- For the build: the game ties an alarm to the ship's craft number, not to the launch: keep the launch id too, and set the
-  new number before the ship loads, or a manoeuvre alarm loses its node. Kerbal Alarm Clock keeps its own list: a second
-  step, when someone asks for it.
-- Code: the stock `AlarmClockScenario` node (`GetNextAlarm`); `RewindLauncher.cs` already edits the save it goes back to;
-  `TimeJumpManager.ShipLosses.cs`, `WarpToTimeController.cs`, `MissionsWindowUI.Interact.cs`,
+- For the build: the game ties an alarm to the ship's craft number, not to the launch: keep the launch id too, and set
+  the new number before the ship loads, or a manoeuvre alarm loses its node. Kerbal Alarm Clock keeps its own list: a
+  second step, when someone asks for it.
+- Code: the stock `AlarmClockScenario` node (`GetNextAlarm`); `RewindLauncher.cs` already edits the save it goes back
+  to; `TimeJumpManager.ShipLosses.cs`, `WarpToTimeController.cs`, `MissionsWindowUI.Interact.cs`,
   `RecordingsTableUI.RewindColumns.cs`. Size: M and S.
 
 ### 15. A route comes back paused after a plain rewind (S7-G2)
 
-**DECIDED FOR A RE-FLY (owner, 2026-12-27: "yes", it comes back running if it was running). The plain rewind STILL
-NEEDS VLAD'S DECISION.**
+**DECIDED FOR A RE-FLY (owner, 2026-12-27: "yes", it comes back running if it was running). The plain rewind STILL NEEDS
+VLAD'S DECISION.**
 
 - Today: rewind to before a route was created and it returns on its date, paused. The message says "available again and
   paused". A route made before that date comes back as it was in the save of that date.
-- Proposed rule: the same as after a Re-Fly: running or paused, as the player left it. (An F9 is not part of it: it takes
-  the routes from the save it loads, ruling 2026-10-19, logistics 10.6.)
-- Against: it owes its runs from its date on, so one long jump can empty a depot while the depot's refinery makes nothing
-  (item 2). Today the pause prevents that.
+- Proposed rule: the same as after a Re-Fly: running or paused, as the player left it. (An F9 is not part of it: it
+  takes the routes from the save it loads, ruling 2026-10-19, logistics 10.6.)
+- Against: it owes its runs from its date on, so one long jump can empty a depot while the depot's refinery makes
+  nothing (item 2). Today the pause prevents that.
 - All four reviewers are for it.
 - Code: `RouteRewindClassifier.ReconcileStoreAtRewind` (`runningRoutesRunWhenBack`), `RouteLoadReconcile.cs`,
   `RouteStore.MaterializeDueDormantRoutes`. Design: logistics 10.6. Size: S.
@@ -257,20 +257,19 @@ NEEDS VLAD'S DECISION.**
 
 **NEEDS VLAD'S DECISION**
 
-- Today: a kerbal a saved flight names can never be fired, and the text names an end date long past. Without any
-  rewind too. Careers at the crew limit cannot make room.
-- Proposed rule: a kerbal who is home and whom no saved flight still ahead needs can be fired. The dismissal stays
-  on the timeline on its date, and after a rewind to before it the kerbal is there again.
+- Today: a kerbal a saved flight names can never be fired, and the text names an end date long past. Without any rewind
+  too. Careers at the crew limit cannot make room.
+- Proposed rule: a kerbal who is home and whom no saved flight still ahead needs can be fired. The dismissal stays on
+  the timeline on its date, and after a rewind to before it the kerbal is there again.
 - Why: his ruling of 2026-12-22 lets a stand-in who flew be fired; the dated dismissal is 2026-10-28 (game actions
   design 9.12.1). The block is a builder's choice of 2026-09-23, and its reason ("committed flights naming a kerbal the
   roster no longer has") is answered two lines above it in 9.12: ghosts need no roster entry, and a rewind has him back.
-- For the build: a Re-Fly of one of his flights can carry him past the dismissal date. The rule: a dismissal inside a flight
-  takes effect when he is home (the code already waits and tries again). Test it first: 9.12.1 assumes that a
-  dismissed kerbal
-  is on no saved flight. If No: drop the date from the text.
+- For the build: a Re-Fly of one of his flights can carry him past the dismissal date. The rule: a dismissal inside a
+  flight takes effect when he is home (the code already waits and tries again). Test it first: 9.12.1 assumes that a
+  dismissed kerbal is on no saved flight. If No: drop the date from the text.
 - Both Fable reviews: high value, careers at 5 or 12 kerbals are stuck.
-- Code: `KerbalsModule.Queries.cs` (`ShouldBlockDismissal`), `ReservationExplanation.cs`. Guide 394, 486; design
-  9.12, 14.4. Build it with the Kerbals window text S4-G6. Size: S.
+- Code: `KerbalsModule.Queries.cs` (`ShouldBlockDismissal`), `ReservationExplanation.cs`. Guide 394, 486; design 9.12,
+  14.4. Build it with the Kerbals window text S4-G6. Size: S.
 
 ### 23. A flight that only took cargo becomes a route (S8-G4)
 
@@ -278,41 +277,41 @@ NEEDS VLAD'S DECISION.**
 
 - Today: a flight that only took fuel from a station is offered as a route; each run drains the station and nothing
   arrives. Offered more often since 2026-12-27, because the offer comes right at the save.
-- Proposed rule: only loads: no offer. The last stop only loads: offered cut at the last delivery. Routes that exist keep
-  running.
-- For it: "the point of supply routes is to keep it topped up" (owner, 2026-12-24 11:02); a trimmed route already refuses
-  such an end ("A route must end at a stop that receives cargo").
-- Against: logistics design 6.8 says "The untrimmed route [...] is not checked and builds as before", 19.3 row 5 says "Such
-  a route takes cargo from the depot every run and gives nothing back", and 19.4 M3 calls a pickup-only route eligible.
-  `done/plans/plan-routes-1-0-6.md` T4.1 (2026-12-19) left it as his question.
-- Both Fable reviews agree: the lines that allow it were written when a recovery paid. A pair whose way back only loads can
-  no longer be linked.
+- Proposed rule: only loads: no offer. The last stop only loads: offered cut at the last delivery. Routes that exist
+  keep running.
+- For it: "the point of supply routes is to keep it topped up" (owner, 2026-12-24 11:02); a trimmed route already
+  refuses such an end ("A route must end at a stop that receives cargo").
+- Against: logistics design 6.8 says "The untrimmed route [...] is not checked and builds as before", 19.3 row 5 says
+  "Such a route takes cargo from the depot every run and gives nothing back", and 19.4 M3 calls a pickup-only route
+  eligible. `done/plans/plan-routes-1-0-6.md` T4.1 (2026-12-19) left it as his question.
+- Both Fable reviews agree: the lines that allow it were written when a recovery paid. A pair whose way back only loads
+  can no longer be linked.
 - Code: `RouteAnalysisEngine.cs` (`CheckWindowDirections`); the pickup texts of the Logistics window. Size: S.
 
 ### 24. How far a station may drift (S8-G6)
 
 **NEEDS VLAD'S DECISION** (his limits of 2026-12-10, distance, and 2026-12-12, speed, judge the same push differently)
 
-- Today: a route holds when its station is more than about 500 m off its recorded orbit in low Kerbin orbit (that is
-  a push of 0.4 m/s) or more than 2 m/s (round small moons 2% of its speed) different in speed. A push of 1.3 m/s,
-  one ordinary undock from a light station, passes the second and can fail the first, depending on where in the orbit it
+- Today: a route holds when its station is more than about 500 m off its recorded orbit in low Kerbin orbit (that is a
+  push of 0.4 m/s) or more than 2 m/s (round small moons 2% of its speed) different in speed. A push of 1.3 m/s, one
+  ordinary undock from a light station, passes the second and can fail the first, depending on where in the orbit it
   happens. He chose 2 m/s for the speed knowing that the distance limit stayed.
 - Proposed rule: one limit of 2 m/s for both, about 2.5 km in low Kerbin orbit. Show how far off it is (S7-G4).
 - Why now: since 2026-12-24 the push of the recorded flight itself does not count, and the route's ship is aimed at
   where the station is, so the reason for a tight distance limit is mostly gone. Loops do not stop for it at all.
 - Later, his to consider: no limit at all, as for loops, as long as the coast can be aimed. Not now.
 - Against: no lane has flown the aimed coast with a large push. One that pushes a station by 1.5 m/s must prove it.
-- Code: `StationOrbitMatch.cs` (`StationMoveToleranceDeltaV`). Rules: route-and-loop-rules.md "When a station counts
-  as moved". Size: S.
+- Code: `StationOrbitMatch.cs` (`StationMoveToleranceDeltaV`). Rules: route-and-loop-rules.md "When a station counts as
+  moved". Size: S.
 
 ### 34. A lost depot's route and a base built later (S7-G6)
 
 **NEEDS VLAD'S DECISION** (moved here from "stays as it is": his words say the opposite of the game)
 
-- Today: when a depot on the ground is lost, any suitable ship within 100 m takes its route over, one built later included,
-  and a message names it. Since 2026-12-29 a base that was only driven away keeps its route (PR 4018).
-- His words of 2026-12-13: a lost depot is never replaced by a ship launched after the route was recorded. It was not built,
-  because it "would refuse that rebuilt base too" (logistics 10.1, "to be confirmed by the owner").
+- Today: when a depot on the ground is lost, any suitable ship within 100 m takes its route over, one built later
+  included, and a message names it. Since 2026-12-29 a base that was only driven away keeps its route (PR 4018).
+- His words of 2026-12-13: a lost depot is never replaced by a ship launched after the route was recorded. It was not
+  built, because it "would refuse that rebuilt base too" (logistics 10.1, "to be confirmed by the owner").
 - Proposed rule: keep the game's: replacing a base on the same spot is ordinary play, and a new route would be needed
   otherwise.
 - Against: the same holds for the place a route loads at, so a ship that happens to stand there is drained.
@@ -321,14 +320,15 @@ NEEDS VLAD'S DECISION.**
 ### 38. Ships that wait for a saved flight look lost
 
 **NEEDS VLAD'S DECISION** (would replace his ruling of 2026-10-22: "hidden outside flight until its committed flight's
-own ghost appears"; the newer one of 2026-11-29, "every visible ghost keeps a Tracking Station row", points the other way)
+own ghost appears"; the newer one of 2026-11-29, "every visible ghost keeps a Tracking Station row", points the other
+way)
 
-- Today (corrected by the second check): after a rewind, a ship that waits for a saved flight is not in the Tracking Station
-  and not at the Space Center, in orbit or on the ground. In flight it is drawn. One exception: a ship in orbit whose last
-  flight is itself being replayed keeps its icon until its next flight.
-- Proposed rule: it is listed in the Tracking Station as a ghost, in orbit or on the ground, and a relay among them keeps
-  relaying there (this ends the gap he accepted on 2026-11-16: a listed relay without links looks broken). No "held until"
-  text, no new control; Fly, Recover and Delete are already held for such ships.
+- Today (corrected by the second check): after a rewind, a ship that waits for a saved flight is not in the Tracking
+  Station and not at the Space Center, in orbit or on the ground. In flight it is drawn. One exception: a ship in orbit
+  whose last flight is itself being replayed keeps its icon until its next flight.
+- Proposed rule: it is listed in the Tracking Station as a ghost, in orbit or on the ground, and a relay among them
+  keeps relaying there (this ends the gap he accepted on 2026-11-16: a listed relay without links looks broken). No
+  "held until" text, no new control; Fly, Recover and Delete are already held for such ships.
 - The Space Center markers are the same case; build them only if it is cheap.
 - Both Fable reviews: yes, one of them as the most important item of all.
 - Why: a station or base that is missing looks lost, and in flight the same ship is there.
@@ -345,19 +345,16 @@ The new faults of section 7 belong here too.
 
 ### 19. A ship recovered years later is missing until that day (S2-G4)
 
-- Today: go back to before a ship's flight ended, and a ship that is recovered or terminated later is missing in
-  flight and on
-  the map from the end of its flight until that day, and relays nothing. (Go back to after its flight ended, and
-  flight draws
-  it until that day, but it relays nothing either: section 7.) The Tracking Station keeps it only in orbit. A ship with a
-  later saved FLIGHT is kept since 2026-12-29 (PRs 4050, 4051, 4065).
-- Broken rule: "a ship terminated in the Tracking Station exists until the termination UT and then disappears, exactly like
-  a ship recovered later" (owner ruling Q2, 2026-12-11, `done/todo-and-known-bugs-v12.md`; flight recorder design 4.12).
-- Fix: the same standing or coasting ghost waits for the removal date as it waits for the next flight, and relays
-  until then.
-  A flight scene opened in the middle of the wait shows nothing (known limit of PR 4051). Here the wait can last
-  years, so that
-  must be solved in the same PR. A route to such a ship reads "lost", not "held".
+- Today: go back to before a ship's flight ended, and a ship that is recovered or terminated later is missing in flight
+  and on the map from the end of its flight until that day, and relays nothing. (Go back to after its flight ended, and
+  flight draws it until that day, but it relays nothing either: section 7.) The Tracking Station keeps it only in orbit.
+  A ship with a later saved FLIGHT is kept since 2026-12-29 (PRs 4050, 4051, 4065).
+- Broken rule: "a ship terminated in the Tracking Station exists until the termination UT and then disappears, exactly
+  like a ship recovered later" (owner ruling Q2, 2026-12-11, `done/todo-and-known-bugs-v12.md`; flight recorder design
+  4.12).
+- Fix: the same standing or coasting ghost waits for the removal date as it waits for the next flight, and relays until
+  then. A flight scene opened in the middle of the wait shows nothing (known limit of PR 4051). Here the wait can last
+  years, so that must be solved in the same PR. A route to such a ship reads "lost", not "held".
 - Code: `ParsekPlaybackPolicy.cs`, `ParsekPlaybackPolicy.ContinuationCoast.cs`, `GhostCommNet.cs`; the rule exists in
   `GhostMapPresence.SourceResolution.cs`. With item 38. Size: M.
 
@@ -369,12 +366,14 @@ The new faults of section 7 belong here too.
   burn's start"; docked is one of the stays it names. (The second check called it a reading, both Fable reviews say
   build it.)
 - Fix: Docked ends at the undock or at the next section the flight would have without the dock (a burn that leaves, a
-  capture, a new body, a landing). A dock made during a transfer is an event of that transfer. A small orbit change by a tug
-  stays inside Docked. A docked stay in orbit gets its full ellipse on the map. The hover says that two ships fly together.
-- No saved recording is cut again: the split rules and the loop timing do not read this grouping. The Trim window has its
-  own docked rows.
+  capture, a new body, a landing). A dock made during a transfer is an event of that transfer. A small orbit change by a
+  tug stays inside Docked. A docked stay in orbit gets its full ellipse on the map. The hover says that two ships fly
+  together.
+- No saved recording is cut again: the split rules and the loop timing do not read this grouping. The Trim window has
+  its own docked rows.
 - Careful: the `MapLineGroups` and `MissionPhaseAnalyzer` tests pin today's shape; `RewatchJumpRows.cs` treats a Docked
-  section as an arrival with a 30 s lead, keep that. The map draws one Profile section at a time: look at it in the game.
+  section as an arrival with a 30 s lead, keep that. The map draws one Profile section at a time: look at it in the
+  game.
 - Code: `MissionPhaseAnalyzer.Grouping.cs` (`ApplyDockMarks`), `MissionProfileBuilder.Rows.cs`, `MapLineGroups.cs`.
   Design: mission profile 3.1, 4.3, 4.5; map lines G7. Size: M.
 
@@ -390,8 +389,9 @@ The new faults of section 7 belong here too.
 
 - Today: in flight, a looped ship that docks with a ship of another mission posts "X: joined by Y" for 6 seconds at
   every run, wherever the player is; the same for "docked to X - continues in mission 'Y'".
-- Broken rule: a message is for "an EVENT that actually changed something", "never for a no-op" (`CLAUDE.md`). A repeated
-  replay changes nothing. The line was a builder's proposal (question 5 of `design-dock-event-graph.md`, never answered).
+- Broken rule: a message is for "an EVENT that actually changed something", "never for a no-op" (`CLAUDE.md`). A
+  repeated replay changes nothing. The line was a builder's proposal (question 5 of `design-dock-event-graph.md`, never
+  answered).
 - Fix: no such message on a repeat. The first pass keeps it. The Log and the Profile name the dock anyway.
 - Code: `ParsekPlaybackPolicy.cs` (`HandleSeamMarker`). Size: S.
 
@@ -399,8 +399,8 @@ The new faults of section 7 belong here too.
 
 ### 33. Wrong or unclear texts
 
-One yes covers all of them, or he strikes single rows. None changes a rule. Checked again on 2026-12-29: all still
-stand in the game.
+One yes covers all of them, or he strikes single rows. None changes a rule. Checked again on 2026-12-29: all still stand
+in the game.
 
 | Id | Where | Today | Better |
 | --- | --- | --- | --- |
@@ -428,30 +428,30 @@ stand in the game.
 
 Tests pin several of these: `MissionPresentationTests`, the far watch tests (grep the sentence),
 `MissionProfileFixtureTests`, `SettingsWindowTextTests`, `TooltipEchoBudgetTests`, `SpawnWarningUITests`,
-`GhostLabelTests`, `RewindTimelineTests`, `RewindLauncherUnitTests`, `FastForwardTests`. The GUI inventory and the
-user guide quote some and move with them.
+`GhostLabelTests`, `RewindTimelineTests`, `RewindLauncherUnitTests`, `FastForwardTests`. The GUI inventory and the user
+guide quote some and move with them.
 
 ### 36. Five outdated lines of `CLAUDE.md` (S15-D2, S15-D3, S15-D8)
 
 Plain corrections, checked against the code again on 2026-12-29. Edited with the texts above, not before his yes to
 them, because every session follows that file. Then copy it to `AGENTS.md` and refresh the two umbrella copies by hand.
 
-1. Old: "`ModuleEngines.runningEffectName`/`directThrottleEffectName` not accessible at compile time - scan
-   EFFECTS config instead". New: "`runningEffectName` / `directThrottleEffectName` are public fields of
-   `ModuleEnginesFX`, not of its base `ModuleEngines`: cast first (`EngineFxBuilder`), and read a plain
-   `ModuleEngines` part's effects from its config".
-2. Old: "runs on a cold load, after every tree commit and right after a Re-Fly merge, never on F9 / revert."
-   New: "runs on a cold load (F9 and the Load menu included), after every tree commit and right after a
-   Re-Fly merge, never on a revert or a rewind load."
-3. Old: "`ShowPreSwitchDecisionDialog` spawns the rapid-switch Merge / Discard dialog before stock map focus
-   runs." New: "`ShowPreSwitchDecisionDialog` is the fallback Merge / Discard dialog of a map switch
-   (auto-merge off, or a Re-Fly session or merge journal live); a player's switch is settled without it."
-4. Old: "The map Switch-To Prefix shows `MergeDialog.ShowPreSwitchDecisionDialog` instead of arming in three
-   cases:". New: "The map Switch-To Prefix settles the recording being left before arming
-   (`TryAutoResolvePreSwitch`: Discard when nothing changed, else Merge, no question asked) in three cases:".
+1. Old: "`ModuleEngines.runningEffectName`/`directThrottleEffectName` not accessible at compile time - scan EFFECTS
+   config instead". New: "`runningEffectName` / `directThrottleEffectName` are public fields of `ModuleEnginesFX`, not
+   of its base `ModuleEngines`: cast first (`EngineFxBuilder`), and read a plain `ModuleEngines` part's effects from its
+   config".
+2. Old: "runs on a cold load, after every tree commit and right after a Re-Fly merge, never on F9 / revert." New: "runs
+   on a cold load (F9 and the Load menu included), after every tree commit and right after a Re-Fly merge, never on a
+   revert or a rewind load."
+3. Old: "`ShowPreSwitchDecisionDialog` spawns the rapid-switch Merge / Discard dialog before stock map focus runs." New:
+   "`ShowPreSwitchDecisionDialog` is the fallback Merge / Discard dialog of a map switch (auto-merge off, or a Re-Fly
+   session or merge journal live); a player's switch is settled without it."
+4. Old: "The map Switch-To Prefix shows `MergeDialog.ShowPreSwitchDecisionDialog` instead of arming in three cases:".
+   New: "The map Switch-To Prefix settles the recording being left before arming (`TryAutoResolvePreSwitch`: Discard
+   when nothing changed, else Merge, no question asked) in three cases:".
 5. Old: "is armed only by confirmed stock-UI click handlers (Tracking Station Fly, KSC marker Fly, map Switch-To)". New:
-   "is armed only by a confirmed switch click of the player (Tracking Station Fly, KSC marker Fly, map Switch-To, and the
-   alarm, debug console and mod switch buttons that go through the same gates)".
+   "is armed only by a confirmed switch click of the player (Tracking Station Fly, KSC marker Fly, map Switch-To, and
+   the alarm, debug console and mod switch buttons that go through the same gates)".
 
 ## 5. Stays as it is, unless he objects
 
@@ -459,49 +459,49 @@ He was told so on 2026-12-29.
 
 - **2. Time jumps make no ore, fuel or science (S2-G3).** Flight recorder design 15.7: "A Parsek time jump [...] is not
   production time"; the user guide says it since 2026-12-23. His ruling of 2026-10-17 says the same for a ship that
-  appears in a jump, and his go of 2026-12-28 covers a mod lab that a jump pays (todo WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP,
-  filed as a fault). PRs 3992, 3998 and 4016 built on the rule. Said against it on 2026-12-23: his rulings of 2026-12-16
-  (routes) and 2026-12-22 (crashes) treat a jump as warp, so a route can empty a depot in a jump while the depot's
-  refinery makes nothing; the jump question could say so when a running route draws on a depot. Changing it now also
-  undoes the mod parts and lanes LAB-1, MINE-9, LAB-5 and PP-130.
-- **9. A looped mission grows when its ship flies again (S9-G2).** POSTPONED. Loop a Mun landing, fly the parked
-  lander again
-  200 days later, and the loop is 200 days long. Most of that is a rule he gave and that is not built between two saved
-  flights: "Landed and idle: about 10 seconds, once per stop", one lap in orbit (route-and-loop-rules.md `long-wait`;
-  section 7).
-  Build that first; the loop then grows only by what was flown. The proposal of 2026-12-23, a loop keeps the end it had when
-  Loop was ticked, was invisible to the player and went against his words of 2026-12-26 11:11, which take a later flight
-  inside the loop for granted. If a question is left afterwards: a later flight gets its own include box from its
-  first second.
+  appears in a jump, and his go of 2026-12-28 covers a mod lab that a jump pays (todo
+  WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP, filed as a fault). PRs 3992, 3998 and 4016 built on the rule. Said against it on
+  2026-12-23: his rulings of 2026-12-16 (routes) and 2026-12-22 (crashes) treat a jump as warp, so a route can empty a
+  depot in a jump while the depot's refinery makes nothing; the jump question could say so when a running route draws on
+  a depot. Changing it now also undoes the mod parts and lanes LAB-1, MINE-9, LAB-5 and PP-130.
+- **9. A looped mission grows when its ship flies again (S9-G2).** POSTPONED. Loop a Mun landing, fly the parked lander
+  again 200 days later, and the loop is 200 days long. Most of that is a rule he gave and that is not built between two
+  saved flights: "Landed and idle: about 10 seconds, once per stop", one lap in orbit (route-and-loop-rules.md
+  `long-wait`; section 7). Build that first; the loop then grows only by what was flown. The proposal of 2026-12-23, a
+  loop keeps the end it had when Loop was ticked, was invisible to the player and went against his words of 2026-12-26
+  11:11, which take a later flight inside the loop for granted. If a question is left afterwards: a later flight gets
+  its own include box from its first second.
 - **32. A linked route waits for its partner (S8-G2, second half).** Logistics design 10.14. A pair is one ship going to
   and fro; Unlink ends the wait. A partner that is paused, broken or lost an end is not waited for.
 
 ## 6. Settled since 2026-12-23
 
 - **1 (S5-G1).** DECIDED 2026-12-27 19:45 and built (todo ROUTE-NOT-OFFERED-OPEN-REFLY): offered at once. Only the part
-  from launch to the last undock is the supply run and closed to a Re-Fly while the route exists; the part after it stays
-  re-flyable. His words: `../supply-routes-index.md` 5.4.
-- **3 (S9-G1).** DECIDED 2026-12-25, built 2026-12-27 (aca3417169, todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES): a loop whose
-  interval nobody set flies one ship at a time, loops already saved included; ships under way at the update fly to their
-  end. Between planets one ship per window.
+  from launch to the last undock is the supply run and closed to a Re-Fly while the route exists; the part after it
+  stays re-flyable. His words: `../supply-routes-index.md` 5.4.
+- **3 (S9-G1).** DECIDED 2026-12-25, built 2026-12-27 (aca3417169, todo LOOP-UNTOUCHED-INTERVAL-SENDS-COPIES): a loop
+  whose interval nobody set flies one ship at a time, loops already saved included; ships under way at the update fly to
+  their end. Between planets one ship per window.
 - **12 (S14-G2).** YES 2026-12-28: "build all kerbal animations kits and use them as well as you can [...]". Built, todo
   KERBAL-REPLAY-ANIMATIONS, flight recorder design 4.16.
-- **21 (S5-G4).** DECIDED 2026-12-26: the row shows Fly instead of Stash; the points are kept no longer than before. Built,
-  todo STASH-BUTTON-BECOMES-FLY.
+- **21 (S5-G4).** DECIDED 2026-12-26: the row shows Fly instead of Stash; the points are kept no longer than before.
+  Built, todo STASH-BUTTON-BECOMES-FLY.
 - **25 (S9-G3).** The field shows a value that physics sets; missions design 1.1 and the user guide say so. The one line
   that promised more (missions design 7.4) is corrected.
-- **26 (S9-G5).** Decided 2026-10-01 for the Log (design-gui-inventory.md, P10); the Profile follows since it was
-  built. Only the hover is left (item 33).
-- **28 (S12-G2).** design-ui-basic-advanced.md 4.3: "a deliberate, documented exception". Only the hover is left (item 33).
-- **31 (X2-G4).** ANSWERED NO 2026-12-27: "we don't save or commit that event" (todo PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN).
+- **26 (S9-G5).** Decided 2026-10-01 for the Log (design-gui-inventory.md, P10); the Profile follows since it was built.
+  Only the hover is left (item 33).
+- **28 (S12-G2).** design-ui-basic-advanced.md 4.3: "a deliberate, documented exception". Only the hover is left (item
+  33).
+- **31 (X2-G4).** ANSWERED NO 2026-12-27: "we don't save or commit that event" (todo
+  PAD-DEATH-THROWN-AWAY-CHARGED-AGAIN).
 - **35 (N9).** His ruling of 2026-12-18 was about Rewind to Launch, and the game does that
   (design-uninstall-gap-takeover.md; no Mission Rewatch either). A stage that separates later has its own save and can
   be re-flown.
 - **37 (main rule).** He asked on 2026-11-29 that going back and forward changes nothing, and the automatic check exists
-  since 2026-11-30: `careerCompare` (`harness/lib/careercmp.py`), lanes RFF-1, 2, 3, 6, 7 and 8; the review had missed it.
-  Work left, no question: write the rule into section 2 of the flight recorder design with its named exceptions, and widen
-  the compare to tank contents, stored parts, routes and alarms, each together with its fix (items 5, 14, 15). It reads
-  only situation, crew, part count and place of a ship today.
+  since 2026-11-30: `careerCompare` (`harness/lib/careercmp.py`), lanes RFF-1, 2, 3, 6, 7 and 8; the review had missed
+  it. Work left, no question: write the rule into section 2 of the flight recorder design with its named exceptions, and
+  widen the compare to tank contents, stored parts, routes and alarms, each together with its fix (items 5, 14, 15). It
+  reads only situation, crew, part count and place of a ship today.
 
 A short "because" next to each ruling in the design docs shows when its reason is gone; items 5 and 26 are rulings that
 outlived theirs.
@@ -510,40 +510,39 @@ outlived theirs.
 
 Filed in todo DESIGN-REVIEW-2026-12-23. None needs a decision.
 
-- A relay ship held for a later saved flight is drawn in flight after a rewind but gives no signal until that flight starts,
-  against flight recorder design 15.6 rule 15 ("keeps relaying until it reappears"). `DriveGhostCommNet` offers only
-  the ships of ghost chains, never `reFlyInvokeHolds`. Medium, size S, needs a lane; build it with item 19.
-- The period cell shows a period nobody flies: 30 s for a 10 minute hop that leaves every 10 minutes, and "~6h" for a 10 day
-  orbit flight that leaves about every 10 days. The countdown is right (`MissionsWindowUI.Loop.cs`). Low to medium.
-- A route between two stations with no orbit to circle on, whose stations do not line up within 2 Kerbin days, leaves timed
-  to the destination alone. His ruling of 2026-12-24 11:15 asks for the closest launch of 20 years with the real first
-  station in place; built for loops only. Low, rare.
-- The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`). Before item 9.
+- A relay ship held for a later saved flight is drawn in flight after a rewind but gives no signal until that flight
+  starts, against flight recorder design 15.6 rule 15 ("keeps relaying until it reappears"). `DriveGhostCommNet` offers
+  only the ships of ghost chains, never `reFlyInvokeHolds`. Medium, size S, needs a lane; build it with item 19.
+- The period cell shows a period nobody flies: 30 s for a 10 minute hop that leaves every 10 minutes, and "~6h" for a 10
+  day orbit flight that leaves about every 10 days. The countdown is right (`MissionsWindowUI.Loop.cs`). Low to medium.
+- A route between two stations with no orbit to circle on, whose stations do not line up within 2 Kerbin days, leaves
+  timed to the destination alone. His ruling of 2026-12-24 11:15 asks for the closest launch of 20 years with the real
+  first station in place; built for loops only. Low, rare.
+- The wait between two saved flights of one looped ship is not cut to 10 seconds or one lap (`long-wait`). Before item
+  9.
 - Warp to Spawn and the Real Spawn Control jumps ask nothing, so a ship that is lost in such a jump is named only
-  afterwards;
-  the other three jumps name it in their question (flight recorder design 15.7). Low.
+  afterwards; the other three jumps name it in their question (flight recorder design 15.7). Low.
 - Parked by himself on 2026-10-21 ("we will see how to deal with this later", logistics 10.6.1): free cargo of a Space
-  Center
-  route can be recovered by hand for its funds value, again and again. Since 2026-12-27 routes are offered at once, so it is
-  easier to reach. Worth his thought before a release that advertises routes; not asked now.
+  Center route can be recovered by hand for its funds value, again and again. Since 2026-12-27 routes are offered at
+  once, so it is easier to reach. Worth his thought before a release that advertises routes; not asked now.
 - The hover of an unknown span in the Profile gives its reason twice. Low.
-- The before and after compare reads no tank contents, stored parts, routes or alarms (item 37). Widen it before items 5, 14
-  and 15 are built, so each starts from a red lane.
+- The before and after compare reads no tank contents, stored parts, routes or alarms (item 37). Widen it before items
+  5, 14 and 15 are built, so each starts from a red lane.
 - About 90 doc lines in 21 files that no longer matched the game were corrected with this update.
 
 ## 8. Decided and done, do not ask again
 
-- Launch after a rewind: stays as it is. Vlad, 2026-12-23: funds never go below zero by a purchase or a
-  launch, and reserved money is never spendable, also when the timeline could repay it. With it fell: a
-  building upgrade paid early from its own reserved money (S3-G4), giving back the price of a rolled-out
-  rocket at a rewind (X2-G3), and production for a ship that appears during a time jump (item 2).
-- Supply run to a nearly full station (S7-G1): a run fills each stop until it is full, counted when the ship
-  arrives, and the origin pays at each stop only for what lands. PR 3557, routes design 6.5.
+- Launch after a rewind: stays as it is. Vlad, 2026-12-23: funds never go below zero by a purchase or a launch, and
+  reserved money is never spendable, also when the timeline could repay it. With it fell: a building upgrade paid early
+  from its own reserved money (S3-G4), giving back the price of a rolled-out rocket at a rewind (X2-G3), and production
+  for a ship that appears during a time jump (item 2).
+- Supply run to a nearly full station (S7-G1): a run fills each stop until it is full, counted when the ship arrives,
+  and the origin pays at each stop only for what lands. PR 3557, routes design 6.5.
 - Twenty bugs: PRs 3513, 3539, 3544. The docs that no longer matched: PR 3496.
-- Written down as a limit, nothing to decide: a RAPIER's Spent mixes two engine modes (S11-G6, mission profile
-  design 8.1).
-- The "Open:" notes behind single fixed bugs (a hop of over 3 s in a rover drive, the crew names in the Missions
-  window, ...) stay in the todo entry.
+- Written down as a limit, nothing to decide: a RAPIER's Spent mixes two engine modes (S11-G6, mission profile design
+  8.1).
+- The "Open:" notes behind single fixed bugs (a hop of over 3 s in a rover drive, the crew names in the Missions window,
+  ...) stay in the todo entry.
 
 ## 9. Not checked
 
