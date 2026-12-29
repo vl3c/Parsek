@@ -2,9 +2,10 @@
 
 FW-43's rover was marked by the game when its second flight was committed. A save of 1.0.4 can hold the same two flights with
 the switch link alone (todo SHIP-GONE-UNTIL-ITS-NEXT-FLIGHT-UNMARKED), so this lane plays them from a committed save without the
-mark. Its log patterns were read against FW-43's flown log. Not flown yet.
+mark. First flight 2026-12-29 (`2026-12-29_1328`, build of b5a233e3f4): PASS, 231 s. The ghost stood from UT 54.9 to 300.2, unwatched
+and watched, and each time the second flight took over at 300.2. FW-43 flew green again on the same build (`2026-12-29_1332`, 294 s).
 It covers the switch link only: a ship left for another ship's docking, and the map stand-in that yields, have unit tests and no lane.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
-| FW-44-landed-ship-stands-with-no-mark | operator by the calibration discipline (stock-minimal; tag `pending-flight`) | Never flown. A rover's first replay ends on the ground and its ghost stands there, seen from a second rover beside it and then watched, until its second flight takes over, though the save names that flight only by the switch link | boot facts only |
+| FW-44-landed-ship-stands-with-no-mark | operator by the calibration discipline (stock-minimal) | LIVE-PROVEN 2026-12-29, first flight. A rover's first replay ends on the ground and its ghost stands there, seen from a second rover beside it and then watched, until its second flight takes over, though the save names that flight only by the switch link | boot facts only |

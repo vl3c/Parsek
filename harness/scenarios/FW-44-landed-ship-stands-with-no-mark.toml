@@ -25,7 +25,7 @@ id = "FW-44-landed-ship-stands-with-no-mark"
 tier = "operator"
 description = "A landed ship stands where its recording ended until its next flight starts, in a save whose first recording names that flight only by the switch link: a rover's two flights are replayed beside a second rover, first unwatched and then watched, and the ghost stays drawn through the pause between them."
 instanceProfile = "stock-minimal"
-tags = ["FW-44", "watch-mode", "continuation", "switch-segment", "landed", "older-saves", "kerbin", "sandbox", "pending-flight"]
+tags = ["FW-44", "watch-mode", "continuation", "switch-segment", "landed", "older-saves", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-two-flights-unmarked"
