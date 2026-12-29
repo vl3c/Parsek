@@ -1518,6 +1518,9 @@ namespace Parsek
         public uint partPersistentId;
         public uint targetPersistentId;
         public Transform partTransform;
+        /// <summary>What stock hides when the far end leaves (<c>CModuleLinkedMesh.OnTargetLost</c>): the line,
+        /// the far anchor and both caps, those of them this ghost shows. The part itself stays.</summary>
+        public List<GameObject> linkPieces = new List<GameObject>();
     }
 
     internal enum PendingSpawnLifecycle : byte

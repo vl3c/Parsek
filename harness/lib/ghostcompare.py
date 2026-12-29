@@ -796,15 +796,19 @@ class _Comparison(object):
             return False
         if fl not in self._starts:
             rows = [x for (n, ut, _, _), x in self.x.items() if self.flight_of.get((n, ut)) == fl and x.get("lat") is not None]
-            self._starts[fl] = min(rows, key=lambda x: x["rut"]) if rows else None
-        first = self._starts[fl]
+            first = min(rows, key=lambda x: x["rut"]) if rows else None
+            after = [x for x in rows if x["id"] == first["id"] and x["body"] == first["body"] and 0.0 < x["rut"] - first["rut"] <= 1.0] if first else []
+            # The first calculated moment is a step into the climb already: allow what the ship flies in the step after it.
+            flown = _apart(self.bodies.place(min(after, key=lambda x: x["rut"])), self.bodies.place(first)) if after else 0.0
+            self._starts[fl] = (first, flown)
+        first, flown = self._starts[fl]
         if first is None:
             return False
         for g in drawn:
             at = self.bodies.place(g)
             if g["id"] != first["id"] or at is None or g["body"] != first["body"] or not 0.0 <= first["rut"] - g["ut"] <= LEAD_SECONDS:
                 return False
-            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0]:
+            if _apart(at, self.bodies.place(first)) > PLACE_METERS + self._bend(first)[0] + flown:
                 return False
         return True
 

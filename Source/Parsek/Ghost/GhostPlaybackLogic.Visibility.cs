@@ -629,8 +629,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Everything on the ghost that shows by which other parts are still there: a strut or fuel
-        /// line by its target, a base corridor's arms by its neighbours. True when anything changed.
+        /// Everything on the ghost that shows by which other parts are still there: a strut's or
+        /// fuel line's reach by its target, a base corridor's arms by its neighbours. True when anything changed.
         /// </summary>
         internal static bool RefreshCompoundPartVisibility(GhostPlaybackState state)
         {
@@ -646,36 +646,34 @@ namespace Parsek
                 if (info == null || info.partTransform == null || info.targetPersistentId == 0)
                     continue;
 
-                GameObject partObject = info.partTransform.gameObject;
-                if (partObject == null)
-                    continue;
-
                 if (logicalPartIds != null && logicalPartIds.Count > 0
                     && !logicalPartIds.Contains(info.partPersistentId))
                     continue;
 
-                if (!partObject.activeSelf)
-                    continue;
-
                 Transform targetTransform = GhostVisualBuilder.FindGhostPartTransform(
                     state.ghost, info.targetPersistentId);
-                bool hidePart = ShouldHideCompoundPart(
+                bool linked = !ShouldHideCompoundLink(
                     info.targetPersistentId,
                     logicalPartIds,
                     targetTransform != null,
                     targetTransform != null && targetTransform.gameObject.activeSelf);
 
-                if (!hidePart)
-                    continue;
-
-                partObject.SetActive(false);
-                changed = true;
+                for (int k = 0; k < info.linkPieces.Count; k++)
+                {
+                    GameObject piece = info.linkPieces[k];
+                    if (piece == null || piece.activeSelf == linked)
+                        continue;
+                    piece.SetActive(linked);
+                    changed = true;
+                }
             }
 
             return changed;
         }
 
-        internal static bool ShouldHideCompoundPart(
+        /// <summary>Whether a strut or fuel line has lost its far end. Stock keeps the part then and hides only
+        /// what reaches over (<see cref="CompoundPartGhostInfo.linkPieces"/>). Pure.</summary>
+        internal static bool ShouldHideCompoundLink(
             uint targetPersistentId,
             HashSet<uint> logicalPartIds,
             bool targetVisualExists,
@@ -689,24 +687,6 @@ namespace Parsek
                 return true;
 
             return targetVisualExists && !targetVisualActive;
-        }
-
-        internal static bool ShouldRestoreCompoundPart(
-            uint sourcePersistentId,
-            uint targetPersistentId,
-            HashSet<uint> logicalPartIds,
-            bool targetVisualExists,
-            bool targetVisualActive)
-        {
-            if (logicalPartIds != null && logicalPartIds.Count > 0
-                && !logicalPartIds.Contains(sourcePersistentId))
-                return false;
-
-            return !ShouldHideCompoundPart(
-                targetPersistentId,
-                logicalPartIds,
-                targetVisualExists,
-                targetVisualActive);
         }
 
         internal static void RemovePartSubtreeFromLogicalPresence(
@@ -734,45 +714,6 @@ namespace Parsek
                 for (int i = 0; i < children.Count; i++)
                     stack.Push(children[i]);
             }
-        }
-
-        internal static bool RestoreCompoundPartsForPlacedTargets(
-            GhostPlaybackState state,
-            HashSet<uint> placedTargetPartIds)
-        {
-            if (state == null || state.ghost == null || state.compoundPartInfos == null
-                || state.compoundPartInfos.Count == 0 || placedTargetPartIds == null
-                || placedTargetPartIds.Count == 0)
-                return false;
-
-            bool changed = false;
-            var logicalPartIds = state.logicalPartIds;
-            for (int i = 0; i < state.compoundPartInfos.Count; i++)
-            {
-                CompoundPartGhostInfo info = state.compoundPartInfos[i];
-                if (info == null || info.partTransform == null
-                    || !placedTargetPartIds.Contains(info.targetPersistentId))
-                    continue;
-
-                GameObject partObject = info.partTransform.gameObject;
-                if (partObject == null || partObject.activeSelf)
-                    continue;
-
-                Transform targetTransform = GhostVisualBuilder.FindGhostPartTransform(
-                    state.ghost, info.targetPersistentId);
-                if (!ShouldRestoreCompoundPart(
-                    info.partPersistentId,
-                    info.targetPersistentId,
-                    logicalPartIds,
-                    targetTransform != null,
-                    targetTransform != null && targetTransform.gameObject.activeSelf))
-                    continue;
-
-                partObject.SetActive(true);
-                changed = true;
-            }
-
-            return changed;
         }
 
         #endregion

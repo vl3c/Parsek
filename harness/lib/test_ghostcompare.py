@@ -381,6 +381,11 @@ class GhostCompareTests(unittest.TestCase):
         self.assertEqual(gc.OK, said["verdict"], said["said"])
         self.assertIn("stands at its start before the replay begins", [a["what"] for a in said["said"]])
 
+    def test_the_first_calculated_moment_is_a_step_into_the_climb(self):
+        # It flies 14 m in the half second after its first moment, so it may have flown as much in the one before.
+        said = self.early(1, 12.0)
+        self.assertEqual(gc.OK, said["verdict"], said["said"])
+
     def test_but_nowhere_else_and_not_in_a_loop(self):
         self.assertEqual(gc.FAULT, self.early(1, 300.0)["verdict"])
         self.run_ = Run()

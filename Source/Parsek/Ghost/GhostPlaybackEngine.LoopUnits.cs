@@ -503,7 +503,9 @@ namespace Parsek
             // AFTER StartUT when ExplicitStartUT widened the semantic boundary below the first payload
             // sample. Mirror the loop-synced-debris gate: if the shared clock is in THIS member's
             // window but below its own payload start, hide it rather than render a stale pre-payload
-            // pose. Contiguous members (StartUT == activationStartUT) are unaffected.
+            // pose. Contiguous members (StartUT == activationStartUT) are unaffected, and a part a kerbal
+            // placed stands at its first sample from its placement on, as in a plain replay.
+            bool placedPartHeld = HoldPlacedPartOfLoop(i, traj, unitCycle, ref spanLoopUT);
             if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive))
                 return;
 
@@ -627,7 +629,7 @@ namespace Parsek
             {
                 // A ship that stands on the station's port, early or in its docked stay, burns nothing.
                 rendered = RenderInRangeGhost(i, traj, f, renderCtx,
-                    suppressVisualFx || dockedHoldScope != null || approachFrame.StandsAtDock,
+                    suppressVisualFx || dockedHoldScope != null || approachFrame.StandsAtDock || placedPartHeld,
                     hasPointData,
                     allowEarlyDestroyedDebrisCompletion: false,
                     ref state, ref ghostActive);

@@ -160,6 +160,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Loop_HoldsThePartAtItsFirstSampleFromItsPlacementOn()
+        {
+            Recording member = PlacedMember();
+            var engine = new GhostPlaybackEngine(null);
+            engine.IsPlacedGroundPart = t => ReferenceEquals(t, member);
+
+            double loopUT = PlacedUT + 60.0;
+            Assert.True(engine.HoldPlacedPartOfLoop(3, member, 2, ref loopUT));
+            Assert.Equal(FirstSampleUT, loopUT);
+
+            // Before the placement and from the first sample on the loop's clock is its own.
+            foreach (double ut in new[] { PlacedUT - 1.0, FirstSampleUT, FirstSampleUT + 5.0 })
+            {
+                loopUT = ut;
+                Assert.False(engine.HoldPlacedPartOfLoop(3, member, 2, ref loopUT));
+                Assert.Equal(ut, loopUT);
+            }
+
+            loopUT = PlacedUT + 60.0;
+            Assert.False(engine.HoldPlacedPartOfLoop(3, PlacedMember(), 2, ref loopUT));
+            Assert.Equal(PlacedUT + 60.0, loopUT);
+        }
+
+        [Fact]
         public void Engine_NoHoldWithoutTheHostOrForAnAirborneFirstSample()
         {
             Recording member = PlacedMember();
