@@ -1715,6 +1715,12 @@ reason = "only the missing-parts message latch is tagged"
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
 
 [[type]]
+name = "Parsek.StandingShipCapture"
+reason = "the ship-on-ship rule keeps nothing; the note is in the recording and the world is read at each spawn"
+[type.fields]
+WorldForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.PutBackShips"
 reason = "when Parsek put a ship into the world, to tell a failed spawn from a later loss outside flight"
 [type.fields]

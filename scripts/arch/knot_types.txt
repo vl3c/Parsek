@@ -563,6 +563,8 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+StandingShipCapture                     core
+StandingShipPose                        core
 StationApproachCoast                    core
 StationApproachGuide                    cut 1
 StationApproachInversion                core
