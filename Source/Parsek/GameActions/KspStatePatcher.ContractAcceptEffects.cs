@@ -427,7 +427,7 @@ namespace Parsek
         {
             if (string.IsNullOrEmpty(name))
                 return false;
-            if (kerbals != null && kerbals.ShouldBlockDismissal(name))
+            if (kerbals != null && kerbals.HasPartInTimeline(name))
                 return true;
             IReadOnlyDictionary<string, string> swaps = CrewReservationManager.CrewReplacements;
             if (swaps == null)

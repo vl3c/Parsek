@@ -31,10 +31,12 @@ namespace Parsek
 
         /// <summary>What a roster row says about a kerbal RIGHT NOW. The order is the
         /// resolution priority: a lost kerbal is never also reported as reserved, a
-        /// retired stand-in never as a stand-in, and so on down the list.</summary>
+        /// retired stand-in never as a stand-in, and so on down the list.
+        /// <see cref="ReadsAsDismissed"/> says when a dismissal is the answer.</summary>
         internal enum RosterStatus
         {
             Lost,
+            Dismissed,
             Retired,
             Reserved,
             StandIn,
@@ -118,6 +120,9 @@ namespace Parsek
             /// <summary>How many saved chain members were left out because they no longer
             /// exist (<see cref="IsDeletedStandIn"/>). Logged by the window's VM summary.</summary>
             public int OmittedStandIns;
+            /// <summary>How many slot owners were left out because the timeline dismissed them and
+            /// nobody is listed under them.</summary>
+            public int OmittedDismissedOwners;
         }
 
         /// <summary>
@@ -633,6 +638,8 @@ namespace Parsek
         /// <param name="flownFlights">The same flights grouped by who flew them
         /// (<see cref="SegmentsByWhoFlew"/>), for the flight a Lost / Reserved status names;
         /// null reads <paramref name="flights"/>.</param>
+        /// <param name="dismissalOf">The timeline's dismissal of a kerbal
+        /// (<see cref="KerbalsModule.FindDismissal"/>), or null for none.</param>
         internal static RosterRowSet BuildRosterRows(
             IReadOnlyList<RosterKerbal> roster,
             IReadOnlyDictionary<string, KerbalsModule.KerbalSlot> slots,
@@ -642,7 +649,8 @@ namespace Parsek
             KerbalsWindowUI.ActiveChainIndexFunc activeChainIndexOf,
             Func<double, string> formatDate,
             Func<string, bool> lossReFlyReachable = null,
-            IReadOnlyList<FlightGroup> flownFlights = null)
+            IReadOnlyList<FlightGroup> flownFlights = null,
+            Func<string, KerbalsModule.TimelineDismissal?> dismissalOf = null)
         {
             var set = new RosterRowSet
             {
@@ -728,7 +736,13 @@ namespace Parsek
             // Every name that needs a row: the gathered roster, plus every slot owner and
             // kept chain member the roster does not carry.
             for (int i = 0; i < owners.Count; i++)
-                if (seen.Add(owners[i])) names.Add(owners[i]);
+            {
+                if (!seen.Add(owners[i])) continue;
+                if (IsDismissedOwnerWithoutStandIns(owners[i], memberOwnerOf, membersOf, dismissalOf))
+                    set.OmittedDismissedOwners++;
+                else
+                    names.Add(owners[i]);
+            }
             foreach (var pair in memberOwnerOf)
                 if (seen.Add(pair.Key)) names.Add(pair.Key);
             names.Sort(StringComparer.Ordinal);
@@ -783,7 +797,8 @@ namespace Parsek
                 LastFlightOf = lastFlightOf,
                 DeathFlightOf = deathFlightOf,
                 FormatDate = formatDate,
-                LossReFlyReachable = lossReFlyReachable
+                LossReFlyReachable = lossReFlyReachable,
+                Dismissals = DismissalsToSay(names, inRoster, dismissalOf)
             };
 
             // Top level: every name that is not listed under an owner. Each owner is
@@ -805,6 +820,36 @@ namespace Parsek
             return set;
         }
 
+        /// <summary>A slot outlives its owner's dismissal; once he has left the roster he is a row
+        /// only to head the stand-ins listed under him.</summary>
+        private static bool IsDismissedOwnerWithoutStandIns(
+            string owner,
+            Dictionary<string, string> memberOwnerOf,
+            Dictionary<string, List<string>> membersOf,
+            Func<string, KerbalsModule.TimelineDismissal?> dismissalOf)
+        {
+            KerbalsModule.TimelineDismissal? left = dismissalOf != null ? dismissalOf(owner) : null;
+            List<string> kept;
+            return left.HasValue && left.Value.Reached && !memberOwnerOf.ContainsKey(owner)
+                && (!membersOf.TryGetValue(owner, out kept) || kept.Count == 0);
+        }
+
+        /// <summary>The dismissals the rows of these kerbals may say. One the clock has reached
+        /// says nothing about a kerbal still on the crew list: it waits.</summary>
+        private static Dictionary<string, KerbalsModule.TimelineDismissal> DismissalsToSay(
+            List<string> names, HashSet<string> inRoster,
+            Func<string, KerbalsModule.TimelineDismissal?> dismissalOf)
+        {
+            var dismissals = new Dictionary<string, KerbalsModule.TimelineDismissal>(StringComparer.Ordinal);
+            for (int i = 0; dismissalOf != null && i < names.Count; i++)
+            {
+                KerbalsModule.TimelineDismissal? d = dismissalOf(names[i]);
+                if (d.HasValue && !(d.Value.Reached && inRoster.Contains(names[i])))
+                    dismissals[names[i]] = d.Value;
+            }
+            return dismissals;
+        }
+
         /// <summary>The per-build lookups <see cref="BuildRow"/> reads.</summary>
         private sealed class RowContext
         {
@@ -823,6 +868,7 @@ namespace Parsek
             public Dictionary<string, FlightRow> DeathFlightOf;
             public Func<double, string> FormatDate;
             public Func<string, bool> LossReFlyReachable;
+            public Dictionary<string, KerbalsModule.TimelineDismissal> Dismissals;
         }
 
         private static void EmitRowWithMembers(
@@ -881,6 +927,10 @@ namespace Parsek
             if (coveredOwner != null && ctx.MemberStatusOf.TryGetValue(name, out ms))
                 memberStatus = ms;
 
+            KerbalsModule.TimelineDismissal dismissal;
+            bool dismissed = ctx.Dismissals.TryGetValue(name, out dismissal)
+                && ReadsAsDismissed(dismissal.UT, reservation, memberStatus);
+
             RosterStatus status = ClassifyStatus(
                 name,
                 ownerPermanentlyGone: ownSlot != null && ownSlot.OwnerPermanentlyGone,
@@ -888,7 +938,8 @@ namespace Parsek
                 reservation: reservation,
                 memberStatus: memberStatus,
                 assignedVesselName: assignedVessel,
-                lostInStock: ctx.LostInStock.Contains(name));
+                lostInStock: ctx.LostInStock.Contains(name),
+                dismissed: dismissed);
 
             FlightGroup group;
             FlightGroup? ownGroup = ctx.GroupOf.TryGetValue(name, out group)
@@ -911,6 +962,9 @@ namespace Parsek
                 : (FlightRow?)null;
             FlightRow lastRow;
             bool hasFlights = ctx.LastFlightOf.TryGetValue(name, out lastRow);
+            ReservationText leaving = status == RosterStatus.Dismissed
+                ? ReservationExplanation.KerbalDismissal(dismissal.UT, ctx.FormatDate)
+                : default(ReservationText);
 
             string trait;
             if (!ctx.TraitOf.TryGetValue(name, out trait))
@@ -922,7 +976,7 @@ namespace Parsek
                 Trait = trait,
                 Status = status,
                 StatusText = FormatStatus(status, name, slotOwner, hold,
-                    assignedVessel, eva, releaseDateText),
+                    assignedVessel, eva, releaseDateText, leaving.Title),
                 StatusTooltipText = FormatStatusTooltip(status, name, slotOwner, hold,
                     death, assignedVessel, eva, releaseDateText,
                     lossOnTimeline: KerbalsModule.IsLossHold(reservation)
@@ -930,7 +984,9 @@ namespace Parsek
                     offerReFlyRemedy: status == RosterStatus.Lost
                         && ShouldOfferLostReFlyRemedy(
                             death.HasValue ? death.Value.RecordingId : null,
-                            ctx.LossReFlyReachable)),
+                            ctx.LossReFlyReachable),
+                    // Nothing is blocked any more once he is gone.
+                    dismissalText: dismissal.Reached ? null : leaving.Body),
                 LastFlightText = FormatLastFlight(name, ctx.LastFlightOf),
                 LastFlightRecordingId = hasFlights && !string.IsNullOrEmpty(lastRow.RecordingId)
                     ? lastRow.RecordingId
@@ -1003,6 +1059,8 @@ namespace Parsek
         /// <param name="memberStatus">This kerbal's status inside the chain of SOMEONE
         /// ELSE's slot, or null when the kerbal is listed under no owner.</param>
         /// <param name="lostInStock">Stock lists the kerbal as dead or missing.</param>
+        /// <param name="dismissed">The timeline's dismissal of him is what the row says
+        /// (<see cref="ReadsAsDismissed"/>).</param>
         internal static RosterStatus ClassifyStatus(
             string name,
             bool ownerPermanentlyGone,
@@ -1010,10 +1068,12 @@ namespace Parsek
             KerbalsModule.KerbalReservation reservation,
             KerbalsWindowUI.ChainMemberStatus? memberStatus,
             string assignedVesselName,
-            bool lostInStock = false)
+            bool lostInStock = false,
+            bool dismissed = false)
         {
             if (ownerPermanentlyGone) return RosterStatus.Lost;
             if (KerbalsModule.IsLossHold(reservation)) return RosterStatus.Lost;
+            if (dismissed && !lostInStock) return RosterStatus.Dismissed;
             if (retired) return RosterStatus.Retired;
             if (reservation != null) return RosterStatus.Reserved;
             // After the ledger's own answers, which say more: a hold names its flight.
@@ -1025,6 +1085,19 @@ namespace Parsek
             }
             if (!string.IsNullOrEmpty(assignedVesselName)) return RosterStatus.Assigned;
             return RosterStatus.Available;
+        }
+
+        /// <summary>
+        /// Whether the row of a kerbal the timeline dismisses says so (owner ruling 2026-12-29,
+        /// review S4-G6): the Astronaut Complex's precedence, where the active stand-in reads as
+        /// one until then. A flight that holds him past the date answers instead: he leaves when
+        /// he is home, not on that date.
+        /// </summary>
+        internal static bool ReadsAsDismissed(double dismissalUT,
+            KerbalsModule.KerbalReservation reservation, KerbalsWindowUI.ChainMemberStatus? memberStatus)
+        {
+            return memberStatus != KerbalsWindowUI.ChainMemberStatus.Active
+                && (reservation == null || reservation.ReservedUntilUT <= dismissalUT);
         }
 
         /// <summary>
@@ -1119,10 +1192,15 @@ namespace Parsek
             FlightRow? hold,
             string assignedVesselName,
             bool assignedVesselIsEva,
-            string releaseDateText = null)
+            string releaseDateText = null,
+            string dismissalTitle = null)
         {
             switch (status)
             {
+                case RosterStatus.Dismissed:
+                    return dismissalTitle == null || dismissalTitle.Length <= StatusCellMaxChars
+                        ? dismissalTitle ?? "Dismissed"
+                        : ReservationExplanation.UndatedTitle(dismissalTitle);
                 case RosterStatus.Lost:
                 {
                     // A death whose stock respawn is pending names the day he is back.
@@ -1269,6 +1347,9 @@ namespace Parsek
         /// <see cref="ReservationHoldRule"/> for an open-ended one).</item>
         /// <item><b>Stand-in</b> aboard a craft whose inline form does not fit
         /// <see cref="StatusCellMaxChars"/>: where he is.</item>
+        /// <item><b>Dismissed</b>: the Astronaut Complex row's own sentence
+        /// (<see cref="ReservationExplanation.KerbalDismissal(double, Func{double, string})"/>)
+        /// while the date is ahead.</item>
         /// </list>
         /// </summary>
         internal static string FormatStatusTooltip(
@@ -1281,7 +1362,8 @@ namespace Parsek
             bool assignedVesselIsEva,
             string releaseDateText = null,
             bool offerReFlyRemedy = false,
-            bool lossOnTimeline = true)
+            bool lossOnTimeline = true,
+            string dismissalText = null)
         {
             string rule = string.IsNullOrEmpty(releaseDateText)
                 ? ReservationHoldRule
@@ -1341,6 +1423,9 @@ namespace Parsek
                     }
                     return "Standing in for " + (slotOwnerName ?? "?") + "; " + where + ".";
                 }
+
+                case RosterStatus.Dismissed:
+                    return dismissalText;
 
                 default:
                     return null;

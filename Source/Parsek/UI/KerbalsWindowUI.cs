@@ -839,6 +839,7 @@ namespace Parsek
             switch (s)
             {
                 case KerbalsPresentation.RosterStatus.Lost: return cellDeadStyle;
+                case KerbalsPresentation.RosterStatus.Dismissed: return cellGrayStyle;
                 case KerbalsPresentation.RosterStatus.Retired: return cellGrayStyle;
                 case KerbalsPresentation.RosterStatus.Assigned: return cellAboardStyle;
                 case KerbalsPresentation.RosterStatus.StandIn: return cellStandInStyle;
@@ -1073,7 +1074,8 @@ namespace Parsek
                 CrewReservationManager.CrewReplacements,
                 activeChainIndexOf,
                 FormatRowDate,
-                EffectiveState.BuildLossReFlyReachablePredicate());
+                EffectiveState.BuildLossReFlyReachablePredicate(),
+                kerbals != null ? (Func<string, KerbalsModule.TimelineDismissal?>)kerbals.FindDismissal : null);
         }
 
         /// <summary>
@@ -1252,7 +1254,8 @@ namespace Parsek
             IReadOnlyDictionary<string, string> replacements,
             ActiveChainIndexFunc activeChainIndexOf,
             Func<double, string> formatDate,
-            Func<string, bool> lossReFlyReachable = null)
+            Func<string, bool> lossReFlyReachable = null,
+            Func<string, KerbalsModule.TimelineDismissal?> dismissalOf = null)
         {
             List<CrewEndStateEntry> endStates = BuildEndStates(committedRecordings);
             List<KerbalsPresentation.FlightGroup> flights = KerbalsPresentation.BuildFlightRows(
@@ -1268,8 +1271,11 @@ namespace Parsek
                 missionNameByRecordingId, null, null, null, null, formatDate);
             KerbalsPresentation.RosterRowSet rosterRows = KerbalsPresentation.BuildRosterRows(
                 roster, slots, reservations, retired, flights, activeChainIndexOf, formatDate,
-                lossReFlyReachable, flownFlights);
+                lossReFlyReachable, flownFlights, dismissalOf);
 
+            int dismissedRows = 0;
+            foreach (KerbalsPresentation.RosterRow row in rosterRows.Involved)
+                if (row.Status == KerbalsPresentation.RosterStatus.Dismissed) dismissedRows++;
             int standInFlights = 0;
             foreach (KerbalsPresentation.FlightGroup group in flights)
                 foreach (KerbalsPresentation.FlightRow row in group.Rows)
@@ -1279,7 +1285,8 @@ namespace Parsek
                 $"KerbalsWindow: built VM - roster={rosterRows.Involved.Count}+{rosterRows.Plain.Count} "
                 + $"omittedStandIns={rosterRows.OmittedStandIns} "
                 + $"flightGroups={flights.Count} endStates={endStates.Count} "
-                + $"standInFlights={standInFlights}");
+                + $"standInFlights={standInFlights} dismissed={dismissedRows} "
+                + $"omittedDismissedOwners={rosterRows.OmittedDismissedOwners}");
 
             return new KerbalsViewModel
             {
