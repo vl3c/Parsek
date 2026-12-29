@@ -116,7 +116,7 @@ namespace Parsek
             // Only on the way UP (power > 0): the fields are persistent, and writing a zero-scale
             // at power 0 would leave an invisible plume behind for the next path that re-enables
             // emitters without a fresh magnitude.
-            if (power > 0f)
+            if (power > 0f && !info.pulsed)
             {
                 ApplyFxMagnitudeScale(
                     info.kspEmitters, info.particleSystems, info.particleBaselines,
@@ -132,7 +132,9 @@ namespace Parsek
 
             // Control KSPParticleEmitter.emit via reflection — this is the ONLY particle
             // creation source. Unity's emission module is permanently disabled (bug #105).
-            SetKspEmittersEnabled(info.kspEmitters, power > 0f);
+            // A pulsed engine's emitters start with a charge (UpdatePulseEngine), never here.
+            if (!info.pulsed || power <= 0f)
+                SetKspEmittersEnabled(info.kspEmitters, power > 0f);
 
             for (int i = 0; i < info.particleSystems.Count; i++)
             {
@@ -144,7 +146,7 @@ namespace Parsek
                     SetParticleRenderersEnabled(ps, true);
                     if (!ps.isPlaying) ps.Play();
                 }
-                else
+                else if (!info.pulsed)
                 {
                     ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                     ps.Clear(true);
