@@ -42,6 +42,7 @@ _WORSE = {OK: 0, NOTE: 0, PLANNED: 1, NOT_MEASURED: 2, FAULT: 3}
 # The game puts a ghost within 0.01 m of the calculated flight, and of the recording up to what the recording does not say between
 # two of its points (rtol). So the limit is a few metres, and what a sample may be off beyond them has a named cause of its own.
 PLACE_METERS = 5.0
+PARKED_SPEED = 1.0                         # m/s over the ground at the end of a recording: slower, the ship stands there
 BEND_METERS = 40.0                         # a way that bends, or may bend, by more than this between two points proves no place on it
 STANDS_SPEED = 1.0                         # a ship slower than this over the ground stands: nothing happens between its points
 # A ghost nobody watches has no mesh from here on (docs/parsek-flight-recorder-design.md 11.4; GhostPlaybackLogic.ApplyDistanceLodPolicy).
@@ -809,6 +810,9 @@ class _Comparison(object):
         if not before or not any(x["rut"] > ut and x["id"] != before[-1]["id"] for x in rows):
             return False
         end, there = before[-1], self.bodies.place(before[-1])
+        # On the ground at its end: a ship frozen on its orbit or in the air stays a fault.
+        if len(before) < 2 or before[-2]["body"] != end["body"] or _apart(self.bodies.place(before[-2]), there) > PARKED_SPEED * (end["rut"] - before[-2]["rut"]):
+            return False
         return all(g["id"] == end["id"] == frame.get("watch") and g["body"] == end["body"]
                    and _apart(self.bodies.place(g), there) <= PLACE_METERS + self._bend(end)[0] for g in drawn if g.get("on"))
 

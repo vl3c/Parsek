@@ -166,21 +166,26 @@ namespace Parsek.Tests
             var engine = new GhostPlaybackEngine(null);
             engine.IsPlacedGroundPart = t => ReferenceEquals(t, member);
 
-            double loopUT = PlacedUT + 60.0;
-            Assert.True(engine.HoldPlacedPartOfLoop(3, member, 2, ref loopUT));
+            // The pass reaches the first sample 90.12 s from now: that is the live time it is drawn as at.
+            double loopUT = PlacedUT + 60.0, liveUT = 5.0e8;
+            var state = new GhostPlaybackState { loopTurnBackLiveUT = liveUT };
+            Assert.True(engine.HoldPlacedPartOfLoop(3, member, 2, state, ref loopUT, ref liveUT));
             Assert.Equal(FirstSampleUT, loopUT);
+            Assert.Equal(5.0e8 + 90.12, liveUT, 4);
+            Assert.Equal(liveUT, state.loopTurnBackLiveUT);
 
             // Before the placement and from the first sample on the loop's clock is its own.
             foreach (double ut in new[] { PlacedUT - 1.0, FirstSampleUT, FirstSampleUT + 5.0 })
             {
                 loopUT = ut;
-                Assert.False(engine.HoldPlacedPartOfLoop(3, member, 2, ref loopUT));
-                Assert.Equal(ut, loopUT);
+                liveUT = 5.0e8;
+                Assert.False(engine.HoldPlacedPartOfLoop(3, member, 2, null, ref loopUT, ref liveUT));
+                Assert.Equal((ut, 5.0e8), (loopUT, liveUT));
             }
 
             loopUT = PlacedUT + 60.0;
-            Assert.False(engine.HoldPlacedPartOfLoop(3, PlacedMember(), 2, ref loopUT));
-            Assert.Equal(PlacedUT + 60.0, loopUT);
+            Assert.False(engine.HoldPlacedPartOfLoop(3, PlacedMember(), 2, null, ref loopUT, ref liveUT));
+            Assert.Equal((PlacedUT + 60.0, 5.0e8), (loopUT, liveUT));
         }
 
         [Fact]

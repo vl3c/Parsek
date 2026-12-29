@@ -505,7 +505,8 @@ namespace Parsek
             // window but below its own payload start, hide it rather than render a stale pre-payload
             // pose. Contiguous members (StartUT == activationStartUT) are unaffected, and a part a kerbal
             // placed stands at its first sample from its placement on, as in a plain replay.
-            bool placedPartHeld = HoldPlacedPartOfLoop(i, traj, unitCycle, ref spanLoopUT);
+            double drawnLiveUT = ctx.currentUT;
+            bool placedPartHeld = HoldPlacedPartOfLoop(i, traj, unitCycle, state, ref spanLoopUT, ref drawnLiveUT);
             if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive, keepFallCopies))
                 return;
 
@@ -521,14 +522,14 @@ namespace Parsek
             else
                 coastLead = descentMember ? 0.0
                     : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
-                        unit, ctx.currentUT, spanLoopUT, traj);
+                        unit, drawnLiveUT, spanLoopUT, traj);
             SetCoastLeadScope(state, coastLead);
             // A docked ship held on the live station's port stands there while the clock waits.
             if (state != null)
                 state.dockedHold = dockedHoldScope;
             // Between the two parts of a departure burn the ship is carried round the circling orbit.
             if (!descentMember && dockedHoldScope == null)
-                SetCirclingScope(state, traj, unit, ctx.currentUT,
+                SetCirclingScope(state, traj, unit, drawnLiveUT,
                     approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
                     approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
 
@@ -588,7 +589,7 @@ namespace Parsek
             double bodyFixedShift = 0.0;
             if (!descentMember && !unit.TakesLaunchCut)
                 bodyFixedShift = unit.Launches.PlanetTurnSeconds(
-                    ctx.currentUT, spanLoopUT, onStationClock: false, member: i);
+                    drawnLiveUT, spanLoopUT, onStationClock: false, member: i);
             // A re-aimed loop has no list; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
             else if (!descentMember && unit.TakesLaunchCut)

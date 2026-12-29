@@ -273,6 +273,49 @@ namespace Parsek.Tests
                 .ConicsTurnFromUT > s.Landing.Wait.HoldUT);
         }
 
+        // catches: a ground part held at its first sample drawn beside its place, by what the planet turns
+        // until that sample, in every launch that changed its laps (the loop's clock pinned without the live one).
+        [Fact]
+        public void APlacedPartHeldAtItsFirstSample_StandsOnItsPlace()
+        {
+            var committed = new List<Recording> { Ship() };
+            ConstraintExtraction x = Extraction();
+            MissionRelaunchSchedule s = Schedule(x, Keep(committed, Run(), x));
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Set(s, 1, s.FirstLaunchUT).UnitsByOwner.Values);
+            double placedUT = LastEnd + 100.0, firstSampleUT = LastEnd + 250.0;
+            var part = new Recording
+            {
+                RecordingId = "part",
+                ExplicitStartUT = placedUT,
+                TrackSections = new List<TrackSection>
+                {
+                    new TrackSection
+                    {
+                        startUT = firstSampleUT, endUT = firstSampleUT + 10.0,
+                        environment = SegmentEnvironment.SurfaceStationary, referenceFrame = ReferenceFrame.Absolute,
+                    },
+                },
+                Points = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = firstSampleUT }, new TrajectoryPoint { ut = firstSampleUT + 10.0 },
+                },
+            };
+            var engine = new GhostPlaybackEngine(null) { IsPlacedGroundPart = t => ReferenceEquals(t, part) };
+            int changed = 0;
+            for (long k = 0; k < 12; k++)
+            {
+                if (!s.LaunchRetimesCoast(k))
+                    continue;
+                changed++;
+                double loopUT = placedUT + 30.0, liveUT = LiveAtEnd(s, k, loopUT), now = liveUT;
+                Assert.Equal(0.0, unit.Launches.PlanetTurnSeconds(liveUT, loopUT, false, 0), 3);
+                Assert.True(engine.HoldPlacedPartOfLoop(0, part, k, null, ref loopUT, ref liveUT));
+                Assert.Equal(0.0, unit.Launches.PlanetTurnSeconds(liveUT, loopUT, false, 0), 3);
+                Assert.Equal(-120.0, unit.Launches.PlanetTurnSeconds(now, loopUT, false, 0), 3);
+            }
+            Assert.True(changed > 0);
+        }
+
         // catches: the map line of a way down drawn with the shift the ship has before or in its wait, so
         // beside its place until the wait is over (todo LOOP-LANDING-WAIT-MAP-LINE-JUMPS), and the burn
         // that leaves the last orbit hung on where the recording left that orbit.
