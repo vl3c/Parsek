@@ -2504,7 +2504,9 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # `trackingStationIntroDone = true` rides it fourth: one key of stock's
     # ScenarioNewGameIntro node, disjoint from every surface above.
     ts_intro_done = savepatch.declared_ts_intro_done(fixture)
-    if live_state or crew_inventory or part_inventory or ts_intro_done:
+    # `[[fixture.partPose]]`: where one part stands on its FLIGHTSTATE vessel.
+    part_pose = savepatch.declared_part_pose(fixture)
+    if live_state or crew_inventory or part_inventory or part_pose or ts_intro_done:
         sfs_path = os.path.join(target_save, "persistent.sfs")
         if not _is_strictly_inside(sfs_path, saves_dir) or not os.path.isfile(sfs_path):
             logger.error("Stage", "liveState: staged save %s has no readable "
@@ -2514,6 +2516,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
         live_notes: List[str] = []
         crew_notes: List[str] = []
         part_notes: List[str] = []
+        pose_notes: List[str] = []
         intro_notes: List[str] = []
         try:
             with open(sfs_path, "rb") as fh:
@@ -2524,6 +2527,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                 patched_text, crew_inventory)
             patched_text, part_notes = savepatch.apply_part_inventory(
                 patched_text, part_inventory)
+            patched_text, pose_notes = savepatch.apply_part_pose(patched_text, part_pose)
             patched_text, intro_notes = savepatch.apply_ts_intro_done(
                 patched_text, ts_intro_done)
             with open(sfs_path, "wb") as fh:
@@ -2542,6 +2546,8 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
             logger.info("Stage", "crewInventory patched %s" % note)
         for note in part_notes:
             logger.info("Stage", "partInventory patched %s" % note)
+        for note in pose_notes:
+            logger.info("Stage", "partPose patched %s" % note)
         for note in intro_notes:
             logger.info("Stage", "trackingStationIntroDone patched %s" % note)
 

@@ -383,6 +383,11 @@ namespace Parsek
                 Type("Firefly.ConfigManager", "Instance", "TryGetBodyConfig", "partConfigs", "particleConfigs"),
                 Type("Firefly.ModSettings", "I", "fields"),
                 Type("Firefly.GUI.WindowManager", "Instance", "fireflyWindow")),
+            // RealPlume has no plugin of its own: its plumes are SmokeScreen's.
+            Mod("SmokeScreen", GhostSmokeScreenSettings.AssemblyName,
+                Type(GhostSmokeScreenSettings.ConfigTypeName, "Instance", "atmDensityExp:Single",
+                    "forceEmitOnUpdate:Boolean", "forceDecluster:Boolean",
+                    GhostSmokeScreenSettings.LimitField + ":Int32")),
             Mod(BackgroundResourceBridge.ModName, BackgroundResourceBridge.AssemblyName,
                 Type(BackgroundResourceBridge.ModuleTypeName, BackgroundResourceBridge.ProcessorField,
                     BackgroundResourceBridge.MarkDirtyMethod, BackgroundResourceBridge.DirtyUpdateMethod,

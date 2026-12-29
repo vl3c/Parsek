@@ -174,6 +174,7 @@ namespace Parsek.TestCommands
             IEnumerator unpack = LogisticsOriginDebitRuntimeTests.WaitForActiveVesselUnpack();
             try { while (unpack.MoveNext()) yield return unpack.Current; }
             finally { DisposeNested(unpack); }
+            ctx.SmokeScreenLimitBefore = PartParitySmokeScreenLimit.Set(PartParitySmokeScreenLimit.Lifted);
 
             PartParityHostBaseline baseline = ReadHostBaseline(ctx.LabelDir);
             if (baseline == null)
@@ -1633,6 +1634,9 @@ namespace Parsek.TestCommands
             /// case (design E.2), restored in <see cref="Cleanup"/>; null while never changed.</summary>
             internal bool? FxCheatBefore;
 
+            /// <summary>SmokeScreen's own particle limit, while the step has it lifted.</summary>
+            internal int? SmokeScreenLimitBefore;
+
             /// <summary>The step's main-throttle cases, and the host's and the player's throttle
             /// before the first of them.</summary>
             internal readonly List<PartParityFxRun> FxMainThrottleRuns = new List<PartParityFxRun>();
@@ -1710,6 +1714,11 @@ namespace Parsek.TestCommands
                     FxCheatBefore = null;
                     CheatOptions.InfinitePropellant = before;
                     ParsekLog.Info(Tag, $"cheat InfinitePropellant restored -> {CheatOptions.InfinitePropellant}");
+                }
+                if (SmokeScreenLimitBefore.HasValue)
+                {
+                    PartParitySmokeScreenLimit.Set(SmokeScreenLimitBefore.Value);
+                    SmokeScreenLimitBefore = null;
                 }
                 if (ObserverInstalled)
                 {

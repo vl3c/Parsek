@@ -16,14 +16,18 @@ Not released yet.
   seat. (KSP-TETHERS-NOT-ON-REPLAYS)
 - **Ships turned at a docking port turn on the replay too,** with KSP's own port rotation and with
   the mod Dock Rotate, whose motors move as well. (DOCKING-PORT-TURNS)
+- **Looped and supply ships dock at a turned port where it is now,** not where it was when you
+  recorded the flight. (TURNED-PORT-VISITS)
 - **KerBalloons Reinflated is supported:** a replayed balloon fills, grows as it climbs, stays
   upright, and is let out or bursts where yours did. (KERBALLOONS-SUPPORT)
 - **Sterling Systems, Modular Launch Pads and the Raidernick packs move on replays:** launch arms,
   doors, panels, paint. Ten smaller part packs work too. (STERLING-AND-SMALL-PACKS)
+- **RealPlume's engine plumes look right on replays:** wide and thin in space, short and bright at
+  the pad, also in flights you recorded before. (REALPLUME-SUPPORT)
 - **With ReStock, ore converters open and run on replays,** also in flights you recorded before.
   (STERLING-AND-SMALL-PACKS)
-- **Supply routes no longer count a mod's heat or stored charge as cargo,** just like electricity.
-  (STERLING-AND-SMALL-PACKS)
+- **Supply routes no longer count a mod's heat, stored charge or intake gas as cargo,** just like
+  electricity. (STERLING-AND-SMALL-PACKS)
 - **Flexible Docking's tubes move on replays:** out, bent to the other port while docked, and back.
   A supply route can dock through them. (FLEXIBLE-DOCKING-TUBE)
 - **Background Resource Processing is supported:** routes see what a far-away ship's tanks hold now,
