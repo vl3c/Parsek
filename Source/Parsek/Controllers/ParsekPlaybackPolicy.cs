@@ -2459,7 +2459,9 @@ namespace Parsek
             if (RecordingChainQueries.IsLinkedOldTip(rec))
                 return false;
 
-            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
+            // A ghost chain refuses the end spawn just as a mark or a link does: its later flight brings the ship.
+            if (rec.SpawnSuppressedByRewind || GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec)
+                || GhostChainWalker.LiveChainHoldingTheEndOf(rec) != null)
             {
                 return false;
             }
@@ -2583,11 +2585,13 @@ namespace Parsek
             takeoverUT = double.NaN;
             carrierId = null;
             if (rec == null || hasFutureSegment || loopReplay
-                || rec.TerminalStateValue != TerminalState.Orbiting
-                || !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
+                || rec.TerminalStateValue != TerminalState.Orbiting)
+                return false;
+            GhostChain chain = GhostChainWalker.LiveChainHoldingTheEndOf(rec);
+            if (chain == null && !GhostPlaybackLogic.LaterFlightOwnsTheEnd(rec))
                 return false;
             ContinuationTakeover takeover = GhostCommNetMath.ResolveContinuationTakeover(
-                rec, committed, null, out Recording carrier);
+                rec, committed, chain, out Recording carrier);
             takeoverUT = takeover.TakeoverUT;
             carrierId = carrier != null ? carrier.RecordingId : null;
             return DecideContinuationHoldMapRetention(hasFutureSegment, loopReplay, rec.IsDebris,
