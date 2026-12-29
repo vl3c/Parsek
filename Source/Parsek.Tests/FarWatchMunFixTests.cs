@@ -121,7 +121,7 @@ namespace Parsek.Tests
             string coast = Read("Controllers/ParsekPlaybackPolicy.ContinuationCoast.cs");
             Assert.Contains("TryResolveContinuationEndOrbit(rec, ChooseCoastSeedUT(", Body(coast, "internal bool TryStartContinuationCoast("));
             Assert.Contains("VesselSpawner.TryBuildRecordedTerminalOrbitForSpawn(", Body(coast, "private static bool TryBuildSpawnSeedSegmentCore("));
-            Assert.Contains("coast.State);", Body(coast, "private void PositionContinuationCoast("));
+            Assert.Contains("state: coast.State,", Body(coast, "private void PositionContinuationCoast("));
             string host = Read("Controllers/ParsekFlightPlaybackHost.cs");
             Assert.Contains("ParsekPlaybackPolicy.TryResolveContinuationEndOrbit(", Body(host, "private void UpdateHeldOrbitGhosts("));
             string map = Read("Ghost/GhostMapPresence.FlightMapLifecycle.cs");

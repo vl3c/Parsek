@@ -633,7 +633,7 @@ namespace Parsek
         {
             return ResolveChainOwnRecordingShown(chain, tip, recordings, currentUT, mapVesselRecordingIds, out byMapVessel)
                 ?? (chain != null && host.policy != null
-                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT)
+                    && host.policy.DrawsShipPastItsEnd(chain.OriginalVesselPid, chain.LaunchGuid, currentUT, onMap: true)
                     ? "(kept-past-its-end)" : null);
         }
 
