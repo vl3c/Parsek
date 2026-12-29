@@ -768,6 +768,8 @@ namespace Parsek
                 state.fidelityDisabledRenderers.Add(renderers[i]);
             }
             state.fidelityReduced = true;
+            // Its part events may stop being drawn from here on, so nothing would switch these off.
+            DarkenModLamps(state);
             ParsekLog.Verbose("Visual",
                 $"ReduceFidelity: disabled {state.fidelityDisabledRenderers.Count}/{renderers.Length} renderers, "
                 + $"anchorDist={RenderingZoneManager.FormatDistanceForLog(state.lastDistance)}");

@@ -512,6 +512,18 @@ downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/relea
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
 
+[felineutilityrovers]
+# Feline Utility Rovers 1.3.6 (Nils277): rover bodies, hover engines and a boat engine (todo
+# FELINE-ROVER-PARTS). CC-BY-NC-4.0, so its files are never committed here. Compared with the source
+# repository on 2026-12-28: the DLL decompiles to the source, the parts are the same files. The loose
+# KSPModFileLocalizer.dll of the zip, which only localizes file names, stays out. 49953753 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.3.6"
+downloadUrl = "https://github.com/Nils277/FelineUtilityRovers/releases/download/1.3.6/Feline_Utility_Rovers-1.3.6.zip"
+sha256 = "e52852ac862f3c80104cb1951f40111ca65572c2f3acef3439b546654f267df3"
+gamedataFolders = ["KerbetrotterLtd"]
+
 # ---------------------------------------------------------------------------
 # Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
 # PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
@@ -603,6 +615,18 @@ version = "7.17"
 downloadUrl = "https://github.com/snjo/Firespitter/releases/download/v7.17/Firespitter_7.17.zip"
 sha256 = "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc"
 gamedataFolders = ["Firespitter"]
+
+[kerbalaircraftexpansion]
+# Kerbal Aircraft Expansion /L 2.8.1.2 (Lisias' continuation): propeller engines, a jump jet, a
+# helicopter's rotors and a small fuselage, on Firespitter modules, so it needs the firespitter
+# pin. Its files are the ones of the tagged source (compared 2026-12-28, KAX.dll by decompiling).
+# Code SKL-1.0 or GPL-2.0, assets under the LICENSE.KAX in the zip. 31053243 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.8.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/KAX/releases/download/RELEASE/2.8.1.2/KAX-2.8.1.2.zip"
+sha256 = "48b783814cb3805a6c9dc871607dad3477574ad16539c36c73d59a09eeac47f2"
+gamedataFolders = ["KAX"]
 
 [interstellarfuelswitch]
 # Interstellar Fuel Switch 3.30.0 (FreeThinker): tanks that switch their contents and texture.
@@ -1492,6 +1516,39 @@ version = "0.5.5"
 downloadUrl = "https://github.com/KSPModStewards/SpaceDust/releases/download/0.5.5/SpaceDust_0_5_5.zip"
 sha256 = "a54f83cbb048cf666162febf5d330b74eae8a10154f811e324146c4abb654add"
 gamedataFolders = ["SpaceDust"]
+
+[aviationlights]
+# Aviation Lights /L 4.2.1.2 (LisiasT), CC-BY-NC-SA-4.0 (todo
+# MOD-LIGHTS-ON-REPLAYS). GitHub release asset; its AviationLights.dll decompiles to the tagged source.
+# Hash computed from that asset. 301054 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.2.1.2"
+downloadUrl = "https://github.com/net-lisias-ksp/AviationLights/releases/download/RELEASE/4.2.1.2/AviationLights-4.2.1.2.zip"
+sha256 = "b8c90cb293bdab0fb22671716c6705977e22f9fa09fd47f914f6e4e9f336f8d0"
+gamedataFolders = ["AviationLights"]
+
+[surfacelights]
+# Surface Mounted Lights 1.19 (ihsoft), CC-BY-NC-SA-4.0. GitHub release asset; its SurfaceLights.dll
+# decompiles to the tagged source. The zip also carries an old ModuleManager, which gamedataFolders
+# leaves out. Hash computed from that asset. 265863 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.19"
+downloadUrl = "https://github.com/ihsoft/SurfaceLights/releases/download/1.19/SurfaceLights_v1.19.zip"
+sha256 = "918d83f055df172e6517f2fd74b0799b3d15eceb31f9be8c17b651e55c746ef1"
+gamedataFolders = ["SurfaceLights"]
+
+[enginelightrelit]
+# Engine Lighting Relit 1.6.4.1 (linuxgurugamer), MIT. GitHub release asset; its DLL decompiles to the
+# tagged source. Needs ToolbarController and ClickThroughBlocker, which stock-minimal sources from the
+# dev install. Hash computed from that asset. 25288 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.4.1"
+downloadUrl = "https://github.com/linuxgurugamer/EngineLightRelit/releases/download/1.6.4.1/EngineLightRelit-1.12.0-1.6.4.1.zip"
+sha256 = "b4d14ca4dd5a36b556289c52df04ebf33c86c316ff090c860d7a7d9fa6008f88"
+gamedataFolders = ["EngineLightRelit"]
 
 # ---------------------------------------------------------------------------
 # Sterling Systems, launch pads, the Raidernick packs and smaller part packs (2026-12-28, todo

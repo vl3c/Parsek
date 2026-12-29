@@ -858,6 +858,10 @@ namespace Parsek
         public List<ModClipGhostInfo> modClips;
         /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
         public List<ModPoseGhostInfo> modPoses;
+        /// <summary>The lamps switched by number, each on its own.</summary>
+        public List<ModLampGhostInfo> modLamps;
+        /// <summary>The light each engine throws, with Engine Lighting Relit.</summary>
+        public List<EngineLightGhostInfo> engineLights;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
         /// <summary>The parts whose wheels are KSPWheel's (Kerbal Foundries).</summary>
@@ -872,6 +876,8 @@ namespace Parsek
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
             && (modPoses == null || modPoses.Count == 0)
+            && (modLamps == null || modLamps.Count == 0)
+            && (engineLights == null || engineLights.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0)
             && (kspWheels == null || kspWheels.parts.Count == 0);
     }
@@ -1032,6 +1038,8 @@ namespace Parsek
     internal class ColorChangerGhostInfo
     {
         public uint partPersistentId;
+        // Its module's place among the part's colour changers, from 1; 0 when no such module made it.
+        public int changerNumber;
         public string shaderProperty;      // "_EmissiveColor" or "_BurnColor"
         public bool isCabinLight;          // true = Pattern A (toggle), false = Pattern B (reentry)
         // True only for a colour changer a ModuleAblator drives (the reentry char); a

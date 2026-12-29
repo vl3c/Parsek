@@ -35,6 +35,8 @@ namespace Parsek
                     bool left = StandsOnTheLeft(pose, module, saved, partNode);
                     ModPoseGhostInfo info = pose.kind == ModPoseKind.Balloon
                         ? BindKerBalloon(module, saved, modelRoot, modelNode, cloneMap, out string missing)
+                        : pose.IsChoice
+                        ? BindModPoseChoice(pose, prefab, module, partNode, modelRoot, modelNode, cloneMap, out missing)
                         : BindModPose(pose, module, saved, left, prefab.transform, modelRoot, modelNode, cloneMap, out missing);
                     if (info == null)
                     {
@@ -43,6 +45,9 @@ namespace Parsek
                     }
                     info.partPersistentId = persistentId;
                     info.ordinal = first + i;
+                    if (pose.IsChoice)
+                        GhostPlaybackLogic.SetModPoseSpawn(info, info.defaultTarget = pose.ReadTarget(
+                            saved?.GetValue(pose.targetField)) ?? DefaultChoice(pose, module));
                     if (poses == null) poses = new List<ModPoseGhostInfo>();
                     poses.Add(info);
                     ControlSurfaceGhostInfo steering = BuildModSteering(pose, module, saved, info);
@@ -57,7 +62,8 @@ namespace Parsek
                         string.Format(CultureInfo.InvariantCulture,
                             "    Mod pose '{0}' pid={1}: module={2} pose={3} {4} moves '{5}' at {6:F2}/s left={7}",
                             partName, persistentId, row.moduleName, info.ordinal, pose.kind,
-                            info.transform.name, info.unitsPerSecond, left), 60.0);
+                            pose.IsChoice ? ModPartMember.ReadText(module, pose.transformField) : info.transform.name,
+                            info.unitsPerSecond, left), 60.0);
                 }
             }
             if (poses == null) return;
@@ -205,6 +211,87 @@ namespace Parsek
             info.toRotation = to.localRotation;
             info.slideTurns = ModPartPoses.ReadFlag(module, pose.turnsFlag);
             return info;
+        }
+
+        /// <summary>What a Show, Label or Clip pose works on; null when the model has none of it.</summary>
+        private static ModPoseGhostInfo BindModPoseChoice(
+            ModPoseRow pose, Part prefab, PartModule module, ConfigNode partNode, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap, out string missing)
+        {
+            missing = ModPartMember.ReadText(module, pose.transformField);
+            var info = new ModPoseGhostInfo();
+            switch (pose.kind)
+            {
+                case ModPoseKind.Show:
+                    List<List<string>> names = ModPartPoses.GroupNames(pose, missing);
+                    info.groups = new List<Transform>[names.Count];
+                    int found = 0;
+                    for (int g = 0; g < names.Count; g++)
+                    {
+                        info.groups[g] = GhostTransformsNamed(names[g], modelRoot, modelNode, cloneMap);
+                        found += info.groups[g].Count;
+                    }
+                    return found > 0 ? info : null;
+                case ModPoseKind.Label:
+                    missing = ModPartModuleTable.KerbetrotterTextureShift;
+                    info.labels = BindLabels(ModPartMember.ReadText(module, pose.groupField), prefab.partInfo?.partConfig,
+                        modelRoot, modelNode, cloneMap);
+                    return info.labels.Count > 0 ? info : null;
+                default:
+                    ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), missing);
+                    info.heldClip = samples == null ? null
+                        : BindModClip(samples, modelRoot, modelNode, cloneMap, new HashSet<Material>());
+                    if (info.heldClip == null) return null;
+                    info.unitsPerSecond = ResolveModPoseRate(pose, module) / Math.Max(samples.seconds, 0.01f);
+                    info.foldedValue = ModPartMember.TryReadFloat(module, pose.foldedField, out float folded) ? folded : 0f;
+                    info.startsFolded = ModPartPoses.IsDeployFolded(partNode);
+                    return info;
+            }
+        }
+
+        /// <summary>The target of a part whose snapshot names none: the config's, or its first contents.</summary>
+        private static float DefaultChoice(ModPoseRow pose, PartModule module)
+            => pose.ReadTarget(ModPartMember.ReadText(module, pose.targetField))
+                ?? (pose.kind == ModPoseKind.Label
+                    ? pose.ReadTarget(FirstNodeId(ModPartMember.ReadText(module, pose.transformField))) : null) ?? 0f;
+
+        private static string FirstNodeId(string nodeName)
+        {
+            ConfigNode[] nodes = string.IsNullOrEmpty(nodeName) ? null : GameDatabase.Instance.GetConfigNodes(nodeName);
+            return nodes != null && nodes.Length > 0 ? nodes[0].GetValue("ID") : null;
+        }
+
+        private static List<Transform> GhostTransformsNamed(
+            List<string> names, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            var result = new List<Transform>();
+            foreach (string name in names)
+                foreach (Transform source in SwitchedTransforms(modelRoot, name, true))
+                {
+                    Transform ghost = ResolveGhostTransformForPrefabTransform(source, modelRoot, modelNode, cloneMap);
+                    if (ghost != null) result.Add(ghost);
+                }
+            return result;
+        }
+
+        /// <summary>The surfaces whose texture follows the contents switch of the same group, each with a first
+        /// material of its own.</summary>
+        private static List<ModPoseLabel> BindLabels(
+            string group, ConfigNode partConfig, Transform modelRoot, Transform modelNode,
+            Dictionary<Transform, Transform> cloneMap)
+        {
+            var labels = new List<ModPoseLabel>();
+            foreach (ModPoseLabelRule rule in ModPartPoses.LabelRules(partConfig, group))
+                foreach (Transform ghost in GhostTransformsNamed(rule.names, modelRoot, modelNode, cloneMap))
+                {
+                    Renderer renderer = ghost.GetComponent<Renderer>();
+                    Material[] slots = renderer != null ? renderer.sharedMaterials : null;
+                    if (slots == null || slots.Length == 0 || slots[0] == null || !slots[0].HasProperty(rule.property)) continue;
+                    slots[0] = GhostAssetOwner.CopyMaterial(slots[0], renderer);
+                    renderer.sharedMaterials = slots;
+                    labels.Add(new ModPoseLabel { renderer = renderer, property = rule.property, offsets = rule.offsets });
+                }
+            return labels;
         }
 
         private static Transform FindNamedModelTransform(Transform modelRoot, string name)

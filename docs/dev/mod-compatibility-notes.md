@@ -621,6 +621,29 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Feline Utility Rovers - switches, lamps, rotors and the bay docking port
+Todo FELINE-ROVER-PARTS, read 2026-12-28 from the source and the decompiled 1.3.6 release, which agree. Nothing of the mod is committed here (CC-BY-NC). Pin: `harness/provision/pins.toml`.
+
+| Module (assembly `KerbetrotterTools`) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleKerbetrotterMeshToggle` (covers, plaques) | `transformsVisible`: ModulePoseSet 0 or 1 | the listed objects shown or hidden together |
+| `ModuleKerbetrotterMeshSwitch` (bay mounts, canister and leg bases), `ModuleKerbetrotterMultiLight` (the lamp looks of bumper, front, rear tank, drill and airlock) | `numModel`: ModulePoseSet with the number | only the chosen one of the listed objects |
+| `ModuleKerbetrotterResourceSwitch` with `ModuleKerbetrotterTextureShift` (tank and freight labels) | `selectedSetupID`: ModulePoseSet with a number made of its text (`ModPoseRow.TextCode`) | the label's texture at the config's offset for these contents |
+| `ModuleKerbetrotterDockingAdjustment` (the bay docking port's height) | `dockPosition`: ModulePoseSet with the height | the `animationName` clip at that height, at the module's rate; at `defaultposition` until the port is first taken out, and again after it was folded and taken out once more, until a new height is set (the module forgets the old one) |
+| `ModuleKerbetrotterEngineAnimation` (hover rotors, boat propeller) | nothing beside the engine | turns at the engine's recorded power, with the module's run-up time |
+| `ModuleKerbetrotterLight` (headlights, bay lamps; a `ModuleColorChanger`) | `animState`: LightOn / LightOff with the lamp's number (`ModPartLamps`) | its own surfaces glow, and the lights under `lightTransforms` shine at the model's strength |
+| `ModuleColorChanger` on `Lynx.RearAirlock` (windows and tail lamps) | the same, for this part alone | the same; its lights are those of the chosen lamp look |
+| `ModuleKerbetrotterMeshHide`, `ModuleKerbetrotterEditorMesh` | nothing | the objects are left out (`GhostMeshSwitches`) |
+
+- All the switches can be changed in flight by an engineer on EVA beside the part. Such a change counts as something the player did, by the existing rule for every change to a part's shape (`SwitchSegmentNoOpClassifier`).
+- The rotor module's `speedCurve` and `rotationAxis` are private fields. Unity does not copy them from the part's prefab to the part in flight, so the real rotor goes straight with the throttle, about its own Z. An in-game cell checks that on a real engine.
+- Known gaps: a rotor that idles at zero power stands still, because the recorder takes an engine without thrust for a stopped one; the hover engines do not tilt with the steering; the hitch and the bellowed joint stay straight (todo FELINE-ROVER-HITCH).
+- Lamps: a part's first colour changer stays the lamp 0 of every older recording; each further one has a number of its own, so the headlights no longer light the cabin. The lamp looks (`ModuleKerbetrotterMultiLight`) take their brightness from the part's first colour changer in the Light action group. The real lamps take 1.25 s to light up; on a replay they switch at once, as all cabin lights do. Older recordings have no events of a numbered lamp, so it stays as it was at the start.
+- The ramp bay's two lamps share no surface: in the game the bay lamp lights `Lamp` alone and the tail lamps all the rest (log lines `FelineRoverParts lamp`, PP-125 `2026-12-28_2301`).
+- No outside look, or the look of stock modules: the intake, converter and harvester switches, the engine control and the nuclear storage.
+
+**Status:** xUnit-proven (`FelineRoverTests`, both recorders over stand-in modules). In-game cells `FelineRoverParts` (6, FLIGHT) pass, with every lamp's glow and light equal to the real one (PP-125 `2026-12-28_2355`). PP-124 (`2026-12-28_2258`) finds the same picture on 60 of 63 parts; the other three are the hover engine's round motor housing, half a turn round, and two wheels that hang lower in free fall. PP-125 finds 29 of 33 states alike; the other four are that housing three times and a skid that hangs lower.
+
 ## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
 Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
 
@@ -671,6 +694,19 @@ Rules these packs showed, true for any part (PP-32):
 Known gaps. Bluedog's three scan platforms that turn to the planet beside their science clip (`bluedog_Mariner69_ScanPlatform`, both `bluedog_Mariner3_TV_Camera`) stand still: the tracker is a stock `ModuleDeployablePart` with a stand-in clip, and only the science module's clip is recorded for the part. On a part with several stock deployables each one with a clip of its own is recorded by its module index (the second wing of `bluedog_Skylab_powerModuleSolar_double`, the antenna of the two OV1 probe cores, the second axis of the two Voyager scan platforms), but only the first one's break is; recordings made before 2026-12-24 hold the first one only (todo SECOND-DEPLOYABLE-NOT-RECORDED). The lamps of OPT's reactors light with the reactor but do not pulse while it runs (`activeAnimationName`). A part has one shroud state, so of the two heat shields of `bluedog_Pioneer_Probe` only the first leaves. On a part whose stock panel does have a clip only the panel is recorded (`bluedog_LTV`: not its drill, doors and lamps). A recording of the two Mariner 3 cameras made before this support shows the aperture open. A repaint, a mesh change or a tank that fills during a recording is not followed: the snapshot's look stays. A windmilling propeller, one driven by thrust (`thrustRPM`) and the drag of a bladed rotor on its run-down are not modelled. A part with an adjustable fairing and scuppers (`VanguardFairing_SAF`) records the fairing only. Bluedog's data-removal clip, `ModuleBdbAccelAnimation` (2 parts) and Firespitter parts that only follow the player's steering (the ailerons of its own wings, `FSrotorTrim`, `FSpartTurner`, `FSrudder`, `FSmultiAxisEngine`, `FSmimickRotation`, blade pitch and the steering of a tilted engine) are not followed. Of the parts moved by code: a wing recorded at another frame rate than 60 moves its flap in another time than its replay does; a wing damaged until it jams still moves on the replay; and an air brake or engine sent to a new angle on a ship the player does not fly moves on the replay at once, while the real one waits until the ship is flown.
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`, all green 2026-12-23. The parts moved by code: `FirespitterPoseTests`, in-game cells `ModPartPoses` (3) and lanes PP-70 (motion) and PP-71 (end poses), green 2026-12-25 with every picture read matching. No whole flight with these packs is recorded yet.
+
+### Kerbal Aircraft Expansion
+Todo KERBAL-AIRCRAFT-EXPANSION. Version 2.8.1.2 (net-lisias-ksp/KAX), read 2026-12-28 from the tagged source, the release's files and the decompiled `KAX.dll`. 16 parts: nine propeller engines, a jump jet, a helicopter's main and tail rotor, four fuselage pieces. Nothing of its own had to be added.
+- Its plugin has no part module: a filter in the editor's parts list and a start-up check that Firespitter is there. The release's configs, models and sounds are the ones of the source.
+- `FSplanePropellerSpinner` beside a stock engine: the table above. Every propeller, blade and disc its configs name is on the model, so every disc shows, also with two spinners on one part or on one transform (the Kuey and the tail rotor).
+- `FStextureSwitch2` (the five paints of both radial engines): the table above.
+- `FSswitchEngineThrustTransform` (reverse thrust) turns the thrust only. The smoke hangs on another transform, so nothing of it can be seen.
+- `FSengineSounds`: sounds only, see ENGINE-SOUND-BY-PROPELLANT in the todo. `FSengineMenuCleaner`: menus only.
+- The jump jet's glow and the intakes are stock modules. The mod has no tail hook.
+- The jump jet cannot run in KSP 1.12.5, in any install: its config hangs a light on the `power` effect, and stock's `ModuleEngines.SetupFXGroups` throws on that (it clears the flameout lights, then counts through them with the power ones). Nothing to replay, so nothing for Parsek to do.
+- Smoke: `PREFAB_PARTICLE` on `fxTransform`, which three of the four vintage models have twice. Stock uses the first (`Part.FindModelTransform`); the replay put an emitter on both until 2026-12-28 (`EngineFxBuilder.KeepStockMounts`). Neither side gives a particle at these settings, so it was never seen here.
+
+**Status:** lane PP-127, 2026-12-28 (`2026-12-28_1938`): all 40 cases match. The 16 parts stand as the real ones do, and the propellers, rotors, blur discs and smoke emitters work as theirs do.
 
 ## B9 Aerospace, SXT Continued and Ven's Stock Revamp (with SmokeScreen and B9 Animation Modules)
 Todo B9-SXT-VEN-PARTS, read 2026-12-24 from the packs' configs and the decompiled DLLs. Most parts use stock modules, B9PartSwitch and Firespitter modules and replay as those do (the section above). Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
@@ -1527,6 +1563,35 @@ from the decompiled Waterfall 0.11:
   and the last two edges (`GhostConverterClips.ConverterClipAt`). Not shown: ReStock also folds a
   converter while the ship has no electricity, which nothing records, and the heat glow of
   `ModuleRestockHeatEffects`, which begins at 798 K.
+
+## Aviation Lights and Surface Mounted Lights
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled releases (Aviation Lights /L 4.2.1.2, Surface Mounted Lights 1.19), which agree. Both only add parts and light modules: nothing in either touches a save, a ship's state or the timeline.
+
+| Module | Recorded | Drawn |
+| --- | --- | --- |
+| `ModuleNavLight` (Aviation Lights) | `navLightSwitch`, one event per switch | a light made at `LightOffset`, with the colour, `Intensity`, `Range` and rhythm the ship saved; the lenses of `LensTransform`; the flashes from the playback time (`NavLampLit`) |
+| `ModuleLightEva` (Surface Mounted Lights, and by its patch every stock lamp) | as a stock lamp, lamp 0 | as a stock lamp, with the saved `lightRangeOverride` and `spotAngleOverride` when above 0 |
+| `ModuleMultiPointSurfaceLight` (its 4-way lamp, four of them) | `isOn` of each side | each side's own light; the shared lens shows the side switched last, as the real one does |
+
+- `ModuleNavLight` starts every pattern with its dark time. Double flash is dark, lit, dark for the lit time, lit; interval is dark and lit for the same `Interval`. The lens is black when dark and is tinted with the light's colour.
+- A lamp's number is its module's place on the part plus 1 (`ModPartLamps`), as the live part, the snapshot and the prefab list them alike. Adding a module of the table above to `ModPartModuleTable` later moves no number.
+- Known gaps: an Aviation Lights lamp out of electricity goes dark on the real ship, with its switch still on, and burns on in the replay. The range and the beam a kerbal changes during the flight are not recorded.
+
+**Status:** xUnit-proven (`ModPartLampTests`, both recorders over stand-in modules); every lamp right beside the real one in PP-123 (2026-12-28).
+
+## Engine Lighting Relit
+
+Todo MOD-LIGHTS-ON-REPLAYS, read 2026-12-28 from the public source and the decompiled release 1.6.4.1, which agree. A ModuleManager patch adds `EngineLightEffect` to every engine part and `tjs_DecouplerLight` to every decoupler. Neither saves anything or changes the ship.
+
+- **Engine light (`GhostEngineLights`):** one point light per engine part, made from the module on the part's prefab. Its strength, range, colour and place are the mod's formulas (`FixedUpdate`, `setIntensityFromExhaust`, `setIntensityFromEmissive`) over the power playback has given the ghost's engines and over the ghost's own nozzle glow (`FXModuleAnimateThrottle`). The mod's difficulty settings for power and range are read when the ghost is built.
+- The keys its configs write as `lightPower` and `lightRange` are read by nothing: the fields are `_lightPower` and `_lightRange`. A replay follows the mod, so they do nothing there either.
+- **Decoupler flash:** where the ghost's own decoupler burst plays, for `lightDuration` seconds, as bright as the ejection force over 30.
+- **How many:** at most 8 per ghost (the strongest) and 24 over all ghosts, nearest ghosts first, none beyond 1 km. The mod itself has no such limit.
+- Stock's own flame light stays out: older stock engines (Terrier, Swivel, Nerv and others with an `fx_exhaustLight_*` key) carry a second, weaker light in `FXGroup.lights`. The mod adds its light and leaves that one on. A replay has never drawn it, with or without the mod (GHOST-ENGINE-EXHAUST-LIGHT-MISSING, owner ruling 2026-11-24).
+- Not replayed: the random flicker (its mean is drawn), the fade of an eighth of a second at cut-off, and the dimming in the inside view. The Space Center has no engine lights, on real ships or on ghosts.
+
+**Status:** xUnit-proven (`EngineLightTests`), flown in PP-123 (2026-12-28): decoupler flashes as bright and wide as the mod's, and the light of five burning engines (Terrier, Swivel, Nerv, Dawn, Hammer) within 2% of its strength and range, in the same place and colour.
 
 ## IndicatorLights lamps on ghosts
 
