@@ -935,29 +935,13 @@ namespace Parsek
         /// <paramref name="endUT"/>: the earliest of the later ghost-chain claims on the vessel
         /// (<paramref name="claimUTs"/>, a dock or board merges it into another vessel whose own
         /// recording carries it) and the activation of a later recording of the same vessel
-        /// (<paramref name="carrierWindows"/>, activation start and end). Carriers that ended by
-        /// <paramref name="endUT"/> are history. A carrier already running at
-        /// <paramref name="endUT"/> carries the vessel itself, so there is no hold (NaN); so is
-        /// a vessel with no known takeover, which is never held open-ended.
-        /// </summary>
-        internal static double ResolveContinuationHoldUntilUT(
-            double endUT,
-            IList<double> claimUTs,
-            IList<KeyValuePair<double, double>> carrierWindows)
-        {
-            ContinuationTakeover takeover = ResolveContinuationTakeover(endUT, claimUTs, carrierWindows);
-            return takeover.Kind == ContinuationTakeoverKind.HoldUntil ? takeover.TakeoverUT : double.NaN;
-        }
-
-        /// <summary>
-        /// The pure core of <see cref="ResolveContinuationHoldUntilUT"/>, which keeps the two
-        /// cases that method folds into NaN apart: a carrier already running at
-        /// <paramref name="endUT"/> (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>, the
-        /// vessel is carried at once) and no known takeover
-        /// (<see cref="ContinuationTakeoverKind.None"/>). Same rules: claims before
-        /// <paramref name="endUT"/> and carriers that ended by it are history, and a carrier
-        /// running at the end wins over every claim. <see cref="ContinuationTakeover.CarrierIndex"/>
-        /// names the deciding carrier in <paramref name="carrierWindows"/> (-1 for a claim or None).
+        /// (<paramref name="carrierWindows"/>, activation start and end). Claims before
+        /// <paramref name="endUT"/> and carriers that ended by it are history. A carrier already
+        /// running at <paramref name="endUT"/> wins over every claim and carries the vessel at once
+        /// (<see cref="ContinuationTakeoverKind.CarriedAtEnd"/>); with no known takeover the answer is
+        /// <see cref="ContinuationTakeoverKind.None"/>, never an open-ended hold.
+        /// <see cref="ContinuationTakeover.CarrierIndex"/> names the deciding carrier in
+        /// <paramref name="carrierWindows"/> (-1 for a claim or None).
         /// </summary>
         internal static ContinuationTakeover ResolveContinuationTakeover(
             double endUT,
@@ -1238,7 +1222,7 @@ namespace Parsek
 
         /// <summary>
         /// Collects the takeover UTs of <paramref name="rec"/> and resolves its continuation
-        /// hold (<see cref="ResolveContinuationHoldUntilUT"/>). Claims: every link of
+        /// hold (<see cref="ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>). Claims: every link of
         /// <paramref name="chain"/> (the ghost chain that suppressed its spawn; null when none)
         /// that claims its vessel.
         /// Carriers: every other committed recording of the same launch (baked pid AND a launch
