@@ -134,7 +134,8 @@ namespace Parsek.Tests
         [Fact]
         public void TheProjectionModule_SharesTheReading_AndStartsWithNoOtherState()
         {
-            LedgerOrchestrator.RecalculateAndPatch(utCutoff: 150.0);
+            // Before the launch, so somebody stands in for Jeb and there is a slot.
+            LedgerOrchestrator.RecalculateAndPatch(utCutoff: 50.0);
             KerbalsModule live = LedgerOrchestrator.Kerbals;
             Assert.NotEmpty(live.Slots);
             live.ShareCrewNames(() =>

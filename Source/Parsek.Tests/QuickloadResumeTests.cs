@@ -3003,7 +3003,7 @@ namespace Parsek.Tests
             try
             {
                 initialLoadDoneField.SetValue(null, initialLoadDoneValue);
-                loadMethod.Invoke(null, new object[] { node });
+                loadMethod.Invoke(null, new object[] { node, EarlyLoadKind.InSession });
             }
             finally
             {

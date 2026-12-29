@@ -26,7 +26,7 @@ rule stands with its reasons in the design doc that owns it, marked NOT BUILT YE
 
 | Item | Where the rule stands |
 | --- | --- |
-| 2 drills in a jump | flight recorder design 15.7 |
+| 2 drills in a jump (BUILT 2026-12-29) | flight recorder design 15.7 |
 | 4 stand-ins | game actions design 9.4.1 |
 | 6 a kerbal who flies again | rewind design 1.8, rule 10 |
 | 7, 8 a ship comes back where it stood (BUILT 2026-12-29, with the text S2-G6) | flight recorder design 13.4 |
@@ -66,9 +66,9 @@ tests, M several files with a lane, L a design of its own.
 | No. | List | Question or topic | Ids | Recommended | Size | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | | Offer a cargo flight as a route at once? | S5-G1 | | | DECIDED 2026-12-27, built |
-| 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp") |
+| 2 | keep, new 6 | Does a time jump count as warp for drills, refineries and labs? | S2-G3 | Yes, like stock | M | **YES, 2026-12-29** ("Like stock time warp"); BUILT |
 | 3 | | Does a new loop fly one copy at a time? | S9-G1 | | | DECIDED 2026-12-25, built 2026-12-27 |
-| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A) |
+| 4 | 4, new 1 | Is a stand-in given only when a rewind makes him needed? | S4-G2, X1-G5 | Only for a kerbal who is at home and booked, until he is real again; he stays a rookie | M | **YES, 2026-12-29** (his own model; three boxes, all A), built |
 | 5 | 9 | Does free route cargo stay in a ship that a rewind brings back? | X1-G2 | (was: yes) | S | **NO, 2026-12-29**: what a route brought is taken out, as today; stored parts too, built |
 | 6 | 5, new 2 | Is a crash closed for Re-Fly once one of its kerbals has flown again? | X2-G1 | Yes, with a note on the kerbal's row first | S to M | **YES, 2026-12-29** ("A. He comes back") |
 | 7 | 2 | Is a lander whose spot is taken put down beside it instead of left out? | S2-G2 (second half) | Yes, with 8 | M | **YES, 2026-12-29** (replaces 2026-09-23); BUILT 2026-12-29 |
@@ -114,8 +114,8 @@ and in one line each 15, 23, 34.
 
 ### 2. Drills, refineries and labs in a time jump (S2-G3)
 
-**YES, LIKE STOCK** (owner, 2026-12-29 18:39, "Like stock time warp"; before it, at 17:43, "same as stock, right?"). To
-be built.
+**YES, LIKE STOCK** (owner, 2026-12-29 18:39, "Like stock time warp"; before it, at 17:43, "same as stock, right?").
+BUILT 2026-12-29; what follows is how it came to it.
 
 - Stock: `BaseConverter.GetDeltaTime` works off the whole time since a converter last ran, in slices of 6 hours, when its
   ship is loaded. So a base left working has produced for all of a time warp when the player comes back to it.
@@ -126,15 +126,15 @@ be built.
   its recording ended with and catches nothing up (his ruling of 2026-10-17 stays).
 - Against: flight recorder design 15.7 says "A Parsek time jump [...] is not production time"; no dated ruling of his
   says it for a ship that was there all along. PRs 3992, 3998 and 4016 built on it, for mods too.
-- For the build: undoes the shift for ships that exist before the jump, stock and mod clocks alike; keep the one for
-  ships put back in it. Lanes LAB-1, MINE-9, LAB-5 and PP-130 change. The open fault WILD-BLUE-LAB-PAID-FOR-A-TIME-JUMP
-  goes away with a yes. Size: M.
+- As built: no shift for ships that exist before the jump, stock and mod clocks alike; the one for ships put back in it
+  stays. Lanes LAB-1, MINE-9, LAB-5, PP-130 and WBI-1 changed. Size: M.
 
 ### 4. Free stand-ins without any rewind (S4-G2 and X1-G5)
 
 **YES, HIS OWN MODEL** (owner, 2026-12-29 20:00: "A. Until his saved flights are over", with "stand-in stays until Jeb
-becomes real (not a ghost)"; "A. Yes, until his last flight is over"; "A. No, hire"). To be built. The rule: game
-actions design 9.4.1. The "proposed rule" below is the older one it replaces.
+becomes real (not a ghost)"; "A. Yes, until his last flight is over"; "A. No, hire"). BUILT 2026-12-29 (lane RF-41). The
+rule: game actions design 9.4.1. The "proposed rule" below is the older one it replaces, and "today" is the game
+before it.
 
 - His words, 2026-12-29 18:29: he pictures it as "hire when Jeb is away", a stand-in only when the kerbal is at home but
   held for a saved flight, and asked to "analyze all the intricacies of the system" with an Opus and a Fable agent. Both
@@ -582,7 +582,7 @@ DONE 2026-12-29 in `CLAUDE.md` and `AGENTS.md`. The two umbrella copies on the P
 
 He was told so on 2026-12-29.
 
-- **2. Time jumps make no ore, fuel or science (S2-G3).** CHANGED: like stock, his answer of 2026-12-29 (section 2). The
+- **2. Time jumps make no ore, fuel or science (S2-G3).** CHANGED: like stock, his answer of 2026-12-29 (section 2), built. The
   case for keeping it was: Flight recorder design 15.7: "A Parsek time jump [...] is not
   production time"; the user guide says it since 2026-12-23. His ruling of 2026-10-17 says the same for a ship that
   appears in a jump, and his go of 2026-12-28 covers a mod lab that a jump pays (todo

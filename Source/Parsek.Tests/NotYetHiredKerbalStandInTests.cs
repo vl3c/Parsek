@@ -138,9 +138,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WithNoClockToAsk_HeCountsAsHired()
+        public void WithNoClockToAsk_HeCountsAsHired_AndKeepsTheStandInHeHas()
         {
             Flight("W", 2000, 3000, Wehrner);
+            LoadSlot(module, Wehrner, Kirrim);
             Walk(null, Row(GameActionType.KerbalHire, 1000, Wehrner));
             Assert.Equal(Kirrim, module.GetActiveOccupant(Wehrner));
         }
