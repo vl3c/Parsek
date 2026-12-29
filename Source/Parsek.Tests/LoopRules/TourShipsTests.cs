@@ -247,16 +247,22 @@ namespace Parsek.Tests.LoopRules
         // leads to, in flight and on the map.
         // catches: the ship standing still over the planet from the edge on, until the launch was over (todo LOOP-SHIP-STANDS-PAST-LAST-PLANET).
         [Theory]
-        [InlineData(Moho, "Moho")]
-        [InlineData("kerbin-past-eve-burn-moho", "Moho")]
-        public void APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun(string name, string planetName)
+        [InlineData(Moho, "Moho", false)]
+        [InlineData("kerbin-past-eve-burn-moho", "Moho", false)]
+        [InlineData(Moho, "Moho", true)] // the recorded one meets Jool on the way, the launches do not
+        public void APredictedWayOutOfTheLastPlanet_GoesOnRoundTheSun(string name, string planetName, bool thenMeets)
         {
             const double Goes = RetouchedFlights.GoesOnSeconds;
             var bodies = (ITourBodies)world.Bodies;
             TourBody planet = bodies.Find(planetName), sun = bodies.Find("Sun");
             double edge = double.NaN;
             string left = null;
-            LoopFlight flight = Tour(name, f => left = RetouchedFlights.LeaveTheLastPlanet(f.Committed, bodies, planetName, out edge).RecordingId);
+            LoopFlight flight = Tour(name, f =>
+            {
+                Recording ship = RetouchedFlights.LeaveTheLastPlanet(f.Committed, bodies, planetName, out edge);
+                left = ship.RecordingId;
+                if (thenMeets) RetouchedFlights.MeetAnotherPlanet(ship, bodies.Find("Jool"));
+            });
             int member = flight.Committed.FindIndex(r => r.RecordingId == left);
             var probe = new ReplayProbe(flight) { FollowsPredictedEndings = true };
             foreach (LaunchTable.Launch launch in LaunchTable.First(flight.Unit, 2))
