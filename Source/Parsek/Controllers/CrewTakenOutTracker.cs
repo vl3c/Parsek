@@ -57,6 +57,13 @@ namespace Parsek
         private void OnVesselCrewWasModified(Vessel v)
         {
             if (v == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId)) return;
+            RequestCheck();
+        }
+
+        /// <summary>Looks at the crew on the next frame: a supported mod's own crew method ran
+        /// (<see cref="ModCrewScope"/>), which stock is not told about.</summary>
+        internal void RequestCheck()
+        {
             checkRequested = true;
             requestFrame = ReadFrameCountCore();
         }
