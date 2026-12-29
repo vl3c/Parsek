@@ -27,6 +27,8 @@ namespace Parsek.Reaim
         private const double LeastStaySeconds = TourStay.KeptOnTheGroundSeconds, ClearOfADockSeconds = 1.0;
         // A moon this near to keeping its side to its planet has its ground in place whenever it is in place itself.
         private const double LockedShare = 1e-3;
+        // What the way there waits for comes round in at most this share of the moon's lap: each pass of TryAim then halves what is left.
+        private const double MostPaceShare = 0.5;
 
         /// <summary>One way there of a launch.</summary>
         internal sealed class FlownWay
@@ -60,8 +62,10 @@ namespace Parsek.Reaim
                     continue;
                 bool isLocked = Math.Abs(bodies.Find(way.Moon).DaySeconds - bodies.Find(way.Moon).LapSeconds) < LockedShare * bodies.Find(way.Moon).LapSeconds;
                 way.Plan = TourPlan.OfAWayThere(plan, whole, flown, way.Stay.AtUT, way.Moon, isLocked, groundTouches, moonsMetByOthers, stations, alone, bodies);
-                if (way.Plan == null || !way.TryReadWhatSaysWhen())
+                if (way.Plan == null || !way.TryReadWhatSaysWhen(bodies))
                     continue;
+                // The stop is made shorter as a whole: laps left out of the first half of it would go twice.
+                way.Piece.Cuts.RemoveAll(cut => cut.StartUT + cut.LengthSeconds > way.Stay.FromUT);
                 onward = new TourPiece { Planet = whole.Planet, FromUT = way.Stay.AtUT, UntilUT = whole.UntilUT, ExitUT = whole.ExitUT,
                     ExitPos = whole.ExitPos, ExitVel = whole.ExitVel, LeadOut = whole.LeadOut };
                 return way;
@@ -69,7 +73,7 @@ namespace Parsek.Reaim
             return null;
         }
 
-        private bool TryReadWhatSaysWhen()
+        private bool TryReadWhatSaysWhen(ITourBodies bodies)
         {
             foreach (TourTie tie in Piece.Ties)
                 if (tie.IsExact)
@@ -79,6 +83,10 @@ namespace Parsek.Reaim
                         return false;
                     exact = exact ?? tie;
                 }
+            // The two are brought together by the one going round faster than the other. Ground that turns with the moon (Duna's with
+            // Ike) never comes to where the moon is.
+            if (exact.HasValue && !(StepSeconds(bodies) < MostPaceShare * Math.Abs(bodies.Find(Moon).LapSeconds)))
+                return false;
             // What was flown before a wait in the low orbit is turned by another angle.
             return Plan.LowOrbit == null || !Piece.Ties.Exists(tie => tie.RecordedUT <= Plan.LowOrbit.LeaveUT);
         }
@@ -147,10 +155,10 @@ namespace Parsek.Reaim
         // ------------------------------------------------------------------ one launch
 
         /// <summary>How much sooner than the stop ends a ship has to be able to launch, at the most.</summary>
-        internal double MostLeadSeconds(TourAimer aimer) => -Piece.PlayedSinceAnchor(Plan.StartUT) + aimer.MostInLowOrbitSeconds + StepSeconds(aimer);
+        internal double MostLeadSeconds(TourAimer aimer) => -Piece.PlayedSinceAnchor(Plan.StartUT) + aimer.MostInLowOrbitSeconds + StepSeconds(aimer.Bodies);
 
         // The next time all is in place again, or some step where any time will do.
-        private double StepSeconds(TourAimer aimer) => exact.HasValue ? Math.Abs(exact.Value.ComesBackSeconds(aimer.Bodies.Find(exact.Value.Body))) : 3600.0;
+        private double StepSeconds(ITourBodies bodies) => exact.HasValue ? Math.Abs(exact.Value.ComesBackSeconds(bodies.Find(exact.Value.Body))) : 3600.0;
 
         // Turns and times are solved to this, degrees: a moon of 12,000 km then stands within a metre.
         private const double SettledDeg = 1e-6;
@@ -164,7 +172,7 @@ namespace Parsek.Reaim
         internal FlownWay Find(TourAimer aimer, double latestUT, double notBeforeUT)
         {
             FlownWay last = null;
-            double at = latestUT, step = StepSeconds(aimer);
+            double at = latestUT, step = StepSeconds(aimer.Bodies);
             for (int tried = 0; tried < MostTries; tried++, at -= step)
             {
                 if (!TryAim(aimer, at, out TourAim aim))

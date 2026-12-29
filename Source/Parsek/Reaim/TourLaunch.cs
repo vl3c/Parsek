@@ -385,10 +385,13 @@ namespace Parsek.Reaim
             round = default(OrbitSegment);
             int at = plan.PieceAt(way.startUT);
             TourBody planet = bodies.Find(way.bodyName);
+            // Up to the stop at a moon near home the clock is that of the way there.
+            bool isOnTheWayThere = at == 0 && plan.WayThere != null && leavesUT < plan.WayThere.Stay.AtUT;
+            double leavesLiveUT = isOnTheWayThere ? Aim.WayThere.StopUT + plan.WayThere.Piece.PlayedSinceAnchor(leavesUT)
+                : at >= 0 ? Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT) : double.NaN;
             return at >= 0 && plan.PieceAt(leavesUT) == at && plan.Pieces[at].Station == null && planet != null
                 && string.Equals(planet.Parent, plan.Root, StringComparison.Ordinal)
-                && TryLeave(planet, plan.RootMu, way, leavesUT,
-                    Aim.AnchorUT[at] + plan.Pieces[at].PlayedSinceAnchor(leavesUT), untilUT, out round);
+                && TryLeave(planet, plan.RootMu, way, leavesUT, leavesLiveUT, untilUT, out round);
         }
 
         // Out of the last piece for good: on along the orbit the turned way out leads to, each later burn as strong and as

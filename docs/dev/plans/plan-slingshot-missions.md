@@ -369,7 +369,8 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
     the last way there from which that launch is still made, and steps back by what comes round (ground, station or launch site)
     where the moon cannot be reached cheaply. A docked wait is drawn as a circling wait on the station's lap (`TourLaunch.AddTheStop`).
     Not split, and read as one piece as before: a way there with two things that each want their own time, one that passes another
-    moon first, and one that was turned before its low orbit wait by a tie of its own. Off for the launches of 1.0.6
+    moon first, one that was turned before its low orbit wait by a tie of
+    its own, and one off ground that turns with the moon (Duna's with Ike). Off for the launches of 1.0.6
     (`LaunchSettings.WaitsAtAMoonOfHome`).
 
 After that: a moon with a pace of its own met exactly together with a ground, or two moons; the docks left out in "Docks".
