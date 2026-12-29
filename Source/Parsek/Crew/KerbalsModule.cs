@@ -597,8 +597,9 @@ namespace Parsek
             public string OwnerTrait;       // "Pilot" / "Engineer" / "Scientist"
             // Derived each walk: the owner is dead on the committed timeline (a permanent
             // death, or a death whose stock respawn is still pending at the walk's clock).
-            // No stand-in covers him, matching stock (a dead or missing kerbal is not
-            // replaced); a respawn clears it on the walk that releases the hold.
+            // Nobody is given for him from the death on, matching stock (a dead or missing kerbal
+            // is not replaced); one given before it stays while a later saved flight is still
+            // ahead (design 9.4.1 rule 3). A respawn clears it on the walk that releases the hold.
             public bool OwnerPermanentlyGone;
             // Derived each walk: the owner is held and not on the crew yet (his hire, or the end
             // of the flight that rescued him, is still ahead). His seat does not exist, so nobody

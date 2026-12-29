@@ -103,9 +103,8 @@ steps = [
 
   # ---- the check: an unrecorded launch, the save, the ground truth ----
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
-  # Stock seats Jebediah, who is dead: he leaves the seat, and the next free pilot gets it. Named all the same.
+  # Stock seats Jebediah, who is dead: he leaves the seat, and the next free pilot gets it.
   { cmd = "StockScreen",    args = { screen = "crewdialog", act = "open" },                expect = "OK", budget = 120 },
-  { cmd = "KscAction",      args = { action = "assign-crew", kerbal = "Valentina Kerman" }, expect = "OK", budget = 60 },
   { cmd = "LaunchFromEditor",                                     label = "gt",            expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "${d2.ut+120}" },                                expect = "OK", budget = 120 },
   { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
@@ -155,6 +154,9 @@ required = [
 
   # ---- both kerbals are held dead until their stock respawn ----
   "MISSIONMARK label=kd2-rewound ut=[\\s\\S]*?Death hold: '([^'\\r\\n]+)' recording '([0-9a-f]{32})' respawn scheduled [\\s\\S]*?Death hold: '(?!\\1')[^'\\r\\n]+' recording '(?!\\2')[0-9a-f]{32}' respawn scheduled ",
+
+  # ---- the seat of a dead kerbal goes to the next free pilot ----
+  "MISSIONMARK label=kd2-crossed ut=[\\s\\S]*?Seated the next free kerbal 'Valentina Kerman' in part ",
 
   # ---- the ground truth ----
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",

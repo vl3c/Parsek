@@ -1160,6 +1160,7 @@ namespace Parsek
             nextReservationReleaseUT = Math.Min(
                 ComputeNextReleaseUT(ActiveReservations.Values, walkClockUT), NextCoverChangeUT());
             crewUnderWay = null;
+            crewOfHeldShips = null;
             unchecked { postWalkCount++; }
 
             // 4. Log summary

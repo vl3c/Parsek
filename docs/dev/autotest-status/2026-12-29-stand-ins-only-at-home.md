@@ -1,4 +1,4 @@
-# Stand-ins only for a kerbal who is at home and booked: one new lane, four older ones pinned again
+# Stand-ins only for a kerbal who is at home and booked: one new lane, five older ones changed
 
 The rule is the owner's of 2026-12-29 (game actions design 9.4.1): after a rewind a free stand-in comes for a kerbal who is
 at home but booked for a later saved flight, and stays until that kerbal is real again. Nobody comes for one who is away.
@@ -6,6 +6,10 @@ at home but booked for a later saved flight, and stays until that kerbal is real
 - New: RF-41. Its log patterns pass a made-up log of the new rule and red on two made-up logs of the old one.
 - Pinned again, NOT flown again yet: RW-2 (the stand-in now comes at the rewind, not at the commit), KD-1 (he covers the
   kerbal who will die until the death), CL-4 (its stand-in is kept over the Re-Fly's load) and EVA-19.
+- KD-2 is changed too, NOT flown again yet: the seat of the dead pilot goes to the next free one now, so the lane no longer
+  seats Valentina itself and asks for the line that says so.
+- RF-41 does not show rule 4 (a stand-in who was used up is not replaced) while the kerbal is still at home: its check runs
+  just after his launch. A unit test has that case.
 - EVA-19 asks for less than before: nobody stands in for the kerbal outside any more, so the crew swap does not look for her
   and its two lines about her (`Kept reserved EVA vessel`, `Orphan placement: ... is outside on EVA`) cannot print. What stays
   is the outcome: never removed, never Missing, nobody in her seat. The two branches are covered by unit tests only

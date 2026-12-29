@@ -58,6 +58,11 @@ namespace Parsek
         /// by the ledger). Null: none.</summary>
         internal Func<bool> WarpPending;
 
+        /// <summary>The kerbals aboard a real ship a rewind or a Re-Fly holds back for a saved flight
+        /// that has not reached it at the given time (<c>ParsekScenario.ReadCrewOfHeldShips</c>,
+        /// handed in by the ledger). Null: none.</summary>
+        internal Func<double, HashSet<string>> CrewOfHeldShips;
+
         private bool IsWarpPending()
         {
             return WarpPending != null && WarpPending();
@@ -68,6 +73,7 @@ namespace Parsek
 
         // Read at most once per walk, and only when somebody's place hangs on it.
         private HashSet<string> crewUnderWay;
+        private HashSet<string> crewOfHeldShips;
 
         // The next check recalculates although no hold ends: a crewed ship has just appeared, or a
         // stand-in waits for a pending warp to end.
@@ -77,6 +83,7 @@ namespace Parsek
         {
             flightSpans.Clear();
             crewUnderWay = null;
+            crewOfHeldShips = null;
         }
 
         private void NoteFlightSpan(string name, RecordingMeta meta, bool permanent, double endUT)
@@ -101,13 +108,41 @@ namespace Parsek
             return crewUnderWay.Contains(kerbalName);
         }
 
+        private bool IsAboardHeldShip(string kerbalName)
+        {
+            if (crewOfHeldShips == null)
+                crewOfHeldShips = CrewOfHeldShips?.Invoke(walkClockUT) ?? new HashSet<string>(StringComparer.Ordinal);
+            return crewOfHeldShips.Contains(kerbalName);
+        }
+
+        /// <summary>
+        /// Adds who sits in the held-back ship <paramref name="snapshot"/> until its first saved
+        /// use at <paramref name="firstClaimUT"/>; from then on the saved flights say where they
+        /// are. A ship on the pad has not left home. Pure.
+        /// </summary>
+        internal static void AddCrewOfHeldShip(HashSet<string> names, ConfigNode snapshot,
+            double firstClaimUT, double nowUT)
+        {
+            if (snapshot == null || !(nowUT < firstClaimUT) || snapshot.GetValue("sit") == "PRELAUNCH") return;
+            List<string> aboard = VesselSnapshotOps.ExtractCrewNamesFromSnapshot(snapshot);
+            // A snapshot Parsek took names the owner in a seat his stand-in sits in.
+            foreach (KeyValuePair<string, string> seat in ReadSeatRecord(snapshot))
+            {
+                int at = aboard.IndexOf(seat.Key);
+                if (at >= 0) aboard[at] = seat.Value;
+            }
+            names.UnionWith(aboard);
+        }
+
         /// <summary>
         /// Where a held kerbal is at <paramref name="nowUT"/> (design 9.4.1): at home is every moment
         /// outside his flights while another one is ahead. With no readable clock he counts as away,
-        /// so nobody new is given. Pure.
+        /// so nobody new is given. A real ship that is held back is not there, but he is aboard it:
+        /// away, never home. Pure.
         /// </summary>
         internal static CrewWhereabouts JudgeWhereabouts(KerbalReservation hold,
-            IReadOnlyList<FlightSpan> spans, double nowUT, Func<bool> aboardShipUnderWay)
+            IReadOnlyList<FlightSpan> spans, double nowUT, Func<bool> aboardShipUnderWay,
+            Func<bool> aboardHeldShip = null)
         {
             if (hold == null) return CrewWhereabouts.Free;
             bool known = !double.IsNaN(nowUT);
@@ -126,7 +161,8 @@ namespace Parsek
                     return CrewWhereabouts.Away;
             }
             if (!ahead) return CrewWhereabouts.Waiting;
-            return aboardShipUnderWay() ? CrewWhereabouts.Away : CrewWhereabouts.HomeBooked;
+            return aboardShipUnderWay() || (aboardHeldShip != null && aboardHeldShip())
+                ? CrewWhereabouts.Away : CrewWhereabouts.HomeBooked;
         }
 
         private static double LastFlightEndUT(IReadOnlyList<FlightSpan> spans)
@@ -157,7 +193,8 @@ namespace Parsek
                 return CrewWhereabouts.Free;
             List<FlightSpan> spans;
             flightSpans.TryGetValue(kerbalName, out spans);
-            return JudgeWhereabouts(hold, spans, walkClockUT, () => IsAboardShipUnderWay(kerbalName));
+            return JudgeWhereabouts(hold, spans, walkClockUT, () => IsAboardShipUnderWay(kerbalName),
+                () => IsAboardHeldShip(kerbalName));
         }
 
         /// <summary>Whether a saved flight has the kerbal away now, the ships that are there left
@@ -245,7 +282,8 @@ namespace Parsek
         private int GiveStandIn(KerbalSlot slot, string covered, List<string> path)
         {
             int index = slot.Chain.FindIndex(name => name != null && !path.Contains(name) && !HasLeftChain(name)
-                && IsAtHome(WhereaboutsOf(name)) && !IsAboardShipUnderWay(name));
+                && IsAtHome(WhereaboutsOf(name)) && !IsAboardShipUnderWay(name)
+                && !IsAboardHeldShip(name));
             if (index < 0)
             {
                 index = slot.Chain.Count;
@@ -273,7 +311,8 @@ namespace Parsek
         /// </summary>
         private void EndCovers(KerbalSlot slot, List<string> path)
         {
-            if (double.IsNaN(walkClockUT)) return;
+            // A ledger that cannot be read names no flights: nobody's part ends on that.
+            if (double.IsNaN(walkClockUT) || Ledger.IsHeldUnreadable) return;
             for (int i = slot.Chain.Count - 1; i >= 0; i--)
             {
                 string name = slot.Chain[i];

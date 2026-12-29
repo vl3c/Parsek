@@ -261,11 +261,17 @@ namespace Parsek.Tests
             Assert.True(later.Slots.ContainsKey("Bill Kerman"));
             Assert.DoesNotContain(logLines, l => l.Contains("Rescued kerbal hold"));
 
-            // Without a rescue row he is an ordinary crew member who is away: no slot either.
+            // Before that flight's launch, a kerbal nobody rescues is at home and booked and gets
+            // a slot; the same rows with the rescue give none.
+            CrewRecording("rec-early", "tree-early", "Bill Kerman", 500, 900);
+            var earlyRow = Assignment("rec-early", "Bill Kerman", 500, 1);
             var plain = new KerbalsModule();
-            WalkRows(plain, shipRow);
-            Assert.True(plain.IsReservedNow("Bill Kerman"));
-            Assert.Empty(plain.Slots);
+            WalkRowsAt(plain, 100, earlyRow);
+            Assert.True(plain.Slots.ContainsKey("Bill Kerman"));
+            var rescued = new KerbalsModule();
+            WalkRowsAt(rescued, 100, earlyRow, Rescue(600, "Bill Kerman", 2, "rec-early"));
+            Assert.True(rescued.IsReservedNow("Bill Kerman"));
+            Assert.Empty(rescued.Slots);
         }
 
         [Fact]

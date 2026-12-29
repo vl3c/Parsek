@@ -442,6 +442,98 @@ namespace Parsek.Tests
             AssertCovered(Hanley);
         }
 
+        // ---------------- aboard a ship a rewind holds back ----------------
+
+        private static ConfigNode HeldStation(string sit, params string[] crew)
+        {
+            var ship = new ConfigNode("VESSEL");
+            ship.AddValue("sit", sit);
+            ConfigNode part = ship.AddNode("PART");
+            foreach (string name in crew) part.AddValue("crew", name);
+            return ship;
+        }
+
+        private void HoldBack(ConfigNode ship, double firstUseDay)
+        {
+            LedgerOrchestrator.ResetForTesting();
+            LedgerOrchestrator.Initialize();
+            module.CrewOfHeldShips = LedgerOrchestrator.Kerbals.CrewOfHeldShips;
+            LedgerOrchestrator.SetKerbalsForTesting(module);
+            RewindVesselHold.Replace(new List<RewindVesselHold.Hold>
+            {
+                new RewindVesselHold.Hold
+                {
+                    Entry = new ReFlyHoldEntry { Pid = 42u, FirstClaimUT = Day(firstUseDay) },
+                    VesselName = "Station", Snapshot = ship
+                }
+            }, "test");
+        }
+
+        [Theory]
+        [InlineData("ORBITING", 9.0, false)]  // on the station: away, hire
+        [InlineData("PRELAUNCH", 9.0, true)]  // on the pad: at home
+        [InlineData("ORBITING", 13.0, true)]  // the hold is over: the saved flights alone count
+        public void AKerbalOnAStationTheRewindHoldsBack_IsAway(string sit, double day, bool covered)
+        {
+            try
+            {
+                HoldBack(HeldStation(sit, Jeb), 12);
+                Flight("visit", Day(20), Day(22), Jeb, end: KerbalEndState.Aboard);
+                Walk(day);
+                if (covered) AssertCovered(Hanley);
+                else { AssertNobody(); Assert.Empty(module.Slots); }
+            }
+            finally { RewindVesselHold.ResetForTesting(); }
+        }
+
+        [Fact]
+        public void AHeldShipIsNotThere_SoItDoesNotEndTheStandIn()
+        {
+            try
+            {
+                JebDocksAndStays();
+                Walk(9);
+                HoldBack(HeldStation("ORBITING", Jeb), 30);
+                Walk(13);
+                AssertCovered(Hanley);
+            }
+            finally { RewindVesselHold.ResetForTesting(); }
+        }
+
+        [Fact]
+        public void ASeatRecordOfAHeldShip_NamesTheStandIn_NotTheOwner()
+        {
+            ConfigNode ship = HeldStation("ORBITING", Jeb);
+            ship.AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", Jeb + "|" + Hanley);
+            var names = new HashSet<string>();
+            KerbalsModule.AddCrewOfHeldShip(names, ship, 100, 50);
+            Assert.Equal(new[] { Hanley }, names);
+        }
+
+        [Fact]
+        public void ALedgerThatCannotBeRead_EndsNobodysPart()
+        {
+            JebDocksAndStays();
+            Walk(9);
+            string path = System.IO.Path.GetTempFileName();
+            try
+            {
+                Assert.True(Ledger.SaveToFile(path));
+                System.IO.File.WriteAllText(path,
+                    System.IO.File.ReadAllText(path).Replace("version = 0", "version = 1"));
+                Ledger.LoadFromFile(path);
+                Assert.True(Ledger.IsHeldUnreadable);
+                RecordingStore.ResetForTesting();
+                WalkOnly(11);
+                Assert.True(double.IsNaN(module.Slots[Jeb].MarkOf(Hanley).EndedUT));
+            }
+            finally
+            {
+                Ledger.ResetForTesting();
+                System.IO.File.Delete(path);
+            }
+        }
+
         // ---------------- the ship appears ----------------
 
         [Fact]
