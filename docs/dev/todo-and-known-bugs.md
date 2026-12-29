@@ -736,7 +736,7 @@ Flights recorded before it stay without cables.
 
 ---
 
-## ~~FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends~~ [FILED 2026-12-28 by reading; replays with orbit decay mods, low; FIXED 2026-12-29, unit tests, lane H80 not flown yet]
+## ~~FLOWN-SHIP-LOWERED-IN-WARP-REPLAYS-THE-OLD-ORBIT: a mod that lowers the ship you fly during time warp is not seen on the replay until the warp ends~~ [FILED 2026-12-28 by reading; replays with orbit decay mods, low; FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
 - `FlightRecorder` kept the orbit from the moment the ship went on rails until it came off them or changed its body, and the replay then stepped to the real place. A ship you do not fly has had the check since ~~UNFOCUSED-SHIP-MOVED-KEEPS-ITS-OLD-ORBIT~~.
 - Fix: the flown ship has the same check (`FlightRecorder.MovedOrbit.cs`; the comparison both share is `MovedOrbit.WasMoved`: every 30 physics frames, over 100 m apart now or a quarter turn on). The open orbit is closed there and goes on as the new one; the attitude is kept over the cut, a spinning ship's spin too. An orbit nobody touches stays the same to the last bit, so other flights are recorded as before. Flights already recorded are not changed.
@@ -1027,7 +1027,7 @@ What was built and its limits: `mod-compatibility-notes.md`, "Losket". Nothing n
 - A ghost built after that takes the prefab's `sharedMaterials` or a copy of them (`GhostVisualBuilder.AddPartVisuals`, `GhostAssetOwner.Copy`), which asks for nothing. A copied material never gets the texture back. Ghosts already shown at that moment keep theirs. Parts that ReStock redraws are not affected.
 - **Fix, if wanted:** before a ghost part is built, ask the game database for the part's models (`GetModelPrefab`), which restores them, only with KOE loaded. Notes: `mod-compatibility-notes.md` "Kerbal OverEngineering".
 
-## ~~CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; FIXED 2026-12-29, unit tests, lane H80 not flown yet]
+## ~~CABIN-LIGHTS-OF-THE-OTHER-SHIP: cabin lights switched on a ship the player is not flying are not on the replay~~ [FOUND 2026-12-28 by reading the code after the owner's question on Crew Light, not seen in the game; recorder, visual, low; FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
 - `BackgroundRecorder.CheckLightState` read `ModuleLight` only. The flown ship's `PartStatePoller.PollLights` also reads a switchable `ModuleColorChanger`, which is how stock pods light their windows.
 - It showed when something switched another nearby ship of the same flight, such as Crew Light's Morse greeting.
@@ -1655,7 +1655,7 @@ after a wheel turn, the main window kept its height (318) every time and a windo
 
 ---
 
-## ~~GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander FIXED 2026-12-29, unit tests, lane H80 not flown yet]
+## ~~GHOST-OF-A-DEPLOYED-PART-COMES-LATE: a ground instrument set up on an EVA appears one to two minutes after it was set up~~ [FOUND 2026-12-27 by the career loop sweep, computed, not seen in the game; ghosts, visual, low; the instruments FIXED 2026-12-29, the lander FIXED 2026-12-29, unit tests, lane H80 green (`2026-12-29_1614`)]
 
 - A Minmus landing with four ground instruments: each recording starts when the kerbal sets the instrument up, but its first sample is 97 to 150 s later. A lander left on the ground there comes 16 s late.
 - A ghost appears at its first sample (`PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT`), which every replay reads (read, not proved for a plain replay). Copies of a loop flying side by side start at the recording's start, so the sweep saw it only once loops flew one ship at a time.
